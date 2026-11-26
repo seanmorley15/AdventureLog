@@ -2046,5 +2046,13 @@
     "member_added": "{who} nahm als {role} teil",
     "member_left": "{who} hat die Reise verlassen",
     "member_removed": "{who} löschte {name}"
+  },
+  "activities": {
+    "edit_activity": "Aktivität bearbeiten",
+    "delete_activity": "Aktivität löschen",
+    "save_changes": "Änderungen speichern",
+    "started": "Gestartet",
+    "add_file": "Datei hinzufügen",
+    "replace_file": "Datei ersetzen"
   }
 }
