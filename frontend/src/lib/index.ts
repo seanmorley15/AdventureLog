@@ -988,12 +988,6 @@ export function getBasemapUrl(type = 'default'): any {
 				'© USGS'
 			);
 
-		case 'usgs-imagery-topo':
-			return getXYZStyle(
-				'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryTopo/MapServer/tile/{z}/{y}/{x}',
-				'© USGS'
-			);
-
 		case 'esri-streets':
 			return getXYZStyle(
 				'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
@@ -1139,13 +1133,6 @@ const allBasemapOptions: BasemapOption[] = [
 		value: 'usgs-imagery',
 		label: 'USGS Imagery',
 		icon: '📸',
-		category: 'Satellite'
-	},
-
-	{
-		value: 'usgs-imagery-topo',
-		label: 'USGS Imagery + Topo',
-		icon: '🗻',
 		category: 'Satellite'
 	},
 
