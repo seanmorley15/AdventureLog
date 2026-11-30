@@ -1482,7 +1482,7 @@
     "no_collections_own": "Noch keine deiner Sammlungen sind öffentlich oder mit angemeldeten Benutzern geteilt.",
     "map_empty": "Noch keine öffentlichen Standorte mit Koordinaten zum Anzeigen auf der Karte.",
     "map_empty_own": "Öffentliche Standorte mit Koordinaten werden auf dieser Karte aufscheinen.",
-    "pins_count": "{count, plural, one {# Standort auf der Karte} other {# Standorte auf der Karte}}",
+    "pins_count": "{count, plural, one {# Standort } other {# Standorte }} auf der Karte",
     "section_failed": "Dieser Teil des Profils konnte nicht geladen werden.",
     "retry": "Erneut versuchen",
     "stats_empty": "Es gibt noch keine Reisestatistiken zum Anzeigen.",
