@@ -48,8 +48,12 @@ const NO_TRAILING_SLASH_PREFIXES = ['auth/browser/', 'auth/app/'];
 /** Routes that are not DRF JSON endpoints, so they must not get `?format=json`. */
 const NO_FORMAT_PARAM_PREFIXES = [...NO_TRAILING_SLASH_PREFIXES, 'docs/', 'schema/'];
 
-/** Headers that must not be forwarded to Node fetch (undici rejects hop-by-hop headers). */
+/**
+ * Headers that must not be forwarded to Node fetch: hop-by-hop headers (undici rejects them), and
+ * accept-encoding, so fetch() only asks for encodings it can decode (Node 22 cannot decode zstd).
+ */
 const FORBIDDEN_PROXY_HEADERS = new Set([
+	'accept-encoding',
 	'connection',
 	'content-length',
 	'host',
@@ -181,6 +185,14 @@ export async function proxyToDjango(event: RequestEvent) {
 
 		const cleanHeaders = new Headers(response.headers);
 		cleanHeaders.delete('set-cookie');
+		// fetch() already decoded a compressed body. Forwarding the backend's content-encoding (gzip
+		// since v0.14.0) would make browsers decode it again and fail (ERR_CONTENT_DECODING_FAILED),
+		// and its content-length describes the compressed bytes, not what is streamed here.
+		// Uncompressed responses keep their length, so downloads can show progress.
+		if (cleanHeaders.has('content-encoding')) {
+			cleanHeaders.delete('content-encoding');
+			cleanHeaders.delete('content-length');
+		}
 
 		// Stream the body through. Buffering it (arrayBuffer) held every export and download in
 		// memory, and glibc rarely gives that memory back, so the process stayed large.
