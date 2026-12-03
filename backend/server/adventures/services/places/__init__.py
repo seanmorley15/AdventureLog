@@ -1,1 +1,0 @@
-"""Place-related services."""

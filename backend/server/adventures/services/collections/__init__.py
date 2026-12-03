@@ -1,1 +1,0 @@
-"""Operations on whole collections."""
