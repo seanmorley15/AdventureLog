@@ -96,6 +96,14 @@ class IsOwnerOrSharedWithFullAccess(permissions.BasePermission):
         if type(obj).__name__ == 'Trail':
             obj = obj.location
 
+        # A visit hidden from the requester (``services.visit_access``) is reached only the public way.
+        from adventures.services.visit_access import visit_visible
+
+        visit = obj.visit if type(obj).__name__ == 'Activity' and obj.visit_id else obj
+        if type(visit).__name__ == 'Visit' and not visit_visible(request, visit):
+            location = visit.location
+            return is_safe_method and getattr(location, 'is_public', False) and can_read_published(user)
+
         if type(obj).__name__ == 'Activity':
             # Place activities are reached through the visit's location.
             if obj.visit_id and getattr(obj.visit, 'location', None) is not None:
@@ -171,7 +179,13 @@ class ContentImagePermission(IsOwnerOrSharedWithFullAccess):
             return False
         
         # Use the parent permission class to check access to the content object
-        return super().has_object_permission(request, view, content_object)
+        if not super().has_object_permission(request, view, content_object):
+            return False
+        if request.method not in permissions.SAFE_METHODS and type(content_object).__name__ == 'Visit':
+            from adventures.services.visit_access import ensure_can_change_visit
+
+            ensure_can_change_visit(request, content_object)
+        return True
 
 
 def ensure_can_change_collection(request, instance, validated_data):

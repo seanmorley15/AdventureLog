@@ -51,12 +51,32 @@ def send_mention_email_task(comment_id, user_id, page_url=None):
     """E-mail one member a comment mentioned. A mail server that is down is retried."""
     from adventures.models import CollectionComment
     from adventures.services.discussion import send_mention_email
+    from adventures.services.notifications import wants_trip_emails
 
     comment = CollectionComment.objects.select_related('collection').filter(pk=comment_id).first()
     user = get_user_model().objects.filter(pk=user_id).first()
-    if comment is None or user is None:
-        return  # deleted since it was queued
+    if comment is None or user is None or not wants_trip_emails(user):
+        return  # deleted since it was queued, or they turned these e-mails off
     send_mention_email(comment, user, page_url, fail_silently=False)
+
+
+@app.task(
+    name='adventures.send_traveler_added_email',
+    queue='default',
+    priority=SMALL_TASK_PRIORITY,
+    retry=RetryStrategy(max_attempts=5, wait=60, linear_wait=60, retry_exceptions={SMTPException, OSError}),
+)
+def send_traveler_added_email_task(notification_id, page_url=None):
+    """E-mail someone that they were added to a visit. A mail server that is down is retried."""
+    from adventures.models import Notification
+    from adventures.services.notifications import send_traveler_added_email
+
+    from adventures.services.notifications import wants_trip_emails
+
+    note = Notification.objects.select_related('user').filter(pk=notification_id).first()
+    if note is None or not wants_trip_emails(note.user):
+        return  # deleted since it was queued, or they turned these e-mails off
+    send_traveler_added_email(note, page_url, fail_silently=False)
 
 
 @app.task(
@@ -77,7 +97,14 @@ def delete_stored_file(model_label, field_name, name):
 @app.periodic(cron='0 0 * * *')
 @app.task(name='adventures.sync_visited_regions', queueing_lock='adventures.sync_visited_regions', lock='adventures.sync_visited_regions')
 def sync_visited_regions_nightly(timestamp):
-    """Midnight UTC: mark the regions and cities of every user's visited places as visited."""
+    """
+    Midnight UTC: ask everyone waiting to confirm a visit that has now started whether they went
+    (``visit_confirm.ask_due``, once each), then mark the regions and cities of every user's
+    visited places as visited.
+    """
+    from adventures.services.visit_confirm import ask_due
+
+    ask_due()
     call_command('sync_visited_regions')
 
 
@@ -121,7 +148,7 @@ def collection_pdf_export(job):
 
     collection = get_collection_for_pdf(job.params['collection_id'])
     options = PdfOptions.from_params(job.params.get('options'), user=job.user, collection=collection)
-    pdf = build_collection_pdf(collection, story=bool(job.params.get('story')), options=options)
+    pdf = build_collection_pdf(collection, story=bool(job.params.get('story')), options=options, viewer=job.user)
     save_result_file(job, pdf, pdf_filename_for_collection(collection), 'application/pdf')
 
 

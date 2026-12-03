@@ -201,9 +201,12 @@ def _collection_url(collection_id) -> str:
 
 
 def _search_locations(user: User, term: str, fetch_limit: int) -> tuple[list[SearchHit], int]:
+    """Your locations: the ones you own and the ones you travelled to in a trip you are on (``where_ive_been_q``)."""
+    from adventures.services.travelers import where_ive_been_q
+
     vector = _search_vector('name', 'description', 'location')
     icontains_fields = ('name', 'description', 'location')
-    base_qs = Location.objects.filter(user=user).select_related('country', 'category')
+    base_qs = Location.objects.filter(where_ive_been_q(user)).select_related('country', 'category')
     matched = _apply_text_search(base_qs, vector, term, icontains_fields)
     qs = matched.order_by('-rank', '-updated_at')[:fetch_limit]
     total = matched.count()

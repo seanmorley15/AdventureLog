@@ -23,7 +23,7 @@ def get_collection_for_pdf(collection_id) -> Collection:
                 'locations',
                 queryset=Location.objects.select_related(
                     'category', 'country', 'region', 'city'
-                ).prefetch_related('visits', 'images', 'trails'),
+                ).prefetch_related('visits__travelers', 'visits__pending', 'images', 'trails'),
             ),
             'transportation_set',
             'note_set',
@@ -290,23 +290,50 @@ def apply_story_groups(collection: Collection) -> None:
         _replace_prefetched(checklist, 'checklistitem_set', items)
 
 
-def travelers(collection: Collection) -> List[str]:
-    """The owner first, then everyone the collection is shared with."""
+def _names(users) -> List[str]:
     names = []
-    for user in [collection.user, *collection.shared_with.all()]:
+    for user in users:
         name = (user.get_full_name() or '').strip() or user.username
         if name and name not in names:
             names.append(name)
     return names
 
 
-def visit_info(location: Location) -> Tuple[bool, Optional[date]]:
-    """Whether the place has been visited and the date of the latest visit, from the loaded visits."""
+def travelers(collection: Collection) -> List[str]:
+    """The owner first, then everyone the collection is shared with."""
+    return _names([collection.user, *collection.shared_with.all()])
+
+
+def trip_travelers(collection: Collection) -> List[str]:
+    """
+    Who travelled on the trip's visits (``trip_visits``), owner first: only the owner and members,
+    so nobody outside the trip is named. Empty when no visit has been logged.
+    """
+    from adventures.services.travelers import trip_visits
+
+    mates = [collection.user, *collection.shared_with.all()]
+    on_visits = set(
+        trip_visits(collection).filter(travelers__isnull=False).values_list('travelers', flat=True)
+    )
+    return _names([user for user in mates if user.pk in on_visits])
+
+
+def visit_info(location: Location, user=None) -> Tuple[bool, Optional[date]]:
+    """
+    Whether the person (the place's owner by default) has visited the place, and the date of its
+    latest visit, from the loaded visits. With a person given, only visits they travelled on count.
+    """
     if getattr(location, '_story_hide_visits', False):
         return False, None
-    visited = location.is_visited_status()
-    today = timezone.now().date()
-    dates = [v.start_date.date() for v in location.visits.all() if v.start_date and v.start_date.date() <= today]
+    from adventures.services.day_plan.dates import local_date
+    from adventures.services.visited import counts_for, has_started
+
+    visited = location.is_visited_status(user)
+    now = timezone.now()
+    dates = [
+        local_date(v.start_date, v.timezone) for v in location.visits.all()
+        if (has_started(v, now) if user is None else counts_for(v, user, now))
+    ]
     return visited, max(dates) if dates else None
 
 

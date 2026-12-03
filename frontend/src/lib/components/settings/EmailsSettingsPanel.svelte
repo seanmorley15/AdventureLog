@@ -12,6 +12,10 @@
 		onMakePrimary: (email: { email: string; verified?: boolean; primary?: boolean }) => void;
 		onRemove: (email: { email: string; verified?: boolean; primary?: boolean }) => void;
 		onAdd: () => void;
+		/** "Email me about trip activity": on unless turned off. */
+		tripEmails?: boolean;
+		/** Saves the switch; it stays where it was until this resolves. */
+		onTripEmailsChange?: (enabled: boolean) => Promise<void>;
 	}
 
 	let {
@@ -20,8 +24,25 @@
 		onVerify,
 		onMakePrimary,
 		onRemove,
-		onAdd
+		onAdd,
+		tripEmails = true,
+		onTripEmailsChange
 	}: Props = $props();
+
+	let savingTripEmails = $state(false);
+
+	async function toggleTripEmails(event: Event & { currentTarget: HTMLInputElement }) {
+		const enabled = event.currentTarget.checked;
+		// The box follows the saved value, not the click, until the save answers.
+		event.currentTarget.checked = tripEmails;
+		if (!onTripEmailsChange || savingTripEmails) return;
+		savingTripEmails = true;
+		try {
+			await onTripEmailsChange(enabled);
+		} finally {
+			savingTripEmails = false;
+		}
+	}
 </script>
 
 <SettingsCard>
@@ -77,6 +98,25 @@
 		<div class="text-center py-8 mb-8">
 			<div class="text-6xl mb-4">📧</div>
 			<p class="text-lg text-base-content/80">{$t('settings.no_email_set')}</p>
+		</div>
+	{/if}
+
+	{#if onTripEmailsChange}
+		<div class="mb-8 rounded-xl border border-base-300 bg-base-200/70 p-4">
+			<label class="flex w-full cursor-pointer items-start justify-between gap-4">
+				<span class="min-w-0">
+					<span class="font-semibold text-base-content">{$t('settings.trip_emails')}</span>
+					<p class="field-hint">{$t('settings.trip_emails_desc')}</p>
+				</span>
+				<input
+					type="checkbox"
+					class="toggle toggle-primary mt-0.5 shrink-0"
+					checked={tripEmails}
+					disabled={savingTripEmails}
+					aria-busy={savingTripEmails}
+					onchange={toggleTripEmails}
+				/>
+			</label>
 		</div>
 	{/if}
 

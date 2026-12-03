@@ -1,51 +1,162 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
-	import { t } from 'svelte-i18n';
-	import type { CommentInboxItem } from '#lib/types.js';
+	import { onMount, tick, untrack } from 'svelte';
+	import { t, locale } from 'svelte-i18n';
+	import { intlLocale } from '#lib/i18n-locales.js';
+	import type { CommentInboxItem, NotificationItem } from '#lib/types.js';
+	import type { Schemas } from '#lib/api/index.js';
+	import NotificationRow from './NotificationRow.svelte';
 	import CommentTextMultiple from '~icons/mdi/comment-text-multiple-outline';
 	import PersonAvatar from './collections/discussion/PersonAvatar.svelte';
 	import CheckAll from '~icons/mdi/check-all';
 
 	interface Props {
-		/** Unread count from the session lookup, so the badge needs no request of its own. */
-		initialUnread?: number;
+		/** Unread counts from the session lookup, so the badge needs no request of its own. */
+		initialCommentUnread?: number;
+		initialNotificationUnread?: number;
 	}
 
-	let { initialUnread = 0 }: Props = $props();
+	let { initialCommentUnread = 0, initialNotificationUnread = 0 }: Props = $props();
 
 	// Window focus refreshes the badge, at most once a minute.
 	const FOCUS_REFRESH_MS = 60_000;
 	let lastLoad = Date.now();
 
 	let open = $state(false);
-	let unread = $state(untrack(() => initialUnread));
+	// The badge counts comments and notifications together. Each count is the last one the server
+	// gave for its own list, so a request that fails leaves only its own count as it was.
+	let commentUnread = $state(untrack(() => initialCommentUnread));
+	let notificationUnread = $state(untrack(() => initialNotificationUnread));
+	const unread = $derived(commentUnread + notificationUnread);
+	// null until each list first loads; the two render on their own.
 	let items = $state<CommentInboxItem[] | null>(null);
+	let notifications = $state<NotificationItem[] | null>(null);
+	let loading = $state(false);
+	let commentsFailed = $state(false);
+	const shownNotifications = $derived(notifications ?? []);
+	const shownComments = $derived(items ?? []);
+	// Notifications the server already counts as read (marked on open), though they still show as
+	// new until the next load: removing one must not lower the badge again.
+	const counted = new Set<string>();
 	let root: HTMLDivElement | undefined = $state();
+	let trigger: HTMLButtonElement | undefined = $state();
+	let panel: HTMLDivElement | undefined = $state();
+	const uid = $props.id();
+	const panelId = `inbox-${uid}`;
 
-	async function load() {
+	/** True when the notifications loaded, so the ones now shown may be marked read. */
+	async function load(): Promise<boolean> {
 		lastLoad = Date.now();
+		loading = true;
+		// Each request stands alone: one failing (or the network) leaves the other's result in place.
+		const [commentsRes, notificationsRes] = await Promise.all([
+			fetch('/api/comments/inbox/?limit=20').catch(() => null),
+			fetch('/api/notifications/?page_size=20').catch(() => null)
+		]);
+		let notificationsOk = false;
 		try {
-			const res = await fetch('/api/comments/inbox/?limit=20');
-			if (!res.ok) return;
-			const data = await res.json();
-			unread = data.unread_count ?? 0;
-			items = data.comments ?? [];
+			if (notificationsRes?.ok) {
+				const data = (await notificationsRes.json()) as Schemas['PaginatedNotificationList'];
+				notifications = data.results ?? [];
+				notificationUnread = data.unread_count ?? 0;
+				notificationsOk = true;
+			}
 		} catch {
-			// The inbox is a convenience; a failed load leaves the last state.
+			// A body that would not parse counts as a failed request.
+		}
+		try {
+			if (commentsRes?.ok) {
+				const data = await commentsRes.json();
+				commentUnread = data.unread_count ?? 0;
+				items = data.comments ?? [];
+				commentsFailed = false;
+			} else {
+				commentsFailed = true;
+			}
+		} catch {
+			commentsFailed = true;
+		}
+		loading = false;
+		return notificationsOk;
+	}
+
+	/**
+	 * Opening the inbox is seeing the notifications it shows: those are marked read by id, so one
+	 * that arrives meanwhile, or sits beyond the first page, stays unread. They stay marked in the
+	 * list until the next open.
+	 */
+	async function markNotificationsRead() {
+		const ids = (notifications ?? [])
+			.filter((item) => !item.read && !counted.has(item.id))
+			.map((item) => item.id);
+		if (!ids.length) return;
+		try {
+			const res = await fetch('/api/notifications/mark-read/', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ ids } satisfies Schemas['MarkNotificationsReadRequest'])
+			});
+			if (res.ok) {
+				const data = (await res.json()) as Schemas['UnreadCount'];
+				notificationUnread = data.unread_count;
+				for (const id of ids) counted.add(id);
+			}
+		} catch {
+			// Still unread; the next open tries again.
 		}
 	}
 
+	/** The person left the visit, so its notification is gone: drop the row and its share of the badge. */
+	function dropNotification(item: NotificationItem) {
+		notifications = (notifications ?? []).filter((n) => n.id !== item.id);
+		// Only a row still counted unread lowers the badge; opening the inbox may already have cleared it.
+		if (!item.read && !counted.has(item.id) && notificationUnread > 0) {
+			notificationUnread -= 1;
+			counted.add(item.id);
+		}
+	}
+
+	/** "Mark all read": every comment and every notification, also those beyond the first page. */
 	async function markRead() {
-		const res = await fetch('/api/comments/inbox/mark-seen/', { method: 'POST' });
-		if (res.ok) {
-			unread = 0;
+		// Each request stands alone: one failing (or the network) leaves the other's result in place.
+		const [comments, notes] = await Promise.all([
+			fetch('/api/comments/inbox/mark-seen/', { method: 'POST' }).catch(() => null),
+			// Leaving `ids` out marks all of them: what this button promises.
+			fetch('/api/notifications/mark-read/', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({} satisfies Schemas['MarkNotificationsReadRequest'])
+			}).catch(() => null)
+		]);
+		if (comments?.ok) {
+			commentUnread = 0;
 			items = (items ?? []).map((item) => ({ ...item, unread: false }));
 		}
+		if (notes?.ok) {
+			notificationUnread = 0;
+			notifications = (notifications ?? []).map((item) => ({ ...item, read: true }));
+		}
 	}
 
-	function toggle() {
+	/** Close the panel; from inside it (Escape), focus goes back to the inbox button. */
+	function close(returnFocus = false) {
+		open = false;
+		if (returnFocus) trigger?.focus();
+	}
+
+	function onPanelKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape') return;
+		event.stopPropagation();
+		close(true);
+	}
+
+	async function toggle() {
 		open = !open;
-		if (open) void load();
+		if (!open) return;
+		// A dialog: focus moves into it, so a keyboard or screen reader user is in the panel.
+		void tick().then(() => panel?.focus());
+		const loaded = await load();
+		// Only notifications that loaded and are on screen count as seen.
+		if (loaded && open) void markNotificationsRead();
 	}
 
 	function href(item: CommentInboxItem) {
@@ -54,7 +165,9 @@
 	}
 
 	function when(value: string) {
-		return new Date(value).toLocaleString(undefined, {
+		// The app's language, not the browser's.
+		// A malformed tag would make Intl throw: then the runtime's default.
+		return new Date(value).toLocaleString(intlLocale($locale), {
 			month: 'short',
 			day: 'numeric',
 			hour: 'numeric',
@@ -67,7 +180,8 @@
 			if (Date.now() - lastLoad >= FOCUS_REFRESH_MS) void load();
 		};
 		const onClick = (event: MouseEvent) => {
-			if (open && root && !root.contains(event.target as Node)) open = false;
+			// The path as dispatched: a click that removed its own row (Remove me) is still inside.
+			if (open && root && !event.composedPath().includes(root)) open = false;
 		};
 		window.addEventListener('focus', onFocus);
 		document.addEventListener('click', onClick);
@@ -84,8 +198,10 @@
 		class="btn btn-ghost btn-sm btn-square indicator"
 		aria-label={$t('comments.inbox_title')}
 		title={$t('comments.inbox_title')}
-		aria-haspopup="menu"
+		aria-haspopup="dialog"
 		aria-expanded={open}
+		aria-controls={open ? panelId : undefined}
+		bind:this={trigger}
 		onclick={toggle}
 	>
 		{#if unread > 0}
@@ -95,12 +211,18 @@
 		<CommentTextMultiple class="h-5 w-5" />
 	</button>
 	{#if open}
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<div
-			class="dropdown-content z-[999] mt-3 w-80 rounded-2xl border border-base-300 bg-base-100 p-3 shadow-2xl"
-			role="menu"
+			id={panelId}
+			bind:this={panel}
+			class="dropdown-content z-[999] mt-3 w-80 rounded-2xl border border-base-300 bg-base-100 p-3 shadow-2xl focus:outline-none"
+			role="dialog"
+			aria-labelledby="{panelId}-title"
+			tabindex="-1"
+			onkeydown={onPanelKeydown}
 		>
 			<div class="mb-2 flex items-center justify-between gap-2 px-1">
-				<h2 class="font-semibold">{$t('comments.inbox_title')}</h2>
+				<h2 id="{panelId}-title" class="font-semibold">{$t('comments.inbox_title')}</h2>
 				{#if unread > 0}
 					<button type="button" class="btn btn-ghost btn-xs gap-1" onclick={markRead}>
 						<CheckAll class="h-4 w-4" />
@@ -108,54 +230,82 @@
 					</button>
 				{/if}
 			</div>
-			{#if items === null}
+			{#if loading && items === null && notifications === null}
 				<div class="flex justify-center py-6">
 					<span class="loading loading-spinner loading-sm"></span>
 				</div>
-			{:else if items.length === 0}
+			{:else if shownComments.length === 0 && shownNotifications.length === 0 && !commentsFailed}
 				<p class="px-1 py-6 text-center text-sm text-base-content/60">
 					{$t('comments.inbox_empty')}
 				</p>
 			{:else}
-				<ul class="menu max-h-[60vh] w-full flex-nowrap overflow-y-auto p-0">
-					{#each items as item (item.id)}
-						<li>
-							<a
-								href={href(item)}
-								class="flex flex-col items-start gap-0.5"
-								onclick={() => (open = false)}
-							>
-								<span class="flex w-full items-center gap-2">
-									{#if item.unread}
-										<span
-											class="h-2 w-2 shrink-0 rounded-full bg-primary"
-											aria-label={$t('comments.unread')}
-										></span>
-									{/if}
-									{#if item.author?.username}
-										<!-- The whole entry is a link, so the avatar is not one. -->
-										<PersonAvatar person={item.author} size="xs" linked={false} />
-									{/if}
-									<span class="truncate text-sm font-semibold">{item.author_name}</span>
-									{#if item.mentions_me}
-										<span class="badge badge-primary badge-xs">@</span>
-									{/if}
-									<span class="ml-auto shrink-0 text-xs text-base-content/50"
-										>{when(item.created_at)}</span
+				<div class="max-h-[60vh] overflow-y-auto">
+					{#if shownNotifications.length > 0}
+						<h3 class="px-1 pt-1 text-xs font-semibold uppercase text-base-content/50">
+							{$t('notifications.section_title')}
+						</h3>
+						<ul class="flex flex-col">
+							{#each shownNotifications as item (item.id)}
+								<li>
+									<NotificationRow
+										{item}
+										onnavigate={() => (open = false)}
+										onremoved={dropNotification}
+									/>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					{#if shownComments.length > 0}
+						{#if shownNotifications.length > 0}
+							<h3 class="px-1 pt-2 text-xs font-semibold uppercase text-base-content/50">
+								{$t('notifications.comments_title')}
+							</h3>
+						{/if}
+						<ul class="menu w-full flex-nowrap p-0">
+							{#each shownComments as item (item.id)}
+								<li>
+									<a
+										href={href(item)}
+										class="flex flex-col items-start gap-0.5"
+										onclick={() => (open = false)}
 									>
-								</span>
-								<span class="line-clamp-2 text-xs text-base-content/70">{item.excerpt}</span>
-								<span class="text-xs text-base-content/50">
-									{item.collection.name} ·
-									{item.thread === 'story' ? $t('comments.on_story') : $t('comments.on_plan')}
-									{#if item.day_index}
-										· {$t('story.day_n', { values: { n: item.day_index } })}
-									{/if}
-								</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
+										<span class="flex w-full items-center gap-2">
+											{#if item.unread}
+												<span class="h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true"
+												></span>
+												<span class="sr-only">{$t('comments.unread')}</span>
+											{/if}
+											{#if item.author?.username}
+												<!-- The whole entry is a link, so the avatar is not one. -->
+												<PersonAvatar person={item.author} size="xs" linked={false} />
+											{/if}
+											<span class="truncate text-sm font-semibold">{item.author_name}</span>
+											{#if item.mentions_me}
+												<span class="badge badge-primary badge-xs">@</span>
+											{/if}
+											<span class="ml-auto shrink-0 text-xs text-base-content/50"
+												>{when(item.created_at)}</span
+											>
+										</span>
+										<span class="line-clamp-2 text-xs text-base-content/70">{item.excerpt}</span>
+										<span class="text-xs text-base-content/50">
+											{item.collection.name} ·
+											{item.thread === 'story' ? $t('comments.on_story') : $t('comments.on_plan')}
+											{#if item.day_index}
+												· {$t('story.day_n', { values: { n: item.day_index } })}
+											{/if}
+										</span>
+									</a>
+								</li>
+							{/each}
+						</ul>
+					{:else if commentsFailed}
+						<p class="px-1 py-3 text-center text-xs text-base-content/60">
+							{loading ? '' : $t('comments.inbox_load_failed')}
+						</p>
+					{/if}
+				</div>
 			{/if}
 		</div>
 	{/if}

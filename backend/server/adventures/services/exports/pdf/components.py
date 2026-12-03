@@ -107,7 +107,12 @@ def place_text(ctx: Ctx, location, *, description_max: int = PLACE_DESCRIPTION_M
     if coords:
         out.append(P(coords, s['ItemMeta']))
     if ctx.show_visits if visits is None else visits:
-        for visit in sorted(location.visits.all(), key=lambda v: v.start_date or v.created_at):
+        # Like ``visit_info``: with a viewer, only the visits they travelled on.
+        mine = [
+            v for v in location.visits.all()
+            if ctx.viewer is None or any(t.pk == ctx.viewer.pk for t in v.travelers.all())
+        ]
+        for visit in sorted(mine, key=lambda v: v.start_date or v.created_at):
             start = visit.start_date.date() if visit.start_date else None
             end = visit.end_date.date() if visit.end_date else None
             if start and end and end != start:

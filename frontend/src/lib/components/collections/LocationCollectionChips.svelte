@@ -2,12 +2,10 @@
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { addToast } from '#lib/toasts.js';
-	import {
-		fetchMembership,
-		unlinkLocationFromCollection,
-		type CollectionMembership
-	} from '#lib/collection-membership.js';
+	import { fetchMembership, type CollectionMembership } from '#lib/collection-membership.js';
 	import CollectionPicker from './CollectionPicker.svelte';
+	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
+	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
 	import Folder from '~icons/mdi/folder-outline';
 	import Close from '~icons/mdi/close';
 	import Plus from '~icons/mdi/plus';
@@ -17,9 +15,28 @@
 		locationName?: string;
 		/** Shows the add chip and the picker. */
 		canManage?: boolean;
+		/** Your uuid, so the unlink dialog says "you" for your own copy. */
+		meUuid?: string | null;
+		/** Someone other than its owner added the location (see UnlinkPlaceDialog). */
+		addedByCollaborator?: boolean;
+		/** Who owns the location (see UnlinkPlaceDialog). */
+		ownerUuid?: string | null;
+		/** You may delete the location: the remove dialog offers that too. */
+		canDelete?: boolean;
+		/** The location was deleted from the remove dialog. */
+		ondeleted?: () => void;
 	}
 
-	let { locationId, locationName = '', canManage = false }: Props = $props();
+	let {
+		locationId,
+		locationName = '',
+		canManage = false,
+		meUuid = null,
+		addedByCollaborator = false,
+		ownerUuid = null,
+		canDelete = false,
+		ondeleted
+	}: Props = $props();
 
 	let rows: CollectionMembership[] = $state([]);
 	let pickerOpen = $state(false);
@@ -35,22 +52,13 @@
 
 	onMount(load);
 
-	async function remove(row: CollectionMembership) {
-		if (
-			row.placements.length > 0 &&
-			!confirm(
-				$t('collection.unlink_plan_warning', {
-					values: { days: String(row.placements.length), name: row.name }
-				})
-			)
-		) {
-			return;
-		}
-		const removed = await unlinkLocationFromCollection(locationId, row.id);
-		if (removed === null) {
-			addToast('error', $t('adventures.collection_remove_location_error'));
-			return;
-		}
+	// The row being taken out. The dialog asks the server what that would change first.
+	let removing: CollectionMembership | null = $state(null);
+
+	// Delete location, chosen in the remove dialog instead.
+	let deleting = $state(false);
+
+	async function removed() {
 		addToast('info', $t('adventures.collection_remove_location_success'));
 		await load();
 	}
@@ -63,13 +71,22 @@
 				<Folder class="h-4 w-4" />
 				<a href="/collections/{row.id}" class="link link-hover">{row.name}</a>
 				{#if row.can_unlink}
+					<!-- One removal at a time: while the dialog checks one, its chip spins and the others wait. -->
 					<button
 						type="button"
 						class="btn btn-ghost btn-xs btn-circle h-5 min-h-0 w-5"
 						aria-label={$t('collection.remove_from_named', { values: { name: row.name } })}
-						onclick={() => remove(row)}
+						disabled={removing !== null}
+						aria-busy={removing?.id === row.id}
+						onclick={() => {
+							if (!removing) removing = row;
+						}}
 					>
-						<Close class="h-3 w-3" />
+						{#if removing?.id === row.id}
+							<span class="loading loading-spinner loading-xs"></span>
+						{:else}
+							<Close class="h-3 w-3" />
+						{/if}
 					</button>
 				{/if}
 			</span>
@@ -91,7 +108,42 @@
 	<CollectionPicker
 		{locationId}
 		{locationName}
+		{meUuid}
+		{addedByCollaborator}
 		onchange={load}
 		onclose={() => (pickerOpen = false)}
+	/>
+{/if}
+
+{#if removing}
+	{#key removing.id}
+		<UnlinkPlaceDialog
+			{locationId}
+			collectionId={removing.id}
+			collectionName={removing.name}
+			{meUuid}
+			{addedByCollaborator}
+			{ownerUuid}
+			canDelete={canDelete && Boolean(ondeleted)}
+			ondelete={() => {
+				removing = null;
+				deleting = true;
+			}}
+			onunlinked={removed}
+			onclose={() => (removing = null)}
+		/>
+	{/key}
+{/if}
+
+{#if deleting}
+	<LocationDeleteConfirm
+		location={{
+			id: locationId,
+			user: ownerUuid ? { uuid: ownerUuid } : null,
+			can_delete: canDelete
+		}}
+		{meUuid}
+		ondeleted={() => ondeleted?.()}
+		onclose={() => (deleting = false)}
 	/>
 {/if}

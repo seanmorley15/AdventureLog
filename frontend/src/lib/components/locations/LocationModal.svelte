@@ -273,7 +273,12 @@
 		void loadIntegrations();
 	});
 
+	// Escape can reach close() twice (the box's keydown, then the dialog's own cancel): tell the parent once.
+	let closed = false;
+
 	function close() {
+		if (closed) return;
+		closed = true;
 		// If a save occurred, notify the parent with appropriate event
 		if (didSave) {
 			if (locationToEdit) {
@@ -294,7 +299,16 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<dialog id="my_modal_1" class="modal modal-bottom md:modal-middle backdrop-blur-xs">
+<!-- Escape with focus anywhere (also on the page, once a removed row took it) is the dialog's cancel:
+	close the same way as the Close button, so the parent hears about saves and unmounts it. -->
+<dialog
+	id="my_modal_1"
+	class="modal modal-bottom md:modal-middle backdrop-blur-xs"
+	oncancel={(event) => {
+		event.preventDefault();
+		close();
+	}}
+>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
@@ -496,6 +510,7 @@
 					bind:visits={location.visits}
 					bind:trails={location.trails}
 					objectId={location.id}
+					ownerUuid={location.user?.uuid ?? user?.uuid ?? null}
 					on:back={() => setStep(2)}
 					on:close={() => close()}
 					on:visitAdded={() => {

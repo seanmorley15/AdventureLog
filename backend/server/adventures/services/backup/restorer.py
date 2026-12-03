@@ -3,6 +3,11 @@
 The same restorer reads a whole-account backup (which replaces what the user had, so the
 caller clears it first) and a collection archive (which adds one collection next to
 what the user already has). The options say which.
+
+Every place is restored as the importer's own, ``travelled_copy`` ones (someone else's place the
+user travelled to) too. Restored into the account that still travels there, a ``travelled_copy``
+visit the importer is still on at the original (``travelled_from``, the same start and end) is not
+made twice: what they added to it goes back onto that visit, and only the rest make a copy.
 """
 
 import logging
@@ -31,6 +36,7 @@ from adventures.utils.collection_type import (
     resolve_imported_collection_type,
 )
 from core.geo import make_point
+from core.parsing import as_uuid
 from core.timezones import timezone_or_utc
 from worldtravel.models import Region
 from worldtravel.services import mark_cities_visited, mark_regions_visited, resolve_city
@@ -260,9 +266,41 @@ class BackupRestorer:
             if collection_export_id in self.collections:
                 location.collections.add(self.collections[collection_export_id])
 
+    def _still_travelled(self, adv_data):
+        """
+        ``{(start, end): visit}``: for a ``travelled_copy`` place, the visits the importer is still on
+        at the original, when it is still someone else's place on this server.
+        """
+        original_id = as_uuid(adv_data.get('travelled_from')) if adv_data.get('travelled_copy') else None
+        if original_id is None:
+            return {}
+        return {
+            (visit.start_date, visit.end_date): visit
+            for visit in Visit.objects.filter(location_id=original_id, travelers=self.user).exclude(
+                location__user=self.user
+            ).select_related('location')
+        }
+
+    @staticmethod
+    def _when(value):
+        return parse_datetime(value) if isinstance(value, str) else value
+
     def _locations(self):
         for adv_data in self.data.get('locations', []):
             export_id = adv_data['export_id']
+
+            still = self._still_travelled(adv_data)
+            if still:
+                rest = []
+                for visit_data in adv_data.get('visits', []):
+                    visit = still.get((self._when(visit_data.get('start_date')), self._when(visit_data.get('end_date'))))
+                    if visit is None:
+                        rest.append(visit_data)
+                    else:
+                        self._visit_contents(visit.location, visit, visit_data)
+                if not rest:
+                    continue
+                adv_data = {**adv_data, 'visits': rest}
 
             existing = self._existing_location(adv_data)
             if existing is not None:
@@ -360,13 +398,18 @@ class BackupRestorer:
             self.images['visit'].setdefault(key, [])
             self.visits[key] = visit
 
+        created = self._visit_contents(location, visit, visit_data)
+        if visit_export_id is not None:
+            self.images['visit'][key].extend(created)
+
+    def _visit_contents(self, location, visit, visit_data):
+        """A visit's activities, photos and files from the file. Returns the photos created."""
         for activity_data in visit_data.get('activities', []):
             self._visit_activity(location, visit, activity_data)
 
         created = self._images(visit_data.get('images', []), ContentType.objects.get_for_model(Visit), visit.id)
-        if visit_export_id is not None:
-            self.images['visit'][key].extend(created)
         self._attachments(visit_data.get('attachments', []), ContentType.objects.get_for_model(Visit), visit.id)
+        return created
 
     def _visit_activity(self, location, visit, activity_data):
         trail = None

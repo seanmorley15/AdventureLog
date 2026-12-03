@@ -291,12 +291,15 @@ def _stop_name(item):
     return getattr(obj, 'name', None) or 'Stop'
 
 
-def promote_day_activity(activity, placement=None, visit_date=None):
+def promote_day_activity(activity, placement=None, visit_date=None, travelers=None, actor=None):
     """
     Copy a day activity's GPX, times, and photos onto one location stop's visit.
 
     The day activity stays where it is. A second call returns the copy already made.
     One location stop on the day is the default. Several stops need ``placement``.
+    The stop is logged with ``travelers`` and ``actor`` as ``log_visited`` takes them, and the
+    copy (with its photos) belongs to the signed-in actor who logged it. Without one (a guest
+    link, or the system) the visit keeps its owner default and the copy is the location owner's.
     """
     from .errors import DayPlanError
     from .visits import log_visited
@@ -331,8 +334,9 @@ def promote_day_activity(activity, placement=None, visit_date=None):
             raise DayPlanError('That stop is not on this day.')
         placement = match
 
-    visit, _created = log_visited(placement, visit_date)
-    owner = visit.location.user
+    visit, _created = log_visited(placement, visit_date, travelers, actor)
+    by = getattr(actor, 'user', actor)
+    owner = by if by is not None and by.is_authenticated else visit.location.user
     copy = Activity(user=owner, visit=visit)
     for field in COPY_FIELDS:
         setattr(copy, field, getattr(activity, field))
@@ -347,11 +351,12 @@ def promote_day_activity(activity, placement=None, visit_date=None):
     return visit, copy, True
 
 
-def promote_ready_activities(day, visit_date=None):
+def promote_ready_activities(day, visit_date=None, travelers=None, actor=None):
     """
     Copy each unlogged day activity when the day has one location stop.
 
-    Several stops are left for the activity's own Log visit button.
+    Several stops are left for the activity's own Log visit button. ``travelers`` and ``actor``
+    go to ``promote_day_activity``.
     Returns ``(promoted activities, activities that still need a stop)``.
     """
     activities = list(
@@ -364,7 +369,9 @@ def promote_ready_activities(day, visit_date=None):
         return [], activities if stops else []
     promoted = []
     for activity in activities:
-        promote_day_activity(activity, placement=stops[0], visit_date=visit_date)
+        promote_day_activity(
+            activity, placement=stops[0], visit_date=visit_date, travelers=travelers, actor=actor
+        )
         promoted.append(activity)
     return promoted, []
 

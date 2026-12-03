@@ -1,4 +1,5 @@
 from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import viewsets
@@ -9,6 +10,8 @@ from adventures.permissions import ContentImagePermission
 from adventures.serializers import AttachmentSerializer
 from adventures.serializers.media import AttachmentTargetSerializer, AttachmentUploadSerializer
 from adventures.services.media_quota import ensure_media_storage_available, get_uploaded_file_size
+from adventures.services.stored_files import delete_replaced_file
+from adventures.services.visit_access import readable_visits_q
 from adventures.views.mixins import ContentObjectMixin
 from core.serializers import validated
 
@@ -101,19 +104,9 @@ class AttachmentViewSet(ContentObjectMixin, viewsets.ModelViewSet):
                 Q(object_id__in=Transportation.objects.filter(collection__shared_with=self.request.user).values_list('id', flat=True))
             ) |
             (
-                # Visits - access through location's user
+                # Visits: the ones you may see (``services.visit_access``) at places you reach.
                 Q(content_type=ContentType.objects.get_for_model(Visit)) &
-                Q(object_id__in=Visit.objects.filter(location__user=self.request.user).values_list('id', flat=True))
-            ) |
-            (
-                # Visits - access through shared locations
-                Q(content_type=ContentType.objects.get_for_model(Visit)) &
-                Q(object_id__in=Visit.objects.filter(location__collections__shared_with=self.request.user).values_list('id', flat=True))
-            ) |
-            (
-                # Visits - access through collections owned by user
-                Q(content_type=ContentType.objects.get_for_model(Visit)) &
-                Q(object_id__in=Visit.objects.filter(location__collections__user=self.request.user).values_list('id', flat=True))
+                Q(object_id__in=Visit.objects.filter(readable_visits_q(self.request.user)).values_list('id', flat=True))
             )
         ).distinct()
 
@@ -135,13 +128,17 @@ class AttachmentViewSet(ContentObjectMixin, viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         upload_file = serializer.validated_data.get('file')
+        old_name = None
         if upload_file:
             # The new file replaces the old one, so the old one stops counting.
             old_name = serializer.instance.file.name if serializer.instance.file else None
             ensure_media_storage_available(
                 serializer.instance.user, get_uploaded_file_size(upload_file), exclude_names=[old_name]
             )
-        serializer.save()
+        with transaction.atomic():
+            serializer.save()
+            if old_name and old_name != serializer.instance.file.name:
+                delete_replaced_file(ContentAttachment, 'file', old_name)
 
     def _get_attachment_user(self, content_object):
         """

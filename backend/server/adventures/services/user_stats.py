@@ -1,8 +1,5 @@
-from datetime import datetime, time, timedelta, timezone as dt_timezone
-
 from django.contrib.auth import get_user_model
-from django.db.models import Sum, Avg, Max, Count
-from django.utils import timezone
+from django.db.models import Sum, Avg, Max, Count, Q
 
 from adventures.models import Location, Collection, Activity, Visit
 from adventures.utils.sports_types import SPORT_CATEGORIES
@@ -15,19 +12,32 @@ User = get_user_model()
 class UserStatsService:
     """Build travel and activity statistics for a user profile."""
 
-    def get_visited_locations_count(self, user):
+    def get_visited_locations_count(self, user, within=None):
         """
-        Places with a visit that has started, by the UTC date (the rule in
-        ``is_location_visited``), counted in the database.
+        Places with a visit that counts as visited for the person (started by its own time zone,
+        they travelled, and they are not waiting to confirm it: the rule in ``is_location_visited``),
+        counted in the database. ``within`` (a location queryset) counts only those, so a count
+        shown beside it never exceeds it.
         """
-        tomorrow = timezone.now().date() + timedelta(days=1)
-        cutoff = datetime.combine(tomorrow, time.min, tzinfo=dt_timezone.utc)
+        from adventures.services.visited import counted_q
+
+        visits = Visit.objects.filter(counted_q(user))
+        if within is not None:
+            visits = visits.filter(location__in=within.values('pk'))
         return (
-            Visit.objects.filter(location__user=user, start_date__lt=cutoff)
+            visits
             .values('location_id')
             .distinct()
             .count()
         )
+
+    def get_locations_count(self, user):
+        """
+        The places ``get_visited_locations_count`` counts from: the ones the person owns plus every
+        place they are a traveler on, started or not, so visited never exceeds it.
+        """
+        travelled = Visit.objects.filter(travelers=user).values('location_id')
+        return Location.objects.filter(Q(user=user) | Q(pk__in=travelled)).count()
 
     def _can_view_location(self, request_user, profile_user, location):
         if not location:
@@ -249,9 +259,10 @@ class UserStatsService:
         }
 
     def build_user_stats(self, user, request_user, *, include_categories=True):
-        location_count = Location.objects.filter(user=user.id).count()
+        location_count = self.get_locations_count(user)
         visited_location_count = self.get_visited_locations_count(user)
-        trips_count = Collection.objects.filter(user=user.id).count()
+        # Collections they own plus the ones they are a member of.
+        trips_count = Collection.objects.filter(Q(user=user.id) | Q(shared_with=user.id)).distinct().count()
         visited_city_count = VisitedCity.objects.filter(user=user.id).count()
         total_cities = City.objects.count()
         # A place the dataset lists twice (Puerto Rico as a country and as a US region) counts once.

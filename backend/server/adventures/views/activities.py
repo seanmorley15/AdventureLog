@@ -8,7 +8,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from adventures.access.audience import can_edit, member_collections_q
-from adventures.models import Activity, CollectionItineraryItem
+from adventures.models import Activity, CollectionItineraryItem, Location, Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess
 from adventures.serializers import (
     ActivityAnalysisSerializer,
@@ -17,28 +17,20 @@ from adventures.serializers import (
     CollectionItineraryItemSerializer,
     VisitSerializer,
 )
-from adventures.serializers.day_plan import DayDateField
+from adventures.serializers.day_plan import DayDateField, LogVisitSerializer
 from adventures.services.activities import analyze_track, prepare_activity_file, read_track, track_to_gpx
 from adventures.services.day_plan import DayPlanError
 from adventures.services.day_plan.files import activity_collection, promote_day_activity
 from adventures.utils.geojson import gpx_bytes_to_geojson
 from adventures.services.media_quota import ensure_media_storage_available, get_uploaded_file_size
+from adventures.services.stored_files import delete_replaced_file
+from adventures.services.visit_access import ensure_can_change_visit, readable_visits_q
+from adventures.services.visited import where_ive_been_q
 from core.exceptions import APIError
 from core.serializers import validated
 
 
-def delete_replaced_gpx(gpx_file):
-    """Queue removal of a track file an update replaced, once the update commits."""
-    from adventures.tasks import delete_stored_file
-
-    transaction.on_commit(
-        lambda: delete_stored_file.defer(
-            model_label=Activity._meta.label, field_name='gpx_file', name=gpx_file.name
-        )
-    )
-
-
-class ActivityLogVisitSerializer(serializers.Serializer):
+class ActivityLogVisitSerializer(LogVisitSerializer):
     placement = serializers.UUIDField(
         required=False, allow_null=True,
         help_text='The location stop to log it on, when the day has more than one.',
@@ -50,11 +42,17 @@ _QUOTA = OpenApiResponse(description="The GPX file would exceed the owner's medi
 
 
 @extend_schema_view(
+    list=extend_schema(
+        description='Activities on the visits you may see at places you own or have been to (you are a traveler on '
+        'one of its visits and still reach it through a collection), plus the day and Ideas activities of your '
+        'trips: what your map shows. Other places of shared trips are left out here; their activities can still be '
+        'read one by one.',
+    ),
     create=extend_schema(
         description='Attach it to a `visit`, a trip `day`, or a `collection` (its Ideas). Send `multipart/form-data` '
         'with a `gpx_file` (a GPX, FIT, TCX, KML or KMZ track) to fill in the activity: every field missing from the '
-        'request is worked out from the file, and the file is stored as GPX. A day or Ideas activity belongs to the '
-        'collection owner.',
+        'request is worked out from the file, and the file is stored as GPX. A visit activity belongs to you, the '
+        'person adding it; a day or Ideas activity belongs to the collection owner.',
         responses={201: ActivitySerializer, 413: _QUOTA},
     ),
     update=extend_schema(responses={200: ActivitySerializer, 413: _QUOTA}),
@@ -85,6 +83,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
         - The owner of the location
         - The location is in a collection that is shared with the user
         - The location is in a collection that the user owns
+        and the visit is one they may see (``services.visit_access``).
         """
         if getattr(self, 'swagger_fake_view', False):
             return Activity.objects.none()
@@ -97,10 +96,11 @@ class ActivityViewSet(viewsets.ModelViewSet):
         if not authenticated:
             return self._with_related(Activity.objects.filter(day_filter)).distinct()
 
-        # Place activities, through the visit's location.
-        location_filter = Q(visit__location__user=user)
-        location_filter |= Q(visit__location__collections__shared_with=user)
-        location_filter |= Q(visit__location__collections__user=user)
+        # Place activities, through the visits you may see at places you reach (``visit_access``).
+        location_filter = Q(visit__in=Visit.objects.filter(readable_visits_q(user)).values('pk'))
+        if self.action == 'list':
+            # The list feeds your map: only places you own or have been to, not every place of every trip.
+            location_filter &= Q(visit__location__in=Location.objects.filter(where_ive_been_q(user)).values('pk'))
 
         return self._with_related(Activity.objects.filter(location_filter | day_filter)).distinct()
 
@@ -130,14 +130,18 @@ class ActivityViewSet(viewsets.ModelViewSet):
             return
         if visit is None or visit.location is None:
             raise APIError('An activity belongs to a visit, a trip day, or Ideas.', code='invalid')
-        if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, visit.location):
+        if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, visit):
             raise PermissionDenied("You do not have permission to add an activity to this location.")
+        ensure_can_change_visit(self.request, visit)
 
     def perform_create(self, serializer):
         """
         Set the user when creating an activity.
 
-        A day activity is owned by the collection owner and does not create a visit.
+        A visit activity belongs to the person who added it (a guest link, with no account, adds it
+        for the location owner), so it counts in their stats and goes with them when they leave. A
+        day or Ideas activity is owned by the collection owner and does not create a visit. The
+        track is checked against the storage of the location or collection owner.
         """
         visit = serializer.validated_data.get('visit')
         day = serializer.validated_data.get('day')
@@ -150,7 +154,9 @@ class ActivityViewSet(viewsets.ModelViewSet):
             prepare_activity_file(serializer.validated_data, gpx_file)
             ensure_media_storage_available(owner, get_uploaded_file_size(serializer.validated_data['gpx_file']))
 
-        serializer.save(user=owner)
+        uploader = self.request.user
+        on_visit = day is None and ideas is None
+        serializer.save(user=uploader if on_visit and uploader.is_authenticated else owner)
 
     def perform_update(self, serializer):
         instance = serializer.instance
@@ -175,6 +181,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
         elif location is not None:
             if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, location):
                 raise PermissionDenied("You do not have permission to update this activity.")
+            ensure_can_change_visit(self.request, instance.visit)
             owner = location.user
         else:
             raise PermissionDenied("You do not have permission to update this activity.")
@@ -194,7 +201,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
             serializer.save()
             if replaced_file is not None:
                 # The old track is no longer referenced once the new one is saved.
-                delete_replaced_gpx(replaced_file)
+                delete_replaced_file(Activity, 'gpx_file', replaced_file.name)
 
     @extend_schema(
         request={'multipart/form-data': ActivityAnalyzeRequestSerializer},
@@ -239,9 +246,10 @@ class ActivityViewSet(viewsets.ModelViewSet):
             location = instance.visit.location if instance.visit_id else None
             if location and not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, location):
                 raise PermissionDenied("You do not have permission to delete this activity.")
+            if location:
+                ensure_can_change_visit(self.request, instance.visit)
 
-        if instance.gpx_file:
-            instance.gpx_file.delete(save=False)
+        # The track goes with the row (adventures.signals): another activity may share the file.
         for image in instance.images.all():
             image.delete()
         instance.delete()
@@ -256,7 +264,10 @@ class ActivityViewSet(viewsets.ModelViewSet):
                 'item': CollectionItineraryItemSerializer(required=False, help_text='The stop it was logged on.'),
             }), description='A visit was created.'),
             200: OpenApiResponse(description='Logged on an existing visit; same body.'),
-            400: OpenApiResponse(description='`stop_required` (pick a `placement`), `date_required`, or invalid input.'),
+            400: OpenApiResponse(
+                description='`stop_required` (pick a `placement`), `date_required`, `traveler_not_allowed` or '
+                '`traveler_required` for the people named, or invalid input.'
+            ),
         },
     )
     @action(detail=True, methods=['post'], url_path='log-visit')
@@ -265,7 +276,8 @@ class ActivityViewSet(viewsets.ModelViewSet):
         Log a day activity as a visit
 
         Copies a trip-day activity onto the visit of one location stop on that day (creating
-        the visit when needed). The day activity stays on the day.
+        the visit when needed). The day activity stays on the day. The people you name are the
+        visit's travelers (you, when you name nobody), as for logging a stop; the copy is yours.
         """
         activity = self.get_object()
         if not can_edit(request, activity_collection(activity)):
@@ -276,7 +288,10 @@ class ActivityViewSet(viewsets.ModelViewSet):
             placement = CollectionItineraryItem.objects.filter(pk=params['placement']).first()
             if placement is None:
                 raise DayPlanError('That stop is not on this day.')
-        visit, _copy, created = promote_day_activity(activity, placement=placement, visit_date=params.get('date'))
+        visit, _copy, created = promote_day_activity(
+            activity, placement=placement, visit_date=params.get('date'),
+            travelers=params.get('traveler_uuids'), actor=request,
+        )
         activity.refresh_from_db()
         placement = activity.promoted_activity and CollectionItineraryItem.objects.filter(
             logged_visit=visit, object_id=visit.location_id

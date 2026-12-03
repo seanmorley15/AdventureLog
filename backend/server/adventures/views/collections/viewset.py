@@ -2,6 +2,7 @@ from django.db.models import Count, F, Q, Prefetch
 from django.db.models.functions import Lower
 from django.db import transaction
 from drf_spectacular.utils import (
+    OpenApiResponse,
     OpenApiParameter,
     PolymorphicProxySerializer,
     extend_schema,
@@ -28,7 +29,7 @@ from adventures.models import (
 )
 from adventures.permissions import CollectionShared
 from adventures.services.collections.duplicate import duplicate_collection
-from adventures.views.mixins import PaginatedResponseMixin
+from adventures.views.mixins import PaginatedResponseMixin, preview_response, refuse_anonymous_preview
 from adventures.access.audience import audience_for_request, readable_collections_q
 from adventures.utils.query_optimization import media_prefetches, optimize_locations
 from adventures.services.story import build_story_payload
@@ -48,7 +49,9 @@ from core import pagination
 from core.exceptions import APIError
 from core.sync import ClientIdsMixin, ConditionalWritesMixin
 from core.serializers import validated
-from adventures.services import day_plan
+from adventures.services import day_plan, traveler_previews, travelers
+from adventures.throttling import SharingPreviewThrottle
+from adventures.serializers.sharing import CollectionDeletePreviewSerializer
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -56,6 +59,7 @@ logger = logging.getLogger(__name__)
 
 
 from .exports import ExportActionsMixin
+from .rejoin import RejoinActionsMixin
 from .sharing import SharingActionsMixin
 
 
@@ -69,9 +73,17 @@ from .sharing import SharingActionsMixin
         'Changing `visibility` does not change the records inside.',
     ),
     partial_update=extend_schema(description='Owner only. Like PUT, for the fields you send.'),
-    destroy=extend_schema(description='Owner only. Deletes the collection; records in it that belong to you stay.'),
+    destroy=extend_schema(
+        description='Owner only. Deletes the collection; records in it that belong to you stay. People who travelled '
+        'to a place in it and can no longer reach it get their own copy with their visits. '
+        '`GET /api/collections/{id}/deletion-preview/` says who that would be and what would go with it.',
+        responses={204: OpenApiResponse(description='Deleted.')},
+    ),
 )
-class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMixin, ExportActionsMixin, PaginatedResponseMixin, viewsets.ModelViewSet):
+class CollectionViewSet(
+    ConditionalWritesMixin, ClientIdsMixin, SharingActionsMixin, RejoinActionsMixin, ExportActionsMixin,
+    PaginatedResponseMixin, viewsets.ModelViewSet,
+):
     """
     Collections group places, stays, journeys, notes and checklists. A **folder** is a plain group;
     a **trip** has dates or a number of days and a day plan.
@@ -85,6 +97,20 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
     serializer_class = CollectionSerializer
     permission_classes = [CollectionShared]
     pagination_class = pagination.StandardResultsSetPagination
+
+    @extend_schema(responses=CollectionDeletePreviewSerializer)
+    @action(detail=True, methods=['get'], url_path='deletion-preview', throttle_classes=[SharingPreviewThrottle])
+    def deletion_preview(self, request, pk=None):
+        """
+        Preview deleting a collection
+
+        What `DELETE /api/collections/{id}/` would do, changing nothing: who would get their own
+        copy of which places, and what would go with the original places. Owner only.
+        """
+        refuse_anonymous_preview(request)
+        collection = self.get_object()
+        summary = traveler_previews.release_summary(travelers.collections_release_plan([collection]), request.user)
+        return preview_response(CollectionDeletePreviewSerializer(summary, context={'request': request}).data)
 
     def get_permissions(self):
         # Listing is about your own collections. The other actions also serve guest links.
@@ -146,11 +172,11 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
 
     def get_base_queryset(self):
         """Base queryset logic extracted for reuse"""
-        if self.action == 'destroy':
+        if self.action in ('destroy', 'deletion_preview'):
             queryset = Collection.objects.filter(user=self.request.user.id)
         elif self.action in ['update', 'partial_update']:
             queryset = Collection.objects.filter(user=self.request.user.id)
-        elif self.action == 'leave':
+        elif self.action in ('leave', 'leave_preview'):
             queryset = Collection.objects.filter(
                 Q(user=self.request.user.id) | Q(shared_with=self.request.user)
             ).distinct()
@@ -294,7 +320,8 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
         Copy a collection
 
         Owner only. Makes a private copy with everything in it and its day plan, without the
-        members or guest links.
+        members or guest links. Only the locations you own are linked to the copy; members'
+        locations (and their stops) are left out, since the copy has no members.
         """
         original = self.get_object()
         if original.user != request.user:

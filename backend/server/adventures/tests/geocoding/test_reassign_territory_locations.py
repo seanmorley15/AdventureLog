@@ -129,3 +129,39 @@ class ReassignTerritoryLocationsTests(TestCase):
         self._run('--apply')
 
         self.assertIn('Moved 0 location(s).', self._run('--apply'))
+
+
+class ForgetLeftMarksTests(TestCase):
+    """A visited region or city stays while the user still has a place there they travelled to."""
+
+    def setUp(self):
+        from adventures.models import Collection
+
+        self.user = CustomUser.objects.create_user(username='left-user', email='left@example.com', password='x')
+        self.friend = CustomUser.objects.create_user(username='left-friend', email='friend@example.com', password='x')
+        self.country = Country.objects.create(name='Somewhere', country_code='SW', coordinates=make_point(0, 0))
+        self.region = Region.objects.create(id='SW-1', name='One', country=self.country)
+        self.city = City.objects.create(id='SW-1-1', name='Town', region=self.region)
+        trip = Collection.objects.create(user=self.friend, name='Trip')
+        trip.shared_with.add(self.user)
+        place = Location.objects.create(user=self.friend, name='Cafe', region=self.region, city=self.city)
+        place.collections.add(trip)
+        Visit.objects.create(location=place, start_date=timezone.now() - timedelta(days=1)).travelers.set([self.user])
+        VisitedRegion.objects.create(user=self.user, region=self.region)
+        VisitedCity.objects.create(user=self.user, city=self.city)
+
+    def _forget(self):
+        from adventures.management.commands.reassign_territory_locations import Command
+
+        Command._forget_left({(self.user.pk, self.region.pk)}, {(self.user.pk, self.city.pk)})
+
+    def test_a_travelled_place_keeps_the_marks(self):
+        self._forget()
+        self.assertTrue(VisitedRegion.objects.filter(user=self.user, region=self.region).exists())
+        self.assertTrue(VisitedCity.objects.filter(user=self.user, city=self.city).exists())
+
+    def test_without_one_the_marks_go(self):
+        Location.objects.filter(name='Cafe').delete()
+        self._forget()
+        self.assertFalse(VisitedRegion.objects.filter(user=self.user, region=self.region).exists())
+        self.assertFalse(VisitedCity.objects.filter(user=self.user, city=self.city).exists())

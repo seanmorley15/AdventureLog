@@ -1,5 +1,6 @@
 import { sequence, type Handle, type HandleServerError } from '@sveltejs/kit/hooks';
 import { themes } from '#lib';
+import { supportedLocale } from '#lib/i18n-locales.js';
 import {
 	clearSessionCookie,
 	getServerEndpoint,
@@ -25,6 +26,7 @@ export const authHook: Handle = async ({ event, resolve }) => {
 	event.locals.cloudMode = false;
 	event.locals.pendingInviteCount = 0;
 	event.locals.unreadCommentCount = 0;
+	event.locals.unreadNotificationCount = 0;
 
 	try {
 		if (event.url.pathname.startsWith('/immich/')) {
@@ -76,6 +78,7 @@ export const authHook: Handle = async ({ event, resolve }) => {
 		event.locals.cloudMode = payload.cloud_mode ?? false;
 		event.locals.pendingInviteCount = payload.pending_invite_count ?? 0;
 		event.locals.unreadCommentCount = payload.unread_comment_count ?? 0;
+		event.locals.unreadNotificationCount = payload.unread_notification_count ?? 0;
 		setSessionFromResponse(event, userFetch);
 	} catch (error) {
 		console.error('Error in authHook:', error);
@@ -113,7 +116,8 @@ export const themeHook: Handle = async ({ event, resolve }) => {
 };
 
 export const i18nHook: Handle = async ({ event, resolve }) => {
-	let locale = event.cookies.get('locale');
+	// Only a language the app has: a stale or hand-edited cookie falls back like no cookie.
+	const locale = supportedLocale(event.cookies.get('locale'));
 	if (!locale) {
 		return await resolve(event);
 	}

@@ -30,6 +30,7 @@ from .data import (
     resolve_item,
     travelers,
     trip_day_count,
+    trip_travelers,
 )
 from .fonts import pdf_markup
 from .layout import HERO_HEIGHT, Anchor, Ctx, EndMarker, cover_date_line, render_book
@@ -93,7 +94,7 @@ def _nights(collection: Collection, days: Optional[int]) -> Optional[int]:
     return max(days - 1, 0) if days else None
 
 
-def build_trip_book(collection: Collection, options: PdfOptions, story: bool = False) -> bytes:
+def build_trip_book(collection: Collection, options: PdfOptions, story: bool = False, viewer=None) -> bytes:
     styles = build_styles()
     media = MediaCache(enabled=options.photos)
     maps = MapRenderer()
@@ -107,7 +108,7 @@ def build_trip_book(collection: Collection, options: PdfOptions, story: bool = F
 
     def make_story(refs: Dict[str, int], total: int) -> List:
         ctx = Ctx(collection=collection, options=options, story=story, styles=styles,
-                  width=width - 80, media=media, maps=maps, refs=refs, total_pages=total)
+                  width=width - 80, media=media, maps=maps, refs=refs, total_pages=total, viewer=viewer)
         out: List = []
         out.extend(_cover(ctx, day_groups))
         numbering: Dict[str, List[int]] = defaultdict(list)
@@ -164,10 +165,15 @@ def _cover(ctx: Ctx, day_groups: List[Dict[str, Any]]) -> List:
         out.append(Spacer(1, 14))
     out.extend(body_paragraphs(c.description, s['CoverBody'], max_length=700))
     if not ctx.story:
+        # Who was there, from the logged visits; before anything is logged, who it is shared with.
         people = travelers(c)
-        if len(people) > 1:
+        went = trip_travelers(c)
+        if went and (len(went) > 1 or len(people) > 1):
             out.append(Spacer(1, 6))
-            out.append(Paragraph('<b>Travelers</b>  ' + pdf_markup(', '.join(people)), s['CoverBody']))
+            out.append(Paragraph('<b>Travelers</b>  ' + pdf_markup(', '.join(went)), s['CoverBody']))
+        elif not went and len(people) > 1:
+            out.append(Spacer(1, 6))
+            out.append(Paragraph('<b>Shared with</b>  ' + pdf_markup(', '.join(people[1:])), s['CoverBody']))
     out.append(NextPageTemplate('body'))
     out.append(PageBreak())
     return out

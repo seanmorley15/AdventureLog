@@ -1,7 +1,17 @@
 <script lang="ts">
 	import { run } from 'svelte/legacy';
 
-	import type { Collection, Trail, Activity, Visit, TransportationVisit } from '#lib/types.js';
+	import type {
+		Collection,
+		Trail,
+		Activity,
+		Visit,
+		TransportationVisit,
+		TravelerSummary
+	} from '#lib/types.js';
+	import { travelerName } from '#lib/travelers.js';
+	import TravelerPicker from './TravelerPicker.svelte';
+	import VisitTravelers from './VisitTravelers.svelte';
 	import TimezoneSelector from '../TimezoneSelector.svelte';
 	import { defaultTimezone } from '#lib/dateUtils.js';
 	import { t } from 'svelte-i18n';
@@ -16,7 +26,7 @@
 	} from '#lib/dateUtils.js';
 	import { dateFormatFromUser } from '#lib/dateFormat.js';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { isVisitAllDay, allDayDatePart } from '#lib';
 	import { createEventDispatcher } from 'svelte';
 
@@ -38,6 +48,7 @@
 	import ActivityCard from '../cards/ActivityCard.svelte';
 	import DateInput from '../shared/DateInput.svelte';
 	import { addToast } from '#lib/toasts.js';
+	import { apiErrorMessage } from '#lib/api/index.js';
 	import CalendarTodayIcon from '~icons/mdi/calendar-today';
 
 	interface Props {
@@ -52,6 +63,8 @@
 		trails?: Trail[];
 		measurementSystem?: 'metric' | 'imperial';
 		initialVisitDate?: string | null; // Used to pre-fill visit date when adding from itinerary planner
+		/** The uuid of the location's owner; only they may delete a visit for everyone. */
+		ownerUuid?: string | null;
 	}
 
 	let {
@@ -64,7 +77,8 @@
 		objectId,
 		trails = $bindable([]),
 		measurementSystem = 'metric',
-		initialVisitDate = $bindable(null)
+		initialVisitDate = $bindable(null),
+		ownerUuid = null
 	}: Props = $props();
 
 	const dateFormat = $derived(dateFormatFromUser(page.data?.user));
@@ -72,6 +86,51 @@
 	const dispatch = createEventDispatcher();
 
 	// Types
+
+	// Who was there. The signed-in user is on a new visit unless the picker says otherwise.
+	const currentUserUuid: string | null = page.data?.user?.uuid ?? null;
+	let travelerCandidates: TravelerSummary[] = $state([]);
+	let selectedTravelers: string[] = $state(currentUserUuid ? [currentUserUuid] : []);
+	// With only the current user to pick, there is nothing to choose.
+	let showTravelerPicker = $derived(
+		travelerCandidates.some((person) => person.uuid !== currentUserUuid)
+	);
+	// A visit needs someone on it: saving waits while the picker has nobody checked.
+	// (travelersMissing is defined below, after visitIdEditing.)
+	// A visit waiting on the delete confirmation because other people were on it.
+	let pendingDelete: Visit | null = $state(null);
+	let isDeletingVisit = $state(false);
+
+	async function loadTravelerCandidates() {
+		try {
+			const response = await fetch(`/api/locations/${objectId}/traveler-candidates/`);
+			if (response.ok) travelerCandidates = await response.json();
+		} catch (error) {
+			console.error('Error loading who can be on a visit:', error);
+		}
+	}
+
+	function resetTravelers() {
+		selectedTravelers = currentUserUuid ? [currentUserUuid] : [];
+	}
+
+	function othersOn(visit: Visit): TravelerSummary[] {
+		return (visit.travelers ?? []).filter((person) => person.uuid !== currentUserUuid);
+	}
+
+	const isLocationOwner = $derived(Boolean(currentUserUuid && ownerUuid === currentUserUuid));
+	// Ties the "Today" buttons to the picker's message while it has nobody checked.
+	const uid = $props.id();
+	const pickerMessageId = `visit-travelers-${uid}`;
+
+	function onVisit(visit: Visit): boolean {
+		return (visit.travelers ?? []).some((person) => person.uuid === currentUserUuid);
+	}
+
+	/** The server lets the location owner or a traveler remove a visit; anyone else is refused. */
+	function canRemove(visit: Visit): boolean {
+		return isLocationOwner || onVisit(visit);
+	}
 
 	// Component state
 	let allDay: boolean = $state(true);
@@ -82,6 +141,17 @@
 	let constrainDates: boolean = $state(false);
 	let isEditing = $state(false);
 	let visitIdEditing: string | null = $state(null);
+	// An existing visit none of whose travelers you can see (they are all on another trip) saves
+	// without any, and the server leaves its travelers alone; only a new visit needs one picked.
+	const editingUnseenTravelers = $derived(
+		Boolean(
+			visitIdEditing &&
+			(visits?.find((visit) => visit.id === visitIdEditing)?.travelers ?? []).length === 0
+		)
+	);
+	let travelersMissing = $derived(
+		showTravelerPicker && selectedTravelers.length === 0 && !editingUnseenTravelers
+	);
 
 	// The visit whose activity composer is open, and the saved activity it edits (none when adding).
 	let activityComposer: { visitId: string; activity: Activity | null } | null = $state(null);
@@ -246,6 +316,8 @@
 	}
 
 	async function addVisit(isAuto: boolean = false): Promise<boolean> {
+		// Never send a visit nobody was on.
+		if (travelersMissing) return false;
 		isSavingVisit = true;
 		try {
 			// If editing an existing visit, patch instead of creating new
@@ -260,7 +332,11 @@
 						start_date: utcStartDate,
 						end_date: utcEndDate,
 						notes: note,
-						timezone: selectedStartTimezone
+						timezone: selectedStartTimezone,
+						// Only sent when the picker is shown and the visit already lists people.
+						...(showTravelerPicker && selectedTravelers.length
+							? { traveler_uuids: selectedTravelers }
+							: {})
 					})
 				});
 
@@ -277,8 +353,8 @@
 					addToast('success', $t('adventures.visit_updated'));
 					visitIdEditing = null;
 				} else {
-					const errorText = await response.text();
-					addToast('error', $t('adventures.visit_update_failed') || errorText);
+					const data = await response.json().catch(() => null);
+					addToast('error', apiErrorMessage(data, $t('adventures.visit_update_failed')));
 					return false;
 				}
 			} else {
@@ -294,7 +370,9 @@
 						end_date: utcEndDate,
 						notes: note,
 						timezone: selectedStartTimezone,
-						location: objectId
+						location: objectId,
+						// Always say who was there; without a picker that is you.
+						...(selectedTravelers.length ? { traveler_uuids: selectedTravelers } : {})
 					})
 				});
 
@@ -306,8 +384,8 @@
 						addToast('success', $t('adventures.visit_added'));
 					}
 				} else {
-					const errorText = await response.text();
-					addToast('error', $t('adventures.visit_add_failed') || errorText);
+					const data = await response.json().catch(() => null);
+					addToast('error', apiErrorMessage(data, $t('adventures.visit_add_failed')));
 					return false;
 				}
 			}
@@ -320,6 +398,7 @@
 				utcStartDate = null;
 				utcEndDate = null;
 			}
+			resetTravelers();
 			return true;
 		} finally {
 			isSavingVisit = false;
@@ -425,6 +504,7 @@
 			}).localDate;
 		}
 
+		selectedTravelers = visit.travelers?.map((person) => person.uuid) ?? [];
 		note = visit.notes;
 		constrainDates = Boolean(collection?.start_date && collection?.end_date);
 		utcStartDate = visit.start_date;
@@ -437,6 +517,7 @@
 
 	function cancelEditVisit() {
 		visitIdEditing = null;
+		resetTravelers();
 		note = '';
 		localStartDate = '';
 		localEndDate = '';
@@ -444,7 +525,26 @@
 		utcEndDate = null;
 	}
 
-	function removeVisit(visitId: string) {
+	/** Delete asks first when other people were on the visit, since it is theirs too. */
+	async function requestRemoveVisit(visit: Visit) {
+		if (othersOn(visit).length > 0) {
+			pendingDelete = visit;
+		} else {
+			await removeVisit(visit.id);
+			await focusVisitsListIfGone(visit.id);
+		}
+	}
+
+	// The visits heading: where focus goes when the row whose button had it is removed.
+	let visitsHeading: HTMLElement | undefined = $state();
+
+	/** Once the row is gone, its delete button with it, move focus to the visits heading, not the page. */
+	async function focusVisitsListIfGone(visitId: string) {
+		await tick();
+		if (!(visits ?? []).some((v) => v.id === visitId)) visitsHeading?.focus();
+	}
+
+	async function removeVisit(visitId: string, forEveryone = false) {
 		const previousVisits = visits ? [...visits] : [];
 		if (visits) {
 			visits = visits.filter((v) => v.id !== visitId);
@@ -456,18 +556,74 @@
 			cancelEditVisit();
 		}
 
-		// make the DELETE request
-		fetch(`/api/visits/${visitId}/`, {
-			method: 'DELETE'
-		}).then((response) => {
-			if (!response.ok) {
-				console.error('Error deleting visit:', response.statusText);
-				visits = previousVisits;
-				addToast('error', $t('adventures.visit_add_failed'));
-			} else {
-				dispatch('visitRemoved', visitId);
+		// Without for_everyone the server only takes the caller off a visit others were on.
+		let response: Response;
+		try {
+			response = await fetch(`/api/visits/${visitId}/${forEveryone ? '?for_everyone=1' : ''}`, {
+				method: 'DELETE'
+			});
+		} catch {
+			visits = previousVisits;
+			addToast('error', $t('visits.remove_failed'));
+			return;
+		}
+		if (!response.ok) {
+			visits = previousVisits;
+			// 403 not_a_traveler, 409 visit_has_travelers: the server says why.
+			const body = await response.json().catch(() => null);
+			addToast('error', apiErrorMessage(body, $t('visits.remove_failed')));
+			return;
+		}
+		// 200 {"result": "detached"}: you came off it and it stays for the others; 204: it is gone.
+		const body = response.status === 204 ? null : await response.json().catch(() => null);
+		if (body?.result === 'detached') {
+			const without = previousVisits.find((v) => v.id === visitId);
+			if (without) {
+				const updated = {
+					...without,
+					travelers: (without.travelers ?? []).filter((person) => person.uuid !== currentUserUuid)
+				};
+				visits = previousVisits.map((v) => (v.id === visitId ? updated : v));
+				dispatch('visitAdded', updated);
 			}
-		});
+			addToast('info', $t('visits.removed_you'));
+			return;
+		}
+		dispatch('visitRemoved', visitId);
+	}
+
+	async function confirmRemoveVisit(forEveryone: boolean) {
+		const visit = pendingDelete;
+		if (!visit) return;
+		isDeletingVisit = true;
+		try {
+			await removeVisit(visit.id, forEveryone);
+		} finally {
+			isDeletingVisit = false;
+			closeDeleteDialog();
+		}
+		// Closing the confirm hands focus back to the button that opened it, which went with its row.
+		await focusVisitsListIfGone(visit.id);
+	}
+
+	// The confirm is a real modal on the top layer: focus moves into it, and Escape closes it alone.
+	let deleteDialog: HTMLDialogElement | undefined = $state();
+	$effect(() => {
+		if (pendingDelete && deleteDialog && !deleteDialog.open) deleteDialog.showModal();
+	});
+
+	function closeDeleteDialog() {
+		if (deleteDialog?.open) deleteDialog.close();
+		else pendingDelete = null;
+	}
+
+	/** A visit changed by joining or leaving it; null means leaving deleted it. */
+	function travelersChanged(visitId: string, updated: Visit | null) {
+		visits = updated
+			? (visits ?? []).map((v) => (v.id === visitId ? updated : v))
+			: (visits ?? []).filter((v) => v.id !== visitId);
+		if (!updated) dispatch('visitRemoved', visitId);
+		else dispatch('visitAdded', updated);
 	}
 
 	function handleBack() {
@@ -480,6 +636,7 @@
 
 	// Lifecycle
 	onMount(async () => {
+		loadTravelerCandidates();
 		localStartDate = updateLocalDate({
 			utcDate: utcStartDate,
 			timezone: selectedStartTimezone
@@ -609,6 +766,16 @@
 						{/if}
 					</div>
 
+					{#if showTravelerPicker}
+						<TravelerPicker
+							candidates={travelerCandidates}
+							bind:selected={selectedTravelers}
+							{currentUserUuid}
+							messageId={pickerMessageId}
+							allowEmpty={editingUnseenTravelers}
+						/>
+					{/if}
+
 					<div>
 						<label class="field-label" for="visit-notes">{$t('adventures.notes')}</label>
 						<textarea
@@ -634,7 +801,7 @@
 						<button
 							class="btn btn-primary btn-sm gap-2"
 							type="button"
-							disabled={!localStartDate || !isDateValid || isSavingVisit}
+							disabled={!localStartDate || !isDateValid || isSavingVisit || travelersMissing}
 							onclick={() => addVisit(false)}
 						>
 							{#if isSavingVisit}
@@ -677,10 +844,13 @@
 							<button
 								type="button"
 								class="btn btn-primary btn-sm gap-2"
-								disabled={todayCovered || isSavingVisit}
+								disabled={todayCovered || isSavingVisit || travelersMissing}
 								title={todayCovered
 									? $t('adventures.visited_today')
-									: $t('adventures.add_today_visit')}
+									: travelersMissing
+										? $t('visits.pick_one_traveler')
+										: $t('adventures.add_today_visit')}
+								aria-describedby={travelersMissing ? pickerMessageId : undefined}
 								onclick={() => addTodayVisit()}
 							>
 								{#if isSavingVisit && localStartDate === getTodayDate()}
@@ -704,7 +874,7 @@
 						<div class="p-2 bg-info/10 rounded-lg">
 							<MapMarkerIcon class="w-5 h-5 text-info" />
 						</div>
-						<h2 class="text-xl font-bold">
+						<h2 class="text-xl font-bold" tabindex="-1" bind:this={visitsHeading}>
 							{$t('adventures.visits')}
 							<span class="text-base font-normal text-base-content/60">({visits?.length || 0})</span
 							>
@@ -721,7 +891,9 @@
 							<button
 								type="button"
 								class="btn btn-primary btn-sm gap-2"
-								disabled={todayCovered || isSavingVisit}
+								disabled={todayCovered || isSavingVisit || travelersMissing}
+								title={travelersMissing ? $t('visits.pick_one_traveler') : undefined}
+								aria-describedby={travelersMissing ? pickerMessageId : undefined}
 								onclick={() => addTodayVisit()}
 							>
 								<CalendarTodayIcon class="w-4 h-4" />
@@ -780,6 +952,12 @@
 													</p>
 												{/if}
 
+												<VisitTravelers
+													{visit}
+													{currentUserUuid}
+													onchange={(updated) => travelersChanged(visit.id, updated)}
+												/>
+
 												{#if visit.activities && visit.activities.length > 0}
 													<div class="flex items-center gap-2 mt-2">
 														<RunFastIcon class="w-3.5 h-3.5 text-success" />
@@ -800,13 +978,15 @@
 													>
 														<EditIcon class="w-4 h-4" />
 													</button>
-													<button
-														class="btn btn-ghost btn-sm btn-square text-error"
-														title={$t('adventures.remove_visit')}
-														onclick={() => removeVisit(visit.id)}
-													>
-														<TrashIcon class="w-4 h-4" />
-													</button>
+													{#if canRemove(visit)}
+														<button
+															class="btn btn-ghost btn-sm btn-square text-error"
+															title={$t('adventures.remove_visit')}
+															onclick={() => requestRemoveVisit(visit)}
+														>
+															<TrashIcon class="w-4 h-4" />
+														</button>
+													{/if}
 												</div>
 												<div class="flex flex-wrap justify-end gap-1">
 													{@render visitActivityActions(visit)}
@@ -877,6 +1057,78 @@
 			{/if}
 		</div>
 	</div>
+
+	{#if pendingDelete}
+		{@const others = othersOn(pendingDelete)}
+		{@const names = others.map(travelerName).join(', ')}
+		{@const isOwner = isLocationOwner}
+		{@const mine = onVisit(pendingDelete)}
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+		<dialog
+			bind:this={deleteDialog}
+			class="modal"
+			aria-labelledby="delete-visit-title"
+			onkeydown={(event) => {
+				// The editor around this closes on Escape too; this one is only the confirm's.
+				if (event.key === 'Escape') event.stopPropagation();
+			}}
+			oncancel={(event) => {
+				if (isDeletingVisit) event.preventDefault();
+			}}
+			onclose={() => (pendingDelete = null)}
+		>
+			<div class="modal-box max-w-md">
+				<h3 id="delete-visit-title" class="text-lg font-bold">{$t('visits.delete_visit_title')}</h3>
+				<p class="py-3 text-sm text-base-content/70">
+					{mine
+						? $t('visits.stays_for_others', { values: { names } })
+						: $t('visits.not_on_visit_owner', { values: { names } })}
+				</p>
+				<div class="modal-action flex-wrap">
+					<button
+						type="button"
+						class="btn btn-ghost"
+						disabled={isDeletingVisit}
+						onclick={closeDeleteDialog}
+					>
+						{$t('adventures.cancel')}
+					</button>
+					{#if isOwner}
+						<div class="flex flex-col items-end gap-1">
+							<button
+								type="button"
+								class="btn btn-error btn-outline"
+								disabled={isDeletingVisit}
+								onclick={() => confirmRemoveVisit(true)}
+							>
+								{$t('visits.delete_for_everyone')}
+							</button>
+							<span class="text-xs text-base-content/60">
+								{$t('visits.others_lose_it', { values: { names } })}
+							</span>
+						</div>
+					{/if}
+					{#if mine}
+						<button
+							type="button"
+							class="btn btn-primary"
+							disabled={isDeletingVisit}
+							onclick={() => confirmRemoveVisit(false)}
+						>
+							{$t('visits.remove_me_from_visit')}
+						</button>
+					{/if}
+				</div>
+			</div>
+			<button
+				type="button"
+				class="modal-backdrop"
+				aria-label={$t('adventures.cancel')}
+				disabled={isDeletingVisit}
+				onclick={closeDeleteDialog}
+			></button>
+		</dialog>
+	{/if}
 
 	<div
 		class="shrink-0 border-t border-base-300 bg-base-100/90 backdrop-blur-lg px-4 md:px-6 py-3 md:py-4 flex gap-3 justify-end"

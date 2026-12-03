@@ -4,6 +4,7 @@
 	import { untrack } from 'svelte';
 	import { register, init, locale, waitLocale } from 'svelte-i18n';
 	import { UmamiAnalyticsEnv } from '@lukulent/svelte-umami';
+	import { localeFromCookie, supportedLocale } from '#lib/i18n-locales.js';
 
 	// Register your translations for each locale
 	register('en', () => import('../locales/en.json'));
@@ -37,53 +38,22 @@
 
 	let { data, children } = $props();
 
-	let locales = [
-		'en',
-		'es',
-		'fr',
-		'de',
-		'it',
-		'zh',
-		'nl',
-		'sv',
-		'pl',
-		'ko',
-		'no',
-		'ru',
-		'ja',
-		'ar',
-		'pt',
-		'pt-br',
-		'ro',
-		'sk',
-		'tr',
-		'uk',
-		'hu',
-		'ca',
-		'cs',
-		'ta',
-		'sq',
-		'id',
-		'gsw',
-		'lb'
-	];
-
 	if (browser) {
-		const initialLocale = untrack(() => data.locale);
+		// A saved choice (the cookie) when the app has that language; otherwise the browser's
+		// language when there is a translation for it, else English. An unknown value is ignored.
+		const initialLocale =
+			supportedLocale(untrack(() => data.locale)) ??
+			localeFromCookie(document.cookie) ??
+			supportedLocale(navigator.language.split('-')[0]) ??
+			'en';
+		// A key missing from the chosen language shows the English text, never another language
+		// (or a raw key id): English is the only complete locale.
 		init({
-			fallbackLocale: locales.includes(navigator.language.split('-')[0])
-				? navigator.language.split('-')[0]
-				: 'en',
+			fallbackLocale: 'en',
 			initialLocale
 		});
-		// get the locale cookie if it exists and set it as the initial locale if it exists
-		const localeCookie = document.cookie
-			.split(';')
-			.find((cookie) => cookie.trim().startsWith('locale='));
-		if (localeCookie) {
-			const localeValue = localeCookie.split('=')[1];
-			locale.set(localeValue);
-		}
+		const saved = localeFromCookie(document.cookie);
+		if (saved) locale.set(saved);
 	}
 
 	import Navbar from '#lib/components/Navbar.svelte';

@@ -19,6 +19,8 @@ Open **Settings** from the menu under your avatar. The tabs on the left cover yo
 
 Add email addresses, verify them, and choose the primary one. AdventureLog sends invitations, password resets, and notifications to the primary address. A verified address is needed to turn on multi-factor authentication.
 
+**Trip emails** are the messages about trips and visits: someone added you to a visit, or mentioned you in a trip's comments. They are on by default. Turn them off and you still see everything in the **Inbox**, but no email is sent. Every trip email has a link back to this setting.
+
 ## Security
 
 | Section | What you can do |

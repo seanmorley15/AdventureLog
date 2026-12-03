@@ -3,9 +3,9 @@ from django.db import transaction
 
 from adventures.models import Location
 from adventures.services.geocoding.matching import find_region_for_point
+from adventures.services.travelers import mark_regions_for_travelers, where_ive_been_q
 from core.geo import point_to_lat_lon
 from worldtravel.models import City, VisitedCity, VisitedRegion
-from worldtravel.services import mark_cities_visited, mark_regions_visited
 
 
 class Command(BaseCommand):
@@ -72,17 +72,22 @@ class Command(BaseCommand):
             Location.objects.filter(pk=location.pk).update(
                 country=territory, region=new_region, city=new_city
             )
-            if location.is_visited_status():
-                if new_region:
-                    mark_regions_visited(location.user_id, [new_region.id])
-                if new_city:
-                    mark_cities_visited(location.user_id, [new_city.id])
+            # The location row still holds the old region and city; reload it for the new ones.
+            location.refresh_from_db()
+            mark_regions_for_travelers(location)
 
-        # A visited row for the parent's region goes only when the user had a place moved out of
-        # it and has none left there. One the user never had a place in may be a manual mark.
+        self._forget_left(left_regions, left_cities)
+
+    @staticmethod
+    def _forget_left(left_regions, left_cities):
+        """
+        A visited row for the parent's region (or city) goes only when the user had a place moved out
+        of it and has none left there: none they own and none they travelled to and still reach
+        (``where_ive_been_q``). One the user never had a place in may be a manual mark.
+        """
         for user_id, region_id in left_regions:
-            if not Location.objects.filter(user_id=user_id, region_id=region_id).exists():
+            if not Location.objects.filter(where_ive_been_q(user_id), region_id=region_id).exists():
                 VisitedRegion.objects.filter(user_id=user_id, region_id=region_id).delete()
         for user_id, city_id in left_cities:
-            if not Location.objects.filter(user_id=user_id, city_id=city_id).exists():
+            if not Location.objects.filter(where_ive_been_q(user_id), city_id=city_id).exists():
                 VisitedCity.objects.filter(user_id=user_id, city_id=city_id).delete()

@@ -2,13 +2,15 @@
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { addToast } from '#lib/toasts.js';
+	import { apiErrorMessage } from '#lib/api/index.js';
 	import {
 		fetchMembership,
 		linkLocationToCollection,
 		placementDays,
-		unlinkLocationFromCollection,
 		type CollectionMembership
 	} from '#lib/collection-membership.js';
+
+	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
 
 	import Collections from '~icons/mdi/folder-multiple';
 	import Search from '~icons/mdi/magnify';
@@ -20,9 +22,20 @@
 		locationName?: string;
 		onchange?: (collectionIds: string[]) => void;
 		onclose: () => void;
+		/** Your uuid, so the unlink dialog says "you" for your own copy. */
+		meUuid?: string | null;
+		/** Someone other than its owner added the location (see UnlinkPlaceDialog). */
+		addedByCollaborator?: boolean;
 	}
 
-	let { locationId, locationName = '', onchange, onclose }: Props = $props();
+	let {
+		locationId,
+		locationName = '',
+		onchange,
+		onclose,
+		meUuid = null,
+		addedByCollaborator = false
+	}: Props = $props();
 
 	let dialog: HTMLDialogElement | undefined = $state();
 	let rows: CollectionMembership[] = $state([]);
@@ -73,37 +86,36 @@
 		onchange?.(rows.filter((r) => r.is_linked).map((r) => r.id));
 	}
 
+	// The linked row being taken out. The dialog asks the server what that would change first.
+	let removing: CollectionMembership | null = $state(null);
+
+	function unlinked(row: CollectionMembership) {
+		row.is_linked = false;
+		row.placements = [];
+		addToast('info', $t('adventures.collection_remove_location_success'));
+		emit();
+	}
+
 	async function toggle(row: CollectionMembership) {
 		if (busy[row.id]) return;
-		const unlinking = row.is_linked;
-		if (unlinking && row.placements.length > 0) {
-			const ok = confirm(
-				$t('collection.unlink_plan_warning', { values: { days: days(row), name: row.name } })
-			);
-			if (!ok) return;
+		if (row.is_linked) {
+			// One removal at a time: while the dialog checks one, its row spins and the others wait.
+			if (!removing) removing = row;
+			return;
 		}
 		busy[row.id] = true;
 		const wasPlacements = row.placements;
-		if (unlinking) {
-			const removed = await unlinkLocationFromCollection(locationId, row.id);
-			if (removed === null) {
-				addToast('error', $t('adventures.collection_remove_location_error'));
-			} else {
-				row.is_linked = false;
-				row.placements = [];
-				addToast('info', $t('adventures.collection_remove_location_success'));
-				emit();
-			}
+		const change = await linkLocationToCollection(locationId, row.id);
+		if (!change.ok) {
+			addToast(
+				'error',
+				apiErrorMessage(change.error, $t('adventures.collection_link_location_error'))
+			);
+			row.placements = wasPlacements;
 		} else {
-			const ok = await linkLocationToCollection(locationId, row.id);
-			if (!ok) {
-				addToast('error', $t('adventures.collection_link_location_error'));
-				row.placements = wasPlacements;
-			} else {
-				row.is_linked = true;
-				addToast('info', $t('adventures.collection_link_location_success'));
-				emit();
-			}
+			row.is_linked = true;
+			addToast('info', $t('adventures.collection_link_location_success'));
+			emit();
 		}
 		busy[row.id] = false;
 	}
@@ -117,22 +129,28 @@
 
 {#snippet rowItem(row: CollectionMembership)}
 	{@const disabled = row.is_linked ? !row.can_unlink : !row.can_link}
+	<!-- One removal at a time: while one is being checked, the other linked rows wait. -->
+	{@const waiting = row.is_linked && removing !== null && removing.id !== row.id}
 	<li>
 		<label
 			class="flex items-start gap-3 rounded-lg px-3 py-2 hover:bg-base-200"
-			class:opacity-50={disabled}
-			class:cursor-not-allowed={disabled}
-			class:cursor-pointer={!disabled}
+			class:opacity-50={disabled || waiting}
+			class:cursor-not-allowed={disabled || waiting}
+			class:cursor-pointer={!disabled && !waiting}
 			title={disabled ? $t('collection.no_permission_membership') : undefined}
 		>
-			{#if busy[row.id]}
-				<span class="loading loading-spinner loading-sm mt-0.5"></span>
+			{#if busy[row.id] || removing?.id === row.id}
+				<span
+					class="loading loading-spinner loading-sm mt-0.5"
+					role="status"
+					aria-label={$t('collection.removing_named', { values: { name: row.name } })}
+				></span>
 			{:else}
 				<input
 					type="checkbox"
 					class="checkbox checkbox-primary checkbox-sm mt-1"
 					checked={row.is_linked}
-					{disabled}
+					disabled={disabled || waiting}
 					onchange={() => toggle(row)}
 				/>
 			{/if}
@@ -237,3 +255,18 @@
 	</div>
 	<form method="dialog" class="modal-backdrop"><button>close</button></form>
 </dialog>
+
+{#if removing}
+	{@const row = removing}
+	{#key row.id}
+		<UnlinkPlaceDialog
+			{locationId}
+			collectionId={row.id}
+			collectionName={row.name}
+			{meUuid}
+			{addedByCollaborator}
+			onunlinked={() => unlinked(row)}
+			onclose={() => (removing = null)}
+		/>
+	{/key}
+{/if}

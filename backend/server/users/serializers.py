@@ -2,7 +2,9 @@ from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 from django.contrib.auth import get_user_model
 from django.conf import settings
+from django.db import transaction
 from adventures.models import Collection, CollectionInvite
+from adventures.services import travelers
 from core.public_url import build_media_url
 from core.visibility import ProfileVisibility
 from .models import CustomUser, APIKey
@@ -51,6 +53,8 @@ class UserDetailsSerializer(serializers.ModelSerializer):
             extra_fields.append('date_format')
         if hasattr(UserModel, 'map_style'):
             extra_fields.append('map_style')
+        if hasattr(UserModel, 'email_trip_notifications'):
+            extra_fields.append('email_trip_notifications')
 
         fields = ['pk', *extra_fields]
         read_only_fields = ('email', 'date_joined', 'is_staff', 'is_superuser', 'is_active', 'pk', 'disable_password')
@@ -83,8 +87,12 @@ class UserDetailsSerializer(serializers.ModelSerializer):
         if self.resulting_profile_visibility(instance, validated_data) == ProfileVisibility.PRIVATE:
             shared_collections = list(Collection.objects.filter(shared_with=instance))
             left_count = len(shared_collections)
-            for collection in shared_collections:
-                collection.shared_with.remove(instance)
+            with transaction.atomic():
+                # They did not pick this the way leaving does, so they keep copies of where they travelled.
+                # All at once: a place two of these trips hold is judged against both.
+                kept_copies = travelers.release_member_all(shared_collections, instance, keep_copies=True)
+                for collection in shared_collections:
+                    collection.shared_with.remove(instance)
 
             pending_invites = CollectionInvite.objects.filter(invited_user=instance)
             invite_count = pending_invites.count()
@@ -92,6 +100,7 @@ class UserDetailsSerializer(serializers.ModelSerializer):
 
             self._sharing_impact = {
                 'left_shared_collections': left_count,
+                'kept_copies': kept_copies,
                 'revoked_collection_invites': invite_count,
             }
         else:
@@ -174,6 +183,7 @@ class CustomUserDetailsSerializer(UserDetailsSerializer):
 
 # Account details that belong to the signed-in user only. Anyone else's view of a person omits them.
 PRIVATE_USER_FIELDS = (
+    'email_trip_notifications',
     'has_password',
     'disable_password',
     'shared_collection_count',
@@ -335,12 +345,20 @@ class AccountSerializer(serializers.Serializer):
     user = CustomUserDetailsSerializer()
     pending_invite_count = serializers.IntegerField(help_text='Collection invites waiting for an answer.')
     unread_comment_count = serializers.IntegerField(help_text='Comments in your inbox you have not seen.')
+    unread_notification_count = serializers.IntegerField(help_text='Notifications you have not read.')
 
 
 class UserStatsSerializer(serializers.Serializer):
-    location_count = serializers.IntegerField()
-    visited_location_count = serializers.IntegerField()
-    trips_count = serializers.IntegerField(help_text='Collections the user owns.')
+    location_count = serializers.IntegerField(
+        help_text='Places the user owns plus every place they are a traveler on (started or not). On someone '
+        "else's profile, the places it lists."
+    )
+    visited_location_count = serializers.IntegerField(
+        help_text='Of those, the places with a started visit the user travelled on. Never more than `location_count`.'
+    )
+    trips_count = serializers.IntegerField(
+        help_text="Collections the user owns or is a member of. On someone else's profile, the collections it lists."
+    )
     visited_city_count = serializers.IntegerField()
     total_cities = serializers.IntegerField()
     visited_region_count = serializers.IntegerField()

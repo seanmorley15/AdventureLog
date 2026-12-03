@@ -35,6 +35,11 @@ export const load = (async (event) => {
 		const order_direction = event.url.searchParams.get('order_direction') || 'asc';
 		const page = event.url.searchParams.get('page') || '1';
 		const is_visited = event.url.searchParams.get('is_visited') || 'all';
+		const requestedOwnership = event.url.searchParams.get('ownership');
+		const ownership =
+			requestedOwnership === 'owned' || requestedOwnership === 'shared'
+				? requestedOwnership
+				: 'all';
 
 		// The page keeps its own URL parameters; the API takes `ordering` and plain filters.
 		// On this page `asc` for updated_at has always meant newest first.
@@ -43,6 +48,7 @@ export const load = (async (event) => {
 		const params = new URLSearchParams({ ordering: `${descending ? '-' : ''}${order_by}`, page });
 		if (typeString !== 'all') params.set('category', typeString);
 		if (is_visited === 'true' || is_visited === 'false') params.set('is_visited', is_visited);
+		if (ownership !== 'all') params.set('ownership', ownership);
 		if (include_collections === 'false') params.set('in_collection', 'false');
 
 		let initialFetch = await event.fetch(backendApiUrl('/api/locations/', params.toString()), {
@@ -76,6 +82,7 @@ export const load = (async (event) => {
 				order_by,
 				order_direction,
 				is_visited,
+				ownership,
 				include_collections
 			}
 		};

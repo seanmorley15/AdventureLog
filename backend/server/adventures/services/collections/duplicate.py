@@ -38,20 +38,27 @@ def _copy_image(image, user, target):
     return copy
 
 
+def copy_attachment(attachment, user, target):
+    """A new attachment of ``target`` from an existing one, with its own copy of the file."""
+    content = _read_file(attachment.file)
+    file_name = (attachment.file.name or '').split('/')[-1] or 'attachment'
+    copy = ContentAttachment(
+        user=user,
+        file=ContentFile(content, name=file_name),
+        name=attachment.name,
+    )
+    copy.content_object = target
+    copy.save()
+    return copy
+
+
 def _copy_media(source, target, user):
     """Photos and attachments of one record, for another."""
     for image in source.images.all():
         _copy_image(image, user, target)
 
     for attachment in source.attachments.all():
-        file_name = (attachment.file.name or '').split('/')[-1] or 'attachment'
-        copy = ContentAttachment(
-            user=user,
-            file=ContentFile(_read_file(attachment.file), name=file_name),
-            name=attachment.name,
-        )
-        copy.content_object = target
-        copy.save()
+        copy_attachment(attachment, user, target)
 
 
 def _copy_records(original, copy, user):
@@ -102,15 +109,17 @@ def _copy_records(original, copy, user):
     return id_map
 
 
-def _copy_day_plan(original, copy, id_map):
-    """Days and placements. Logged visits stay with the original."""
+def _copy_day_plan(original, copy, id_map, skipped_locations=()):
+    """Days and placements. Logged visits stay with the original; stops at ``skipped_locations`` are left out."""
     days = {}
     for day in CollectionItineraryDay.objects.filter(collection=original):
         days[day.id] = CollectionItineraryDay.objects.create(
             collection=copy, index=day.index, date=day.date, name=day.name, description=day.description,
         )
 
-    for item in CollectionItineraryItem.objects.filter(collection=original):
+    for item in CollectionItineraryItem.objects.filter(collection=original).select_related('content_type'):
+        if item.content_type.model == 'location' and item.object_id in skipped_locations:
+            continue
         CollectionItineraryItem.objects.create(
             collection=copy,
             content_type=item.content_type,
@@ -133,9 +142,11 @@ def duplicate_collection(original, user):
     """
     Copy a collection as a new private one named "Copy of ...".
 
-    Places are linked to the copy, not cloned. Transport, notes, checklists and lodging are
-    copied with their photos and attachments, and the day plan is rebuilt over the copies.
-    Sharing, guest links and comments are left behind.
+    Places are linked to the copy, not cloned, and only the ones ``user`` owns: the copy has no
+    members, so a member's place could not be in it (a place's owner must own or belong to each
+    collection holding it). Their stops are left out of the day plan too. Transport, notes,
+    checklists and lodging are copied with their photos and attachments, and the day plan is
+    rebuilt over the copies. Sharing, guest links and comments are left behind.
     """
     copy = Collection.objects.create(
         user=user,
@@ -150,14 +161,15 @@ def duplicate_collection(original, user):
         timezone=original.timezone,
     )
 
-    linked_locations = list(original.locations.all())
+    linked_locations = list(original.locations.filter(user=user))
     if linked_locations:
         copy.locations.set(linked_locations)
+    skipped = set(original.locations.exclude(user=user).values_list('pk', flat=True))
 
     # The cover is copied so it belongs to the new collection and its permissions.
     if original.primary_image:
         copy.primary_image = _copy_image(original.primary_image, user, copy)
         copy.save(update_fields=['primary_image'])
 
-    _copy_day_plan(original, copy, _copy_records(original, copy, user))
+    _copy_day_plan(original, copy, _copy_records(original, copy, user), skipped)
     return copy

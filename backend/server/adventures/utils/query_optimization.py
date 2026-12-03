@@ -12,6 +12,7 @@ from adventures.models import Activity, ContentAttachment, ContentImage, Trail
 
 LOCATION_SELECT_RELATED = (
     'user',
+    'created_by',
     'category__user',
     'country',
     'region__country',
@@ -25,7 +26,9 @@ def location_prefetches():
         Prefetch('attachments', queryset=ContentAttachment.objects.select_related('user')),
         Prefetch('trails', queryset=Trail.objects.select_related('user')),
         Prefetch('visits__activities', queryset=Activity.objects.select_related('user', 'day', 'promoted_activity__visit')),
-        'collections',
+        'visits__travelers',
+        'visits__pending',
+        'collections__shared_with',
     ]
 
 

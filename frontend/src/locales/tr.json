@@ -182,7 +182,6 @@
 		"unarchived_collection_message": "Koleksiyon başarıyla arşivden çıkarıldı!",
 		"delete_collection_success": "Koleksiyon başarıyla silindi!",
 		"cancel": "Vazgeç",
-		"delete_collection_warning": "Bu koleksiyonu silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.",
 		"delete_collection": "Koleksiyonu Sil",
 		"delete_location": "Konumu Sil",
 		"location_delete_success": "Konum başarıyla silindi!",
@@ -239,7 +238,6 @@
 		"left_collection_message": "Koleksiyondan ayrılma işlemi başarılı",
 		"leave_collection": "Koleksiyondan Ayrıl",
 		"leave": "Ayrıl",
-		"leave_collection_warning": "Bu koleksiyondan ayrılmak istediğinize emin misiniz? Eklediğiniz tüm konumların bağlantısı kaldırılacak ancak hesabınızda kalacaktır.",
 		"loading_collections": "Koleksiyonlar yükleniyor...",
 		"quick_start": "Hızlı Başlangıç",
 		"details": "Detaylar",
@@ -850,7 +848,6 @@
 		"public_profile_revoked_invites": "{count} bekleyen koleksiyon daveti iptal edildi.",
 		"public_profile_sharing_warning": "Şuan {count} adet koleksiyon üzerinde paylaşıldınız. Profilinizi gizli yapmak sizi bu koleksiyonlardan silecektir.",
 		"public_profile_invite_warning": "{count} adet bekleyen koleksiyon davetiniz bulunmaktadır. Profilinizi gizli yapmak bu davetleri iptal eder.",
-		"public_profile_private_confirm": "Profilinizi gizli yapmak sizi {shared} adet paylaşılmız koleksiyondan siler ve {invites} bekleyen daveti iptal eder. Devam edilsin mi?",
 		"invalid_code": "Geçersiz kod",
 		"integrations_hub": {
 			"summary_builtin": "Yerleşik servisler",

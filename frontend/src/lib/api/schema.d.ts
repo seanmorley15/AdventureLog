@@ -14,7 +14,7 @@ export interface paths {
         /**
          * Get your account
          * @description Your profile plus what the app's header shows: how many collection invites are waiting
-         *     and how many comments you have not read. On hosted servers the subscription is included.
+         *     how many comments you have not read and how many notifications. On hosted servers the subscription is included.
          */
         get: operations["account_retrieve"];
         put?: never;
@@ -32,7 +32,7 @@ export interface paths {
          * Update your profile
          * @description Change your profile and preferences. Send JSON, or `multipart/form-data` to upload a new `profile_pic`.
          *
-         *     `profile_visibility` is `private`, `signed_in` (shown to signed-in users, who can also invite you) or `public`; the older `public_profile` switch is kept in step with it. Making your profile private also removes you from collections other people shared with you and cancels invites you have not answered. The response then includes `left_shared_collections` and `revoked_collection_invites` with how many were affected.
+         *     `profile_visibility` is `private`, `signed_in` (shown to signed-in users, who can also invite you) or `public`; the older `public_profile` switch is kept in step with it. Making your profile private also removes you from collections other people shared with you and cancels invites you have not answered. The response then includes `left_shared_collections`, `revoked_collection_invites` and `kept_copies` (places you travelled to there that you now hold as your own copies) with how many were affected. `GET /api/account/privacy-preview/` says the same beforehand.
          */
         patch: operations["account_partial_update"];
         trace?: never;
@@ -75,6 +75,27 @@ export interface paths {
         post?: never;
         /** Revoke an API key */
         delete: operations["account_api_keys_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/deletion-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview deleting your account
+         * @description What deleting the account would do, changing nothing: what you own that goes, who gets
+         *     their own copy of your places they travelled to, and visits you leave behind.
+         */
+        get: operations["account_deletion_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -139,6 +160,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/privacy-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview making your profile private
+         * @description What `profile_visibility: private` would do, changing nothing: how many shared trips you
+         *     would leave, how many places you keep as copies, and what would go.
+         */
+        get: operations["account_privacy_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/activities/": {
         parameters: {
             query?: never;
@@ -148,15 +190,13 @@ export interface paths {
         };
         /**
          * List Activitys
-         * @description Activities: a hike, run, ride or other recorded outing, with distances, times and an optional GPX track.
-         *
-         *     An activity is on a visit (of a location), on a trip day, or in a collection's Ideas.
+         * @description Activities on the visits you may see at places you own or have been to (you are a traveler on one of its visits and still reach it through a collection), plus the day and Ideas activities of your trips: what your map shows. Other places of shared trips are left out here; their activities can still be read one by one.
          */
         get: operations["activities_list"];
         put?: never;
         /**
          * Create an Activity
-         * @description Attach it to a `visit`, a trip `day`, or a `collection` (its Ideas). Send `multipart/form-data` with a `gpx_file` (a GPX, FIT, TCX, KML or KMZ track) to fill in the activity: every field missing from the request is worked out from the file, and the file is stored as GPX. A day or Ideas activity belongs to the collection owner.
+         * @description Attach it to a `visit`, a trip `day`, or a `collection` (its Ideas). Send `multipart/form-data` with a `gpx_file` (a GPX, FIT, TCX, KML or KMZ track) to fill in the activity: every field missing from the request is worked out from the file, and the file is stored as GPX. A visit activity belongs to you, the person adding it; a day or Ideas activity belongs to the collection owner.
          */
         post: operations["activities_create"];
         delete?: never;
@@ -215,7 +255,8 @@ export interface paths {
         /**
          * Log a day activity as a visit
          * @description Copies a trip-day activity onto the visit of one location stop on that day (creating
-         *     the visit when needed). The day activity stays on the day.
+         *     the visit when needed). The day activity stays on the day. The people you name are the
+         *     visit's travelers (you, when you name nobody), as for logging a stop; the copy is yours.
          */
         post: operations["activities_log_visit"];
         delete?: never;
@@ -563,8 +604,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List categories
-         * @description Your location categories, each with a `name` (a slug), a `display_name` and an emoji `icon`.
+         * List your categories
+         * @description Yours only, unless `include_traveled`: then also the categories of the places you have been to on
+         *     other people's trips, which only the location filters use (they match by `name`). Changing or
+         *     deleting one of those is a 404, as for any category that is not yours. Every `num_locations` then
+         *     counts what the location list shows for that name, places you travelled to included.
          */
         get: operations["categories_list"];
         put?: never;
@@ -838,7 +882,8 @@ export interface paths {
         put?: never;
         /**
          * Log a day as visited
-         * @description Logs every non-optional location stop on the day that has no visit yet.
+         * @description Logs every non-optional location stop on the day that has no visit yet. The people you name are the
+         *     travelers (you, when you name nobody).
          */
         post: operations["collection_days_log_visit"];
         delete?: never;
@@ -957,7 +1002,7 @@ export interface paths {
         /**
          * Log a stop as visited
          * @description Creates one visit to the location for this stop's day, or returns the one it already
-         *     logged.
+         *     logged. The people you name are its travelers (you, when you name nobody; you may leave yourself off); on an existing visit they are added.
          */
         post: operations["itinerary_items_log_visit"];
         delete?: never;
@@ -1092,7 +1137,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a collection
-         * @description Owner only. Deletes the collection; records in it that belong to you stay.
+         * @description Owner only. Deletes the collection; records in it that belong to you stay. People who travelled to a place in it and can no longer reach it get their own copy with their visits. `GET /api/collections/{id}/deletion-preview/` says who that would be and what would go with it.
          */
         delete: operations["collections_destroy"];
         options?: never;
@@ -1102,6 +1147,53 @@ export interface paths {
          * @description Owner only. Like PUT, for the fields you send.
          */
         patch: operations["collections_partial_update"];
+        trace?: never;
+    };
+    "/api/collections/{id}/add-travelers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add people to this trip's visits
+         * @description Owner and editors. For a trip logged before someone joined. Adds the people to the visits
+         *     the trip logged and, when the trip has both a start and an end date, to visits to its locations that started on
+         *     those days (inclusive). Visits on other days are never touched. `visit_ids` limits it to
+         *     some of those visits. Returns how many visits gained someone and at what locations.
+         *     `GET …/add-travelers-preview/` counts them first and lists the visits to choose from.
+         */
+        post: operations["collections_add_travelers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{id}/add-travelers-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview adding people to this trip's visits
+         * @description What `POST …/add-travelers/` would do with the same people (and `visit_ids`), changing
+         *     nothing: how many visits would gain someone, at how many locations, and `candidates`, every
+         *     visit of the trip with `already_on` when everyone named is on it. Repeat `user_uuids` (and
+         *     `visit_ids`) for each one (`?user_uuids=…&user_uuids=…`). Owner and editors.
+         */
+        get: operations["collections_add_travelers_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/collections/{id}/archive/": {
@@ -1136,6 +1228,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/collections/{id}/deletion-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview deleting a collection
+         * @description What `DELETE /api/collections/{id}/` would do, changing nothing: who would get their own
+         *     copy of which places, and what would go with the original places. Owner only.
+         */
+        get: operations["collections_deletion_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/collections/{id}/duplicate/": {
         parameters: {
             query?: never;
@@ -1148,7 +1261,8 @@ export interface paths {
         /**
          * Copy a collection
          * @description Owner only. Makes a private copy with everything in it and its day plan, without the
-         *     members or guest links.
+         *     members or guest links. Only the locations you own are linked to the copy; members'
+         *     locations (and their stops) are left out, since the copy has no members.
          */
         post: operations["collections_duplicate"];
         delete?: never;
@@ -1286,9 +1400,39 @@ export interface paths {
         put?: never;
         /**
          * Leave a collection
-         * @description For members. Places you own that are in it stay yours and stay linked.
+         * @description For members. Places you own that are in it stay yours and stay linked, and so do your visits
+         *     at places you still reach through another collection. You are taken off every visit at the
+         *     other locations in it; with `keep_copies` (the default) each of those you travelled to is
+         *     first copied to your account, under its own name, with your visits, and with `take_uploads` (the
+         *     default) the photos, files and activities you added to those visits are taken out of the originals,
+         *     so they are only in your copies (other people's stay where they are).
+         *     A visit you were the only traveler on is deleted, with what others added to it.
+         *     `GET …/leave-preview/` says how many locations and such uploads that is, and `my_uploads`.
          */
         post: operations["collections_leave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{id}/leave-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview leaving a collection
+         * @description What `POST …/leave/` would do, changing nothing: how many locations it takes from you
+         *     (each copied when you keep copies) and how many photos, files and activities other people
+         *     added to visits you are the only traveler on, which go with those visits. `my_uploads`: what you
+         *     added to the visits you share with others, which `take_uploads` moves into your copies. Members only.
+         */
+        get: operations["collections_leave_preview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1328,7 +1472,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a member
-         * @description Owner only. Places they created in the collection belong to the owner and stay.
+         * @description Owner only. Places they created in the collection belong to the owner and stay. They keep their history: each location in it they travelled to, do not own and reach through no other collection is copied to their account with their visits, and they are taken off the original visits. A visit they were the only traveler on is deleted, with what others added to it. They get a `collection_member_removed` notification saying how many locations were copied. `GET …/members/{user_uuid}/removal-preview/` says what that would be.
          */
         delete: operations["collections_member_delete"];
         options?: never;
@@ -1338,6 +1482,73 @@ export interface paths {
          * @description Owner only. Also changes the role of an invite that has not been answered yet.
          */
         patch: operations["collections_member_patch"];
+        trace?: never;
+    };
+    "/api/collections/{id}/members/{user_uuid}/removal-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview removing a member
+         * @description What `DELETE …/members/{user_uuid}/` would do, changing nothing: the same counts as
+         *     leaving, for them (removal always keeps copies). Owner only.
+         */
+        get: operations["collections_removal_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{id}/merge-duplicates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge your copies back
+         * @description For each copy: you are added to the original's visits that are on the same dates as the copy's
+         *     (visits you can see), the photos, files and activities you added to the copy's visits move onto
+         *     them (one the original already has is not doubled), and the copy is deleted. A copy that would
+         *     lose anything is skipped and left as it was, with a `reason`. Nobody is notified. `?dry_run=1`
+         *     changes nothing. Owner and members.
+         */
+        post: operations["collections_merge_duplicates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{id}/my-duplicates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your copies of this collection's places
+         * @description The copies made for you when you lost access to a place in this collection (leaving or being
+         *     removed, the place leaving it, a deletion) or when you took your visits, for a collection you
+         *     are back in. `POST …/merge-duplicates/` folds them back. Owner and members.
+         */
+        get: operations["collections_my_duplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/collections/{id}/pdf/": {
@@ -2289,9 +2500,10 @@ export interface paths {
         };
         /**
          * List your locations
-         * @description The places you own, a page at a time, in a light form (no trails, files or GPS
-         *     tracks). Filter by category, visited status and whether they are in a collection.
-         *     Places in collections shared with you are listed with the collection.
+         * @description The places you own and the ones you travelled to in a collection you belong to, a page
+         *     at a time, in a light form (no trails, files or GPS tracks). Filter by category,
+         *     visited status and whether they are in a collection. A place counts as visited when you
+         *     were a traveler on a visit that has started.
          */
         get: operations["locations_list"];
         put?: never;
@@ -2326,7 +2538,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a location
-         * @description Only the owner can delete a location.
+         * @description The owner, or whoever added it while it is still only theirs (`can_delete`). Everyone else who travelled there first gets their own copy with their visits, as when a place leaves its trips; `GET …/delete-preview/` says who that would be.
          */
         delete: operations["locations_destroy"];
         options?: never;
@@ -2375,9 +2587,57 @@ export interface paths {
         post: operations["locations_collection_membership_post"];
         /**
          * Remove the location from a collection
-         * @description Idempotent. Also removes its placements from the day plan, and says how many.
+         * @description Idempotent. Also removes its placements from the day plan, and says how many. Only the collection owner, the place owner, or the person who added the place (while an editor) may call it. People who travelled to the place and can no longer reach it through another collection come off its visits and get their own copy with their visits. `GET …/collections/{collection_id}/unlink-preview/` says who that would be.
          */
         delete: operations["locations_collection_membership_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/locations/{id}/collections/{collection_id}/unlink-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview removing the location from a collection
+         * @description What `DELETE /api/locations/{id}/collections/{collection_id}/` would do, changing nothing:
+         *     who would get their own copy (`people_released`, only the people you share a collection holding
+         *     the place with), the visits and uploads that would go with the original, and the plan placements
+         *     removed. The same people may ask as may remove it.
+         */
+        get: operations["locations_unlink_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/locations/{id}/delete-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview deleting a location
+         * @description What `DELETE /api/locations/{id}/` would do, changing nothing: who would get their own copy
+         *     with their visits (`people_released`, only the people you share a collection holding the place
+         *     with), the visits only they travelled on and what others added to those, and the plan
+         *     placements that go. The rest of its visits go with the place. The same people may ask as may
+         *     delete it: the owner, or the person who added it while it is theirs alone (who is never
+         *     released: deleting it is their choice).
+         */
+        get: operations["locations_delete_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2394,8 +2654,17 @@ export interface paths {
         put?: never;
         /**
          * Copy a location
-         * @description Copies a place you can see into your own account, with its photos, files and trails
-         *     but not its visits. Optionally puts the copy in a collection.
+         * @description Copies a place you can see into your own account, with its photos but not its visits,
+         *     attachments or trails. The copy shares the original's stored photo files. A copy of
+         *     someone else's place leaves out photos linked from their Immich library. Optionally puts
+         *     the copy in a collection. With `take_my_visits`, for a location you travelled to but
+         *     don't own (say, before leaving its trip), the copy keeps the original name, your visits
+         *     move onto it, and you are taken off the original's visits.
+         *
+         *     A copy you choose to make counts toward your media storage limit, `take_my_visits`
+         *     included: photo files you don't already hold (other people's) are counted once, and over
+         *     the limit the copy is refused. Your own photos add nothing. The copies made for you when
+         *     you lose access to a place (leaving, removal, unlinking, deletion) are never refused.
          */
         post: operations["locations_duplicate"];
         delete?: never;
@@ -2445,6 +2714,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/locations/{id}/traveler-candidates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List who can be a traveler
+         * @description The people a visit here can name as travelers, as you see them: the location's owner, plus
+         *     the owner and members of the collections holding it that you own or belong to (the
+         *     location's owner too: a trip you left that still holds your place is not counted). With
+         *     `collection`, only that trip's people and the location owner.
+         */
+        get: operations["locations_traveler_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/locations/check-duplicates/": {
         parameters: {
             query?: never;
@@ -2457,7 +2749,8 @@ export interface paths {
         /**
          * Find likely duplicates
          * @description Your existing locations that are probably the same place as one being added, by name
-         *     and distance, best match first.
+         *     and distance, best match first: the ones you own and the ones you travelled to in a
+         *     collection you own or belong to. `is_visited` is yours.
          */
         post: operations["locations_check_duplicates"];
         delete?: never;
@@ -2475,8 +2768,8 @@ export interface paths {
         };
         /**
          * List map pins
-         * @description Every location you own with just what a map needs: name, coordinates, category and
-         *     whether you have visited it.
+         * @description Every location you own or travelled to in a collection you belong to, with just what a
+         *     map needs: name, coordinates, category and whether you have visited it.
          */
         get: operations["locations_pins"];
         put?: never;
@@ -2688,6 +2981,71 @@ export interface paths {
          *     Changing a note's date removes it from the itinerary day it was placed on.
          */
         patch: operations["notes_partial_update"];
+        trace?: never;
+    };
+    "/api/notifications/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your notifications
+         * @description Newest first. `unread_count` counts all your unread notifications, whatever the page or filter.
+         *     `?unread=1` leaves out the ones you have read.
+         */
+        get: operations["notifications_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/{id}/leave-visits/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave some of a notification's visits
+         * @description Takes you off the chosen `visit_ids` of this notification (see its `visits`) at once, all or
+         *     nothing. A visit you were the last traveler on is deleted, with what others added to it, and
+         *     listed in `deleted`; the rest you came off are in `left`. Ids the notification is not about,
+         *     and visits you are no longer on, are in `skipped`.
+         */
+        post: operations["notifications_leave_visits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/mark-read/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark notifications read
+         * @description Send `ids` to mark those, or nothing to mark all of yours. Ids that are not yours are ignored.
+         *     Answers with how many are still unread.
+         */
+        post: operations["notifications_mark_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/places/description/": {
@@ -3308,7 +3666,7 @@ export interface paths {
         };
         /**
          * List visits
-         * @description Visits to locations you own or that are in collections you belong to.
+         * @description Visits to locations you own or that are in collections you own or belong to, and that you may see: the ones you travelled on, the ones that belong to a trip you own or belong to, and every visit to a location you own. Others are left out (and a direct read is a 404).
          */
         get: operations["visits_list"];
         put?: never;
@@ -3347,9 +3705,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a visit
-         * @description Visits: the dates you were at a location, with notes and a time zone.
-         *
-         *     Owners and editors of a collection the location is in can add and change its visits.
+         * @description A traveler is removed from the visit, which is deleted when they were its last traveler. The location owner deletes it for everyone with `for_everyone`, and without it deletes a visit nobody travelled on. 204 when the visit was deleted; 200 `{"result": "detached"}` when you came off it and it stays for its other travelers. The location owner not on a visit others travelled on gets 409 `visit_has_travelers`; anyone else not on it gets 403 `not_a_traveler`.
          */
         delete: operations["visits_destroy"];
         options?: never;
@@ -3359,6 +3715,73 @@ export interface paths {
          * @description The location of a visit cannot be changed.
          */
         patch: operations["visits_partial_update"];
+        trace?: never;
+    };
+    "/api/visits/{id}/confirm/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say whether you went
+         * @description For someone another person put on the visit before it started (`needs_confirmation`). With
+         *     `went: true` it counts as visited for you from now on, and its region and city are marked.
+         *     With `went: false` you are taken off it, as `leave` does (a visit left with nobody is deleted).
+         *     Anyone else gets 409 `not_pending`.
+         */
+        post: operations["visits_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/visits/{id}/join/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a visit
+         * @description Adds you as a traveler. Any member of a collection holding the location may join a visit
+         *     they can see (one of a trip they own or belong to), viewers included. People who cannot see
+         *     the visit, such as a visit that belongs only to the owner's other trips, get a 404.
+         */
+        post: operations["visits_join"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/visits/{id}/leave/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave a visit
+         * @description Removes you as a traveler. When nobody is left the visit is deleted. Answers with the
+         *     visit, or 204 when it was deleted or you can no longer read its location (a traveler
+         *     who has left the trip can still leave, but not read the visit).
+         */
+        post: operations["visits_leave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/auth/browser/v1/config": {
@@ -3887,15 +4310,17 @@ export interface components {
         };
         ActivityLogVisitRequest: {
             /**
-             * Format: uuid
-             * @description The location stop to log it on, when the day has more than one.
-             */
-            placement?: string | null;
-            /**
              * Format: date
              * @description The visit date, for an undated trip.
              */
             date?: string | null;
+            /** @description Who was there. Leave it out to log the visit for yourself only. You may leave yourself off to log it for someone else, but at least one person is needed. Each must be the location owner, or the owner or a member of this trip (`traveler-candidates?collection=`). */
+            traveler_uuids?: string[];
+            /**
+             * Format: uuid
+             * @description The location stop to log it on, when the day has more than one.
+             */
+            placement?: string | null;
         };
         ActivityLogVisitResult: {
             activity: components["schemas"]["Activity"];
@@ -3958,6 +4383,40 @@ export interface components {
             end_lng?: number | null;
             external_service_id?: string | null;
             source_attribution?: string | null;
+        };
+        AddTravelersCandidate: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            location_id: string;
+            location_name: string;
+            /**
+             * Format: date
+             * @description In the visit's own time zone.
+             */
+            start_date: string | null;
+            /** Format: date */
+            end_date: string | null;
+            /** @description Everyone you named is already on it. */
+            already_on: boolean;
+        };
+        AddTravelersPreview: {
+            /** @description How many visits would gain someone. */
+            visits: number;
+            /** @description At how many locations. */
+            locations: number;
+            /** @description Every visit of the trip, whatever `visit_ids` chooses: the checklist to choose from. */
+            candidates: components["schemas"]["AddTravelersCandidate"][];
+        };
+        AddTravelersRequest: {
+            /** @description The people to add. Each must be the owner or a member of the collection. */
+            user_uuids: string[];
+            /** @description Only these of the trip's visits (see the preview's `candidates`). Leave it out for all of them. One that is not the trip's is a 400 `visit_not_in_trip`. */
+            visit_ids?: string[];
+        };
+        AddedTravelers: {
+            visits: number;
+            locations: number;
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         Attachment: {
@@ -4133,6 +4592,8 @@ export interface components {
             display_name: string;
             icon?: string;
             readonly num_locations: number;
+            /** @description Someone else's category (of a place you travelled to): shown, never yours to change. */
+            readonly read_only: boolean;
         };
         CategoryRequest: {
             name: string;
@@ -4252,6 +4713,19 @@ export interface components {
             readonly status: (components["schemas"]["TripStatusEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly days_until_start: number | null;
             readonly primary_image: components["schemas"]["ContentImage"] | null;
+        };
+        /** @description What taking a place away from the people who travelled there would do. */
+        CollectionDeletePreview: {
+            /** @description People who travelled to the place, do not own it and could no longer reach it. Each would get their own copy of it with their visits, and come off the original visits. */
+            people_released: components["schemas"]["Traveler"][];
+            /** @description Whether you are one of `people_released`. */
+            includes_you: boolean;
+            /** @description Visits that only people being released travelled on. They go with the original place. */
+            visits_deleted: number;
+            /** @description Photos, attachments and activities that people who are not released added to those visits. They go too. */
+            others_uploads: number;
+            /** @description Places in the collection that someone would get a copy of. */
+            places: number;
         };
         /** @description A collection with its day plan, for members. */
         CollectionDetail: {
@@ -4457,9 +4931,7 @@ export interface components {
             can_link: boolean;
             can_unlink: boolean;
             /** @description Where it sits in the day plan. */
-            placements: {
-                [key: string]: unknown;
-            }[];
+            placements: components["schemas"]["Placement"][];
         };
         /** @description What to put in the PDF. Anything left out takes a default that suits the collection and the person. */
         CollectionPdfOptionsRequest: {
@@ -4763,6 +5235,8 @@ export interface components {
             default_currency?: components["schemas"]["DefaultCurrencyEnum"];
             date_format?: components["schemas"]["DateFormatEnum"];
             map_style?: components["schemas"]["MapStyleEnum"];
+            /** @description Send e-mails about trips and visits (being added to a visit, a mention). The in-app notifications are written either way. */
+            email_trip_notifications?: boolean;
             readonly has_password: boolean;
             readonly shared_collection_count: number;
             readonly pending_collection_invite_count: number;
@@ -4953,6 +5427,24 @@ export interface components {
          * @enum {string}
          */
         DefaultCurrencyEnum: "USD" | "EUR" | "GBP" | "JPY" | "AUD" | "CAD" | "CHF" | "CNY" | "HKD" | "SGD" | "SEK" | "NOK" | "DKK" | "NZD" | "INR" | "MXN" | "BRL" | "ZAR" | "AED" | "TRY" | "AFN" | "ALL" | "AMD" | "AOA" | "ARS" | "AWG" | "AZN" | "BAM" | "BBD" | "BDT" | "BGN" | "BHD" | "BIF" | "BMD" | "BND" | "BOB" | "BSD" | "BTN" | "BWP" | "BYN" | "BZD" | "CDF" | "CLP" | "COP" | "CRC" | "CUP" | "CVE" | "CZK" | "DJF" | "DOP" | "DZD" | "EGP" | "ERN" | "ETB" | "FJD" | "FKP" | "GEL" | "GHS" | "GIP" | "GMD" | "GNF" | "GTQ" | "GYD" | "HNL" | "HTG" | "HUF" | "IDR" | "ILS" | "IQD" | "IRR" | "ISK" | "JMD" | "JOD" | "KES" | "KGS" | "KHR" | "KMF" | "KPW" | "KRW" | "KWD" | "KYD" | "KZT" | "LAK" | "LBP" | "LKR" | "LRD" | "LSL" | "LYD" | "MAD" | "MDL" | "MGA" | "MKD" | "MMK" | "MNT" | "MOP" | "MRU" | "MUR" | "MVR" | "MWK" | "MYR" | "MZN" | "NAD" | "NGN" | "NIO" | "NPR" | "OMR" | "PAB" | "PEN" | "PGK" | "PHP" | "PKR" | "PLN" | "PYG" | "QAR" | "RON" | "RSD" | "RUB" | "RWF" | "SAR" | "SBD" | "SCR" | "SDG" | "SHP" | "SLE" | "SOS" | "SRD" | "SSP" | "STN" | "SVC" | "SYP" | "SZL" | "THB" | "TJS" | "TMT" | "TND" | "TOP" | "TTD" | "TWD" | "TZS" | "UAH" | "UGX" | "UYU" | "UZS" | "VES" | "VND" | "VUV" | "WST" | "XAF" | "XCD" | "XOF" | "XPF" | "YER" | "ZMW";
+        DeletionPreview: {
+            /** @description People who would get their own copy of the places of yours they travelled to. */
+            people_released: components["schemas"]["Traveler"][];
+            /** @description Places of yours that someone would get a copy of. */
+            places_copied: number;
+            /** @description Places you own. All deleted. */
+            locations: number;
+            /** @description Collections you own. All deleted. */
+            collections: number;
+            /** @description Trips shared with you that you would leave. */
+            shared_collections_left: number;
+            /** @description Visits at other people's places that others also travelled on. They stay, without you. */
+            visits_detached: number;
+            /** @description Visits at other people's places that only you travelled on. They go. */
+            visits_deleted: number;
+            /** @description Photos, attachments and activities other people added to those visits. They go too. */
+            others_uploads: number;
+        };
         Description: {
             title: string | null;
             /** @description Plain-text description. */
@@ -4996,6 +5488,7 @@ export interface components {
             /** Format: double */
             longitude: number | null;
             category: components["schemas"]["Category"] | null;
+            /** @description You travelled on a visit here that has started. */
             is_visited: boolean;
             visit_count: number;
             /**
@@ -5122,6 +5615,8 @@ export interface components {
             pending_invite_count: number;
             /** @description Comments in your inbox you have not seen. */
             unread_comment_count: number;
+            /** @description Notifications you have not read. */
+            unread_notification_count: number;
             /** @description The billing state. Self-hosted servers always grant access, whatever it says. */
             subscription: components["schemas"]["Subscription"];
             /** @description False when a hosted server requires a subscription this account does not have. Most endpoints then answer 402. */
@@ -5421,6 +5916,36 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        LeaveCollectionRequest: {
+            /**
+             * @description Keep your own copies of the locations you visited on this trip, with your visits.
+             * @default true
+             */
+            keep_copies: boolean;
+            /**
+             * @description With `keep_copies`: the photos, files and activities you added to the visits you leave are taken out of the originals and kept only in your copies. `false` leaves them on the originals too. Other people's uploads are never touched.
+             * @default true
+             */
+            take_uploads: boolean;
+        };
+        LeavePreview: {
+            /** @description Locations in the collection the member travelled to but does not own: copied when kept. */
+            locations: number;
+            /** @description Photos, attachments and activities other people added to visits the member is the only traveler on. Those visits are deleted, so these go too. */
+            others_uploads: number;
+        };
+        LeaveVisitsRequest: {
+            /** @description The notification's visits to take you off. Others are skipped. */
+            visit_ids: string[];
+        };
+        LeaveVisitsResult: {
+            /** @description You came off these; they stay for the others. */
+            left: string[];
+            /** @description You were the last traveler, so these were deleted. */
+            deleted: string[];
+            /** @description Not visits of this notification, already gone, or visits you are no longer on. */
+            skipped: string[];
+        };
         /** @description The ``images`` and ``attachments`` fields of records that carry photos and files. */
         Location: {
             /** Format: uuid */
@@ -5449,6 +5974,12 @@ export interface components {
             readonly attachments: components["schemas"]["Attachment"][];
             /** @description The owner. The owner themselves also sees their account fields. */
             readonly user: components["schemas"]["PublicProfile"] | null;
+            /** @description Whether you added the place (see `added_by` for who else is told). */
+            readonly created_by_you: boolean;
+            /** @description Who added the place: `{uuid, username, first_name, last_name, profile_pic}`. Shown only to that person, the place owner, and someone who shares a collection holding the place with them (both its owner or members); null for everyone else. */
+            readonly added_by: unknown;
+            /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
+            readonly can_delete: boolean;
             readonly city: components["schemas"]["City"] | null;
             readonly country: components["schemas"]["Country"] | null;
             readonly region: components["schemas"]["Region"] | null;
@@ -5468,6 +5999,8 @@ export interface components {
             display_name?: string;
             icon?: string;
             readonly num_locations: number;
+            /** @description Someone else's category (of a place you travelled to): shown, never yours to change. */
+            readonly read_only: boolean;
         };
         /**
          * @description A category as sent inside a place. ``name`` is enough to pick one of the user's
@@ -5478,12 +6011,30 @@ export interface components {
             display_name?: string;
             icon?: string;
         };
+        /** @description What taking a place away from the people who travelled there would do. */
+        LocationDeletePreview: {
+            /** @description People who travelled to the place, do not own it and could no longer reach it. Each would get their own copy of it with their visits, and come off the original visits. */
+            people_released: components["schemas"]["Traveler"][];
+            /** @description Whether you are one of `people_released`. */
+            includes_you: boolean;
+            /** @description Visits that only people being released travelled on. They go with the original place. */
+            visits_deleted: number;
+            /** @description Photos, attachments and activities that people who are not released added to those visits. They go too. */
+            others_uploads: number;
+            /** @description Plan placements of the place, in every collection, that would go. */
+            removed_placements: number;
+        };
         LocationDuplicateRequestRequest: {
             /**
              * Format: uuid
              * @description Put the copy in this collection (you must be able to edit it).
              */
             collection?: string | null;
+            /**
+             * @description Move your visits to the copy, which keeps the original name, and take you off the original's visits. Not for a location you own.
+             * @default false
+             */
+            take_my_visits: boolean;
         };
         /**
          * @description Lightweight serializer for location list endpoints (e.g. /filtered/).
@@ -5516,6 +6067,12 @@ export interface components {
             readonly category: unknown;
             /** @description The owner. */
             readonly user: unknown;
+            /** @description Whether you added the place. */
+            readonly created_by_you: boolean;
+            /** @description Who added the place: `{uuid, username, first_name, last_name, profile_pic}`. Shown only to that person, the place owner, and someone who shares a collection holding the place with them (both its owner or members); null for everyone else. */
+            readonly added_by: unknown;
+            /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
+            readonly can_delete: boolean;
             /** Format: decimal */
             readonly price: string | null;
             readonly price_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
@@ -5548,6 +6105,12 @@ export interface components {
             readonly attachments: components["schemas"]["Attachment"][];
             /** @description The owner. The owner themselves also sees their account fields. */
             readonly user: components["schemas"]["PublicProfile"] | null;
+            /** @description Whether you added the place (see `added_by` for who else is told). */
+            readonly created_by_you: boolean;
+            /** @description Who added the place: `{uuid, username, first_name, last_name, profile_pic}`. Shown only to that person, the place owner, and someone who shares a collection holding the place with them (both its owner or members); null for everyone else. */
+            readonly added_by: unknown;
+            /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
+            readonly can_delete: boolean;
             readonly city: components["schemas"]["City"] | null;
             readonly country: components["schemas"]["Country"] | null;
             readonly region: components["schemas"]["Region"] | null;
@@ -5589,7 +6152,8 @@ export interface components {
         /**
          * @description A visit as sent inside a location. The optional ``id`` says which of the location's
          *     existing visits this is, so saving a place keeps those visits (and their activities)
-         *     instead of recreating them.
+         *     instead of recreating them. Visits the viewer may not see are left out
+         *     (``VisibleVisitListSerializer``).
          */
         LocationVisit: {
             /** Format: uuid */
@@ -5603,6 +6167,10 @@ export interface components {
             readonly activities: components["schemas"]["Activity"][];
             /** Format: uuid */
             readonly location: string;
+            /** @description Who travelled. Left out unless you own the location, belong to a collection holding it, or travelled. Except for the location owner, it lists only the owner, you, and people you share a collection holding the location with. */
+            readonly travelers: components["schemas"]["VisitTraveler"][];
+            /** @description Someone else put you on this visit before it started and you have not said whether you went: it does not count as visited for you until you do (`POST /api/visits/{id}/confirm/`). */
+            readonly needs_confirmation: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -5611,7 +6179,8 @@ export interface components {
         /**
          * @description A visit as sent inside a location. The optional ``id`` says which of the location's
          *     existing visits this is, so saving a place keeps those visits (and their activities)
-         *     instead of recreating them.
+         *     instead of recreating them. Visits the viewer may not see are left out
+         *     (``VisibleVisitListSerializer``).
          */
         LocationVisitRequest: {
             /** Format: uuid */
@@ -5767,6 +6336,8 @@ export interface components {
              * @description Needed when the trip has no dates.
              */
             date?: string | null;
+            /** @description Who was there. Leave it out to log the visit for yourself only. You may leave yourself off to log it for someone else, but at least one person is needed. Each must be the location owner, or the owner or a member of this trip (`traveler-candidates?collection=`). */
+            traveler_uuids?: string[];
         };
         MadeLocationsPrivate: {
             updated: number;
@@ -5818,6 +6389,10 @@ export interface components {
          * @enum {string}
          */
         MapStyleEnum: "default" | "terrain-3d" | "satellite-terrain-3d" | "topo-terrain-3d" | "osm-standard" | "satellite" | "satellite-labels" | "usgs-imagery" | "usgs-imagery-topo" | "elevation" | "usgs-topo" | "esri-topo" | "opentopomap" | "carto-light" | "carto-dark" | "carto-positron" | "carto-positron-labels" | "esri-gray" | "carto-voyager" | "osm-humanitarian" | "esri-streets" | "esri-national-geographic" | "esri-oceans" | "osm-france" | "openfreemap-liberty";
+        MarkNotificationsReadRequest: {
+            /** @description Only these. Leave it out to mark every notification read. */
+            ids?: string[];
+        };
         /**
          * @description * `metric` - Metric
          *     * `imperial` - Imperial
@@ -5835,6 +6410,23 @@ export interface components {
             /** @description The storage limit for the account, or null when there is none. */
             limit_bytes: number | null;
         };
+        MemberLeavePreview: {
+            /** @description Locations in the collection the member travelled to but does not own: copied when kept. */
+            locations: number;
+            /** @description Photos, attachments and activities other people added to visits the member is the only traveler on. Those visits are deleted, so these go too. */
+            others_uploads: number;
+            /** @description Photos, files and activities you added to visits you leave that others travelled on too, so they stay: what `take_uploads` would take out of them into your copies. */
+            my_uploads: number;
+        };
+        MergeDuplicatesRequest: {
+            /** @description Copies from `GET …/my-duplicates/` to merge back. */
+            copy_ids: string[];
+        };
+        MergeDuplicatesResult: {
+            merged: components["schemas"]["_Merged"][];
+            /** @description Copies left exactly as they were. */
+            skipped: components["schemas"]["_Skipped"][];
+        };
         MobileTokenRequestRequest: {
             /** @description The one-time code from the app's redirect URI. */
             code: string;
@@ -5846,6 +6438,25 @@ export interface components {
         MobileTokenResponse: {
             status: number;
             meta: components["schemas"]["_MobileTokenMeta"];
+        };
+        MyDuplicate: {
+            /**
+             * Format: uuid
+             * @description Your copy, made when you lost access to the place.
+             */
+            copy_id: string;
+            /**
+             * Format: uuid
+             * @description The place in this collection it was copied from.
+             */
+            original_id: string;
+            name: string;
+            /** @description How many visits the copy has. */
+            my_visits: number;
+            /** @description How many of the original's visits that you can see are on the same dates as one of the copy's. */
+            original_visits_matching: number;
+            /** @description How many of the copy's visits have no visit on the same dates to go back to. A copy with any is not merged. */
+            unmatched_visits: number;
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         Note: {
@@ -5882,6 +6493,89 @@ export interface components {
             /** Format: uuid */
             collection?: string | null;
         };
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description What happened.
+             *
+             *     * `visit_traveler_added` - Added to a visit
+             *     * `collection_member_removed` - Removed from a collection
+             *     * `visit_traveler_removed` - Removed from a visit
+             *     * `visit_confirm` - Asked whether you went
+             */
+            kind: components["schemas"]["NotificationKindEnum"];
+            /** @description Who did it. */
+            actor: components["schemas"]["NotificationActor"];
+            /**
+             * Format: uuid
+             * @description The visit, when it was one visit. `POST /api/visits/{id}/leave/` removes you.
+             */
+            visit_id: string | null;
+            /**
+             * Format: uuid
+             * @description The place, when it was one place and you can still read it.
+             */
+            location_id: string | null;
+            /** @description Empty when you can no longer read the place. */
+            location_name: string;
+            /**
+             * Format: uuid
+             * @description The trip, while you are still a member.
+             */
+            collection_id: string | null;
+            /** @description Empty when you are no longer a member of the trip, except for `collection_member_removed`, which keeps the name it had when you were removed. */
+            collection_name: string;
+            /** @description `collection_member_removed` only (null otherwise): how many locations were copied to your account. */
+            copied: number | null;
+            /** @description The visits it is about that you can still see (empty for other kinds). `POST /api/notifications/{id}/leave-visits/` takes you off the ones you choose. */
+            visits: components["schemas"]["NotificationVisit"][];
+            /** @description How many visits. More than 1 is the summary form. */
+            count: number;
+            /** @description How many places those visits were at. */
+            locations: number;
+            /** Format: date */
+            start_date: string | null;
+            /** Format: date */
+            end_date: string | null;
+            /** Format: date-time */
+            created_at: string;
+            read: boolean;
+        };
+        NotificationActor: {
+            /** @description How to name them: their name, a guest link label, or empty. */
+            name: string;
+            username: string | null;
+            /** Format: uuid */
+            uuid: string | null;
+            profile_pic: string | null;
+            /** @description Whether their profile page opens for you. */
+            can_view_profile: boolean;
+        };
+        /**
+         * @description * `visit_traveler_added` - Added to a visit
+         *     * `collection_member_removed` - Removed from a collection
+         *     * `visit_traveler_removed` - Removed from a visit
+         *     * `visit_confirm` - Asked whether you went
+         * @enum {string}
+         */
+        NotificationKindEnum: "visit_traveler_added" | "collection_member_removed" | "visit_traveler_removed" | "visit_confirm";
+        NotificationVisit: {
+            /** Format: uuid */
+            id: string;
+            location_name: string;
+            /**
+             * Format: date
+             * @description In the visit's own time zone.
+             */
+            start_date: string | null;
+            /** Format: date */
+            end_date: string | null;
+            /** @description You are still one of its travelers. */
+            still_on: boolean;
+            /** @description You are its only traveler, so leaving it deletes it (with what others added to it). */
+            only_traveler: boolean;
+        };
         /** @enum {unknown} */
         NullEnum: null;
         PaginatedImmichAssetList: {
@@ -5906,6 +6600,23 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["LocationList"][];
+        };
+        PaginatedNotificationList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Notification"][];
+            /** @example 2 */
+            unread_count: number;
         };
         PaginatedRegionList: {
             /** @example 123 */
@@ -6082,6 +6793,8 @@ export interface components {
             default_currency?: components["schemas"]["DefaultCurrencyEnum"];
             date_format?: components["schemas"]["DateFormatEnum"];
             map_style?: components["schemas"]["MapStyleEnum"];
+            /** @description Send e-mails about trips and visits (being added to a visit, a mention). The in-app notifications are written either way. */
+            email_trip_notifications?: boolean;
         };
         PatchedImmichIntegrationRequest: {
             /** @description Your Immich address, e.g. `https://photos.example.com`. `/api` is found. */
@@ -6233,6 +6946,8 @@ export interface components {
             notes?: string | null;
             /** Format: uuid */
             location?: string;
+            /** @description Replace the travelers you can see. Each must be the location owner or share a collection holding the location with you (see `traveler-candidates`). Travelers you cannot see are kept. A new visit defaults to you. */
+            traveler_uuids?: string[];
         };
         PatchedWandererIntegrationRequest: {
             server_url?: string;
@@ -6301,6 +7016,12 @@ export interface components {
          * @enum {string}
          */
         PlaceableContentTypeEnum: "location" | "lodging" | "transportation" | "note" | "checklist" | "visit";
+        Placement: {
+            /** @description The day it is on, or null for ideas and trip-wide. */
+            day_index: number | null;
+            /** @description Placed for the whole trip. */
+            is_global: boolean;
+        };
         PlanByDaysRequest: {
             /** @description Default: the number of days between the dates. */
             day_count?: number | null;
@@ -6655,6 +7376,18 @@ export interface components {
          * @enum {string}
          */
         PriceCurrencyEnum: "XUA" | "AFN" | "AFA" | "ALL" | "ALK" | "DZD" | "ADP" | "AOA" | "AOK" | "AON" | "AOR" | "ARA" | "ARS" | "ARM" | "ARP" | "ARL" | "AMD" | "AWG" | "AUD" | "ATS" | "AZN" | "AZM" | "BSD" | "BHD" | "BDT" | "BBD" | "BYN" | "BYB" | "BYR" | "BEF" | "BEC" | "BEL" | "BZD" | "BMD" | "BTN" | "BOB" | "BOL" | "BOV" | "BOP" | "VED" | "BAM" | "BAD" | "BAN" | "BWP" | "BRC" | "BRZ" | "BRE" | "BRR" | "BRN" | "BRB" | "BRL" | "GBP" | "BND" | "BGL" | "BGN" | "BGO" | "BGM" | "BUK" | "BIF" | "XPF" | "KHR" | "CAD" | "CVE" | "KYD" | "XAF" | "CLE" | "CLP" | "CLF" | "CNX" | "CNY" | "CNH" | "COP" | "COU" | "KMF" | "CDF" | "CRC" | "HRD" | "HRK" | "CUC" | "CUP" | "CYP" | "CZK" | "CSK" | "DKK" | "DJF" | "DOP" | "NLG" | "XCD" | "DDM" | "ECS" | "ECV" | "EGP" | "GQE" | "ERN" | "EEK" | "ETB" | "EUR" | "XBA" | "XEU" | "XBB" | "XBC" | "XBD" | "FKP" | "FJD" | "FIM" | "FRF" | "XFO" | "XFU" | "GMD" | "GEK" | "GEL" | "DEM" | "GHS" | "GHC" | "GIP" | "XAU" | "GRD" | "GTQ" | "GWP" | "GNF" | "GNS" | "GYD" | "HTG" | "HNL" | "HKD" | "HUF" | "IMP" | "ISK" | "ISJ" | "INR" | "IDR" | "IRR" | "IQD" | "IEP" | "ILS" | "ILP" | "ILR" | "ITL" | "JMD" | "JPY" | "JOD" | "KZT" | "KES" | "KWD" | "KGS" | "LAK" | "LVL" | "LVR" | "LBP" | "LSL" | "LRD" | "LYD" | "LTL" | "LTT" | "LUL" | "LUC" | "LUF" | "MOP" | "MKD" | "MKN" | "MGA" | "MGF" | "MWK" | "MYR" | "MVR" | "MVP" | "MLF" | "MTL" | "MTP" | "MRU" | "MRO" | "MUR" | "MXV" | "MXN" | "MXP" | "MDC" | "MDL" | "MCF" | "MNT" | "MAD" | "MAF" | "MZE" | "MZN" | "MZM" | "MMK" | "NAD" | "NPR" | "ANG" | "TWD" | "NZD" | "NIO" | "NIC" | "NGN" | "KPW" | "NOK" | "OMR" | "PKR" | "XPD" | "PAB" | "PGK" | "PYG" | "PEI" | "PEN" | "PES" | "PHP" | "XPT" | "PLN" | "PLZ" | "PTE" | "GWE" | "QAR" | "XRE" | "RHD" | "RON" | "ROL" | "RUB" | "RUR" | "RWF" | "SVC" | "WST" | "SAR" | "RSD" | "CSD" | "SCR" | "SLE" | "SLL" | "XAG" | "SGD" | "SKK" | "SIT" | "SBD" | "SOS" | "ZAR" | "ZAL" | "KRH" | "KRW" | "KRO" | "SSP" | "SUR" | "ESP" | "ESA" | "ESB" | "XDR" | "LKR" | "SHP" | "XSU" | "SDD" | "SDG" | "SDP" | "SRD" | "SRG" | "SZL" | "SEK" | "CHF" | "SYP" | "STN" | "STD" | "TVD" | "TJR" | "TJS" | "TZS" | "XTS" | "THB" | "TPE" | "TOP" | "TTD" | "TND" | "TRY" | "TRL" | "TMT" | "TMM" | "USD" | "USN" | "USS" | "UGX" | "UGS" | "UAH" | "UAK" | "AED" | "UYW" | "UYU" | "UYP" | "UYI" | "UZS" | "VUV" | "VES" | "VEB" | "VEF" | "VND" | "VNN" | "CHE" | "CHW" | "XOF" | "YDD" | "YER" | "YUN" | "YUD" | "YUM" | "YUR" | "ZWN" | "ZRN" | "ZRZ" | "ZMW" | "ZMK" | "ZWD" | "ZWR" | "ZWL";
+        PrivacyPreview: {
+            /** @description Trips shared with you that you would leave. */
+            left_shared_collections: number;
+            /** @description Invites you have not answered, which would be cancelled. */
+            revoked_collection_invites: number;
+            /** @description Places you travelled to there that you would keep as your own copies. */
+            copies: number;
+            /** @description Visits only you travelled on. They go with the original place. */
+            visits_deleted: number;
+            /** @description Photos, attachments and activities other people added to those visits. They go too. */
+            others_uploads: number;
+        };
         /**
          * @description * `private` - Private
          *     * `signed_in` - Signed-in users
@@ -6763,6 +7496,16 @@ export interface components {
              */
             itinerary_date?: string;
         };
+        /**
+         * @description * `not_found` - not_found
+         *     * `unmatched_visits` - unmatched_visits
+         *     * `other_travelers` - other_travelers
+         *     * `changed_notes` - changed_notes
+         *     * `own_files` - own_files
+         *     * `in_collections` - in_collections
+         * @enum {string}
+         */
+        ReasonEnum: "not_found" | "unmatched_visits" | "other_travelers" | "changed_notes" | "own_files" | "in_collections";
         Recommendation: {
             id: string;
             external_id: string;
@@ -6877,6 +7620,11 @@ export interface components {
             gpx_files: number;
             itinerary_items: number;
         };
+        /**
+         * @description * `detached` - detached
+         * @enum {string}
+         */
+        ResultEnum: "detached";
         ReverseGeocode: {
             /** @description e.g. `Boulder, Colorado, US`. */
             display_name: string;
@@ -7706,6 +8454,15 @@ export interface components {
          * @enum {string}
          */
         TransportationTypeEnum: "car" | "motorcycle" | "plane" | "train" | "bus" | "boat" | "bike" | "walking" | "other";
+        /** @description A person who travelled on a visit, or who could be named as one. */
+        Traveler: {
+            /** Format: uuid */
+            uuid: string;
+            username: string;
+            first_name: string;
+            last_name: string;
+            readonly profile_pic: string | null;
+        };
         /**
          * @description * `upcoming` - upcoming
          *     * `in_progress` - in_progress
@@ -7751,13 +8508,28 @@ export interface components {
             readonly days_until_start: number | null;
             readonly primary_image: components["schemas"]["ContentImage"] | null;
         };
+        /** @description What taking a place away from the people who travelled there would do. */
+        UnlinkPreview: {
+            /** @description People who travelled to the place, do not own it and could no longer reach it. Each would get their own copy of it with their visits, and come off the original visits. */
+            people_released: components["schemas"]["Traveler"][];
+            /** @description Whether you are one of `people_released`. */
+            includes_you: boolean;
+            /** @description Visits that only people being released travelled on. They go with the original place. */
+            visits_deleted: number;
+            /** @description Photos, attachments and activities that people who are not released added to those visits. They go too. */
+            others_uploads: number;
+            /** @description Plan placements of the place in the collection that would go. */
+            removed_placements: number;
+        };
         UnreadCount: {
             unread_count: number;
         };
         UserStats: {
+            /** @description Places the user owns plus every place they are a traveler on (started or not). On someone else's profile, the places it lists. */
             location_count: number;
+            /** @description Of those, the places with a started visit the user travelled on. Never more than `location_count`. */
             visited_location_count: number;
-            /** @description Collections the user owns. */
+            /** @description Collections the user owns or is a member of. On someone else's profile, the collections it lists. */
             trips_count: number;
             visited_city_count: number;
             total_cities: number;
@@ -7810,10 +8582,26 @@ export interface components {
             readonly activities: components["schemas"]["Activity"][];
             /** Format: uuid */
             location: string;
+            /** @description Who travelled. Left out unless you own the location, belong to a collection holding it, or travelled. Except for the location owner, it lists only the owner, you, and people you share a collection holding the location with. */
+            readonly travelers: components["schemas"]["VisitTraveler"][];
+            /** @description Someone else put you on this visit before it started and you have not said whether you went: it does not count as visited for you until you do (`POST /api/visits/{id}/confirm/`). */
+            readonly needs_confirmation: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        VisitConfirmRequest: {
+            /** @description `true`: you went, so the visit counts as visited for you. `false`: you did not, so you are taken off it (as `leave` does). */
+            went: boolean;
+        };
+        VisitDetached: {
+            /**
+             * @description Always `detached`.
+             *
+             *     * `detached` - detached
+             */
+            result: components["schemas"]["ResultEnum"];
         };
         VisitRequest: {
             /** Format: date-time */
@@ -7824,6 +8612,19 @@ export interface components {
             notes?: string | null;
             /** Format: uuid */
             location: string;
+            /** @description Replace the travelers you can see. Each must be the location owner or share a collection holding the location with you (see `traveler-candidates`). Travelers you cannot see are kept. A new visit defaults to you. */
+            traveler_uuids?: string[];
+        };
+        /** @description A traveler on a visit. */
+        VisitTraveler: {
+            /** Format: uuid */
+            uuid: string;
+            username: string;
+            first_name: string;
+            last_name: string;
+            readonly profile_pic: string | null;
+            /** @description Someone else named them before the visit started and they have not confirmed they went, so it does not count as visited for them yet. */
+            readonly pending: boolean;
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         VisitedCity: {
@@ -7917,6 +8718,14 @@ export interface components {
             /** Format: uri */
             privacy_policy_url: string | null;
         };
+        _Merged: {
+            /** Format: uuid */
+            copy_id: string;
+            /** Format: uuid */
+            original_id: string;
+            /** @description The original's visits you were added to (not already on). */
+            visits_joined: number;
+        };
         _MobileTokenMeta: {
             is_authenticated: boolean;
             /** @description Send as `X-Session-Token` on every request. */
@@ -7950,6 +8759,21 @@ export interface components {
             enabled: boolean;
             /** @description Shown when sign-up is closed. */
             message: string | null;
+        };
+        _Skipped: {
+            /** Format: uuid */
+            copy_id: string;
+            /**
+             * @description `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
+             *
+             *     * `not_found` - not_found
+             *     * `unmatched_visits` - unmatched_visits
+             *     * `other_travelers` - other_travelers
+             *     * `changed_notes` - changed_notes
+             *     * `own_files` - own_files
+             *     * `in_collections` - in_collections
+             */
+            reason: components["schemas"]["ReasonEnum"];
         };
         _SocialProvider: {
             /** @description Pass as `provider` to `/accounts/mobile/start/`, e.g. `oidc/authentik` or `github`. */
@@ -8287,6 +9111,43 @@ export interface operations {
             };
         };
     };
+    account_deletion_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionPreview"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     account_media_usage: {
         parameters: {
             query?: never;
@@ -8398,6 +9259,43 @@ export interface operations {
             };
             /** @description You can see this resource but may not do this to it (`permission_denied`). */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    account_privacy_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyPreview"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8767,7 +9665,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActivityLogVisitResult"];
                 };
             };
-            /** @description `stop_required` (pick a `placement`), `date_required`, or invalid input. */
+            /** @description `stop_required` (pick a `placement`), `date_required`, `traveler_not_allowed` or `traveler_required` for the people named, or invalid input. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9712,7 +10610,10 @@ export interface operations {
     };
     categories_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Also list the categories of places you travelled to but do not own (read-only, `read_only: true`), for a filter: one per name you have no category of, `num_locations` counting those places. */
+                include_traveled?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9725,6 +10626,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Category"][];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
                 };
             };
             /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
@@ -10994,7 +11904,7 @@ export interface operations {
                     "application/json": components["schemas"]["LogDayResult"];
                 };
             };
-            /** @description The request was not valid. `fields` lists the problems for each input. */
+            /** @description `date_required` when the trip has no dates; `traveler_not_allowed` or `traveler_required` for the people named; or invalid input (with `fields`). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11323,7 +12233,7 @@ export interface operations {
     collections_itinerary_items_destroy: {
         parameters: {
             query?: {
-                /** @description Also delete the visit this item logged. */
+                /** @description Also take you off the visit this item logged; it is deleted when you were its only traveler (or, for the location owner, when nobody travelled on it). A visit you are not on is left as it is. */
                 confirm_delete_visits?: boolean;
             };
             header?: never;
@@ -11459,7 +12369,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The stop had already logged its visit. */
+            /** @description The stop had already logged its visit; the people you named (you, when none) were added to it. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11477,12 +12387,14 @@ export interface operations {
                     "application/json": components["schemas"]["LogItemResult"];
                 };
             };
-            /** @description `date_required` when the trip has no dates, or invalid input. */
+            /** @description `date_required` when the trip has no dates; `traveler_not_allowed` or `traveler_required` for the people named; or invalid input (with `fields`). */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
             };
             /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
             401: {
@@ -11986,7 +12898,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
+            /** @description Deleted. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -12107,6 +13019,151 @@ export interface operations {
             };
         };
     };
+    collections_add_travelers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this collection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddTravelersRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AddTravelersRequest"];
+                "multipart/form-data": components["schemas"]["AddTravelersRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedTravelers"];
+                };
+            };
+            /** @description `traveler_not_allowed`: someone is not the owner or a member of this collection, or a uuid names nobody (the same answer); `visit_not_in_trip`: a `visit_ids` entry is not one of the trip's visits; or invalid input (`validation_error`, with `fields`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    collections_add_travelers_preview: {
+        parameters: {
+            query: {
+                /** @description The people to add. Each must be the owner or a member of the collection. */
+                user_uuids: string[];
+                /** @description Only these of the trip's visits (see the preview's `candidates`). Leave it out for all of them. One that is not the trip's is a 400 `visit_not_in_trip`. */
+                visit_ids?: string[];
+            };
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this collection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddTravelersPreview"];
+                };
+            };
+            /** @description `traveler_not_allowed`: someone is not the owner or a member, or a uuid names nobody (the same answer); `visit_not_in_trip`: a `visit_ids` entry is not one of the trip's visits; or invalid input (`validation_error`, with `fields`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     collections_archive: {
         parameters: {
             query?: never;
@@ -12207,6 +13264,64 @@ export interface operations {
             };
             /** @description The resource does not exist, or you cannot see it (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    collections_deletion_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this collection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDeletePreview"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12651,7 +13766,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LeaveCollectionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LeaveCollectionRequest"];
+                "multipart/form-data": components["schemas"]["LeaveCollectionRequest"];
+            };
+        };
         responses: {
             /** @description Done. No body. */
             204: {
@@ -12689,6 +13810,64 @@ export interface operations {
             };
             /** @description The resource does not exist, or you cannot see it (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    collections_leave_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this collection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberLeavePreview"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12892,6 +14071,200 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreconditionFailed"];
+                };
+            };
+        };
+    };
+    collections_removal_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this collection. */
+                id: string;
+                /** @description The user's `uuid`. */
+                user_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavePreview"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    collections_merge_duplicates: {
+        parameters: {
+            query?: {
+                /** @description Say what would happen, changing nothing. */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this collection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeDuplicatesRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MergeDuplicatesRequest"];
+                "multipart/form-data": components["schemas"]["MergeDuplicatesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeDuplicatesResult"];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    collections_my_duplicates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this collection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDuplicate"][];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -15762,10 +17135,10 @@ export interface operations {
                 category?: string;
                 /** @description `true`: only places in at least one collection. `false`: only places in none. */
                 in_collection?: boolean | null;
-                /** @description `true`: only places with a past visit. `false`: only places without one. */
+                /** @description `true`: only places with a started visit you travelled on. `false`: only places without one. */
                 is_visited?: boolean | null;
                 /**
-                 * @description `date` sorts by the latest visit and `rating` by rating; places without one come last.
+                 * @description `date` sorts by the latest visit you travelled on and `rating` by rating; places without one come last.
                  *
                  *     * `name` - name
                  *     * `-name` - -name
@@ -15777,6 +17150,14 @@ export interface operations {
                  *     * `-rating` - -rating
                  */
                 ordering?: "name" | "-name" | "updated_at" | "-updated_at" | "date" | "-date" | "rating" | "-rating";
+                /**
+                 * @description `owned`: only locations you own. `shared`: only ones owned by someone else that you travelled to or reach through a collection you belong to.
+                 *
+                 *     * `all` - all
+                 *     * `owned` - owned
+                 *     * `shared` - shared
+                 */
+                ownership?: "all" | "owned" | "shared";
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 /** @description Number of results to return per page. */
@@ -16313,6 +17694,124 @@ export interface operations {
             };
         };
     };
+    locations_unlink_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The collection id. */
+                collection_id: string;
+                /** @description A UUID string identifying this location. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnlinkPreview"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    locations_delete_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this location. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDeletePreview"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     locations_duplicate: {
         parameters: {
             query?: never;
@@ -16368,6 +17867,15 @@ export interface operations {
             };
             /** @description The resource does not exist, or you cannot see it (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The copy's photos would take you over your media storage limit (`media_quota_exceeded`), `take_my_visits` included. Photos you added yourself add nothing. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16500,6 +18008,67 @@ export interface operations {
             };
             /** @description Too many requests (`throttled`). Wait and retry. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    locations_traveler_candidates: {
+        parameters: {
+            query?: {
+                /** @description Only the people of this trip (its owner and members), plus the location owner: who Log visit can name. It must hold the location and you must be its owner or a member. */
+                collection?: string;
+            };
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this location. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Traveler"][];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17457,6 +19026,173 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreconditionFailed"];
+                };
+            };
+        };
+    };
+    notifications_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description Only notifications you have not read. */
+                unread?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedNotificationList"];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    notifications_leave_visits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this notification. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveVisitsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LeaveVisitsRequest"];
+                "multipart/form-data": components["schemas"]["LeaveVisitsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveVisitsResult"];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not one of your notifications. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    notifications_mark_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MarkNotificationsReadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MarkNotificationsReadRequest"];
+                "multipart/form-data": components["schemas"]["MarkNotificationsReadRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCount"];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -19670,7 +21406,10 @@ export interface operations {
     };
     visits_destroy: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Delete the visit for every traveler. Only the location owner may. Otherwise only you are removed from it. */
+                for_everyone?: boolean;
+            };
             header?: {
                 /** @description The `ETag` of the version this change is based on, or `*`. When the record has changed since, nothing is changed and the answer is `412 precondition_failed`. Leave it out to change the record regardless. */
                 "If-Match"?: string;
@@ -19683,7 +21422,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
+            /** @description You were taken off the visit, which stays for its other travelers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitDetached"];
+                };
+            };
+            /** @description The visit was deleted. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -19699,7 +21447,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            /** @description `not_a_traveler`: you are neither on the visit nor the location owner; `permission_denied`: `for_everyone` from someone other than the location owner, or a viewer. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19710,6 +21458,15 @@ export interface operations {
             };
             /** @description The resource does not exist, or you cannot see it (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `visit_has_travelers`: others travelled on it; use `for_everyone`. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19800,6 +21557,209 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreconditionFailed"];
+                };
+            };
+        };
+    };
+    visits_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this visit. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisitConfirmRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VisitConfirmRequest"];
+                "multipart/form-data": components["schemas"]["VisitConfirmRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Visit"];
+                };
+            };
+            /** @description `went: false`: the visit was deleted (you were its last traveler), or you can no longer read it. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_pending`: you have nothing to confirm. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    visits_join: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this visit. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Visit"];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You cannot join this visit. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    visits_leave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this visit. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Visit"];
+                };
+            };
+            /** @description The visit was deleted (you were its last traveler), or you can no longer read it. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

@@ -122,6 +122,9 @@ def send_mention_email(comment, user, page_url=None, fail_silently=True):
     ]
     if page_url:
         lines += ['', page_url]
+    from adventures.services.notifications import opt_out_footer
+
+    lines += opt_out_footer()
     return send_mail(
         subject=f'{getattr(settings, "INVITATIONS_EMAIL_SUBJECT_PREFIX", "")}'
         f'New mention in {comment.collection.name}',
@@ -134,18 +137,20 @@ def send_mention_email(comment, user, page_url=None, fail_silently=True):
 
 def notify_mentions(comment, users, page_url=None):
     """
-    Queue an e-mail to each mentioned member, only when the server already has SMTP set up.
+    Queue an e-mail to each mentioned member, only when the server already has SMTP set up, and
+    not to anyone who turned trip e-mails off (``email_trip_notifications``).
 
     One job per person, so a mail error retries that person's e-mail and nobody gets two.
     Returns how many e-mails were queued.
     """
     if not users or not smtp_configured():
         return 0
+    from adventures.services.notifications import wants_trip_emails
     from adventures.tasks import send_mention_email_task
 
     queued = 0
     for user in users:
-        if not user.email or user.id == comment.author_user_id:
+        if user.id == comment.author_user_id or not wants_trip_emails(user):
             continue
         send_mention_email_task.defer(comment_id=str(comment.pk), user_id=str(user.pk), page_url=page_url)
         queued += 1

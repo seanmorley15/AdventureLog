@@ -1,17 +1,72 @@
+from django.db import transaction
 from django.db.models import Q
-from drf_spectacular.utils import extend_schema, extend_schema_view
-from rest_framework import viewsets
+from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+from rest_framework import serializers, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import NotAuthenticated, PermissionDenied
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
 from adventures.models import Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess
 from adventures.serializers import VisitSerializer
+from adventures.services import travelers, visit_confirm
+from adventures.services.visit_access import ensure_can_change_visit, readable_visits_q
 from adventures.services.geocoding.assignment import geocode_and_assign_location
+from core.openapi import ErrorSerializer
+from core.serializers import validated
 from core.sync import ClientIdsMixin, ConditionalWritesMixin
 
 
+class VisitDeleteQuerySerializer(serializers.Serializer):
+    for_everyone = serializers.BooleanField(
+        default=False,
+        help_text='Delete the visit for every traveler. Only the location owner may. Otherwise only you are '
+        'removed from it.',
+    )
+
+
+class VisitConfirmSerializer(serializers.Serializer):
+    went = serializers.BooleanField(
+        help_text='`true`: you went, so the visit counts as visited for you. `false`: you did not, so you are '
+        'taken off it (as `leave` does).'
+    )
+
+
+class VisitDetachedSerializer(serializers.Serializer):
+    result = serializers.ChoiceField(choices=['detached'], help_text='Always `detached`.')
+
+
 @extend_schema_view(
-    list=extend_schema(description='Visits to locations you own or that are in collections you belong to.'),
+    destroy=extend_schema(
+        description='A traveler is removed from the visit, which is deleted when they were its last traveler. '
+        'The location owner deletes it for everyone with `for_everyone`, and without it deletes a visit nobody '
+        'travelled on. 204 when the visit was deleted; 200 `{"result": "detached"}` when you came off it and it '
+        'stays for its other travelers. The location owner not on a visit others travelled on gets '
+        '409 `visit_has_travelers`; anyone else not on it gets 403 `not_a_traveler`.',
+        parameters=[VisitDeleteQuerySerializer],
+        responses={
+            200: OpenApiResponse(
+                response=VisitDetachedSerializer,
+                description='You were taken off the visit, which stays for its other travelers.',
+            ),
+            204: OpenApiResponse(description='The visit was deleted.'),
+            403: OpenApiResponse(
+                response=ErrorSerializer,
+                description='`not_a_traveler`: you are neither on the visit nor the location owner; '
+                '`permission_denied`: `for_everyone` from someone other than the location owner, or a viewer.'
+            ),
+            409: OpenApiResponse(
+                response=ErrorSerializer,
+                description='`visit_has_travelers`: others travelled on it; use `for_everyone`.',
+            ),
+        },
+    ),
+    list=extend_schema(
+        description='Visits to locations you own or that are in collections you own or belong to, and that you '
+        'may see: the ones you travelled on, the ones that belong to a trip you own or belong to, and every visit '
+        'to a location you own. Others are left out (and a direct read is a 404).'
+    ),
     create=extend_schema(
         description='Send `location`. A visit in the past makes the location visited, which also marks its '
         'region and city visited.'
@@ -32,29 +87,23 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
 
     def get_queryset(self):
         """
-        Returns visits based on location permissions.
-        Users can only see visits in locations they have access to for editing/updating/deleting.
-        This means they are either:
-        - The owner of the location
-        - The location is in a collection that is shared with the user
-        - The location is in a collection that the user owns
+        Visits to locations you can read (you own the location, or own or belong to a collection
+        holding it) that you may see (``visit_access``). Leaving also finds a visit you travelled
+        on after losing the location, so you can still take yourself off it; nothing else does, so
+        its notes and other people's activities stay out of reach.
         """
         if getattr(self, 'swagger_fake_view', False):
             return Visit.objects.none()
         user = self.request.user
         if not user or not user.is_authenticated:
             raise NotAuthenticated()
-        
-        # Build the filter for accessible locations
-        location_filter = Q(location__user=user)  # User owns the location
-        
-        # Location is in collections (many-to-many) that are shared with user
-        location_filter |= Q(location__collections__shared_with=user)
-        
-        # Location is in collections (many-to-many) that user owns
-        location_filter |= Q(location__collections__user=user)
-        
-        return Visit.objects.filter(location_filter).distinct()
+        reach = readable_visits_q(user)
+        if self.action in ('leave', 'confirm'):
+            reach |= Q(pk__in=Visit.objects.filter(travelers=user).values('pk'))
+        # What the serializer reads (travelers and who may see them), loaded once for the whole page.
+        return Visit.objects.filter(reach).select_related('location').prefetch_related(
+            'travelers', 'pending', 'location__collections__shared_with', 'activities'
+        )
 
     def perform_create(self, serializer):
         """
@@ -65,7 +114,19 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, location):
             raise PermissionDenied("You do not have permission to add a visit to this location.")
 
-        serializer.save()
+        # A visit nobody can be named on is refused whole: nothing is saved.
+        with transaction.atomic():
+            visit = serializer.save()
+            people = serializer.validated_data.get('traveler_uuids')
+            if self.request.user.is_authenticated:
+                travelers.set_travelers(
+                    visit, people if people is not None else [self.request.user], self.request.user, fresh=True
+                )
+            elif people is not None:
+                # A guest link names no one of its own; it keeps the owner default unless it names people.
+                travelers.set_travelers(visit, people, self.request, fresh=True)
+            else:
+                travelers.tell_owner_of_guest_visit(visit, self.request)
 
         # This will update any visited regions or cities based on if it's now visited
         geocode_and_assign_location(str(location.id))
@@ -81,13 +142,102 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         # Check permission for updates to the existing location
         if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, instance.location):
             raise PermissionDenied("You do not have permission to update this visit.")
+        ensure_can_change_visit(self.request, instance)
 
-        serializer.save()
+        with transaction.atomic():
+            visit = serializer.save()
+            people = serializer.validated_data.get('traveler_uuids')
+            if people is not None:
+                travelers.set_travelers(visit, people, self.request.user)
 
         geocode_and_assign_location(str(instance.location.id))
 
+    def destroy(self, request, *args, **kwargs):
+        if self.perform_destroy(self.get_object()) == 'detached':
+            return Response({'result': 'detached'})
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     def perform_destroy(self, instance):
+        """``'deleted'`` when the visit is gone, ``'detached'`` when only the requester came off it."""
         if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, instance.location):
             raise PermissionDenied("You do not have permission to delete this visit.")
 
-        instance.delete()
+        params = validated(VisitDeleteQuerySerializer, self.request.query_params)
+        return travelers.remove_or_delete(instance, self.request.user, params['for_everyone'])
+
+    @extend_schema(
+        request=None,
+        responses={
+            200: VisitSerializer,
+            403: OpenApiResponse(response=ErrorSerializer, description='You cannot join this visit.'),
+        },
+    )
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
+    def join(self, request, pk=None):
+        """
+        Join a visit
+
+        Adds you as a traveler. Any member of a collection holding the location may join a visit
+        they can see (one of a trip they own or belong to), viewers included. People who cannot see
+        the visit, such as a visit that belongs only to the owner's other trips, get a 404.
+        """
+        visit = self.get_object()
+        travelers.join(visit, request.user)
+        return Response(self.get_serializer(self.get_queryset().get(pk=visit.pk)).data)
+
+    @extend_schema(
+        request=VisitConfirmSerializer,
+        responses={
+            200: VisitSerializer,
+            204: OpenApiResponse(
+                description='`went: false`: the visit was deleted (you were its last traveler), or you can no '
+                'longer read it.'
+            ),
+            409: OpenApiResponse(response=ErrorSerializer, description='`not_pending`: you have nothing to confirm.'),
+        },
+    )
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
+    def confirm(self, request, pk=None):
+        """
+        Say whether you went
+
+        For someone another person put on the visit before it started (`needs_confirmation`). With
+        `went: true` it counts as visited for you from now on, and its region and city are marked.
+        With `went: false` you are taken off it, as `leave` does (a visit left with nobody is deleted).
+        Anyone else gets 409 `not_pending`.
+        """
+        went = validated(VisitConfirmSerializer, request.data)['went']
+        visit = self.get_object()
+        if visit_confirm.confirm(visit, request.user, went) == 'deleted':
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return self._still_readable(request, visit)
+
+    def _still_readable(self, request, visit):
+        """The visit, or 204 when the requester can no longer read it."""
+        still = self.get_queryset().filter(readable_visits_q(request.user), pk=visit.pk).first()
+        if still is None:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return Response(self.get_serializer(still).data)
+
+    @extend_schema(
+        request=None,
+        responses={
+            200: VisitSerializer,
+            204: OpenApiResponse(
+                description='The visit was deleted (you were its last traveler), or you can no longer read it.'
+            ),
+        },
+    )
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
+    def leave(self, request, pk=None):
+        """
+        Leave a visit
+
+        Removes you as a traveler. When nobody is left the visit is deleted. Answers with the
+        visit, or 204 when it was deleted or you can no longer read its location (a traveler
+        who has left the trip can still leave, but not read the visit).
+        """
+        visit = self.get_object()
+        if travelers.leave(visit, request.user):
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return self._still_readable(request, visit)

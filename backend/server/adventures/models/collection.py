@@ -144,9 +144,12 @@ class Collection(models.Model):
         return bool((self.story_groups or {}).get(name))
 
     def delete(self, *args, **kwargs):
+        from adventures.services import travelers
         from adventures.services.day_plan.files import purge_collection_day_files
 
         with transaction.atomic():
+            # Places that only this collection gave someone access to become theirs as copies.
+            travelers.release_collection_travelers(self)
             purge_collection_day_files(self)
             return super().delete(*args, **kwargs)
 

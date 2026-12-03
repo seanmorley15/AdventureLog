@@ -69,7 +69,8 @@ describe('authHook', () => {
 				has_access: false,
 				cloud_mode: true,
 				pending_invite_count: 2,
-				unread_comment_count: 5
+				unread_comment_count: 5,
+				unread_notification_count: 3
 			})
 		);
 		const { event } = mockRequestEvent({
@@ -90,7 +91,8 @@ describe('authHook', () => {
 			hasAccess: false,
 			cloudMode: true,
 			pendingInviteCount: 2,
-			unreadCommentCount: 5
+			unreadCommentCount: 5,
+			unreadNotificationCount: 3
 		});
 	});
 
@@ -196,6 +198,14 @@ describe('i18nHook', () => {
 		const { event } = mockRequestEvent({ cookies: { locale: 'fr' } });
 		await run(i18nHook, event, mockResolve());
 		expect(event.locals.locale).toBe('fr');
+	});
+
+	it('ignores a locale cookie the app has no language for', async () => {
+		for (const value of ['xx', 'en_US!!', '../../etc', '%E0%A4%A']) {
+			const { event } = mockRequestEvent({ cookies: { locale: value } });
+			await run(i18nHook, event, mockResolve());
+			expect(event.locals.locale, value).toBeUndefined();
+		}
 	});
 
 	it('leaves locals.locale unset with no cookie', async () => {

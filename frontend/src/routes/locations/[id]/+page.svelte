@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { canOpenProfile } from '#lib/profiles.js';
+	import { duplicateErrorMessage } from '#lib/location-duplicate.js';
 	import { tick, untrack } from 'svelte';
 
 	import { createEmptyLocation } from '#lib/location-draft.js';
@@ -69,7 +70,9 @@
 	import DetailVisibilityBadge from '#lib/components/detail/DetailVisibilityBadge.svelte';
 	import DetailNotFound from '#lib/components/detail/DetailNotFound.svelte';
 	import DetailLoading from '#lib/components/detail/DetailLoading.svelte';
+	import VisitTravelers from '#lib/components/locations/VisitTravelers.svelte';
 	import LocationPageHead from '#lib/components/locations/LocationPageHead.svelte';
+	import { addedByCollaborator } from '#lib/collection-membership.js';
 
 	interface Props {
 		data: PageData;
@@ -266,7 +269,8 @@
 		try {
 			const res = await fetch(`/api/locations/${adventure.id}/duplicate/`, {
 				method: 'POST',
-				headers: { 'Content-Type': 'application/json' }
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({})
 			});
 			if (res.ok) {
 				const newLocation = await res.json();
@@ -277,7 +281,14 @@
 					goto(`/locations/${newLocation.id}`);
 				}
 			} else {
-				addToast('error', $t('adventures.location_duplicate_error'));
+				const data = await res.json().catch(() => null);
+				addToast(
+					'error',
+					duplicateErrorMessage(data, {
+						quota: $t('adventures.location_duplicate_quota'),
+						fallback: $t('adventures.location_duplicate_error')
+					})
+				);
 			}
 		} catch (e) {
 			addToast('error', $t('adventures.location_duplicate_error'));
@@ -649,6 +660,17 @@
 														</div>
 													{/if}
 
+													<VisitTravelers
+														{visit}
+														currentUserUuid={data.user?.uuid}
+														onchange={(updated) => {
+															if (!adventure) return;
+															adventure.visits = updated
+																? adventure.visits.map((v) => (v.id === visit.id ? updated : v))
+																: adventure.visits.filter((v) => v.id !== visit.id);
+														}}
+													/>
+
 													{#if visit.activities && visit.activities.length > 0}
 														<div class="mt-4">
 															<h4 class="mb-3 flex items-center gap-2 font-semibold">
@@ -913,29 +935,36 @@
 			<div class="space-y-4 sm:space-y-6">
 				<DetailCard title={$t('adventures.basic_information')} icon={InformationOutline}>
 					<div class="space-y-4">
-						{#if adventure.user}
-							<DetailFact label={$t('detail.added_by')} icon={AccountOutline}>
+						{#snippet person(label: string, who: NonNullable<Location['added_by']>)}
+							<DetailFact {label} icon={AccountOutline}>
 								<span class="flex items-center gap-2">
 									<!-- A fixed-size circle: UserAvatar fills its parent. -->
 									<span class="h-6 w-6 shrink-0 overflow-hidden rounded-full">
 										<UserAvatar
-											user={adventure.user}
-											alt={adventure.user.username}
+											user={who}
+											alt={who.username}
 											className="h-full w-full rounded-full"
 											textClass="text-[10px]"
 										/>
 									</span>
-									{#if canOpenProfile(adventure.user, data.user)}
-										<a href={`/profile/${adventure.user.username}`} class="link link-hover">
-											{adventure.user.first_name || adventure.user.username}
-											{adventure.user.last_name || ''}
+									{#if canOpenProfile(who, data.user)}
+										<a href={`/profile/${who.username}`} class="link link-hover">
+											{who.first_name || who.username}
+											{who.last_name || ''}
 										</a>
 									{:else}
-										{adventure.user.first_name || adventure.user.username}
-										{adventure.user.last_name || ''}
+										{who.first_name || who.username}
+										{who.last_name || ''}
 									{/if}
 								</span>
 							</DetailFact>
+						{/snippet}
+						<!-- Who added the place and who owns it can differ: a collaborator adds places to the owner's trip. -->
+						{#if adventure.added_by && adventure.added_by.uuid !== adventure.user?.uuid}
+							{@render person($t('detail.added_by'), adventure.added_by)}
+							{#if adventure.user}{@render person($t('detail.owner'), adventure.user)}{/if}
+						{:else if adventure.user}
+							{@render person($t('detail.added_by'), adventure.user)}
 						{/if}
 						{#if isOwner || (adventure.collections && adventure.collections.length > 0)}
 							<DetailFact label={$t('navbar.collections')} icon={Folder}>
@@ -943,6 +972,11 @@
 									locationId={adventure.id}
 									locationName={adventure.name}
 									canManage={isOwner}
+									meUuid={data.user?.uuid ?? null}
+									addedByCollaborator={addedByCollaborator(adventure)}
+									ownerUuid={adventure.user?.uuid ?? null}
+									canDelete={Boolean(adventure.can_delete)}
+									ondeleted={() => goto('/locations')}
 								/>
 							</DetailFact>
 						{/if}

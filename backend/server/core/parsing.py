@@ -121,4 +121,3 @@ def as_uuid(value):
         return uuid.UUID(str(value))
     except (TypeError, ValueError, AttributeError):
         return None
-

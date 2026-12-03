@@ -1,7 +1,7 @@
 """Public profiles: who can be found, and what is shown about them."""
 
 from django.contrib.auth import get_user_model
-from django.db.models import Exists, OuterRef, Prefetch
+from django.db.models import Prefetch
 from django.http import Http404
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
@@ -11,10 +11,12 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from adventures.models import Collection, ContentImage, Location, Visit
+from adventures.models import Collection, ContentImage, Location
 from adventures.serializers import LocationListSerializer, LocationSerializer, UltraSlimCollectionSerializer
 from adventures.views.mixins import PaginatedResponseMixin
+from adventures.services.travelers import visited_by
 from adventures.services.user_stats import UserStatsService
+from adventures.utils.query_optimization import optimize_locations
 from core.pagination import StandardResultsSetPagination
 from core.visibility import can_see_profile, visible_profiles_q
 from users.serializers import PublicProfileSerializer, UserStatsSerializer
@@ -101,9 +103,11 @@ class PublicUserDetailView(APIView):
             ).data,
         }
         if request.query_params.get('locations', 'true').lower() not in ('false', '0'):
-            payload['locations'] = LocationSerializer(
-                _shown_locations(user), many=True, context={'request': request}
-            ).data
+            # Visited is the profile owner's, as on the paged list; everything else is loaded up front.
+            locations = optimize_locations(
+                _shown_locations(user).annotate(annotated_is_visited=visited_by(user, timezone.now()))
+            )
+            payload['locations'] = LocationSerializer(locations, many=True, context={'request': request}).data
         return Response(payload)
 
 
@@ -139,9 +143,11 @@ class PublicUserLocationsView(APIView, PaginatedResponseMixin):
         now = timezone.now()
         queryset = (
             _shown_locations(user)
-            .annotate(annotated_is_visited=Exists(Visit.objects.filter(location_id=OuterRef('pk'), start_date__lte=now)))
-            .select_related('category', 'user')
-            .prefetch_related(Prefetch('images', queryset=ContentImage.objects.select_related('user')), 'collections')
+            .annotate(annotated_is_visited=visited_by(user, now))
+            .select_related('category', 'user', 'created_by')
+            .prefetch_related(
+                Prefetch('images', queryset=ContentImage.objects.select_related('user')), 'collections__shared_with'
+            )
         )
         category = request.query_params.get('category')
         if category:
@@ -183,7 +189,7 @@ class PublicUserPinsView(APIView):
         rows = (
             _shown_locations(user)
             .exclude(coordinates__isnull=True)
-            .annotate(is_visited=Exists(Visit.objects.filter(location_id=OuterRef('pk'), start_date__lte=now)))
+            .annotate(is_visited=visited_by(user, now))
             .values('id', 'name', 'coordinates', 'category__icon', 'category__display_name', 'is_visited')
         )
         return Response([
@@ -216,8 +222,12 @@ class PublicUserStatsView(APIView):
         user = _visible_user(request, username)
         stats = _stats_service.build_user_stats(user, request.user, include_categories=True)
         if not (request.user.is_authenticated and request.user.pk == user.pk):
-            # Other people see what the profile lists, not how much is kept private.
+            # Other people see what the profile lists, not how much is kept private, and visited
+            # is counted over the same listed places, so it is never more than them.
             stats['location_count'] = _shown_locations(user).count()
+            stats['visited_location_count'] = _stats_service.get_visited_locations_count(
+                user, within=_shown_locations(user)
+            )
             stats['trips_count'] = _shown_collections(request, user).count()
         return Response(stats)
 

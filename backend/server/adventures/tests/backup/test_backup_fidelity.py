@@ -57,6 +57,22 @@ class BackupFidelityTests(APITestCase):
         drive_b = Transportation.objects.get(name='Drive B')
         self.assertNotEqual(drive_a.collection_id, drive_b.collection_id)
 
+    def test_a_place_with_a_creator_still_round_trips_and_the_import_names_no_creator(self):
+        helper = CustomUser.objects.create_user(
+            username='fid-helper', email='fid-helper@example.com', password='testpassword123'
+        )
+        Location.objects.create(user=self.owner, created_by=helper, name='Added by a helper')
+
+        data, content = self.export_data()
+        self.assertNotIn('fid-helper', json.dumps(data))
+        self.assertNotIn('created_by', json.dumps(data))
+        Location.objects.all().delete()
+        self.restore(content)
+
+        restored = Location.objects.get(name='Added by a helper')
+        self.assertEqual(restored.user_id, self.owner.id)
+        self.assertIsNone(restored.created_by_id)
+
     def test_zero_values_are_kept_not_turned_into_missing(self):
         trip = Collection.objects.create(user=self.owner, name='Flat day')
         Activity.objects.create(
@@ -95,3 +111,29 @@ class BackupFidelityTests(APITestCase):
         self.assertIsNotNone(comment.placement)
         self.assertEqual(comment.placement.collection_id, comment.collection_id)
         self.assertEqual(Location.objects.get(pk=comment.placement.object_id).name, 'Refuge du Goûter')
+
+    def test_restored_visits_list_only_the_importer(self):
+        # A regression guard: restore names no travelers from the file (it has none), so every visit
+        # it creates must get its default traveler, the importer. Without it a visit counts for nobody.
+        from adventures.models import Visit
+
+        helper = CustomUser.objects.create_user(
+            username='fid-traveler', email='fid-traveler@example.com', password='testpassword123'
+        )
+        place = Location.objects.create(user=self.owner, name='Shared hut')
+        Visit.objects.create(location=place, start_date='2026-01-01T00:00:00Z').travelers.set([self.owner, helper])
+        Visit.objects.create(location=place, start_date='2026-02-01T00:00:00Z').travelers.set([helper])
+
+        data, content = self.export_data()
+        self.assertNotIn('travelers', json.dumps(data))
+        self.assertNotIn('fid-traveler', json.dumps(data))
+        # Only the owner's own travel: the visit only the helper took is not theirs to carry.
+        [hut] = [entry for entry in data['locations'] if entry['name'] == 'Shared hut']
+        self.assertEqual([v['start_date'][:10] for v in hut['visits']], ['2026-01-01'])
+        self.restore(content)
+
+        restored = Visit.objects.filter(location__user=self.owner)
+        self.assertEqual(restored.count(), 1)
+        for visit in restored:
+            self.assertEqual(list(visit.travelers.all()), [self.owner])
+        self.assertTrue(Location.objects.get(user=self.owner, name='Shared hut').is_visited_status(self.owner))

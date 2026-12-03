@@ -137,3 +137,22 @@ class DuplicateCollectionTests(APITestCase):
 
         self.assertEqual(response.status_code, 500)
         self.assertFalse(Collection.objects.filter(name='Copy of Alps').exists())
+
+    def test_a_members_place_is_not_linked_to_the_copy(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from adventures.services.day_plan import get_day_by_index, place_object
+
+        self.trip.shared_with.add(self.friend)
+        theirs = Location.objects.create(user=self.friend, name='Their bakery', is_public=False)
+        theirs.collections.add(self.trip)
+        place_object(self.trip, ContentType.objects.get_for_model(Location), theirs.id, day=get_day_by_index(self.trip, 1))
+
+        copy = self.copy()
+
+        self.assertNotIn(theirs, set(copy.locations.all()))
+        self.assertEqual(set(copy.locations.all()), {self.objects['hut'], self.objects['cafe']})
+        self.assertFalse(
+            CollectionItineraryItem.objects.filter(collection=copy, object_id=theirs.id).exists()
+        )
+        self.assertEqual(set(theirs.collections.all()), {self.trip})

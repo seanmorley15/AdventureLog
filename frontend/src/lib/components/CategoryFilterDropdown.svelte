@@ -27,7 +27,8 @@
 
 	async function loadCategories() {
 		try {
-			const categoryFetch = await fetch('/api/categories');
+			// The list and the map show locations you travelled to as well, so their categories too.
+			const categoryFetch = await fetch('/api/categories/?include_traveled=1');
 			const categoryData = await categoryFetch.json();
 			adventure_types = Array.isArray(categoryData) ? categoryData : [];
 		} catch (err) {
@@ -95,6 +96,14 @@
 						{type.icon}
 						{type.display_name}
 						<span class="text-base-content/50">({type.num_locations})</span>
+						{#if type.read_only}
+							<span
+								class="badge badge-ghost badge-xs align-middle ml-1"
+								title={$t('categories.not_your_category')}
+							>
+								{$t('share.shared')}
+							</span>
+						{/if}
 					</span>
 				</label>
 			{/each}

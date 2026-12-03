@@ -211,7 +211,6 @@
 		"travel_progress": "Progreso del viaje",
 		"collections_linked": "Colecciones vinculadas",
 		"create_collection_first": "Cree una colección primero para organizar sus aventuras y recuerdos.",
-		"delete_collection_warning": "¿Estás seguro de que quieres eliminar esta colección? Esta acción no se puede deshacer.",
 		"done": "Hecho",
 		"name_location": "Nombre, ubicación",
 		"check_in": "Registro",
@@ -237,7 +236,6 @@
 		"details": "Detalles",
 		"leave": "Dejar",
 		"leave_collection": "Recolección de licencia",
-		"leave_collection_warning": "¿Estás seguro de que quieres dejar esta colección? Cualquier ubicación que agregó no estará vinculado y permanecerá en su cuenta.",
 		"left_collection_message": "Colección de izquierda con éxito",
 		"loading_collections": "Cargando colecciones ...",
 		"quick_start": "Inicio rápido",
@@ -807,7 +805,6 @@
 		"preferred_currency_desc": "Esta moneda rellena previamente los campos de dinero al agregar nuevos artículos.",
 		"public_profile_sharing_warning": "Actualmente está compartiendo {count} colección(es). Si configuras tu perfil como privado, se te excluirá de esas colecciones.",
 		"public_profile_invite_warning": "Tiene pendientes {count} invitado(s) de colección. Hacer su perfil privado las cancelará.",
-		"public_profile_private_confirm": "Hacer tu perfil privado te eliminará de {shared} colección(es) compartidas y cancelará {invited} invitación(es) pendiente. ¿Quiere continuar?",
 		"public_profile_left_collections": "Su perfil ahora es privado. Ha sido retirado de {count} colección(es) compartidas.",
 		"public_profile_revoked_invites": "Se han cancelado {count} invitación(es) de colección pendientes.",
 		"integrations_hub": {

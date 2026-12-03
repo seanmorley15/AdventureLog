@@ -22,10 +22,12 @@
 		Visit
 	} from '#lib/types.js';
 	import { addToast } from '#lib/toasts.js';
-	import { unlinkLocationFromCollection } from '#lib/collection-membership.js';
+	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
+	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 	import { defaultTimezone } from '#lib/dateUtils.js';
 	import { applyDropdownFlip } from '#lib/utils/flipDropdown.js';
+	import { addedByCollaborator } from '#lib/collection-membership.js';
 	import { createEmptyLocation } from '#lib/location-draft.js';
 	import {
 		addDays,
@@ -37,6 +39,9 @@
 		indexedDays,
 		initialPlanDay,
 		recordedVisitId,
+		visitStatus,
+		initialTravelers,
+		travelersToSend,
 		tripToday,
 		objectsOfType,
 		placementType,
@@ -50,7 +55,10 @@
 		type PlanResponse,
 		type PlanRow
 	} from '#lib/collections/plan.js';
+	import { rememberedPicks, rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
+	import { travelerName } from '#lib/travelers.js';
 	import DayPlanRow from './DayPlanRow.svelte';
+	import TravelerPicker from '#lib/components/locations/TravelerPicker.svelte';
 	import DayFileDialog from './DayFileDialog.svelte';
 	import DayFileRows from './DayFileRows.svelte';
 	import DayPlacementModal from './DayPlacementModal.svelte';
@@ -436,10 +444,36 @@
 			return {
 				...location,
 				visits: [...byId.values()],
+				// Visited means you were there: someone else's visit, or one to come, does not count.
 				is_visited:
-					location.is_visited || added.some((visit) => visit.start_date.slice(0, 10) <= today)
+					location.is_visited ||
+					added.some((visit) => visitStatus(visit, currentUserUuid, today) === 'visited')
 			};
 		});
+	}
+
+	/** Swap in a visit as it is now, or drop it (null) when leaving it deleted it. */
+	function replaceVisit(visitId: string, next: Visit | null) {
+		collection.locations = (collection.locations ?? []).map((location) => {
+			if (!(location.visits ?? []).some((visit) => visit.id === visitId)) return location;
+			const visits = (location.visits ?? []).flatMap((visit) =>
+				visit.id !== visitId ? [visit] : next ? [next] : []
+			);
+			// With every visit's travelers known, whether you were there can be worked out again.
+			const known = visits.every((visit) => Array.isArray(visit.travelers));
+			return {
+				...location,
+				visits,
+				is_visited: known
+					? visits.some((visit) => visitStatus(visit, currentUserUuid, today) === 'visited')
+					: location.is_visited
+			};
+		});
+		if (!next) {
+			collection.itinerary = (collection.itinerary ?? []).map((item) =>
+				item.logged_visit === visitId ? { ...item, logged_visit: null } : item
+			);
+		}
 	}
 
 	function applyState(state: DayPlanState) {
@@ -606,11 +640,21 @@
 
 	// ---------------------------------------------------------------- rows
 
-	async function logVisit(row: PlanRow, date?: string): Promise<LogVisitResult> {
+	async function logVisit(
+		row: PlanRow,
+		date?: string,
+		travelerUuids?: string[]
+	): Promise<LogVisitResult> {
+		// A visit needs someone on it; an empty pick is never "just me".
+		if (travelerUuids && !travelerUuids.length) return 'error';
+		const who = travelersToSend(travelerUuids, currentUserUuid);
 		const res = await send<{ item: CollectionItineraryItem; visit: Visit }>(
 			`/api/collections/${collection.id}/itinerary-items/${row.id}/log-visit/`,
 			'POST',
-			date ? { date } : {},
+			{
+				...(date ? { date } : {}),
+				...(who ? { traveler_uuids: who } : {})
+			},
 			true
 		);
 		if (res.ok) {
@@ -622,6 +666,34 @@
 		if (res.data?.code === 'date_required') return 'date_required';
 		if (res.status !== 409) addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
 		return 'error';
+	}
+
+	/** "I was there too": add the current user to a stop that is already logged. */
+	async function joinVisit(visitId: string): Promise<boolean> {
+		const res = await send<Visit>(`/api/visits/${visitId}/join/`, 'POST', undefined, true);
+		if (res.ok) {
+			addVisits([res.data]);
+			return true;
+		}
+		addToast('error', errorMessage(res.data, $t('visits.join_failed')));
+		return false;
+	}
+
+	/** "I wasn't there": take the current user off a logged stop's visit (deleting it when alone). */
+	async function leaveVisit(visitId: string): Promise<boolean> {
+		const res = await send<Visit>(`/api/visits/${visitId}/leave/`, 'POST', undefined, true);
+		if (res.status === 204) {
+			replaceVisit(visitId, null);
+			addToast('success', $t('notifications.removed'));
+			return true;
+		}
+		if (res.ok) {
+			replaceVisit(visitId, res.data);
+			addToast('success', $t('visits.removed_you'));
+			return true;
+		}
+		addToast('error', errorMessage(res.data, $t('visits.leave_failed')));
+		return false;
 	}
 
 	async function toggleOptional(row: PlanRow) {
@@ -644,25 +716,36 @@
 		if (res.ok) removeItem(row.id);
 	}
 
-	async function removeFromCollection(row: PlanRow) {
-		const placements = (collection.itinerary ?? []).filter(
-			(item) => String(item.object_id) === String(row.objectId)
-		).length;
-		if (
-			placements > 1 &&
-			!confirm(
-				$t('collection.unlink_plan_warning', {
-					values: { days: String(placements), name: collection.name }
-				})
+	// The place being taken out of the trip. The dialog asks who that affects first.
+	let unlinking = $state<PlanRow | null>(null);
+
+	function removeFromCollection(row: PlanRow) {
+		// One removal at a time: while the dialog checks one, its menu item spins and the others wait.
+		if (!unlinking) unlinking = row;
+	}
+
+	// The place being deleted for good (its owner or the collaborator who added it).
+	let deletingLocation = $state<PlanRow | null>(null);
+	let deletePreviewLoading = $state(false);
+
+	function deleteLocation(row: PlanRow) {
+		if (!deletingLocation && !unlinking) deletingLocation = row;
+	}
+
+	/** Take a deleted place off this page: its stops go with it. The confirm said so. */
+	function dropLocation(row: PlanRow) {
+		collection = {
+			...collection,
+			locations: (collection.locations ?? []).filter(
+				(item) => String(item.id) !== String(row.objectId)
+			),
+			itinerary: (collection.itinerary ?? []).filter(
+				(item) => String(item.object_id) !== String(row.objectId)
 			)
-		) {
-			return;
-		}
-		const removed = await unlinkLocationFromCollection(row.objectId, collection.id);
-		if (removed === null) {
-			addToast('error', $t('adventures.collection_remove_location_error'));
-			return;
-		}
+		};
+	}
+
+	function unlinked(row: PlanRow) {
 		collection = {
 			...collection,
 			locations: (collection.locations ?? []).filter(
@@ -931,6 +1014,48 @@
 	let logDayPromptFor = $state<string | null>(null);
 	let logDayDate = $state(today);
 	let loggingDay = $state<string | null>(null);
+	let logDayTravelers = $state<string[]>([]);
+	/** The server wanted a date even though the trip seemed to have one. */
+	let logDayDateRequired = $state(false);
+
+	const collaborators = $derived(collection.collaborators ?? []);
+	const currentUserUuid = $derived<string | null>(
+		user?.uuid ?? collaborators.find((person) => person.is_current_user)?.uuid ?? null
+	);
+	const hasCompany = $derived(collaborators.some((person) => person.uuid !== currentUserUuid));
+	// The people picked last time on this trip: Log day then logs with them in one tap.
+	const rememberedDayPicks = $derived(
+		hasCompany
+			? rememberedPicks(
+					collection.id,
+					collaborators.map((person) => person.uuid),
+					currentUserUuid
+				)
+			: []
+	);
+	const oneTapDay = $derived(anchored && rememberedDayPicks.length > 0);
+	const rememberedDayNames = $derived(
+		rememberedDayPicks
+			.map((uuid) => {
+				if (uuid === currentUserUuid) return $t('itinerary.you_lowercase');
+				const person = collaborators.find((entry) => entry.uuid === uuid);
+				return person ? travelerName(person) : null;
+			})
+			.filter(Boolean)
+			.join(', ')
+	);
+
+	/** Open the day's prompt with ``keep`` checked, or else the last picks that are still on the trip. */
+	function askLogDay(day: CollectionItineraryDay, dateRequired = false, keep?: string[]) {
+		logDayDateRequired = dateRequired;
+		logDayTravelers = initialTravelers(
+			collection.id,
+			collaborators.map((person) => person.uuid),
+			currentUserUuid,
+			keep
+		);
+		logDayPromptFor = day.id;
+	}
 
 	function locationStops(day: CollectionItineraryDay) {
 		return (collection.itinerary ?? []).filter((item) => {
@@ -963,12 +1088,17 @@
 		return unloggedStops + unloggedActivities;
 	}
 
-	async function logDay(day: CollectionItineraryDay, date?: string) {
-		if (!anchored && !date) {
-			logDayPromptFor = day.id;
+	async function logDay(day: CollectionItineraryDay, date?: string, travelerUuids?: string[]) {
+		// A visit needs someone on it.
+		if (travelerUuids && !travelerUuids.length) return;
+		// One tap: the same people as last time ("Change" next to Log day opens the picker).
+		if (hasCompany && !travelerUuids && oneTapDay) travelerUuids = [...rememberedDayPicks];
+		if ((!anchored && !date) || (hasCompany && !travelerUuids)) {
+			askLogDay(day);
 			return;
 		}
 		loggingDay = day.id;
+		const who = travelersToSend(travelerUuids, currentUserUuid);
 		try {
 			const res = await send<{
 				items: CollectionItineraryItem[];
@@ -978,14 +1108,19 @@
 			}>(
 				`/api/collections/${collection.id}/days/${day.id}/log-visit/`,
 				'POST',
-				date ? { date } : {},
+				{
+					...(date ? { date } : {}),
+					...(who ? { traveler_uuids: who } : {})
+				},
 				true
 			);
 			if (res.ok) {
+				if (travelerUuids) rememberPicks(collection.id, currentUserUuid, travelerUuids);
 				upsertItems(res.data.items);
 				addVisits(res.data.visits);
 				if (res.data.day_activities) collection.day_activities = res.data.day_activities;
 				logDayPromptFor = null;
+				logDayDateRequired = false;
 				if (res.data.activities_need_stop?.length) {
 					addToast('info', $t('itinerary.activity_needs_stop'));
 				}
@@ -996,7 +1131,8 @@
 						: $t('itinerary.nothing_to_log')
 				);
 			} else if (res.data?.code === 'date_required') {
-				logDayPromptFor = day.id;
+				// Ask for the date, keeping who they just checked.
+				askLogDay(day, true, travelerUuids);
 			} else if (res.status !== 409) {
 				addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
 			}
@@ -1285,6 +1421,9 @@
 		{readMode}
 		{collection}
 		onLogVisit={logVisit}
+		onJoinVisit={joinVisit}
+		onLeaveVisit={leaveVisit}
+		{currentUserUuid}
 		onEditObject={editObject}
 		onViewObject={viewObject}
 		onEditPlacement={(target) =>
@@ -1293,6 +1432,15 @@
 		onAddAgain={(target) => (placementEdit = { mode: 'add', row: target, dayIndex: null })}
 		onRemove={removePlacement}
 		onRemoveFromCollection={removeFromCollection}
+		removingFromCollection={unlinking
+			? String(unlinking.objectId) === String(row.objectId)
+				? 'this'
+				: 'other'
+			: null}
+		onDeleteLocation={deleteLocation}
+		deletingLocation={deletingLocation && deletePreviewLoading
+			? String(deletingLocation.objectId) === String(row.objectId)
+			: false}
 		onAddToPlan={(target) => (placementEdit = { mode: 'add', row: target, dayIndex: null })}
 	/>
 {/snippet}
@@ -1636,6 +1784,25 @@
 										{/if}
 										{$t('itinerary.log_day')}
 									</button>
+									{#if oneTapDay}
+										<span class="text-xs text-base-content/60">
+											<!-- On a phone only "Change" shows; its title still names the group. -->
+											<span class="max-sm:hidden">
+												{$t('itinerary.log_with', { values: { names: rememberedDayNames } })}
+												<span aria-hidden="true">·</span>
+											</span>
+											<button
+												type="button"
+												class="link link-hover text-xs"
+												title={$t('itinerary.log_with', { values: { names: rememberedDayNames } })}
+												aria-label={$t('itinerary.change_who_went')}
+												disabled={loggingDay === day.id}
+												onclick={() => askLogDay(day)}
+											>
+												{$t('itinerary.change')}
+											</button>
+										</span>
+									{/if}
 								{/if}
 								{#if planning}
 									{#if !day.name && !dayFieldEditing(day, 'name')}
@@ -1751,21 +1918,40 @@
 							class="flex flex-wrap items-center gap-2"
 							onsubmit={(e) => {
 								e.preventDefault();
-								void logDay(day, logDayDate);
+								void logDay(
+									day,
+									anchored && !logDayDateRequired ? undefined : logDayDate,
+									hasCompany ? logDayTravelers : undefined
+								);
 							}}
 						>
-							<span class="text-sm">{$t('itinerary.visit_date')}</span>
+							{#if hasCompany}
+								<div class="w-full">
+									<p class="mb-1 text-sm font-medium">{$t('itinerary.who_went')}</p>
+									<TravelerPicker
+										candidates={collaborators}
+										bind:selected={logDayTravelers}
+										{currentUserUuid}
+										hideLegend
+									/>
+								</div>
+							{/if}
+							{#if !anchored || logDayDateRequired}
+								<span class="text-sm">{$t('itinerary.visit_date')}</span>
+							{/if}
 							<div class="join">
-								<input
-									type="date"
-									class="input input-sm join-item"
-									bind:value={logDayDate}
-									required
-								/>
+								{#if !anchored || logDayDateRequired}
+									<input
+										type="date"
+										class="input input-sm join-item"
+										bind:value={logDayDate}
+										required
+									/>
+								{/if}
 								<button
 									type="submit"
 									class="btn btn-sm btn-primary join-item"
-									disabled={loggingDay === day.id}
+									disabled={loggingDay === day.id || (hasCompany && logDayTravelers.length === 0)}
 								>
 									{$t('itinerary.log_day')}
 								</button>
@@ -1773,7 +1959,10 @@
 									type="button"
 									class="btn btn-sm btn-ghost join-item"
 									aria-label={$t('about.close')}
-									onclick={() => (logDayPromptFor = null)}
+									onclick={() => {
+										logDayPromptFor = null;
+										logDayDateRequired = false;
+									}}
 								>
 									<Close class="h-4 w-4" />
 								</button>
@@ -1805,6 +1994,7 @@
 						{canModify}
 						{readMode}
 						{anchored}
+						{currentUserUuid}
 						onLogged={(result) => {
 							if (result.item) upsertItems([result.item]);
 							if (result.visit) addVisits([result.visit]);
@@ -1925,6 +2115,41 @@
 			</form>
 		</div>
 	</div>
+{/if}
+
+{#if unlinking}
+	{@const row = unlinking}
+	{#key row.objectId}
+		<UnlinkPlaceDialog
+			locationId={row.objectId}
+			collectionId={collection.id}
+			collectionName={collection.name}
+			meUuid={currentUserUuid}
+			addedByCollaborator={addedByCollaborator(row.object as Location | null)}
+			ownerUuid={(row.object as Location | null)?.user?.uuid ?? null}
+			canDelete={Boolean((row.object as Location | null)?.can_delete)}
+			ondelete={() => {
+				unlinking = null;
+				deletingLocation = row;
+			}}
+			quietPlacements={1}
+			onunlinked={() => unlinked(row)}
+			onclose={() => (unlinking = null)}
+		/>
+	{/key}
+{/if}
+
+{#if deletingLocation?.object}
+	{@const row = deletingLocation}
+	{#key row.id}
+		<LocationDeleteConfirm
+			location={row.object as Location}
+			meUuid={currentUserUuid}
+			bind:loading={deletePreviewLoading}
+			ondeleted={() => dropLocation(row)}
+			onclose={() => (deletingLocation = null)}
+		/>
+	{/key}
 {/if}
 
 {#if placementEdit}
