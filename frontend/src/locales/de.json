@@ -160,7 +160,6 @@
 		"travel_progress": "Reisefortschritt",
 		"collections_linked": "Sammlungen verknüpft",
 		"create_collection_first": "Erstelle zuerst eine Sammlung, um deine Abenteuer und Erinnerungen zu organisieren.",
-		"delete_collection_warning": "Bist du sicher, dass du diese Sammlung löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.",
 		"done": "Erledigt",
 		"name_location": "Name, Ort",
 		"check_in": "Einchecken",
@@ -186,7 +185,6 @@
 		"details": "Details",
 		"leave": "Verlassen",
 		"leave_collection": "Sammlung verlassen",
-		"leave_collection_warning": "Bist du sicher, dass du diese Sammlung verlassen möchtest? Die Verknüpung aller von dir hinzugefügten Standorten wird aufgehoben und bleiben in deinem Konto.",
 		"left_collection_message": "Erfolgreich Sammlung verlassen",
 		"loading_collections": "Lade Sammlungen ...",
 		"quick_start": "Schnellstart",
@@ -877,7 +875,6 @@
 		"preferred_currency_desc": "Diese Währung füllt die Geldfelder beim Hinzufügen neuer Artikel vorab aus.",
 		"public_profile_sharing_warning": "Du bist momentan mit {count} Sammlung(en) geteilt. Wenn du dein Profil auf Privat stellst, wirst du von diesen Sammlungen entfernt.",
 		"public_profile_invite_warning": "Du hast {count} ausstehende Sammlungseinladung(en). Wenn du dein Profil auf Privat stellst, wird diese stornieren.",
-		"public_profile_private_confirm": "Wenn du dein Profil auf Privat stellst wirst du von {shared} geteilten Sammlung(en) entfernt und {invites} ausstehende Einladung(en) werden storniert. Fortfahren?",
 		"public_profile_left_collections": "Dein Profil ist jetzt privat. Du wurdest von {count} geteiltenSammlung(en) entfernt.",
 		"public_profile_revoked_invites": "{count} ausstehende Sammlungseinladung(en) storniert.",
 		"integrations_hub": {

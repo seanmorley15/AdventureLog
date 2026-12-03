@@ -289,7 +289,7 @@ class TripBookTests(BookFixtureMixin, TestCase):
         text = pdf_text(self.build(self.trip))
         for expected in ('Paris in June', 'TRIP BOOK', 'Overview', 'Essentials', 'Day 1', 'Day 2', 'Day 3', 'Arrival',
                          'Eiffel Tower', 'Louvre Museum', 'JFK', 'CDG', 'AF1234', 'HDM-48213', 'Hotel du Marais',
-                         '5:30 PM', 'OPTIONAL', 'Passport', 'Place index', 'Sam', 'Alex'):
+                         '5:30 PM', 'OPTIONAL', 'Passport', 'Place index', 'Shared with Alex'):
             self.assertIn(expected, text)
 
     def test_costs_are_totalled_by_currency(self):
@@ -339,6 +339,51 @@ class TripBookTests(BookFixtureMixin, TestCase):
             date=date(2026, 6, 14), order=5, is_global=False,
         )
         self.assertIn('Line 399', pdf_text(self.build(self.trip)))
+
+
+class TripBookTravelersTests(BookFixtureMixin, TestCase):
+    """The cover names who travelled (from the logged visits), and a place lists the reader's own visits."""
+
+    def setUp(self):
+        self.make_users()
+        self.trip = self.make_trip()
+        self.third = User.objects.create_user(username='bookthird', password='testpass123', first_name='Robin')
+        self.trip.shared_with.add(self.third)
+
+    def _visit(self, location, day, who):
+        visit = Visit.objects.create(location=location, start_date=timezone.make_aware(datetime(2026, 6, day, 10)))
+        visit.travelers.set(who)
+        return visit
+
+    def _cover(self, viewer=None):
+        data = build_collection_pdf(
+            get_collection_for_pdf(self.trip.id), options=PdfOptions(paper='a4', photos=False, journal=False),
+            viewer=viewer,
+        )
+        return PdfReader(io.BytesIO(data)).pages[0].extract_text()
+
+    def test_before_anything_is_logged_the_cover_says_who_it_is_shared_with(self):
+        cover = self._cover()
+        self.assertIn('Shared with', cover)
+        self.assertNotIn('Travelers', cover)
+        self.assertIn('Alex', cover)
+
+    def test_the_cover_names_only_the_people_on_the_trips_visits(self):
+        self._visit(self.eiffel, 12, [self.user, self.friend])
+        cover = self._cover()
+        self.assertIn('Travelers', cover)
+        self.assertIn('Sam, Alex', cover)
+        self.assertNotIn('Robin', cover)
+
+    def test_a_place_lists_only_the_readers_visits(self):
+        self._visit(self.eiffel, 12, [self.user])
+        self._visit(self.eiffel, 13, [self.friend])
+        text = pdf_text(build_collection_pdf(
+            get_collection_for_pdf(self.trip.id), options=PdfOptions(paper='a4', photos=False, journal=False),
+            viewer=self.friend,
+        ))
+        self.assertIn('Visited Jun 13', text)
+        self.assertNotIn('Visited Jun 12', text)
 
 
 class FieldGuideTests(BookFixtureMixin, TestCase):

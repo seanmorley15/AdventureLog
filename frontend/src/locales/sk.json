@@ -170,7 +170,6 @@
 		"unarchived_collection_message": "Zbierka bola úspešne vyňata z archívu!",
 		"delete_collection_success": "Zbierka bola úspešne odstránená!",
 		"cancel": "Zrušiť",
-		"delete_collection_warning": "Naozaj chcete odstrániť túto zbierku? Táto akcia sa nedá vrátiť späť.",
 		"delete_collection": "Odstrániť zbierku",
 		"delete_location": "Odstrániť miesto",
 		"location_delete_success": "Miesto bolo úspešne odstránené!",
@@ -239,7 +238,6 @@
 		"left_collection_message": "Úspešne ste opustili zbierku",
 		"leave_collection": "Opustiť zbierku",
 		"leave": "Opustiť",
-		"leave_collection_warning": "Naozaj chcete opustiť túto zbierku? Všetky miesta, ktoré ste pridali, budú odpojené a zostanú vo vašom účte.",
 		"loading_collections": "Načítavajú sa zbierky...",
 		"quick_start": "Rýchly štart",
 		"details": "Detaily",
@@ -848,7 +846,6 @@
 		"media_files": "súbory",
 		"public_profile_sharing_warning": "V súčasnosti ste zdieľaní v {count} zbierkach. Ak nastavíte svoj profil ako súkromný, budete z týchto zbierok odstránení.",
 		"public_profile_invite_warning": "Máte {count} nevybavených pozvánok do zbierky. Ak nastavíte svoj profil ako súkromný, tieto pozvánky sa zrušia.",
-		"public_profile_private_confirm": "Ak nastavíte svoj profil ako súkromný, budete odstránení zo {shared} zdieľaných zbierok a zrušia sa {invites} nevybavené pozvánky. Chcete pokračovať?",
 		"public_profile_left_collections": "Váš profil je teraz súkromný. Boli ste odstránení z {count} zdieľaných zbierok.",
 		"public_profile_revoked_invites": "Zrušilo sa {count} nevybavených pozvánok do zbierky.",
 		"integrations_hub": {

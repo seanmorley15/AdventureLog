@@ -15,6 +15,7 @@
 	import Eye from '~icons/mdi/eye';
 	import Calendar from '~icons/mdi/calendar';
 	import Tag from '~icons/mdi/tag';
+	import Clear from '~icons/mdi/close';
 	import Compass from '~icons/mdi/compass';
 	import NewLocationModal from '#lib/components/locations/LocationModal.svelte';
 
@@ -37,6 +38,7 @@
 	let orderBy = $derived(page.url.searchParams.get('order_by') || 'updated_at');
 	let orderDirection = $derived(page.url.searchParams.get('order_direction') || 'asc');
 	let isVisitedFilter = $derived(page.url.searchParams.get('is_visited') || 'all');
+	let ownershipFilter = $derived(page.url.searchParams.get('ownership') || 'all');
 	let includeCollections = $derived(page.url.searchParams.get('include_collections') !== 'false');
 	let currentPage = $derived(parseInt(page.url.searchParams.get('page') || '1', 10));
 
@@ -84,6 +86,7 @@
 	type LocationFilterOverrides = {
 		types?: string;
 		is_visited?: string;
+		ownership?: string;
 		order_by?: string;
 		order_direction?: string;
 		include_collections?: boolean;
@@ -94,6 +97,7 @@
 		const types =
 			overrides.types !== undefined ? overrides.types : (url.searchParams.get('types') ?? '');
 		const nextIsVisited = overrides.is_visited ?? url.searchParams.get('is_visited') ?? 'all';
+		const nextOwnership = overrides.ownership ?? url.searchParams.get('ownership') ?? 'all';
 		const nextOrderBy = overrides.order_by ?? url.searchParams.get('order_by') ?? 'updated_at';
 		const nextOrderDirection =
 			overrides.order_direction ?? url.searchParams.get('order_direction') ?? 'asc';
@@ -109,6 +113,8 @@
 		}
 
 		url.searchParams.set('is_visited', nextIsVisited);
+		if (nextOwnership === 'all') url.searchParams.delete('ownership');
+		else url.searchParams.set('ownership', nextOwnership);
 		url.searchParams.set('order_by', nextOrderBy);
 		url.searchParams.set('order_direction', nextOrderDirection);
 		url.searchParams.set('include_collections', nextIncludeCollections ? 'true' : 'false');
@@ -129,6 +135,10 @@
 
 	async function updateVisitedFilter(value: string) {
 		await applyLocationFilters({ is_visited: value });
+	}
+
+	async function updateOwnershipFilter(value: string) {
+		await applyLocationFilters({ ownership: value });
 	}
 
 	async function updateSort(by: string, direction: string) {
@@ -189,6 +199,23 @@
 
 	function getVisitedCount() {
 		return data?.props?.visitedCount ?? 0;
+	}
+
+	// Filters that narrow the list; sorting is not one of them.
+	let activeFilterCount = $derived(
+		(categoryTypes ? 1 : 0) +
+			(ownershipFilter !== 'all' ? 1 : 0) +
+			(isVisitedFilter !== 'all' ? 1 : 0) +
+			(includeCollections ? 0 : 1)
+	);
+
+	async function clearFilters() {
+		const url = new URL(page.url.href);
+		for (const key of ['types', 'is_visited', 'ownership', 'include_collections', 'page']) {
+			url.searchParams.delete(key);
+		}
+		await goto(`${url.pathname}${url.search}`, { reset: false });
+		await invalidate('locations:list');
 	}
 
 	function getPlannedCount() {
@@ -386,136 +413,143 @@
 						<div class="card bg-base-200/50 p-4 mb-4">
 							<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
 								<Filter class="w-5 h-5" />
-								{$t('adventures.status_filter')}
+								{$t('adventures.show')}
 							</h3>
-
-							<div class="flex flex-col">
-								<label class="filter-option">
-									<input
-										type="radio"
-										name="is_visited"
-										class="radio radio-primary"
-										checked={isVisitedFilter === 'all'}
-										onchange={() => updateVisitedFilter('all')}
-									/>
-									<span class="text-sm leading-snug min-w-0">{$t('adventures.all')}</span>
-								</label>
-								<label class="filter-option">
-									<input
-										type="radio"
-										name="is_visited"
-										class="radio radio-primary"
-										checked={isVisitedFilter === 'true'}
-										onchange={() => updateVisitedFilter('true')}
-									/>
-									<span class="text-sm leading-snug min-w-0">{$t('adventures.visited')}</span>
-								</label>
-								<label class="filter-option">
-									<input
-										type="radio"
-										name="is_visited"
-										class="radio radio-primary"
-										checked={isVisitedFilter === 'false'}
-										onchange={() => updateVisitedFilter('false')}
-									/>
-									<span class="text-sm leading-snug min-w-0">{$t('adventures.not_visited')}</span>
-								</label>
-
-								<div class="divider my-0"></div>
-
-								<label class="filter-option">
-									<input
-										type="checkbox"
-										id="include_collections"
-										class="checkbox checkbox-primary"
-										checked={includeCollections}
-										onchange={(e) => updateIncludeCollections(e.currentTarget.checked)}
-									/>
-									<span class="text-sm leading-snug min-w-0"
-										>{$t('adventures.collection_locations')}</span
+							<div class="mb-4 last:mb-0">
+								<p class="text-sm font-medium mb-2">{$t('adventures.ownership_filter')}</p>
+								<div
+									class="join w-full"
+									role="group"
+									aria-label={$t('adventures.ownership_filter')}
+								>
+									<button
+										type="button"
+										class="join-item btn btn-sm flex-1 {ownershipFilter === 'all'
+											? 'btn-primary shadow-md'
+											: 'btn-ghost text-base-content/60'}"
+										onclick={() => updateOwnershipFilter('all')}
 									>
-								</label>
+										{$t('adventures.all')}
+									</button>
+									<button
+										type="button"
+										class="join-item btn btn-sm flex-1 {ownershipFilter === 'owned'
+											? 'btn-primary shadow-md'
+											: 'btn-ghost text-base-content/60'}"
+										onclick={() => updateOwnershipFilter('owned')}
+									>
+										{$t('adventures.ownership_owned')}
+									</button>
+									<button
+										type="button"
+										class="join-item btn btn-sm flex-1 {ownershipFilter === 'shared'
+											? 'btn-primary shadow-md'
+											: 'btn-ghost text-base-content/60'}"
+										onclick={() => updateOwnershipFilter('shared')}
+									>
+										{$t('adventures.ownership_shared')}
+									</button>
+								</div>
 							</div>
+							<div class="mb-4 last:mb-0">
+								<p class="text-sm font-medium mb-2">{$t('adventures.status_filter')}</p>
+								<div class="join w-full" role="group" aria-label={$t('adventures.status_filter')}>
+									<button
+										type="button"
+										class="join-item btn btn-sm flex-1 {isVisitedFilter === 'all'
+											? 'btn-primary shadow-md'
+											: 'btn-ghost text-base-content/60'}"
+										onclick={() => updateVisitedFilter('all')}
+									>
+										{$t('adventures.all')}
+									</button>
+									<button
+										type="button"
+										class="join-item btn btn-sm flex-1 {isVisitedFilter === 'true'
+											? 'btn-primary shadow-md'
+											: 'btn-ghost text-base-content/60'}"
+										onclick={() => updateVisitedFilter('true')}
+									>
+										{$t('adventures.visited')}
+									</button>
+									<button
+										type="button"
+										class="join-item btn btn-sm flex-1 {isVisitedFilter === 'false'
+											? 'btn-primary shadow-md'
+											: 'btn-ghost text-base-content/60'}"
+										onclick={() => updateVisitedFilter('false')}
+									>
+										{$t('adventures.not_visited')}
+									</button>
+								</div>
+							</div>
+
+							<label class="filter-option">
+								<input
+									type="checkbox"
+									id="include_collections"
+									class="checkbox checkbox-primary"
+									checked={includeCollections}
+									onchange={(e) => updateIncludeCollections(e.currentTarget.checked)}
+								/>
+								<span class="text-sm leading-snug min-w-0"
+									>{$t('adventures.collection_locations')}</span
+								>
+							</label>
 						</div>
 
-						<div class="card bg-base-200/50 p-4">
+						<div class="card bg-base-200/50 p-4 mb-4">
 							<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
 								<Sort class="w-5 h-5" />
 								{$t('adventures.sort')}
 							</h3>
-
-							<div class="space-y-4">
-								<div>
-									<p class="text-sm font-medium mb-2">{$t('adventures.order_direction')}</p>
-									<div class="join w-full">
-										<button
-											type="button"
-											class="join-item btn btn-sm flex-1 {orderDirection === 'asc'
-												? 'btn-active'
-												: ''}"
-											onclick={() => updateSort(orderBy, 'asc')}
-										>
-											{$t('adventures.ascending')}
-										</button>
-										<button
-											type="button"
-											class="join-item btn btn-sm flex-1 {orderDirection === 'desc'
-												? 'btn-active'
-												: ''}"
-											onclick={() => updateSort(orderBy, 'desc')}
-										>
-											{$t('adventures.descending')}
-										</button>
-									</div>
-								</div>
-
-								<div>
-									<p class="text-sm font-medium mb-2">{$t('adventures.order_by')}</p>
-									<div class="flex flex-col">
-										<label class="filter-option">
-											<input
-												type="radio"
-												name="order_by"
-												class="radio radio-primary"
-												checked={orderBy === 'updated_at'}
-												onchange={() => updateSort('updated_at', orderDirection)}
-											/>
-											<span class="text-sm leading-snug min-w-0">{$t('adventures.updated')}</span>
-										</label>
-										<label class="filter-option">
-											<input
-												type="radio"
-												name="order_by"
-												class="radio radio-primary"
-												checked={orderBy === 'name'}
-												onchange={() => updateSort('name', orderDirection)}
-											/>
-											<span class="text-sm leading-snug min-w-0">{$t('adventures.name')}</span>
-										</label>
-										<label class="filter-option">
-											<input
-												type="radio"
-												name="order_by"
-												class="radio radio-primary"
-												checked={orderBy === 'date'}
-												onchange={() => updateSort('date', orderDirection)}
-											/>
-											<span class="text-sm leading-snug min-w-0">{$t('adventures.date')}</span>
-										</label>
-										<label class="filter-option">
-											<input
-												type="radio"
-												name="order_by"
-												class="radio radio-primary"
-												checked={orderBy === 'rating'}
-												onchange={() => updateSort('rating', orderDirection)}
-											/>
-											<span class="text-sm leading-snug min-w-0">{$t('adventures.rating')}</span>
-										</label>
-									</div>
+							<div class="space-y-3">
+								<select
+									class="select select-sm w-full"
+									aria-label={$t('adventures.order_by')}
+									value={orderBy}
+									onchange={(e) => updateSort(e.currentTarget.value, orderDirection)}
+								>
+									<option value="updated_at">{$t('adventures.updated')}</option>
+									<option value="name">{$t('adventures.name')}</option>
+									<option value="date">{$t('adventures.date')}</option>
+									<option value="rating">{$t('adventures.rating')}</option>
+								</select>
+								<div class="join w-full" role="group" aria-label={$t('adventures.order_direction')}>
+									<button
+										type="button"
+										class="join-item btn btn-sm flex-1 {orderDirection === 'asc'
+											? 'btn-primary shadow-md'
+											: 'btn-ghost text-base-content/60'}"
+										onclick={() => updateSort(orderBy, 'asc')}
+									>
+										{$t('adventures.ascending')}
+									</button>
+									<button
+										type="button"
+										class="join-item btn btn-sm flex-1 {orderDirection === 'desc'
+											? 'btn-primary shadow-md'
+											: 'btn-ghost text-base-content/60'}"
+										onclick={() => updateSort(orderBy, 'desc')}
+									>
+										{$t('adventures.descending')}
+									</button>
 								</div>
 							</div>
 						</div>
+
+						<button
+							type="button"
+							class="btn btn-ghost w-full gap-2"
+							disabled={activeFilterCount === 0}
+							onclick={clearFilters}
+						>
+							<Clear class="w-4 h-4" />
+							{$t('worldtravel.clear_all_filters')}
+							{#if activeFilterCount > 0}
+								<span class="badge badge-sm badge-primary">{activeFilterCount}</span>
+							{/if}
+						</button>
 					</div>
 				</div>
 			</div>

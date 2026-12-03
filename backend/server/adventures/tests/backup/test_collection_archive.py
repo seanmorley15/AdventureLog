@@ -94,6 +94,20 @@ class CollectionArchiveTests(APITestCase):
 
     # ---- adding it to another account
 
+    def test_imported_visits_list_only_the_importer(self):
+        # A regression guard: the file names no travelers, so each visit it creates must get the importer.
+        from adventures.models import Visit
+
+        self.objects['visit'].travelers.set([self.owner, self.friend])
+        self.assertNotIn('arc-friend', json.dumps(self.export_data()))
+        content = self.export_bytes()
+        imported = Collection.objects.get(id=self.upload(content).json()['id'])
+        visits = Visit.objects.filter(location__collections=imported).distinct()
+        self.assertTrue(visits.exists())
+        for visit in visits:
+            self.assertEqual(list(visit.travelers.all()), [self.importer])
+        self.assertEqual(Visit.objects.filter(location__user=self.importer).count(), visits.count())
+
     def test_importing_into_another_account_brings_back_everything_in_the_collection(self):
         response = self.upload(self.export_bytes())
 

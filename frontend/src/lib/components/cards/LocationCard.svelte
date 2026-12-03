@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
+	import { duplicateErrorMessage } from '#lib/location-duplicate.js';
 	import { openLocationDrawer } from '#lib/location-drawer.svelte.js';
 	import type { Location, Collection, User, CollectionItineraryItem } from '#lib/types.js';
 	const dispatch = createEventDispatcher();
@@ -24,7 +25,16 @@
 	import { copyToClipboard } from '#lib/index.js';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import CollectionPicker from '../collections/CollectionPicker.svelte';
-	import { unlinkLocationFromCollection } from '#lib/collection-membership.js';
+	import { canUnlinkPlace } from '#lib/collections/plan.js';
+	import { addedByCollaborator } from '#lib/collection-membership.js';
+	import { apiErrorMessage } from '#lib/api/index.js';
+	import {
+		deleteLocation,
+		deleteWarningText,
+		locationDeleteWarning,
+		type DeleteWarning as LocationDeleteWarning
+	} from '#lib/location-delete.js';
+	import UnlinkPlaceDialog from '../collections/UnlinkPlaceDialog.svelte';
 	import DeleteWarning from '../DeleteWarning.svelte';
 	import CardCarousel from '../CardCarousel.svelte';
 	import CardActionsMenu from './parts/CardActionsMenu.svelte';
@@ -102,15 +112,31 @@
 		dispatch('changeDay', { type: 'location', item: adventure, forcePicker: true });
 	}
 
+	// Other people who were on a visit keep their own copy of the location when it is deleted.
+	let deleteWarning = $state<LocationDeleteWarning | null>(null);
+	// While the delete preview loads: the menu stays open with a spinner, and another click does nothing.
+	let isLoadingDeletePreview = $state(false);
+
+	async function openDeleteWarning() {
+		if (isLoadingDeletePreview) return;
+		isLoadingDeletePreview = true;
+		try {
+			deleteWarning = await locationDeleteWarning(adventure, user?.uuid ?? null);
+			isWarningModalOpen = true;
+		} finally {
+			isLoadingDeletePreview = false;
+		}
+	}
+
+	let deleteDescription = $derived(deleteWarningText($t, deleteWarning));
+
 	async function deleteAdventure() {
-		let res = await fetch(`/api/locations/${adventure.id}`, {
-			method: 'DELETE'
-		});
-		if (res.ok) {
+		const result = await deleteLocation(adventure.id);
+		if (result.ok) {
 			addToast('info', $t('adventures.location_delete_success'));
 			dispatch('delete', adventure.id);
 		} else {
-			console.log('Error deleting adventure');
+			addToast('error', apiErrorMessage(result.error, $t('adventures.location_delete_failed')));
 		}
 	}
 
@@ -130,32 +156,15 @@
 		}
 	}
 
-	// Placements of this place on the open collection's plan, for the unlink warning.
-	let planPlacements = $derived(
-		collection
-			? (collection.itinerary ?? []).filter(
-					(item) => String(item.object_id) === String(adventure.id)
-				).length
-			: 0
-	);
+	// The open trip, while the dialog asks who losing this place would affect.
+	let isUnlinking = $state(false);
 
-	async function removeFromThisCollection() {
+	function removeFromThisCollection() {
+		if (collection?.id) isUnlinking = true;
+	}
+
+	function unlinked() {
 		if (!collection?.id) return;
-		if (
-			planPlacements > 0 &&
-			!confirm(
-				$t('collection.unlink_plan_warning', {
-					values: { days: String(planPlacements), name: collection.name }
-				})
-			)
-		) {
-			return;
-		}
-		const removed = await unlinkLocationFromCollection(adventure.id, collection.id);
-		if (removed === null) {
-			addToast('error', `${$t('adventures.collection_remove_location_error')}`);
-			return;
-		}
 		adventure.collections = (adventure.collections ?? []).filter(
 			(c) => String(c) !== String(collection.id)
 		);
@@ -191,7 +200,14 @@
 				addToast('success', $t('adventures.location_duplicate_success'));
 				dispatch('duplicate', newLocation);
 			} else {
-				addToast('error', $t('adventures.location_duplicate_error'));
+				const data = await res.json().catch(() => null);
+				addToast(
+					'error',
+					duplicateErrorMessage(data, {
+						quota: $t('adventures.location_duplicate_quota'),
+						fallback: $t('adventures.location_duplicate_error')
+					})
+				);
 			}
 		} catch (e) {
 			addToast('error', $t('adventures.location_duplicate_error'));
@@ -214,11 +230,19 @@
 	let adventurePriceLabel = $derived(
 		formatMoney(toMoneyValue(adventure?.price, adventure?.price_currency, DEFAULT_CURRENCY))
 	);
+	// Locations you traveled to but someone else owns say whose they are.
+	let ownerShortName = $derived(adventure.user?.first_name || adventure.user?.username || '');
 	// Creator avatar helpers
+	// Who added the place: the creator when the server says, else the owner (places from before creators were recorded).
+	let creator = $derived(adventure.added_by ?? adventure.user);
+	// "Added by you" only tells anyone something when others are on the collection too.
+	let collectionShared = $derived(
+		(collection?.shared_with?.length ?? 0) > 0 || (collection?.collaborators?.length ?? 0) > 1
+	);
 	let creatorDisplayName = $derived(
-		adventure.user?.first_name
-			? `${adventure.user.first_name} ${adventure.user.last_name || ''}`.trim()
-			: adventure.user?.username || 'Unknown User'
+		creator?.first_name
+			? `${creator.first_name} ${creator.last_name || ''}`.trim()
+			: creator?.username || 'Unknown User'
 	);
 </script>
 
@@ -226,6 +250,8 @@
 	<CollectionPicker
 		locationId={adventure.id}
 		locationName={adventure.name}
+		meUuid={user?.uuid ?? null}
+		addedByCollaborator={addedByCollaborator(adventure)}
 		onchange={(ids) => {
 			adventure.collections = ids;
 			if (collection?.id && !ids.includes(String(collection.id))) dispatch('unlink', adventure);
@@ -234,12 +260,30 @@
 	/>
 {/if}
 
+{#if isUnlinking && collection?.id}
+	<UnlinkPlaceDialog
+		locationId={adventure.id}
+		collectionId={collection.id}
+		collectionName={collection.name}
+		meUuid={user?.uuid ?? null}
+		addedByCollaborator={addedByCollaborator(adventure)}
+		ownerUuid={adventure.user?.uuid ?? null}
+		canDelete={Boolean(adventure.can_delete)}
+		ondelete={() => {
+			isUnlinking = false;
+			void openDeleteWarning();
+		}}
+		onunlinked={unlinked}
+		onclose={() => (isUnlinking = false)}
+	/>
+{/if}
+
 {#if isWarningModalOpen}
 	<DeleteWarning
 		title={$t('adventures.delete_location')}
-		button_text="Delete"
-		description={$t('adventures.location_delete_confirm')}
-		is_warning={false}
+		button_text={$t('adventures.delete')}
+		description={deleteDescription}
+		is_warning={true}
 		on:close={() => (isWarningModalOpen = false)}
 		on:confirm={deleteAdventure}
 	/>
@@ -300,7 +344,7 @@
 					{#if (adventure.user && adventure.user.uuid == user?.uuid) || (collection && user && collection.shared_with?.includes(user.uuid)) || (collection && user && collection.user == user.uuid)}
 						<CardActionsMenu
 							label={$t('adventures.location_actions') || 'Location actions'}
-							busy={isEditLoading}
+							busy={isEditLoading || isLoadingDeletePreview}
 						>
 							{#snippet children({ close })}
 								<li>
@@ -337,7 +381,7 @@
 										</button>
 									</li>
 								{/if}
-								{#if collection}
+								{#if collection && canUnlinkPlace(collection, { object: adventure }, user?.uuid)}
 									<li>
 										<button
 											onclick={() => {
@@ -450,19 +494,25 @@
 									{/if}
 								{/if}
 
-								{#if user?.uuid == adventure.user?.uuid}
+								{#if user?.uuid == adventure.user?.uuid || adventure.can_delete}
 									<div class="divider my-1"></div>
 									<li>
 										<button
 											id="delete_adventure"
 											data-umami-event="Delete Adventure"
 											class="text-error"
-											onclick={() => {
+											disabled={isLoadingDeletePreview}
+											aria-busy={isLoadingDeletePreview}
+											onclick={async () => {
+												await openDeleteWarning();
 												close();
-												isWarningModalOpen = true;
 											}}
 										>
-											<TrashCan class="h-4 w-4" />
+											{#if isLoadingDeletePreview}
+												<span class="loading loading-spinner loading-xs"></span>
+											{:else}
+												<TrashCan class="h-4 w-4" />
+											{/if}
 											{$t('adventures.delete')}
 										</button>
 									</li>
@@ -528,7 +578,7 @@
 			</div>
 		{/if}
 
-		{#if adventure.user && collection}
+		{#if adventure.user && user && adventure.user.uuid !== user.uuid && !collection}
 			<div class="mt-auto flex items-center gap-2 pt-1 text-xs text-base-content/60">
 				<UserAvatar
 					user={adventure.user}
@@ -537,8 +587,25 @@
 					imgClass="h-5 w-5 shrink-0 rounded-full object-cover"
 					textClass="text-[9px]"
 				/>
+				<span class="badge badge-ghost badge-sm max-w-full truncate">
+					{$t('cards.with_owner', { values: { name: ownerShortName } })}
+				</span>
+			</div>
+		{/if}
+
+		{#if creator && collection && (collectionShared || !adventure.created_by_you)}
+			<div class="mt-auto flex items-center gap-2 pt-1 text-xs text-base-content/60">
+				<UserAvatar
+					user={creator}
+					alt={creatorDisplayName}
+					className="h-5 w-5 shrink-0 rounded-full"
+					imgClass="h-5 w-5 shrink-0 rounded-full object-cover"
+					textClass="text-[9px]"
+				/>
 				<span class="truncate">
-					{$t('cards.added_by', { values: { name: creatorDisplayName } })}
+					{adventure.created_by_you
+						? $t('cards.added_by_you')
+						: $t('cards.added_by', { values: { name: creatorDisplayName } })}
 				</span>
 			</div>
 		{/if}

@@ -4,17 +4,20 @@ from adventures.models import (
     Activity, Category, Checklist, ChecklistItem, Collection, CollectionItineraryItem,
     ContentAttachment, ContentImage, Location, Lodging, Note, Trail, Transportation,
 )
+from adventures.services import travelers
 from worldtravel.models import VisitedCity, VisitedRegion
 
 
 def clear_user_adventure_data(user) -> None:
     """Remove all adventure and world-travel data owned by the user."""
+    # Everyone else who travelled to a place that goes keeps their history as a copy: other people's
+    # places in this user's collections (when nothing else reaches them), and every place of this user's,
+    # whichever collections hold it. Done first: the places and collections are deleted below.
+    travelers.carry_out(travelers.account_release_plan(user))
     CollectionItineraryItem.objects.filter(collection__user=user).delete()
 
-    for activity in Activity.objects.filter(user=user):
-        if activity.gpx_file:
-            activity.gpx_file.delete(save=False)
-
+    # Files are never deleted here directly: each row delete queues the refcounted clean-up
+    # (adventures.signals), which keeps a file another row still uses and runs only on commit.
     for image in ContentImage.objects.filter(user=user):
         image.delete()
 

@@ -54,6 +54,7 @@ class Visit(models.Model):
     end_date = models.DateTimeField(null=True, blank=True)
     timezone = models.CharField(max_length=50, choices=[(tz, tz) for tz in TIMEZONES], null=True, blank=True)
     notes = models.TextField(blank=True, null=True)
+    travelers = models.ManyToManyField(User, related_name='visits_traveled', blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -68,9 +69,37 @@ class Visit(models.Model):
     def __str__(self):
         return f"{self.location.name} - {self.start_date} to {self.end_date}"
 
+class VisitTravelerPending(models.Model):
+    """
+    Someone another person named on a visit before it started. They are on the visit (and see
+    it), but it does not count as visited for them (no visited place, region or stats) until they
+    confirm they went (``POST /api/visits/{id}/confirm/``). Once the visit has started they are
+    asked once, in the app (``asked_at``). Leaving the visit drops the row.
+    """
+
+    visit = models.ForeignKey(Visit, on_delete=models.CASCADE, related_name='pending')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
+    added_by = models.ForeignKey(User, on_delete=models.SET_NULL, related_name='+', blank=True, null=True)
+    # How to name who added them (a guest link has no account): kept for the "Did you go?" question.
+    added_by_name = models.CharField(max_length=150, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    asked_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['visit', 'user'], name='unique_pending_visit_traveler')]
+
+    def __str__(self):
+        return f'{self.user_id} pending on {self.visit_id}'
+
+
 class Location(models.Model):
     id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, primary_key=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, default=default_user)
+    # Who added the place. A collaborator's addition to a trip belongs to the trip owner, so
+    # this is what lets them take it out again. Unset for places from before it was recorded.
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', editable=False
+    )
     category = models.ForeignKey('Category', on_delete=models.SET_NULL, blank=True, null=True)
     name = models.CharField(max_length=200)
     location = models.CharField(max_length=200, blank=True, null=True)
@@ -85,6 +114,11 @@ class Location(models.Model):
     region = models.ForeignKey(Region, on_delete=models.SET_NULL, blank=True, null=True)
     country = models.ForeignKey(Country, on_delete=models.SET_NULL, blank=True, null=True)
     collections = models.ManyToManyField('Collection', blank=True, related_name='locations')
+    # The place this is someone's own copy of, made when they lost access to it or took their
+    # visits (``travelers.take_my_visits``). Lets them merge it back when they rejoin its trip.
+    copied_from = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, null=True, blank=True, related_name='traveler_copies', editable=False
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -94,8 +128,8 @@ class Location(models.Model):
 
     objects = LocationManager()
 
-    def is_visited_status(self):
-        return is_location_visited(self)
+    def is_visited_status(self, user=None):
+        return is_location_visited(self, user)
 
     def clean(self, skip_shared_validation=False):
         """

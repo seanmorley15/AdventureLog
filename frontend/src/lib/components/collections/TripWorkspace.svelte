@@ -33,7 +33,13 @@
 	let selectedDay = $state<number | null>(null);
 	let highlightedDay = $state<number | null>(null);
 
-	const pins = $derived(planPins(collection));
+	// "Visited" pins are your own visits; the rest of what is logged reads as logged.
+	const currentUserUuid = $derived<string | null>(
+		user?.uuid ??
+			(collection.collaborators ?? []).find((person) => person.is_current_user)?.uuid ??
+			null
+	);
+	const pins = $derived(planPins(collection, currentUserUuid));
 
 	function scrollToPin(type: string, objectId: string, dayIndex: number | null) {
 		const ids = [

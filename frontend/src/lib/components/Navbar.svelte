@@ -344,7 +344,10 @@
 
 		<!-- New comments on the collections you belong to -->
 		{#if data.user}
-			<CommentInbox initialUnread={data?.unreadCommentCount ?? 0} />
+			<CommentInbox
+				initialCommentUnread={data?.unreadCommentCount ?? 0}
+				initialNotificationUnread={data?.unreadNotificationCount ?? 0}
+			/>
 		{/if}
 
 		<!-- User Avatar -->

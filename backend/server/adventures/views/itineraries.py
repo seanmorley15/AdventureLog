@@ -57,12 +57,13 @@ from adventures.serializers.day_plan import (
     ReorderSerializer,
     ShiftSerializer,
 )
-from adventures.services import day_plan
+from adventures.services import day_plan, travelers
 from adventures.services.activity_log import record_activity
 from adventures.services.day_plan.files import location_stops_on_day, serialize_day_files
 from adventures.services.day_plan.legacy import auto_generate_itinerary, reorder_itinerary_items
 from adventures.views.mixins import COLLECTION_ID_PARAMETER, CollectionScopedMixin
 from core.exceptions import APIError
+from core.openapi import ValidationErrorSerializer
 from core.serializers import validated
 
 CONTENT_MODELS = {
@@ -339,7 +340,7 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
         if validated(ItemDeleteQuerySerializer, request.query_params)['confirm_delete_visits'] and instance.logged_visit_id:
             visit = instance.logged_visit
             if IsOwnerOrSharedWithFullAccess().has_object_permission(request, self, visit):
-                visit.delete()
+                travelers.detach_if_traveler(visit, request.user)
         collection = instance.collection
         bucket = (instance.day_id, instance.is_global)
         instance.delete()
@@ -351,8 +352,15 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
         request=LogVisitSerializer,
         responses={
             201: OpenApiResponse(LogItemResultSerializer, description='A visit was created.'),
-            200: OpenApiResponse(LogItemResultSerializer, description='The stop had already logged its visit.'),
-            400: OpenApiResponse(description='`date_required` when the trip has no dates, or invalid input.'),
+            200: OpenApiResponse(
+                LogItemResultSerializer,
+                description='The stop had already logged its visit; the people you named (you, when none) were added to it.',
+            ),
+            400: OpenApiResponse(
+                response=ValidationErrorSerializer,
+                description='`date_required` when the trip has no dates; `traveler_not_allowed` or '
+                '`traveler_required` for the people named; or invalid input (with `fields`).',
+            ),
         },
     )
     @action(detail=True, methods=['post'], url_path='log-visit')
@@ -361,11 +369,14 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
         Log a stop as visited
 
         Creates one visit to the location for this stop's day, or returns the one it already
-        logged.
+        logged. The people you name are its travelers (you, when you name nobody; you may leave yourself off); on an existing visit they are added.
         """
         item = self.get_object()
         self.get_editable_collection()
-        visit, created = day_plan.log_visited(item, validated(LogVisitSerializer, request.data).get('date'))
+        data = validated(LogVisitSerializer, request.data)
+        visit, created = day_plan.log_visited(
+            item, data.get('date'), data.get('traveler_uuids'), request,
+        )
         item.refresh_from_db()
         return Response({
             'item': self.get_serializer(item).data,
@@ -477,17 +488,30 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
             )
         return self._state_response(collection)
 
-    @extend_schema(parameters=[DAY_PATH_PARAMETER], request=LogVisitSerializer, responses=LogDayResultSerializer)
+    @extend_schema(
+        parameters=[DAY_PATH_PARAMETER],
+        request=LogVisitSerializer,
+        responses={
+            200: LogDayResultSerializer,
+            400: OpenApiResponse(
+                response=ValidationErrorSerializer,
+                description='`date_required` when the trip has no dates; `traveler_not_allowed` or '
+                '`traveler_required` for the people named; or invalid input (with `fields`).',
+            ),
+        },
+    )
     @action(detail=True, methods=['post'], url_path='log-visit')
     def log_visit(self, request, collection_id=None, pk=None):
         """
         Log a day as visited
 
-        Logs every non-optional location stop on the day that has no visit yet.
+        Logs every non-optional location stop on the day that has no visit yet. The people you name are the
+        travelers (you, when you name nobody).
         """
         collection = self.get_editable_collection()
         day = day_plan.get_day(collection, pk)
-        logged = day_plan.log_day(collection, day, validated(LogVisitSerializer, request.data).get('date'))
+        data = validated(LogVisitSerializer, request.data)
+        logged = day_plan.log_day(collection, day, data.get('date'), data.get('traveler_uuids'), request)
         refreshed = CollectionItineraryItem.objects.filter(pk__in=[i.pk for i in logged]) \
             .select_related('day', 'content_type', 'logged_visit').prefetch_related('item')
         needs_stop = []

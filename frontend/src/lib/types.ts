@@ -1,5 +1,6 @@
 import { VALID_TIMEZONES } from './dateUtils';
 import type { CalendarApiEvent } from '#lib/calendar/types.js';
+import type { Schemas } from '#lib/api/index.js';
 
 export type MoneyValue = {
 	amount: number | null;
@@ -31,6 +32,8 @@ export type User = {
 	pending_collection_invite_count?: number;
 	left_shared_collections?: number;
 	revoked_collection_invites?: number;
+	/** Trip emails (added to a visit, mentioned in comments); in-app notifications are always written. */
+	email_trip_notifications?: boolean;
 };
 
 export type MediaUsage = {
@@ -105,6 +108,9 @@ export type CommentThreadResponse = {
 	comments: CollectionComment[];
 };
 
+/** `GET /api/notifications/`: one row of the inbox. */
+export type NotificationItem = Schemas['Notification'];
+
 export type CommentInboxItem = {
 	id: string;
 	collection: { id: string; name: string };
@@ -131,7 +137,8 @@ export type CollectionActivityEvent = {
 		| 'anchor_changed'
 		| 'comment_added'
 		| 'member_added'
-		| 'member_removed';
+		| 'member_removed'
+		| 'travelers_added';
 	actor_name: string;
 	actor?: {
 		username: string | null;
@@ -238,6 +245,12 @@ export type Location = {
 	category: Category | null;
 	attachments: Attachment[];
 	user: User | null;
+	/** True when the signed-in user added the place; who did is never sent. */
+	created_by_you?: boolean;
+	/** Who added the place; sent only to the owner, members of its collections and the creator. */
+	added_by?: Pick<User, 'uuid' | 'username' | 'first_name' | 'last_name' | 'profile_pic'> | null;
+	/** Whether the signed-in user may delete it: they own it, or added it and it is still only theirs. */
+	can_delete?: boolean;
 	city?: City | null;
 	region?: Region | null;
 	country?: Country | null;
@@ -504,6 +517,8 @@ export type Category = {
 	icon: string;
 	user: string;
 	num_locations?: number | null;
+	/** Someone else's category (from a location you travelled to): shown, never edited or deleted. */
+	read_only?: boolean;
 };
 
 export type ImmichIntegration = {
@@ -773,6 +788,16 @@ export type ActivityAnalysis = {
 	geojson: any | null;
 };
 
+/** A person who was on a visit, or who could be named as one, as the API sends them. */
+export type TravelerSummary = Schemas['Traveler'];
+
+/** Anyone shown or picked as a traveler: a traveler, a candidate, or a trip collaborator. */
+export type TravelerLike = Pick<TravelerSummary, 'uuid' | 'username'> & {
+	first_name?: string | null;
+	last_name?: string | null;
+	profile_pic?: string | null;
+};
+
 export type Visit = {
 	id: string;
 	start_date: string;
@@ -780,6 +805,10 @@ export type Visit = {
 	notes: string;
 	timezone: string | null;
 	activities: Activity[];
+	/** Left out when the viewer may not see who was there. ``pending``: named before it started, not confirmed yet. */
+	travelers?: (TravelerSummary & { pending?: boolean })[];
+	/** Someone else put you on it before it started and you have not said whether you went. */
+	needs_confirmation?: boolean;
 	location: string;
 	created_at: string;
 	updated_at: string;

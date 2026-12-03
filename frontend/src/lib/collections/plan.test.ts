@@ -1,6 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { CollectionItineraryDay } from '#lib/types.js';
-import { dayLink, initialPlanDay, tripToday } from './plan';
+import {
+	canUnlinkPlace,
+	dayLink,
+	initialPlanDay,
+	planPins,
+	recordedVisit,
+	initialTravelers,
+	rememberedOnTrip,
+	rememberedTravelers,
+	rememberTravelers,
+	travelersToSend,
+	tripToday,
+	visitStatus
+} from './plan';
 
 function day(index: number, date: string | null): CollectionItineraryDay {
 	return { id: `d${index}`, index, date } as unknown as CollectionItineraryDay;
@@ -76,5 +89,231 @@ describe('tripToday', () => {
 		const local = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 		expect(tripToday('UTC', now)).toBe(local);
 		expect(tripToday(null, now)).toBe(local);
+	});
+});
+
+describe('remembered travelers', () => {
+	const store = new Map<string, string>();
+	beforeEach(() => {
+		store.clear();
+		(globalThis as any).localStorage = {
+			getItem: (key: string) => store.get(key) ?? null,
+			setItem: (key: string, value: string) => void store.set(key, value),
+			removeItem: (key: string) => void store.delete(key)
+		};
+	});
+
+	it('round-trips the picks for a trip, per person', () => {
+		rememberTravelers('c1', 'me', ['a']);
+		expect(rememberedTravelers('c1', 'me')).toEqual(['a']);
+		expect(store.has('trip-travelers:v3:me:c1')).toBe(true);
+		// Another account on the same browser starts fresh.
+		expect(rememberedTravelers('c1', 'you')).toEqual([]);
+	});
+
+	it('remembers nothing without a signed-in user', () => {
+		rememberTravelers('c1', null, ['a']);
+		expect(store.size).toBe(0);
+		expect(rememberedTravelers('c1', null)).toEqual([]);
+	});
+
+	it('is empty for a trip with no picks', () => {
+		expect(rememberedTravelers('missing', 'me')).toEqual([]);
+	});
+
+	it('is empty when the stored value is not a list of uuids', () => {
+		store.set('trip-travelers:v3:me:c1', '{not json');
+		expect(rememberedTravelers('c1', 'me')).toEqual([]);
+		store.set('trip-travelers:v3:me:c1', '{"a":1}');
+		expect(rememberedTravelers('c1', 'me')).toEqual([]);
+	});
+
+	it('starts from everyone on a trip of up to four people when nothing is remembered', () => {
+		expect(initialTravelers('c1', ['me', 'sam'], 'me')).toEqual(['me', 'sam']);
+		expect(initialTravelers('c1', ['me', 'a', 'b', 'c'], 'me')).toEqual(['me', 'a', 'b', 'c']);
+		// You count even when the list leaves you out.
+		expect(initialTravelers('c1', ['a', 'b', 'c'], 'me')).toEqual(['me', 'a', 'b', 'c']);
+		expect(initialTravelers('c1', ['sam'], null)).toEqual(['sam']);
+	});
+
+	it('starts from only you on a trip of five or more', () => {
+		expect(initialTravelers('c1', ['me', 'a', 'b', 'c', 'd'], 'me')).toEqual(['me']);
+		expect(initialTravelers('c1', ['a', 'b', 'c', 'd'], 'me')).toEqual(['me']);
+		expect(initialTravelers('c1', ['a', 'b', 'c', 'd', 'e'], null)).toEqual([]);
+	});
+
+	it('starts from picks that leave the current user off, dropping people who left', () => {
+		rememberTravelers('c1', 'me', ['sam', 'gone']);
+		expect(initialTravelers('c1', ['me', 'sam'], 'me')).toEqual(['sam']);
+		rememberTravelers('c1', 'me', ['gone']);
+		expect(initialTravelers('c1', ['me', 'sam'], 'me')).toEqual(['me', 'sam']);
+	});
+
+	it('lists the remembered picks still on the trip, for one-tap logging', () => {
+		expect(rememberedOnTrip('c1', ['me', 'sam'], 'me')).toEqual([]);
+		rememberTravelers('c1', 'me', ['sam', 'gone']);
+		expect(rememberedOnTrip('c1', ['me', 'sam'], 'me')).toEqual(['sam']);
+		rememberTravelers('c1', 'me', ['gone']);
+		expect(rememberedOnTrip('c1', ['me', 'sam'], 'me')).toEqual([]);
+	});
+
+	it('keeps what was just checked when the prompt reopens for a date', () => {
+		rememberTravelers('c1', 'me', ['me']);
+		expect(initialTravelers('c1', ['me', 'sam'], 'me', ['sam'])).toEqual(['sam']);
+	});
+
+	it('is empty without storage', () => {
+		delete (globalThis as any).localStorage;
+		expect(rememberedTravelers('c1', 'me')).toEqual([]);
+		expect(() => rememberTravelers('c1', 'me', ['a'])).not.toThrow();
+	});
+});
+
+describe('recordedVisit', () => {
+	const collection = {
+		locations: [{ id: 'L1', visits: [{ id: 'v1', start_date: '2026-10-28', travelers: [] }] }]
+	} as any;
+
+	it('finds the visit object behind a logged stop', () => {
+		const item = { object_id: 'L1', logged_visit: 'v1' } as any;
+		expect(recordedVisit(collection, item)?.id).toBe('v1');
+	});
+
+	it('is null when the stop is not logged', () => {
+		expect(recordedVisit(collection, { object_id: 'L1' } as any)).toBeNull();
+	});
+});
+
+describe('canUnlinkPlace', () => {
+	const collection = { user: 'owner-uuid' };
+	const row = (uuid: string) => ({ object: { user: { uuid } } }) as never;
+
+	it("lets the collection owner unlink anyone's place", () => {
+		expect(canUnlinkPlace(collection, row('someone-else'), 'owner-uuid')).toBe(true);
+	});
+
+	it("lets the place owner unlink their own place from another person's collection", () => {
+		expect(canUnlinkPlace(collection, row('editor-uuid'), 'editor-uuid')).toBe(true);
+	});
+
+	it('refuses an editor who owns neither', () => {
+		expect(canUnlinkPlace(collection, row('someone-else'), 'editor-uuid')).toBe(false);
+		expect(canUnlinkPlace(collection, row('someone-else'), null)).toBe(false);
+	});
+
+	it('works on a location card (the object is the location itself)', () => {
+		const card = { object: { user: { uuid: 'someone-else' } } } as never;
+		expect(canUnlinkPlace(collection, card, 'editor-uuid')).toBe(false);
+		expect(canUnlinkPlace(collection, card, 'owner-uuid')).toBe(true);
+		expect(canUnlinkPlace(collection, card, 'someone-else')).toBe(true);
+	});
+});
+
+describe('canUnlinkPlace for the person who added the place', () => {
+	const collection = {
+		user: 'owner-uuid',
+		collaborators: [
+			{ uuid: 'owner-uuid', is_owner: true, role: 'owner' },
+			{ uuid: 'editor-uuid', is_owner: false, role: 'editor' },
+			{ uuid: 'viewer-uuid', is_owner: false, role: 'viewer' }
+		]
+	} as never;
+	const row = (you: boolean) =>
+		({ object: { user: { uuid: 'owner-uuid' }, created_by_you: you } }) as never;
+
+	it('lets an editor who added the place take it out', () => {
+		expect(canUnlinkPlace(collection, row(true), 'editor-uuid')).toBe(true);
+	});
+
+	it("refuses an editor for someone else's addition", () => {
+		expect(canUnlinkPlace(collection, row(false), 'editor-uuid')).toBe(false);
+	});
+
+	it('refuses a creator who is now a viewer or no longer on the trip', () => {
+		expect(canUnlinkPlace(collection, row(true), 'viewer-uuid')).toBe(false);
+		expect(canUnlinkPlace(collection, row(true), 'gone-uuid')).toBe(false);
+	});
+
+	it('reads the role from the audience when the collaborators are not loaded', () => {
+		const bare = { user: 'owner-uuid', audience: { role: 'editor' } } as never;
+		expect(canUnlinkPlace(bare, row(true), 'editor-uuid')).toBe(true);
+		const viewer = { user: 'owner-uuid', audience: { role: 'viewer' } } as never;
+		expect(canUnlinkPlace(viewer, row(true), 'editor-uuid')).toBe(false);
+	});
+});
+
+describe('travelersToSend', () => {
+	it('sends the people picked, even when you are not one of them', () => {
+		expect(travelersToSend(['sam'], 'me')).toEqual(['sam']);
+	});
+
+	it('names you when nobody was asked', () => {
+		expect(travelersToSend(undefined, 'me')).toEqual(['me']);
+	});
+
+	it('names nobody for a guest link', () => {
+		expect(travelersToSend(undefined, null)).toBeUndefined();
+	});
+});
+
+describe('visitStatus', () => {
+	const today = '2026-06-10';
+	const visit = (start: string, travelers: string[]) => ({
+		start_date: start,
+		travelers: travelers.map((uuid) => ({ uuid }))
+	});
+
+	it('is visited when you were on a visit that has started', () => {
+		expect(visitStatus(visit('2026-06-10', ['me']) as any, 'me', today)).toBe('visited');
+		expect(visitStatus(visit('2026-06-01T09:00:00Z', ['me']) as any, 'me', today)).toBe('visited');
+	});
+
+	it('is only logged when you were not on it', () => {
+		expect(visitStatus(visit('2026-06-01', ['sam']) as any, 'me', today)).toBe('logged');
+		expect(visitStatus(visit('2026-06-01', ['sam']) as any, null, today)).toBe('logged');
+		expect(visitStatus({ start_date: '2026-06-01' } as any, 'me', today)).toBe('logged');
+	});
+
+	it('is only logged while it is still to come', () => {
+		expect(visitStatus(visit('2026-06-11', ['me']) as any, 'me', today)).toBe('logged');
+	});
+
+	it('is null with no visit', () => {
+		expect(visitStatus(null, 'me', today)).toBeNull();
+	});
+});
+
+describe('planPins visited', () => {
+	function trip(travelers: string[], start = '2026-06-01') {
+		return {
+			itinerary: [
+				{
+					id: 'i1',
+					object_id: 'L1',
+					content_type: 'location',
+					item_type: 'location',
+					day_index: 1,
+					logged_visit: 'v1'
+				}
+			],
+			locations: [
+				{
+					id: 'L1',
+					visits: [{ id: 'v1', start_date: start, travelers: travelers.map((uuid) => ({ uuid })) }]
+				}
+			]
+		} as any;
+	}
+
+	it('marks a stop visited only for someone who was there', () => {
+		const [mine] = planPins(trip(['me', 'sam']), 'me', '2026-06-10');
+		expect(mine).toMatchObject({ visited: true, logged: false, visitId: 'v1' });
+		const [theirs] = planPins(trip(['sam']), 'me', '2026-06-10');
+		expect(theirs).toMatchObject({ visited: false, logged: true, visitId: 'v1' });
+	});
+
+	it('shows a visit still to come as logged', () => {
+		const [pin] = planPins(trip(['me'], '2026-07-01'), 'me', '2026-06-10');
+		expect(pin).toMatchObject({ visited: false, logged: true });
 	});
 });

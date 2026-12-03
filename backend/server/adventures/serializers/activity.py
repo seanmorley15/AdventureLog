@@ -1,6 +1,8 @@
 """Trails, activities, and visits."""
 
 import logging
+from adventures.serializers.common import _build_profile_pic_url
+from adventures.services.travelers import visible_travelers
 from adventures.models import Visit, Trail, Activity
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
@@ -397,14 +399,82 @@ class ActivityAnalysisSerializer(serializers.Serializer):
     geojson = serializers.JSONField(allow_null=True, help_text='The track as GeoJSON, with elevation as the third coordinate.')
 
 
+class TravelerSerializer(serializers.Serializer):
+    """A person who travelled on a visit, or who could be named as one."""
+
+    uuid = serializers.UUIDField()
+    username = serializers.CharField()
+    first_name = serializers.CharField(allow_blank=True)
+    last_name = serializers.CharField(allow_blank=True)
+    profile_pic = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_profile_pic(self, obj):
+        return _build_profile_pic_url(obj)
+
+
+class VisitTravelerSerializer(TravelerSerializer):
+    """A traveler on a visit."""
+
+    pending = serializers.SerializerMethodField(
+        help_text='Someone else named them before the visit started and they have not confirmed they went, '
+        'so it does not count as visited for them yet.'
+    )
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_pending(self, obj):
+        return obj.pk in self.context.get('_pending_ids', ())
+
+
 class VisitSerializer(serializers.ModelSerializer):
 
     activities = ActivitySerializer(many=True, read_only=True, required=False)
+    travelers = serializers.SerializerMethodField(
+        help_text='Who travelled. Left out unless you own the location, belong to a collection holding it, or '
+        'travelled. Except for the location owner, it lists only the owner, you, and people you share a '
+        'collection holding the location with.',
+    )
+    needs_confirmation = serializers.SerializerMethodField(
+        help_text='Someone else put you on this visit before it started and you have not said whether you went: '
+        'it does not count as visited for you until you do (`POST /api/visits/{id}/confirm/`).'
+    )
+    traveler_uuids = serializers.ListField(
+        child=serializers.UUIDField(), write_only=True, required=False, max_length=100,
+        help_text='Replace the travelers you can see. Each must be the location owner or share a collection '
+        'holding the location with you (see `traveler-candidates`). Travelers you cannot see are kept. '
+        'A new visit defaults to you.',
+    )
 
     class Meta:
         model = Visit
-        fields = ['id', 'start_date', 'end_date', 'timezone', 'notes', 'activities','location', 'created_at', 'updated_at']
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        fields = [
+            'id', 'start_date', 'end_date', 'timezone', 'notes', 'activities', 'location',
+            'travelers', 'traveler_uuids', 'needs_confirmation', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at', 'needs_confirmation']
+
+    def validate_traveler_uuids(self, value):
+        """Turn the uuids into users. One that names nobody is refused like someone who may not be named."""
+        from adventures.services.travelers import users_for_uuids
+
+        return users_for_uuids(value)
+
+    @extend_schema_field(VisitTravelerSerializer(many=True))
+    def get_travelers(self, obj):
+        people = visible_travelers(self.context.get('request'), obj) or []
+        pending = {row.user_id for row in obj.pending.all()}
+        return VisitTravelerSerializer(people, many=True, context={'_pending_ids': pending}).data
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_needs_confirmation(self, obj):
+        user = getattr(self.context.get('request'), 'user', None)
+        return bool(user and user.is_authenticated and any(row.user_id == user.pk for row in obj.pending.all()))
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if visible_travelers(self.context.get('request'), instance) is None:
+            data.pop('travelers', None)
+        return data
 
     def validate(self, attrs):
         for field in ('start_date', 'end_date'):
@@ -424,19 +494,81 @@ class VisitSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
+        validated_data.pop('traveler_uuids', None)  # the view applies them after saving
         if not validated_data.get('end_date') and validated_data.get('start_date'):
             validated_data['end_date'] = validated_data['start_date']
         return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        validated_data.pop('traveler_uuids', None)
+        return super().update(instance, validated_data)
+
+
+def _location_rows(serializer, location):
+    """The locations of the list ``location`` is serialized in (already loaded), or just it."""
+    from django.db.models import QuerySet
+
+    place_serializer = getattr(serializer, 'parent', None)
+    rows = getattr(getattr(place_serializer, 'parent', None), 'instance', None)
+    if isinstance(rows, QuerySet):
+        rows = rows._result_cache
+    if isinstance(rows, (list, tuple)) and any(getattr(row, 'pk', None) == location.pk for row in rows):
+        return rows
+    return [location]
+
+
+def shown_visit_ids(serializer, location):
+    """
+    The ids of ``location``'s visits the viewer may see (``services.visit_access``), or None for all
+    of them: the place's owner, and anyone reading a public place, see every visit, as before. For
+    the rest, one query answers every row of the list being serialized.
+    """
+    from adventures.services.visit_access import visible_visit_ids
+    from core.visibility import can_read_published
+
+    request = serializer.context.get('request')
+    user = getattr(request, 'user', None)
+    signed_in = bool(user and user.is_authenticated)
+    if signed_in and user.pk == location.user_id:
+        return None
+    if location.is_public and can_read_published(user):
+        return None
+    if request is None:
+        return None
+    context = serializer.context if isinstance(serializer.context, dict) else {}
+    memo = context.setdefault('_shown_visit_ids', {'locations': set(), 'visits': set()})
+    if location.pk not in memo['locations']:
+        rows = [row.pk for row in _location_rows(serializer, location) if row.pk not in memo['locations']]
+        memo['visits'] |= visible_visit_ids(request, rows)
+        memo['locations'].update(rows)
+    return memo['visits']
+
+
+class VisibleVisitListSerializer(serializers.ListSerializer):
+    """A location's visits, without the ones the viewer may not see (see ``shown_visit_ids``)."""
+
+    def to_representation(self, data):
+        location = getattr(data, 'instance', None)
+        visits = data.all() if hasattr(data, 'all') else data
+        if location is not None:
+            shown = shown_visit_ids(self, location)
+            if shown is not None:
+                visits = [visit for visit in visits if visit.pk in shown]
+        return [self.child.to_representation(visit) for visit in visits]
 
 
 class LocationVisitSerializer(VisitSerializer):
     """
     A visit as sent inside a location. The optional ``id`` says which of the location's
     existing visits this is, so saving a place keeps those visits (and their activities)
-    instead of recreating them.
+    instead of recreating them. Visits the viewer may not see are left out
+    (``VisibleVisitListSerializer``).
     """
 
     id = serializers.UUIDField(required=False)
 
     class Meta(VisitSerializer.Meta):
+        list_serializer_class = VisibleVisitListSerializer
+        # Travelers are not changed by saving a location, so they are read only here.
+        fields = [name for name in VisitSerializer.Meta.fields if name != 'traveler_uuids']
         read_only_fields = ['location', 'created_at', 'updated_at']

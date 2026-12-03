@@ -51,6 +51,9 @@
 	import Plus from '~icons/mdi/plus';
 	import DotsHorizontal from '~icons/mdi/dots-horizontal';
 	import FilePdfBox from '~icons/mdi/file-pdf-box';
+	import ExitRun from '~icons/mdi/exit-run';
+	import LeaveCollectionDialog from '#lib/components/collections/LeaveCollectionDialog.svelte';
+	import MergeCopiesBanner from '#lib/components/collections/MergeCopiesBanner.svelte';
 	import ImageOutline from '~icons/mdi/image-outline';
 	import ChevronLeft from '~icons/mdi/chevron-left';
 	import ChevronRight from '~icons/mdi/chevron-right';
@@ -75,6 +78,7 @@
 	import CollectionModal from '#lib/components/collections/CollectionModal.svelte';
 	import EyeOutline from '~icons/mdi/eye-outline';
 	import { addToast } from '#lib/toasts.js';
+	import { apiErrorMessage } from '#lib/api/index.js';
 	import { linkLocationToCollection } from '#lib/collection-membership.js';
 	import NoteModal from '#lib/components/NoteModal.svelte';
 	import ChecklistModal from '#lib/components/ChecklistModal.svelte';
@@ -270,6 +274,7 @@
 	let defaultView = $state<ViewType>('plan');
 
 	let isPdfDialogOpen = $state(false);
+	let isLeaveDialogOpen = $state(false);
 	let isSocialShareModalOpen = $state(false);
 
 	const preferredCurrency = $derived(
@@ -307,6 +312,20 @@
 			}
 		} catch (e) {
 			console.warn('Unable to refresh collection after edit', e);
+		}
+	}
+
+	// Re-reads the trip after the sharing sheet changes who is on its visits.
+	async function refreshCollectionTravelers() {
+		const id = collection?.id;
+		if (!id) return;
+		try {
+			const res = await fetch(`/api/collections/${id}/`);
+			if (res.ok && collection?.id === id) {
+				collection = { ...collection, ...((await res.json()) as Collection) };
+			}
+		} catch (e) {
+			console.warn('Unable to refresh collection after adding travelers', e);
 		}
 	}
 
@@ -530,8 +549,14 @@
 		if ((collection.locations ?? []).some((item) => String(item.id) === String(locationId)))
 			return true;
 		const loaded = await fetch(`/api/locations/${locationId}/`);
-		if (!loaded.ok || !(await linkLocationToCollection(locationId, collection.id))) {
-			addToast('error', $t('adventures.collection_link_location_error'));
+		const change = loaded.ok
+			? await linkLocationToCollection(locationId, collection.id)
+			: { ok: false as const, error: await loaded.json().catch(() => null) };
+		if (!change.ok) {
+			addToast(
+				'error',
+				apiErrorMessage(change.error, $t('adventures.collection_link_location_error'))
+			);
 			return false;
 		}
 		const location = (await loaded.json()) as Location;
@@ -610,6 +635,20 @@
 		!!collection && (collection.audience?.role === 'public' || !!collection.story_preview)
 	);
 	let isOwner = $derived(!!collection?.audience?.is_owner && !storyMode);
+	// A member (not the owner, not a guest link) can leave from here as from the collections list.
+	let canLeave = $derived(
+		!!collection?.audience?.is_member &&
+			!collection.audience.is_owner &&
+			!collection.audience.is_guest &&
+			!storyMode
+	);
+	// The owner or a member (not a guest link): they may have copies from leaving to merge back.
+	let canMergeCopies = $derived(
+		!!collection?.audience &&
+			(collection.audience.is_owner || collection.audience.is_member) &&
+			!collection.audience.is_guest &&
+			!storyMode
+	);
 	// Owner, editor, or guest editor. Viewers and story readers change nothing.
 	let canModifyCollection = $derived(
 		(() => {
@@ -863,6 +902,7 @@
 			user={person}
 			alt={collaboratorDisplayName(person)}
 			className="w-9 h-9 rounded-full"
+			imgClass="object-cover"
 			textClass="text-xs"
 		/>
 	</div>
@@ -960,17 +1000,27 @@
 	/>
 {/if}
 
-{#if isCollectionModalOpen && collection && canModifyCollection}
+{#if isCollectionModalOpen && collection && isOwner}
 	<CollectionModal
 		collectionToEdit={collection}
 		on:close={() => (isCollectionModalOpen = false)}
 		on:save={handleCollectionSaved}
 	/>
 {/if}
+{#if isLeaveDialogOpen && collection && canLeave}
+	<LeaveCollectionDialog
+		collectionId={collection.id}
+		kind={collection.type}
+		onclose={() => (isLeaveDialogOpen = false)}
+		onleft={() => goto('/collections')}
+	/>
+{/if}
+
 {#if isShareSheetOpen && collection && isOwner}
 	<CollectionShareSheet
 		bind:collection
 		initialTab={shareSheetTab}
+		onTravelersAdded={refreshCollectionTravelers}
 		onClose={() => (isShareSheetOpen = false)}
 	/>
 {/if}
@@ -1251,7 +1301,7 @@
 						{#if canQuickAdd}
 							{@render addMenu()}
 						{/if}
-						{#if canModifyCollection}
+						{#if isOwner}
 							<button
 								type="button"
 								class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom"
@@ -1311,6 +1361,23 @@
 										{$t('adventures.export_pdf')}
 									</button>
 								</li>
+								{#if canLeave}
+									<li>
+										<button
+											type="button"
+											class="text-error"
+											onclick={() => {
+												closeAddMenu();
+												isLeaveDialogOpen = true;
+											}}
+										>
+											<ExitRun class="h-4 w-4" />
+											{collection.type === 'trip'
+												? $t('adventures.leave_trip')
+												: $t('adventures.leave_collection')}
+										</button>
+									</li>
+								{/if}
 							</ul>
 						</div>
 					</div>
@@ -1402,6 +1469,12 @@
 				</div>
 			</nav>
 		</header>
+		{#if canMergeCopies}
+			<!-- Once per trip opened: a member back on a trip they left may have copies to merge. -->
+			{#key collection.id}
+				<MergeCopiesBanner collectionId={collection.id} onmerged={refreshCollectionTravelers} />
+			{/key}
+		{/if}
 		<!-- Main Content -->
 		<div
 			class={catalogView

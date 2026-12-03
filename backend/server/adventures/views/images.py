@@ -29,6 +29,7 @@ from adventures.serializers.media import (
     ImageUploadSerializer,
 )
 from integrations.facade import ImmichIntegration, immich_integration_for
+from adventures.services.visit_access import readable_visits_q
 from adventures.views.mixins import ContentObjectMixin
 from adventures.permissions import ContentImagePermission
 import logging
@@ -148,19 +149,9 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
                 Q(object_id__in=Transportation.objects.filter(collection__shared_with=self.request.user).values_list('id', flat=True))
             ) |
             (
-                # Visits - access through location's user
+                # Visits: the ones you may see (``services.visit_access``) at places you reach.
                 Q(content_type=ContentType.objects.get_for_model(Visit)) &
-                Q(object_id__in=Visit.objects.filter(location__user=self.request.user).values_list('id', flat=True))
-            ) |
-            (
-                # Visits - access through shared locations
-                Q(content_type=ContentType.objects.get_for_model(Visit)) &
-                Q(object_id__in=Visit.objects.filter(location__collections__shared_with=self.request.user).values_list('id', flat=True))
-            ) |
-            (
-                # Visits - access through collections owned by user
-                Q(content_type=ContentType.objects.get_for_model(Visit)) &
-                Q(object_id__in=Visit.objects.filter(location__collections__user=self.request.user).values_list('id', flat=True))
+                Q(object_id__in=Visit.objects.filter(readable_visits_q(self.request.user)).values_list('id', flat=True))
             ) |
             (
                 Q(content_type=ContentType.objects.get_for_model(CollectionItineraryDay)) &

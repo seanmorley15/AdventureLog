@@ -4,6 +4,12 @@ One exporter serves both kinds of file. A whole-account backup carries everythin
 owns, including who their collections are shared with. A collection archive carries one
 collection and what belongs to it, and leaves out sharing so the file can be passed around
 without handing over access.
+
+Both carry only the user's own travel: the visits they travelled on. A whole-account backup also
+carries the places they travelled to but do not own, marked ``travelled_copy`` (with the original's
+id as ``travelled_from``), as their own copy would hold them (``travelers.take_my_visits``): only
+their visits and what they added to them, the place's own photos without the owner's Immich ones,
+and no attachments or trails. Restored, these become the importer's own places.
 """
 
 from datetime import datetime
@@ -11,7 +17,9 @@ from datetime import datetime
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 
-from adventures.models import Collection, CollectionItineraryDay, ContentImage, Lodging, Note, Checklist, Transportation
+from adventures.models import (
+    Collection, CollectionItineraryDay, ContentImage, Location, Lodging, Note, Checklist, Transportation, Visit,
+)
 from adventures.utils.collection_type import BACKUP_SCHEMA
 from adventures.services.day_plan.files import day_file_activities, day_file_images, day_file_trails
 
@@ -29,7 +37,10 @@ class BackupExporter:
 
         if self.whole_account:
             self.collections = list(user.collection_set.all())
-            self.locations = list(user.location_set.all())
+            self.locations = list(user.location_set.all()) + list(
+                Location.objects.filter(visits__travelers=user).exclude(user=user).distinct()
+                .select_related('city', 'region', 'country', 'category').order_by('name', 'pk')
+            )
             self.transportation = list(user.transportation_set.all())
             self.notes = list(user.note_set.all())
             self.checklists = list(user.checklist_set.all())
@@ -55,6 +66,33 @@ class BackupExporter:
         self.image_refs = {}
         self.visit_refs = {}
         self.placement_positions = {}
+
+    # ---- what of a place is the user's
+
+    def _travelled(self, location):
+        """Someone else's place the user travelled to (a whole-account backup only)."""
+        return self.whole_account and location.user_id != self.user.pk
+
+    def _visits(self, location):
+        """The visits to ``location`` the user travelled on, in the order backups always listed them."""
+        return location.visits.filter(pk__in=Visit.objects.filter(travelers=self.user).values('pk'))
+
+    def _mine(self, location, related):
+        """``related`` (photos, files or activities of a visit), only the user's on a travelled place."""
+        return related.filter(user=self.user) if self._travelled(location) else related.all()
+
+    def _place_images(self, location):
+        """The place's photos; on a travelled place without the owner's Immich ones (only their account shows them)."""
+        images = location.images.all()
+        if self._travelled(location):
+            images = images.exclude(image__isnull=True).exclude(image='') | images.filter(user=self.user)
+        return images
+
+    def _place_attachments(self, location):
+        return location.attachments.none() if self._travelled(location) else location.attachments.all()
+
+    def _place_trails(self, location):
+        return location.trails.none() if self._travelled(location) else location.trails.all()
 
     # ---- the JSON
 
@@ -105,7 +143,13 @@ class BackupExporter:
 
     def _categories(self):
         if self.whole_account:
-            categories = self.user.category_set.all()
+            categories = list(self.user.category_set.all())
+            # A travelled place's category is the owner's; carried by name unless the user has one.
+            names = {c.name for c in categories}
+            for location in self.locations:
+                if self._travelled(location) and location.category_id and location.category.name not in names:
+                    names.add(location.category.name)
+                    categories.append(location.category)
         else:
             categories, seen = [], set()
             for location in self.locations:
@@ -265,26 +309,30 @@ class BackupExporter:
             'attachments': [],
         }
 
-        for visit_index, visit in enumerate(location.visits.all()):
+        if self._travelled(location):
+            data['travelled_copy'] = True
+            data['travelled_from'] = str(location.pk)
+            data['is_public'] = False
+
+        for visit_index, visit in enumerate(self._visits(location)):
             self.visit_refs[visit.id] = [index, visit_index]
+            images = self._mine(location, visit.images)
             data['visits'].append({
                 'export_id': visit_index,
                 'start_date': ser.iso(visit.start_date),
                 'end_date': ser.iso(visit.end_date),
                 'timezone': visit.timezone,
                 'notes': visit.notes,
-                'activities': [self._visit_activity(a) for a in visit.activities.all()],
-                'images': ser.serialize_images(visit.images),
-                'attachments': ser.serialize_attachments(visit.attachments),
+                'activities': [self._visit_activity(a) for a in self._mine(location, visit.activities)],
+                'images': ser.serialize_images(images),
+                'attachments': ser.serialize_attachments(self._mine(location, visit.attachments)),
             })
-            self._remember_images(
-                visit.images, 'visit', location_export_id=index, visit_export_id=visit_index
-            )
+            self._remember_images(images, 'visit', location_export_id=index, visit_export_id=visit_index)
 
-        data['trails'] = [ser.serialize_trail(trail) for trail in location.trails.all()]
-        data['images'] = ser.serialize_images(location.images)
-        self._remember_images(location.images, 'location', location_export_id=index)
-        data['attachments'] = ser.serialize_attachments(location.attachments)
+        data['trails'] = [ser.serialize_trail(trail) for trail in self._place_trails(location)]
+        data['images'] = ser.serialize_images(self._place_images(location))
+        self._remember_images(self._place_images(location), 'location', location_export_id=index)
+        data['attachments'] = ser.serialize_attachments(self._place_attachments(location))
         return data
 
     def _collection_ref(self, obj):
@@ -457,22 +505,20 @@ class BackupExporter:
         """Add every stored file the JSON refers to."""
         media = ArchiveMedia(archive)
         for location in self.locations:
-            for image in location.images.all():
+            for image in self._place_images(location):
                 media.add_image(image)
-            for visit in location.visits.all():
-                for image in visit.images.all():
-                    media.add_image(image)
-            for attachment in location.attachments.all():
+            for attachment in self._place_attachments(location):
                 media.add_attachment(attachment)
-            for visit in location.visits.all():
-                for attachment in visit.attachments.all():
+            for visit in self._visits(location):
+                for image in self._mine(location, visit.images):
+                    media.add_image(image)
+                for attachment in self._mine(location, visit.attachments):
                     media.add_attachment(attachment)
-            for visit in location.visits.all():
-                for activity in visit.activities.all():
+                for activity in self._mine(location, visit.activities):
                     media.add_gpx(activity)
                     for image in activity.images.all():
                         media.add_image(image)
-            for trail in location.trails.all():
+            for trail in self._place_trails(location):
                 for image in trail.images.all():
                     media.add_image(image)
 

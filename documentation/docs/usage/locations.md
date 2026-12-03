@@ -32,14 +32,26 @@ Choose **Add activity** on a visit, or on a day of a trip, and drop in a recordi
 
 You can edit a saved activity later, including replacing its file.
 
+An activity you add to a visit is yours, even at someone else's place: it counts in your stats, and if you leave the trip it goes with your copy of the place.
+
 ## Visited or planned
 
 AdventureLog works this out from a location's visits:
 
-- A location with at least one visit in the past is **visited**.
-- A location with no visits, or only visits in the future, is **planned**.
+- A location with at least one visit in the past that you were on is **visited** for you.
+- A location with no such visit (none, only visits in the future, or only other people's) is **planned**.
 
-So to plan ahead, add a visit with a future date. When the day comes, the location becomes visited by itself.
+"In the past" goes by the visit's own time zone: a visit for today in Auckland counts as soon as it is today in Auckland, wherever the server is.
+
+Each person has their own: a place a friend visited without you is still planned for you. Your stats count the places you own plus every place you were a traveler on, so the visited share is never more than all of them.
+
+So to plan ahead, add a visit with a future date. When the day comes, the location becomes visited by itself for you. If someone else put you on that planned visit, it waits for you instead: after the date your **Inbox** asks **Did you go?**, and it counts once you say yes (saying no takes you off the visit). A visit someone logs after the fact counts straight away.
+
+## Who sees which visits
+
+At a place shared through trips, you see the visits you were on, the visits of the trips you are on, and, at your own places, every visit. A coworker on a work trip to your cabin sees the work trip's visit, not your anniversary there, nor its notes, photos, or activities. A public place still shows all its visits.
+
+Only the place's owner can take someone else off a visit; anyone can take themselves off. Someone the owner takes off is told in their **Inbox**.
 
 **Add Today** in the visits menu records a visit for the current day in one click.
 

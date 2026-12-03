@@ -429,7 +429,8 @@
 														{$t('locations.locations')}
 													</div>
 												</div>
-												<div class="flex gap-1 shrink-0">
+												<!-- Someone else's category is never changed from here. -->
+												<div class="flex gap-1 shrink-0" class:hidden={category.read_only}>
 													<button
 														type="button"
 														onclick={() => startEdit(category)}

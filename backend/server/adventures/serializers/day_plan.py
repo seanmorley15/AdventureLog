@@ -72,7 +72,9 @@ class ItineraryItemResultSerializer(CollectionItineraryItemSerializer):
 
 class ItemDeleteQuerySerializer(serializers.Serializer):
     confirm_delete_visits = serializers.BooleanField(
-        default=False, help_text='Also delete the visit this item logged.'
+        default=False,
+        help_text='Also take you off the visit this item logged; it is deleted when you were its only traveler '
+        '(or, for the location owner, when nobody travelled on it). A visit you are not on is left as it is.',
     )
 
 
@@ -98,6 +100,23 @@ class ReorderResultSerializer(serializers.Serializer):
 
 class LogVisitSerializer(serializers.Serializer):
     date = DayDateField(required=False, allow_null=True, help_text='Needed when the trip has no dates.')
+    traveler_uuids = serializers.ListField(
+        child=serializers.UUIDField(), required=False, max_length=100,
+        help_text='Who was there. Leave it out to log the visit for yourself only. You may leave yourself off to log '
+        'it for someone else, but at least one person is needed. Each must be the location owner, or the owner or a '
+        'member of this trip (`traveler-candidates?collection=`).',
+    )
+
+    def validate_traveler_uuids(self, value):
+        """Turn the uuids into users."""
+        if not value:
+            from adventures.services.travelers import TravelerError
+
+            raise TravelerError('A visit needs at least one traveler.', code='traveler_required')
+        from adventures.services.travelers import users_for_uuids
+
+        # One that names nobody is refused like someone who may not be named.
+        return users_for_uuids(value)
 
 
 class LogItemResultSerializer(serializers.Serializer):

@@ -9,7 +9,7 @@ from difflib import SequenceMatcher
 from typing import Iterable
 from uuid import UUID
 
-from django.db.models import Count
+from django.db.models import Count, Q
 
 from adventures.models import Location
 from core.geo import point_to_lat_lon
@@ -121,7 +121,8 @@ class DuplicateMatch:
     reasons: list[str] = field(default_factory=list)
     distance_meters: float | None = None
 
-    def to_dict(self) -> dict:
+    def to_dict(self, user=None) -> dict:
+        """``is_visited`` is for ``user`` (a started visit they travelled on); without one, the owner."""
         lat, lon = point_to_lat_lon(self.location.coordinates)
         category = None
         if self.location.category:
@@ -138,7 +139,7 @@ class DuplicateMatch:
             'latitude': lat,
             'longitude': lon,
             'category': category,
-            'is_visited': bool(self.location.is_visited_status()),
+            'is_visited': bool(self.location.is_visited_status(user)),
             'visit_count': int(getattr(self.location, 'visit_count', self.location.visits.count())),
             'score': round(self.score, 4),
             'distance_meters': (
@@ -342,10 +343,17 @@ def _score_candidate(
     )
 
 
-def _owned_locations(user, exclude_id: str | UUID | None = None) -> Iterable[Location]:
+def _candidate_locations(user, exclude_id: str | UUID | None = None, owned_only=False) -> Iterable[Location]:
+    """
+    The locations a new one may duplicate: the ones ``user`` owns, and unless ``owned_only`` also
+    the ones they travelled to in a collection they own or belong to (``where_ive_been_q``).
+    """
+    from adventures.services.travelers import where_ive_been_q
+
     queryset = (
-        Location.objects.filter(user=user)
+        Location.objects.filter(Q(user=user) if owned_only else where_ive_been_q(user))
         .select_related('category')
+        .prefetch_related('visits__travelers', 'visits__pending')
         .annotate(visit_count=Count('visits'))
     )
     if exclude_id:
@@ -362,6 +370,7 @@ def find_duplicate_locations(
     location: str | None = None,
     exclude_id: str | UUID | None = None,
     limit: int = 5,
+    owned_only: bool = False,
 ) -> list[DuplicateMatch]:
     incoming_name = (name or '').strip()
     incoming_lat = _parse_coordinate(latitude)
@@ -371,7 +380,7 @@ def find_duplicate_locations(
     incoming_location = (location or '').strip() or None
     matches: list[DuplicateMatch] = []
 
-    for candidate in _owned_locations(user, exclude_id=exclude_id):
+    for candidate in _candidate_locations(user, exclude_id=exclude_id, owned_only=owned_only):
         match = _score_candidate(
             incoming_name=incoming_name,
             incoming_location=incoming_location,
@@ -395,6 +404,7 @@ def find_best_duplicate_location(
     location: str | None = None,
     exclude_id: str | UUID | None = None,
 ) -> Location | None:
+    """The best match among the locations ``user`` owns (restoring links to their own places only)."""
     matches = find_duplicate_locations(
         user,
         name=name,
@@ -403,5 +413,6 @@ def find_best_duplicate_location(
         location=location,
         exclude_id=exclude_id,
         limit=1,
+        owned_only=True,
     )
     return matches[0].location if matches else None

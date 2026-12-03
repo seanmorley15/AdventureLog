@@ -9,7 +9,9 @@
 		Visit
 	} from '#lib/types.js';
 	import { addToast } from '#lib/toasts.js';
-	import { errorMessage } from '#lib/collections/plan.js';
+	import { errorMessage, initialTravelers } from '#lib/collections/plan.js';
+	import { rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
+	import TravelerPicker from '#lib/components/locations/TravelerPicker.svelte';
 	import Hiking from '~icons/mdi/hiking';
 	import MapMarkerPath from '~icons/mdi/map-marker-path';
 	import CheckCircle from '~icons/mdi/check-circle';
@@ -23,6 +25,8 @@
 		canModify?: boolean;
 		readMode?: boolean;
 		anchored?: boolean;
+		/** The signed-in user, pre-ticked in "Who was there?" when logging an activity. */
+		currentUserUuid?: string | null;
 		onLogged?: (result: { item?: CollectionItineraryItem; visit?: Visit }) => void;
 		onEditActivity?: (activity: Activity) => void;
 	}
@@ -33,6 +37,7 @@
 		canModify = false,
 		readMode = false,
 		anchored = false,
+		currentUserUuid = null,
 		onLogged,
 		onEditActivity
 	}: Props = $props();
@@ -73,6 +78,11 @@
 	let dateFor = $state<string | null>(null);
 	let visitDate = $state(new Date().toISOString().slice(0, 10));
 	let logging = $state<string | null>(null);
+	let whoFor = $state<string | null>(null);
+	let picked = $state<string[]>([]);
+
+	const collaborators = $derived(collection.collaborators ?? []);
+	const hasCompany = $derived(collaborators.some((person) => person.uuid !== currentUserUuid));
 
 	function coversDay(trail: Trail, current: CollectionItineraryDay): boolean {
 		if (trail.day === current.id) return true;
@@ -122,7 +132,8 @@
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
 					...(placement ? { placement } : {}),
-					...(date ? { date } : {})
+					...(date ? { date } : {}),
+					...(hasCompany ? { traveler_uuids: picked } : {})
 				})
 			});
 			const data = await res.json().catch(() => null);
@@ -155,9 +166,23 @@
 		}
 	}
 
-	function startLog(activity: Activity) {
+	function proceed(activity: Activity) {
+		whoFor = null;
 		if (anchored) void logActivity(activity);
 		else dateFor = activity.id;
+	}
+
+	// With company on the trip, ask who was there first, as a stop's Log visit does.
+	function startLog(activity: Activity) {
+		if (!hasCompany) return proceed(activity);
+		picked = initialTravelers(
+			collection.id,
+			collaborators.map((person) => person.uuid),
+			currentUserUuid
+		);
+		stopFor = null;
+		dateFor = null;
+		whoFor = activity.id;
 	}
 </script>
 
@@ -276,6 +301,25 @@
 						</button>
 					{/if}
 				</div>
+				{#if whoFor === activity.id}
+					<form
+						class="flex flex-col gap-2"
+						onsubmit={(event) => {
+							event.preventDefault();
+							proceed(activity);
+						}}
+					>
+						<TravelerPicker candidates={collaborators} bind:selected={picked} {currentUserUuid} />
+						<div class="flex gap-2">
+							<button type="submit" class="btn btn-sm btn-primary" disabled={picked.length === 0}>
+								{$t('itinerary.log')}
+							</button>
+							<button type="button" class="btn btn-sm btn-ghost" onclick={() => (whoFor = null)}>
+								{$t('adventures.cancel')}
+							</button>
+						</div>
+					</form>
+				{/if}
 				{#if stopFor === activity.id}
 					<form
 						class="flex flex-wrap items-center gap-2"

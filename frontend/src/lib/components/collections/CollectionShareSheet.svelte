@@ -4,6 +4,12 @@
 
 <script lang="ts">
 	import { apiErrorMessage } from '#lib/api/index.js';
+	import type {
+		AddTravelersCandidate,
+		AddTravelersPreview,
+		LeavePreview
+	} from '#lib/traveler-impact.js';
+	import AddToVisitsDialog from './AddToVisitsDialog.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type {
@@ -33,6 +39,8 @@
 	import AccountMultiple from '~icons/mdi/account-multiple-outline';
 	import TrashCanOutline from '~icons/mdi/trash-can-outline';
 	import Plus from '~icons/mdi/plus';
+	import MapMarkerCheck from '~icons/mdi/map-marker-check-outline';
+	import DeleteWarning from '#lib/components/DeleteWarning.svelte';
 	import Check from '~icons/mdi/check';
 	import CommentMultiple from '~icons/mdi/comment-multiple-outline';
 	import BookOpenPageVariant from '~icons/mdi/book-open-page-variant-outline';
@@ -40,7 +48,7 @@
 	/** Works with the full collection page payload and with list cards. */
 	type ShareTarget = Pick<
 		Collection,
-		'id' | 'name' | 'shared_with' | 'collaborators' | 'is_public'
+		'id' | 'name' | 'shared_with' | 'collaborators' | 'is_public' | 'type'
 	> & {
 		visibility?: CollectionVisibility;
 		story_groups?: Collection['story_groups'];
@@ -50,11 +58,18 @@
 	interface Props {
 		collection: ShareTarget;
 		onClose: () => void;
+		/** Called after people are added to the trip's visits, so the page can reload them. */
+		onTravelersAdded?: () => void;
 		/** Opens on this tab, e.g. Story from a Publish button. */
 		initialTab?: ShareSheetTab;
 	}
 
-	let { collection = $bindable(), onClose, initialTab = 'people' }: Props = $props();
+	let {
+		collection = $bindable(),
+		onClose,
+		onTravelersAdded,
+		initialTab = 'people'
+	}: Props = $props();
 
 	const STORY_GROUPS = STORY_GROUP_NAMES;
 	// The story switches, grouped by what a reader would see.
@@ -90,6 +105,8 @@
 	let guestExpiryDays = $state(7);
 	let guestLabel = $state('');
 
+	// Adding someone to the logged visits is a trip thing; folders have no plan to log.
+	let isTrip = $derived(collection.type === 'trip');
 	let activeLinks = $derived((sharing?.guest_links ?? []).filter((link) => link.is_active));
 	let inactiveLinkCount = $derived((sharing?.guest_links ?? []).length - activeLinks.length);
 	let shownGroupCount = $derived(
@@ -239,6 +256,19 @@
 		}
 	}
 
+	// A confirm that waits on the owner's answer: removing someone.
+	let pendingAction = $state<{
+		person: CollectionSharingPerson;
+		kind: 'remove';
+		description: string;
+	} | null>(null);
+
+	// "Add to this trip's visits": the checklist of the trip's visits, for this person.
+	let addingToVisits = $state<{
+		person: CollectionSharingPerson;
+		candidates: AddTravelersCandidate[];
+	} | null>(null);
+
 	async function removeMember(person: CollectionSharingPerson) {
 		const data = await request(
 			`/api/collections/${collection.id}/members/${person.uuid}/`,
@@ -248,6 +278,88 @@
 			addToast('success', `${$t('share.unshared')} ${displayName(person)}`);
 			await loadSharing();
 			syncCollaborators();
+		}
+	}
+
+	/** Previews what removing a member does, so the owner confirms with the real counts. */
+	async function askRemoveMember(person: CollectionSharingPerson) {
+		const preview = (await request(
+			`/api/collections/${collection.id}/members/${person.uuid}/removal-preview/`,
+			'GET'
+		)) as LeavePreview | null;
+		if (!preview) return;
+		const name = displayName(person);
+		const parts = [$t('share.remove_member_confirm', { values: { name } })];
+		if (preview.locations) {
+			parts.push($t('share.remove_member_keeps', { values: { name, count: preview.locations } }));
+		}
+		if (preview.others_uploads) {
+			parts.push(
+				$t('share.remove_member_uploads', { values: { name, count: preview.others_uploads } })
+			);
+		}
+		openPending({ person, kind: 'remove', description: parts.join(' ') });
+	}
+
+	/** Lists the trip's visits to choose from; nothing is added until the owner confirms. */
+	async function askAddToVisits(person: CollectionSharingPerson) {
+		const name = displayName(person);
+		const query = new URLSearchParams({ user_uuids: person.uuid });
+		const preview = (await request(
+			`/api/collections/${collection.id}/add-travelers-preview/?${query}`,
+			'GET'
+		)) as AddTravelersPreview | null;
+		if (!preview) return;
+		const candidates = preview.candidates ?? [];
+		if (!candidates.some((visit) => !visit.already_on)) {
+			addToast('info', $t('share.add_to_visits_none', { values: { name } }));
+			return;
+		}
+		addingToVisits = { person, candidates };
+	}
+
+	async function addToVisits(
+		person: CollectionSharingPerson,
+		visitIds: string[]
+	): Promise<boolean> {
+		const data = (await request(`/api/collections/${collection.id}/add-travelers/`, 'POST', {
+			user_uuids: [person.uuid],
+			visit_ids: visitIds
+		})) as { visits?: number } | null;
+		if (!data) return false;
+		addToast(
+			'success',
+			$t('share.add_to_visits_done', {
+				values: { name: displayName(person), visits: data.visits ?? 0 }
+			})
+		);
+		await loadSharing();
+		syncCollaborators();
+		onTravelersAdded?.();
+		return true;
+	}
+
+	// DeleteWarning dispatches `close` and then `confirm`, so by the time the confirm arrives
+	// `pendingAction` has been cleared. The confirm acts on the action remembered here.
+	let confirmTarget: NonNullable<typeof pendingAction> | null = null;
+
+	function openPending(action: NonNullable<typeof pendingAction>) {
+		confirmTarget = action;
+		pendingAction = action;
+	}
+
+	// The confirm dialog fires after a short delay, so a quick second click would otherwise
+	// start the same change twice.
+	let confirming = false;
+
+	async function confirmPending() {
+		const action = confirmTarget;
+		if (!action || confirming) return;
+		confirming = true;
+		try {
+			await removeMember(action.person);
+		} finally {
+			confirming = false;
 		}
 	}
 
@@ -509,7 +621,8 @@
 														<UserAvatar
 															{user}
 															alt={displayName(user)}
-															className="w-6 h-6 rounded-full"
+															className="w-6 h-6 shrink-0 rounded-full"
+															imgClass="object-cover"
 															textClass="text-[10px]"
 														/>
 														<span class="truncate">{displayName(user)}</span>
@@ -547,12 +660,16 @@
 				<div class="card border border-base-300 bg-base-100">
 					<div class="card-body gap-3 p-4 md:p-6">
 						{@render sectionHeading(AccountMultiple, $t('share.has_access'))}
+						<p class="text-xs text-base-content/60" data-testid="traveler-copy-note">
+							{$t('traveler_impact.share_note')}
+						</p>
 						<ul class="divide-y divide-base-300">
 							<li class="flex items-center gap-3 py-2.5">
 								<UserAvatar
 									user={sharing.owner}
 									alt={displayName(sharing.owner)}
-									className="w-9 h-9 rounded-full"
+									className="w-9 h-9 shrink-0 rounded-full"
+									imgClass="object-cover"
 									textClass="text-xs"
 								/>
 								<span class="min-w-0 flex-1 truncate font-medium">{displayName(sharing.owner)}</span
@@ -560,32 +677,50 @@
 								<span class="badge badge-ghost">{$t('share.you')}</span>
 							</li>
 							{#each sharing.members as person (person.uuid)}
-								<li class="flex items-center gap-3 py-2.5">
+								<!-- The actions wrap under the name on a narrow screen, so it is never squeezed. -->
+								<li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
 									<UserAvatar
 										user={person}
 										alt={displayName(person)}
-										className="w-9 h-9 rounded-full"
+										className="w-9 h-9 shrink-0 rounded-full"
+										imgClass="object-cover"
 										textClass="text-xs"
 									/>
-									<span class="min-w-0 flex-1">
+									<span class="min-w-0 flex-1 basis-32">
 										<span class="block truncate font-medium">{displayName(person)}</span>
 										<span class="block truncate text-xs text-base-content/60"
 											>@{person.username}</span
 										>
 									</span>
-									{@render roleSelect(person)}
-									<button
-										type="button"
-										class="btn btn-ghost btn-sm btn-square text-error"
-										disabled={busy}
-										aria-label={$t('share.remove_person', {
-											values: { name: displayName(person) }
-										})}
-										title={$t('share.remove')}
-										onclick={() => removeMember(person)}
-									>
-										<TrashCanOutline class="h-4 w-4" />
-									</button>
+									<div class="ml-auto flex flex-wrap items-center justify-end gap-1">
+										{@render roleSelect(person)}
+										{#if isTrip}
+											<button
+												type="button"
+												class="btn btn-ghost btn-sm gap-1"
+												disabled={busy}
+												aria-label={$t('share.add_person_to_visits', {
+													values: { name: displayName(person) }
+												})}
+												onclick={() => askAddToVisits(person)}
+											>
+												<MapMarkerCheck class="h-4 w-4" />
+												{$t('share.add_to_visits')}
+											</button>
+										{/if}
+										<button
+											type="button"
+											class="btn btn-ghost btn-sm btn-square text-error"
+											disabled={busy}
+											aria-label={$t('share.remove_person', {
+												values: { name: displayName(person) }
+											})}
+											title={$t('share.remove')}
+											onclick={() => askRemoveMember(person)}
+										>
+											<TrashCanOutline class="h-4 w-4" />
+										</button>
+									</div>
 								</li>
 							{/each}
 						</ul>
@@ -978,3 +1113,24 @@
 	<button type="button" class="modal-backdrop" aria-label={$t('about.close')} onclick={onClose}
 	></button>
 </dialog>
+
+{#if pendingAction}
+	<DeleteWarning
+		title={$t('share.remove_person', { values: { name: displayName(pendingAction.person) } })}
+		button_text={$t('share.remove')}
+		description={pendingAction.description}
+		is_warning={true}
+		on:close={() => (pendingAction = null)}
+		on:confirm={confirmPending}
+	/>
+{/if}
+
+{#if addingToVisits}
+	{@const target = addingToVisits}
+	<AddToVisitsDialog
+		name={displayName(target.person)}
+		candidates={target.candidates}
+		onconfirm={(visitIds) => addToVisits(target.person, visitIds)}
+		onclose={() => (addingToVisits = null)}
+	/>
+{/if}

@@ -9,7 +9,8 @@ import type {
 	Location,
 	Lodging,
 	Note,
-	Transportation
+	Transportation,
+	Visit
 } from '#lib/types.js';
 
 export type PlanObjectType = 'location' | 'lodging' | 'transportation' | 'note' | 'checklist';
@@ -23,6 +24,25 @@ export type PlanRow = {
 	objectId: string;
 	object: PlanObject | null;
 };
+
+/**
+ * The collection owner, the place owner, or the person who added the place may take it out of a
+ * collection; the one who added it must still be an editor there. Anyone else can still remove it
+ * from the plan.
+ */
+export function canUnlinkPlace(
+	collection: Pick<Collection, 'user' | 'collaborators' | 'audience'> | null | undefined,
+	row: Pick<PlanRow, 'object'>,
+	currentUserUuid: string | null | undefined
+): boolean {
+	if (!currentUserUuid) return false;
+	const place = row.object as Location | null;
+	if (collection?.user === currentUserUuid || place?.user?.uuid === currentUserUuid) return true;
+	if (!place?.created_by_you) return false;
+	const member = collection?.collaborators?.find((person) => person.uuid === currentUserUuid);
+	const role = member ? member.role : collection?.audience?.role;
+	return role === 'editor';
+}
 
 export type LogVisitResult = 'ok' | 'date_required' | 'error';
 
@@ -145,7 +165,10 @@ export type PlanPin = {
 	spanEnd: number | null;
 	optional: boolean;
 	ideas: boolean;
+	/** You were on the logged visit and it has started (see ``visitStatus``). */
 	visited: boolean;
+	/** A visit is logged here that is not (yet) yours: someone else's, or one still to come. */
+	logged: boolean;
 	visitId: string | null;
 };
 
@@ -172,8 +195,29 @@ export function pinCoversDay(pin: PlanPin, day: number): boolean {
 	return pin.dayIndex <= day && day <= end;
 }
 
+/**
+ * How a stop's logged visit reads for you: ``visited`` when you were on it and it has started,
+ * ``logged`` when it is someone else's or still to come, null when nothing is logged.
+ */
+export function visitStatus(
+	visit: Pick<Visit, 'start_date' | 'travelers'> | null | undefined,
+	currentUserUuid: string | null | undefined,
+	today: string = new Date().toISOString().slice(0, 10)
+): 'visited' | 'logged' | null {
+	if (!visit) return null;
+	const mine = Boolean(
+		currentUserUuid && visit.travelers?.some((person) => person.uuid === currentUserUuid)
+	);
+	const started = Boolean(visit.start_date) && visit.start_date.slice(0, 10) <= today;
+	return mine && started ? 'visited' : 'logged';
+}
+
 /** One entry per placement that can be a pin. A span is a single entry. */
-export function planPins(collection: Collection): PlanPin[] {
+export function planPins(
+	collection: Collection,
+	currentUserUuid: string | null = null,
+	today?: string
+): PlanPin[] {
 	const pins: PlanPin[] = [];
 	for (const item of collection.itinerary ?? []) {
 		const type = placementType(item);
@@ -181,6 +225,12 @@ export function planPins(collection: Collection): PlanPin[] {
 		const ideas = !item.day && !item.is_global;
 		const visitId =
 			type === 'location' ? recordedVisitId(collection, item) : (item.logged_visit ?? null);
+		// Only a stop's visit carries its travelers; a logged lodging or transport stays "visited".
+		const status = !visitId
+			? null
+			: type === 'location'
+				? (visitStatus(recordedVisit(collection, item), currentUserUuid, today) ?? 'logged')
+				: 'visited';
 		pins.push({
 			type,
 			objectId: String(item.object_id),
@@ -188,7 +238,8 @@ export function planPins(collection: Collection): PlanPin[] {
 			spanEnd: item.span_end_index ?? item.day_index ?? null,
 			optional: Boolean(item.is_optional),
 			ideas,
-			visited: Boolean(visitId),
+			visited: status === 'visited',
+			logged: status === 'logged',
 			visitId
 		});
 	}
@@ -290,6 +341,107 @@ export function recordedVisitId(
 		if (!match || start < match.start) match = { id: visit.id, start };
 	}
 	return match?.id ?? null;
+}
+
+/** The visit behind a logged stop, when the collection carries it. */
+export function recordedVisit(
+	collection: Collection,
+	item: CollectionItineraryItem | null | undefined
+): Visit | null {
+	const id = recordedVisitId(collection, item);
+	if (!id || !item) return null;
+	const location = (collection.locations ?? []).find(
+		(entry) => String(entry.id) === String(item.object_id)
+	);
+	return (location?.visits ?? []).find((visit) => visit.id === id) ?? null;
+}
+
+// Per person as well as per trip, so two accounts on one browser never share their picks.
+const travelersKey = (userUuid: string, collectionId: string) =>
+	`trip-travelers:v3:${userUuid}:${collectionId}`;
+
+/** The people this user picked last time on this device for Log visit on this trip, or none. */
+export function rememberedTravelers(collectionId: string, userUuid: string | null): string[] {
+	try {
+		if (!userUuid || typeof localStorage === 'undefined') return [];
+		const parsed = JSON.parse(localStorage.getItem(travelersKey(userUuid, collectionId)) ?? 'null');
+		return Array.isArray(parsed) ? parsed.filter((uuid) => typeof uuid === 'string') : [];
+	} catch {
+		return [];
+	}
+}
+
+/** On a trip of at most this many people (you and up to three others), everyone starts checked. */
+export const PRETICK_EVERYONE_UP_TO = 4;
+
+/** The remembered picks that are still on the trip, or none: Log visit then logs with them in one tap. */
+export function rememberedOnTrip(
+	collectionId: string,
+	collaboratorUuids: string[],
+	currentUserUuid: string | null
+): string[] {
+	const here = new Set(collaboratorUuids);
+	if (currentUserUuid) here.add(currentUserUuid);
+	return rememberedTravelers(collectionId, currentUserUuid).filter((uuid) => here.has(uuid));
+}
+
+/**
+ * Who starts checked when nothing is remembered: everyone on a small trip (you and up to three
+ * others), else just you.
+ */
+export function defaultTravelers(
+	collaboratorUuids: string[],
+	currentUserUuid: string | null
+): string[] {
+	const people = [
+		...new Set([...(currentUserUuid ? [currentUserUuid] : []), ...collaboratorUuids])
+	];
+	if (people.length <= PRETICK_EVERYONE_UP_TO) return people;
+	return currentUserUuid ? [currentUserUuid] : [];
+}
+
+/**
+ * Who Log visit starts with: ``keep`` (what was just checked, when the prompt reopens because the
+ * server asked for a date), else the last picks that are still on the trip, else everyone on a
+ * small trip or just the current user on a big one. The picks may leave the current user off.
+ */
+export function initialTravelers(
+	collectionId: string,
+	collaboratorUuids: string[],
+	currentUserUuid: string | null,
+	keep?: string[]
+): string[] {
+	if (keep) return [...keep];
+	const remembered = rememberedOnTrip(collectionId, collaboratorUuids, currentUserUuid);
+	if (remembered.length) return remembered;
+	return defaultTravelers(collaboratorUuids, currentUserUuid);
+}
+
+/**
+ * Who to name on a logged visit: the people picked, or, when nobody was asked (a trip with no one
+ * else on it), just you. Only a guest link, which has no account, names nobody and leaves it to
+ * the server.
+ */
+export function travelersToSend(
+	picked: string[] | undefined,
+	currentUserUuid: string | null
+): string[] | undefined {
+	if (picked) return picked;
+	return currentUserUuid ? [currentUserUuid] : undefined;
+}
+
+/** Keep the picks so this user's next Log visit on this trip starts from them. */
+export function rememberTravelers(
+	collectionId: string,
+	userUuid: string | null,
+	uuids: string[]
+): void {
+	try {
+		if (!userUuid || typeof localStorage === 'undefined') return;
+		localStorage.setItem(travelersKey(userUuid, collectionId), JSON.stringify(uuids));
+	} catch {
+		// Storage can be blocked; the picks just are not remembered.
+	}
 }
 
 /** HH:MM from an API time (HH:MM:SS) or an empty string. */

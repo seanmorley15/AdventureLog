@@ -237,7 +237,6 @@
 		"unarchived_collection_message": "Coleção desarquivada com sucesso!",
 		"delete_collection_success": "Coleção apagada com sucesso!",
 		"cancel": "Cancelar",
-		"delete_collection_warning": "Tem certeza que deseja apagar esta coleção? Esta ação não pode ser revertida.",
 		"delete_collection": "Apagar Coleção",
 		"delete_location": "Apagar Localização",
 		"location_delete_success": "Localização apagada com sucesso!",
@@ -416,7 +415,6 @@
 		"importing": "Importando",
 		"leave": "Deixar",
 		"leave_collection": "Sair da coleção",
-		"leave_collection_warning": "Tem certeza de que deseja sair desta coleção? Todos os locais que adicionou vão ser desvinculados e permanecer na sua conta.",
 		"left_collection_message": "Saiu da coleção com sucesso",
 		"likes": "Curtidas",
 		"link_copied": "Link copiado",
@@ -778,7 +776,6 @@
 		"in_n_collections": "Em {count, plural, =0 {nenhuma coleção} one {# coleção} other {# coleções}}",
 		"in_these_collections": "Nestas coleções",
 		"on_plan": "No plano",
-		"unlink_plan_warning": "Isto também vai remover do plano de {name} ({days}). Continuar?",
 		"no_permission_membership": "Você não tem permissão para mudar esta coleção.",
 		"plan_by": "Plano por",
 		"plan_by_dates": "Datas",
@@ -1564,7 +1561,6 @@
 		"new_email": "Novo email",
 		"public_profile_sharing_warning": "Você está atualmente partilhado em {count} coleções. Tornar o seu perfil privado vai removê-lo dessas coleções.",
 		"public_profile_invite_warning": "Você tem {count} convites de coleção pendentes. Tornar o seu perfil privado vai cancelá-los.",
-		"public_profile_private_confirm": "Tornar o seu perfil privado vai removê-lo de {shared} coleções partilhadas e cancelar {invites} convites pendentes. Deseja continuar?",
 		"public_profile_left_collections": "O seu perfil agora é privado. Você foi removido de {count} coleções partilhadas.",
 		"public_profile_revoked_invites": "{count} convites de coleção pendentes cancelados.",
 		"integrations_hub": {
@@ -2226,7 +2222,6 @@
 		"none_yet": "Ainda nenhuns comentários.",
 		"none_for_day": "Ainda nenhuns comentários acerca deste dia.",
 		"story_title": "Comentários",
-		"inbox_title": "Novos comentários",
 		"mark_read": "Marcar tudo como lido",
 		"unread": "Não lido",
 		"on_story": "na história",
@@ -2240,8 +2235,7 @@
 		"load_failed": "Os comentários não puderam ser carregados.",
 		"sign_in_to_comment": "Inicie sessão para se juntar à conversa.",
 		"story_read_only": "Os comentários são abertos a leitores com sessão iniciada.",
-		"story_subtitle": "O que os leitores estão a dizer sobre esta viagem.",
-		"inbox_empty": "Nada de novo. Os comentários às suas viagens aparecem aqui."
+		"story_subtitle": "O que os leitores estão a dizer sobre esta viagem."
 	},
 	"jobs": {
 		"preparing": "A preparar o seu ficheiro. Isto pode demorar um bocado para uma conta grande.",

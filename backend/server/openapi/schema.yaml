@@ -104,7 +104,7 @@ paths:
       operationId: account_retrieve
       description: |-
         Your profile plus what the app's header shows: how many collection invites are waiting
-        and how many comments you have not read. On hosted servers the subscription is included.
+        how many comments you have not read and how many notifications. On hosted servers the subscription is included.
       summary: Get your account
       tags:
       - Account
@@ -132,7 +132,7 @@ paths:
       description: |-
         Change your profile and preferences. Send JSON, or `multipart/form-data` to upload a new `profile_pic`.
 
-        `profile_visibility` is `private`, `signed_in` (shown to signed-in users, who can also invite you) or `public`; the older `public_profile` switch is kept in step with it. Making your profile private also removes you from collections other people shared with you and cancels invites you have not answered. The response then includes `left_shared_collections` and `revoked_collection_invites` with how many were affected.
+        `profile_visibility` is `private`, `signed_in` (shown to signed-in users, who can also invite you) or `public`; the older `public_profile` switch is kept in step with it. Making your profile private also removes you from collections other people shared with you and cancels invites you have not answered. The response then includes `left_shared_collections`, `revoked_collection_invites` and `kept_copies` (places you travelled to there that you now hold as your own copies) with how many were affected. `GET /api/account/privacy-preview/` says the same beforehand.
       summary: Update your profile
       tags:
       - Account
@@ -332,6 +332,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: The resource does not exist, or you cannot see it (`not_found`).
+  /api/account/deletion-preview/:
+    get:
+      operationId: account_deletion_preview
+      description: |-
+        What deleting the account would do, changing nothing: what you own that goes, who gets
+        their own copy of your places they travelled to, and visits you leave behind.
+      summary: Preview deleting your account
+      tags:
+      - Account
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionPreview'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
   /api/account/media-usage/:
     get:
       operationId: account_media_usage
@@ -439,13 +473,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: You can see this resource but may not do this to it (`permission_denied`).
+  /api/account/privacy-preview/:
+    get:
+      operationId: account_privacy_preview
+      description: |-
+        What `profile_visibility: private` would do, changing nothing: how many shared trips you
+        would leave, how many places you keep as copies, and what would go.
+      summary: Preview making your profile private
+      tags:
+      - Account
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyPreview'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
   /api/activities/:
     get:
       operationId: activities_list
-      description: |-
-        Activities: a hike, run, ride or other recorded outing, with distances, times and an optional GPX track.
-
-        An activity is on a visit (of a location), on a trip day, or in a collection's Ideas.
+      description: 'Activities on the visits you may see at places you own or have
+        been to (you are a traveler on one of its visits and still reach it through
+        a collection), plus the day and Ideas activities of your trips: what your
+        map shows. Other places of shared trips are left out here; their activities
+        can still be read one by one.'
       summary: List Activitys
       tags:
       - Activities
@@ -475,8 +544,9 @@ paths:
       description: 'Attach it to a `visit`, a trip `day`, or a `collection` (its Ideas).
         Send `multipart/form-data` with a `gpx_file` (a GPX, FIT, TCX, KML or KMZ
         track) to fill in the activity: every field missing from the request is worked
-        out from the file, and the file is stored as GPX. A day or Ideas activity
-        belongs to the collection owner.'
+        out from the file, and the file is stored as GPX. A visit activity belongs
+        to you, the person adding it; a day or Ideas activity belongs to the collection
+        owner.'
       summary: Create an Activity
       tags:
       - Activities
@@ -759,7 +829,8 @@ paths:
       operationId: activities_log_visit
       description: |-
         Copies a trip-day activity onto the visit of one location stop on that day (creating
-        the visit when needed). The day activity stays on the day.
+        the visit when needed). The day activity stays on the day. The people you name are the
+        visit's travelers (you, when you name nobody), as for logging a stop; the copy is yours.
       summary: Log a day activity as a visit
       parameters:
       - in: path
@@ -797,8 +868,8 @@ paths:
                 $ref: '#/components/schemas/ActivityLogVisitResult'
           description: A visit was created.
         '400':
-          description: '`stop_required` (pick a `placement`), `date_required`, or
-            invalid input.'
+          description: '`stop_required` (pick a `placement`), `date_required`, `traveler_not_allowed`
+            or `traveler_required` for the people named, or invalid input.'
         '401':
           content:
             application/json:
@@ -1664,9 +1735,21 @@ paths:
   /api/categories/:
     get:
       operationId: categories_list
-      description: Your location categories, each with a `name` (a slug), a `display_name`
-        and an emoji `icon`.
-      summary: List categories
+      description: |-
+        Yours only, unless `include_traveled`: then also the categories of the places you have been to on
+        other people's trips, which only the location filters use (they match by `name`). Changing or
+        deleting one of those is a 404, as for any category that is not yours. Every `num_locations` then
+        counts what the location list shows for that name, places you travelled to included.
+      summary: List your categories
+      parameters:
+      - in: query
+        name: include_traveled
+        schema:
+          type: boolean
+          default: false
+        description: 'Also list the categories of places you travelled to but do not
+          own (read-only, `read_only: true`), for a filter: one per name you have
+          no category of, `num_locations` counting those places.'
       tags:
       - Categories & tags
       security:
@@ -1683,6 +1766,13 @@ paths:
                 items:
                   $ref: '#/components/schemas/Category'
           description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
         '401':
           content:
             application/json:
@@ -3014,8 +3104,9 @@ paths:
   /api/collections/{collection_id}/days/{id}/log-visit/:
     post:
       operationId: collection_days_log_visit
-      description: Logs every non-optional location stop on the day that has no visit
-        yet.
+      description: |-
+        Logs every non-optional location stop on the day that has no visit yet. The people you name are the
+        travelers (you, when you name nobody).
       summary: Log a day as visited
       parameters:
       - in: path
@@ -3061,8 +3152,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ValidationError'
-          description: The request was not valid. `fields` lists the problems for
-            each input.
+          description: '`date_required` when the trip has no dates; `traveler_not_allowed`
+            or `traveler_required` for the people named; or invalid input (with `fields`).'
         '401':
           content:
             application/json:
@@ -3468,7 +3559,9 @@ paths:
         schema:
           type: boolean
           default: false
-        description: Also delete the visit this item logged.
+        description: Also take you off the visit this item logged; it is deleted when
+          you were its only traveler (or, for the location owner, when nobody travelled
+          on it). A visit you are not on is left as it is.
       - in: path
         name: id
         schema:
@@ -3510,7 +3603,7 @@ paths:
       operationId: itinerary_items_log_visit
       description: |-
         Creates one visit to the location for this stop's day, or returns the one it already
-        logged.
+        logged. The people you name are its travelers (you, when you name nobody; you may leave yourself off); on an existing visit they are added.
       summary: Log a stop as visited
       parameters:
       - in: path
@@ -3551,7 +3644,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LogItemResult'
-          description: The stop had already logged its visit.
+          description: The stop had already logged its visit; the people you named
+            (you, when none) were added to it.
         '201':
           content:
             application/json:
@@ -3559,7 +3653,12 @@ paths:
                 $ref: '#/components/schemas/LogItemResult'
           description: A visit was created.
         '400':
-          description: '`date_required` when the trip has no dates, or invalid input.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: '`date_required` when the trip has no dates; `traveler_not_allowed`
+            or `traveler_required` for the people named; or invalid input (with `fields`).'
         '401':
           content:
             application/json:
@@ -4125,7 +4224,9 @@ paths:
     delete:
       operationId: collections_destroy
       description: Owner only. Deletes the collection; records in it that belong to
-        you stay.
+        you stay. People who travelled to a place in it and can no longer reach it
+        get their own copy with their visits. `GET /api/collections/{id}/deletion-preview/`
+        says who that would be and what would go with it.
       summary: Delete a collection
       parameters:
       - in: header
@@ -4151,7 +4252,7 @@ paths:
       - cookieAuth: []
       responses:
         '204':
-          description: No response body
+          description: Deleted.
         '401':
           content:
             application/json:
@@ -4178,6 +4279,170 @@ paths:
                 $ref: '#/components/schemas/PreconditionFailed'
           description: The record changed since the `If-Match` version (`precondition_failed`).
             `current` is the record now.
+  /api/collections/{id}/add-travelers/:
+    post:
+      operationId: collections_add_travelers
+      description: |-
+        Owner and editors. For a trip logged before someone joined. Adds the people to the visits
+        the trip logged and, when the trip has both a start and an end date, to visits to its locations that started on
+        those days (inclusive). Visits on other days are never touched. `visit_ids` limits it to
+        some of those visits. Returns how many visits gained someone and at what locations.
+        `GET …/add-travelers-preview/` counts them first and lists the visits to choose from.
+      summary: Add people to this trip's visits
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - Sharing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddTravelersRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AddTravelersRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AddTravelersRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddedTravelers'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: '`traveler_not_allowed`: someone is not the owner or a member
+            of this collection, or a uuid names nobody (the same answer); `visit_not_in_trip`:
+            a `visit_ids` entry is not one of the trip''s visits; or invalid input
+            (`validation_error`, with `fields`).'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
+  /api/collections/{id}/add-travelers-preview/:
+    get:
+      operationId: collections_add_travelers_preview
+      description: |-
+        What `POST …/add-travelers/` would do with the same people (and `visit_ids`), changing
+        nothing: how many visits would gain someone, at how many locations, and `candidates`, every
+        visit of the trip with `already_on` when everyone named is on it. Repeat `user_uuids` (and
+        `visit_ids`) for each one (`?user_uuids=…&user_uuids=…`). Owner and editors.
+      summary: Preview adding people to this trip's visits
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      - in: query
+        name: user_uuids
+        schema:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+        description: The people to add. Each must be the owner or a member of the
+          collection.
+        required: true
+      - in: query
+        name: visit_ids
+        schema:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 1000
+        description: Only these of the trip's visits (see the preview's `candidates`).
+          Leave it out for all of them. One that is not the trip's is a 400 `visit_not_in_trip`.
+      tags:
+      - Sharing
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddTravelersPreview'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: '`traveler_not_allowed`: someone is not the owner or a member,
+            or a uuid names nobody (the same answer); `visit_not_in_trip`: a `visit_ids`
+            entry is not one of the trip''s visits; or invalid input (`validation_error`,
+            with `fields`).'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
   /api/collections/{id}/archive/:
     get:
       operationId: collections_archive
@@ -4287,12 +4552,67 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: The resource does not exist, or you cannot see it (`not_found`).
+  /api/collections/{id}/deletion-preview/:
+    get:
+      operationId: collections_deletion_preview
+      description: |-
+        What `DELETE /api/collections/{id}/` would do, changing nothing: who would get their own
+        copy of which places, and what would go with the original places. Owner only.
+      summary: Preview deleting a collection
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - Collections
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionDeletePreview'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
   /api/collections/{id}/duplicate/:
     post:
       operationId: collections_duplicate
       description: |-
         Owner only. Makes a private copy with everything in it and its day plan, without the
-        members or guest links.
+        members or guest links. Only the locations you own are linked to the copy; members'
+        locations (and their stops) are left out, since the copy has no members.
       summary: Copy a collection
       parameters:
       - in: path
@@ -4708,8 +5028,15 @@ paths:
   /api/collections/{id}/leave/:
     post:
       operationId: collections_leave
-      description: For members. Places you own that are in it stay yours and stay
-        linked.
+      description: |-
+        For members. Places you own that are in it stay yours and stay linked, and so do your visits
+        at places you still reach through another collection. You are taken off every visit at the
+        other locations in it; with `keep_copies` (the default) each of those you travelled to is
+        first copied to your account, under its own name, with your visits, and with `take_uploads` (the
+        default) the photos, files and activities you added to those visits are taken out of the originals,
+        so they are only in your copies (other people's stay where they are).
+        A visit you were the only traveler on is deleted, with what others added to it.
+        `GET …/leave-preview/` says how many locations and such uploads that is, and `my_uploads`.
       summary: Leave a collection
       parameters:
       - in: path
@@ -4721,6 +5048,17 @@ paths:
         required: true
       tags:
       - Sharing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveCollectionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LeaveCollectionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LeaveCollectionRequest'
       security:
       - ApiKeyAuth: []
       - ApiKeyAuthorization: []
@@ -4755,6 +5093,62 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: The resource does not exist, or you cannot see it (`not_found`).
+  /api/collections/{id}/leave-preview/:
+    get:
+      operationId: collections_leave_preview
+      description: |-
+        What `POST …/leave/` would do, changing nothing: how many locations it takes from you
+        (each copied when you keep copies) and how many photos, files and activities other people
+        added to visits you are the only traveler on, which go with those visits. `my_uploads`: what you
+        added to the visits you share with others, which `take_uploads` moves into your copies. Members only.
+      summary: Preview leaving a collection
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - Sharing
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberLeavePreview'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
   /api/collections/{id}/make-locations-private/:
     post:
       operationId: collections_make_locations_private
@@ -4898,8 +5292,14 @@ paths:
             `current` is the record now.
     delete:
       operationId: collections_member_delete
-      description: Owner only. Places they created in the collection belong to the
-        owner and stay.
+      description: 'Owner only. Places they created in the collection belong to the
+        owner and stay. They keep their history: each location in it they travelled
+        to, do not own and reach through no other collection is copied to their account
+        with their visits, and they are taken off the original visits. A visit they
+        were the only traveler on is deleted, with what others added to it. They get
+        a `collection_member_removed` notification saying how many locations were
+        copied. `GET …/members/{user_uuid}/removal-preview/` says what that would
+        be.'
       summary: Remove a member
       parameters:
       - in: header
@@ -4959,6 +5359,206 @@ paths:
                 $ref: '#/components/schemas/PreconditionFailed'
           description: The record changed since the `If-Match` version (`precondition_failed`).
             `current` is the record now.
+  /api/collections/{id}/members/{user_uuid}/removal-preview/:
+    get:
+      operationId: collections_removal_preview
+      description: |-
+        What `DELETE …/members/{user_uuid}/` would do, changing nothing: the same counts as
+        leaving, for them (removal always keeps copies). Owner only.
+      summary: Preview removing a member
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      - in: path
+        name: user_uuid
+        schema:
+          type: string
+          format: uuid
+        description: The user's `uuid`.
+        required: true
+      tags:
+      - Sharing
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeavePreview'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
+  /api/collections/{id}/merge-duplicates/:
+    post:
+      operationId: collections_merge_duplicates
+      description: |-
+        For each copy: you are added to the original's visits that are on the same dates as the copy's
+        (visits you can see), the photos, files and activities you added to the copy's visits move onto
+        them (one the original already has is not doubled), and the copy is deleted. A copy that would
+        lose anything is skipped and left as it was, with a `reason`. Nobody is notified. `?dry_run=1`
+        changes nothing. Owner and members.
+      summary: Merge your copies back
+      parameters:
+      - in: query
+        name: dry_run
+        schema:
+          type: boolean
+          default: false
+        description: Say what would happen, changing nothing.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - Sharing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeDuplicatesRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MergeDuplicatesRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MergeDuplicatesRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergeDuplicatesResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
+  /api/collections/{id}/my-duplicates/:
+    get:
+      operationId: collections_my_duplicates
+      description: |-
+        The copies made for you when you lost access to a place in this collection (leaving or being
+        removed, the place leaving it, a deletion) or when you took your visits, for a collection you
+        are back in. `POST …/merge-duplicates/` folds them back. Owner and members.
+      summary: List your copies of this collection's places
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - Sharing
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MyDuplicate'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
   /api/collections/{id}/pdf/:
     get:
       operationId: collections_pdf
@@ -7567,9 +8167,10 @@ paths:
     get:
       operationId: locations_list
       description: |-
-        The places you own, a page at a time, in a light form (no trails, files or GPS
-        tracks). Filter by category, visited status and whether they are in a collection.
-        Places in collections shared with you are listed with the collection.
+        The places you own and the ones you travelled to in a collection you belong to, a page
+        at a time, in a light form (no trails, files or GPS tracks). Filter by category,
+        visited status and whether they are in a collection. A place counts as visited when you
+        were a traveler on a visit that has started.
       summary: List your locations
       parameters:
       - in: query
@@ -7590,8 +8191,8 @@ paths:
         schema:
           type: boolean
           nullable: true
-        description: '`true`: only places with a past visit. `false`: only places
-          without one.'
+        description: '`true`: only places with a started visit you travelled on. `false`:
+          only places without one.'
       - in: query
         name: ordering
         schema:
@@ -7608,7 +8209,7 @@ paths:
           default: -updated_at
           minLength: 1
         description: |-
-          `date` sorts by the latest visit and `rating` by rating; places without one come last.
+          `date` sorts by the latest visit you travelled on and `rating` by rating; places without one come last.
 
           * `name` - name
           * `-name` - -name
@@ -7618,6 +8219,22 @@ paths:
           * `-date` - -date
           * `rating` - rating
           * `-rating` - -rating
+      - in: query
+        name: ownership
+        schema:
+          enum:
+          - all
+          - owned
+          - shared
+          type: string
+          default: all
+          minLength: 1
+        description: |-
+          `owned`: only locations you own. `shared`: only ones owned by someone else that you travelled to or reach through a collection you belong to.
+
+          * `all` - all
+          * `owned` - owned
+          * `shared` - shared
       - name: page
         required: false
         in: query
@@ -7916,7 +8533,10 @@ paths:
             `current` is the record now.
     delete:
       operationId: locations_destroy
-      description: Only the owner can delete a location.
+      description: The owner, or whoever added it while it is still only theirs (`can_delete`).
+        Everyone else who travelled there first gets their own copy with their visits,
+        as when a place leaves its trips; `GET …/delete-preview/` says who that would
+        be.
       summary: Delete a location
       parameters:
       - in: header
@@ -8095,7 +8715,11 @@ paths:
     delete:
       operationId: locations_collection_membership_delete
       description: Idempotent. Also removes its placements from the day plan, and
-        says how many.
+        says how many. Only the collection owner, the place owner, or the person who
+        added the place (while an editor) may call it. People who travelled to the
+        place and can no longer reach it through another collection come off its visits
+        and get their own copy with their visits. `GET …/collections/{collection_id}/unlink-preview/`
+        says who that would be.
       summary: Remove the location from a collection
       parameters:
       - in: header
@@ -8158,12 +8782,141 @@ paths:
                 $ref: '#/components/schemas/PreconditionFailed'
           description: The record changed since the `If-Match` version (`precondition_failed`).
             `current` is the record now.
+  /api/locations/{id}/collections/{collection_id}/unlink-preview/:
+    get:
+      operationId: locations_unlink_preview
+      description: |-
+        What `DELETE /api/locations/{id}/collections/{collection_id}/` would do, changing nothing:
+        who would get their own copy (`people_released`, only the people you share a collection holding
+        the place with), the visits and uploads that would go with the original, and the plan placements
+        removed. The same people may ask as may remove it.
+      summary: Preview removing the location from a collection
+      parameters:
+      - in: path
+        name: collection_id
+        schema:
+          type: string
+        description: The collection id.
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this location.
+        required: true
+      tags:
+      - Locations
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnlinkPreview'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
+  /api/locations/{id}/delete-preview/:
+    get:
+      operationId: locations_delete_preview
+      description: |-
+        What `DELETE /api/locations/{id}/` would do, changing nothing: who would get their own copy
+        with their visits (`people_released`, only the people you share a collection holding the place
+        with), the visits only they travelled on and what others added to those, and the plan
+        placements that go. The rest of its visits go with the place. The same people may ask as may
+        delete it: the owner, or the person who added it while it is theirs alone (who is never
+        released: deleting it is their choice).
+      summary: Preview deleting a location
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this location.
+        required: true
+      tags:
+      - Locations
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationDeletePreview'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
   /api/locations/{id}/duplicate/:
     post:
       operationId: locations_duplicate
       description: |-
-        Copies a place you can see into your own account, with its photos, files and trails
-        but not its visits. Optionally puts the copy in a collection.
+        Copies a place you can see into your own account, with its photos but not its visits,
+        attachments or trails. The copy shares the original's stored photo files. A copy of
+        someone else's place leaves out photos linked from their Immich library. Optionally puts
+        the copy in a collection. With `take_my_visits`, for a location you travelled to but
+        don't own (say, before leaving its trip), the copy keeps the original name, your visits
+        move onto it, and you are taken off the original's visits.
+
+        A copy you choose to make counts toward your media storage limit, `take_my_visits`
+        included: photo files you don't already hold (other people's) are counted once, and over
+        the limit the copy is refused. Your own photos add nothing. The copies made for you when
+        you lose access to a place (leaving, removal, unlinking, deletion) are never refused.
       summary: Copy a location
       parameters:
       - in: path
@@ -8224,6 +8977,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: The resource does not exist, or you cannot see it (`not_found`).
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The copy's photos would take you over your media storage limit
+            (`media_quota_exceeded`), `take_my_visits` included. Photos you added
+            yourself add nothing.
   /api/locations/{id}/share-image/{aspect}/:
     get:
       operationId: locations_share_image
@@ -8359,12 +9120,80 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: Too many requests (`throttled`). Wait and retry.
+  /api/locations/{id}/traveler-candidates/:
+    get:
+      operationId: locations_traveler_candidates
+      description: |-
+        The people a visit here can name as travelers, as you see them: the location's owner, plus
+        the owner and members of the collections holding it that you own or belong to (the
+        location's owner too: a trip you left that still holds your place is not counted). With
+        `collection`, only that trip's people and the location owner.
+      summary: List who can be a traveler
+      parameters:
+      - in: query
+        name: collection
+        schema:
+          type: string
+          format: uuid
+        description: 'Only the people of this trip (its owner and members), plus the
+          location owner: who Log visit can name. It must hold the location and you
+          must be its owner or a member.'
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this location.
+        required: true
+      tags:
+      - Locations
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Traveler'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
   /api/locations/check-duplicates/:
     post:
       operationId: locations_check_duplicates
       description: |-
         Your existing locations that are probably the same place as one being added, by name
-        and distance, best match first.
+        and distance, best match first: the ones you own and the ones you travelled to in a
+        collection you own or belong to. `is_visited` is yours.
       summary: Find likely duplicates
       tags:
       - Locations
@@ -8415,8 +9244,8 @@ paths:
     get:
       operationId: locations_pins
       description: |-
-        Every location you own with just what a map needs: name, coordinates, category and
-        whether you have visited it.
+        Every location you own or travelled to in a collection you belong to, with just what a
+        map needs: name, coordinates, category and whether you have visited it.
       summary: List map pins
       tags:
       - Locations
@@ -9362,6 +10191,183 @@ paths:
                 $ref: '#/components/schemas/PreconditionFailed'
           description: The record changed since the `If-Match` version (`precondition_failed`).
             `current` is the record now.
+  /api/notifications/:
+    get:
+      operationId: notifications_list
+      description: |-
+        Newest first. `unread_count` counts all your unread notifications, whatever the page or filter.
+        `?unread=1` leaves out the ones you have read.
+      summary: List your notifications
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: unread
+        schema:
+          type: boolean
+          default: false
+        description: Only notifications you have not read.
+      tags:
+      - Notifications
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNotificationList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+  /api/notifications/{id}/leave-visits/:
+    post:
+      operationId: notifications_leave_visits
+      description: |-
+        Takes you off the chosen `visit_ids` of this notification (see its `visits`) at once, all or
+        nothing. A visit you were the last traveler on is deleted, with what others added to it, and
+        listed in `deleted`; the rest you came off are in `left`. Ids the notification is not about,
+        and visits you are no longer on, are in `skipped`.
+      summary: Leave some of a notification's visits
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this notification.
+        required: true
+      tags:
+      - Notifications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveVisitsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LeaveVisitsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LeaveVisitsRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveVisitsResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          description: Not one of your notifications.
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
+  /api/notifications/mark-read/:
+    post:
+      operationId: notifications_mark_read
+      description: |-
+        Send `ids` to mark those, or nothing to mark all of yours. Ids that are not yours are ignored.
+        Answers with how many are still unread.
+      summary: Mark notifications read
+      tags:
+      - Notifications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkNotificationsReadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MarkNotificationsReadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MarkNotificationsReadRequest'
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
   /api/places/description/:
     get:
       operationId: places_describe
@@ -11432,8 +12438,10 @@ paths:
   /api/visits/:
     get:
       operationId: visits_list
-      description: Visits to locations you own or that are in collections you belong
-        to.
+      description: 'Visits to locations you own or that are in collections you own
+        or belong to, and that you may see: the ones you travelled on, the ones that
+        belong to a trip you own or belong to, and every visit to a location you own.
+        Others are left out (and a direct read is a 404).'
       summary: List visits
       tags:
       - Visits
@@ -11718,10 +12726,12 @@ paths:
             `current` is the record now.
     delete:
       operationId: visits_destroy
-      description: |-
-        Visits: the dates you were at a location, with notes and a time zone.
-
-        Owners and editors of a collection the location is in can add and change its visits.
+      description: 'A traveler is removed from the visit, which is deleted when they
+        were its last traveler. The location owner deletes it for everyone with `for_everyone`,
+        and without it deletes a visit nobody travelled on. 204 when the visit was
+        deleted; 200 `{"result": "detached"}` when you came off it and it stays for
+        its other travelers. The location owner not on a visit others travelled on
+        gets 409 `visit_has_travelers`; anyone else not on it gets 403 `not_a_traveler`.'
       summary: Delete a visit
       parameters:
       - in: header
@@ -11731,6 +12741,13 @@ paths:
         description: The `ETag` of the version this change is based on, or `*`. When
           the record has changed since, nothing is changed and the answer is `412
           precondition_failed`. Leave it out to change the record regardless.
+      - in: query
+        name: for_everyone
+        schema:
+          type: boolean
+          default: false
+        description: Delete the visit for every traveler. Only the location owner
+          may. Otherwise only you are removed from it.
       - in: path
         name: id
         schema:
@@ -11746,8 +12763,101 @@ paths:
       - SessionTokenAuth: []
       - cookieAuth: []
       responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitDetached'
+          description: You were taken off the visit, which stays for its other travelers.
         '204':
-          description: No response body
+          description: The visit was deleted.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: '`not_a_traveler`: you are neither on the visit nor the location
+            owner; `permission_denied`: `for_everyone` from someone other than the
+            location owner, or a viewer.'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: '`visit_has_travelers`: others travelled on it; use `for_everyone`.'
+        '412':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreconditionFailed'
+          description: The record changed since the `If-Match` version (`precondition_failed`).
+            `current` is the record now.
+  /api/visits/{id}/confirm/:
+    post:
+      operationId: visits_confirm
+      description: |-
+        For someone another person put on the visit before it started (`needs_confirmation`). With
+        `went: true` it counts as visited for you from now on, and its region and city are marked.
+        With `went: false` you are taken off it, as `leave` does (a visit left with nobody is deleted).
+        Anyone else gets 409 `not_pending`.
+      summary: Say whether you went
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this visit.
+        required: true
+      tags:
+      - Visits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisitConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VisitConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VisitConfirmRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visit'
+          description: ''
+        '204':
+          description: '`went: false`: the visit was deleted (you were its last traveler),
+            or you can no longer read it.'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
         '401':
           content:
             application/json:
@@ -11767,13 +12877,127 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: The resource does not exist, or you cannot see it (`not_found`).
-        '412':
+        '409':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PreconditionFailed'
-          description: The record changed since the `If-Match` version (`precondition_failed`).
-            `current` is the record now.
+                $ref: '#/components/schemas/Error'
+          description: '`not_pending`: you have nothing to confirm.'
+  /api/visits/{id}/join/:
+    post:
+      operationId: visits_join
+      description: |-
+        Adds you as a traveler. Any member of a collection holding the location may join a visit
+        they can see (one of a trip they own or belong to), viewers included. People who cannot see
+        the visit, such as a visit that belongs only to the owner's other trips, get a 404.
+      summary: Join a visit
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this visit.
+        required: true
+      tags:
+      - Visits
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visit'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You cannot join this visit.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+  /api/visits/{id}/leave/:
+    post:
+      operationId: visits_leave
+      description: |-
+        Removes you as a traveler. When nobody is left the visit is deleted. Answers with the
+        visit, or 204 when it was deleted or you can no longer read its location (a traveler
+        who has left the trip can still leave, but not read the visit).
+      summary: Leave a visit
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this visit.
+        required: true
+      tags:
+      - Visits
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visit'
+          description: ''
+        '204':
+          description: The visit was deleted (you were its last traveler), or you
+            can no longer read it.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
   /api/auth/browser/v1/config:
     get:
       operationId: allauth_config
@@ -12679,17 +13903,27 @@ components:
     ActivityLogVisitRequest:
       type: object
       properties:
+        date:
+          type: string
+          format: date
+          nullable: true
+          description: The visit date, for an undated trip.
+        traveler_uuids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Who was there. Leave it out to log the visit for yourself only.
+            You may leave yourself off to log it for someone else, but at least one
+            person is needed. Each must be the location owner, or the owner or a member
+            of this trip (`traveler-candidates?collection=`).
+          maxItems: 100
         placement:
           type: string
           format: uuid
           nullable: true
           description: The location stop to log it on, when the day has more than
             one.
-        date:
-          type: string
-          format: date
-          nullable: true
-          description: The visit date, for an undated trip.
     ActivityLogVisitResult:
       type: object
       properties:
@@ -12830,6 +14064,86 @@ components:
           maxLength: 100
       required:
       - name
+    AddTravelersCandidate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        location_id:
+          type: string
+          format: uuid
+        location_name:
+          type: string
+        start_date:
+          type: string
+          format: date
+          nullable: true
+          description: In the visit's own time zone.
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        already_on:
+          type: boolean
+          description: Everyone you named is already on it.
+      required:
+      - already_on
+      - end_date
+      - id
+      - location_id
+      - location_name
+      - start_date
+    AddTravelersPreview:
+      type: object
+      properties:
+        visits:
+          type: integer
+          description: How many visits would gain someone.
+        locations:
+          type: integer
+          description: At how many locations.
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/AddTravelersCandidate'
+          description: 'Every visit of the trip, whatever `visit_ids` chooses: the
+            checklist to choose from.'
+      required:
+      - candidates
+      - locations
+      - visits
+    AddTravelersRequest:
+      type: object
+      properties:
+        user_uuids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: The people to add. Each must be the owner or a member of the
+            collection.
+          maxItems: 100
+        visit_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Only these of the trip's visits (see the preview's `candidates`).
+            Leave it out for all of them. One that is not the trip's is a 400 `visit_not_in_trip`.
+          maxItems: 1000
+      required:
+      - user_uuids
+    AddedTravelers:
+      type: object
+      properties:
+        visits:
+          type: integer
+        locations:
+          type: integer
+      required:
+      - locations
+      - visits
     Attachment:
       type: object
       description: A model serializer that shows the owning ``user`` by uuid.
@@ -13185,11 +14499,17 @@ components:
         num_locations:
           type: integer
           readOnly: true
+        read_only:
+          type: boolean
+          readOnly: true
+          description: 'Someone else''s category (of a place you travelled to): shown,
+            never yours to change.'
       required:
       - display_name
       - id
       - name
       - num_locations
+      - read_only
     CategoryRequest:
       type: object
       properties:
@@ -13487,6 +14807,38 @@ components:
       - transportations
       - updated_at
       - user
+    CollectionDeletePreview:
+      type: object
+      description: What taking a place away from the people who travelled there would
+        do.
+      properties:
+        people_released:
+          type: array
+          items:
+            $ref: '#/components/schemas/Traveler'
+          description: People who travelled to the place, do not own it and could
+            no longer reach it. Each would get their own copy of it with their visits,
+            and come off the original visits.
+        includes_you:
+          type: boolean
+          description: Whether you are one of `people_released`.
+        visits_deleted:
+          type: integer
+          description: Visits that only people being released travelled on. They go
+            with the original place.
+        others_uploads:
+          type: integer
+          description: Photos, attachments and activities that people who are not
+            released added to those visits. They go too.
+        places:
+          type: integer
+          description: Places in the collection that someone would get a copy of.
+      required:
+      - includes_you
+      - others_uploads
+      - people_released
+      - places
+      - visits_deleted
     CollectionDetail:
       type: object
       description: A collection with its day plan, for members.
@@ -14020,8 +15372,7 @@ components:
         placements:
           type: array
           items:
-            type: object
-            additionalProperties: {}
+            $ref: '#/components/schemas/Placement'
           description: Where it sits in the day plan.
       required:
       - can_link
@@ -14631,6 +15982,10 @@ components:
           $ref: '#/components/schemas/DateFormatEnum'
         map_style:
           $ref: '#/components/schemas/MapStyleEnum'
+        email_trip_notifications:
+          type: boolean
+          description: Send e-mails about trips and visits (being added to a visit,
+            a mention). The in-app notifications are written either way.
         has_password:
           type: boolean
           readOnly: true
@@ -15026,6 +16381,48 @@ components:
         * `XPF` - CFP Franc
         * `YER` - Yemeni Rial
         * `ZMW` - Zambian Kwacha
+    DeletionPreview:
+      type: object
+      properties:
+        people_released:
+          type: array
+          items:
+            $ref: '#/components/schemas/Traveler'
+          description: People who would get their own copy of the places of yours
+            they travelled to.
+        places_copied:
+          type: integer
+          description: Places of yours that someone would get a copy of.
+        locations:
+          type: integer
+          description: Places you own. All deleted.
+        collections:
+          type: integer
+          description: Collections you own. All deleted.
+        shared_collections_left:
+          type: integer
+          description: Trips shared with you that you would leave.
+        visits_detached:
+          type: integer
+          description: Visits at other people's places that others also travelled
+            on. They stay, without you.
+        visits_deleted:
+          type: integer
+          description: Visits at other people's places that only you travelled on.
+            They go.
+        others_uploads:
+          type: integer
+          description: Photos, attachments and activities other people added to those
+            visits. They go too.
+      required:
+      - collections
+      - locations
+      - others_uploads
+      - people_released
+      - places_copied
+      - shared_collections_left
+      - visits_deleted
+      - visits_detached
     Description:
       type: object
       properties:
@@ -15113,6 +16510,7 @@ components:
           nullable: true
         is_visited:
           type: boolean
+          description: You travelled on a visit here that has started.
         visit_count:
           type: integer
         score:
@@ -15376,6 +16774,9 @@ components:
         unread_comment_count:
           type: integer
           description: Comments in your inbox you have not seen.
+        unread_notification_count:
+          type: integer
+          description: Notifications you have not read.
         subscription:
           allOf:
           - $ref: '#/components/schemas/Subscription'
@@ -15394,6 +16795,7 @@ components:
       - pending_invite_count
       - subscription
       - unread_comment_count
+      - unread_notification_count
       - user
     ImageContentTypeEnum:
       enum:
@@ -15970,6 +17372,74 @@ components:
       - span_end_index
       - start_datetime
       - updated_at
+    LeaveCollectionRequest:
+      type: object
+      properties:
+        keep_copies:
+          type: boolean
+          default: true
+          description: Keep your own copies of the locations you visited on this trip,
+            with your visits.
+        take_uploads:
+          type: boolean
+          default: true
+          description: 'With `keep_copies`: the photos, files and activities you added
+            to the visits you leave are taken out of the originals and kept only in
+            your copies. `false` leaves them on the originals too. Other people''s
+            uploads are never touched.'
+    LeavePreview:
+      type: object
+      properties:
+        locations:
+          type: integer
+          description: 'Locations in the collection the member travelled to but does
+            not own: copied when kept.'
+        others_uploads:
+          type: integer
+          description: Photos, attachments and activities other people added to visits
+            the member is the only traveler on. Those visits are deleted, so these
+            go too.
+      required:
+      - locations
+      - others_uploads
+    LeaveVisitsRequest:
+      type: object
+      properties:
+        visit_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: The notification's visits to take you off. Others are skipped.
+          maxItems: 1000
+      required:
+      - visit_ids
+    LeaveVisitsResult:
+      type: object
+      properties:
+        left:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: You came off these; they stay for the others.
+        deleted:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: You were the last traveler, so these were deleted.
+        skipped:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Not visits of this notification, already gone, or visits you
+            are no longer on.
+      required:
+      - deleted
+      - left
+      - skipped
     Location:
       type: object
       description: The ``images`` and ``attachments`` fields of records that carry
@@ -16055,6 +17525,23 @@ components:
           nullable: true
           readOnly: true
           description: The owner. The owner themselves also sees their account fields.
+        created_by_you:
+          type: boolean
+          readOnly: true
+          description: Whether you added the place (see `added_by` for who else is
+            told).
+        added_by:
+          nullable: true
+          description: 'Who added the place: `{uuid, username, first_name, last_name,
+            profile_pic}`. Shown only to that person, the place owner, and someone
+            who shares a collection holding the place with them (both its owner or
+            members); null for everyone else.'
+          readOnly: true
+        can_delete:
+          type: boolean
+          description: 'Whether you may delete the place: you own it, or you added
+            it and it is still only yours.'
+          readOnly: true
         city:
           allOf:
           - $ref: '#/components/schemas/City'
@@ -16087,10 +17574,13 @@ components:
           - $ref: '#/components/schemas/PriceCurrencyEnum'
           - $ref: '#/components/schemas/NullEnum'
       required:
+      - added_by
       - attachments
+      - can_delete
       - city
       - country
       - created_at
+      - created_by_you
       - id
       - images
       - is_visited
@@ -16122,10 +17612,16 @@ components:
         num_locations:
           type: integer
           readOnly: true
+        read_only:
+          type: boolean
+          readOnly: true
+          description: 'Someone else''s category (of a place you travelled to): shown,
+            never yours to change.'
       required:
       - id
       - name
       - num_locations
+      - read_only
     LocationCategoryRequest:
       type: object
       description: |-
@@ -16146,6 +17642,39 @@ components:
           maxLength: 200
       required:
       - name
+    LocationDeletePreview:
+      type: object
+      description: What taking a place away from the people who travelled there would
+        do.
+      properties:
+        people_released:
+          type: array
+          items:
+            $ref: '#/components/schemas/Traveler'
+          description: People who travelled to the place, do not own it and could
+            no longer reach it. Each would get their own copy of it with their visits,
+            and come off the original visits.
+        includes_you:
+          type: boolean
+          description: Whether you are one of `people_released`.
+        visits_deleted:
+          type: integer
+          description: Visits that only people being released travelled on. They go
+            with the original place.
+        others_uploads:
+          type: integer
+          description: Photos, attachments and activities that people who are not
+            released added to those visits. They go too.
+        removed_placements:
+          type: integer
+          description: Plan placements of the place, in every collection, that would
+            go.
+      required:
+      - includes_you
+      - others_uploads
+      - people_released
+      - removed_placements
+      - visits_deleted
     LocationDuplicateRequestRequest:
       type: object
       properties:
@@ -16154,6 +17683,11 @@ components:
           format: uuid
           nullable: true
           description: Put the copy in this collection (you must be able to edit it).
+        take_my_visits:
+          type: boolean
+          default: false
+          description: Move your visits to the copy, which keeps the original name,
+            and take you off the original's visits. Not for a location you own.
     LocationList:
       type: object
       description: |-
@@ -16230,6 +17764,22 @@ components:
           nullable: true
           description: The owner.
           readOnly: true
+        created_by_you:
+          type: boolean
+          description: Whether you added the place.
+          readOnly: true
+        added_by:
+          nullable: true
+          description: 'Who added the place: `{uuid, username, first_name, last_name,
+            profile_pic}`. Shown only to that person, the place owner, and someone
+            who shares a collection holding the place with them (both its owner or
+            members); null for everyone else.'
+          readOnly: true
+        can_delete:
+          type: boolean
+          description: 'Whether you may delete the place: you own it, or you added
+            it and it is still only yours.'
+          readOnly: true
         price:
           type: string
           format: decimal
@@ -16243,9 +17793,12 @@ components:
           - $ref: '#/components/schemas/PriceCurrencyEnum'
           - $ref: '#/components/schemas/NullEnum'
       required:
+      - added_by
+      - can_delete
       - category
       - collections
       - created_at
+      - created_by_you
       - id
       - images
       - is_public
@@ -16344,6 +17897,23 @@ components:
           nullable: true
           readOnly: true
           description: The owner. The owner themselves also sees their account fields.
+        created_by_you:
+          type: boolean
+          readOnly: true
+          description: Whether you added the place (see `added_by` for who else is
+            told).
+        added_by:
+          nullable: true
+          description: 'Who added the place: `{uuid, username, first_name, last_name,
+            profile_pic}`. Shown only to that person, the place owner, and someone
+            who shares a collection holding the place with them (both its owner or
+            members); null for everyone else.'
+          readOnly: true
+        can_delete:
+          type: boolean
+          description: 'Whether you may delete the place: you own it, or you added
+            it and it is still only yours.'
+          readOnly: true
         city:
           allOf:
           - $ref: '#/components/schemas/City'
@@ -16384,10 +17954,13 @@ components:
           - $ref: '#/components/schemas/QuickAddImageImport'
           description: Present when some photos failed to import.
       required:
+      - added_by
       - attachments
+      - can_delete
       - city
       - country
       - created_at
+      - created_by_you
       - id
       - images
       - is_visited
@@ -16481,7 +18054,8 @@ components:
       description: |-
         A visit as sent inside a location. The optional ``id`` says which of the location's
         existing visits this is, so saving a place keeps those visits (and their activities)
-        instead of recreating them.
+        instead of recreating them. Visits the viewer may not see are left out
+        (``VisibleVisitListSerializer``).
       properties:
         id:
           type: string
@@ -16512,6 +18086,21 @@ components:
           type: string
           format: uuid
           readOnly: true
+        travelers:
+          type: array
+          items:
+            $ref: '#/components/schemas/VisitTraveler'
+          readOnly: true
+          description: Who travelled. Left out unless you own the location, belong
+            to a collection holding it, or travelled. Except for the location owner,
+            it lists only the owner, you, and people you share a collection holding
+            the location with.
+        needs_confirmation:
+          type: boolean
+          readOnly: true
+          description: 'Someone else put you on this visit before it started and you
+            have not said whether you went: it does not count as visited for you until
+            you do (`POST /api/visits/{id}/confirm/`).'
         created_at:
           type: string
           format: date-time
@@ -16524,13 +18113,16 @@ components:
       - activities
       - created_at
       - location
+      - needs_confirmation
+      - travelers
       - updated_at
     LocationVisitRequest:
       type: object
       description: |-
         A visit as sent inside a location. The optional ``id`` says which of the location's
         existing visits this is, so saving a place keeps those visits (and their activities)
-        instead of recreating them.
+        instead of recreating them. Visits the viewer may not see are left out
+        (``VisibleVisitListSerializer``).
       properties:
         id:
           type: string
@@ -16927,6 +18519,16 @@ components:
           format: date
           nullable: true
           description: Needed when the trip has no dates.
+        traveler_uuids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Who was there. Leave it out to log the visit for yourself only.
+            You may leave yourself off to log it for someone else, but at least one
+            person is needed. Each must be the location owner, or the owner or a member
+            of this trip (`traveler-candidates?collection=`).
+          maxItems: 100
     MadeLocationsPrivate:
       type: object
       properties:
@@ -17029,6 +18631,16 @@ components:
         * `esri-oceans` - Oceans
         * `osm-france` - France Style
         * `openfreemap-liberty` - OpenFreeMap Liberty
+    MarkNotificationsReadRequest:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Only these. Leave it out to mark every notification read.
+          maxItems: 1000
     MeasurementSystemEnum:
       enum:
       - metric
@@ -17067,6 +18679,55 @@ components:
       - profile_pics_bytes
       - profile_pics_files
       - total_bytes
+    MemberLeavePreview:
+      type: object
+      properties:
+        locations:
+          type: integer
+          description: 'Locations in the collection the member travelled to but does
+            not own: copied when kept.'
+        others_uploads:
+          type: integer
+          description: Photos, attachments and activities other people added to visits
+            the member is the only traveler on. Those visits are deleted, so these
+            go too.
+        my_uploads:
+          type: integer
+          description: 'Photos, files and activities you added to visits you leave
+            that others travelled on too, so they stay: what `take_uploads` would
+            take out of them into your copies.'
+      required:
+      - locations
+      - my_uploads
+      - others_uploads
+    MergeDuplicatesRequest:
+      type: object
+      properties:
+        copy_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Copies from `GET …/my-duplicates/` to merge back.
+          maxItems: 100
+          minItems: 1
+      required:
+      - copy_ids
+    MergeDuplicatesResult:
+      type: object
+      properties:
+        merged:
+          type: array
+          items:
+            $ref: '#/components/schemas/_Merged'
+        skipped:
+          type: array
+          items:
+            $ref: '#/components/schemas/_Skipped'
+          description: Copies left exactly as they were.
+      required:
+      - merged
+      - skipped
     MobileTokenRequestRequest:
       type: object
       properties:
@@ -17096,6 +18757,37 @@ components:
       required:
       - meta
       - status
+    MyDuplicate:
+      type: object
+      properties:
+        copy_id:
+          type: string
+          format: uuid
+          description: Your copy, made when you lost access to the place.
+        original_id:
+          type: string
+          format: uuid
+          description: The place in this collection it was copied from.
+        name:
+          type: string
+        my_visits:
+          type: integer
+          description: How many visits the copy has.
+        original_visits_matching:
+          type: integer
+          description: How many of the original's visits that you can see are on the
+            same dates as one of the copy's.
+        unmatched_visits:
+          type: integer
+          description: How many of the copy's visits have no visit on the same dates
+            to go back to. A copy with any is not merged.
+      required:
+      - copy_id
+      - my_visits
+      - name
+      - original_id
+      - original_visits_matching
+      - unmatched_visits
     Note:
       type: object
       description: A model serializer that shows the owning ``user`` by uuid.
@@ -17181,6 +18873,166 @@ components:
           nullable: true
       required:
       - name
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/NotificationKindEnum'
+          description: |-
+            What happened.
+
+            * `visit_traveler_added` - Added to a visit
+            * `collection_member_removed` - Removed from a collection
+            * `visit_traveler_removed` - Removed from a visit
+            * `visit_confirm` - Asked whether you went
+        actor:
+          allOf:
+          - $ref: '#/components/schemas/NotificationActor'
+          description: Who did it.
+        visit_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The visit, when it was one visit. `POST /api/visits/{id}/leave/`
+            removes you.
+        location_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The place, when it was one place and you can still read it.
+        location_name:
+          type: string
+          description: Empty when you can no longer read the place.
+        collection_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip, while you are still a member.
+        collection_name:
+          type: string
+          description: Empty when you are no longer a member of the trip, except for
+            `collection_member_removed`, which keeps the name it had when you were
+            removed.
+        copied:
+          type: integer
+          nullable: true
+          description: '`collection_member_removed` only (null otherwise): how many
+            locations were copied to your account.'
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationVisit'
+          description: The visits it is about that you can still see (empty for other
+            kinds). `POST /api/notifications/{id}/leave-visits/` takes you off the
+            ones you choose.
+        count:
+          type: integer
+          description: How many visits. More than 1 is the summary form.
+        locations:
+          type: integer
+          description: How many places those visits were at.
+        start_date:
+          type: string
+          format: date
+          nullable: true
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+      required:
+      - actor
+      - collection_id
+      - collection_name
+      - copied
+      - count
+      - created_at
+      - end_date
+      - id
+      - kind
+      - location_id
+      - location_name
+      - locations
+      - read
+      - start_date
+      - visit_id
+      - visits
+    NotificationActor:
+      type: object
+      properties:
+        name:
+          type: string
+          description: 'How to name them: their name, a guest link label, or empty.'
+        username:
+          type: string
+          nullable: true
+        uuid:
+          type: string
+          format: uuid
+          nullable: true
+        profile_pic:
+          type: string
+          nullable: true
+        can_view_profile:
+          type: boolean
+          description: Whether their profile page opens for you.
+      required:
+      - can_view_profile
+      - name
+      - profile_pic
+      - username
+      - uuid
+    NotificationKindEnum:
+      enum:
+      - visit_traveler_added
+      - collection_member_removed
+      - visit_traveler_removed
+      - visit_confirm
+      type: string
+      description: |-
+        * `visit_traveler_added` - Added to a visit
+        * `collection_member_removed` - Removed from a collection
+        * `visit_traveler_removed` - Removed from a visit
+        * `visit_confirm` - Asked whether you went
+    NotificationVisit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        location_name:
+          type: string
+        start_date:
+          type: string
+          format: date
+          nullable: true
+          description: In the visit's own time zone.
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        still_on:
+          type: boolean
+          description: You are still one of its travelers.
+        only_traveler:
+          type: boolean
+          description: You are its only traveler, so leaving it deletes it (with what
+            others added to it).
+      required:
+      - end_date
+      - id
+      - location_name
+      - only_traveler
+      - start_date
+      - still_on
     NullEnum:
       enum:
       - null
@@ -17229,6 +19081,33 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LocationList'
+    PaginatedNotificationList:
+      type: object
+      required:
+      - count
+      - results
+      - unread_count
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        unread_count:
+          type: integer
+          example: 2
     PaginatedRegionList:
       type: object
       required:
@@ -17585,6 +19464,10 @@ components:
           $ref: '#/components/schemas/DateFormatEnum'
         map_style:
           $ref: '#/components/schemas/MapStyleEnum'
+        email_trip_notifications:
+          type: boolean
+          description: Send e-mails about trips and visits (being added to a visit,
+            a mention). The in-app notifications are written either way.
     PatchedImmichIntegrationRequest:
       type: object
       properties:
@@ -17975,6 +19858,16 @@ components:
         location:
           type: string
           format: uuid
+        traveler_uuids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          writeOnly: true
+          description: Replace the travelers you can see. Each must be the location
+            owner or share a collection holding the location with you (see `traveler-candidates`).
+            Travelers you cannot see are kept. A new visit defaults to you.
+          maxItems: 100
     PatchedWandererIntegrationRequest:
       type: object
       properties:
@@ -18169,6 +20062,19 @@ components:
         * `note` - note
         * `checklist` - checklist
         * `visit` - visit
+    Placement:
+      type: object
+      properties:
+        day_index:
+          type: integer
+          nullable: true
+          description: The day it is on, or null for ideas and trip-wide.
+        is_global:
+          type: boolean
+          description: Placed for the whole trip.
+      required:
+      - day_index
+      - is_global
     PlanByDaysRequest:
       type: object
       properties:
@@ -18905,6 +20811,32 @@ components:
         * `ZWD` - Zimbabwean Dollar (1980–2008)
         * `ZWR` - Zimbabwean Dollar (2008)
         * `ZWL` - Zimbabwean Dollar (2009–2024)
+    PrivacyPreview:
+      type: object
+      properties:
+        left_shared_collections:
+          type: integer
+          description: Trips shared with you that you would leave.
+        revoked_collection_invites:
+          type: integer
+          description: Invites you have not answered, which would be cancelled.
+        copies:
+          type: integer
+          description: Places you travelled to there that you would keep as your own
+            copies.
+        visits_deleted:
+          type: integer
+          description: Visits only you travelled on. They go with the original place.
+        others_uploads:
+          type: integer
+          description: Photos, attachments and activities other people added to those
+            visits. They go too.
+      required:
+      - copies
+      - left_shared_collections
+      - others_uploads
+      - revoked_collection_invites
+      - visits_deleted
     ProfileVisibilityEnum:
       enum:
       - private
@@ -19119,6 +21051,22 @@ components:
       - latitude
       - longitude
       - name
+    ReasonEnum:
+      enum:
+      - not_found
+      - unmatched_visits
+      - other_travelers
+      - changed_notes
+      - own_files
+      - in_collections
+      type: string
+      description: |-
+        * `not_found` - not_found
+        * `unmatched_visits` - unmatched_visits
+        * `other_travelers` - other_travelers
+        * `changed_notes` - changed_notes
+        * `own_files` - own_files
+        * `in_collections` - in_collections
     Recommendation:
       type: object
       properties:
@@ -19439,6 +21387,11 @@ components:
       - transportation
       - visited_cities
       - visited_regions
+    ResultEnum:
+      enum:
+      - detached
+      type: string
+      description: '* `detached` - detached'
     ReverseGeocode:
       type: object
       properties:
@@ -21233,6 +23186,29 @@ components:
         * `bike` - Bike
         * `walking` - Walking
         * `other` - Other
+    Traveler:
+      type: object
+      description: A person who travelled on a visit, or who could be named as one.
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        username:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        profile_pic:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - first_name
+      - last_name
+      - profile_pic
+      - username
+      - uuid
     TripStatusEnum:
       enum:
       - upcoming
@@ -21367,6 +23343,38 @@ components:
       - updated_at
       - user
       - visibility
+    UnlinkPreview:
+      type: object
+      description: What taking a place away from the people who travelled there would
+        do.
+      properties:
+        people_released:
+          type: array
+          items:
+            $ref: '#/components/schemas/Traveler'
+          description: People who travelled to the place, do not own it and could
+            no longer reach it. Each would get their own copy of it with their visits,
+            and come off the original visits.
+        includes_you:
+          type: boolean
+          description: Whether you are one of `people_released`.
+        visits_deleted:
+          type: integer
+          description: Visits that only people being released travelled on. They go
+            with the original place.
+        others_uploads:
+          type: integer
+          description: Photos, attachments and activities that people who are not
+            released added to those visits. They go too.
+        removed_placements:
+          type: integer
+          description: Plan placements of the place in the collection that would go.
+      required:
+      - includes_you
+      - others_uploads
+      - people_released
+      - removed_placements
+      - visits_deleted
     UnreadCount:
       type: object
       properties:
@@ -21379,11 +23387,16 @@ components:
       properties:
         location_count:
           type: integer
+          description: Places the user owns plus every place they are a traveler on
+            (started or not). On someone else's profile, the places it lists.
         visited_location_count:
           type: integer
+          description: Of those, the places with a started visit the user travelled
+            on. Never more than `location_count`.
         trips_count:
           type: integer
-          description: Collections the user owns.
+          description: Collections the user owns or is a member of. On someone else's
+            profile, the collections it lists.
         visited_city_count:
           type: integer
         total_cities:
@@ -21487,6 +23500,21 @@ components:
         location:
           type: string
           format: uuid
+        travelers:
+          type: array
+          items:
+            $ref: '#/components/schemas/VisitTraveler'
+          readOnly: true
+          description: Who travelled. Left out unless you own the location, belong
+            to a collection holding it, or travelled. Except for the location owner,
+            it lists only the owner, you, and people you share a collection holding
+            the location with.
+        needs_confirmation:
+          type: boolean
+          readOnly: true
+          description: 'Someone else put you on this visit before it started and you
+            have not said whether you went: it does not count as visited for you until
+            you do (`POST /api/visits/{id}/confirm/`).'
         created_at:
           type: string
           format: date-time
@@ -21500,7 +23528,30 @@ components:
       - created_at
       - id
       - location
+      - needs_confirmation
+      - travelers
       - updated_at
+    VisitConfirmRequest:
+      type: object
+      properties:
+        went:
+          type: boolean
+          description: '`true`: you went, so the visit counts as visited for you.
+            `false`: you did not, so you are taken off it (as `leave` does).'
+      required:
+      - went
+    VisitDetached:
+      type: object
+      properties:
+        result:
+          allOf:
+          - $ref: '#/components/schemas/ResultEnum'
+          description: |-
+            Always `detached`.
+
+            * `detached` - detached
+      required:
+      - result
     VisitRequest:
       type: object
       properties:
@@ -21524,8 +23575,47 @@ components:
         location:
           type: string
           format: uuid
+        traveler_uuids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          writeOnly: true
+          description: Replace the travelers you can see. Each must be the location
+            owner or share a collection holding the location with you (see `traveler-candidates`).
+            Travelers you cannot see are kept. A new visit defaults to you.
+          maxItems: 100
       required:
       - location
+    VisitTraveler:
+      type: object
+      description: A traveler on a visit.
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        username:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        profile_pic:
+          type: string
+          nullable: true
+          readOnly: true
+        pending:
+          type: boolean
+          readOnly: true
+          description: Someone else named them before the visit started and they have
+            not confirmed they went, so it does not count as visited for them yet.
+      required:
+      - first_name
+      - last_name
+      - pending
+      - profile_pic
+      - username
+      - uuid
     VisitedCity:
       type: object
       description: A model serializer that shows the owning ``user`` by uuid.
@@ -21733,6 +23823,22 @@ components:
       required:
       - privacy_policy_url
       - terms_of_service_url
+    _Merged:
+      type: object
+      properties:
+        copy_id:
+          type: string
+          format: uuid
+        original_id:
+          type: string
+          format: uuid
+        visits_joined:
+          type: integer
+          description: The original's visits you were added to (not already on).
+      required:
+      - copy_id
+      - original_id
+      - visits_joined
     _MobileTokenMeta:
       type: object
       properties:
@@ -21815,6 +23921,27 @@ components:
       required:
       - enabled
       - message
+    _Skipped:
+      type: object
+      properties:
+        copy_id:
+          type: string
+          format: uuid
+        reason:
+          allOf:
+          - $ref: '#/components/schemas/ReasonEnum'
+          description: |-
+            `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
+
+            * `not_found` - not_found
+            * `unmatched_visits` - unmatched_visits
+            * `other_travelers` - other_travelers
+            * `changed_notes` - changed_notes
+            * `own_files` - own_files
+            * `in_collections` - in_collections
+      required:
+      - copy_id
+      - reason
     _SocialProvider:
       type: object
       properties:
@@ -21951,6 +24078,8 @@ tags:
   description: Invites, members and their roles, and guest links for a collection.
 - name: Comments
   description: Discussion on a collection's plan or story, and your comment inbox.
+- name: Notifications
+  description: Things that happened to you, such as being added to a visit.
 - name: Day plan
   description: The days of a trip and the items placed on them.
 - name: Trip items
