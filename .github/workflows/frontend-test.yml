@@ -8,11 +8,13 @@ on:
     paths:
       - "frontend/**"
       - "backend/server/openapi/schema.yaml"
+      - "backend/server/users/basemaps.py"
       - ".github/workflows/frontend-test.yml"
   push:
     paths:
       - "frontend/**"
       - "backend/server/openapi/schema.yaml"
+      - "backend/server/users/basemaps.py"
       - ".github/workflows/frontend-test.yml"
 
 jobs:

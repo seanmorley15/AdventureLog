@@ -5234,7 +5234,7 @@ export interface components {
             measurement_system?: components["schemas"]["MeasurementSystemEnum"];
             default_currency?: components["schemas"]["DefaultCurrencyEnum"];
             date_format?: components["schemas"]["DateFormatEnum"];
-            map_style?: components["schemas"]["MapStyleEnum"];
+            map_style?: string;
             /** @description Send e-mails about trips and visits (being added to a visit, a mention). The in-app notifications are written either way. */
             email_trip_notifications?: boolean;
             readonly has_password: boolean;
@@ -6360,35 +6360,6 @@ export interface components {
             readonly is_visited: boolean;
             readonly category: components["schemas"]["Category"];
         };
-        /**
-         * @description * `default` - Default
-         *     * `terrain-3d` - 3D Terrain
-         *     * `satellite-terrain-3d` - 3D Satellite Terrain
-         *     * `topo-terrain-3d` - 3D Topographic
-         *     * `osm-standard` - OpenStreetMap
-         *     * `satellite` - Satellite
-         *     * `satellite-labels` - Satellite + Labels
-         *     * `usgs-imagery` - USGS Imagery
-         *     * `usgs-imagery-topo` - USGS Imagery + Topo
-         *     * `elevation` - Elevation
-         *     * `usgs-topo` - USGS Topo
-         *     * `esri-topo` - Esri Topo
-         *     * `opentopomap` - OpenTopoMap
-         *     * `carto-light` - Light
-         *     * `carto-dark` - Dark
-         *     * `carto-positron` - Positron
-         *     * `carto-positron-labels` - Positron + Labels
-         *     * `esri-gray` - Gray Canvas
-         *     * `carto-voyager` - Voyager
-         *     * `osm-humanitarian` - Humanitarian
-         *     * `esri-streets` - Streets
-         *     * `esri-national-geographic` - National Geographic
-         *     * `esri-oceans` - Oceans
-         *     * `osm-france` - France Style
-         *     * `openfreemap-liberty` - OpenFreeMap Liberty
-         * @enum {string}
-         */
-        MapStyleEnum: "default" | "terrain-3d" | "satellite-terrain-3d" | "topo-terrain-3d" | "osm-standard" | "satellite" | "satellite-labels" | "usgs-imagery" | "usgs-imagery-topo" | "elevation" | "usgs-topo" | "esri-topo" | "opentopomap" | "carto-light" | "carto-dark" | "carto-positron" | "carto-positron-labels" | "esri-gray" | "carto-voyager" | "osm-humanitarian" | "esri-streets" | "esri-national-geographic" | "esri-oceans" | "osm-france" | "openfreemap-liberty";
         MarkNotificationsReadRequest: {
             /** @description Only these. Leave it out to mark every notification read. */
             ids?: string[];
@@ -6792,7 +6763,7 @@ export interface components {
             measurement_system?: components["schemas"]["MeasurementSystemEnum"];
             default_currency?: components["schemas"]["DefaultCurrencyEnum"];
             date_format?: components["schemas"]["DateFormatEnum"];
-            map_style?: components["schemas"]["MapStyleEnum"];
+            map_style?: string;
             /** @description Send e-mails about trips and visits (being added to a visit, a mention). The in-app notifications are written either way. */
             email_trip_notifications?: boolean;
         };
@@ -7417,7 +7388,7 @@ export interface components {
             measurement_system?: components["schemas"]["MeasurementSystemEnum"];
             default_currency?: components["schemas"]["DefaultCurrencyEnum"];
             date_format?: components["schemas"]["DateFormatEnum"];
-            map_style?: components["schemas"]["MapStyleEnum"];
+            map_style?: string;
         };
         PublicProfileDetail: {
             user: components["schemas"]["PublicProfile"];

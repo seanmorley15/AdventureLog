@@ -177,34 +177,6 @@ DATE_FORMAT_CHOICES = (
     ('ymd', 'YYYY-MM-DD'),
 )
 
-BASEMAP_CHOICES = (
-    ('default', 'Default'),
-    ('terrain-3d', '3D Terrain'),
-    ('satellite-terrain-3d', '3D Satellite Terrain'),
-    ('topo-terrain-3d', '3D Topographic'),
-    ('osm-standard', 'OpenStreetMap'),
-    ('satellite', 'Satellite'),
-    ('satellite-labels', 'Satellite + Labels'),
-    ('usgs-imagery', 'USGS Imagery'),
-    ('usgs-imagery-topo', 'USGS Imagery + Topo'),
-    ('elevation', 'Elevation'),
-    ('usgs-topo', 'USGS Topo'),
-    ('esri-topo', 'Esri Topo'),
-    ('opentopomap', 'OpenTopoMap'),
-    ('carto-light', 'Light'),
-    ('carto-dark', 'Dark'),
-    ('carto-positron', 'Positron'),
-    ('carto-positron-labels', 'Positron + Labels'),
-    ('esri-gray', 'Gray Canvas'),
-    ('carto-voyager', 'Voyager'),
-    ('osm-humanitarian', 'Humanitarian'),
-    ('esri-streets', 'Streets'),
-    ('esri-national-geographic', 'National Geographic'),
-    ('esri-oceans', 'Oceans'),
-    ('osm-france', 'France Style'),
-    ('openfreemap-liberty', 'OpenFreeMap Liberty'),
-)
-
 class CustomUser(AbstractUser):
     # NULL (not '') so more than one user can exist without an email.
     # PostgreSQL unique constraints treat NULL as distinct.
@@ -221,7 +193,9 @@ class CustomUser(AbstractUser):
     measurement_system = models.CharField(max_length=10, choices=[('metric', 'Metric'), ('imperial', 'Imperial')], default='metric')
     default_currency = models.CharField(max_length=5, choices=CURRENCY_CHOICES, default='USD')
     date_format = models.CharField(max_length=10, choices=DATE_FORMAT_CHOICES, default='locale')
-    map_style = models.CharField(max_length=32, choices=BASEMAP_CHOICES, default='default')
+    # A basemap id. No ``choices``, so that adding a basemap needs no migration: the API checks it
+    # against ``users.basemaps.BASEMAP_IDS``.
+    map_style = models.CharField(max_length=32, default='default')
     # E-mails about trips and visits (added to a visit, mentioned in a comment). Off: only the in-app
     # notifications are written (``adventures.services.notifications``).
     email_trip_notifications = models.BooleanField(

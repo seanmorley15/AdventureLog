@@ -988,12 +988,6 @@ export function getBasemapUrl(type = 'default'): any {
 				'© USGS'
 			);
 
-		case 'usgs-imagery-topo':
-			return getXYZStyle(
-				'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryTopo/MapServer/tile/{z}/{y}/{x}',
-				'© USGS'
-			);
-
 		case 'esri-streets':
 			return getXYZStyle(
 				'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
@@ -1142,13 +1136,6 @@ const allBasemapOptions: BasemapOption[] = [
 		category: 'Satellite'
 	},
 
-	{
-		value: 'usgs-imagery-topo',
-		label: 'USGS Imagery + Topo',
-		icon: '🗻',
-		category: 'Satellite'
-	},
-
 	// Topographic & Terrain
 	{
 		value: 'elevation',
@@ -1266,6 +1253,9 @@ const allBasemapOptions: BasemapOption[] = [
 	{ value: 'esri-oceans', label: 'Oceans', icon: '🌊', category: 'Specialized' },
 	{ value: 'osm-france', label: 'France Style', icon: '🇫🇷', category: 'Specialized' }
 ];
+
+/** Every basemap id. The API accepts the same list, kept in `backend/server/users/basemaps.py`. */
+export const BASEMAP_IDS = allBasemapOptions.map((option) => option.value);
 
 export function getBasemapOptions(): BasemapOption[] {
 	if (hasCartoBasemapApiKey()) return allBasemapOptions;
