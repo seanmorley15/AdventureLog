@@ -7,6 +7,7 @@ from adventures.models import Collection, CollectionInvite
 from adventures.services import travelers
 from core.public_url import build_media_url
 from core.visibility import ProfileVisibility
+from .basemaps import BASEMAP_IDS
 from .models import CustomUser, APIKey
 
 User = get_user_model()
@@ -17,6 +18,12 @@ class UserDetailsSerializer(serializers.ModelSerializer):
     """
     User model without exposing the password.
     """
+
+    @staticmethod
+    def validate_map_style(value):
+        if value not in BASEMAP_IDS:
+            raise serializers.ValidationError('Unknown map style.')
+        return value
 
     @staticmethod
     def validate_username(username):

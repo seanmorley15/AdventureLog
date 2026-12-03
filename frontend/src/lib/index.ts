@@ -1254,6 +1254,9 @@ const allBasemapOptions: BasemapOption[] = [
 	{ value: 'osm-france', label: 'France Style', icon: '🇫🇷', category: 'Specialized' }
 ];
 
+/** Every basemap id. The API accepts the same list, kept in `backend/server/users/basemaps.py`. */
+export const BASEMAP_IDS = allBasemapOptions.map((option) => option.value);
+
 export function getBasemapOptions(): BasemapOption[] {
 	if (hasCartoBasemapApiKey()) return allBasemapOptions;
 	return allBasemapOptions.filter((option) => !CARTO_RASTER_BASEMAPS.has(option.value));

@@ -193,9 +193,8 @@ class CustomUser(AbstractUser):
     measurement_system = models.CharField(max_length=10, choices=[('metric', 'Metric'), ('imperial', 'Imperial')], default='metric')
     default_currency = models.CharField(max_length=5, choices=CURRENCY_CHOICES, default='USD')
     date_format = models.CharField(max_length=10, choices=DATE_FORMAT_CHOICES, default='locale')
-    # A basemap id. The web app owns the list of styles (``frontend/src/lib/index.ts``) and shows
-    # the default for an id it does not know, so adding or retiring a style needs no change here
-    # beyond remapping stored values.
+    # A basemap id. No ``choices``, so that adding a basemap needs no migration: the API checks it
+    # against ``users.basemaps.BASEMAP_IDS``.
     map_style = models.CharField(max_length=32, default='default')
     # E-mails about trips and visits (added to a visit, mentioned in a comment). Off: only the in-app
     # notifications are written (``adventures.services.notifications``).
