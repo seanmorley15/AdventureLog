@@ -1,0 +1,136 @@
+"""Logging a placed record as a visit."""
+
+from __future__ import annotations
+
+import datetime
+
+from django.db import transaction
+
+from .errors import DayPlanError
+from .dates import all_day, local_date, projected_date
+from .registry import item_kind
+from .spans import span_bounds
+
+
+def _visit_on_dates(location_id, start, end, collection, actor=None):
+    """
+    An existing visit whose dates overlap this stop. The earliest start wins. A visit another
+    collection's itinerary logged is never taken (``claimable_by``): it is that trip's. With an
+    ``actor``, only a visit they may see (``visit_access``: theirs, one of a trip they are on, or any
+    at their own place) is taken, never one that exists only in the owner's other trips.
+    """
+    from adventures.models import Visit
+    from adventures.services.travelers import claimable_by
+    from adventures.services.visit_access import visible_visits_q
+
+    visits = Visit.objects.filter(claimable_by(collection), location_id=location_id)
+    if actor is not None:
+        visits = visits.filter(visible_visits_q(actor))
+    match = None
+    match_start = None
+    for visit in visits:
+        visit_start = local_date(visit.start_date, visit.timezone)
+        visit_end = local_date(visit.end_date, visit.timezone) or visit_start
+        if visit_start is None or visit_end is None:
+            continue
+        if visit_start <= end and visit_end >= start and (match_start is None or visit_start < match_start):
+            match = visit
+            match_start = visit_start
+    return match
+
+def log_visited(item, visit_date=None, travelers=None, actor=None):
+    """
+    Create one visit for a location placement, or return one that already covers it.
+
+    A visit logged earlier on these dates is linked instead of copied, unless another
+    collection's itinerary logged it (that one stays the other trip's). Uses the
+    projected date; ``visit_date`` is required when the trip has no anchor or the
+    placement is in Ideas. Both visit bounds are always set.
+
+    The people who travelled are exactly ``travelers`` when a list is given (the actor may
+    leave themselves off), else just ``actor``. A new visit lists exactly them; a visit that
+    already existed gains them ("I was there too"). ``actor`` is a request (so a guest link is
+    named by its label in notifications) or a user. A guest link has no account, so it is never
+    a traveler: with nobody named a new visit keeps its default, the owner, who is told.
+    """
+    from adventures.models import Visit
+    from adventures.services import travelers as traveler_rules
+
+    named = [getattr(actor, 'user', actor)] if travelers is None else travelers
+    people = list({user.pk: user for user in named if user is not None and user.is_authenticated}.values())
+
+    if item_kind(item) != 'location':
+        raise DayPlanError('Only location stops can be logged as visited.')
+    if item.logged_visit_id:
+        traveler_rules.add_travelers(item.logged_visit, people, actor, item.collection)
+        return item.logged_visit, False
+
+    with transaction.atomic():
+        anchor = item.collection.start_date
+        start_index, end_index = span_bounds(item)
+        start_day = projected_date(anchor, start_index) if start_index else None
+        end_day = projected_date(anchor, end_index) if end_index else None
+        if visit_date is not None:
+            span_days = (end_index - start_index) if start_index else 0
+            start_day = visit_date
+            end_day = visit_date + datetime.timedelta(days=span_days)
+        if start_day is None:
+            raise DayPlanError('Choose the date you visited.', code='date_required')
+
+        existing = _visit_on_dates(item.object_id, start_day, end_day or start_day, item.collection, actor)
+        if existing is not None:
+            item.logged_visit = existing
+            item.save(update_fields=['logged_visit', 'updated_at'])
+            traveler_rules.add_travelers(existing, people, actor, item.collection)
+            return existing, False
+
+        visit = Visit.objects.create(
+            location_id=item.object_id,
+            start_date=all_day(start_day),
+            end_date=all_day(end_day or start_day),
+            timezone=item.timezone or None,
+        )
+        if people:
+            # Replaces the owner default: someone logging alone is the only traveler.
+            traveler_rules.set_travelers(visit, people, actor, fresh=True, collection=item.collection)
+        else:
+            traveler_rules.tell_owner_of_guest_visit(visit, actor, item.collection)
+        item.logged_visit = visit
+        item.save(update_fields=['logged_visit', 'updated_at'])
+        return visit, True
+
+def log_day(collection, day, visit_date=None, travelers=None, actor=None):
+    """
+    Log every non-optional location stop on ``day`` that has no logged visit.
+
+    Day activities are copied onto the visit when the day has one location stop.
+    The day activity stays on the day. Every stop gets the same travelers: the list given, or just the actor.
+    """
+    from adventures.models import CollectionItineraryItem
+    from .files import promote_ready_activities
+
+    items = CollectionItineraryItem.objects.filter(
+        collection=collection,
+        day=day,
+        is_optional=False,
+        logged_visit__isnull=True,
+        content_type__model='location',
+    ).select_related('day', 'content_type', 'collection').order_by('order')
+    pending_activities = False
+    from adventures.models import Activity
+    if Activity.objects.filter(day=day, promoted_activity__isnull=True).exists():
+        pending_activities = True
+    if not items and not pending_activities:
+        return []
+    if collection.start_date is None and visit_date is None and (items or pending_activities):
+        raise DayPlanError('Choose the date you visited.', code='date_required')
+    from adventures.services import notifications
+
+    logged = []
+    # One notification per person for the whole day, not one per stop.
+    with transaction.atomic(), notifications.batch(actor, collection):
+        for item in items:
+            visit, _ = log_visited(item, visit_date, travelers, actor)
+            logged.append(item)
+        promote_ready_activities(day, visit_date, travelers, actor)
+    return logged

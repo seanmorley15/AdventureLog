@@ -1,0 +1,729 @@
+/* ─── Landing page layout ─────────────────────────────────────────── */
+
+.VPHome {
+  position: relative;
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+  background: var(--vp-c-bg);
+}
+
+.VPHome > * {
+  position: relative;
+  z-index: 1;
+}
+
+.VPHome .VPContent {
+  max-width: none !important;
+  padding: 0 !important;
+}
+
+.VPHome .vp-doc {
+  max-width: none;
+  padding: 0;
+}
+
+.VPHome .vp-doc > div {
+  max-width: none;
+}
+
+/* VitePress doc typography bleeds into custom landing sections — reset it */
+.VPHome .vp-doc section h2,
+.VPHome .vp-doc section h3 {
+  border-top: none !important;
+  padding-top: 0 !important;
+  margin-top: 0 !important;
+  letter-spacing: -0.02em;
+}
+
+.VPHome .vp-doc section p {
+  margin-top: 0;
+}
+
+.VPHome .vp-doc section ul {
+  list-style: none !important;
+  padding-left: 0 !important;
+  margin-top: 0;
+}
+
+.VPHome .vp-doc section li {
+  margin-top: 0;
+}
+
+.VPHome .vp-doc section li + li {
+  margin-top: 0;
+}
+
+/* Sections set their own measure, so photos can run edge to edge. */
+.VPHome .container {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Hide default VitePress hero — custom HomeHero replaces it */
+.VPHome .VPHero {
+  display: none !important;
+}
+
+/* ─── Shared section styles ───────────────────────────────────────── */
+
+.al-eyebrow {
+  display: inline-block;
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--vp-c-brand-1);
+}
+
+.al-section-head {
+  max-width: 720px;
+  margin-bottom: 36px;
+}
+
+.al-section-head--center {
+  margin-left: auto;
+  margin-right: auto;
+  text-align: center;
+}
+
+.al-section-head h2 {
+  margin: 0 0 12px;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  border: none;
+  padding: 0;
+}
+
+.al-section-lead {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.65;
+  color: var(--vp-c-text-2);
+}
+
+.al-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-decoration: none !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.al-btn:hover {
+  transform: translateY(-1px);
+}
+
+.al-btn--brand {
+  background: var(--vp-c-brand-3);
+  color: #fff !important;
+  box-shadow: 0 6px 20px rgba(28, 145, 63, 0.25);
+}
+
+.al-btn--brand:hover {
+  background: var(--vp-c-brand-2);
+}
+
+.al-btn--ghost {
+  border: 1px solid var(--vp-c-divider);
+  color: var(--vp-c-text-1) !important;
+  background: var(--vp-c-bg);
+}
+
+.al-btn--ghost:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1) !important;
+}
+
+.al-btn--lg {
+  padding: 12px 24px;
+  font-size: 1rem;
+}
+
+/* ─── Install section ───────────────────────────────────────────── */
+
+.al-install {
+  position: relative;
+  padding: 56px 24px 72px;
+}
+
+.al-install__inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.al-install__head {
+  margin-bottom: 40px;
+}
+
+.al-install__lead {
+  margin: 0 auto;
+  max-width: 52ch;
+  color: var(--vp-c-text-2);
+  line-height: 1.65;
+  font-size: 1.05rem;
+}
+
+.al-install__shell {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 24px;
+  background: var(--vp-c-bg);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 16px 48px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+}
+
+.dark .al-install__shell {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.2),
+    0 16px 48px rgba(0, 0, 0, 0.28);
+}
+
+/* Category bento */
+.al-install__bento {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--vp-c-divider);
+}
+
+.al-install__category {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--vp-c-bg);
+}
+
+.al-install__category-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.al-install__category-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  font-size: 1.1rem;
+  background: var(--vp-c-bg-soft);
+  border: 1px solid var(--vp-c-divider);
+}
+
+.al-install__category-head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--vp-c-text-1);
+  border: none;
+  padding: 0;
+}
+
+.al-install__menu {
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  flex: 1;
+}
+
+.al-install__menu li {
+  margin: 0;
+}
+
+.al-install__menu-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  text-decoration: none !important;
+  transition: background 0.15s ease;
+}
+
+.al-install__menu-link:hover {
+  background: var(--vp-c-bg-soft);
+}
+
+.al-install__menu-icon {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  background: var(--vp-c-bg-soft);
+  border: 1px solid var(--vp-c-divider);
+}
+
+.al-install__menu-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.al-install__menu-text strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--vp-c-text-1);
+}
+
+.al-install__menu-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+}
+
+.al-install__menu-text small {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--vp-c-text-2);
+}
+
+.al-install__menu-arrow {
+  flex-shrink: 0;
+  margin-top: 2px;
+  font-size: 0.9rem;
+  color: var(--vp-c-text-3);
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.al-install__menu-link:hover .al-install__menu-arrow {
+  color: var(--vp-c-brand-1);
+  transform: translateX(2px);
+}
+
+.al-install__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  border-top: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg-soft);
+}
+
+.al-install__foot-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--vp-c-text-2) !important;
+  text-decoration: none !important;
+}
+
+.al-install__foot-link:hover {
+  color: var(--vp-c-brand-1) !important;
+}
+
+.al-install__foot-link:hover span {
+  transform: translateX(2px);
+}
+
+.al-install__foot-link span {
+  transition: transform 0.15s ease;
+}
+
+.al-prompt {
+  color: var(--vp-c-brand-1);
+  user-select: none;
+}
+
+/* ─── Pillars ─────────────────────────────────────────────────────── */
+
+.al-pillars {
+  padding: 72px 24px 80px;
+}
+
+.al-pillars__lead {
+  margin: 0 auto 40px;
+  max-width: 560px;
+  text-align: center;
+  font-size: 1.05rem;
+  line-height: 1.65;
+  color: var(--vp-c-text-2);
+}
+
+.al-pillars__grid {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+.al-pillar {
+  padding: 20px 22px;
+  border-radius: 16px;
+  border: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.al-pillar:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.08);
+}
+
+.al-pillar__icon {
+  font-size: 1.5rem;
+  display: block;
+  margin-bottom: 12px;
+}
+
+.al-pillar h3 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  border: none;
+  padding: 0;
+}
+
+.al-pillar p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: var(--vp-c-text-2);
+}
+
+/* ─── Social proof ────────────────────────────────────────────────── */
+
+.al-proof {
+  padding: 64px 24px 0;
+}
+
+.al-proof__grid {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.al-quote {
+  margin: 0;
+  padding: 20px 22px;
+  border-radius: 16px;
+  border: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.al-quote p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.65;
+  font-style: italic;
+  color: var(--vp-c-text-1);
+}
+
+.al-quote footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.85rem;
+  color: var(--vp-c-text-2);
+}
+
+.al-quote cite {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+}
+
+.al-quote__rank {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.al-quote a {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* ─── FAQ ─────────────────────────────────────────────────────────── */
+
+.al-faq {
+  padding: 56px 24px 24px;
+}
+
+.al-faq__list {
+  max-width: 760px;
+  margin: 0 auto;
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+.al-faq__item {
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.al-faq__item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 4px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 6px;
+}
+
+.al-faq__item summary::-webkit-details-marker {
+  display: none;
+}
+
+.al-faq__item summary:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+.VPHome .vp-doc .al-faq__item summary h3 {
+  margin: 0 !important;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--vp-c-text-1);
+}
+
+.al-faq__item summary:hover h3 {
+  color: var(--vp-c-brand-1);
+}
+
+.al-faq__item summary svg {
+  flex-shrink: 0;
+  color: var(--vp-c-text-3);
+  transition: transform 0.2s ease;
+}
+
+.al-faq__item[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.al-faq__answer {
+  padding: 0 4px 20px;
+  max-width: 64ch;
+}
+
+.al-faq__answer p {
+  margin: 0;
+  line-height: 1.65;
+  color: var(--vp-c-text-2);
+}
+
+.VPHome .vp-doc .al-faq__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 10px;
+  font-size: 0.9rem;
+}
+
+.al-faq__links a {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .al-faq__item summary svg {
+    transition: none;
+  }
+}
+
+/* ─── Final CTA ───────────────────────────────────────────────────── */
+
+.al-final {
+  position: relative;
+  padding: 72px 24px 32px;
+  text-align: center;
+}
+
+.al-final__glow {
+  display: none;
+}
+
+.al-final__inner {
+  position: relative;
+  z-index: 1;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.al-final h2 {
+  margin: 0 0 14px;
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  border: none;
+  padding: 0;
+}
+
+.al-final > .al-final__inner > p {
+  margin: 0 0 28px;
+  font-size: 1.1rem;
+  line-height: 1.65;
+  color: var(--vp-c-text-2);
+}
+
+.al-final__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.al-final__support {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--vp-c-text-2);
+}
+
+.al-final__support a {
+  font-weight: 600;
+}
+
+/* ─── Responsive ──────────────────────────────────────────────────── */
+
+@media (max-width: 960px) {
+  .al-install__bento {
+    grid-template-columns: 1fr;
+  }
+
+  .al-install__foot {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+
+  .al-install__foot .al-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .al-install__foot-link {
+    justify-content: center;
+  }
+
+  .al-pillars__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .al-install__bento {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .al-install__category--homelab {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .al-pillars,
+  .al-proof,
+  .al-final {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .al-section-head {
+    margin-bottom: 24px;
+  }
+
+  .al-install {
+    padding: 40px 16px 48px;
+  }
+
+  .al-install__shell {
+    border-radius: 18px;
+  }
+
+  .al-install__head {
+    margin-bottom: 24px;
+  }
+
+  .al-install__bento {
+    grid-template-columns: 1fr;
+  }
+
+  .al-install__category--homelab {
+    grid-column: auto;
+  }
+
+  .al-install__menu-link {
+    min-height: 48px;
+    align-items: center;
+  }
+
+  .al-pillars {
+    padding-top: 48px;
+    padding-bottom: 56px;
+  }
+
+  .al-pillars__lead {
+    margin-bottom: 24px;
+  }
+
+  .al-pillars__grid,
+  .al-proof__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .al-proof {
+    padding-top: 48px;
+    padding-bottom: 48px;
+  }
+
+  .al-faq {
+    padding: 40px 16px 16px;
+  }
+
+  .al-final {
+    padding-top: 48px;
+    padding-bottom: 24px;
+  }
+
+  .al-final__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .al-final__actions .al-btn {
+    width: 100%;
+  }
+}

@@ -1,28 +1,20 @@
-node_modules
-
-# Output
-.output
-.vercel
-/.svelte-kit
-/build
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Env
+# Ignore everything in the .venv folder
+.venv/
+.vscode/settings.json
+.pnpm-store/
 .env
-.env.*
-!.env.example
-!.env.test
 
-# Vite
-vite.config.js.timestamp-*
-vite.config.ts.timestamp-*
+# Cursor IDE configuration
+.cursor/
+.cursorrules
 
-# Test output
-/coverage
-/test-results
-/playwright-report
-/blob-report
-.vitest
+# Internal development documentation (not for public repo)
+docs/cursor-prompts/
+docs/FIX_PACKAGE_PLAN.md
+docs/GITHUB_COMMENTS.md
+BUGFIX_DOCUMENTATION.md
+.e2e/
+.superpowers/
+
+# Superpowers plans and specs are working notes, not committed
+docs/superpowers/

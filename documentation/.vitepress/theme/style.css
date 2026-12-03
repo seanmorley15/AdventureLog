@@ -1,0 +1,635 @@
+/**
+ * Customize default theme styling by overriding CSS variables:
+ * https://github.com/vuejs/vitepress/blob/main/src/client/theme-default/styles/vars.css
+ */
+
+/**
+ * Colors
+ *
+ * Each colors have exact same color scale system with 3 levels of solid
+ * colors with different brightness, and 1 soft color.
+ *
+ * - `XXX-1`: The most solid color used mainly for colored text. It must
+ *   satisfy the contrast ratio against when used on top of `XXX-soft`.
+ *
+ * - `XXX-2`: The color used mainly for hover state of the button.
+ *
+ * - `XXX-3`: The color for solid background, such as bg color of the button.
+ *   It must satisfy the contrast ratio with pure white (#ffffff) text on
+ *   top of it.
+ *
+ * - `XXX-soft`: The color used for subtle background such as custom container
+ *   or badges. It must satisfy the contrast ratio when putting `XXX-1` colors
+ *   on top of it.
+ *
+ *   The soft color must be semi transparent alpha channel. This is crucial
+ *   because it allows adding multiple "soft" colors on top of each other
+ *   to create a accent, such as when having inline code block inside
+ *   custom containers.
+ *
+ * - `default`: The color used purely for subtle indication without any
+ *   special meanings attached to it such as bg color for menu hover state.
+ *
+ * - `brand`: Used for primary brand colors, such as link text, button with
+ *   brand theme, etc.
+ *
+ * - `tip`: Used to indicate useful information. The default theme uses the
+ *   brand color for this by default.
+ *
+ * - `warning`: Used to indicate warning to the users. Used in custom
+ *   container, badges, etc.
+ *
+ * - `danger`: Used to show error, or dangerous message to the users. Used
+ *   in custom container, badges, etc.
+ * -------------------------------------------------------------------------- */
+
+:root {
+  --vp-c-default-1: var(--vp-c-gray-1);
+  --vp-c-default-2: var(--vp-c-gray-2);
+  --vp-c-default-3: var(--vp-c-gray-3);
+  --vp-c-default-soft: var(--vp-c-gray-soft);
+
+  /* AdventureLog's own palette, from the app's default themes
+   * (frontend/src/app.css): warm paper, forest green, ink. */
+  --vp-c-brand-1: #2f5b48;
+  --vp-c-brand-2: #356350;
+  --vp-c-brand-3: #3e6b57;
+  --vp-c-brand-soft: rgba(62, 107, 87, 0.14);
+
+  --vp-c-bg: #f8f5ee;
+  --vp-c-bg-alt: #f1ece1;
+  --vp-c-bg-elv: #fdfbf6;
+  --vp-c-bg-soft: #f1ece1;
+  --vp-c-text-1: #1d2320;
+  --vp-c-text-2: #515853;
+  --vp-c-text-3: #6f756f;
+  --vp-c-divider: #e0d8c8;
+  --vp-c-gutter: #e0d8c8;
+  --vp-c-border: #cfc6b4;
+
+  --vp-c-tip-1: var(--vp-c-brand-1);
+  --vp-c-tip-2: var(--vp-c-brand-2);
+  --vp-c-tip-3: var(--vp-c-brand-3);
+  --vp-c-tip-soft: var(--vp-c-brand-soft);
+
+  --vp-c-warning-1: var(--vp-c-yellow-1);
+  --vp-c-warning-2: var(--vp-c-yellow-2);
+  --vp-c-warning-3: var(--vp-c-yellow-3);
+  --vp-c-warning-soft: var(--vp-c-yellow-soft);
+
+  --vp-c-danger-1: var(--vp-c-red-1);
+  --vp-c-danger-2: var(--vp-c-red-2);
+  --vp-c-danger-3: var(--vp-c-red-3);
+  --vp-c-danger-soft: var(--vp-c-red-soft);
+}
+
+.dark {
+  --vp-c-brand-1: #8cbfa5;
+  --vp-c-brand-2: #6fa58a;
+  --vp-c-brand-3: #4a7a63;
+  --vp-c-brand-soft: rgba(90, 140, 116, 0.18);
+
+  --vp-c-bg: #111713;
+  --vp-c-bg-alt: #0c110e;
+  --vp-c-bg-elv: #181f1a;
+  --vp-c-bg-soft: #181f1a;
+  --vp-c-text-1: #f4f0e8;
+  --vp-c-text-2: #b4b8b0;
+  --vp-c-text-3: #878d86;
+  --vp-c-divider: #263029;
+  --vp-c-gutter: #0a0e0b;
+  --vp-c-border: #36423a;
+}
+
+/**
+ * Component: Button
+ * -------------------------------------------------------------------------- */
+
+:root {
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-text: var(--vp-c-white);
+  --vp-button-brand-bg: var(--vp-c-brand-3);
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-hover-text: var(--vp-c-white);
+  --vp-button-brand-hover-bg: var(--vp-c-brand-2);
+  --vp-button-brand-active-border: transparent;
+  --vp-button-brand-active-text: var(--vp-c-white);
+  --vp-button-brand-active-bg: var(--vp-c-brand-1);
+}
+
+/**
+ * Component: Home
+ * -------------------------------------------------------------------------- */
+
+:root {
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(
+    135deg,
+    #159947 0%,
+    #1c913f 35%,
+    #1f73f1 100%
+  );
+
+  --vp-home-hero-image-background-image: linear-gradient(
+    135deg,
+    rgba(28, 145, 63, 0.5) 0%,
+    rgba(31, 115, 241, 0.4) 100%
+  );
+  --vp-home-hero-image-filter: blur(56px);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --vp-home-hero-image-filter: blur(56px);
+  }
+}
+
+@media (min-width: 960px) {
+  :root {
+    --vp-home-hero-image-filter: blur(68px);
+  }
+}
+
+/**
+ * Component: Custom Block
+ * -------------------------------------------------------------------------- */
+
+:root {
+  --vp-custom-block-tip-border: transparent;
+  --vp-custom-block-tip-text: var(--vp-c-text-1);
+  --vp-custom-block-tip-bg: var(--vp-c-brand-soft);
+  --vp-custom-block-tip-code-bg: var(--vp-c-brand-soft);
+}
+
+/**
+ * Component: Algolia
+ * -------------------------------------------------------------------------- */
+
+.DocSearch {
+  --docsearch-primary-color: var(--vp-c-brand-1) !important;
+}
+
+/**
+ * Recommended install badge (docs tables)
+ * -------------------------------------------------------------------------- */
+
+.al-rec-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 10px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  line-height: 1;
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 28%, transparent);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.al-rec-badge::before {
+  content: "";
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vp-c-brand-1);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--vp-c-brand-1) 18%, transparent);
+}
+
+.vp-doc table tr:has(.al-rec-badge) td {
+  background: color-mix(in srgb, var(--vp-c-brand-soft) 55%, transparent);
+  border-color: color-mix(in srgb, var(--vp-c-brand-1) 12%, var(--vp-c-divider));
+}
+
+.vp-doc table tr:has(.al-rec-badge) td:first-child {
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+}
+
+/* ─── Site footer ─────────────────────────────────────────────────── */
+
+.al-site-footer {
+  position: relative;
+  z-index: var(--vp-z-index-footer);
+  margin-top: auto;
+  padding: 28px 24px 32px;
+  border-top: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg);
+}
+
+.al-site-footer__inner {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.al-site-footer__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.al-site-footer__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--vp-c-text-1) !important;
+  text-decoration: none !important;
+  transition: opacity 0.15s ease;
+}
+
+.al-site-footer__logo:hover {
+  opacity: 0.85;
+}
+
+.al-site-footer__logo img {
+  border-radius: 8px;
+}
+
+.al-site-footer__tagline {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--vp-c-text-3);
+}
+
+.al-site-footer__nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+}
+
+.al-site-footer__nav a {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--vp-c-text-2) !important;
+  text-decoration: none !important;
+  transition: color 0.15s ease;
+}
+
+.al-site-footer__nav a:hover {
+  color: var(--vp-c-brand-1) !important;
+}
+
+.al-site-footer__copy {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--vp-c-text-3);
+}
+
+.al-site-footer__copy a {
+  font-weight: 600;
+  color: var(--vp-c-text-2) !important;
+  text-decoration: none !important;
+}
+
+.al-site-footer__copy a:hover {
+  color: var(--vp-c-brand-1) !important;
+}
+
+@media (max-width: 640px) {
+  .al-site-footer {
+    padding: 24px 16px 28px;
+  }
+
+  .al-site-footer__nav {
+    gap: 10px 16px;
+  }
+}
+
+/* ─── 404 ─────────────────────────────────────────────────────────── */
+
+.al-404 {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 96px 24px 120px;
+  text-align: center;
+}
+
+.al-404__code {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--vp-c-brand-1);
+}
+
+.al-404 h1 {
+  margin: 0 0 16px;
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.al-404__lead {
+  margin: 0 auto 28px;
+  max-width: 44ch;
+  line-height: 1.6;
+  color: var(--vp-c-text-2);
+}
+
+.al-404__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+}
+
+.al-404__links a {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+  text-decoration: none;
+}
+
+.al-404__links a:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+.al-404__home {
+  font-weight: 600;
+  color: var(--vp-c-brand-1);
+}
+
+.al-404 a:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+/* ─── Release announcement bar ────────────────────────────────────── */
+
+.al-announce {
+  --vp-layout-top-height: 38px;
+}
+
+.al-announce-bar {
+  display: none;
+}
+
+.al-announce .al-announce-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--vp-z-index-layout-top);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--vp-layout-top-height);
+  padding: 0 44px;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  color: #f4f0e8;
+  background: #2f5b48;
+}
+
+.al-announce-bar p {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.al-announce-bar a {
+  margin-left: 6px;
+  font-weight: 600;
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.al-announce-bar button {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  color: #f4f0e8;
+}
+
+.al-announce-bar button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.al-announce-bar a:focus-visible,
+.al-announce-bar button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .al-announce-bar__long {
+    display: none;
+  }
+}
+
+/* ─── Table filter (reference pages) ──────────────────────────────── */
+
+.al-filter {
+  position: sticky;
+  top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px) + 8px);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 24px 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  background: var(--vp-c-bg-elv);
+}
+
+.al-filter__field {
+  flex: 1 1 240px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--vp-c-text-3);
+}
+
+.al-filter__field input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 4px;
+  font-size: 0.95rem;
+  color: var(--vp-c-text-1);
+}
+
+.al-filter__field:focus-within {
+  color: var(--vp-c-brand-1);
+}
+
+.vp-doc .al-filter__count {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--vp-c-text-2);
+}
+
+.vp-doc [hidden] {
+  display: none !important;
+}
+
+/* ─── App screenshots inside docs pages ───────────────────────────── */
+
+.vp-doc .al-shot {
+  margin: 20px 0 8px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  overflow: hidden;
+  display: block;
+  aspect-ratio: 2200 / 1375;
+  background: var(--vp-c-bg-soft);
+}
+
+.vp-doc .al-shot__img,
+.vp-doc .al-shot__img img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+}
+
+.al-shot__img--dark,
+.dark .al-shot__img--light {
+  display: none;
+}
+
+.dark .al-shot__img--dark {
+  display: block;
+}
+
+/* ─── Click-to-enlarge images ─────────────────────────────────────── */
+
+.vp-doc :not(a) > img,
+.vp-doc .al-shot img,
+.al-hero__app .al-shot img {
+  cursor: zoom-in;
+}
+
+.al-zoom {
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 3vh 3vw;
+  border: none;
+  background: transparent;
+  cursor: zoom-out;
+}
+
+.al-zoom[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.al-zoom::backdrop {
+  background: rgba(12, 17, 14, 0.86);
+}
+
+.al-zoom img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.al-zoom__close {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.al-zoom__close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ─── Integrations index ──────────────────────────────────────────── */
+
+.al-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+  margin: 16px 0 8px;
+}
+
+.vp-doc a.al-card {
+  display: block;
+  padding: 16px 18px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  background: var(--vp-c-bg-elv);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+
+.vp-doc a.al-card:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.al-card strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 1rem;
+  color: var(--vp-c-text-1);
+}
+
+.al-card span {
+  display: block;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--vp-c-text-2);
+}
+
+.al-card em {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--vp-c-brand-1);
+}
