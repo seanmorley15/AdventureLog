@@ -2006,7 +2006,24 @@
 		"privacy_confirm": "Make your profile private?",
 		"others_keep_visits": "Everyone else keeps the visits they were on."
 	},
+	"copy_location": {
+		"you_have_visits": "{count, plural, one {You have # visit here.} other {You have # visits here.}} What should your copy include?",
+		"location_only": "Copy location only",
+		"location_only_hint": "Your visits stay on the original.",
+		"move_visits": "Copy and move my visits",
+		"move_visits_hint": "Your visits move to your copy, with your photos and activities, and you are taken off them on the original. A visit with nobody else on it is removed from the original."
+	},
 	"notifications": {
+		"added_you_to_planned_visit": "{name} added you to a planned visit",
+		"added_you_to_planned_visit_at": "{name} added you to a planned visit at {place}",
+		"added_you_to_planned_visits": "{count, plural, one {{name} added you to # planned visit} other {{name} added you to # planned visits}}",
+		"added_you_to_planned_visits_on": "{count, plural, one {{name} added you to # planned visit on {trip}} other {{name} added you to # planned visits on {trip}}}",
+		"not_going": "Not going",
+		"im_going": "I'm going",
+		"you_are_going": "You're going. It counts as visited once it starts.",
+		"pending_planned": "Not visited yet. If you don't answer, we'll ask whether you went after it starts.",
+		"pending_confirmation": "Not counted as visited until you confirm you went.",
+		"pending_confirmations": "{count, plural, one {# visit is not counted as visited until you confirm you went.} other {# visits are not counted as visited until you confirm you went.}}",
 		"section_title": "Visits",
 		"comments_title": "Comments",
 		"added_you_to_visit": "{name} added you to a visit",

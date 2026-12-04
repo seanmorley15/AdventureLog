@@ -46,6 +46,11 @@
 	);
 	// Leaving needs the one visit, which only the single form names.
 	let canRemove = $derived(added && !summary && Boolean(item.visit_id) && !removed);
+	// Added to a visit that is still ahead (by date): worded as planned, never as one that happened.
+	const planned = $derived(added && (item.start_date ?? '') > new Date().toLocaleDateString('sv'));
+	let going = $state(false);
+	let waiting = $derived(going ? 0 : item.pending);
+	let canSayGoing = $derived(planned && !summary && Boolean(item.visit_id) && waiting > 0);
 	let canAnswer = $derived(item.kind === 'visit_confirm' && Boolean(item.visit_id) && !removed);
 
 	// The summary's visits, kept here so leaving some updates the row without a reload.
@@ -82,6 +87,19 @@
 						values: { name, place: item.location_name }
 					})
 				: $t('notifications.took_you_off_visit', { values: { name } });
+		}
+		if (planned) {
+			const values = { name, count: item.count, trip: item.collection_name };
+			if (summary) {
+				return item.collection_name
+					? $t('notifications.added_you_to_planned_visits_on', { values })
+					: $t('notifications.added_you_to_planned_visits', { values });
+			}
+			return item.location_name
+				? $t('notifications.added_you_to_planned_visit_at', {
+						values: { name, place: item.location_name }
+					})
+				: $t('notifications.added_you_to_planned_visit', { values: { name } });
 		}
 		if (summary) {
 			return item.collection_name
@@ -182,6 +200,16 @@
 		}
 	}
 
+	/** Answer ahead of a planned visit: it then counts once it starts, with no "Did you go?". */
+	async function sayGoing() {
+		if (busy || !item.visit_id) return;
+		busy = true;
+		const result = await answerVisitConfirm(item.visit_id, true);
+		if (result.ok) going = true;
+		else addToast('error', apiErrorMessage(result.error, $t('notifications.answer_failed')));
+		busy = false;
+	}
+
 	/** Take yourself off the visits picked in the review, in one request. */
 	async function leavePicked() {
 		if (busy || !picked.length) return;
@@ -249,6 +277,17 @@
 		{#if dates}
 			<span class="block text-xs text-base-content/60">{dates}</span>
 		{/if}
+		{#if going}
+			<span class="block text-xs text-success">{$t('notifications.you_are_going')}</span>
+		{:else if waiting && !removed}
+			<span class="block text-xs text-warning">
+				{summary
+					? $t('notifications.pending_confirmations', { values: { count: waiting } })
+					: planned
+						? $t('notifications.pending_planned')
+						: $t('notifications.pending_confirmation')}
+			</span>
+		{/if}
 	</span>
 	<span class="shrink-0 text-xs text-base-content/50">{ago(item.created_at)}</span>
 {/snippet}
@@ -260,10 +299,15 @@
 		<div class="flex items-start gap-2">{@render body()}</div>
 	{/if}
 	{#if canRemove}
-		<div class="flex justify-end">
+		<div class="flex justify-end gap-1">
 			<button type="button" class="btn btn-ghost btn-xs" disabled={busy} onclick={askRemoveMe}>
-				{$t('notifications.remove_me')}
+				{planned ? $t('notifications.not_going') : $t('notifications.remove_me')}
 			</button>
+			{#if canSayGoing}
+				<button type="button" class="btn btn-primary btn-xs" disabled={busy} onclick={sayGoing}>
+					{$t('notifications.im_going')}
+				</button>
+			{/if}
 		</div>
 	{:else if canAnswer}
 		<div class="flex justify-end gap-1">

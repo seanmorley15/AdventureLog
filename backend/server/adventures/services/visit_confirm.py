@@ -40,6 +40,20 @@ def record_pending(visit, users, actor, collection=None):
         VisitTravelerPending.objects.bulk_create(rows, ignore_conflicts=True)
 
 
+def carry_pending(visit, target, user):
+    """
+    Keep ``user``'s unanswered confirmation when their ``visit`` is copied to ``target``. Not marked
+    as asked: a question already sent goes with the old visit, so they are asked about the copy.
+    """
+    from adventures.models import VisitTravelerPending
+
+    row = VisitTravelerPending.objects.filter(visit=visit, user=user).first()
+    if row is not None:
+        VisitTravelerPending.objects.create(
+            visit=target, user=user, added_by=row.added_by, added_by_name=row.added_by_name
+        )
+
+
 def is_pending(visit, user):
     """Whether ``user`` is waiting to confirm ``visit``. Reads a loaded ``pending``."""
     user = _account(user)

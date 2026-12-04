@@ -492,7 +492,7 @@ def take_my_visits(original, user, collection=None, take_uploads=False):
     Give ``user`` their own copy of a location they travelled to but don't own.
 
     The copy keeps the original's name and gets a copy of each visit they travelled on (dates,
-    timezone and notes), with them as its only traveler. They are then removed from the original
+    timezone and notes), with them as its only traveler; one they had yet to confirm still waits. They are then removed from the original
     visits (see ``detach_if_traveler``), so nothing is counted twice. The photos, attachments and
     activities they added to those visits are copied too (``copy_visit_uploads``), sharing the
     stored files, so deleting either side never removes the other's; other people's stay behind.
@@ -508,6 +508,7 @@ def take_my_visits(original, user, collection=None, take_uploads=False):
 
     from adventures.models import Visit
     from adventures.services.locations import copy as copying
+    from adventures.services.visit_confirm import carry_pending
 
     if original.user_id == user.pk:
         raise TravelerError('This location is already yours.', code='location_already_yours')
@@ -528,6 +529,7 @@ def take_my_visits(original, user, collection=None, take_uploads=False):
                 timezone=visit.timezone, notes=visit.notes,
             )
             moved.travelers.set([user])
+            carry_pending(visit, moved, user)
             copying.copy_visit_uploads(visit, moved, user)
             if take_uploads:
                 copying.remove_own_uploads(visit, user)

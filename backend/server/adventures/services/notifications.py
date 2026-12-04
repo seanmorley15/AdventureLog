@@ -318,25 +318,34 @@ def send_traveler_added_email(note, page_url=None, fail_silently=True):
     who = note.actor_name or 'Someone'
     count = data.get('count', 1)
     when = _when(data)
+    waiting = _waiting_visit_ids([note], note.user_id)
+    # Still ahead and unanswered: worded as planned, never as something that happened.
+    planned = bool(waiting) and (data.get('start_date') or '') > timezone.now().date().isoformat()
+    kind = 'planned visit' if planned else 'visit'
     if count > 1:
         trip = data.get('collection_name')
-        target = f'{count} visits' + (f' on {trip}' if trip else '')
+        target = f'{count} {kind}s' + (f' on {trip}' if trip else '')
         subject = f'You were added to {target}'
         first = f'{who} added you to {target}.'
     else:
         place = data.get('location_name') or 'a place'
-        target = f'a visit at {place}'
-        subject = f'You were added to a visit at {place}'
+        target = f'a {kind} at {place}'
+        subject = f'You were added to {target}'
         first = f'{who} added you to {target}' + (f' ({when}).' if when else '.')
     # A name with a line break would make the subject a bad header.
     subject = ' '.join(subject.split())
     lines = [first]
     if count > 1 and when:
         lines.append(f'Dates: {when}.')
+    if waiting:
+        what = 'This visit' if count == 1 else 'Visits that have not started'
+        lines.append(f'{what} will not count as visited until you confirm you went. AdventureLog will ask you.')
     lines += ['']
     if page_url:
         lines += [page_url, '']
-    if count > 1:
+    if planned and count == 1:
+        lines.append('If you are not going, you can remove yourself from the visit on that page.')
+    elif count > 1:
         # The link is the trip, which lists the places, not the visits: each is left from its own page.
         lines.append('If you were not there, open each location and choose "I wasn\'t there".')
     else:
@@ -390,6 +399,27 @@ def mark_read(user, ids=None):
     return unread_notification_count(user)
 
 
+def _added_visit_ids(note):
+    """The visits an "added you" notification is about (none for other kinds)."""
+    from adventures.models import Notification
+
+    if note.kind != Notification.Kind.VISIT_TRAVELER_ADDED:
+        return set()
+    ids = note.data.get('visit_ids') or [note.data.get('visit_id')]
+    return {str(pk) for pk in ids if pk}
+
+
+def _waiting_visit_ids(notes, user_id):
+    """Which of the visits ``notes`` added them to they have yet to confirm, in one query."""
+    from adventures.models import VisitTravelerPending
+
+    ids = set().union(*[_added_visit_ids(note) for note in notes])
+    if not ids:
+        return set()
+    rows = VisitTravelerPending.objects.filter(user_id=user_id, visit_id__in=ids)
+    return {str(pk) for pk in rows.values_list('visit_id', flat=True)}
+
+
 def serialize_notifications(notes, user):
     """
     Notifications as their recipient sees them. The place and trip names are read again now:
@@ -421,6 +451,7 @@ def serialize_notifications(notes, user):
     from adventures.services.notification_review import visit_rows
 
     visits = visit_rows(notes, user)
+    waiting = _waiting_visit_ids(notes, user.pk)
 
     def readable(location):
         return (
@@ -454,6 +485,7 @@ def serialize_notifications(notes, user):
             'collection_name': collection_name,
             'copied': data.get('copied', 0) if removed else None,
             'visits': visits.get(note.pk, []),
+            'pending': len(waiting & _added_visit_ids(note)),
             'count': data.get('count', 1),
             'locations': data.get('locations', 1),
             'start_date': data.get('start_date'),

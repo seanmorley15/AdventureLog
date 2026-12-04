@@ -53,6 +53,10 @@ class NotificationSerializer(serializers.Serializer):
         help_text='The visits it is about that you can still see (empty for other kinds). '
         '`POST /api/notifications/{id}/leave-visits/` takes you off the ones you choose.',
     )
+    pending = serializers.IntegerField(
+        help_text='`visit_traveler_added` only (0 otherwise): how many of its visits you have yet to confirm. '
+        'They do not count as visited until you do.'
+    )
     count = serializers.IntegerField(help_text='How many visits. More than 1 is the summary form.')
     locations = serializers.IntegerField(help_text='How many places those visits were at.')
     start_date = serializers.DateField(allow_null=True)

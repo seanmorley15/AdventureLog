@@ -33,6 +33,7 @@
 	import { contentImagesToGeoJson, EMPTY_IMAGE_PIN_GEOJSON } from '#lib/map/imagePins.js';
 	import ImageOutline from '~icons/mdi/image-outline';
 	import SocialShareModal from '#lib/components/SocialShareModal.svelte';
+	import CopyLocationChoice from '#lib/components/locations/CopyLocationChoice.svelte';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import FileDocumentEdit from '~icons/mdi/file-document-edit';
 	import ContentCopy from '~icons/mdi/content-copy';
@@ -262,7 +263,20 @@
 	let isDuplicating = $state(false);
 	let isFabMenuOpen = $state(false);
 
-	async function duplicateAdventure() {
+	// Visits of someone else's place that you were on: copying asks whether to bring them.
+	let myVisitCount = $derived(
+		adventure?.visits.filter((visit) =>
+			visit.travelers?.some((traveler) => traveler.uuid === data.user?.uuid)
+		).length ?? 0
+	);
+	let isCopyChoiceOpen = $state(false);
+
+	function copyToMyLocations() {
+		if (myVisitCount > 0) isCopyChoiceOpen = true;
+		else void duplicateAdventure();
+	}
+
+	async function duplicateAdventure(takeMyVisits = false) {
 		if (isDuplicating || !adventure) return;
 		isDuplicating = true;
 		isFabMenuOpen = false;
@@ -270,7 +284,7 @@
 			const res = await fetch(`/api/locations/${adventure.id}/duplicate/`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({})
+				body: JSON.stringify(takeMyVisits ? { take_my_visits: true } : {})
 			});
 			if (res.ok) {
 				const newLocation = await res.json();
@@ -433,6 +447,17 @@
 	/>
 {/if}
 
+{#if isCopyChoiceOpen}
+	<CopyLocationChoice
+		visitCount={myVisitCount}
+		onchoose={(takeMyVisits) => {
+			isCopyChoiceOpen = false;
+			void duplicateAdventure(takeMyVisits);
+		}}
+		onclose={() => (isCopyChoiceOpen = false)}
+	/>
+{/if}
+
 {#if isSocialShareModalOpen && adventure}
 	<SocialShareModal
 		type="location"
@@ -525,7 +550,7 @@
 					>
 						<li>
 							<button
-								onclick={duplicateAdventure}
+								onclick={() => duplicateAdventure()}
 								class="flex items-center gap-2"
 								disabled={isDuplicating}
 							>
@@ -539,7 +564,7 @@
 				<!-- Someone else's place you can see: keep your own copy to edit (#1005). -->
 				<button
 					class="btn btn-outline btn-primary btn-sm gap-2"
-					onclick={duplicateAdventure}
+					onclick={copyToMyLocations}
 					disabled={isDuplicating}
 				>
 					<ContentCopy class="h-4 w-4" />

@@ -58,6 +58,59 @@ describe('NotificationRow', () => {
 			.toBeInTheDocument();
 	});
 
+	const planned = (extra: object = {}) =>
+		({
+			...(single as object),
+			pending: 1,
+			start_date: '2099-06-02',
+			end_date: '2099-06-02',
+			...extra
+		}) as never;
+
+	it('words a future visit as planned and lets you say you are going', async () => {
+		const fetchSpy = vi.fn(async (_url: string, _init?: RequestInit) => json({ id: 'v1' }));
+		vi.stubGlobal('fetch', fetchSpy);
+		const onremoved = vi.fn();
+		render(NotificationRow, { item: planned(), onremoved });
+		await expect
+			.element(page.getByText('Mia Lee added you to a planned visit at Hut'))
+			.toBeVisible();
+		await expect.element(page.getByText(en.notifications.pending_planned)).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: en.notifications.not_going }))
+			.toBeVisible();
+
+		await page.getByRole('button', { name: en.notifications.im_going }).click();
+		await expect.element(page.getByText(en.notifications.you_are_going)).toBeVisible();
+		expect(fetchSpy.mock.calls[0][0]).toBe('/api/visits/v1/confirm/');
+		expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))).toEqual({ went: true });
+		expect(page.getByRole('button', { name: en.notifications.im_going }).elements()).toHaveLength(
+			0
+		);
+		expect(onremoved).not.toHaveBeenCalled();
+	});
+
+	it('keeps "remove me" for a started visit still waiting on you', async () => {
+		render(NotificationRow, { item: planned({ start_date: '2020-06-02' }) });
+		await expect.element(page.getByText(en.notifications.pending_confirmation)).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: en.notifications.remove_me }))
+			.toBeVisible();
+		expect(page.getByRole('button', { name: en.notifications.im_going }).elements()).toHaveLength(
+			0
+		);
+	});
+
+	it('words several planned visits as planned', async () => {
+		render(NotificationRow, { item: planned({ count: 2, pending: 2, visit_id: null }) });
+		await expect
+			.element(page.getByText('Mia Lee added you to 2 planned visits on Lofoten'))
+			.toBeVisible();
+		await expect
+			.element(page.getByText('2 visits are not counted as visited until you confirm you went.'))
+			.toBeVisible();
+	});
+
 	it('is the summary form for several visits, linking to the trip, with no remove button', async () => {
 		render(NotificationRow, { item: { ...(single as object), count: 5, visit_id: null } as never });
 		await expect.element(page.getByText('Mia Lee added you to 5 visits on Lofoten')).toBeVisible();

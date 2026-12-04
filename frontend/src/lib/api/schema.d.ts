@@ -6501,6 +6501,8 @@ export interface components {
             copied: number | null;
             /** @description The visits it is about that you can still see (empty for other kinds). `POST /api/notifications/{id}/leave-visits/` takes you off the ones you choose. */
             visits: components["schemas"]["NotificationVisit"][];
+            /** @description `visit_traveler_added` only (0 otherwise): how many of its visits you have yet to confirm. They do not count as visited until you do. */
+            pending: number;
             /** @description How many visits. More than 1 is the summary form. */
             count: number;
             /** @description How many places those visits were at. */
