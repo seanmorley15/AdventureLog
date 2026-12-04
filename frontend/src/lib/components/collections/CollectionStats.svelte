@@ -156,8 +156,7 @@
 	let countriesVisited = $derived(
 		(() => {
 			const map = new Map<string, { name: string; code: string; flag?: string }>();
-			visitedLocations.forEach((loc) => {
-				if (!hasPlacedCoordinates(loc.latitude, loc.longitude)) return;
+			(collection.locations || []).forEach((loc) => {
 				const country = loc.country;
 				if (!country) return;
 				const key = country.country_code || String(country.id) || country.name;
@@ -783,7 +782,7 @@
 			<div class="card-body gap-4 p-4 sm:p-5">
 				<div class="flex items-center gap-3">
 					<CalendarRange class="h-5 w-5 shrink-0 text-primary" />
-					<h3 class="text-lg font-bold">{$t('adventures.trip_timeline')}</h3>
+					<h3 class="text-lg font-bold">{$t('adventures.trip_totals')}</h3>
 				</div>
 				<div class="grid grid-cols-2 gap-3">
 					<div class="rounded-xl bg-base-100 p-4">

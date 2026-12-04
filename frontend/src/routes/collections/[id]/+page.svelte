@@ -931,8 +931,7 @@
 		{#if dayPlanner}
 			<span class="badge badge-accent badge-sm gap-1 font-medium">
 				<Calendar class="h-3.5 w-3.5" />
-				{collection.day_count ?? 0}
-				{$t('adventures.days')}
+				{$t('cards.day_count', { values: { count: collection.day_count ?? 0 } })}
 				·
 				{#if collection.start_date && collection.end_date}
 					{formatDate(collection.start_date)} – {formatDate(collection.end_date)}
@@ -984,7 +983,7 @@
 
 {#snippet moreTabLabel()}
 	<DotsHorizontal class="h-4 w-4 shrink-0 max-[30rem]:hidden" aria-hidden="true" />
-	{$t('collection.more')}
+	{$t('collection.more_tab')}
 {/snippet}
 
 {#if notFound}

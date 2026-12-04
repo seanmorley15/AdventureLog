@@ -801,7 +801,13 @@
 
 	type DestinationPrompt =
 		| { kind: 'delete'; day: CollectionItineraryDay; count: number }
-		| { kind: 'duration'; body: Record<string, unknown>; dayIndexes: number[]; keep: number };
+		| {
+				kind: 'duration';
+				body: Record<string, unknown>;
+				dayIndexes: number[];
+				keep: number;
+				removed: number;
+		  };
 
 	let destinationPrompt = $state<DestinationPrompt | null>(null);
 	let destinationChoice = $state('ideas');
@@ -953,7 +959,8 @@
 				kind: 'duration',
 				body,
 				dayIndexes: res.data.day_indexes ?? [],
-				keep: durationCount
+				keep: durationCount,
+				removed: Math.max(dayCount - durationCount, 0)
 			};
 		} else if (res.status !== 409) {
 			addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
@@ -1485,8 +1492,9 @@
 		<div class="rounded-xl bg-base-200 px-3 py-1.5">
 			<div class="flex min-h-8 items-center gap-2">
 				<p class="min-w-0 truncate text-sm">
-					<span class="font-medium tabular-nums">{dayCount}</span>
-					<span class="text-base-content/70"> {$t('itinerary.days_label')}</span>
+					<span class="font-medium tabular-nums text-base-content/70"
+						>{$t('cards.day_count', { values: { count: dayCount } })}</span
+					>
 					<span class="mx-1.5 text-base-content/30" aria-hidden="true">·</span>
 					{#if anchored}
 						<span class="text-base-content/70">
@@ -2093,7 +2101,11 @@
 				{destinationPrompt.kind === 'delete'
 					? $t('itinerary.destination_desc_day', { values: { count: destinationPrompt.count } })
 					: $t('itinerary.destination_desc_days', {
-							values: { days: destinationPrompt.dayIndexes.join(', ') }
+							values: {
+								count: destinationPrompt.removed,
+								stopCount: destinationPrompt.dayIndexes.length,
+								days: destinationPrompt.dayIndexes.join(', ')
+							}
 						})}
 			</p>
 			<form class="mt-4 space-y-4" onsubmit={resolveDestination}>

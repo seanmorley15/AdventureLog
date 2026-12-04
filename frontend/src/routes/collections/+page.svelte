@@ -378,7 +378,11 @@
 									<h1 class="text-3xl font-bold bg-clip-text text-primary">
 										{activeView === 'invites'
 											? $t('invites.title')
-											: $t(`adventures.my_collections`)}
+											: activeView === 'shared'
+												? $t('collection.shared_collections')
+												: activeView === 'archived'
+													? $t('adventures.archived_collections')
+													: $t('adventures.my_collections')}
 									</h1>
 									<p class="text-sm text-base-content/60">
 										{currentCount}
