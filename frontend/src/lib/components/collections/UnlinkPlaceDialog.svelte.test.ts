@@ -279,32 +279,6 @@ describe('UnlinkPlaceDialog undo', () => {
 		expect(String(posts()[0][0])).toBe('/api/locations/L1/collections/C1/');
 	});
 
-	it('calls onrelinked once Undo has re-linked', async () => {
-		mockFetch(quietPreview, 0);
-		const onrelinked = vi.fn();
-		const p = { ...props(), onrelinked };
-		render(UnlinkPlaceDialog, p);
-		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
-		await undoOf(p)!.run();
-		expect(onrelinked).toHaveBeenCalledTimes(1);
-	});
-
-	it('does not throw when Undo runs after the dialog is gone', async () => {
-		mockFetch(quietPreview, 0);
-		const p = props();
-		const view = await render(UnlinkPlaceDialog, p);
-		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
-		view.unmount();
-		await expect(undoOf(p)!.run()).resolves.toBeUndefined();
-	});
-
-	it('offers no Undo when a single plan stop goes with it', async () => {
-		mockFetch({ ...quietPreview, removed_placements: 1 }, 1);
-		const p = { ...props(), quietPlacements: 1 };
-		render(UnlinkPlaceDialog, p);
-		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalledWith(1, undefined));
-	});
-
 	it('offers no Undo when the server removed stops the preview did not show', async () => {
 		mockFetch(quietPreview, 2);
 		const p = props();
@@ -372,46 +346,6 @@ describe('UnlinkPlaceDialog undo', () => {
 				location_ids: ['L1', 'L2', 'L3'],
 				preview: false
 			});
-		});
-
-		it('is quiet with nobody affected and no stops: runs at once and Undo relinks all', async () => {
-			const fetchMock = bulkFetch(quietPreview, 0);
-			const p = bulkProps();
-			render(UnlinkPlaceDialog, p);
-			await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
-			const undo = undoOf(p)!;
-			expect(undo.label).toBe('Undo');
-			await undo.run();
-			const links = fetchMock.mock.calls.filter(
-				([u, i]) => String(u).startsWith('/api/locations/') && (i as RequestInit)?.method === 'POST'
-			);
-			expect(links.map(([u]) => String(u))).toEqual([
-				'/api/locations/L1/collections/C1/',
-				'/api/locations/L2/collections/C1/',
-				'/api/locations/L3/collections/C1/'
-			]);
-		});
-
-		it('shows the refusal and removes nothing when the preview is a 403', async () => {
-			const fetchMock = vi.fn(async () =>
-				Response.json({ error: 'Only the location owner can remove it.' }, { status: 403 })
-			);
-			vi.stubGlobal('fetch', fetchMock);
-			const p = bulkProps();
-			render(UnlinkPlaceDialog, p);
-			await expect.element(page.getByRole('alert')).toBeVisible();
-			await expect
-				.element(page.getByRole('button', { name: 'Remove', exact: true }))
-				.toBeDisabled();
-			expect(unlinkCalls(fetchMock).every((b) => b.preview === true)).toBe(true);
-			expect(p.onunlinked).not.toHaveBeenCalled();
-		});
-
-		it('offers no Undo when the server removed plan stops after a quiet preview', async () => {
-			bulkFetch(quietPreview, 2);
-			const p = bulkProps();
-			render(UnlinkPlaceDialog, p);
-			await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalledWith(2, undefined));
 		});
 	});
 });

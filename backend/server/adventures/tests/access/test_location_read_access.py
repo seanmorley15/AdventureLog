@@ -136,21 +136,19 @@ class GuestLinkLocationRetrieveTests(APITestCase):
     def test_guest_link_cannot_read_a_location_outside_its_collection(self):
         self.assertEqual(self.get(self.loose_place, **self.header).status_code, 404)
 
-    def test_revoked_guest_link_gets_404(self):
-        self.guest_link.delete()
+    def test_revoked_soft_revoked_or_expired_guest_link_gets_404(self):
+        self.assertEqual(self.get(self.place, **self.header).status_code, 200)
 
-        self.assertEqual(self.get(self.place, **self.header).status_code, 404)
-
-    def test_soft_revoked_guest_link_gets_404(self):
-        self.guest_link.revoked_at = timezone.now()
-        self.guest_link.save()
-
-        self.assertEqual(self.get(self.place, **self.header).status_code, 404)
-
-    def test_expired_guest_link_gets_404(self):
         self.guest_link.expires_at = timezone.now() - timedelta(hours=1)
         self.guest_link.save()
+        self.assertEqual(self.get(self.place, **self.header).status_code, 404)
 
+        self.guest_link.expires_at = None
+        self.guest_link.revoked_at = timezone.now()
+        self.guest_link.save()
+        self.assertEqual(self.get(self.place, **self.header).status_code, 404)
+
+        self.guest_link.delete()
         self.assertEqual(self.get(self.place, **self.header).status_code, 404)
 
     def test_guest_link_cannot_patch(self):

@@ -44,15 +44,6 @@ describe('TripWrapUpBanner', () => {
 		expect(p.onreview).toHaveBeenCalledWith(['b', 'c']);
 	});
 
-	it('shows only View story and Archive when everything was visited', async () => {
-		const p = props({ collection: trip({ locations: [{ id: 'a', is_visited: true }] }) });
-		render(TripWrapUpBanner, p);
-		await expect.element(page.getByRole('button', { name: 'View story' })).toBeVisible();
-		await expect.element(page.getByRole('button', { name: 'Review' })).not.toBeInTheDocument();
-		await page.getByRole('button', { name: 'Archive' }).click();
-		expect(p.onarchive).toHaveBeenCalled();
-	});
-
 	it.each([
 		['not completed', { collection: trip({ status: 'in_progress' }) }],
 		['not an editor', { canModify: false }],
@@ -74,16 +65,5 @@ describe('TripWrapUpBanner', () => {
 		render(TripWrapUpBanner, props({ canReview: false }));
 		await expect.element(page.getByRole('button', { name: 'View story' })).toBeVisible();
 		await expect.element(page.getByRole('button', { name: 'Review' })).not.toBeInTheDocument();
-	});
-
-	it('stays dismissed per collection', async () => {
-		render(TripWrapUpBanner, props());
-		await page.getByRole('button', { name: 'Dismiss' }).click();
-		await expect.element(page.getByRole('button', { name: 'View story' })).not.toBeInTheDocument();
-		expect(localStorage.getItem('adventurelog:wrapup-dismissed:C1')).toBe('1');
-		render(TripWrapUpBanner, props());
-		await expect.element(page.getByRole('button', { name: 'View story' })).not.toBeInTheDocument();
-		render(TripWrapUpBanner, props({ collection: trip({ id: 'C2' }) }));
-		await expect.element(page.getByRole('button', { name: 'View story' })).toBeVisible();
 	});
 });

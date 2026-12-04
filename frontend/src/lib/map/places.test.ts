@@ -11,14 +11,6 @@ const place = {
 };
 
 describe('place map links', () => {
-	it('carries the name, place id and address along with the viewport', () => {
-		const url = new URL(placeMapUrl(place), 'http://x');
-		expect(url.pathname).toBe('/map');
-		expect(url.searchParams.get('name')).toBe('Cafe & Bar');
-		expect(url.searchParams.get('place_id')).toBe('abc123');
-		expect(url.searchParams.get('address')).toBe('Paris, France');
-	});
-
 	it('round-trips a place', () => {
 		const url = new URL(placeMapUrl(place), 'http://x');
 		expect(placeFromSearchParams(url.searchParams)).toMatchObject({

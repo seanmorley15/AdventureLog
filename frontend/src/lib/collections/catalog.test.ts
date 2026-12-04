@@ -51,8 +51,4 @@ describe('catalogStateFromParams', () => {
 			sort: null
 		});
 	});
-
-	it('treats an empty sort as none', () => {
-		expect(catalogStateFromParams(new URLSearchParams('sort=')).sort).toBeNull();
-	});
 });

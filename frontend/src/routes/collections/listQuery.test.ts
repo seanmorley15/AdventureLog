@@ -18,11 +18,9 @@ describe('collectionListQuery', () => {
 		expect(r.params.has('status')).toBe(false);
 	});
 
-	it('defaults to most recently updated when nothing is chosen', () => {
+	it('sorts by updated by default and Trips by status', () => {
 		expect(q('').params.get('ordering')).toBe('-updated_at');
-	});
-
-	it('sorts Trips by status when no sort was chosen', () => {
+		expect(q('type=folder').params.get('ordering')).toBe('-updated_at');
 		const r = q('type=trip');
 		expect(r.order_by).toBe('status');
 		expect(r.params.get('ordering')).toBe('status');
@@ -30,9 +28,5 @@ describe('collectionListQuery', () => {
 
 	it('respects an explicit sort for Trips', () => {
 		expect(q('type=trip&order_by=name&order_direction=asc').params.get('ordering')).toBe('name');
-	});
-
-	it('does not default to status for other types', () => {
-		expect(q('type=folder').params.get('ordering')).toBe('-updated_at');
 	});
 });

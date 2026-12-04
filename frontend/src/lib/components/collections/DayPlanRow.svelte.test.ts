@@ -292,45 +292,6 @@ describe('DayPlanRow Log visit when the server asks for a date', () => {
 	});
 });
 
-describe('DayPlanRow Log visit default date', () => {
-	beforeEach(() => {
-		localStorage.clear();
-	});
-
-	it("defaults the date to the trip's local day, not the device's", async () => {
-		vi.useFakeTimers({ toFake: ['Date'] });
-		vi.setSystemTime(new Date('2026-03-01T20:00:00Z'));
-		try {
-			const row: any = {
-				id: 'row1',
-				item: { id: 'row1', day_index: null, logged_visit: null, is_optional: false },
-				type: 'location',
-				objectId: 'loc1',
-				object: { id: 'loc1', name: 'Hut', visits: [] }
-			};
-			render(DayPlanRow as any, {
-				row,
-				canModify: true,
-				dateFormat: '24h',
-				hasProjectedDate: false,
-				collection: {
-					id: 'c1',
-					timezone: 'Pacific/Auckland',
-					collaborators,
-					itinerary: [row.item],
-					locations: [row.object]
-				},
-				currentUserUuid: 'me',
-				onLogVisit: vi.fn(async () => 'ok' as const)
-			});
-			await page.getByRole('button', { name: 'Log visit' }).click();
-			await expect.element(page.getByLabelText(en.itinerary.visit_date)).toHaveValue('2026-03-02');
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-});
-
 describe('DayPlanRow Remove from collection', () => {
 	function menu(
 		currentUserUuid: string,

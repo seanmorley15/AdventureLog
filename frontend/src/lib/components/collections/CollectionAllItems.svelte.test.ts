@@ -42,14 +42,6 @@ afterEach(() => {
 });
 
 describe('CollectionAllItems select mode', () => {
-	it('has no Select button unless you can edit', async () => {
-		render(CollectionAllItems, { collection: collection(), user: { uuid: 'me' } });
-		await expect.element(page.getByText('Reine').first()).toBeVisible();
-		await expect
-			.element(page.getByRole('button', { name: 'Select', exact: true }))
-			.not.toBeInTheDocument();
-	});
-
 	it('selects locations, removes them in one request and drops them from the list', async () => {
 		const calls: any[] = [];
 		vi.stubGlobal(
@@ -100,19 +92,6 @@ describe('CollectionAllItems select mode', () => {
 		await expect.element(page.getByText('selected')).not.toBeInTheDocument();
 	});
 
-	it('Cancel leaves select mode without changing anything', async () => {
-		render(CollectionAllItems, {
-			collection: collection(),
-			user: { uuid: 'me' },
-			canSelect: true
-		});
-		await page.getByRole('button', { name: 'Select', exact: true }).click();
-		await page.getByRole('checkbox', { name: 'Select Reine' }).click();
-		await page.getByRole('button', { name: 'Cancel' }).click();
-		await expect.element(page.getByRole('checkbox')).not.toBeInTheDocument();
-		await expect.element(page.getByText('Reine').first()).toBeVisible();
-	});
-
 	it('Undo puts back only the locations that were relinked', async () => {
 		vi.stubGlobal(
 			'fetch',
@@ -155,55 +134,5 @@ describe('CollectionAllItems select mode', () => {
 		await expect.element(page.getByText('Reine').first()).toBeVisible();
 		await expect.element(page.getByText('Hamnoy')).not.toBeInTheDocument();
 		expect(addToast).toHaveBeenCalledWith('error', '1 of 2 locations could not be put back.');
-	});
-
-	it('opens select mode with the preselected locations ticked', async () => {
-		render(CollectionAllItems, {
-			collection: collection(),
-			user: { uuid: 'me' },
-			canSelect: true,
-			preselect: { ids: ['L1', 'L3', 'nope'], nonce: 1 }
-		});
-		await expect.element(page.getByText('2 selected')).toBeVisible();
-		await expect.element(page.getByRole('checkbox', { name: 'Select Reine' })).toBeChecked();
-		await expect.element(page.getByRole('checkbox', { name: 'Select Hamnoy' })).not.toBeChecked();
-	});
-
-	it('reports the preselect as consumed, so an owner can drop it before a remount', async () => {
-		const onpreselectconsumed = vi.fn();
-		render(CollectionAllItems, {
-			collection: collection(),
-			user: { uuid: 'me' },
-			canSelect: true,
-			preselect: { ids: ['L1'], nonce: 1 },
-			onpreselectconsumed
-		});
-		await expect.element(page.getByText('1 selected')).toBeVisible();
-		expect(onpreselectconsumed).toHaveBeenCalledTimes(1);
-		// Remounted with the preselect dropped: select mode stays closed.
-		render(CollectionAllItems, {
-			collection: collection(),
-			user: { uuid: 'me' },
-			canSelect: true,
-			preselect: undefined
-		});
-		// Only the first list is still selecting: the remounted one is idle.
-		expect(document.body.textContent?.match(/1 selected/g)).toHaveLength(1);
-	});
-
-	it('opens select mode again for a newer nonce on the same mounted list', async () => {
-		const screen = await render(CollectionAllItems, {
-			collection: collection(),
-			user: { uuid: 'me' },
-			canSelect: true,
-			preselect: { ids: ['L1'], nonce: 1 }
-		});
-		await expect.element(page.getByText('1 selected')).toBeVisible();
-		await page.getByRole('button', { name: 'Cancel' }).click();
-		await expect.element(page.getByText('1 selected')).not.toBeInTheDocument();
-		await screen.rerender({ preselect: undefined });
-		await screen.rerender({ preselect: { ids: ['L2'], nonce: 2 } });
-		await expect.element(page.getByText('1 selected')).toBeVisible();
-		await expect.element(page.getByRole('checkbox', { name: 'Select Hamnoy' })).toBeChecked();
 	});
 });

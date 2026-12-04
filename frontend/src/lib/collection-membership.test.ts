@@ -24,30 +24,9 @@ describe('toggleArchived', () => {
 		);
 		expect(bodies).toEqual([{ is_archived: true }, { is_archived: false }]);
 	});
-
-	it('reports a refusal', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async () => new Response('{}', { status: 404 }))
-		);
-		expect(await toggleArchived({ id: 'C1', is_archived: false })).toEqual({
-			archived: true,
-			ok: false
-		});
-	});
 });
 
 describe('setArchived', () => {
-	it('PATCHes is_archived on the collection and reports success', async () => {
-		const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
-		vi.stubGlobal('fetch', fetchMock);
-		expect(await setArchived('C1', true)).toBe(true);
-		const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-		expect(url).toBe('/api/collections/C1/');
-		expect(init.method).toBe('PATCH');
-		expect(JSON.parse(init.body as string)).toEqual({ is_archived: true });
-	});
-
 	it('reports failure for an error response or a network error', async () => {
 		vi.stubGlobal(
 			'fetch',

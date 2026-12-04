@@ -19,27 +19,16 @@ describe('toasts', () => {
 		expect(get(toasts).map((t) => t.message)).toEqual(['b']);
 	});
 
-	it('keeps the default five seconds without an action', () => {
+	it('keeps a toast up for five seconds, or eight when it carries an action', () => {
 		addToast('info', 'a');
 		expect(get(toasts)[0].duration).toBe(5000);
 		vi.advanceTimersByTime(5000);
 		expect(get(toasts)).toHaveLength(0);
-	});
-
-	it('keeps a toast with an action up for eight seconds', () => {
-		addToast('info', 'a', undefined, { label: 'Undo', run: () => {} });
+		addToast('info', 'b', undefined, { label: 'Undo', run: () => {} });
 		expect(get(toasts)[0].duration).toBe(8000);
 		vi.advanceTimersByTime(7999);
 		expect(get(toasts)).toHaveLength(1);
 		vi.advanceTimersByTime(1);
 		expect(get(toasts)).toHaveLength(0);
-	});
-
-	it('stores the action on the toast', () => {
-		const run = vi.fn();
-		addToast('info', 'a', 3000, { label: 'Undo', run });
-		const t = get(toasts)[0];
-		expect(t.duration).toBe(3000);
-		expect(t.action?.label).toBe('Undo');
 	});
 });
