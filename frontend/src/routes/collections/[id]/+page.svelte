@@ -51,6 +51,8 @@
 	import Plus from '~icons/mdi/plus';
 	import DotsHorizontal from '~icons/mdi/dots-horizontal';
 	import FilePdfBox from '~icons/mdi/file-pdf-box';
+	import ArchiveArrowDown from '~icons/mdi/archive-arrow-down';
+	import ArchiveArrowUp from '~icons/mdi/archive-arrow-up';
 	import ExitRun from '~icons/mdi/exit-run';
 	import LeaveCollectionDialog from '#lib/components/collections/LeaveCollectionDialog.svelte';
 	import MergeCopiesBanner from '#lib/components/collections/MergeCopiesBanner.svelte';
@@ -79,7 +81,7 @@
 	import EyeOutline from '~icons/mdi/eye-outline';
 	import { addToast } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
-	import { linkLocationToCollection } from '#lib/collection-membership.js';
+	import { linkLocationToCollection, setArchived } from '#lib/collection-membership.js';
 	import NoteModal from '#lib/components/NoteModal.svelte';
 	import ChecklistModal from '#lib/components/ChecklistModal.svelte';
 	import LodgingModal from '#lib/components/lodging/LodgingModal.svelte';
@@ -790,6 +792,24 @@
 	}
 
 	// A daisyUI dropdown stays open while it holds focus, so drop focus once an entry is chosen.
+	async function toggleArchived() {
+		if (!collection) return;
+		const archived = !collection.is_archived;
+		if (await setArchived(collection.id, archived)) {
+			collection.is_archived = archived;
+			addToast(
+				'info',
+				$t(
+					archived
+						? 'adventures.archived_collection_message'
+						: 'adventures.unarchived_collection_message'
+				)
+			);
+		} else {
+			addToast('error', $t('share.update_failed'));
+		}
+	}
+
 	function closeAddMenu() {
 		(document.activeElement as HTMLElement | null)?.blur();
 	}
@@ -1226,7 +1246,9 @@
 					></div>
 				</div>
 			{/if}
-			<div class="relative flex items-center gap-3 px-3 py-3 sm:gap-4 sm:px-4 sm:py-4">
+			<div
+				class="relative flex flex-wrap items-center gap-3 px-3 py-3 sm:flex-nowrap sm:gap-4 sm:px-4 sm:py-4"
+			>
 				{#if coverImage}
 					<div class="flex shrink-0 flex-col items-center gap-1">
 						<button
@@ -1264,7 +1286,7 @@
 						{/if}
 					</div>
 				{/if}
-				<div class="min-w-0 flex-1">
+				<div class="min-w-0 flex-1 basis-40">
 					<h1 class="truncate text-2xl font-bold sm:text-3xl">
 						{#if isFolderView}
 							<FolderMultiple class="mr-2 inline h-7 w-7 align-text-bottom" />
@@ -1303,7 +1325,7 @@
 						{#if isOwner}
 							<button
 								type="button"
-								class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom"
+								class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom max-sm:hidden"
 								data-tip={$t('adventures.edit_collection')}
 								aria-label={$t('adventures.edit_collection')}
 								onclick={() => (isCollectionModalOpen = true)}
@@ -1314,7 +1336,7 @@
 						{#if isOwner}
 							<button
 								type="button"
-								class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom"
+								class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom max-sm:hidden"
 								data-tip={$t('adventures.share')}
 								aria-label={$t('adventures.share')}
 								onclick={() => openShareSheet('people')}
@@ -1336,6 +1358,32 @@
 								tabindex="-1"
 								class="dropdown-content menu z-[110] w-56 rounded-box bg-base-300 p-2 text-base-content shadow-xl"
 							>
+								{#if isOwner}
+									<li class="sm:hidden">
+										<button
+											type="button"
+											onclick={() => {
+												closeAddMenu();
+												isCollectionModalOpen = true;
+											}}
+										>
+											<PencilIcon class="h-4 w-4 opacity-70" />
+											{$t('adventures.edit_collection')}
+										</button>
+									</li>
+									<li class="sm:hidden">
+										<button
+											type="button"
+											onclick={() => {
+												closeAddMenu();
+												openShareSheet('people');
+											}}
+										>
+											<ShareVariant class="h-4 w-4 opacity-70" />
+											{$t('adventures.share')}
+										</button>
+									</li>
+								{/if}
 								<li>
 									<button
 										type="button"
@@ -1360,6 +1408,25 @@
 										{$t('adventures.export_pdf')}
 									</button>
 								</li>
+								{#if isOwner}
+									<li>
+										<button
+											type="button"
+											onclick={() => {
+												closeAddMenu();
+												toggleArchived();
+											}}
+										>
+											{#if collection.is_archived}
+												<ArchiveArrowUp class="h-4 w-4 opacity-70" />
+												{$t('adventures.unarchive')}
+											{:else}
+												<ArchiveArrowDown class="h-4 w-4 opacity-70" />
+												{$t('adventures.archive')}
+											{/if}
+										</button>
+									</li>
+								{/if}
 								{#if canLeave}
 									<li>
 										<button

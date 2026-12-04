@@ -71,3 +71,17 @@ export function placementDays(
 		.map((p) => (p.is_global ? tripWide : p.day_index != null ? dayLabel(p.day_index) : ideas))
 		.join(', ');
 }
+
+/** Archive or unarchive a collection. True when the server accepted it. */
+export async function setArchived(id: string, archived: boolean): Promise<boolean> {
+	try {
+		const res = await fetch(`/api/collections/${id}/`, {
+			method: 'PATCH',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ is_archived: archived })
+		});
+		return res.ok;
+	} catch {
+		return false;
+	}
+}

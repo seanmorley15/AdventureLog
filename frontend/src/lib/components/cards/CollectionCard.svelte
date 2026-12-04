@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import type { Location, Collection, User, SlimCollection, ContentImage } from '#lib/types.js';
 	import { addToast } from '#lib/toasts.js';
+	import { setArchived } from '#lib/collection-membership.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import { t } from 'svelte-i18n';
 	import { jobErrorMessage, runExport } from '#lib/jobs.js';
@@ -117,14 +118,7 @@
 	}
 
 	async function archiveCollection(is_archived: boolean) {
-		let res = await fetch(`/api/collections/${collection.id}/`, {
-			method: 'PATCH',
-			headers: {
-				'Content-Type': 'application/json'
-			},
-			body: JSON.stringify({ is_archived: is_archived })
-		});
-		if (res.ok) {
+		if (await setArchived(collection.id, is_archived)) {
 			if (is_archived) {
 				addToast('info', $t('adventures.archived_collection_message'));
 				dispatch('archive', collection.id);
@@ -133,7 +127,7 @@
 				dispatch('unarchive', collection.id);
 			}
 		} else {
-			console.log('Error archiving collection');
+			addToast('error', $t('share.update_failed'));
 		}
 	}
 

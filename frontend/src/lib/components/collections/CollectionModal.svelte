@@ -11,6 +11,7 @@
 	import { defaultTimezone } from '#lib/dateUtils.js';
 	import TimezoneSelector from '../TimezoneSelector.svelte';
 	import CollectionShareSheet from './CollectionShareSheet.svelte';
+	import DeleteWarning from '../DeleteWarning.svelte';
 
 	// Icons
 	import CollectionIcon from '~icons/mdi/folder-multiple';
@@ -199,6 +200,19 @@
 		}
 	}
 
+	// Turning a trip into a folder waits for the in-app confirm; this holds the submit meanwhile.
+	let pendingSubmit: Event | null = null;
+	let confirmFolderOpen = $state(false);
+	let folderConfirmed = false;
+
+	function confirmTripToFolder() {
+		const event = pendingSubmit;
+		pendingSubmit = null;
+		if (!event) return;
+		folderConfirmed = true;
+		void handleSubmit(event).finally(() => (folderConfirmed = false));
+	}
+
 	async function handleSubmit(event: Event) {
 		event.preventDefault();
 		if (isSaving) return;
@@ -212,7 +226,9 @@
 			collection.end_date = null;
 		}
 
-		if (convertingToFolder && !window.confirm($t('collection.convert_to_folder_warning'))) {
+		if (convertingToFolder && !folderConfirmed) {
+			pendingSubmit = event;
+			confirmFolderOpen = true;
 			return;
 		}
 
@@ -768,6 +784,17 @@
 			</form>
 		</div>
 	</dialog>
+{/if}
+
+{#if confirmFolderOpen}
+	<DeleteWarning
+		title={$t('collection.trip_to_folder_title')}
+		button_text={$t('collection.trip_to_folder_button')}
+		description={$t('collection.trip_to_folder_confirm')}
+		is_warning={false}
+		on:close={() => (confirmFolderOpen = false)}
+		on:confirm={confirmTripToFolder}
+	/>
 {/if}
 
 <style>
