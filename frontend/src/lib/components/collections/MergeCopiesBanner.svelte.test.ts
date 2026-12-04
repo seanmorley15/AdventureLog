@@ -17,7 +17,8 @@ const copies = [
 		name: 'Hut',
 		my_visits: 2,
 		original_visits_matching: 2,
-		unmatched_visits: 0
+		unmatched_visits: 0,
+		hidden_visits: 0
 	},
 	{
 		copy_id: 'k2',
@@ -25,7 +26,8 @@ const copies = [
 		name: 'Lake',
 		my_visits: 1,
 		original_visits_matching: 1,
-		unmatched_visits: 0
+		unmatched_visits: 0,
+		hidden_visits: 0
 	},
 	{
 		copy_id: 'k3',
@@ -33,7 +35,8 @@ const copies = [
 		name: 'Pass',
 		my_visits: 1,
 		original_visits_matching: 0,
-		unmatched_visits: 1
+		unmatched_visits: 1,
+		hidden_visits: 0
 	}
 ];
 

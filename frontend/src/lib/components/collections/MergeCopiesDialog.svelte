@@ -28,7 +28,9 @@
 	const uid = $props.id();
 	const titleId = `merge-copies-${uid}`;
 	const target = untrack(() => ({ collectionId, copies }));
-	const mergeable = target.copies.filter((copy) => copy.unmatched_visits === 0);
+	const mergeable = target.copies.filter(
+		(copy) => copy.unmatched_visits === 0 && copy.hidden_visits === 0
+	);
 	let selected = $state<string[]>(mergeable.map((copy) => copy.copy_id));
 	let phase = $state<'checking' | 'ready' | 'error'>('checking');
 	let preview = $state<MergeResult | null>(null);
@@ -48,6 +50,7 @@
 		if (copy.unmatched_visits > 0) {
 			return $t('merge_copies.unmatched', { values: { count: copy.unmatched_visits } });
 		}
+		if (copy.hidden_visits > 0) return $t(skipReasonKey('hidden_visits'));
 		return null;
 	}
 	const chosen = $derived(

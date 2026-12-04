@@ -18728,8 +18728,14 @@ components:
           type: integer
           description: How many of the copy's visits have no visit on the same dates
             to go back to. A copy with any is not merged.
+        hidden_visits:
+          type: integer
+          description: How many of the copy's visits have a visit on the same dates
+            that you can no longer see, so they cannot go back to it. A copy with
+            any is not merged.
       required:
       - copy_id
+      - hidden_visits
       - my_visits
       - name
       - original_id
@@ -21011,6 +21017,7 @@ components:
       enum:
       - not_found
       - unmatched_visits
+      - hidden_visits
       - other_travelers
       - changed_notes
       - own_files
@@ -21019,6 +21026,7 @@ components:
       description: |-
         * `not_found` - not_found
         * `unmatched_visits` - unmatched_visits
+        * `hidden_visits` - hidden_visits
         * `other_travelers` - other_travelers
         * `changed_notes` - changed_notes
         * `own_files` - own_files
@@ -23887,10 +23895,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/ReasonEnum'
           description: |-
-            `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
+            `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
 
             * `not_found` - not_found
             * `unmatched_visits` - unmatched_visits
+            * `hidden_visits` - hidden_visits
             * `other_travelers` - other_travelers
             * `changed_notes` - changed_notes
             * `own_files` - own_files

@@ -9,7 +9,8 @@ one back: you become a traveler on the original's visits that are on the same da
 and the copy goes. Nobody is notified.
 
 Nothing is lost: a copy is skipped, untouched, when any of its visits has no visit to go back to
-(``unmatched_visits``), when someone else is on one of its visits (``other_travelers``), when one
+(``unmatched_visits``), or only one you can no longer see (``hidden_visits``: the original has a
+visit on those dates, but it is not yours to see, so the copy cannot go back to it), when someone else is on one of its visits (``other_travelers``), when one
 of its visits has notes the original's does not (``changed_notes``), when it holds photos, files
 or trails of its own that are not the original's (``own_files``), or when it is in a collection
 (``in_collections``). Only your own copies of places in the collection are merged; any other id is
@@ -40,9 +41,10 @@ def _copies(collection, user):
 
 def _plan(copy, user):
     """
-    ``(matches, reason)`` for merging one copy: ``matches`` pairs each of its visits with the
-    original visit it goes back to (``None`` when there is none); ``reason`` is why it cannot be
-    merged, or None.
+    ``(matches, reason, hidden)`` for merging one copy: ``matches`` pairs each of its visits with the
+    original visit it goes back to (``None`` when there is none you can see); ``reason`` is why it
+    cannot be merged, or None; ``hidden`` is how many unmatched visits have a same-dates visit on
+    the original that is hidden from ``user`` (never merged: it is not theirs to see).
     """
     originals = list(
         Visit.objects.filter(location=copy.copied_from).filter(visible_visits_q(user))
@@ -57,12 +59,19 @@ def _plan(copy, user):
             by_span[_span(visit)] = (visit, mine)
     visits = list(copy.visits.prefetch_related('travelers').order_by('start_date', 'pk'))
     matches = [(visit, by_span.get(_span(visit), (None, False))[0]) for visit in visits]
-    return matches, _blocker(copy, user, matches)
-
-
-def _blocker(copy, user, matches):
+    hidden = 0
     if any(original is None for _, original in matches):
-        return 'unmatched_visits'
+        hidden_spans = {_span(v) for v in Visit.objects.filter(location=copy.copied_from).exclude(
+            pk__in=[o.pk for o in originals]
+        )}
+        hidden = sum(1 for visit, original in matches if original is None and _span(visit) in hidden_spans)
+    return matches, _blocker(copy, user, matches, hidden), hidden
+
+
+def _blocker(copy, user, matches, hidden=0):
+    missing = sum(1 for _, original in matches if original is None)
+    if missing:
+        return 'unmatched_visits' if missing > hidden else 'hidden_visits'
     if any(t.pk != user.pk for visit, _ in matches for t in visit.travelers.all()):
         return 'other_travelers'
     if any(visit.notes and visit.notes != original.notes for visit, original in matches):
@@ -80,21 +89,23 @@ def _blocker(copy, user, matches):
 
 def my_duplicates(collection, user):
     """
-    ``[{copy_id, original_id, name, my_visits, original_visits_matching, unmatched_visits}]``: the
+    ``[{copy_id, original_id, name, my_visits, original_visits_matching, unmatched_visits, hidden_visits}]``: the
     requester's copies of places in ``collection``. ``my_visits`` is how many visits the copy has,
     ``original_visits_matching`` how many of the original's visits (that they can see) are on the
-    same dates as one of them, and ``unmatched_visits`` how many of the copy's have none.
+    same dates as one of them, ``unmatched_visits`` how many of the copy's have no visit at all on those
+    dates, and ``hidden_visits`` how many have one that is hidden from them.
     """
     result = []
     for copy in _copies(collection, user):
-        matches, _ = _plan(copy, user)
+        matches, _, hidden = _plan(copy, user)
         result.append({
             'copy_id': str(copy.pk),
             'original_id': str(copy.copied_from_id),
             'name': copy.name,
             'my_visits': len(matches),
             'original_visits_matching': len({original.pk for _, original in matches if original is not None}),
-            'unmatched_visits': sum(1 for _, original in matches if original is None),
+            'unmatched_visits': sum(1 for _, original in matches if original is None) - hidden,
+            'hidden_visits': hidden,
         })
     return result
 
@@ -160,7 +171,7 @@ def merge(collection, user, copy_ids, dry_run=False):
             if copy is None or not Location.objects.filter(pk=copy.pk).exists():
                 skipped.append({'copy_id': copy_id, 'reason': 'not_found'})
                 continue
-            matches, reason = _plan(copy, user)
+            matches, reason, _ = _plan(copy, user)
             if reason:
                 skipped.append({'copy_id': copy_id, 'reason': reason})
                 continue

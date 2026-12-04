@@ -325,7 +325,7 @@ class RejoinMergeTests(TempMedia, TravelerTestBase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json(), [{
             'copy_id': str(self.copy.pk), 'original_id': str(self.hut.pk), 'name': 'Hut',
-            'my_visits': 1, 'original_visits_matching': 1, 'unmatched_visits': 0,
+            'my_visits': 1, 'original_visits_matching': 1, 'unmatched_visits': 0, 'hidden_visits': 0,
         }])
         notes = Notification.objects.count()
 
@@ -378,13 +378,33 @@ class RejoinMergeTests(TempMedia, TravelerTestBase):
         self.assertEqual(Location.objects.get(pk=self.copy.pk).visits.count(), 2)
         self.assertFalse(self.shared.travelers.filter(pk=self.editor.pk).exists())
 
-    def test_a_visit_they_cannot_see_does_not_match(self):
-        # The owner's own visit on the copy's dates, outside the trip: hidden from the editor (D1).
+    def test_a_copy_whose_original_visit_is_hidden_says_so(self):
+        # The owner's visit on the copy's dates sits outside the trip's dates and the editor is not a
+        # traveler on it, so it is hidden from them: not "unmatched", but never merged either.
         self.shared.delete()
-        self.visit([self.owner], june(1), timezone='Europe/Oslo')
+        original = self.visit([self.owner], june(1), timezone='Europe/Oslo')
         self.trip.start_date, self.trip.end_date = june(10).date(), june(12).date()
         self.trip.save()
         self._rejoin()
+        listed = self.client.get(self._url('my-duplicates')).json()
+        self.assertEqual(
+            (listed[0]['my_visits'], listed[0]['original_visits_matching'], listed[0]['unmatched_visits'],
+             listed[0]['hidden_visits']),
+            (1, 0, 0, 1),
+        )
+        self.assertEqual(self._merge([self.copy.pk]).json(), self._skipped('hidden_visits'))
+        self.assertTrue(Location.objects.filter(pk=self.copy.pk).exists())
+        self.assertFalse(original.travelers.filter(pk=self.editor.pk).exists())
+
+    def test_a_copy_with_hidden_and_missing_visits_is_unmatched(self):
+        self.shared.delete()
+        self.visit([self.owner], june(1), timezone='Europe/Oslo')
+        self.visit([self.editor], june(20), location=self.copy)
+        self.trip.start_date, self.trip.end_date = june(10).date(), june(12).date()
+        self.trip.save()
+        self._rejoin()
+        listed = self.client.get(self._url('my-duplicates')).json()
+        self.assertEqual((listed[0]['unmatched_visits'], listed[0]['hidden_visits']), (1, 1))
         self.assertEqual(self._merge([self.copy.pk]).json(), self._skipped('unmatched_visits'))
 
     def test_only_your_own_copies(self):

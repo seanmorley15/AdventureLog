@@ -2561,6 +2561,7 @@
 		"done": "{count, plural, one {Merged # copy back into this trip.} other {Merged # copies back into this trip.}}",
 		"skipped_named": "{name} was left as it was. {reason}",
 		"failed": "Could not merge your copies.",
+		"reason_hidden_visits": "Your original visit is on this trip but you can't see it any more — ask the owner to add you as a traveler.",
 		"reason_not_found": "It is no longer one of your copies of a location in this trip.",
 		"reason_unmatched_visits": "One of its visits has no visit on the same dates here.",
 		"reason_other_travelers": "Someone else is on one of its visits.",

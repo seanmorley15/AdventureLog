@@ -6428,6 +6428,8 @@ export interface components {
             original_visits_matching: number;
             /** @description How many of the copy's visits have no visit on the same dates to go back to. A copy with any is not merged. */
             unmatched_visits: number;
+            /** @description How many of the copy's visits have a visit on the same dates that you can no longer see, so they cannot go back to it. A copy with any is not merged. */
+            hidden_visits: number;
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         Note: {
@@ -7472,13 +7474,14 @@ export interface components {
         /**
          * @description * `not_found` - not_found
          *     * `unmatched_visits` - unmatched_visits
+         *     * `hidden_visits` - hidden_visits
          *     * `other_travelers` - other_travelers
          *     * `changed_notes` - changed_notes
          *     * `own_files` - own_files
          *     * `in_collections` - in_collections
          * @enum {string}
          */
-        ReasonEnum: "not_found" | "unmatched_visits" | "other_travelers" | "changed_notes" | "own_files" | "in_collections";
+        ReasonEnum: "not_found" | "unmatched_visits" | "hidden_visits" | "other_travelers" | "changed_notes" | "own_files" | "in_collections";
         Recommendation: {
             id: string;
             external_id: string;
@@ -8737,10 +8740,11 @@ export interface components {
             /** Format: uuid */
             copy_id: string;
             /**
-             * @description `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
+             * @description `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
              *
              *     * `not_found` - not_found
              *     * `unmatched_visits` - unmatched_visits
+             *     * `hidden_visits` - hidden_visits
              *     * `other_travelers` - other_travelers
              *     * `changed_notes` - changed_notes
              *     * `own_files` - own_files

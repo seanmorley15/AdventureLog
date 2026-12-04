@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-SKIP_REASONS = ['not_found', 'unmatched_visits', 'other_travelers', 'changed_notes', 'own_files', 'in_collections']
+SKIP_REASONS = ['not_found', 'unmatched_visits', 'hidden_visits', 'other_travelers', 'changed_notes', 'own_files', 'in_collections']
 
 
 class MyDuplicateSerializer(serializers.Serializer):
@@ -16,6 +16,10 @@ class MyDuplicateSerializer(serializers.Serializer):
     unmatched_visits = serializers.IntegerField(
         help_text="How many of the copy's visits have no visit on the same dates to go back to. "
         'A copy with any is not merged.'
+    )
+    hidden_visits = serializers.IntegerField(
+        help_text="How many of the copy's visits have a visit on the same dates that you can no longer see, "
+        'so they cannot go back to it. A copy with any is not merged.'
     )
 
 
@@ -41,7 +45,9 @@ class _SkippedSerializer(serializers.Serializer):
     reason = serializers.ChoiceField(
         choices=SKIP_REASONS,
         help_text='`not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of '
-        'its visits has no visit on the same dates. `other_travelers`: someone else is on one of its visits. '
+        'its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates '
+        "that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on "
+        'one of its visits. '
         "`changed_notes`: one of its visits has notes the original's does not. `own_files`: it has photos, "
         "files or trails that are not the original's. `in_collections`: it is in a collection.",
     )
