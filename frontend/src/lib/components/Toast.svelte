@@ -68,7 +68,7 @@
 </script>
 
 <div bind:this={container} class="toast toast-top toast-end z-[9999] mt-16 gap-3 max-w-md px-4">
-	{#each toastList as { type, message, id }}
+	{#each toastList as { type, message, id, action } (id)}
 		<div
 			class="alert alert-{type} shadow-2xl backdrop-blur-xs rounded-2xl border-0 min-w-80 max-w-md animate-in slide-in-from-right-5 fade-in duration-300"
 			role="alert"
@@ -85,6 +85,19 @@
 				<div class="flex-1 min-w-0">
 					<p class="text-sm font-medium leading-relaxed break-words">{message}</p>
 				</div>
+
+				{#if action}
+					<button
+						type="button"
+						class="btn btn-sm btn-ghost shrink-0"
+						onclick={() => {
+							removeToast(id);
+							void action.run();
+						}}
+					>
+						{action.label}
+					</button>
+				{/if}
 
 				<!-- Close Button -->
 				<button

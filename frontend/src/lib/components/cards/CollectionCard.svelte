@@ -120,7 +120,14 @@
 	async function archiveCollection(is_archived: boolean) {
 		if (await setArchived(collection.id, is_archived)) {
 			if (is_archived) {
-				addToast('info', $t('adventures.archived_collection_message'));
+				const id = collection.id;
+				addToast('info', $t('adventures.archived_collection_message'), undefined, {
+					label: $t('collection.undo'),
+					run: async () => {
+						if (await setArchived(id, false)) dispatch('unarchive', id);
+						else addToast('error', $t('collection.archive_failed'));
+					}
+				});
 				dispatch('archive', collection.id);
 			} else {
 				addToast('info', $t('adventures.unarchived_collection_message'));

@@ -190,7 +190,7 @@ describe('LocationCard delete warning', () => {
 				removed_placements: 0
 			})
 		);
-		await expect.element(page.getByText(en.adventures.location_delete_confirm)).toBeVisible();
+		await expect.element(page.getByText(/Are you sure you want to delete Hut\?/)).toBeVisible();
 		expect(previews()).toHaveLength(1);
 	});
 
@@ -214,7 +214,7 @@ describe('LocationCard delete warning', () => {
 		};
 		render(LocationCard as any, { user: me, adventure: place('owner', [mine]), collection });
 		await openWarning();
-		await expect.element(page.getByText(en.adventures.location_delete_confirm)).toBeVisible();
+		await expect.element(page.getByText(/Are you sure you want to delete Hut\?/)).toBeVisible();
 		expect(spy.mock.calls.some(([u]) => u === '/api/locations/loc1/delete-preview/')).toBe(true);
 	});
 
@@ -233,7 +233,7 @@ describe('LocationCard delete warning', () => {
 		};
 		render(LocationCard as any, { user: me, adventure: place('owner', [mine]), collection });
 		await openWarning();
-		await expect.element(page.getByText(en.adventures.location_delete_confirm)).toBeVisible();
+		await expect.element(page.getByText(/Are you sure you want to delete Hut\?/)).toBeVisible();
 		expect(page.getByText(/traveled here too/).elements()).toHaveLength(0);
 	});
 

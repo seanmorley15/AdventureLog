@@ -5,6 +5,9 @@ import { flushSync } from 'svelte';
 import { addMessages, init } from 'svelte-i18n';
 import en from '../../../locales/en.json';
 import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
+import { addToast } from '#lib/toasts.js';
+
+vi.mock('#lib/toasts.js', () => ({ addToast: vi.fn() }));
 
 addMessages('en', en);
 init({ fallbackLocale: 'en', initialLocale: 'en' });
@@ -45,7 +48,13 @@ const props = () => ({
 	onclose: vi.fn()
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.mocked(addToast).mockClear();
+});
+
+const undoOf = (p: { onunlinked: ReturnType<typeof vi.fn> }) =>
+	p.onunlinked.mock.calls[0]?.[1] as { label: string; run: () => Promise<void> } | undefined;
 
 describe('UnlinkPlaceDialog', () => {
 	it('fetches the preview first and sends the real DELETE only after Remove', async () => {
@@ -75,7 +84,7 @@ describe('UnlinkPlaceDialog', () => {
 		expect(real(fetchMock)).toHaveLength(0);
 
 		await page.getByRole('button', { name: 'Remove', exact: true }).click();
-		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalledWith(2));
+		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalledWith(2, undefined));
 		expect(real(fetchMock)).toHaveLength(1);
 		expect(String(real(fetchMock)[0][0])).toBe('/api/locations/L1/collections/C1/');
 	});
@@ -248,5 +257,53 @@ describe('UnlinkPlaceDialog for a collaborator who added the location', () => {
 		expect(
 			page.getByRole('button', { name: en.adventures.delete_location_short }).elements()
 		).toHaveLength(0);
+	});
+});
+
+describe('UnlinkPlaceDialog undo', () => {
+	it('hands the host an Undo after a quiet unlink; it re-links once, even pressed twice', async () => {
+		const fetchMock = mockFetch();
+		const p = props();
+		render(UnlinkPlaceDialog, p);
+		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
+		const action = undoOf(p);
+		expect(action?.label).toBe(en.collection.undo);
+		// The dialog leaves the toast to the host: one toast, not two.
+		expect(addToast).not.toHaveBeenCalled();
+		const posts = () =>
+			fetchMock.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === 'POST');
+		expect(posts()).toHaveLength(0);
+		await action!.run();
+		await action!.run();
+		expect(posts()).toHaveLength(1);
+		expect(String(posts()[0][0])).toBe('/api/locations/L1/collections/C1/');
+	});
+
+	it('calls onrelinked once Undo has re-linked', async () => {
+		mockFetch();
+		const onrelinked = vi.fn();
+		const p = { ...props(), onrelinked };
+		render(UnlinkPlaceDialog, p);
+		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
+		await undoOf(p)!.run();
+		expect(onrelinked).toHaveBeenCalledTimes(1);
+	});
+
+	it('does not throw when Undo runs after the dialog is gone', async () => {
+		mockFetch();
+		const p = props();
+		const view = await render(UnlinkPlaceDialog, p);
+		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
+		view.unmount();
+		await expect(undoOf(p)!.run()).resolves.toBeUndefined();
+	});
+
+	it('offers no Undo when the dialog asked first', async () => {
+		mockFetch({ ...quietPreview, people_released: [sam] });
+		const p = props();
+		render(UnlinkPlaceDialog, p);
+		await page.getByRole('button', { name: 'Remove', exact: true }).click();
+		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
+		expect(undoOf(p)).toBeUndefined();
 	});
 });

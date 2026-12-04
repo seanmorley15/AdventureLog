@@ -21,7 +21,7 @@
 		Transportation,
 		Visit
 	} from '#lib/types.js';
-	import { addToast } from '#lib/toasts.js';
+	import { addToast, type ToastAction } from '#lib/toasts.js';
 	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
 	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
@@ -744,7 +744,7 @@
 		};
 	}
 
-	function unlinked(row: PlanRow) {
+	function unlinked(row: PlanRow, undo?: ToastAction) {
 		collection = {
 			...collection,
 			locations: (collection.locations ?? []).filter(
@@ -754,7 +754,18 @@
 				(item) => String(item.object_id) !== String(row.objectId)
 			)
 		};
-		addToast('info', $t('adventures.collection_remove_location_success'));
+		addToast('info', $t('adventures.collection_remove_location_success'), undefined, undo);
+	}
+
+	/** Undo put the location back in the trip (its day stops are not restored: it returns unplaced). */
+	function relinked(row: PlanRow) {
+		const location = row.object as Location | null;
+		if (!location) return;
+		const present = (collection.locations ?? []).some(
+			(item) => String(item.id) === String(location.id)
+		);
+		if (present) return;
+		collection = { ...collection, locations: [...(collection.locations ?? []), location] };
 	}
 
 	let placementEdit = $state<{
@@ -2144,7 +2155,8 @@
 				deletingLocation = row;
 			}}
 			quietPlacements={1}
-			onunlinked={() => unlinked(row)}
+			onunlinked={(_removed, undo) => unlinked(row, undo)}
+			onrelinked={() => relinked(row)}
 			onclose={() => (unlinking = null)}
 		/>
 	{/key}

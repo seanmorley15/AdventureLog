@@ -72,6 +72,15 @@
 		};
 	}
 
+	// Undo of a quiet unlink: the location is back in the trip (without its old day stops).
+	function handleLocationRelink(location: any) {
+		if (!location?.id) return;
+		const arr = (collection as any).locations;
+		if (!Array.isArray(arr) || arr.some((item: any) => String(item.id) === String(location.id)))
+			return;
+		(collection as any) = { ...(collection as any), locations: [...arr, location] };
+	}
+
 	function handleItemEdit(type: string, detail: any, initialStep: 'visits' | null = null) {
 		const updated = detail;
 		if (!updated || !updated.id) return;
@@ -244,6 +253,7 @@
 								on:editVisits={(e) => handleLocationEditVisits(e.detail)}
 								on:duplicate={(e) => handleLocationDuplicate(e.detail)}
 								on:unlink={(e) => handleItemDelete('locations', e.detail)}
+								on:relink={(e) => handleLocationRelink(e.detail)}
 							/>
 						</div>
 					{/each}

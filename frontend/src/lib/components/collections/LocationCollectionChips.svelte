@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
-	import { addToast } from '#lib/toasts.js';
+	import { addToast, type ToastAction } from '#lib/toasts.js';
 	import { fetchMembership, type CollectionMembership } from '#lib/collection-membership.js';
 	import CollectionPicker from './CollectionPicker.svelte';
 	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
@@ -58,8 +58,8 @@
 	// Delete location, chosen in the remove dialog instead.
 	let deleting = $state(false);
 
-	async function removed() {
-		addToast('info', $t('adventures.collection_remove_location_success'));
+	async function removed(_removed: number, undo?: ToastAction) {
+		addToast('info', $t('adventures.collection_remove_location_success'), undefined, undo);
 		await load();
 	}
 </script>
@@ -130,6 +130,7 @@
 				deleting = true;
 			}}
 			onunlinked={removed}
+			onrelinked={load}
 			onclose={() => (removing = null)}
 		/>
 	{/key}
@@ -139,6 +140,7 @@
 	<LocationDeleteConfirm
 		location={{
 			id: locationId,
+			name: locationName,
 			user: ownerUuid ? { uuid: ownerUuid } : null,
 			can_delete: canDelete
 		}}

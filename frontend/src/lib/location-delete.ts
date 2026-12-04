@@ -4,6 +4,7 @@ import type { TravelerLike } from '#lib/types.js';
 
 /** What deleting a location needs to know about it. List cards leave ``visits`` out. */
 export type DeletableLocation = {
+	name: string;
 	id: string;
 	user?: { uuid?: string } | null;
 	can_delete?: boolean;
@@ -69,9 +70,13 @@ export async function deleteLocation(
 type Translate = (key: string, options?: { values?: Record<string, string | number> }) => string;
 
 /** The confirm text: the usual warning, then who keeps a copy, then what of others' goes. */
-export function deleteWarningText(t: Translate, warning: DeleteWarning | null): string {
+export function deleteWarningText(
+	t: Translate,
+	warning: DeleteWarning | null,
+	name: string
+): string {
 	return [
-		t('adventures.location_delete_confirm'),
+		t('adventures.location_delete_confirm', { values: { name } }),
 		warning?.names.length
 			? t('adventures.location_delete_travelers', { values: { names: warning.names.join(', ') } })
 			: '',

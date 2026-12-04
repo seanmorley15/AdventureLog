@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
-	import { addToast } from '#lib/toasts.js';
+	import { addToast, type ToastAction } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import {
 		fetchMembership,
@@ -89,10 +89,15 @@
 	// The linked row being taken out. The dialog asks the server what that would change first.
 	let removing: CollectionMembership | null = $state(null);
 
-	function unlinked(row: CollectionMembership) {
+	function unlinked(row: CollectionMembership, undo?: ToastAction) {
 		row.is_linked = false;
 		row.placements = [];
-		addToast('info', $t('adventures.collection_remove_location_success'));
+		addToast('info', $t('adventures.collection_remove_location_success'), undefined, undo);
+		emit();
+	}
+
+	function relinked(row: CollectionMembership) {
+		row.is_linked = true;
 		emit();
 	}
 
@@ -265,7 +270,8 @@
 			collectionName={row.name}
 			{meUuid}
 			{addedByCollaborator}
-			onunlinked={() => unlinked(row)}
+			onunlinked={(_removed, undo) => unlinked(row, undo)}
+			onrelinked={() => relinked(row)}
 			onclose={() => (removing = null)}
 		/>
 	{/key}

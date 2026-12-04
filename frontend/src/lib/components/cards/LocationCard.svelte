@@ -21,7 +21,7 @@
 	import CalendarRemove from '~icons/mdi/calendar-remove';
 	import Globe from '~icons/mdi/globe';
 	import ImageOutline from '~icons/mdi/image-outline';
-	import { addToast } from '#lib/toasts.js';
+	import { addToast, type ToastAction } from '#lib/toasts.js';
 	import { copyToClipboard } from '#lib/index.js';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import CollectionPicker from '../collections/CollectionPicker.svelte';
@@ -128,7 +128,7 @@
 		}
 	}
 
-	let deleteDescription = $derived(deleteWarningText($t, deleteWarning));
+	let deleteDescription = $derived(deleteWarningText($t, deleteWarning, adventure.name));
 
 	async function deleteAdventure() {
 		const result = await deleteLocation(adventure.id);
@@ -163,13 +163,22 @@
 		if (collection?.id) isUnlinking = true;
 	}
 
-	function unlinked() {
+	function unlinked(_removed: number, undo?: ToastAction) {
 		if (!collection?.id) return;
 		adventure.collections = (adventure.collections ?? []).filter(
 			(c) => String(c) !== String(collection.id)
 		);
-		addToast('info', `${$t('adventures.collection_remove_location_success')}`);
+		addToast('info', `${$t('adventures.collection_remove_location_success')}`, undefined, undo);
 		dispatch('unlink', adventure);
+	}
+
+	/** Undo put it back in the trip: show it again, and tell the list that dropped it. */
+	function relinked() {
+		if (!collection?.id) return;
+		const ids = (adventure.collections ?? []).map(String);
+		if (!ids.includes(String(collection.id)))
+			adventure.collections = [...(adventure.collections ?? []), collection.id as any];
+		dispatch('relink', adventure);
 	}
 
 	let isDuplicating = $state(false);
@@ -274,6 +283,7 @@
 			void openDeleteWarning();
 		}}
 		onunlinked={unlinked}
+		onrelinked={relinked}
 		onclose={() => (isUnlinking = false)}
 	/>
 {/if}

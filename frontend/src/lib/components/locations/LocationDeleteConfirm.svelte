@@ -39,7 +39,7 @@
 		}
 	});
 
-	const description = $derived(deleteWarningText($t, warning));
+	const description = $derived(deleteWarningText($t, warning, target.name));
 
 	async function confirm() {
 		const result = await deleteLocation(target.id);

@@ -107,7 +107,7 @@
 		"timezone": "Timezone",
 		"no_visits": "No visits",
 		"collection_link_location_error": "Error linking location to collection",
-		"location_delete_confirm": "Are you sure you want to delete this location? This action cannot be undone.",
+		"location_delete_confirm": "Are you sure you want to delete {name}? This action cannot be undone.",
 		"checklist_delete_confirm": "Are you sure you want to delete this checklist? This action cannot be undone.",
 		"note_delete_confirm": "Are you sure you want to delete this note? This action cannot be undone.",
 		"transportation_delete_confirm": "Are you sure you want to delete this transportation? This action cannot be undone.",
@@ -1052,6 +1052,7 @@
 		"trip_emails_desc": "Turned off, you still see everything in the Inbox, but no email is sent."
 	},
 	"collection": {
+		"undo": "Undo",
 		"trip_timezone": "Trip time zone",
 		"trip_timezone_hint": "New visits, stays and journeys in this trip start in this time zone.",
 		"save_and_share": "Save & share",

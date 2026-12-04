@@ -1,9 +1,12 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
-	import { addToast } from '#lib/toasts.js';
+	import { addToast, type ToastAction } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
-	import { unlinkLocationFromCollection } from '#lib/collection-membership.js';
+	import {
+		linkLocationToCollection,
+		unlinkLocationFromCollection
+	} from '#lib/collection-membership.js';
 	import { fetchUnlinkPreview, hasTravelerImpact } from '#lib/traveler-impact.js';
 	import ImpactDialog, { type ImpactPreview } from './ImpactDialog.svelte';
 
@@ -29,7 +32,13 @@
 		/** Delete location was chosen instead: the host closes this and opens the delete confirm. */
 		ondelete?: () => void;
 		/** The place left the trip; ``removed`` stops went from the plan. */
-		onunlinked: (removed: number) => void;
+		/**
+		 * The place left the trip. After a removal nobody was asked about, ``undo`` is the action the
+		 * host puts on its own "removed" toast (one toast, with Undo); it is left out when a dialog asked.
+		 */
+		onunlinked: (removed: number, undo?: ToastAction) => void;
+		/** Undo put the place back: hosts show it again, the way they dropped it on unlinking. */
+		onrelinked?: () => void;
 		onclose: () => void;
 	}
 
@@ -44,6 +53,7 @@
 		canDelete = false,
 		ondelete,
 		onunlinked,
+		onrelinked,
 		onclose
 	}: Props = $props();
 
@@ -60,8 +70,35 @@
 			);
 			return false;
 		}
-		onunlinked(change.removed);
+		onunlinked(change.removed, wasQuiet ? buildUndo() : undefined);
 		return true;
+	}
+
+	/** The last preview was quiet: nothing asked, so the way back is an Undo on a toast. */
+	let wasQuiet = false;
+
+	/**
+	 * Undo outlives this dialog (the toast stays up after it closes), so it holds no component
+	 * state: only the fixed target, the host's callback and a once-flag.
+	 */
+	function buildUndo(): ToastAction {
+		const { locationId: loc, collectionId: col } = target;
+		const relinked = onrelinked;
+		const message = $t('adventures.collection_link_location_error');
+		let used = false;
+		return {
+			label: $t('collection.undo'),
+			run: async () => {
+				if (used) return;
+				used = true;
+				const back = await linkLocationToCollection(loc, col);
+				if (!back.ok) {
+					addToast('error', apiErrorMessage(back.error, message));
+					return;
+				}
+				relinked?.();
+			}
+		};
 	}
 
 	// A collaborator taking their own addition out leaves it on the owner's account: always say so.
@@ -69,10 +106,13 @@
 		() => addedByCollaborator && Boolean(ownerUuid) && Boolean(meUuid) && ownerUuid !== meUuid
 	);
 
-	const quiet = (preview: ImpactPreview) =>
-		!staysWithOwner &&
-		!hasTravelerImpact(preview) &&
-		(preview.removed_placements ?? 0) <= quietPlacements;
+	const quiet = (preview: ImpactPreview) => {
+		wasQuiet =
+			!staysWithOwner &&
+			!hasTravelerImpact(preview) &&
+			(preview.removed_placements ?? 0) <= quietPlacements;
+		return wasQuiet;
+	};
 </script>
 
 <ImpactDialog
