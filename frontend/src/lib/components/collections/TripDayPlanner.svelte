@@ -141,7 +141,6 @@
 	const days = $derived(indexedDays(collection));
 	const dayCount = $derived(days.length);
 	const anchored = $derived(Boolean(collection.start_date));
-	const today = new Date().toISOString().slice(0, 10);
 	// Today where the trip happens, for the Today badge and opening on today (#1346).
 	const tripDate = $derived(tripToday(collection.timezone));
 
@@ -447,7 +446,7 @@
 				// Visited means you were there: someone else's visit, or one to come, does not count.
 				is_visited:
 					location.is_visited ||
-					added.some((visit) => visitStatus(visit, currentUserUuid, today) === 'visited')
+					added.some((visit) => visitStatus(visit, currentUserUuid, tripDate) === 'visited')
 			};
 		});
 	}
@@ -465,7 +464,7 @@
 				...location,
 				visits,
 				is_visited: known
-					? visits.some((visit) => visitStatus(visit, currentUserUuid, today) === 'visited')
+					? visits.some((visit) => visitStatus(visit, currentUserUuid, tripDate) === 'visited')
 					: location.is_visited
 			};
 		});
@@ -1012,7 +1011,7 @@
 	// ---------------------------------------------------------------- log day
 
 	let logDayPromptFor = $state<string | null>(null);
-	let logDayDate = $state(today);
+	let logDayDate = $state(tripToday(collection.timezone));
 	let loggingDay = $state<string | null>(null);
 	let logDayTravelers = $state<string[]>([]);
 	/** The server wanted a date even though the trip seemed to have one. */

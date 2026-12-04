@@ -11,6 +11,7 @@
 		recordedVisit as findRecordedVisit,
 		recordedVisitId,
 		initialTravelers,
+		tripToday,
 		visitStatus,
 		type LogVisitResult,
 		type PlanRow
@@ -124,7 +125,9 @@
 	function dismissOnEscape(event: KeyboardEvent) {
 		if (askingDate && event.key === 'Escape') closeLogPrompt();
 	}
-	let visitDate = $state(new Date().toISOString().slice(0, 10));
+	// Read once: the date input is the user's to edit after this.
+	// svelte-ignore state_referenced_locally
+	let visitDate = $state(tripToday(collection?.timezone));
 	let logging = $state(false);
 	let joining = $state(false);
 	/** The server wanted a date even though the trip seemed to have one. */
@@ -226,7 +229,11 @@
 	);
 	const travelers = $derived(visit?.travelers ?? []);
 	// Green "Visited" is only for a visit you were on that has started; otherwise it is "Logged".
-	const visitState = $derived(isLogged ? (visitStatus(visit, currentUserUuid) ?? 'logged') : null);
+	const visitState = $derived(
+		isLogged
+			? (visitStatus(visit, currentUserUuid, tripToday(collection?.timezone)) ?? 'logged')
+			: null
+	);
 	const canJoin = $derived(
 		isLogged &&
 			!continuation &&

@@ -202,7 +202,7 @@ export function pinCoversDay(pin: PlanPin, day: number): boolean {
 export function visitStatus(
 	visit: Pick<Visit, 'start_date' | 'travelers'> | null | undefined,
 	currentUserUuid: string | null | undefined,
-	today: string = new Date().toISOString().slice(0, 10)
+	today: string = tripToday(null)
 ): 'visited' | 'logged' | null {
 	if (!visit) return null;
 	const mine = Boolean(
