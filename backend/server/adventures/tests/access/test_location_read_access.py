@@ -104,3 +104,47 @@ class LocationAdditionalInfoAccessTests(APITestCase):
 
         self.assertIn(response.status_code, (403, 404))
         self.assertEqual(Location.objects.filter(name__startswith='Copy of').count(), 0)
+
+
+class GuestLinkLocationRetrieveTests(APITestCase):
+    def setUp(self):
+        self.owner = make_user('guest-owner')
+        self.stranger = make_user('guest-stranger')
+        self.trip = Collection.objects.create(user=self.owner, name='Trip')
+        self.guest_link = CollectionGuestLink.objects.create(collection=self.trip, role='viewer')
+        self.place = Location.objects.create(user=self.owner, name='Hut')
+        self.place.collections.add(self.trip)
+        self.loose_place = Location.objects.create(user=self.owner, name='Home')
+        self.header = {'HTTP_X_GUEST_TOKEN': self.guest_link.token}
+
+    def get(self, location, user=None, **extra):
+        self.client.force_authenticate(user=user)
+        return self.client.get(f'/api/locations/{location.id}/', **extra)
+
+    def test_guest_link_reads_a_private_location_in_its_collection(self):
+        response = self.get(self.place, **self.header)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['id'], str(self.place.id))
+
+    def test_signed_in_non_member_with_guest_token_reads_the_location(self):
+        self.assertEqual(self.get(self.place, self.stranger).status_code, 404)
+        self.assertEqual(self.get(self.place, self.stranger, **self.header).status_code, 200)
+
+    def test_guest_link_cannot_read_a_location_outside_its_collection(self):
+        self.assertEqual(self.get(self.loose_place, **self.header).status_code, 404)
+
+    def test_revoked_guest_link_gets_404(self):
+        self.guest_link.delete()
+
+        self.assertEqual(self.get(self.place, **self.header).status_code, 404)
+
+    def test_guest_link_cannot_patch(self):
+        self.client.force_authenticate(user=None)
+        response = self.client.patch(
+            f'/api/locations/{self.place.id}/', {'name': 'Changed'}, format='json', **self.header
+        )
+
+        self.assertIn(response.status_code, (403, 404))
+        self.place.refresh_from_db()
+        self.assertEqual(self.place.name, 'Hut')

@@ -2,16 +2,19 @@ import type { PageServerLoad } from './$types';
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 import type { Location } from '#lib/types.js';
 import { buildLocationShareMeta } from '#lib/shareMeta.server.js';
+import { GUEST_COOKIE } from '#lib/server/django-proxy.js';
 import { djangoSessionJson } from '#lib/server/django-auth.js';
 import { parseImmichIntegration, type IntegrationsResponse } from '#lib/integrations.js';
 const endpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
 
 export const load = (async (event) => {
 	const id = event.params as { id: string };
+	const guestToken = event.cookies.get(GUEST_COOKIE);
 	const [request, integrations] = await Promise.all([
 		fetch(`${endpoint}/api/locations/${id.id}/`, {
 			headers: {
-				Cookie: `sessionid=${event.cookies.get('sessionid')}`
+				Cookie: `sessionid=${event.cookies.get('sessionid')}`,
+				...(guestToken ? { 'X-Guest-Token': guestToken } : {})
 			},
 			credentials: 'include'
 		}),

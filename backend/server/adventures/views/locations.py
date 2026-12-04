@@ -5,7 +5,7 @@ from django.contrib.gis.db.models.functions import Distance
 from django.db import transaction
 from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, Subquery
 from django.db.models.functions import Lower
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.utils import timezone
 from drf_spectacular.utils import (
     OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view,
@@ -169,6 +169,17 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         if self.action == 'retrieve':
             return optimize_locations(queryset)
         return queryset
+
+    def retrieve(self, request, *args, **kwargs):
+        try:
+            return super().retrieve(request, *args, **kwargs)
+        except (Http404, NotFound):
+            # Guest links can read places in their collection, which the detail queryset leaves out.
+            pk = as_uuid(kwargs.get(self.lookup_field or 'pk'))
+            location = Location.objects.filter(pk=pk).first() if pk else None
+            if location is None or not can_read_location(request, location):
+                raise NotFound('Location not found.')
+            return Response(self.get_serializer(location).data)
 
     # ==================== LIST ====================
 
