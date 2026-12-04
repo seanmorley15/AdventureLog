@@ -186,15 +186,25 @@ def inbox_queryset(user):
     Comments a user may want to see: the private plans they belong to and the stories
     they own. Their own comments are left out.
     """
-    from django.db.models import Q
+    from django.db.models import F, OuterRef, Q, Subquery
 
-    from adventures.models import Collection, CollectionComment
+    from adventures.models import Collection, CollectionComment, CollectionMember
 
-    member_of = Collection.objects.filter(shared_with=user).values('pk')
+    # A member only sees comments from after they joined; owners see everything.
+    joined_at = CollectionMember.objects.filter(
+        collection=OuterRef('collection'), user=user
+    ).values('created_at')[:1]
     owned = Collection.objects.filter(user=user).values('pk')
-    return CollectionComment.objects.filter(
-        Q(collection__in=owned) | Q(collection__in=member_of, is_story=False)
-    ).exclude(author_user=user)
+    member_of = Collection.objects.filter(shared_with=user).values('pk')
+    return (
+        CollectionComment.objects.annotate(_joined_at=Subquery(joined_at))
+        .filter(
+            Q(collection__in=owned)
+            | Q(collection__in=member_of, is_story=False)
+            & (Q(_joined_at__isnull=True) | Q(created_at__gte=F('_joined_at')))
+        )
+        .exclude(author_user=user)
+    )
 
 
 def unread_comment_count(user):

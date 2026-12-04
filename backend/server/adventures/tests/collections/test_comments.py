@@ -126,6 +126,45 @@ class PlanCommentTests(CommentTestBase):
         self.as_user(self.editor)
         self.assertEqual(self.client.get(f'{COMMENTS}inbox/').json()['comments'], [])
 
+    def _inbox(self):
+        return self.client.get(f'{COMMENTS}inbox/').json()
+
+    def test_new_member_does_not_see_comments_from_before_they_joined(self):
+        self.as_user(self.owner)
+        self.post(body='Old news')
+        self.trip.shared_with.add(self.stranger)
+        self.as_user(self.stranger)
+        inbox = self._inbox()
+        self.assertEqual(inbox['unread_count'], 0)
+        self.assertEqual(inbox['comments'], [])
+
+    def test_comment_after_joining_is_unread(self):
+        self.as_user(self.owner)
+        self.post(body='Old news')
+        self.trip.shared_with.add(self.stranger)
+        self.post(body='Welcome')
+        self.as_user(self.stranger)
+        inbox = self._inbox()
+        self.assertEqual(inbox['unread_count'], 1)
+        self.assertEqual([c['excerpt'] for c in inbox['comments']], ['Welcome'])
+
+    def test_rejoining_resets_the_cutoff(self):
+        self.trip.shared_with.add(self.stranger)
+        self.as_user(self.owner)
+        self.post(body='While a member')
+        self.trip.shared_with.remove(self.stranger)
+        self.trip.shared_with.add(self.stranger)
+        self.as_user(self.stranger)
+        inbox = self._inbox()
+        self.assertEqual(inbox['unread_count'], 0)
+        self.assertEqual(inbox['comments'], [])
+
+    def test_owner_still_sees_every_comment(self):
+        self.as_user(self.editor)
+        self.post(body='Hello')
+        self.as_user(self.owner)
+        self.assertEqual(self._inbox()['unread_count'], 1)
+
 
 @override_settings(ALLOW_PUBLIC_ACCESS=True)
 class StoryCommentTests(CommentTestBase):
