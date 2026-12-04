@@ -559,7 +559,7 @@
 			{:else}
 				<span class="inline-flex items-center gap-1.5 text-base-content/60">
 					<CircleOutline class="h-4 w-4" />
-					{$t('adventures.not_visited')}
+					{$t('adventures.status_planned')}
 				</span>
 			{/if}
 			{#if visitCount > 0}

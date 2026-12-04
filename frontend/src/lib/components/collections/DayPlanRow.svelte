@@ -443,6 +443,7 @@
 			{#if isLogged}
 				<a
 					href={`/locations/${row.objectId}#visit-${recordedVisit}`}
+					title={visitState === 'visited' ? undefined : $t('itinerary.logged_hint')}
 					class={[
 						'badge gap-1 px-2 py-3 font-medium',
 						visitState === 'visited' ? 'badge-success' : 'badge-ghost'

@@ -6,6 +6,7 @@ import type { Location, Collection, SlimCollection } from '#lib/types.js';
 import type { Actions } from '@sveltejs/kit';
 import { fetchCSRFToken } from '#lib/index.server.js';
 import { checkLink } from '#lib';
+import { collectionListQuery } from './listQuery';
 
 const serverEndpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
 
@@ -19,18 +20,9 @@ export const load = (async (event) => {
 		return redirect(302, '/login');
 	}
 
-	// Get sorting and filtering parameters from URL
-	const requestedOrder = event.url.searchParams.get('order_by') || 'updated_at';
-	const order_by = ['updated_at', 'name', 'start_date'].includes(requestedOrder)
-		? requestedOrder
-		: 'updated_at';
-	const order_direction = event.url.searchParams.get('order_direction') || 'desc';
-	const rawStatus = event.url.searchParams.get('status') || '';
-	const rawType = event.url.searchParams.get('type') || '';
-	// Older links used status=folder. The list API filters that with type=folder.
-	const type = rawStatus === 'folder' ? 'folder' : rawType;
-	const status = rawStatus === 'folder' ? '' : rawStatus;
-	const page = event.url.searchParams.get('page') || '1';
+	const { order_by, order_direction, status, type, page, ordering, params } = collectionListQuery(
+		event.url.searchParams
+	);
 	const currentPage = parseInt(page);
 
 	// Common headers for all requests
@@ -38,15 +30,6 @@ export const load = (async (event) => {
 		Cookie: `sessionid=${sessionId}`
 	};
 
-	// The page keeps order_by/order_direction in its own URL; the API takes one `ordering`.
-	const ordering = `${order_direction === 'desc' ? '-' : ''}${order_by}`;
-	const params = new URLSearchParams({ ordering, page });
-	if (status === 'upcoming' || status === 'in_progress' || status === 'completed') {
-		params.set('status', status);
-	}
-	if (type === 'folder' || type === 'trip') {
-		params.set('type', type);
-	}
 	// The shared and archived tabs show everything, as before: one large page, in the chosen order.
 	const allOf = (extra: Record<string, string>) =>
 		new URLSearchParams({ ordering, page_size: '1000', ...extra });

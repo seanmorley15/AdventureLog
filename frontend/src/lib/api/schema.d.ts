@@ -11268,7 +11268,7 @@ export interface operations {
                  */
                 membership?: "owned" | "shared";
                 /**
-                 * @description Collections without a start date come last when sorting by it.
+                 * @description Collections without a start date come last when sorting by it. `status` lists trips in progress, then upcoming, then completed, then undated.
                  *
                  *     * `name` - name
                  *     * `-name` - -name
@@ -11276,8 +11276,9 @@ export interface operations {
                  *     * `-updated_at` - -updated_at
                  *     * `start_date` - start_date
                  *     * `-start_date` - -start_date
+                 *     * `status` - status
                  */
-                ordering?: "name" | "-name" | "updated_at" | "-updated_at" | "start_date" | "-start_date";
+                ordering?: "name" | "-name" | "updated_at" | "-updated_at" | "start_date" | "-start_date" | "status";
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 /** @description Number of results to return per page. */

@@ -1190,6 +1190,7 @@
 											: 'bg-base-300 text-base-content'
 									]}
 									aria-label={pin.visited ? $t('itinerary.visited') : $t('itinerary.logged')}
+									title={pin.visited ? undefined : $t('itinerary.logged_hint')}
 									onclick={(e) => e.stopPropagation()}
 								>
 									✓

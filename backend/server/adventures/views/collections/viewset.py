@@ -1,4 +1,6 @@
-from django.db.models import Count, F, Q, Prefetch
+from datetime import date
+
+from django.db.models import Case, Count, F, IntegerField, Q, Prefetch, Value, When
 from django.db.models.functions import Lower
 from django.db import transaction
 from drf_spectacular.utils import (
@@ -135,6 +137,20 @@ class CollectionViewSet(
         elif order_by == 'start_date':
             # Collections without a start date go last in either direction.
             ordering = [F('start_date').desc(nulls_last=True) if descending else F('start_date').asc(nulls_last=True)]
+        elif order_by == 'status':
+            # In progress, upcoming, completed, then undated; soonest first within a group.
+            today = date.today()
+            queryset = queryset.annotate(
+                status_rank=Case(
+                    When(start_date__isnull=True, then=Value(3)),
+                    When(end_date__isnull=True, then=Value(3)),
+                    When(start_date__gt=today, then=Value(1)),
+                    When(end_date__lt=today, then=Value(2)),
+                    default=Value(0),
+                    output_field=IntegerField(),
+                )
+            )
+            ordering = [F('status_rank').asc(), F('start_date').asc(nulls_last=True), F('name').asc()]
         else:
             ordering = [F('updated_at').desc() if descending else F('updated_at').asc()]
 

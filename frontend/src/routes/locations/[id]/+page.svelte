@@ -503,7 +503,7 @@
 			{:else}
 				<span class="badge badge-warning gap-1">
 					<ClockOutline class="h-3.5 w-3.5" />
-					{$t('adventures.not_visited')}
+					{$t('adventures.status_planned')}
 				</span>
 			{/if}
 			{#if adventure && adventure.visits.length > 0}

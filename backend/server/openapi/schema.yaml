@@ -2467,11 +2467,12 @@ paths:
           - -updated_at
           - start_date
           - -start_date
+          - status
           type: string
           default: name
           minLength: 1
         description: |-
-          Collections without a start date come last when sorting by it.
+          Collections without a start date come last when sorting by it. `status` lists trips in progress, then upcoming, then completed, then undated.
 
           * `name` - name
           * `-name` - -name
@@ -2479,6 +2480,7 @@ paths:
           * `-updated_at` - -updated_at
           * `start_date` - start_date
           * `-start_date` - -start_date
+          * `status` - status
       - name: page
         required: false
         in: query

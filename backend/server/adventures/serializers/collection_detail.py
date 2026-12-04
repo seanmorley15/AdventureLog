@@ -9,7 +9,7 @@ from .backup import RestoreSummarySerializer
 from .collection import CollectionSerializer
 from .itinerary import CollectionItineraryDaySerializer, CollectionItineraryItemSerializer
 
-COLLECTION_ORDERING = ['name', '-name', 'updated_at', '-updated_at', 'start_date', '-start_date']
+COLLECTION_ORDERING = ['name', '-name', 'updated_at', '-updated_at', 'start_date', '-start_date', 'status']
 
 
 class CollectionListQuerySerializer(serializers.Serializer):
@@ -28,7 +28,8 @@ class CollectionListQuerySerializer(serializers.Serializer):
     )
     ordering = serializers.ChoiceField(
         choices=COLLECTION_ORDERING, default='name',
-        help_text='Collections without a start date come last when sorting by it.',
+        help_text='Collections without a start date come last when sorting by it. `status` lists trips in progress, '
+        'then upcoming, then completed, then undated.',
     )
 
 

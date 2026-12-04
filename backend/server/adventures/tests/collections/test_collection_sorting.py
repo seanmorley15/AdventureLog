@@ -60,3 +60,18 @@ class CollectionSortingTests(APITestCase):
         response = self.client.get('/api/collections/', {'ordering': 'bogus'})
         self.assertEqual(response.status_code, 400)
         self.assertIn('ordering', response.json()['fields'])
+
+    def test_status_ordering_puts_trips_in_progress_first(self):
+        today = date.today()
+        for name, start, end in [
+            ('done', today - timedelta(days=20), today - timedelta(days=10)),
+            ('soon', today + timedelta(days=10), today + timedelta(days=12)),
+            ('now', today - timedelta(days=1), today + timedelta(days=1)),
+            ('later', today + timedelta(days=30), today + timedelta(days=32)),
+            ('undated trip', None, None),
+        ]:
+            Collection.objects.create(user=self.user, name=name, start_date=start, end_date=end, type='trip')
+        names = self.names(type='trip', ordering='status')
+        self.assertEqual(names[:3], ['now', 'soon', 'later'])
+        self.assertIn('done', names[3:-1])
+        self.assertEqual(names[-1], 'undated trip')

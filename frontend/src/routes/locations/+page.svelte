@@ -479,7 +479,7 @@
 											: 'btn-ghost text-base-content/60'}"
 										onclick={() => updateVisitedFilter('false')}
 									>
-										{$t('adventures.not_visited')}
+										{$t('adventures.status_planned')}
 									</button>
 								</div>
 							</div>

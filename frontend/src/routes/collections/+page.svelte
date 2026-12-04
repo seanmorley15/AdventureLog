@@ -49,6 +49,7 @@
 	let orderBy = $state('updated_at');
 	let orderDirection = $state('asc');
 	let statusFilter = $state('');
+	let typeFilter = $state('');
 
 	let invites: CollectionInvite[] = $state<CollectionInvite[]>([]);
 
@@ -60,7 +61,8 @@
 		currentPage = data.props.currentPage || 1;
 		orderBy = data.props.order_by || 'updated_at';
 		orderDirection = data.props.order_direction || 'asc';
-		statusFilter = data.props.type === 'folder' ? 'folder' : data.props.status || '';
+		statusFilter = data.props.status || '';
+		typeFilter = data.props.type || '';
 		invites = data.props.invites || [];
 	});
 
@@ -129,18 +131,22 @@
 		}
 	}
 
-	async function updateStatusFilter(status: string) {
+	async function updateFilter(key: 'type' | 'status', value: string) {
 		const url = new URL(page.url.href);
-		url.searchParams.delete('status');
-		url.searchParams.delete('type');
-		if (status === 'folder') {
+		url.searchParams.delete('status', 'folder');
+		if (value) {
+			url.searchParams.set(key, value);
+		} else {
+			url.searchParams.delete(key);
+		}
+		// A legacy ?status=folder link means type=folder; keep it when only the status changes.
+		if (key === 'status' && page.url.searchParams.get('status') === 'folder') {
 			url.searchParams.set('type', 'folder');
-		} else if (status) {
-			url.searchParams.set('status', status);
 		}
 		url.searchParams.set('page', '1'); // Reset to first page when filter changes
 		currentPage = 1;
-		statusFilter = status;
+		if (key === 'type') typeFilter = value;
+		else statusFilter = value;
 		await goto(url.toString(), { refreshAll: true, replace: true });
 		if (data.props.adventures) {
 			collections = data.props.adventures;
@@ -629,11 +635,52 @@
 
 					<!-- Only show sort options for collection views, not invites -->
 					{#if activeView !== 'invites'}
-						<!-- Status Filter -->
+						<!-- Type filter -->
 						<div class="card bg-base-200/50 p-4 mb-4">
 							<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
 								<Filter class="w-5 h-5" />
-								{$t('adventures.status_filter')}
+								{$t('adventures.type_filter')}
+							</h3>
+
+							<div class="flex flex-col">
+								<label class="filter-option">
+									<input
+										type="radio"
+										name="type_filter"
+										class="radio radio-primary"
+										checked={typeFilter === ''}
+										onchange={() => updateFilter('type', '')}
+									/>
+									<span class="text-sm leading-snug min-w-0">{$t('adventures.all')}</span>
+								</label>
+								<label class="filter-option">
+									<input
+										type="radio"
+										name="type_filter"
+										class="radio radio-primary"
+										checked={typeFilter === 'folder'}
+										onchange={() => updateFilter('type', 'folder')}
+									/>
+									<span class="text-sm leading-snug min-w-0">📁 {$t('adventures.folders')}</span>
+								</label>
+								<label class="filter-option">
+									<input
+										type="radio"
+										name="type_filter"
+										class="radio radio-primary"
+										checked={typeFilter === 'trip'}
+										onchange={() => updateFilter('type', 'trip')}
+									/>
+									<span class="text-sm leading-snug min-w-0">🧳 {$t('adventures.trips')}</span>
+								</label>
+							</div>
+						</div>
+
+						<!-- Status filter -->
+						<div class="card bg-base-200/50 p-4 mb-4">
+							<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
+								<Filter class="w-5 h-5" />
+								{$t('adventures.status_label')}
 							</h3>
 
 							<div class="flex flex-col">
@@ -643,7 +690,7 @@
 										name="status_filter"
 										class="radio radio-primary"
 										checked={statusFilter === ''}
-										onchange={() => updateStatusFilter('')}
+										onchange={() => updateFilter('status', '')}
 									/>
 									<span class="text-sm leading-snug min-w-0">{$t('adventures.all')}</span>
 								</label>
@@ -652,18 +699,8 @@
 										type="radio"
 										name="status_filter"
 										class="radio radio-primary"
-										checked={statusFilter === 'folder'}
-										onchange={() => updateStatusFilter('folder')}
-									/>
-									<span class="text-sm leading-snug min-w-0">📁 {$t('adventures.folder')}</span>
-								</label>
-								<label class="filter-option">
-									<input
-										type="radio"
-										name="status_filter"
-										class="radio radio-primary"
 										checked={statusFilter === 'upcoming'}
-										onchange={() => updateStatusFilter('upcoming')}
+										onchange={() => updateFilter('status', 'upcoming')}
 									/>
 									<span class="text-sm leading-snug min-w-0">🚀 {$t('adventures.upcoming')}</span>
 								</label>
@@ -673,7 +710,7 @@
 										name="status_filter"
 										class="radio radio-primary"
 										checked={statusFilter === 'in_progress'}
-										onchange={() => updateStatusFilter('in_progress')}
+										onchange={() => updateFilter('status', 'in_progress')}
 									/>
 									<span class="text-sm leading-snug min-w-0">🎯 {$t('adventures.in_progress')}</span
 									>
@@ -684,7 +721,7 @@
 										name="status_filter"
 										class="radio radio-primary"
 										checked={statusFilter === 'completed'}
-										onchange={() => updateStatusFilter('completed')}
+										onchange={() => updateFilter('status', 'completed')}
 									/>
 									<span class="text-sm leading-snug min-w-0">✓ {$t('adventures.completed')}</span>
 								</label>
@@ -743,6 +780,18 @@
 												onchange={() => updateSort('start_date', orderDirection)}
 											/>
 											<span class="text-sm leading-snug min-w-0">{$t('adventures.start_date')}</span
+											>
+										</label>
+										<label class="filter-option">
+											<input
+												type="radio"
+												name="order_by_radio"
+												class="radio radio-primary"
+												checked={orderBy === 'status'}
+												onchange={() => updateSort('status', orderDirection)}
+											/>
+											<span class="text-sm leading-snug min-w-0"
+												>{$t('adventures.status_label')}</span
 											>
 										</label>
 										<label class="filter-option">
