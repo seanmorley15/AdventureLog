@@ -391,3 +391,117 @@ class CreatorUnlinkTests(APITestCase):
 
         location = self.create_in_trip(self.editor)
         self.assertIsNone(copy_location(location, self.other_editor).created_by_id)
+
+
+class BulkUnlinkTests(APITestCase):
+    """POST /api/collections/{id}/locations/unlink/ takes several locations out of a collection at once."""
+
+    def setUp(self):
+        self.owner = make_user('bu-owner')
+        self.editor = make_user('bu-editor')
+        self.viewer = make_user('bu-viewer')
+        self.outsider = make_user('bu-outsider')
+        self.trip = Collection.objects.create(user=self.owner, name='Trip')
+        self.other = Collection.objects.create(user=self.owner, name='Other')
+        self.trip.shared_with.add(self.editor, self.viewer)
+        CollectionMember.objects.filter(collection=self.trip, user=self.viewer).update(role='viewer')
+        self.places = [Location.objects.create(user=self.owner, name=f'Place {i}') for i in range(3)]
+        for place in self.places:
+            place.collections.add(self.trip)
+        self.places[0].collections.add(self.other)
+        self.url = f'/api/collections/{self.trip.id}/locations/unlink/'
+
+    def post(self, user, ids=None, **extra):
+        self.client.force_authenticate(user=user)
+        body = {'location_ids': [str(p.id) for p in (self.places if ids is None else ids)], **extra}
+        return self.client.post(self.url, body, format='json')
+
+    def test_owner_unlinks_them_all_and_other_collections_keep_theirs(self):
+        response = self.post(self.owner)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['unlinked'], 3)
+        self.assertEqual(self.trip.locations.count(), 0)
+        self.assertEqual(list(self.other.locations.all()), [self.places[0]])
+
+    def test_removes_their_placements_and_says_how_many(self):
+        ct = ContentType.objects.get_for_model(Location)
+        for order, place in enumerate(self.places[:2]):
+            CollectionItineraryItem.objects.create(
+                collection=self.trip, content_type=ct, object_id=place.id, order=order, is_global=True
+            )
+        response = self.post(self.owner)
+        self.assertEqual(response.json()['removed_placements'], 2)
+        self.assertFalse(CollectionItineraryItem.objects.filter(collection=self.trip).exists())
+
+    def test_preview_changes_nothing_and_sums_placements(self):
+        ct = ContentType.objects.get_for_model(Location)
+        for order, place in enumerate(self.places[:2]):
+            CollectionItineraryItem.objects.create(
+                collection=self.trip, content_type=ct, object_id=place.id, order=order, is_global=True
+            )
+        response = self.post(self.owner, preview=True)
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        self.assertEqual((body['removed_placements'], body['travelers_losing_access']), (2, []))
+        self.assertEqual(response['Cache-Control'], 'private, no-store')
+        self.assertEqual(self.trip.locations.count(), 3)
+
+    def test_viewers_get_403_and_nothing_changes(self):
+        self.assertEqual(self.post(self.viewer).status_code, 403)
+        self.assertEqual(self.post(self.viewer, preview=True).status_code, 403)
+        self.assertEqual(self.trip.locations.count(), 3)
+
+    def test_an_editor_may_only_unlink_what_they_may_unlink_one_by_one(self):
+        self.assertEqual(self.post(self.editor).status_code, 403)
+        self.assertEqual(self.trip.locations.count(), 3)
+        mine = Location.objects.create(user=self.editor, name='Mine')
+        mine.collections.add(self.trip)
+        r = self.post(self.editor, [mine]); self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self.trip.locations.count(), 3)
+
+    def test_strangers_do_not_see_the_collection(self):
+        self.assertEqual(self.post(self.outsider).status_code, 404)
+
+    def test_ids_not_in_the_collection_are_a_400_with_no_partial_work(self):
+        elsewhere = Location.objects.create(user=self.owner, name='Elsewhere')
+        elsewhere.collections.add(self.other)
+        self.assertEqual(self.post(self.owner, self.places[:1] + [elsewhere]).status_code, 400)
+        self.assertEqual(self.post(self.owner, self.places[:1] + [elsewhere], preview=True).status_code, 400)
+        self.assertEqual(self.trip.locations.count(), 3)
+
+    def test_empty_list_malformed_ids_and_oversized_lists_are_400(self):
+        self.client.force_authenticate(user=self.owner)
+        for ids in ([], ['nope'], [str(self.places[0].id)] * 501, None):
+            with self.subTest(ids=str(ids)[:20]):
+                body = {} if ids is None else {'location_ids': ids}
+                self.assertEqual(self.client.post(self.url, body, format='json').status_code, 400)
+        self.assertEqual(self.trip.locations.count(), 3)
+
+    def test_repeated_ids_count_once(self):
+        response = self.post(self.owner, [self.places[0], self.places[0]])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['unlinked'], 1)
+
+    def test_anonymous_is_refused(self):
+        self.client.force_authenticate(user=None)
+        self.assertIn(self.client.post(self.url, {'location_ids': [str(self.places[0].id)]}, format='json').status_code, (401, 403))
+
+    def test_it_is_all_or_nothing(self):
+        from unittest import mock
+
+        from adventures.services import travelers
+
+        with mock.patch.object(travelers, 'release_lost_access', side_effect=[0, RuntimeError('boom')]):
+            with self.assertRaises(RuntimeError):
+                self.post(self.owner)
+        self.assertEqual(self.trip.locations.count(), 3)
+
+    def test_it_is_throttled_like_the_other_sharing_previews(self):
+        from django.core.cache import cache
+        from django.test import override_settings
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        with override_settings(ENABLE_RATE_LIMITS=True, RATE_LIMIT_RATES={'sharing_preview': '2/minute', 'user': '1000/minute'}):
+            codes = [self.post(self.owner, preview=True).status_code for _ in range(3)]
+        self.assertEqual(codes, [200, 200, 429])

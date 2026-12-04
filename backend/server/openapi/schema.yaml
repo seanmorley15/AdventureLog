@@ -5151,6 +5151,82 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: Too many requests (`throttled`). Wait and retry.
+  /api/collections/{id}/locations/unlink/:
+    post:
+      operationId: collections_unlink_locations
+      description: |-
+        `DELETE /api/locations/{id}/collections/{collection_id}/` for each of `location_ids`, all or
+        nothing: one that is not in the collection (400), or that you may not remove (403), stops it.
+        Who may remove a location is the same as for one. With `preview`, nothing changes and the
+        answer is the summed `…/unlink-preview/`: plan placements removed, and the people who would
+        get their own copy (`travelers_losing_access`).
+      summary: Take several locations out of the collection
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - Collections
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkUnlinkRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkUnlinkRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkUnlinkRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkUnlinkResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
   /api/collections/{id}/make-locations-private/:
     post:
       operationId: collections_make_locations_private
@@ -14389,6 +14465,83 @@ components:
     BlankEnum:
       enum:
       - ''
+    BulkUnlinkPreview:
+      type: object
+      description: What taking a place away from the people who travelled there would
+        do.
+      properties:
+        people_released:
+          type: array
+          items:
+            $ref: '#/components/schemas/Traveler'
+          description: People who travelled to the place, do not own it and could
+            no longer reach it. Each would get their own copy of it with their visits,
+            and come off the original visits.
+        includes_you:
+          type: boolean
+          description: Whether you are one of `people_released`.
+        visits_deleted:
+          type: integer
+          description: Visits that only people being released travelled on. They go
+            with the original place.
+        others_uploads:
+          type: integer
+          description: Photos, attachments and activities that people who are not
+            released added to those visits. They go too.
+        removed_placements:
+          type: integer
+          description: Plan placements of the place in the collection that would go.
+        travelers_losing_access:
+          type: array
+          items:
+            $ref: '#/components/schemas/Traveler'
+          description: 'The same people as `people_released`: who would get their
+            own copy of a location they travelled to, summed over every location.'
+        places:
+          type: integer
+          description: Locations someone would get a copy of.
+      required:
+      - includes_you
+      - others_uploads
+      - people_released
+      - places
+      - removed_placements
+      - travelers_losing_access
+      - visits_deleted
+    BulkUnlinkRequest:
+      type: object
+      properties:
+        location_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Locations in the collection to take out of it. Every one must
+            be in the collection, or nothing happens.
+          maxItems: 500
+          minItems: 1
+        preview:
+          type: boolean
+          default: false
+          description: 'Change nothing: say what the unlink would do (`BulkUnlinkPreview`).'
+      required:
+      - location_ids
+    BulkUnlinkResponse:
+      oneOf:
+      - $ref: '#/components/schemas/BulkUnlinkResult'
+      - $ref: '#/components/schemas/BulkUnlinkPreview'
+    BulkUnlinkResult:
+      type: object
+      properties:
+        unlinked:
+          type: integer
+          description: Locations taken out of the collection.
+        removed_placements:
+          type: integer
+          description: Plan placements removed with them.
+      required:
+      - removed_placements
+      - unlinked
     CalendarEvent:
       type: object
       properties:

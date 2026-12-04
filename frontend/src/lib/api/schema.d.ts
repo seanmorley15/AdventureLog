@@ -1439,6 +1439,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/collections/{id}/locations/unlink/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take several locations out of the collection
+         * @description `DELETE /api/locations/{id}/collections/{collection_id}/` for each of `location_ids`, all or
+         *     nothing: one that is not in the collection (400), or that you may not remove (403), stops it.
+         *     Who may remove a location is the same as for one. With `preview`, nothing changes and the
+         *     answer is the summed `…/unlink-preview/`: plan placements removed, and the people who would
+         *     get their own copy (`travelers_losing_access`).
+         */
+        post: operations["collections_unlink_locations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/collections/{id}/make-locations-private/": {
         parameters: {
             query?: never;
@@ -4547,6 +4571,39 @@ export interface components {
         };
         /** @enum {unknown} */
         BlankEnum: "";
+        /** @description What taking a place away from the people who travelled there would do. */
+        BulkUnlinkPreview: {
+            /** @description People who travelled to the place, do not own it and could no longer reach it. Each would get their own copy of it with their visits, and come off the original visits. */
+            people_released: components["schemas"]["Traveler"][];
+            /** @description Whether you are one of `people_released`. */
+            includes_you: boolean;
+            /** @description Visits that only people being released travelled on. They go with the original place. */
+            visits_deleted: number;
+            /** @description Photos, attachments and activities that people who are not released added to those visits. They go too. */
+            others_uploads: number;
+            /** @description Plan placements of the place in the collection that would go. */
+            removed_placements: number;
+            /** @description The same people as `people_released`: who would get their own copy of a location they travelled to, summed over every location. */
+            travelers_losing_access: components["schemas"]["Traveler"][];
+            /** @description Locations someone would get a copy of. */
+            places: number;
+        };
+        BulkUnlinkRequest: {
+            /** @description Locations in the collection to take out of it. Every one must be in the collection, or nothing happens. */
+            location_ids: string[];
+            /**
+             * @description Change nothing: say what the unlink would do (`BulkUnlinkPreview`).
+             * @default false
+             */
+            preview: boolean;
+        };
+        BulkUnlinkResponse: components["schemas"]["BulkUnlinkResult"] | components["schemas"]["BulkUnlinkPreview"];
+        BulkUnlinkResult: {
+            /** @description Locations taken out of the collection. */
+            unlinked: number;
+            /** @description Plan placements removed with them. */
+            removed_placements: number;
+        };
         CalendarEvent: {
             id: string;
             type: components["schemas"]["CalendarEventTypeEnum"];
@@ -13817,6 +13874,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberLeavePreview"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    collections_unlink_locations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this collection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkUnlinkRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BulkUnlinkRequest"];
+                "multipart/form-data": components["schemas"]["BulkUnlinkRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkUnlinkResponse"];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
                 };
             };
             /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */

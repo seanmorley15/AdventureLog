@@ -458,3 +458,32 @@ class CreatorMayDeleteTests(TempMedia, TravelerTestBase):
             self.as_user(user)
             self.assertEqual(self.client.get(f'/api/locations/{self.place.id}/delete-preview/').status_code, 403)
 
+
+
+class BulkUnlinkTravelersTests(TravelerTestBase):
+    """Unlinking several places at once: the preview sums them, the unlink does what it said."""
+
+    def setUp(self):
+        super().setUp()
+        self.lake = Location.objects.create(user=self.owner, name='Lake')
+        self.lake.collections.add(self.trip)
+        self.visit([self.owner, self.editor], june(1))
+        self.visit([self.owner, self.editor, self.viewer], june(2), location=self.lake)
+        self.url = f'/api/collections/{self.trip.id}/locations/unlink/'
+        self.ids = [str(self.hut.id), str(self.lake.id)]
+        self.as_user(self.owner)
+
+    def test_preview_sums_people_and_visits_across_the_places(self):
+        body = self.client.post(self.url, {'location_ids': self.ids, 'preview': True}, format='json').json()
+        self.assertEqual(usernames(body['travelers_losing_access']), ['editor', 'viewer'])
+        self.assertEqual(body['places'], 2)
+        self.assertEqual(body['removed_placements'], 1)
+
+    def test_unlinking_gives_the_previewed_people_their_copies(self):
+        response = self.client.post(self.url, {'location_ids': self.ids}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        copies = Location.objects.filter(name__in=['Hut', 'Lake']).exclude(user=self.owner)
+        self.assertEqual(sorted((c.name, c.user.username) for c in copies), [
+            ('Hut', 'editor'), ('Lake', 'editor'), ('Lake', 'viewer'),
+        ])
+        self.assertEqual(self.trip.locations.count(), 0)

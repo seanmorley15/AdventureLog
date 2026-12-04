@@ -53,7 +53,14 @@ from core.sync import ClientIdsMixin, ConditionalWritesMixin
 from core.serializers import validated
 from adventures.services import day_plan, traveler_previews, travelers
 from adventures.throttling import SharingPreviewThrottle
-from adventures.serializers.sharing import CollectionDeletePreviewSerializer
+from adventures.serializers.sharing import (
+    BulkUnlinkPreviewSerializer,
+    BulkUnlinkResultSerializer,
+    BulkUnlinkSerializer,
+    CollectionDeletePreviewSerializer,
+)
+from adventures.access.audience import can_edit
+from adventures.services.location_collections import placements_for, unlink_location
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -113,6 +120,54 @@ class CollectionViewSet(
         collection = self.get_object()
         summary = traveler_previews.release_summary(travelers.collections_release_plan([collection]), request.user)
         return preview_response(CollectionDeletePreviewSerializer(summary, context={'request': request}).data)
+
+    @extend_schema(
+        request=BulkUnlinkSerializer,
+        responses=PolymorphicProxySerializer(
+            component_name='BulkUnlinkResponse',
+            serializers=[BulkUnlinkResultSerializer, BulkUnlinkPreviewSerializer],
+            resource_type_field_name=None,
+        ),
+    )
+    @action(detail=True, methods=['post'], url_path='locations/unlink', throttle_classes=[SharingPreviewThrottle])
+    def unlink_locations(self, request, pk=None):
+        """
+        Take several locations out of the collection
+
+        `DELETE /api/locations/{id}/collections/{collection_id}/` for each of `location_ids`, all or
+        nothing: one that is not in the collection (400), or that you may not remove (403), stops it.
+        Who may remove a location is the same as for one. With `preview`, nothing changes and the
+        answer is the summed `…/unlink-preview/`: plan placements removed, and the people who would
+        get their own copy (`travelers_losing_access`).
+        """
+        collection = self.get_object()
+        if not can_edit(request, collection):
+            raise PermissionDenied("You don't have permission to remove locations from this collection.")
+        data = validated(BulkUnlinkSerializer, request.data)
+        ids = list(dict.fromkeys(data['location_ids']))
+        locations = list(collection.locations.filter(pk__in=ids))
+        if len(locations) != len(ids):
+            raise APIError('Some of these locations are not in this collection.', code='invalid')
+
+        from adventures.views.locations import LocationViewSet
+
+        if not all(LocationViewSet._may_unlink(request, location, collection) for location in locations):
+            raise PermissionDenied(
+                'Only the collection owner, the place owner, or the person who added a place can remove it '
+                'from a collection.'
+            )
+
+        if data['preview']:
+            summary = traveler_previews.release_summary(
+                travelers.lost_access_plan(locations, ignoring=[collection]), request.user
+            )
+            summary['travelers_losing_access'] = summary['people_released']
+            summary['removed_placements'] = sum(len(placements_for(l, collection)) for l in locations)
+            return preview_response(BulkUnlinkPreviewSerializer(summary, context={'request': request}).data)
+
+        with transaction.atomic():
+            removed = sum(unlink_location(location, collection) for location in locations)
+        return Response({'unlinked': len(locations), 'removed_placements': removed})
 
     def get_permissions(self):
         # Listing is about your own collections. The other actions also serve guest links.
@@ -192,7 +247,7 @@ class CollectionViewSet(
             queryset = Collection.objects.filter(user=self.request.user.id)
         elif self.action in ['update', 'partial_update']:
             queryset = Collection.objects.filter(user=self.request.user.id)
-        elif self.action in ('leave', 'leave_preview'):
+        elif self.action in ('leave', 'leave_preview', 'unlink_locations'):
             queryset = Collection.objects.filter(
                 Q(user=self.request.user.id) | Q(shared_with=self.request.user)
             ).distinct()

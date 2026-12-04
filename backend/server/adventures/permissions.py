@@ -31,7 +31,7 @@ class CollectionShared(permissions.BasePermission):
 
     Reads follow the audience: members and guest links see the plan, and a
     public reader sees the story. Changing the collection record (visibility,
-    members, delete) is owner-only. Members may leave, and invited users may
+    members, delete) is owner-only. Members may leave and (as far as their role allows) take locations out, and invited users may
     accept or decline.
     """
     def has_permission(self, request, view):
@@ -52,7 +52,7 @@ class CollectionShared(permissions.BasePermission):
         action = getattr(view, 'action', None)
         if action in ('accept_invite', 'decline_invite'):
             return obj.invites.filter(invited_user=user).exists()
-        if action == 'leave':
+        if action in ('leave', 'unlink_locations'):
             return is_member(request, obj)
         return obj.user_id == user.id
 

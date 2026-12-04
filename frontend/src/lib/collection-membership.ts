@@ -85,3 +85,40 @@ export async function setArchived(id: string, archived: boolean): Promise<boolea
 		return false;
 	}
 }
+
+/** What `unlinkLocationsFromCollection` answers: the unlink's result, or with `preview` what it would do. */
+export type BulkUnlinkResult = Schemas['BulkUnlinkResult'];
+export type BulkUnlinkPreview = Schemas['BulkUnlinkPreview'];
+
+/**
+ * Take several locations out of a collection in one all-or-nothing request. With `preview`, nothing
+ * changes and the answer says who would get their own copy and how many plan placements go.
+ */
+export function unlinkLocationsFromCollection(
+	collectionId: string,
+	ids: string[],
+	opts: { preview: true }
+): Promise<MembershipChange<{ result: BulkUnlinkPreview }>>;
+export function unlinkLocationsFromCollection(
+	collectionId: string,
+	ids: string[],
+	opts?: { preview?: false }
+): Promise<MembershipChange<{ result: BulkUnlinkResult }>>;
+export async function unlinkLocationsFromCollection(
+	collectionId: string,
+	ids: string[],
+	opts: { preview?: boolean } = {}
+): Promise<MembershipChange<{ result: BulkUnlinkResult | BulkUnlinkPreview }>> {
+	try {
+		const res = await fetch(`/api/collections/${collectionId}/locations/unlink/`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ location_ids: ids, preview: Boolean(opts.preview) })
+		});
+		const data = await res.json().catch(() => null);
+		if (!res.ok) return { ok: false, error: data };
+		return { ok: true, result: data };
+	} catch {
+		return { ok: false, error: null };
+	}
+}

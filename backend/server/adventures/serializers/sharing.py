@@ -83,6 +83,30 @@ class UnlinkPreviewSerializer(ReleasePreviewSerializer):
     removed_placements = serializers.IntegerField(help_text='Plan placements of the place in the collection that would go.')
 
 
+class BulkUnlinkSerializer(serializers.Serializer):
+    location_ids = serializers.ListField(
+        child=serializers.UUIDField(), min_length=1, max_length=500,
+        help_text='Locations in the collection to take out of it. Every one must be in the collection, or nothing happens.',
+    )
+    preview = serializers.BooleanField(
+        default=False, help_text='Change nothing: say what the unlink would do (`BulkUnlinkPreview`).'
+    )
+
+
+class BulkUnlinkPreviewSerializer(UnlinkPreviewSerializer):
+    travelers_losing_access = TravelerSerializer(
+        many=True,
+        help_text='The same people as `people_released`: who would get their own copy of a location they '
+        'travelled to, summed over every location.',
+    )
+    places = serializers.IntegerField(help_text='Locations someone would get a copy of.')
+
+
+class BulkUnlinkResultSerializer(serializers.Serializer):
+    unlinked = serializers.IntegerField(help_text='Locations taken out of the collection.')
+    removed_placements = serializers.IntegerField(help_text='Plan placements removed with them.')
+
+
 class LocationDeletePreviewSerializer(ReleasePreviewSerializer):
     removed_placements = serializers.IntegerField(help_text='Plan placements of the place, in every collection, that would go.')
 
