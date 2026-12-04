@@ -867,7 +867,7 @@
     "activities": "Aktiviteter",
     "trails": "Spår",
     "use_imperial": "Använd imperialistiska enheter",
-    "use_imperial_desc": "Använd brittiska måttenheter (fot, tum, pund) i stället för metriska måttenheter.",
+    "use_imperial_desc": "Använd brittiska måttenheter (fot, tum, pund) i stället för metriska måttenheter",
     "map_style_desc": "Används som standardbaskarta över kartor.",
     "preferred_currency_desc": "Valutan fylls i automatiskt i pengafält när nya objekt läggs till.",
     "media_storage": "Medielagring",
