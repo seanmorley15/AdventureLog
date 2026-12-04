@@ -55,6 +55,7 @@
 	import ArchiveArrowUp from '~icons/mdi/archive-arrow-up';
 	import ExitRun from '~icons/mdi/exit-run';
 	import LeaveCollectionDialog from '#lib/components/collections/LeaveCollectionDialog.svelte';
+	import TripWrapUpBanner from '#lib/components/collections/TripWrapUpBanner.svelte';
 	import MergeCopiesBanner from '#lib/components/collections/MergeCopiesBanner.svelte';
 	import ImageOutline from '~icons/mdi/image-outline';
 	import ChevronLeft from '~icons/mdi/chevron-left';
@@ -804,6 +805,13 @@
 			checklistToEdit = null;
 			isChecklistModalOpen = true;
 		}
+	}
+
+	// Review from the wrap-up banner: open the list with the unvisited locations ticked.
+	let preselect = $state<{ ids: string[]; nonce: number } | undefined>();
+	function reviewUnvisited(ids: string[]) {
+		preselect = { ids, nonce: (preselect?.nonce ?? 0) + 1 };
+		if (currentView !== 'all') switchView('all');
 	}
 
 	async function toggleArchived() {
@@ -1556,6 +1564,15 @@
 				<MergeCopiesBanner collectionId={collection.id} onmerged={refreshCollectionTravelers} />
 			{/key}
 		{/if}
+		{#key collection.id}
+			<TripWrapUpBanner
+				{collection}
+				canModify={canModifyCollection}
+				onreview={reviewUnvisited}
+				onviewstory={() => switchView('story')}
+				onarchive={toggleArchived}
+			/>
+		{/key}
 		<!-- Main Content -->
 		<div
 			class={catalogView
@@ -1702,6 +1719,7 @@
 										{filters}
 										showMapToggles
 										canSelect={canModifyCollection}
+										{preselect}
 										onAdd={showComposer ? openCreate : undefined}
 										on:openEdit={handleOpenEdit}
 									/>

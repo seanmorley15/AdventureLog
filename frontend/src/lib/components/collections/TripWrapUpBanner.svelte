@@ -1,0 +1,83 @@
+<script lang="ts">
+	import { t } from 'svelte-i18n';
+	import type { Collection } from '#lib/types.js';
+	import Close from '~icons/mdi/close';
+	import FlagCheckered from '~icons/mdi/flag-checkered';
+
+	/**
+	 * Shown to editors once a trip has ended: how many planned locations this person never
+	 * visited (with a review that ticks them), a way to the story, and Archive.
+	 */
+	interface Props {
+		collection: Collection;
+		canModify: boolean;
+		/** The ids of the planned locations this person has no visit for. */
+		onreview: (ids: string[]) => void;
+		onviewstory: () => void;
+		onarchive: () => void;
+	}
+
+	let { collection, canModify, onreview, onviewstory, onarchive }: Props = $props();
+
+	const keyFor = (id: string) => `adventurelog:wrapup-dismissed:${id}`;
+
+	function readDismissed(id: string): boolean {
+		try {
+			return localStorage.getItem(keyFor(id)) === '1';
+		} catch {
+			return false;
+		}
+	}
+
+	// Remembered per collection; a failed write (private mode) still hides it for this page.
+	let dismissedNow = $state<Record<string, boolean>>({});
+	let dismissed = $derived(dismissedNow[collection.id] ?? readDismissed(collection.id));
+
+	function dismiss() {
+		dismissedNow[collection.id] = true;
+		try {
+			localStorage.setItem(keyFor(collection.id), '1');
+		} catch {
+			// storage unavailable
+		}
+	}
+
+	// Per person: is_visited is the same flag the folder progress bar uses.
+	let unvisited = $derived(
+		(collection.locations ?? []).filter((loc) => !loc.is_visited).map((loc) => String(loc.id))
+	);
+	let show = $derived(
+		collection.status === 'completed' && canModify && !collection.is_archived && !dismissed
+	);
+</script>
+
+{#if show}
+	<div
+		role="status"
+		class="alert alert-info alert-soft mx-3 mb-2 flex flex-wrap py-2 text-sm sm:mx-4"
+	>
+		<FlagCheckered class="h-4 w-4 shrink-0" />
+		<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+			{#if unvisited.length > 0}
+				<span>{$t('collection.wrapup_unvisited', { values: { count: unvisited.length } })}</span>
+				<button type="button" class="btn btn-ghost btn-xs" onclick={() => onreview(unvisited)}>
+					{$t('collection.wrapup_review')}
+				</button>
+			{/if}
+			<button type="button" class="btn btn-ghost btn-xs" onclick={onviewstory}>
+				{$t('collection.wrapup_view_story')}
+			</button>
+			<button type="button" class="btn btn-ghost btn-xs" onclick={onarchive}>
+				{$t('collection.wrapup_archive')}
+			</button>
+		</div>
+		<button
+			type="button"
+			class="btn btn-ghost btn-xs btn-circle"
+			aria-label={$t('collection.wrapup_dismiss')}
+			onclick={dismiss}
+		>
+			<Close class="h-4 w-4" />
+		</button>
+	</div>
+{/if}
