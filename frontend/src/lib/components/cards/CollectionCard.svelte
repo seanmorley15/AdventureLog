@@ -127,7 +127,7 @@
 				dispatch('unarchive', collection.id);
 			}
 		} else {
-			addToast('error', $t('share.update_failed'));
+			addToast('error', $t('collection.archive_failed'));
 		}
 	}
 

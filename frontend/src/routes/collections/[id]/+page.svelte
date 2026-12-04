@@ -791,7 +791,6 @@
 		}
 	}
 
-	// A daisyUI dropdown stays open while it holds focus, so drop focus once an entry is chosen.
 	async function toggleArchived() {
 		if (!collection) return;
 		const archived = !collection.is_archived;
@@ -806,10 +805,11 @@
 				)
 			);
 		} else {
-			addToast('error', $t('share.update_failed'));
+			addToast('error', $t('collection.archive_failed'));
 		}
 	}
 
+	// A daisyUI dropdown stays open while it holds focus, so drop focus once an entry is chosen.
 	function closeAddMenu() {
 		(document.activeElement as HTMLElement | null)?.blur();
 	}

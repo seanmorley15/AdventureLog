@@ -1098,6 +1098,7 @@
 		"more_tab": "More",
 		"plan": "Plan",
 		"read": "Read",
+		"archive_failed": "Could not update archive status.",
 		"trip_to_folder_title": "Turn into a folder",
 		"trip_to_folder_button": "Turn into folder",
 		"trip_to_folder_confirm": "Turn this trip into a folder? Your days are kept and come back if you turn it into a trip again.",
