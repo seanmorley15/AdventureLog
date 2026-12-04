@@ -391,3 +391,23 @@ class AnonymousCollectionListTests(APITestCase):
     def test_listing_collections_without_signing_in_is_401(self):
         response = self.client.get('/api/collections/')
         self.assertEqual(response.status_code, 401, response.content)
+
+
+class CollectionTripZoneTodayTests(APITestCase):
+    """Status and "starts in N days" use the trip's own date, not the server's."""
+
+    def test_status_and_days_until_start_follow_the_trip_time_zone(self):
+        from datetime import datetime, timezone as dt_timezone
+        from unittest import mock
+
+        from adventures.serializers.collection import CollectionSerializer
+        from adventures.utils.collection_type import collection_lifecycle_status
+
+        # 20:00 UTC on Mar 1 is already Mar 2 in Auckland.
+        now = datetime(2026, 3, 1, 20, 0, tzinfo=dt_timezone.utc)
+        cases = [('Pacific/Auckland', 'in_progress', None), ('UTC', 'upcoming', 1)]
+        for zone, status, days in cases:
+            with self.subTest(zone=zone), mock.patch('adventures.services.visited.timezone.now', return_value=now):
+                trip = Collection(name='Trip', start_date=date(2026, 3, 2), end_date=date(2026, 3, 5), timezone=zone)
+                self.assertEqual(collection_lifecycle_status(trip), status)
+                self.assertEqual(CollectionSerializer().get_days_until_start(trip), days)

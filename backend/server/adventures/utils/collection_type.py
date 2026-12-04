@@ -9,7 +9,6 @@ succeeds: a collection without ``visibility`` is public only if it was
 ``is_public``, and its story groups are off.
 """
 
-from datetime import date
 
 TYPE_SCHEMA = 2
 DAY_PLAN_SCHEMA = 3
@@ -108,11 +107,18 @@ def backup_has_comments(backup_schema):
     return schema is not None and schema >= COMMENTS_SCHEMA
 
 
+def collection_today(collection, now=None):
+    """Today's date where the trip happens: its own time zone, UTC when unset."""
+    from adventures.services.visited import today_in
+
+    return today_in(getattr(collection, 'timezone', None), now)
+
+
 def collection_lifecycle_status(collection, today=None):
     """upcoming, in_progress, or completed. Null when either date is missing."""
     if not collection.start_date or not collection.end_date:
         return None
-    today = today or date.today()
+    today = today or collection_today(collection)
     if collection.start_date > today:
         return 'upcoming'
     if collection.end_date < today:

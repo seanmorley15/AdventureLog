@@ -5,7 +5,11 @@ from django.db import transaction
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 from core.serializers import CustomModelSerializer, UserUUIDField
-from adventures.utils.collection_type import assign_collection_type_from_dates, collection_lifecycle_status
+from adventures.utils.collection_type import (
+    assign_collection_type_from_dates,
+    collection_lifecycle_status,
+    collection_today,
+)
 from adventures.services import day_plan
 from .common import _member_roles, _serialize_collaborator
 from .location import LocationSerializer
@@ -51,12 +55,11 @@ class CollectionSummaryMixin:
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_days_until_start(self, obj):
         """Days until a collection starts, or None once it has begun or has no start date."""
-        from datetime import date
-
         if not obj.start_date:
             return None
 
-        today = date.today()
+        # The trip's own date, so the badge and the status agree in any zone.
+        today = collection_today(obj)
 
         if obj.start_date > today:
             return (obj.start_date - today).days
