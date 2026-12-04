@@ -70,3 +70,19 @@ describe('LocationDetails ownership hint', () => {
 		expect(document.body.textContent).not.toContain('will own this location');
 	});
 });
+
+describe('LocationDetails required fields', () => {
+	it('lets you continue with just a name, no category', async () => {
+		render_({});
+		const next = page.getByRole('button', { name: 'Continue' });
+		await expect.element(next).toBeDisabled();
+		await page.getByPlaceholder('Enter location name').fill('Quiet Cove');
+		await expect.element(next).toBeEnabled();
+	});
+
+	it('does not mark the category as required', async () => {
+		render_({});
+		await expect.element(page.getByPlaceholder('Enter location name')).toBeVisible();
+		expect(document.querySelector('label[for="category"]')?.textContent).not.toContain('*');
+	});
+});

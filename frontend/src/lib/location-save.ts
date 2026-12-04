@@ -55,6 +55,9 @@ export async function saveLocation({
 	// a place opened from a list payload (which has no visits) would lose them all on save.
 	delete payload.visits;
 
+	// No category chosen: leave it out and the server files the place under General.
+	if (!location.category) delete payload.category;
+
 	const isUpdate = Boolean(locationToEdit?.id);
 
 	// Membership is set on create only. Editing a place never rewrites its collections,

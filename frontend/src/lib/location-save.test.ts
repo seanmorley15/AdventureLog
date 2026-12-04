@@ -35,4 +35,10 @@ describe('saveLocation', () => {
 		expect(fetchMock.mock.calls[0][1].method).toBe('POST');
 		expect(sentBody(fetchMock)).not.toHaveProperty('visits');
 	});
+
+	it('omits the category when none was chosen, so the server picks General', async () => {
+		const fetchMock = mockFetch();
+		await saveLocation({ location: { name: 'New place', category: null } });
+		expect(sentBody(fetchMock)).not.toHaveProperty('category');
+	});
 });

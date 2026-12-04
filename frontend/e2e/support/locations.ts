@@ -26,7 +26,7 @@ export async function openNewLocation(page: Page): Promise<Locator> {
 
 /** Pick an existing category, or create it the first time it is needed. */
 async function chooseCategory(dialog: Locator, name: string) {
-	await dialog.getByRole('button', { name: 'Category *' }).click();
+	await dialog.getByRole('button', { name: 'Category' }).click();
 	const existing = dialog.getByRole('button', { name }).first();
 	if (await existing.isVisible().catch(() => false)) {
 		await existing.click();

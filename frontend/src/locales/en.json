@@ -2115,6 +2115,7 @@
 		"not_confirmed": "not confirmed yet"
 	},
 	"locations": {
+		"name_required": "A name is required",
 		"owned_by_collection_owner": "{owner} will own this location",
 		"location": "Location",
 		"locations": "Locations",

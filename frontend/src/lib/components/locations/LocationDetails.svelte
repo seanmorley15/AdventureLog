@@ -162,8 +162,8 @@
 	onDestroy(() => duplicates.destroy());
 
 	async function handleSave() {
-		if (!location.name || !location.category) {
-			addToast('warning', 'Name and category are required');
+		if (!location.name) {
+			addToast('warning', $t('locations.name_required'));
 			return;
 		}
 
@@ -330,7 +330,7 @@
 						<!-- Category Field -->
 						<div class="flex flex-col">
 							<label class="field-label" for="category">
-								{$t('adventures.category')} <span class="text-error">*</span>
+								{$t('adventures.category')}
 							</label>
 							{#if (user && ownerUser && user.uuid == ownerUser.uuid) || !ownerUser}
 								<CategoryDropdown id="category" bind:selected_category={location.category} />
@@ -510,7 +510,7 @@
 			</button>
 			<button
 				class="btn btn-primary gap-2"
-				disabled={!location.name || !location.category || isReverseGeocoding || isSaving}
+				disabled={!location.name || isReverseGeocoding || isSaving}
 				onclick={handleSave}
 			>
 				{#if isReverseGeocoding || isSaving}
