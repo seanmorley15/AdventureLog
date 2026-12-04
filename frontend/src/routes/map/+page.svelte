@@ -71,6 +71,7 @@
 		type ImagePinProperties
 	} from '#lib/map/imagePins.js';
 	import MapFloatingControls from '#lib/components/map/MapFloatingControls.svelte';
+	import CollectionPicker from '#lib/components/collections/CollectionPicker.svelte';
 	import CategoryFilterDropdown from '#lib/components/CategoryFilterDropdown.svelte';
 	import Compass from '~icons/mdi/compass';
 	import Tag from '~icons/mdi/tag';
@@ -208,6 +209,7 @@
 	let previewRequestSeq = 0;
 
 	let isQuickAdding = $state(false);
+	let pickerFor: { id: string; name: string } | null = $state(null);
 	const duplicates = new LocationDuplicateChecker();
 	let locationBeingUpdated = $state(createEmptyLocation());
 	let modalLocationPrefill: Location | null = $state(null);
@@ -833,7 +835,12 @@
 					: recommendationToQuickAddPayload(selected.item);
 			const resolved = await resolveQuickAddPayload(payload);
 			const created = await quickAddLocation(resolved);
-			addToast('success', $t('map.quick_add'));
+			addToast('success', $t('map.quick_add'), undefined, {
+				label: $t('collection.save_to_collection'),
+				run: () => {
+					pickerFor = { id: created.id, name: created.name };
+				}
+			});
 			const newPin: Pin = {
 				id: created.id,
 				name: created.name,
@@ -1664,6 +1671,15 @@
 		</div>
 	</div>
 </div>
+
+{#if pickerFor}
+	<CollectionPicker
+		locationId={pickerFor.id}
+		locationName={pickerFor.name}
+		meUuid={data.user?.uuid ?? null}
+		onclose={() => (pickerFor = null)}
+	/>
+{/if}
 
 {#if createModalOpen}
 	<NewLocationModal

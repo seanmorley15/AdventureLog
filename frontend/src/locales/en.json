@@ -1059,6 +1059,8 @@
 		"collection_created": "Collection created successfully!",
 		"error_creating_collection": "Error creating collection",
 		"new_collection": "New Collection",
+		"create_named": "+ New collection \"{name}\"",
+		"save_to_collection": "Save to collection…",
 		"create": "Create",
 		"collection_edit_success": "Collection edited successfully!",
 		"error_editing_collection": "Error editing collection",

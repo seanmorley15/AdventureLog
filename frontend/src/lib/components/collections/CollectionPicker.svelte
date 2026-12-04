@@ -125,6 +125,46 @@
 		busy[row.id] = false;
 	}
 
+	let creating = $state(false);
+	let canCreate = $derived(
+		query.trim() !== '' &&
+			!rows.some((r) => r.name.trim().toLowerCase() === query.trim().toLowerCase())
+	);
+
+	async function createAndLink() {
+		const name = query.trim();
+		if (creating || !name) return;
+		creating = true;
+		try {
+			const res = await fetch('/api/collections/', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ name, type: 'folder' })
+			});
+			if (!res.ok) {
+				addToast('error', $t('collection.error_creating_collection'));
+				return;
+			}
+			const made = await res.json();
+			const change = await linkLocationToCollection(locationId, made.id);
+			if (!change.ok) {
+				addToast(
+					'error',
+					apiErrorMessage(change.error, $t('adventures.collection_link_location_error'))
+				);
+			} else {
+				addToast('success', $t('collection.collection_created'));
+			}
+			query = '';
+			await load();
+			emit();
+		} catch {
+			addToast('error', $t('collection.error_creating_collection'));
+		} finally {
+			creating = false;
+		}
+	}
+
 	function dates(row: CollectionMembership) {
 		if (!row.start_date) return '';
 		const fmt = (d: string) => new Date(d).toLocaleDateString(undefined, { timeZone: 'UTC' });
@@ -233,6 +273,16 @@
 		</div>
 
 		<div class="flex-1 overflow-y-auto p-2">
+			{#if canCreate && !loading}
+				<button
+					class="btn btn-ghost btn-sm mb-2 w-full justify-start"
+					disabled={creating}
+					onclick={createAndLink}
+				>
+					{#if creating}<span class="loading loading-spinner loading-xs"></span>{/if}
+					{$t('collection.create_named', { values: { name: query.trim() } })}
+				</button>
+			{/if}
 			{#if loading && rows.length === 0}
 				<div class="flex justify-center py-12">
 					<span class="loading loading-spinner loading-lg text-primary"></span>
