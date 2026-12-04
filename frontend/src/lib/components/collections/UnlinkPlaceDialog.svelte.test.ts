@@ -21,11 +21,11 @@ const quietPreview = {
 	removed_placements: 0
 };
 
-function mockFetch(preview: object = quietPreview) {
+function mockFetch(preview: object = quietPreview, removed = 2) {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
 		if (String(url).includes('-preview/'))
 			return new Response(JSON.stringify(preview), { status: 200 });
-		return new Response(JSON.stringify({ linked: false, removed_placements: 2 }), {
+		return new Response(JSON.stringify({ linked: false, removed_placements: removed }), {
 			status: 200,
 			headers: { 'Content-Type': 'application/json' }
 		});
@@ -262,7 +262,7 @@ describe('UnlinkPlaceDialog for a collaborator who added the location', () => {
 
 describe('UnlinkPlaceDialog undo', () => {
 	it('hands the host an Undo after a quiet unlink; it re-links once, even pressed twice', async () => {
-		const fetchMock = mockFetch();
+		const fetchMock = mockFetch(quietPreview, 0);
 		const p = props();
 		render(UnlinkPlaceDialog, p);
 		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
@@ -280,7 +280,7 @@ describe('UnlinkPlaceDialog undo', () => {
 	});
 
 	it('calls onrelinked once Undo has re-linked', async () => {
-		mockFetch();
+		mockFetch(quietPreview, 0);
 		const onrelinked = vi.fn();
 		const p = { ...props(), onrelinked };
 		render(UnlinkPlaceDialog, p);
@@ -290,12 +290,26 @@ describe('UnlinkPlaceDialog undo', () => {
 	});
 
 	it('does not throw when Undo runs after the dialog is gone', async () => {
-		mockFetch();
+		mockFetch(quietPreview, 0);
 		const p = props();
 		const view = await render(UnlinkPlaceDialog, p);
 		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
 		view.unmount();
 		await expect(undoOf(p)!.run()).resolves.toBeUndefined();
+	});
+
+	it('offers no Undo when a single plan stop goes with it', async () => {
+		mockFetch({ ...quietPreview, removed_placements: 1 }, 1);
+		const p = { ...props(), quietPlacements: 1 };
+		render(UnlinkPlaceDialog, p);
+		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalledWith(1, undefined));
+	});
+
+	it('offers no Undo when the server removed stops the preview did not show', async () => {
+		mockFetch(quietPreview, 2);
+		const p = props();
+		render(UnlinkPlaceDialog, p);
+		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalledWith(2, undefined));
 	});
 
 	it('offers no Undo when the dialog asked first', async () => {

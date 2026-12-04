@@ -70,7 +70,8 @@
 			);
 			return false;
 		}
-		onunlinked(change.removed, wasQuiet ? buildUndo() : undefined);
+		// Undo cannot bring back plan stops, so it is only offered when none went (by the server's count).
+		onunlinked(change.removed, wasQuiet && change.removed === 0 ? buildUndo() : undefined);
 		return true;
 	}
 

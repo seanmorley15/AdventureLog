@@ -92,7 +92,9 @@
 						class="btn btn-sm btn-ghost shrink-0"
 						onclick={() => {
 							removeToast(id);
-							void action.run();
+							Promise.resolve()
+								.then(() => action.run())
+								.catch(() => {});
 						}}
 					>
 						{action.label}
