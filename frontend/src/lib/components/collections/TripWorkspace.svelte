@@ -1,8 +1,10 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
+	import { page } from '$app/state';
+	import { replaceState } from '$app/navigation';
 	import type { Collection } from '#lib/types.js';
 	import { planPins } from '#lib/collections/plan.js';
-	import { CatalogFilters } from '#lib/collections/catalog.svelte.js';
+	import { CatalogFilters, type CatalogSort } from '#lib/collections/catalog.svelte.js';
 	import CollectionMap from './CollectionMap.svelte';
 	import TripDayPlanner from './TripDayPlanner.svelte';
 	import type { LinkScope } from './LinkItemsModal.svelte';
@@ -28,7 +30,60 @@
 		children
 	}: Props = $props();
 
+	const SORTS: CatalogSort[] = ['name-asc', 'name-desc', 'date-asc', 'date-desc', 'visited'];
+
 	const catalogFilters = new CatalogFilters();
+	// Search and sort live in the URL so back-navigation and reloads keep them.
+	{
+		const params = page.url.searchParams;
+		catalogFilters.search = params.get('q') ?? '';
+		const sort = params.get('sort') as CatalogSort | null;
+		if (sort && SORTS.includes(sort)) catalogFilters.sort = sort;
+	}
+
+	let paneEl = $state<HTMLElement | null>(null);
+	let mounted = $state(false);
+	onMount(() => {
+		mounted = true;
+	});
+
+	export function getScrollTop(): number {
+		return paneEl?.scrollTop ?? 0;
+	}
+
+	/** The pane fills in after the collection renders, so retry for a few frames. */
+	export function setScrollTop(top: number) {
+		let frames = 0;
+		const apply = () => {
+			if (paneEl && paneEl.scrollHeight - paneEl.clientHeight >= top) {
+				paneEl.scrollTop = top;
+				return;
+			}
+			if (++frames < 30) requestAnimationFrame(apply);
+			else if (paneEl) paneEl.scrollTop = top;
+		};
+		apply();
+	}
+
+	$effect(() => {
+		if (!children || !mounted) return;
+		const search = catalogFilters.search.trim();
+		const sort = catalogFilters.sort;
+		const timer = setTimeout(() => {
+			const url = new URL(page.url.href);
+			if (search) url.searchParams.set('q', search);
+			else url.searchParams.delete('q');
+			if (sort !== 'name-asc') url.searchParams.set('sort', sort);
+			else url.searchParams.delete('sort');
+			if (url.href === page.url.href) return;
+			try {
+				replaceState(url, page.state);
+			} catch {
+				// The router is not ready yet; the next change will retry.
+			}
+		}, 300);
+		return () => clearTimeout(timer);
+	});
 
 	let selectedDay = $state<number | null>(null);
 	let highlightedDay = $state<number | null>(null);
@@ -81,6 +136,7 @@
 	</div>
 
 	<div
+		bind:this={paneEl}
 		class="planner-pane absolute inset-x-0 bottom-0 top-[34%] z-10 overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-3xl bg-base-100 px-2 pb-8 shadow-2xl lg:static lg:z-auto lg:col-start-1 lg:row-start-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:px-0 lg:pb-2 lg:shadow-none"
 	>
 		<div class="mx-auto mb-3 mt-2 h-1.5 w-12 rounded-full bg-base-300 lg:hidden"></div>

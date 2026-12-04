@@ -46,3 +46,35 @@ test('the minimum rating filter hides lower-rated and unrated places', async ({ 
 	await page.getByRole('button', { name: 'Reset', exact: true }).click();
 	await expect(page.getByText('Unrated Bench').first()).toBeVisible();
 });
+
+// Opening a location and coming back should land where you left off.
+test('going back from a location keeps the catalog search and scroll', async ({ page }) => {
+	await page.goto('/collections');
+	const suffix = Date.now().toString(36);
+	const folder = await api(page, '/api/collections/', { name: `Place ${suffix}` });
+	for (let i = 0; i < 40; i++) {
+		await api(page, '/api/locations/', {
+			name: `Spot ${String(i).padStart(2, '0')} ${suffix}`,
+			collections: [folder.id]
+		});
+	}
+
+	await page.goto(`/collections/${folder.id}?view=all`);
+	const search = page.getByPlaceholder('Search locations, lodging, notes...');
+	await search.fill('Spot');
+	// The search is in the address bar (without adding history entries).
+	await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('Spot');
+
+	const pane = page.locator('.planner-pane');
+	await pane.evaluate((el) => (el.scrollTop = 400));
+	await expect.poll(() => pane.evaluate((el) => el.scrollTop)).toBeGreaterThan(300);
+	const before = await pane.evaluate((el) => el.scrollTop);
+
+	await page.locator('a[href^="/locations/"]').first().click();
+	await page.waitForURL(/\/locations\//);
+	await page.goBack();
+
+	await expect(search).toHaveValue('Spot');
+	expect(new URL(page.url()).searchParams.get('q')).toBe('Spot');
+	await expect.poll(() => pane.evaluate((el) => el.scrollTop)).toBeGreaterThan(before - 50);
+});

@@ -105,6 +105,21 @@
 	}
 
 	let collection: Collection | undefined = $state();
+	let workspace: TripWorkspace | undefined = $state();
+
+	// Back-navigation from a location lands on the same spot in the list.
+	export const snapshot = {
+		capture: () => workspace?.getScrollTop() ?? 0,
+		restore: (top: number) => {
+			if (top <= 0) return;
+			let frames = 0;
+			const apply = () => {
+				if (workspace) workspace.setScrollTop(top);
+				else if (++frames < 30) requestAnimationFrame(apply);
+			};
+			apply();
+		}
+	};
 	let currentSlide = $state(0);
 	let notFound: boolean = $state(false);
 	let isLocationModalOpen: boolean = $state(false);
@@ -1577,6 +1592,7 @@
 					{#if currentView === 'all'}
 						<div class="h-full min-h-0">
 							<TripWorkspace
+								bind:this={workspace}
 								bind:collection
 								user={data.user}
 								canModify={canModifyCollection}
@@ -1697,6 +1713,7 @@
 					{#if currentView === 'plan' || currentView === 'read'}
 						<div class="h-full min-h-0">
 							<TripWorkspace
+								bind:this={workspace}
 								bind:collection
 								user={data.user}
 								canModify={canModifyCollection}
