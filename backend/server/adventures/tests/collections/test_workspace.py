@@ -1,5 +1,7 @@
 """Phase 3: type conversion keeps days, and collection-created places belong to the owner."""
 
+from datetime import date
+
 from django.contrib.contenttypes.models import ContentType
 from rest_framework.test import APITestCase
 
@@ -59,6 +61,26 @@ class WorkspaceTests(APITestCase):
         self.assertEqual(
             CollectionItineraryItem.objects.filter(collection=folder, object_id=museum.id).count(),
             1,
+        )
+
+    def test_folder_with_dates_to_trip_builds_one_day_per_date(self):
+        folder = Collection.objects.create(
+            user=self.owner, name='Dated', type='folder', start_date=date(2027, 3, 1), end_date=date(2027, 3, 3)
+        )
+
+        response = self.client.patch(
+            f'/api/collections/{folder.id}/',
+            {'type': 'trip', 'start_date': '2027-03-01', 'end_date': '2027-03-03'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        self.assertEqual(body['day_count'], 3)
+        self.assertEqual(body['end_date'], '2027-03-03')
+        self.assertEqual(
+            list(CollectionItineraryDay.objects.filter(collection=folder).order_by('index').values_list('index', flat=True)),
+            [1, 2, 3],
         )
 
     def test_folder_to_trip_with_no_days_lands_locations_in_ideas(self):

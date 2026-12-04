@@ -11,7 +11,7 @@ from .constants import SPAN_TYPES, TEMP_ORDER_OFFSET
 from .registry import get_day, has_legacy_dated_items, indexed_days, is_day_based, item_kind, require_day_based
 from .ordering import day_blocking_items, lock, next_order, place_after_existing, renumber, save_spans, spanning_items
 from .spans import clear_object_dates, rewrite_changed_spans, shift_spans, span_snapshot, sync_projection
-from .conversion import build_days
+from .conversion import build_days, convert_collection
 
 
 def insert_day(collection, position=None, name=None, description=None):
@@ -23,16 +23,20 @@ def insert_day(collection, position=None, name=None, description=None):
         if not is_day_based(collection):
             if collection.type != 'trip' or has_legacy_dated_items(collection):
                 raise DayPlanError('This trip is not planned by days yet.', code='not_day_based')
-            if position not in (None, 1):
-                raise DayPlanError('Position is outside the trip.')
-            CollectionItineraryDay.objects.create(
-                collection=collection,
-                index=1,
-                name=name or None,
-                description=description or None,
-            )
-            sync_projection(collection)
-            return collection
+            # A dated trip without days gets one day per date first, then the new day
+            # goes through the normal path so the dates are kept.
+            convert_collection(collection)
+            if not is_day_based(collection):
+                if position not in (None, 1):
+                    raise DayPlanError('Position is outside the trip.')
+                new_day = CollectionItineraryDay.objects.create(
+                    collection=collection,
+                    index=1,
+                    name=name or None,
+                    description=description or None,
+                )
+                sync_projection(collection)
+                return new_day
         days = indexed_days(collection)
         count = len(days)
         position = count + 1 if position is None else int(position)

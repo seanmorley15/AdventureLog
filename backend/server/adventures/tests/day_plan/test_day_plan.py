@@ -487,6 +487,24 @@ class DayActionTests(DayPlanTestBase):
         row = CollectionItineraryItem.objects.select_related('day').get(object_id=self.hotel.id)
         return row.day.index, row.span_end_index
 
+    def test_add_day_to_dated_trip_without_days_keeps_its_dates(self):
+        trip = Collection.objects.create(
+            user=self.user, name='Dateless days', type='folder', start_date=date(2027, 3, 1), end_date=date(2027, 3, 3)
+        )
+        Collection.objects.filter(pk=trip.pk).update(type='trip')
+        trip.refresh_from_db()
+        self.assertEqual(CollectionItineraryDay.objects.filter(collection=trip).count(), 0)
+
+        response = plan_request(self.client, trip, 'days/insert')
+
+        self.assertEqual(response.status_code, 201, response.content)
+        trip.refresh_from_db()
+        self.assertEqual(CollectionItineraryDay.objects.filter(collection=trip).count(), 4)
+        self.assertEqual(trip.end_date, date(2027, 3, 4))
+        day_id = response.json()['day']
+        self.assertNotEqual(day_id, str(trip.id))
+        self.assertTrue(CollectionItineraryDay.objects.filter(pk=day_id, collection=trip).exists())
+
     def test_insert_inside_a_span_extends_it(self):
         response = self.post('days/insert', {'position': 3})
         self.assertEqual(response.status_code, 201, response.content)

@@ -336,6 +336,10 @@ class CollectionSerializer(CollectionSummaryMixin, CustomModelSerializer):
                     day_plan.build_days(instance, count)
                 except day_plan.DayPlanError as exc:
                     raise serializers.ValidationError({'day_count': exc.message, 'code': exc.code, **exc.extra})
+            elif not count:
+                # Same as create: a dated folder gets one day per date. No-op when it
+                # already has days or has no positive date span.
+                day_plan.convert_collection(instance)
             return instance
         if instance.type == 'trip':
             if count:
