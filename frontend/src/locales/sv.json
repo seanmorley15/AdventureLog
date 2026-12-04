@@ -728,7 +728,7 @@
     "email_change": "Ändra e-postadress",
     "new_email": "Ny e-postadress",
     "new_password": "Nytt lösenord",
-    "no_email_set": "Ingen e-postadress har angetts.",
+    "no_email_set": "Ingen e-postadress har angetts",
     "password_change": "Ändra lösenord",
     "settings_page": "Inställningar",
     "update": "Uppdatera",
@@ -1790,7 +1790,7 @@
   "wanderer": {
     "connected": "Framgångsrikt ansluten till vandrare",
     "connection_error": "Fel som ansluter till vandrare",
-    "wanderer_integration_desc": "Anslut till Wanderer med en API-nyckel för att importera och visa leder på platser.",
+    "wanderer_integration_desc": "Anslut till Wanderer med en API-nyckel för att importera och visa leder på platser",
     "updated": "Wanderer-integrationen uppdaterad",
     "disconnected": "Wanderer frånkopplad",
     "disconnect_error": "Fel vid frånkoppling av Wanderer",
