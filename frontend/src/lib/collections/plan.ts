@@ -117,6 +117,23 @@ export function tripToday(timezone: string | null | undefined, now: Date = new D
 }
 
 /**
+ * Which day of the trip it is right now ("Day 2 of 4"), counted in the trip's time zone.
+ * Null before the trip starts, after it ends, or when it has no dates.
+ */
+export function tripDayOf(
+	collection: Pick<Collection, 'start_date' | 'end_date' | 'timezone'>,
+	now: Date = new Date()
+): { day: number; total: number } | null {
+	const start = dateOnly(collection.start_date);
+	const end = dateOnly(collection.end_date);
+	if (!start || !end) return null;
+	const today = tripToday(collection.timezone, now);
+	const day = daysBetween(start, today) + 1;
+	const total = daysBetween(start, end) + 1;
+	return day >= 1 && day <= total ? { day, total } : null;
+}
+
+/**
  * The day the planner opens on (#1346): `?day=N` (the day's number), else `?date=YYYY-MM-DD`,
  * else today while the trip is on. A link to a day that does not exist falls back to today.
  * Null leaves the planner at the top.

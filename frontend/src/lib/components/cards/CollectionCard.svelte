@@ -9,6 +9,7 @@
 	import { jobErrorMessage, runExport } from '#lib/jobs.js';
 	import { copyToClipboard } from '#lib/index.js';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
+	import { tripDayOf } from '#lib/collections/plan.js';
 	import { inclusiveDayCount } from '#lib/dateUtils.js';
 
 	import Launch from '~icons/mdi/launch';
@@ -211,14 +212,9 @@
 		}
 		if (collection.status === 'in_progress') {
 			let text = $t('adventures.in_progress');
-			if (collection.start_date && durationDays) {
-				const start = new Date(`${collection.start_date.split('T')[0]}T00:00:00`);
-				const today = new Date();
-				today.setHours(0, 0, 0, 0);
-				const day = Math.round((today.getTime() - start.getTime()) / 86_400_000) + 1;
-				if (day >= 1 && day <= durationDays) {
-					text = $t('cards.day_of', { values: { day, total: durationDays } });
-				}
+			const progress = tripDayOf(collection);
+			if (progress) {
+				text = $t('cards.day_of', { values: { day: progress.day, total: progress.total } });
 			}
 			return { text, tone: 'badge-success', icon: ProgressClock };
 		}

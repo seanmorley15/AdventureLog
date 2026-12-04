@@ -11,6 +11,7 @@ import {
 	rememberedTravelers,
 	rememberTravelers,
 	travelersToSend,
+	tripDayOf,
 	tripToday,
 	visitStatus
 } from './plan';
@@ -315,5 +316,24 @@ describe('planPins visited', () => {
 	it('shows a visit still to come as logged', () => {
 		const [pin] = planPins(trip(['me'], '2026-07-01'), 'me', '2026-06-10');
 		expect(pin).toMatchObject({ visited: false, logged: true });
+	});
+});
+
+describe('tripDayOf', () => {
+	const trip = { start_date: '2026-03-02', end_date: '2026-03-05', timezone: 'Pacific/Auckland' };
+
+	it("counts days in the trip's zone", () => {
+		// 20:00 UTC on 1 Mar is already 2 Mar (09:00) in Auckland.
+		expect(tripDayOf(trip, new Date('2026-03-01T20:00:00Z'))).toEqual({ day: 1, total: 4 });
+		expect(tripDayOf(trip, new Date('2026-03-05T05:00:00Z'))).toEqual({ day: 4, total: 4 });
+	});
+
+	it('is null before the start and after the end', () => {
+		expect(tripDayOf(trip, new Date('2026-03-01T05:00:00Z'))).toBeNull();
+		expect(tripDayOf(trip, new Date('2026-03-05T12:00:00Z'))).toBeNull();
+	});
+
+	it('is null without dates', () => {
+		expect(tripDayOf({ ...trip, end_date: null }, new Date('2026-03-03T00:00:00Z'))).toBeNull();
 	});
 });
