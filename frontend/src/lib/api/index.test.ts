@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { addMessages, init } from 'svelte-i18n';
 import en from '../../locales/en.json';
-import { apiErrorMessage, DRF_DEFAULT_PERMISSION_DENIED, TRANSLATED_ERROR_CODES } from './index';
+import {
+	apiErrorCode,
+	apiErrorMessage,
+	DRF_DEFAULT_PERMISSION_DENIED,
+	TRANSLATED_ERROR_CODES
+} from './index';
 
 addMessages('en', en);
 init({ fallbackLocale: 'en', initialLocale: 'en' });
@@ -75,5 +80,28 @@ describe('apiErrorMessage', () => {
 		);
 		expect(apiErrorMessage(null, 'Failed')).toBe('Failed');
 		expect(apiErrorMessage({}, 'Failed')).toBe('Failed');
+	});
+});
+
+describe('apiErrorCode', () => {
+	it('returns the top-level code', () => {
+		expect(apiErrorCode({ code: 'visit_not_editable' })).toBe('visit_not_editable');
+	});
+
+	it('uses the field code when the top-level code is validation_error', () => {
+		expect(
+			apiErrorCode({
+				code: 'validation_error',
+				fields: { day_count: ['x'], code: ['destination_required'] }
+			})
+		).toBe('destination_required');
+	});
+
+	it('keeps validation_error when no field code is given', () => {
+		expect(apiErrorCode({ code: 'validation_error', fields: { name: ['x'] } })).toBe(
+			'validation_error'
+		);
+		expect(apiErrorCode(null)).toBeNull();
+		expect(apiErrorCode({})).toBeNull();
 	});
 });

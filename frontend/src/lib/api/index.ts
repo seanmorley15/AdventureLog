@@ -110,6 +110,12 @@ export function apiErrorMessage(data: unknown, fallback: string): string {
 /** The machine-readable code of an error response body, if it has one. */
 export function apiErrorCode(data: unknown): string | null {
 	if (!data || typeof data !== 'object') return null;
-	const code = (data as Partial<ApiError>).code;
+	const body = data as Partial<ApiError>;
+	const code = body.code;
+	if (code === 'validation_error') {
+		// A serializer error that carries its own `code` field: the specific code is in `fields.code`.
+		const fieldCode = (body.fields as Record<string, unknown> | undefined)?.code;
+		if (Array.isArray(fieldCode) && typeof fieldCode[0] === 'string') return fieldCode[0];
+	}
 	return typeof code === 'string' ? code : null;
 }

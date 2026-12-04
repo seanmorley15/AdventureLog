@@ -1060,6 +1060,7 @@
 		"create": "Create",
 		"collection_edit_success": "Collection edited successfully!",
 		"error_editing_collection": "Error editing collection",
+		"shorten_has_stops": "Some of the days you're removing have stops. Shorten the trip from the planner's Days control to choose where they go.",
 		"public_collection": "Public Collection",
 		"manage_collections": "Manage Collections",
 		"remove_from_named": "Remove from {name}",

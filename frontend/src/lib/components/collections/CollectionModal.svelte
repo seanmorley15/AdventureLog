@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { apiErrorMessage } from '#lib/api/index.js';
+	import { apiErrorCode, apiErrorMessage } from '#lib/api/index.js';
 	import { createEventDispatcher } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import MarkdownEditor from '../MarkdownEditor.svelte';
@@ -314,11 +314,12 @@
 					addToast('success', $t('collection.collection_edit_success'));
 					dispatch('save', toSlimCollection(collection));
 				} else {
-					const fieldErrors = Object.entries(data)
-						.filter(([_, v]) => Array.isArray(v))
-						.map(([k, v]) => `${k}: ${(v as string[]).join(', ')}`)
-						.join('; ');
-					addToast('error', fieldErrors || $t('collection.error_editing_collection'));
+					addToast(
+						'error',
+						apiErrorCode(data) === 'destination_required'
+							? $t('collection.shorten_has_stops')
+							: apiErrorMessage(data, $t('collection.error_editing_collection'))
+					);
 				}
 			}
 		} finally {
