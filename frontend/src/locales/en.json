@@ -1612,6 +1612,11 @@
 		"guest_links_off": "Guest links are turned off on this server: only people with an account can open collections.",
 		"guest_links_hint": "Anyone with a guest link can open the private plan without an account. Editors can change it.",
 		"guest_link": "Guest link",
+		"guest_link_full_plan": "Full plan (guest link)",
+		"guest_link_copied": "Full plan guest link copied",
+		"story_link_readonly": "Read-only story",
+		"story_link_copied": "Read-only story link copied",
+		"role_editor_warning": "Anyone with this link can change the plan.",
 		"link_label": "Label",
 		"link_label_placeholder": "Family, travel group…",
 		"expires_after": "Expires after",
@@ -2110,6 +2115,7 @@
 		"not_confirmed": "not confirmed yet"
 	},
 	"locations": {
+		"owned_by_collection_owner": "{owner} will own this location",
 		"location": "Location",
 		"locations": "Locations",
 		"my_locations": "My Locations",

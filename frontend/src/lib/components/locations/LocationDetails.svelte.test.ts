@@ -1,0 +1,72 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import { addMessages, init } from 'svelte-i18n';
+import en from '../../../locales/en.json';
+import LocationDetails from './LocationDetails.svelte';
+
+vi.mock('$app/env/public', () => ({ PUBLIC_CARTO_BASEMAP_API_KEY: '' }));
+vi.mock('$app/state', () => ({ page: { data: { user: { uuid: 'me', username: 'me' } } } }));
+vi.mock('#lib/toasts.js', () => ({ addToast: vi.fn() }));
+
+addMessages('en', en);
+init({ fallbackLocale: 'en', initialLocale: 'en' });
+
+afterEach(() => vi.unstubAllGlobals());
+
+const person = (uuid: string, first: string, role: string, isOwner = false) => ({
+	uuid,
+	username: uuid,
+	first_name: first,
+	last_name: null,
+	profile_pic: null,
+	is_owner: isOwner,
+	role
+});
+
+function collection(isOwner: boolean) {
+	return {
+		id: 'c1',
+		name: 'Trip',
+		collaborators: [person('o', 'Olive', 'owner', true), person('me', 'Mia', 'editor')],
+		audience: { role: isOwner ? 'owner' : 'editor', is_owner: isOwner }
+	};
+}
+
+const render_ = (props: Record<string, unknown>) => {
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async () => Response.json([]))
+	);
+	return render(LocationDetails, {
+		currentUser: { uuid: 'me', username: 'me' },
+		...props
+	} as never);
+};
+
+describe('LocationDetails ownership hint', () => {
+	it('tells a non-owner who will own a new location', async () => {
+		render_({ collection: collection(false) });
+		await expect.element(page.getByText('Olive will own this location')).toBeVisible();
+	});
+
+	it('is hidden for the owner', async () => {
+		render_({ collection: collection(true) });
+		await expect.element(page.getByPlaceholder('Enter location name')).toBeVisible();
+		expect(document.body.textContent).not.toContain('will own this location');
+	});
+
+	it('is hidden when editing an existing location', async () => {
+		render_({
+			collection: collection(false),
+			editingLocation: {
+				id: 'L1',
+				name: 'Hut',
+				collections: ['c1'],
+				user: person('o', 'Olive', 'owner')
+			}
+		});
+		await expect.element(page.getByPlaceholder('Enter location name')).toBeVisible();
+		expect(document.body.textContent).not.toContain('will own this location');
+	});
+});

@@ -386,7 +386,7 @@
 			guestLabel = '';
 			showNewLink = false;
 			const created = (sharing.guest_links ?? []).filter((link) => link.is_active).at(-1);
-			if (created) await copy(guestUrl(created.token));
+			if (created) await copy(guestUrl(created.token), 'share.guest_link_copied');
 		}
 	}
 
@@ -399,10 +399,10 @@
 		return `${window.location.origin}/collections/${collection.id}?guest=${encodeURIComponent(token)}`;
 	}
 
-	async function copy(text: string) {
+	async function copy(text: string, messageKey: string) {
 		try {
 			await copyToClipboard(text);
-			addToast('success', $t('adventures.link_copied'));
+			addToast('success', $t(messageKey));
 		} catch {
 			addToast('error', $t('adventures.copy_failed'));
 		}
@@ -817,6 +817,12 @@
 									</div>
 								</div>
 								<p class="field-hint">{$t(`share.role_${guestRole}_hint`)}</p>
+								{#if guestRole === 'editor'}
+									<div role="note" class="alert alert-warning alert-soft rounded-xl text-sm">
+										<InformationOutline class="h-5 w-5 shrink-0" />
+										<p>{$t('share.role_editor_warning')}</p>
+									</div>
+								{/if}
 								<div class="flex justify-end gap-2">
 									{#if activeLinks.length > 0}
 										<button
@@ -844,7 +850,7 @@
 										</div>
 										<span class="min-w-0 flex-1">
 											<span class="block truncate font-medium"
-												>{link.label || $t('share.guest_link')}</span
+												>{link.label || $t('share.guest_link_full_plan')}</span
 											>
 											<span
 												class="flex flex-wrap items-center gap-1.5 text-xs text-base-content/60"
@@ -860,7 +866,7 @@
 										<button
 											type="button"
 											class="btn btn-sm gap-1"
-											onclick={() => copy(guestUrl(link.token))}
+											onclick={() => copy(guestUrl(link.token), 'share.guest_link_copied')}
 										>
 											<ContentCopy class="h-4 w-4" />
 											{$t('share.copy_link')}
@@ -911,14 +917,14 @@
 							<input
 								class="input join-item min-w-0 flex-1 bg-base-100 font-mono text-sm text-base-content"
 								readonly
-								aria-label={$t('share.story_link')}
+								aria-label={$t('share.story_link_readonly')}
 								value={storyUrl}
 								onfocus={(e) => e.currentTarget.select()}
 							/>
 							<button
 								type="button"
 								class="btn btn-primary join-item gap-2"
-								onclick={() => copy(storyUrl)}
+								onclick={() => copy(storyUrl, 'share.story_link_copied')}
 							>
 								<ContentCopy class="h-4 w-4" />
 								{$t('share.copy')}

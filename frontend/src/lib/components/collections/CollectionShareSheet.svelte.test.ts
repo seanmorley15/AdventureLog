@@ -6,6 +6,7 @@ import en from '../../../locales/en.json';
 import CollectionShareSheet from './CollectionShareSheet.svelte';
 import { toasts } from '#lib/toasts.js';
 import { get } from 'svelte/store';
+import { copyToClipboard } from '#lib/index.js';
 
 // The app barrel pulls in SvelteKit env modules that do not exist under the test runner.
 vi.mock('#lib/index.js', () => ({ copyToClipboard: vi.fn() }));
@@ -225,5 +226,67 @@ describe('CollectionShareSheet add to visits checklist', () => {
 		await dialog.getByRole('button', { name: en.visits.select_all }).click();
 		await expect.element(dialog.getByText('3 of 3 selected')).toBeVisible();
 		expect(real(fetchMock.mock.calls, 'POST', '/add-travelers/')).toHaveLength(0);
+	});
+});
+
+describe('CollectionShareSheet sharing clarity', () => {
+	function open(body: Record<string, unknown>) {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => Response.json({ ...sharing, allow_public_links: true, ...body }))
+		);
+		vi.mocked(copyToClipboard).mockClear();
+		toasts.set([]);
+		render(CollectionShareSheet, {
+			collection: {
+				id: 'c1',
+				name: 'Trip',
+				shared_with: [],
+				collaborators: [],
+				is_public: false,
+				type: 'trip'
+			},
+			onClose: vi.fn()
+		});
+	}
+
+	it('warns when a new guest link would be an editor link', async () => {
+		open({});
+		await page.getByRole('tab', { name: /guest links/i }).click();
+		await expect
+			.element(page.getByText('Anyone with this link can change the plan.'))
+			.not.toBeInTheDocument();
+		await page.getByLabelText('Role').selectOptions('editor');
+		await expect
+			.element(page.getByText('Anyone with this link can change the plan.'))
+			.toBeVisible();
+	});
+
+	it('names the guest link and says which link was copied', async () => {
+		open({
+			guest_links: [
+				{ id: 'g1', token: 't', role: 'viewer', label: '', is_active: true, expires_at: null }
+			]
+		});
+		await page.getByRole('tab', { name: /guest links/i }).click();
+		await expect.element(page.getByText('Full plan (guest link)')).toBeVisible();
+		await page.getByRole('button', { name: 'Copy link' }).click();
+		await vi.waitFor(() =>
+			expect(get(toasts).map((toast: { message: string }) => toast.message)).toContain(
+				'Full plan guest link copied'
+			)
+		);
+	});
+
+	it('names the story link and says which link was copied', async () => {
+		open({ visibility: 'public' });
+		await page.getByRole('tab', { name: /story/i }).click();
+		await expect.element(page.getByLabelText('Read-only story')).toBeVisible();
+		await page.getByRole('button', { name: 'Copy', exact: true }).click();
+		await vi.waitFor(() =>
+			expect(get(toasts).map((toast: { message: string }) => toast.message)).toContain(
+				'Read-only story link copied'
+			)
+		);
 	});
 });

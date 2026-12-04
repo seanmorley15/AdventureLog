@@ -311,6 +311,22 @@
 							/>
 						</div>
 
+						{#if !locationToEdit && collection && !collection.audience?.is_owner}
+							{@const collectionOwner = collection.collaborators?.find((c) => c.role === 'owner')}
+							{#if collectionOwner}
+								<p class="field-hint" data-testid="location-owner-hint">
+									{$t('locations.owned_by_collection_owner', {
+										values: {
+											owner:
+												[collectionOwner.first_name, collectionOwner.last_name]
+													.filter(Boolean)
+													.join(' ') || collectionOwner.username
+										}
+									})}
+								</p>
+							{/if}
+						{/if}
+
 						<!-- Category Field -->
 						<div class="flex flex-col">
 							<label class="field-label" for="category">
