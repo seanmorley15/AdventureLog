@@ -501,13 +501,13 @@
     "folder_type_hint": "En mapp grupperar platser utan att kräva datum.",
     "trip_requires_dates": "En resa måste ha både ett startdatum och ett slutdatum.",
     "public_location_profile_hint": "Platsen publiceras på din profil och på sin egen sida. Publiceringen följer inte samlingarna den ingår i.",
-    "activity_upload_success": "Aktiviteten har sparats.",
-    "activity_upload_error": "Det gick inte att spara aktiviteten.",
+    "activity_upload_success": "Aktiviteten har sparats",
+    "activity_upload_error": "Det gick inte att spara aktiviteten",
     "local": "Lokal",
     "local_time": "Din lokala tid",
     "trip_timezone": "Resans tidszon",
     "your_time": "Din tidszon",
-    "transportation_not_found": "Transporten hittades inte.",
+    "transportation_not_found": "Transporten hittades inte",
     "import_link_existing": "Använd platser som redan finns",
     "import_link_existing_help": "Om en plats i filen matchar en plats på ditt konto läggs den till i den nya samlingen i stället för att kopieras. Stäng av det här för att skapa en ny kopia av varje plats.",
     "minimum_rating": "Lägsta betyg",
@@ -986,7 +986,23 @@
     "danger_zone_instructions": "Bekräfta användarnamnet och lösenordet nedan för att permanent ta bort kontot och alla tillhörande data.",
     "password_too_short": "Lösenordet måste innehålla minst {min} tecken",
     "password_does_not_match": "Lösenorden matchar inte",
-    "restore_error": "Återställningen misslyckades: {detail}"
+    "restore_error": "Återställningen misslyckades: {detail}",
+    "about_tagline": "Logga var du har varit, planera nästa resa och se hela din värld på en karta. Öppen källkod och körs på en egen server.",
+    "about_link_docs": "Dokumentation",
+    "about_link_discord": "Discord",
+    "about_link_github": "GitHub",
+    "about_link_sponsor": "Sponsra",
+    "about_link_changelog": "Ändringslogg",
+    "about_license_title": "Licens",
+    "about_license_desc": "AdventureLog är fri programvara under GNU General Public License, version 3 eller senare.",
+    "profile_visibility_desc": "Vem som kan se din profil och hitta dig för att dela samlingar.",
+    "profile_visibility_private": "Privat",
+    "profile_visibility_private_hint": "Bara du kan se den. Ingen kan hitta dig för att dela en samling.",
+    "profile_visibility_signed_in": "Inloggade användare",
+    "profile_visibility_signed_in_hint": "Alla som är inloggade på servern kan se profilen och bjuda in dig till samlingar.",
+    "profile_visibility_public": "Offentlig",
+    "profile_visibility_public_hint": "Alla kan se profilen, oavsett om de är inloggade eller inte.",
+    "profile_visibility_public_off": "Inte tillgängligt: den här servern är bara till för inloggade användare."
   },
   "checklist": {
     "checklist_delete_error": "Ett fel uppstod vid borttagning av checklista",
@@ -1261,7 +1277,8 @@
     "hide_controls": "Dölj kartreglage",
     "show_controls": "Visa kartreglage",
     "hide_image_pins": "Dölj bildnålar",
-    "show_image_pins": "Visa bildnålar"
+    "show_image_pins": "Visa bildnålar",
+    "new_location_here": "Ny plats här"
   },
   "share": {
     "no_users_shared": "Inga användare delas med",
@@ -1394,7 +1411,17 @@
     "story_preview_bar": "Så här ser sidan ut för personer med länken.",
     "story_hidden_groups": "Dolda fortfarande: {groups}",
     "back_to_plan": "Tillbaka till resplanen",
-    "private_from_story": "Dölj i den publicerade berättelsen"
+    "private_from_story": "Dölj i den publicerade berättelsen",
+    "visibility_signed_in_short": "Alla som är inloggade på servern",
+    "guest_links_off": "Gästlänkar är avstängda på den här servern. Bara personer med konto kan öppna samlingar.",
+    "visibility_signed_in": "Alla inloggade",
+    "visibility_signed_in_hint": "Alla som är inloggade på servern kan läsa berättelsen, som även visas på din profil. Utloggade kan inte läsa den.",
+    "story_is_live_signed_in": "Berättelsen är publicerad. Alla som är inloggade på servern kan läsa den via den här länken.",
+    "visibility_changed_signed_in": "Berättelsen har publicerats för alla som är inloggade på servern.",
+    "public_places_summary": "{count, plural, one {# plats här är} other {# platser här är}} offentliga på din profil.",
+    "make_all_private": "Gör alla privata",
+    "made_private": "{count, plural, one {# plats är} other {# platser är}} nu privata.",
+    "make_private_failed": "Det gick inte att göra platserna privata."
   },
   "profile": {
     "member_since": "Medlem sedan",
@@ -1408,7 +1435,50 @@
     "planned_trips": "Planerade resor",
     "travel_statistics": "Resestatistik",
     "your_journey_at_a_glance": "Din äventyrsresa med en överblick",
-    "public_location_experiences": "Allmän platsupplevelser"
+    "public_location_experiences": "Allmän platsupplevelser",
+    "tab_locations": "Platser",
+    "tab_collections": "Samlingar",
+    "tab_map": "Karta",
+    "tab_stats": "Statistik",
+    "share_profile": "Dela profilen",
+    "link_copied": "Profillänken har kopierats",
+    "edit_profile": "Redigera profil",
+    "only_you": "Bara du kan se den här profilen",
+    "visible_signed_in": "Synlig för inloggade användare",
+    "visible_public": "Offentlig profil",
+    "locations_count": "{count, plural, one {# plats} other {# platser}}",
+    "collections_count": "{count, plural, one {# samling} other {# samlingar}}",
+    "countries_count": "{count, plural, one {# land} other {# länder}}",
+    "cities_count": "{count, plural, one {# stad} other {# städer}}",
+    "sort_recent": "Senast uppdaterade",
+    "sort_oldest": "Äldsta först",
+    "sort_name": "Namn",
+    "sort_rating": "Högst betyg",
+    "load_more": "Visa fler",
+    "showing_of": "Visar {shown} av {total}",
+    "no_locations_own": "Du har inte gjort några platser offentliga än. Aktivera offentlig visning för en plats så visas den här.",
+    "no_collections_own": "Inga av dina samlingar är offentliga eller delade med inloggade användare än.",
+    "map_empty": "Det finns inga offentliga platser med koordinater att visa på kartan än.",
+    "map_empty_own": "Offentliga platser med koordinater visas på den här kartan.",
+    "pins_count": "{count, plural, one {# plats på kartan} other {# platser på kartan}}",
+    "section_failed": "Det gick inte att läsa in den här delen av profilen.",
+    "retry": "Försök igen",
+    "stats_empty": "Det finns ingen resestatistik att visa än.",
+    "world_progress": "Världstäckning",
+    "of_world": "av världen",
+    "activity_overview": "Aktivitet",
+    "time": "Tid",
+    "avg_speed": "Medelhastighet",
+    "max_speed": "Högsta hastighet",
+    "avg_distance": "Medelsträcka",
+    "best_at": "Bäst på",
+    "elevation_gain_label": "{value} höjdstigning",
+    "sports": "Sporter",
+    "show_details": "Visa information",
+    "hide_details": "Dölj information",
+    "error_title": "Det gick inte att läsa in profilen",
+    "error_hint": "Den kan vara privat eller så är servern upptagen. Försök igen om en stund.",
+    "back_to_profiles": "Bläddra bland profiler"
   },
   "categories": {
     "category_name": "Kategorinamn",
@@ -1552,7 +1622,14 @@
     "sort_nearest": "Närmaste",
     "sort_rating": "Högst betyg",
     "hide_added": "Dölj platser som redan finns i resan",
-    "in_trip": "I resan"
+    "in_trip": "I resan",
+    "add": "Lägg till",
+    "more_options": "Fler sätt att lägga till",
+    "add_to_day": "Lägg till dag {day}",
+    "added_to_ideas": "{name} har lagts till i Idéer",
+    "added_to_day": "{name} har lagts till dag {day}",
+    "back_to_results": "Tillbaka till resultaten",
+    "pick_anchor_hint": "Välj var du vill söka eller flytta kartan och tryck på ”Sök i det här området”."
   },
   "lodging": {
     "apartment": "Lägenhet",
@@ -1638,7 +1715,8 @@
     "no_invites": "Inga inbjudningar",
     "no_invites_desc": "Se till att din profil är offentlig så att användare kan bjuda in dig.",
     "pending_invites": "Väntande inbjudningar",
-    "title": "Inbjudning"
+    "title": "Inbjudning",
+    "fetch_failed": "Det gick inte att läsa in dina inbjudningar."
   },
   "strava": {
     "authorization_error": "Fel omdirigering till STRAVA -auktorisation URL",
@@ -1683,7 +1761,8 @@
   },
   "common": {
     "show_less": "Dölj detaljer",
-    "show_more": "Visa mer"
+    "show_more": "Visa mer",
+    "refresh": "Uppdatera"
   },
   "currencies": {
     "no_matches": "Inga matchningar",
@@ -1828,7 +1907,10 @@
     "jump_to_day": "Gå till en dag",
     "connect_stops": "Anslut stopp",
     "show_day_route": "Visa en linje genom dagens stopp i ordning",
-    "hide_day_route": "Dölj linjen genom dagens stopp"
+    "hide_day_route": "Dölj linjen genom dagens stopp",
+    "copy_day_link": "Kopiera länken till den här dagen",
+    "copy_day_link_failed": "Det gick inte att kopiera länken",
+    "time_and_options": "Tid och alternativ"
   },
   "api_keys": {
     "copied": "Kopierade!",
@@ -1987,7 +2069,8 @@
     "checkout_success": "Prenumerationen har uppdaterats!",
     "checkout_canceled": "Betalningen avbröts. Inga ändringar gjordes.",
     "checkout_error_title": "Kassan kunde inte slutföras",
-    "portal_error_title": "Kunde inte öppna faktureringsportalen"
+    "portal_error_title": "Kunde inte öppna faktureringsportalen",
+    "alert_trial_active_description": "Din provperiod är aktiv."
   },
   "detail": {
     "open_photo": "Öppna foton på {name}",
@@ -2147,5 +2230,24 @@
     "journal_folder_hint": "Ett datum att fylla i, ett betyg att färglägga och skrivlinjer under varje plats.",
     "maps_note": "Kartor hämtas från OpenStreetMap om servern kan nå tjänsten. Annars visas de utan bakgrundskarta.",
     "download": "Hämta PDF"
+  },
+  "cards": {
+    "departs": "Avgår",
+    "arrives": "Ankommer",
+    "visit_count": "{count, plural, one {# besök} other {# besök}}",
+    "last_visit": "Senaste besöket {date}",
+    "link_location": "Länka plats",
+    "in_days": "{count, plural, one {Om # dag} other {Om # dagar}}",
+    "starts_today": "Börjar idag",
+    "day_of": "Dag {day} av {total}",
+    "day_count": "{count, plural, one {# dag} other {# dagar}}",
+    "location_count": "{count, plural, one {# plats} other {# platser}}",
+    "confirmation": "Bekr. {code}",
+    "items_done": "{done} av {total} klara",
+    "more_links": "+{count} till",
+    "open_card": "Öppna {name}",
+    "added_by": "Tillagd av {name}",
+    "collection_actions": "Samlingsåtgärder",
+    "item_actions": "Fler åtgärder"
   }
 }
