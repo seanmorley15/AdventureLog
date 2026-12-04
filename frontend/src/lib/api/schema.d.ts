@@ -6476,6 +6476,7 @@ export interface components {
              *     * `collection_member_removed` - Removed from a collection
              *     * `visit_traveler_removed` - Removed from a visit
              *     * `visit_confirm` - Asked whether you went
+             *     * `collection_invite` - Invited to a collection
              */
             kind: components["schemas"]["NotificationKindEnum"];
             /** @description Who did it. */
@@ -6532,9 +6533,10 @@ export interface components {
          *     * `collection_member_removed` - Removed from a collection
          *     * `visit_traveler_removed` - Removed from a visit
          *     * `visit_confirm` - Asked whether you went
+         *     * `collection_invite` - Invited to a collection
          * @enum {string}
          */
-        NotificationKindEnum: "visit_traveler_added" | "collection_member_removed" | "visit_traveler_removed" | "visit_confirm";
+        NotificationKindEnum: "visit_traveler_added" | "collection_member_removed" | "visit_traveler_removed" | "visit_confirm" | "collection_invite";
         NotificationVisit: {
             /** Format: uuid */
             id: string;

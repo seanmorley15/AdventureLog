@@ -190,7 +190,8 @@ class SharingActionsMixin:
             raise APIError('This person is already a member.', code='conflict', status=status.HTTP_409_CONFLICT)
         if CollectionInvite.objects.filter(collection=collection, invited_user=user).exists():
             raise APIError('This person has already been invited.', code='conflict', status=status.HTTP_409_CONFLICT)
-        CollectionInvite.objects.create(collection=collection, invited_user=user, role=params['role'])
+        invite = CollectionInvite.objects.create(collection=collection, invited_user=user, role=params['role'])
+        notifications.collection_invited(invite)
         return self._sharing_response(collection, request, status.HTTP_201_CREATED)
 
     @extend_schema(tags=['Sharing'], parameters=[USER_PARAMETER], responses={204: _DELETED})
@@ -202,6 +203,7 @@ class SharingActionsMixin:
         if invite is None:
             raise NotFound('No invite for this person.')
         invite.delete()
+        notifications.clear_invite_notification(collection.pk, invite.invited_user_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(tags=['Sharing'], responses=CollectionInviteSerializer(many=True))
@@ -236,6 +238,7 @@ class SharingActionsMixin:
             username=request.user.username, role=invite.role,
         )
         invite.delete()
+        notifications.clear_invite_notification(collection.pk, request.user.pk)
         return Response(UltraSlimCollectionSerializer(collection, context={'request': request}).data)
 
     @extend_schema(tags=['Sharing'], request=None, responses={204: _DELETED})
@@ -246,6 +249,7 @@ class SharingActionsMixin:
         deleted, _ = CollectionInvite.objects.filter(collection=collection, invited_user=request.user).delete()
         if not deleted:
             raise NotFound('You have no invitation to this collection.')
+        notifications.clear_invite_notification(collection.pk, request.user.pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(

@@ -18844,6 +18844,7 @@ components:
             * `collection_member_removed` - Removed from a collection
             * `visit_traveler_removed` - Removed from a visit
             * `visit_confirm` - Asked whether you went
+            * `collection_invite` - Invited to a collection
         actor:
           allOf:
           - $ref: '#/components/schemas/NotificationActor'
@@ -18957,12 +18958,14 @@ components:
       - collection_member_removed
       - visit_traveler_removed
       - visit_confirm
+      - collection_invite
       type: string
       description: |-
         * `visit_traveler_added` - Added to a visit
         * `collection_member_removed` - Removed from a collection
         * `visit_traveler_removed` - Removed from a visit
         * `visit_confirm` - Asked whether you went
+        * `collection_invite` - Invited to a collection
     NotificationVisit:
       type: object
       properties:

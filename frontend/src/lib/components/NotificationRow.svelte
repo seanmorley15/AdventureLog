@@ -31,18 +31,21 @@
 	let name = $derived(item.actor.name || $t('notifications.someone'));
 	let summary = $derived(item.count > 1);
 	const added = $derived(item.kind === 'visit_traveler_added');
+	const invited = $derived(item.kind === 'collection_invite');
 	let href = $derived(
-		summary
-			? item.collection_id
-				? `/collections/${item.collection_id}`
+		invited
+			? '/collections?view=invites'
+			: summary
+				? item.collection_id
+					? `/collections/${item.collection_id}`
+					: item.location_id
+						? `/locations/${item.location_id}`
+						: null
 				: item.location_id
 					? `/locations/${item.location_id}`
-					: null
-			: item.location_id
-				? `/locations/${item.location_id}`
-				: item.collection_id
-					? `/collections/${item.collection_id}`
-					: null
+					: item.collection_id
+						? `/collections/${item.collection_id}`
+						: null
 	);
 	// Leaving needs the one visit, which only the single form names.
 	let canRemove = $derived(added && !summary && Boolean(item.visit_id) && !removed);
@@ -64,6 +67,11 @@
 	const reviewId = `notification-review-${uid}`;
 
 	let text = $derived.by(() => {
+		if (invited) {
+			return item.collection_name
+				? $t('notifications.invited_you_to', { values: { name, trip: item.collection_name } })
+				: $t('notifications.invited_you', { values: { name } });
+		}
 		if (item.kind === 'collection_member_removed') {
 			const values = { name, trip: item.collection_name, copied: item.copied ?? 0 };
 			return item.collection_name

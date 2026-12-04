@@ -382,6 +382,43 @@ def member_removed(collection, user, actor, copied):
         logger.exception('Could not tell user %s they were removed', getattr(user, 'pk', None))
 
 
+def collection_invited(invite):
+    """
+    Tell the invitee that the owner invited them to a collection. In the app only. Never raises:
+    it must not break the invitation.
+    """
+    from adventures.models import Notification
+    from adventures.services.activity_log import actor_for
+
+    collection = invite.collection
+    try:
+        actor_user, actor_name = actor_for(collection.user)
+        with transaction.atomic():
+            Notification.objects.create(
+                user=invite.invited_user,
+                kind=Notification.Kind.COLLECTION_INVITE,
+                actor_user=actor_user,
+                actor_name=actor_name[:150],
+                data={'collection_id': str(collection.pk), 'collection_name': collection.name},
+            )
+    except Exception:
+        logger.exception('Could not tell user %s about an invitation', getattr(invite.invited_user, 'pk', None))
+
+
+def clear_invite_notification(collection_id, user_id):
+    """Delete the invitation notice once the invitation is answered or withdrawn. Never raises."""
+    from adventures.models import Notification
+
+    try:
+        Notification.objects.filter(
+            user_id=user_id,
+            kind=Notification.Kind.COLLECTION_INVITE,
+            data__collection_id=str(collection_id),
+        ).delete()
+    except Exception:
+        logger.exception('Could not clear the invitation notice for user %s', user_id)
+
+
 def unread_notification_count(user):
     from adventures.models import Notification
 
@@ -470,10 +507,12 @@ def serialize_notifications(notes, user):
         if collection is not None and str(collection.pk) not in mine:
             collection = None
         removed = note.kind == Notification.Kind.COLLECTION_MEMBER_REMOVED
+        # An invitee is not a member yet, but was invited on purpose: they may see the name.
+        invited = note.kind == Notification.Kind.COLLECTION_INVITE
         if collection is not None:
             collection_name = collection.name
         else:
-            collection_name = data.get('collection_name', '') if removed else ''
+            collection_name = data.get('collection_name', '') if removed or invited else ''
         rows.append({
             'id': str(note.pk),
             'kind': note.kind,

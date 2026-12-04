@@ -219,6 +219,29 @@ describe('NotificationRow removed from a trip', () => {
 	});
 });
 
+describe('NotificationRow collection invite', () => {
+	const invite = {
+		...(single as object),
+		kind: 'collection_invite',
+		visit_id: null,
+		location_id: null,
+		location_name: '',
+		collection_id: null,
+		collection_name: 'Lofoten',
+		start_date: null,
+		end_date: null
+	} as never;
+
+	it('says who invited you to which collection and links to your invitations', async () => {
+		render(NotificationRow, { item: invite });
+		await expect.element(page.getByText('Mia Lee invited you to Lofoten')).toBeVisible();
+		await expect
+			.element(page.getByRole('link'))
+			.toHaveAttribute('href', '/collections?view=invites');
+		expect(page.getByRole('button').elements()).toHaveLength(0);
+	});
+});
+
 describe('NotificationRow language', () => {
 	afterEach(() => locale.set('en'));
 

@@ -39,7 +39,9 @@
 	let newType: string = $state('');
 	let resultsPerPage: number = 25;
 	let isShowingCollectionModal: boolean = $state(false);
-	let activeView: 'owned' | 'shared' | 'archived' | 'invites' = $state('owned');
+	let activeView = $state<'owned' | 'shared' | 'archived' | 'invites'>(
+		page.url.searchParams.get('view') === 'invites' ? 'invites' : 'owned'
+	);
 
 	let next: string | null = $derived(data.props.next || null);
 	let previous: string | null = $derived(data.props.previous || null);

@@ -12,7 +12,8 @@ class Notification(models.Model):
     ``data`` holds what the recipient could already see when it was written (place and trip names,
     dates, ids); who else was on a visit is never stored. Which keys exist depends on ``kind``:
     ``collection_member_removed`` holds ``collection_id``, ``collection_name`` and ``copied`` (how
-    many locations were copied to their account). The visit kinds hold ``visit_ids``, every visit
+    many locations were copied to their account). ``collection_invite`` holds ``collection_id`` and
+    ``collection_name`` and goes away when the invitation is accepted, declined or withdrawn. The visit kinds hold ``visit_ids``, every visit
     they are about (older rows only ``visit_id``, for one visit).
     """
 
@@ -21,6 +22,7 @@ class Notification(models.Model):
         COLLECTION_MEMBER_REMOVED = 'collection_member_removed', 'Removed from a collection'
         VISIT_TRAVELER_REMOVED = 'visit_traveler_removed', 'Removed from a visit'
         VISIT_CONFIRM = 'visit_confirm', 'Asked whether you went'
+        COLLECTION_INVITE = 'collection_invite', 'Invited to a collection'
 
     id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, primary_key=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')

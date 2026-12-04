@@ -545,3 +545,60 @@ class MemberRemovedNoticeTests(NotificationTestBase):
         self.as_user(self.viewer)
         row = self.client.get('/api/notifications/').json()['results'][0]
         self.assertEqual((row['kind'], row['copied']), ('visit_traveler_added', None))
+
+
+class InviteNoticeTests(NotificationTestBase):
+    """An invitation lands in the invitee's inbox, in the app only, until it is answered."""
+
+    def _invite(self):
+        self.as_user(self.owner)
+        response = self.client.post(
+            f'/api/collections/{self.trip.id}/invites/', {'user': str(self.stranger.uuid), 'role': 'editor'}, format='json'
+        )
+        self.assertEqual(response.status_code, 201)
+
+    def _invite_notes(self):
+        return Notification.objects.filter(user=self.stranger, kind='collection_invite')
+
+    def test_inviting_makes_one_notification_and_no_email(self):
+        self._invite()
+        note = self._invite_notes().get()
+        self.assertEqual(note.actor_user, self.owner)
+        self.assertEqual(note.data['collection_id'], str(self.trip.pk))
+        self.assertEqual(queued_jobs('adventures.send_traveler_added_email').count(), 0)
+
+    def test_the_invitee_sees_the_inviter_and_collection_name_though_not_a_member(self):
+        self._invite()
+        self.as_user(self.stranger)
+        row = self.client.get('/api/notifications/').json()['results'][0]
+        self.assertEqual(row['kind'], 'collection_invite')
+        self.assertEqual(row['collection_name'], 'Lofoten')
+        self.assertEqual(row['actor']['name'], 'owner')
+        self.assertIsNone(row['collection_id'])
+
+    def test_accepting_deletes_it(self):
+        self._invite()
+        self.as_user(self.stranger)
+        self.assertEqual(self.client.post(f'/api/collections/{self.trip.id}/invitation/accept/').status_code, 200)
+        self.assertFalse(self._invite_notes().exists())
+
+    def test_declining_deletes_it(self):
+        self._invite()
+        self.as_user(self.stranger)
+        self.assertEqual(self.client.post(f'/api/collections/{self.trip.id}/invitation/decline/').status_code, 204)
+        self.assertFalse(self._invite_notes().exists())
+
+    def test_revoking_deletes_it(self):
+        self._invite()
+        self.as_user(self.owner)
+        response = self.client.delete(f'/api/collections/{self.trip.id}/invites/{self.stranger.uuid}/')
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(self._invite_notes().exists())
+
+    def test_other_kinds_still_blank_the_collection_name_for_non_members(self):
+        Notification.objects.create(
+            user=self.stranger, kind='visit_traveler_added', data={'collection_id': str(self.trip.pk)}
+        )
+        self.as_user(self.stranger)
+        row = self.client.get('/api/notifications/').json()['results'][0]
+        self.assertEqual(row['collection_name'], '')
