@@ -13,8 +13,8 @@ class Notification(models.Model):
     dates, ids); who else was on a visit is never stored. Which keys exist depends on ``kind``:
     ``collection_member_removed`` holds ``collection_id``, ``collection_name`` and ``copied`` (how
     many locations were copied to their account). ``collection_invite`` holds ``collection_id`` and
-    ``collection_name`` and goes away when the invitation is accepted, declined or withdrawn. The visit kinds hold ``visit_ids``, every visit
-    they are about (older rows only ``visit_id``, for one visit).
+    ``collection_name``; it goes away with the invitation. The visit kinds hold ``visit_ids``, every
+    visit they are about (older rows only ``visit_id``, for one visit).
     """
 
     class Kind(models.TextChoices):

@@ -203,7 +203,6 @@ class SharingActionsMixin:
         if invite is None:
             raise NotFound('No invite for this person.')
         invite.delete()
-        notifications.clear_invite_notification(collection.pk, invite.invited_user_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(tags=['Sharing'], responses=CollectionInviteSerializer(many=True))
@@ -238,7 +237,6 @@ class SharingActionsMixin:
             username=request.user.username, role=invite.role,
         )
         invite.delete()
-        notifications.clear_invite_notification(collection.pk, request.user.pk)
         return Response(UltraSlimCollectionSerializer(collection, context={'request': request}).data)
 
     @extend_schema(tags=['Sharing'], request=None, responses={204: _DELETED})
@@ -249,7 +247,6 @@ class SharingActionsMixin:
         deleted, _ = CollectionInvite.objects.filter(collection=collection, invited_user=request.user).delete()
         if not deleted:
             raise NotFound('You have no invitation to this collection.')
-        notifications.clear_invite_notification(collection.pk, request.user.pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(

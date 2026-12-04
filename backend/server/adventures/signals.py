@@ -8,6 +8,7 @@ from adventures.models import (
     Activity,
     Checklist,
     Collection,
+    CollectionInvite,
     CollectionItineraryItem,
     ContentAttachment,
     ContentImage,
@@ -77,6 +78,14 @@ def _delete_file_when_unreferenced(model, field_name, file):
     # Queued in the deleting transaction: a rolled-back delete queues nothing, and a failed
     # storage call is retried instead of leaving the file behind.
     delete_stored_file.defer(model_label=model._meta.label, field_name=field_name, name=file.name)
+
+
+@receiver(post_delete, sender=CollectionInvite)
+def _clear_invite_notification(sender, instance, **kwargs):
+    # However the invitation went (answered, withdrawn, collection or person deleted), so did its notice.
+    from adventures.services.notifications import clear_invite_notification
+
+    clear_invite_notification(instance.collection_id, instance.invited_user_id)
 
 
 @receiver(post_delete, sender=ContentImage)

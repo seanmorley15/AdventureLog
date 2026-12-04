@@ -12,7 +12,7 @@ from django.db import connection, transaction
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 
-from adventures.models import CollectionGuestLink, Location, Notification, Visit
+from adventures.models import CollectionGuestLink, CollectionInvite, Location, Notification, Visit
 from adventures.services import notifications, travelers
 from adventures.services.day_plan import get_day_by_index, place_object
 from adventures.services.location_collections import unlink_location
@@ -593,6 +593,16 @@ class InviteNoticeTests(NotificationTestBase):
         self.as_user(self.owner)
         response = self.client.delete(f'/api/collections/{self.trip.id}/invites/{self.stranger.uuid}/')
         self.assertEqual(response.status_code, 204)
+        self.assertFalse(self._invite_notes().exists())
+
+    def test_deleting_the_collection_deletes_the_notification(self):
+        self._invite()
+        self.trip.delete()
+        self.assertFalse(self._invite_notes().exists())
+
+    def test_deleting_the_invite_directly_deletes_the_notification(self):
+        self._invite()
+        CollectionInvite.objects.filter(invited_user=self.stranger).delete()
         self.assertFalse(self._invite_notes().exists())
 
     def test_other_kinds_still_blank_the_collection_name_for_non_members(self):

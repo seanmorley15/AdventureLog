@@ -43,6 +43,13 @@
 		page.url.searchParams.get('view') === 'invites' ? 'invites' : 'owned'
 	);
 
+	// A link to ?view=invites from the inbox while already here switches the tab; the user's own
+	// tab clicks do not touch the URL, so they are left alone.
+	const viewParam = $derived(page.url.searchParams.get('view'));
+	$effect(() => {
+		if (viewParam === 'invites') activeView = 'invites';
+	});
+
 	let next: string | null = $derived(data.props.next || null);
 	let previous: string | null = $derived(data.props.previous || null);
 	let count = $state(0);
