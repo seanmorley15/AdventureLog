@@ -5,7 +5,7 @@
 	import { goto } from '$app/navigation';
 	import { openLocationHref } from '#lib/location-drawer.svelte.js';
 	import { debounce } from '#lib';
-	import { searchPlaces } from '#lib/map/places.js';
+	import { placeMapUrl, searchPlaces } from '#lib/map/places.js';
 	import {
 		filterQuickNavActions,
 		quickNavActions,
@@ -168,7 +168,7 @@
 				id: place.id,
 				title: place.name,
 				subtitle: place.location,
-				url: `/map?lat=${place.lat}&lng=${place.lng}&zoom=14`
+				url: placeMapUrl(place)
 			}));
 		} catch (err) {
 			error = (err as Error).message || 'Place search failed';

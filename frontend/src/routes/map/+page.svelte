@@ -22,7 +22,7 @@
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
 	import { createEmptyLocation } from '#lib/location-draft.js';
 	import type { ClusterOptions } from 'svelte-maplibre';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { openLocationDrawer, openLocationHref } from '#lib/location-drawer.svelte.js';
 	import { getActivityColor, normalizeBasemapType, osmTagToEmoji } from '#lib';
 	import { page } from '$app/state';
@@ -31,6 +31,7 @@
 	import { safeMapResize } from '#lib/map/renderGuard.js';
 	import {
 		enrichPlace,
+		placeFromSearchParams,
 		fetchRecommendations,
 		nearbyRadiusOptions,
 		placeToLocationPrefill,
@@ -656,7 +657,10 @@
 	}
 
 	async function handleSelectPlace(event: CustomEvent<{ place: PlaceSearchResult }>) {
-		let place = event.detail.place;
+		await selectPlace(event.detail.place);
+	}
+
+	async function selectPlace(place: PlaceSearchResult) {
 		selectedPlace = place;
 		selected = { kind: 'place', place };
 		sidebarMode = 'preview';
@@ -966,6 +970,12 @@
 	function handleKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') clearSelection();
 	}
+
+	// A place named in the URL (Ctrl+K) opens, whether we just arrived or were already on /map.
+	afterNavigate(() => {
+		const place = placeFromSearchParams(page.url.searchParams);
+		if (place) void selectPlace(place);
+	});
 
 	onMount(() => {
 		return () => {

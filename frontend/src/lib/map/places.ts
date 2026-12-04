@@ -450,3 +450,35 @@ export function formatProviderLabel(provider?: string | null): string | null {
 	if (normalized === 'wikipedia') return 'Wikipedia';
 	return provider || null;
 }
+
+/** A /map link that flies to a searched place and opens it, even when /map is already showing. */
+export function placeMapUrl(place: PlaceSearchResult, zoom = 14): string {
+	const params = new URLSearchParams({
+		lat: String(place.lat),
+		lng: String(place.lng),
+		zoom: String(zoom),
+		name: place.name
+	});
+	if (place.place_id) params.set('place_id', place.place_id);
+	if (place.location) params.set('address', place.location);
+	return `/map?${params}`;
+}
+
+/** The place a /map link names, or null when it only carries a viewport. */
+export function placeFromSearchParams(
+	params: Pick<URLSearchParams, 'get'>
+): PlaceSearchResult | null {
+	const name = params.get('name');
+	const lat = parseFloat(params.get('lat') ?? '');
+	const lng = parseFloat(params.get('lng') ?? '');
+	if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+	const placeId = params.get('place_id');
+	return {
+		id: placeId || `${name}-${lat}-${lng}`,
+		name,
+		lat,
+		lng,
+		location: params.get('address') ?? '',
+		place_id: placeId || null
+	};
+}
