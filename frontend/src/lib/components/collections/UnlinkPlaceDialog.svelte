@@ -5,9 +5,10 @@
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import {
 		linkLocationToCollection,
-		unlinkLocationFromCollection
+		unlinkLocationFromCollection,
+		unlinkLocationsFromCollection
 	} from '#lib/collection-membership.js';
-	import { fetchUnlinkPreview, hasTravelerImpact } from '#lib/traveler-impact.js';
+	import { fetchUnlinkPreview, hasTravelerImpact, PreviewError } from '#lib/traveler-impact.js';
 	import ImpactDialog, { type ImpactPreview } from './ImpactDialog.svelte';
 
 	/**
@@ -16,7 +17,9 @@
 	 * ``quietPlacements`` stops on the plan it just does it.
 	 */
 	interface Props {
-		locationId: string;
+		locationId?: string;
+		/** Several locations at once: previewed and removed together, in one request. */
+		locationIds?: string[];
 		collectionId: string;
 		collectionName: string;
 		meUuid?: string | null;
@@ -43,7 +46,8 @@
 	}
 
 	let {
-		locationId,
+		locationId = '',
+		locationIds,
 		collectionId,
 		collectionName,
 		meUuid = null,
@@ -59,10 +63,19 @@
 
 	// The row this dialog previews and acts on, fixed when it opens: a host that switches rows
 	// while the preview loads must not get another row unlinked unpreviewed.
-	const target = untrack(() => ({ locationId, collectionId, collectionName }));
+	const target = untrack(() => ({
+		locationId,
+		locationIds: locationIds ? [...locationIds] : null,
+		collectionId,
+		collectionName
+	}));
 
 	async function confirm(): Promise<boolean> {
-		const change = await unlinkLocationFromCollection(target.locationId, target.collectionId);
+		const change = target.locationIds
+			? await unlinkLocationsFromCollection(target.collectionId, target.locationIds).then((c) =>
+					c.ok ? { ok: true as const, removed: c.result.removed_placements ?? 0 } : c
+				)
+			: await unlinkLocationFromCollection(target.locationId, target.collectionId);
 		if (!change.ok) {
 			addToast(
 				'error',
@@ -78,12 +91,22 @@
 	/** The last preview was quiet: nothing asked, so the way back is an Undo on a toast. */
 	let wasQuiet = false;
 
+	async function loadPreview(): Promise<ImpactPreview> {
+		if (!target.locationIds) return fetchUnlinkPreview(target.locationId, target.collectionId);
+		const change = await unlinkLocationsFromCollection(target.collectionId, target.locationIds, {
+			preview: true
+		});
+		if (!change.ok) throw new PreviewError(apiErrorMessage(change.error, ''));
+		return change.result;
+	}
+
 	/**
 	 * Undo outlives this dialog (the toast stays up after it closes), so it holds no component
 	 * state: only the fixed target, the host's callback and a once-flag.
 	 */
 	function buildUndo(): ToastAction {
-		const { locationId: loc, collectionId: col } = target;
+		const { locationId: single, locationIds: many, collectionId: col } = target;
+		const ids = many ?? [single];
 		const relinked = onrelinked;
 		const message = $t('adventures.collection_link_location_error');
 		let used = false;
@@ -92,12 +115,15 @@
 			run: async () => {
 				if (used) return;
 				used = true;
-				const back = await linkLocationToCollection(loc, col);
-				if (!back.ok) {
-					addToast('error', apiErrorMessage(back.error, message));
-					return;
+				let failed = false;
+				for (const id of ids) {
+					const back = await linkLocationToCollection(id, col);
+					if (!back.ok) {
+						failed = true;
+						addToast('error', apiErrorMessage(back.error, message));
+					}
 				}
-				relinked?.();
+				if (!failed) relinked?.();
 			}
 		};
 	}
@@ -119,14 +145,18 @@
 <ImpactDialog
 	title={$t('collection.remove_from_named', { values: { name: target.collectionName } })}
 	description={[
-		$t('traveler_impact.unlink_intro', { values: { name: target.collectionName } }),
+		target.locationIds
+			? $t('traveler_impact.unlink_bulk_intro', {
+					values: { count: target.locationIds.length, name: target.collectionName }
+				})
+			: $t('traveler_impact.unlink_intro', { values: { name: target.collectionName } }),
 		addedByCollaborator ? $t('traveler_impact.unlink_added_by_collaborator') : ''
 	]
 		.filter(Boolean)
 		.join(' ')}
 	confirmLabel={$t('adventures.remove')}
 	{meUuid}
-	load={() => fetchUnlinkPreview(target.locationId, target.collectionId)}
+	load={loadPreview}
 	onconfirm={confirm}
 	{onclose}
 	{quiet}

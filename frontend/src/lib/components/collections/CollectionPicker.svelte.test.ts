@@ -132,4 +132,48 @@ describe('CollectionPicker create', () => {
 			.element(page.getByRole('button', { name: /New collection/ }))
 			.not.toBeInTheDocument();
 	});
+
+	it('links every selected location when a collection is checked in multi mode', async () => {
+		const calls: { url: string; method: string }[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string, init?: RequestInit) => {
+				calls.push({ url: String(url), method: init?.method ?? 'GET' });
+				if (init?.method === 'POST') return Response.json({ linked: true });
+				return Response.json([{ ...linked('C1', 'Lofoten'), is_linked: false }]);
+			})
+		);
+		const onchange = vi.fn();
+		render(CollectionPicker, { locationIds: ['L1', 'L2'], onchange, onclose: () => {} });
+		const box = page.getByRole('checkbox');
+		await expect.element(box).not.toBeChecked();
+		await box.click();
+		await expect.element(box).toBeChecked();
+		const posts = calls.filter((c) => c.method === 'POST').map((c) => c.url);
+		expect(posts).toEqual([
+			'/api/locations/L1/collections/C1/',
+			'/api/locations/L2/collections/C1/'
+		]);
+		expect(vi.mocked(addToast)).toHaveBeenCalledWith('info', '2 locations added to Lofoten.');
+		expect(onchange).toHaveBeenCalledWith(['C1']);
+	});
+
+	it('leaves the current collection out of the list in multi mode', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () =>
+				Response.json([
+					{ ...linked('C1', 'Lofoten'), is_linked: false },
+					{ ...linked('C2', 'Alps'), is_linked: false }
+				])
+			)
+		);
+		render(CollectionPicker, {
+			locationIds: ['L1', 'L2'],
+			excludeCollectionId: 'C1',
+			onclose: () => {}
+		});
+		await expect.element(page.getByText('Alps')).toBeVisible();
+		await expect.element(page.getByText('Lofoten')).not.toBeInTheDocument();
+	});
 });

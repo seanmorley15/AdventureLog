@@ -1701,6 +1701,7 @@
 										{isFolderView}
 										{filters}
 										showMapToggles
+										canSelect={canModifyCollection}
 										onAdd={showComposer ? openCreate : undefined}
 										on:openEdit={handleOpenEdit}
 									/>

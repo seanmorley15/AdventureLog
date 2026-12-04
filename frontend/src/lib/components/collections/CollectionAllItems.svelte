@@ -7,6 +7,12 @@
 	import NoteCard from '#lib/components/cards/NoteCard.svelte';
 	import ChecklistCard from '#lib/components/cards/ChecklistCard.svelte';
 	import CollectionCatalogFilters from './CollectionCatalogFilters.svelte';
+	import SelectionBar from './SelectionBar.svelte';
+	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
+	import CollectionPicker from './CollectionPicker.svelte';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { addToast, type ToastAction } from '#lib/toasts.js';
+	import CheckboxMultipleMarkedOutline from '~icons/mdi/checkbox-multiple-marked-outline';
 	import ClipboardList from '~icons/mdi/clipboard-list';
 	import MapMarker from '~icons/mdi/map-marker';
 	import Plus from '~icons/mdi/plus';
@@ -39,6 +45,8 @@
 		showMapToggles?: boolean;
 		/** Opens the create flow for a type; the "new" buttons only show when this is set. */
 		onAdd?: (type: AddType) => void;
+		/** Editors only: shows "Select" for taking several locations out of, or into, collections. */
+		canSelect?: boolean;
 	}
 
 	let {
@@ -47,7 +55,8 @@
 		isFolderView = false,
 		filters = new CatalogFilters(),
 		showMapToggles = false,
-		onAdd
+		onAdd,
+		canSelect = false
 	}: Props = $props();
 
 	// Generic handlers for editing and deleting items in the collection.
@@ -79,6 +88,64 @@
 		if (!Array.isArray(arr) || arr.some((item: any) => String(item.id) === String(location.id)))
 			return;
 		(collection as any) = { ...(collection as any), locations: [...arr, location] };
+	}
+
+	// Select mode: tick locations, then add them to another collection or take them out of this one.
+	let selecting = $state(false);
+	const selected = new SvelteSet<string>();
+	// What the open dialog was opened for, fixed then (a filter change must not alter it).
+	let removeIds = $state<string[] | null>(null);
+	let adding = $state(false);
+
+	function stopSelecting() {
+		selecting = false;
+		selected.clear();
+	}
+
+	function toggleSelected(id: string) {
+		if (selected.has(id)) selected.delete(id);
+		else selected.add(id);
+	}
+
+	function dropLocations(ids: string[]) {
+		const gone = new Set(ids);
+		(collection as any) = {
+			...(collection as any),
+			locations: (collection.locations ?? []).filter((loc) => !gone.has(String(loc.id))),
+			itinerary: (collection.itinerary ?? []).filter(
+				(placement) => !gone.has(String(placement.object_id))
+			)
+		};
+	}
+
+	function bulkUnlinked(ids: string[], undo?: ToastAction) {
+		const removedLocations = (collection.locations ?? []).filter((loc) =>
+			ids.includes(String(loc.id))
+		);
+		dropLocations(ids);
+		stopSelecting();
+		// Undo brings the locations back (without their old day stops).
+		const action = undo && {
+			...undo,
+			run: async () => {
+				await undo.run();
+				(collection as any) = {
+					...(collection as any),
+					locations: [
+						...(collection.locations ?? []),
+						...removedLocations.filter(
+							(loc) => !(collection.locations ?? []).some((l) => String(l.id) === String(loc.id))
+						)
+					]
+				};
+			}
+		};
+		addToast(
+			'info',
+			$t('collection.n_locations_removed', { values: { count: ids.length } }),
+			undefined,
+			action
+		);
 	}
 
 	function handleItemEdit(type: string, detail: any, initialStep: 'visits' | null = null) {
@@ -157,6 +224,11 @@
 			filters.sort,
 			(item) => item.date
 		)
+	);
+
+	// Only what you can see counts: a filter must not leave hidden locations in the selection.
+	let selectedIds = $derived(
+		sortedLocations.filter((loc) => selected.has(String(loc.id))).map((loc) => String(loc.id))
 	);
 
 	const hasItems = $derived(
@@ -238,12 +310,44 @@
 							{sortedLocations.length}/{collection.locations.length}
 						</span>
 					</div>
-					{@render addButton('location', $t('collection.new_location'))}
+					<div class="flex items-center gap-1">
+						{#if canSelect && !selecting}
+							<button
+								type="button"
+								class="btn btn-ghost btn-sm gap-1"
+								onclick={() => (selecting = true)}
+							>
+								<CheckboxMultipleMarkedOutline class="h-4 w-4" />
+								{$t('collection.select_locations')}
+							</button>
+						{/if}
+						{@render addButton('location', $t('collection.new_location'))}
+					</div>
 				</div>
 
 				<div class="grid auto-rows-fr grid-cols-1 items-stretch gap-4 sm:grid-cols-2">
 					{#each sortedLocations as location (location.id)}
-						<div id={`catalog-location-${location.id}`} class="h-full">
+						<div id={`catalog-location-${location.id}`} class="relative h-full">
+							{#if selecting}
+								<!-- Covers the card, so a click ticks it instead of opening it. -->
+								<label
+									class="absolute inset-0 z-10 cursor-pointer rounded-box ring-2 ring-offset-2 ring-offset-base-200 {selected.has(
+										String(location.id)
+									)
+										? 'bg-primary/10 ring-primary'
+										: 'ring-transparent hover:ring-primary/40'}"
+								>
+									<input
+										type="checkbox"
+										class="checkbox checkbox-primary absolute left-3 top-3"
+										aria-label={$t('collection.select_location_named', {
+											values: { name: location.name }
+										})}
+										checked={selected.has(String(location.id))}
+										onchange={() => toggleSelected(String(location.id))}
+									/>
+								</label>
+							{/if}
 							<LocationCard
 								adventure={location}
 								{user}
@@ -435,4 +539,34 @@
 			</div>
 		</section>
 	{/if}
+
+	{#if selecting}
+		<SelectionBar
+			count={selectedIds.length}
+			onadd={() => (adding = true)}
+			onremove={() => (removeIds = [...selectedIds])}
+			oncancel={stopSelecting}
+		/>
+	{/if}
 </div>
+
+{#if removeIds && collection.id}
+	{@const ids = removeIds}
+	<UnlinkPlaceDialog
+		locationIds={ids}
+		collectionId={collection.id}
+		collectionName={collection.name}
+		meUuid={user?.uuid ?? null}
+		onunlinked={(_removed, undo) => bulkUnlinked(ids, undo)}
+		onclose={() => (removeIds = null)}
+	/>
+{/if}
+
+{#if adding}
+	<CollectionPicker
+		locationIds={selectedIds}
+		excludeCollectionId={collection.id}
+		locationName={$t('collection.n_selected', { values: { count: selectedIds.length } })}
+		onclose={() => (adding = false)}
+	/>
+{/if}

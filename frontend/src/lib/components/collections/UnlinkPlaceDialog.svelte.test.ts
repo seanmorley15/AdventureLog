@@ -320,4 +320,83 @@ describe('UnlinkPlaceDialog undo', () => {
 		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
 		expect(undoOf(p)).toBeUndefined();
 	});
+
+	describe('several locations at once', () => {
+		const bulkProps = () => ({
+			locationIds: ['L1', 'L2', 'L3'],
+			collectionId: 'C1',
+			collectionName: 'Lofoten',
+			onunlinked: vi.fn(),
+			onclose: vi.fn()
+		});
+		const bulkFetch = (preview: object, removed = 0) => {
+			const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+				const body = init?.body ? JSON.parse(String(init.body)) : null;
+				if (String(url).endsWith('/locations/unlink/'))
+					return Response.json(
+						body.preview
+							? preview
+							: { unlinked: body.location_ids.length, removed_placements: removed }
+					);
+				return Response.json({ linked: true });
+			});
+			vi.stubGlobal('fetch', fetchMock);
+			return fetchMock;
+		};
+		const unlinkCalls = (m: ReturnType<typeof vi.fn>) =>
+			m.mock.calls
+				.filter(([u]) => String(u).endsWith('/locations/unlink/'))
+				.map(([, i]) => JSON.parse(String((i as RequestInit).body)));
+
+		it('previews the whole selection, then removes it with one request', async () => {
+			const fetchMock = bulkFetch(
+				{
+					...quietPreview,
+					travelers_losing_access: [sam],
+					people_released: [sam],
+					places: 2,
+					removed_placements: 3
+				},
+				3
+			);
+			const p = bulkProps();
+			render(UnlinkPlaceDialog, p);
+			await expect
+				.element(page.getByText('It also leaves 3 stops on the plan of Lofoten.'))
+				.toBeVisible();
+			expect(unlinkCalls(fetchMock)).toEqual([{ location_ids: ['L1', 'L2', 'L3'], preview: true }]);
+			await page.getByRole('button', { name: 'Remove', exact: true }).click();
+			await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalledWith(3, undefined));
+			expect(unlinkCalls(fetchMock)).toHaveLength(2);
+			expect(unlinkCalls(fetchMock)[1]).toEqual({
+				location_ids: ['L1', 'L2', 'L3'],
+				preview: false
+			});
+		});
+
+		it('is quiet with nobody affected and no stops: runs at once and Undo relinks all', async () => {
+			const fetchMock = bulkFetch(quietPreview, 0);
+			const p = bulkProps();
+			render(UnlinkPlaceDialog, p);
+			await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
+			const undo = undoOf(p)!;
+			expect(undo.label).toBe('Undo');
+			await undo.run();
+			const links = fetchMock.mock.calls.filter(
+				([u, i]) => String(u).startsWith('/api/locations/') && (i as RequestInit)?.method === 'POST'
+			);
+			expect(links.map(([u]) => String(u))).toEqual([
+				'/api/locations/L1/collections/C1/',
+				'/api/locations/L2/collections/C1/',
+				'/api/locations/L3/collections/C1/'
+			]);
+		});
+
+		it('offers no Undo when the server removed plan stops after a quiet preview', async () => {
+			bulkFetch(quietPreview, 2);
+			const p = bulkProps();
+			render(UnlinkPlaceDialog, p);
+			await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalledWith(2, undefined));
+		});
+	});
 });

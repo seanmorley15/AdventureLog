@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { t } from 'svelte-i18n';
 	import { addToast, type ToastAction } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
@@ -18,7 +19,13 @@
 	import Share from '~icons/mdi/share-variant';
 
 	interface Props {
-		locationId: string;
+		locationId?: string;
+		/**
+		 * Several locations at once: checking a collection adds all of them to it. Nothing is taken
+		 * out here (use the collection's own Remove), and ``excludeCollectionId`` hides the one they are in.
+		 */
+		locationIds?: string[];
+		excludeCollectionId?: string;
 		locationName?: string;
 		onchange?: (collectionIds: string[]) => void;
 		onclose: () => void;
@@ -29,7 +36,9 @@
 	}
 
 	let {
-		locationId,
+		locationId = '',
+		locationIds,
+		excludeCollectionId,
 		locationName = '',
 		onchange,
 		onclose,
@@ -42,8 +51,13 @@
 	let query = $state('');
 	let loading = $state(true);
 	let failed = $state(false);
+	// Multi mode: collections everything was just added to, kept across searches.
+	const addedHere = new SvelteSet<string>();
 	let busy: Record<string, boolean> = $state({});
 	let search: ReturnType<typeof setTimeout> | undefined;
+
+	const multi = $derived(Boolean(locationIds));
+	const targets = $derived(locationIds ?? [locationId]);
 
 	let linked = $derived(rows.filter((r) => r.is_linked));
 	let others = $derived(rows.filter((r) => !r.is_linked));
@@ -63,7 +77,13 @@
 		loading = true;
 		failed = false;
 		try {
-			rows = await fetchMembership(locationId, query.trim());
+			const found = await fetchMembership(targets[0], query.trim());
+			// Several locations: what one of them is in says nothing about the rest, so every row starts unchecked.
+			rows = multi
+				? found
+						.filter((r) => r.id !== excludeCollectionId)
+						.map((r) => ({ ...r, is_linked: addedHere.has(r.id), placements: [] }))
+				: found;
 		} catch {
 			failed = true;
 		} finally {
@@ -101,7 +121,40 @@
 		emit();
 	}
 
+	/** Add every target to a collection; the first failure stops it. True when all went in. */
+	async function linkAll(collectionId: string): Promise<boolean> {
+		for (const id of targets) {
+			const change = await linkLocationToCollection(id, collectionId);
+			if (!change.ok) {
+				addToast(
+					'error',
+					apiErrorMessage(change.error, $t('adventures.collection_link_location_error'))
+				);
+				return false;
+			}
+		}
+		return true;
+	}
+
+	async function toggleMulti(row: CollectionMembership) {
+		if (busy[row.id] || row.is_linked) return;
+		busy[row.id] = true;
+		if (await linkAll(row.id)) {
+			row.is_linked = true;
+			addedHere.add(row.id);
+			addToast(
+				'info',
+				$t('collection.n_locations_added_to', {
+					values: { count: targets.length, name: row.name }
+				})
+			);
+			emit();
+		}
+		busy[row.id] = false;
+	}
+
 	async function toggle(row: CollectionMembership) {
+		if (multi) return toggleMulti(row);
 		if (busy[row.id]) return;
 		if (row.is_linked) {
 			// One removal at a time: while the dialog checks one, its row spins and the others wait.
@@ -146,14 +199,21 @@
 				return;
 			}
 			const made = await res.json();
-			const change = await linkLocationToCollection(locationId, made.id);
-			if (!change.ok) {
-				addToast(
-					'error',
-					apiErrorMessage(change.error, $t('adventures.collection_link_location_error'))
-				);
+			if (multi) {
+				if (await linkAll(made.id)) {
+					addedHere.add(made.id);
+					addToast('success', $t('collection.collection_created'));
+				}
 			} else {
-				addToast('success', $t('collection.collection_created'));
+				const change = await linkLocationToCollection(locationId, made.id);
+				if (!change.ok) {
+					addToast(
+						'error',
+						apiErrorMessage(change.error, $t('adventures.collection_link_location_error'))
+					);
+				} else {
+					addToast('success', $t('collection.collection_created'));
+				}
 			}
 			query = '';
 			await load();
@@ -173,7 +233,7 @@
 </script>
 
 {#snippet rowItem(row: CollectionMembership)}
-	{@const disabled = row.is_linked ? !row.can_unlink : !row.can_link}
+	{@const disabled = row.is_linked ? multi || !row.can_unlink : !row.can_link}
 	<!-- One removal at a time: while one is being checked, the other linked rows wait. -->
 	{@const waiting = row.is_linked && removing !== null && removing.id !== row.id}
 	<li>
@@ -182,7 +242,9 @@
 			class:opacity-50={disabled || waiting}
 			class:cursor-not-allowed={disabled || waiting}
 			class:cursor-pointer={!disabled && !waiting}
-			title={disabled ? $t('collection.no_permission_membership') : undefined}
+			title={disabled && !(multi && row.is_linked)
+				? $t('collection.no_permission_membership')
+				: undefined}
 		>
 			{#if busy[row.id] || removing?.id === row.id}
 				<span
@@ -257,9 +319,11 @@
 					<Clear class="h-5 w-5" />
 				</button>
 			</div>
-			<p class="mt-3 text-sm text-base-content/70">
-				{$t('collection.in_n_collections', { values: { count: linked.length } })}
-			</p>
+			{#if !multi}
+				<p class="mt-3 text-sm text-base-content/70">
+					{$t('collection.in_n_collections', { values: { count: linked.length } })}
+				</p>
+			{/if}
 			<div class="relative mt-3">
 				<Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/40" />
 				<input
