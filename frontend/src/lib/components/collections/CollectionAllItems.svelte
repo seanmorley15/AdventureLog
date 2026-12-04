@@ -53,6 +53,8 @@
 		 * again with the same ids.
 		 */
 		preselect?: { ids: string[]; nonce: number };
+		/** Called once the preselect has been applied, so the owner can drop it and not re-apply it on remount. */
+		onpreselectconsumed?: () => void;
 	}
 
 	let {
@@ -63,7 +65,8 @@
 		showMapToggles = false,
 		onAdd,
 		canSelect = false,
-		preselect
+		preselect,
+		onpreselectconsumed
 	}: Props = $props();
 
 	// Generic handlers for editing and deleting items in the collection.
@@ -255,6 +258,7 @@
 			selected.clear();
 			for (const id of request.ids) if (visible.has(String(id))) selected.add(String(id));
 			selecting = true;
+			onpreselectconsumed?.();
 		});
 	});
 

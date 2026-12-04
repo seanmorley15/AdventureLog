@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type { Collection } from '#lib/types.js';
 	import Close from '~icons/mdi/close';
@@ -31,7 +32,12 @@
 
 	// Remembered per collection; a failed write (private mode) still hides it for this page.
 	let dismissedNow = $state<Record<string, boolean>>({});
-	let dismissed = $derived(dismissedNow[collection.id] ?? readDismissed(collection.id));
+	// Read only in the browser, so the server render and first client render agree.
+	let mounted = $state(false);
+	onMount(() => (mounted = true));
+	let dismissed = $derived(
+		dismissedNow[collection.id] ?? (mounted ? readDismissed(collection.id) : true)
+	);
 
 	function dismiss() {
 		dismissedNow[collection.id] = true;
@@ -47,7 +53,11 @@
 		(collection.locations ?? []).filter((loc) => !loc.is_visited).map((loc) => String(loc.id))
 	);
 	let show = $derived(
-		collection.status === 'completed' && canModify && !collection.is_archived && !dismissed
+		mounted &&
+			collection.status === 'completed' &&
+			canModify &&
+			!collection.is_archived &&
+			!dismissed
 	);
 </script>
 

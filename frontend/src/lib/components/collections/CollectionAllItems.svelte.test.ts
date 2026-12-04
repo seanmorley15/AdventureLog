@@ -168,4 +168,42 @@ describe('CollectionAllItems select mode', () => {
 		await expect.element(page.getByRole('checkbox', { name: 'Select Reine' })).toBeChecked();
 		await expect.element(page.getByRole('checkbox', { name: 'Select Hamnoy' })).not.toBeChecked();
 	});
+
+	it('reports the preselect as consumed, so an owner can drop it before a remount', async () => {
+		const onpreselectconsumed = vi.fn();
+		render(CollectionAllItems, {
+			collection: collection(),
+			user: { uuid: 'me' },
+			canSelect: true,
+			preselect: { ids: ['L1'], nonce: 1 },
+			onpreselectconsumed
+		});
+		await expect.element(page.getByText('1 selected')).toBeVisible();
+		expect(onpreselectconsumed).toHaveBeenCalledTimes(1);
+		// Remounted with the preselect dropped: select mode stays closed.
+		render(CollectionAllItems, {
+			collection: collection(),
+			user: { uuid: 'me' },
+			canSelect: true,
+			preselect: undefined
+		});
+		// Only the first list is still selecting: the remounted one is idle.
+		expect(document.body.textContent?.match(/1 selected/g)).toHaveLength(1);
+	});
+
+	it('opens select mode again for a newer nonce on the same mounted list', async () => {
+		const screen = await render(CollectionAllItems, {
+			collection: collection(),
+			user: { uuid: 'me' },
+			canSelect: true,
+			preselect: { ids: ['L1'], nonce: 1 }
+		});
+		await expect.element(page.getByText('1 selected')).toBeVisible();
+		await page.getByRole('button', { name: 'Cancel' }).click();
+		await expect.element(page.getByText('1 selected')).not.toBeInTheDocument();
+		await screen.rerender({ preselect: undefined });
+		await screen.rerender({ preselect: { ids: ['L2'], nonce: 2 } });
+		await expect.element(page.getByText('1 selected')).toBeVisible();
+		await expect.element(page.getByRole('checkbox', { name: 'Select Hamnoy' })).toBeChecked();
+	});
 });

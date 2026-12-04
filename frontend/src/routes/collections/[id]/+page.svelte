@@ -809,8 +809,10 @@
 
 	// Review from the wrap-up banner: open the list with the unvisited locations ticked.
 	let preselect = $state<{ ids: string[]; nonce: number } | undefined>();
+	// Never restarts: a still-mounted list ignores a nonce it has already handled.
+	let preselectSeq = 0;
 	function reviewUnvisited(ids: string[]) {
-		preselect = { ids, nonce: (preselect?.nonce ?? 0) + 1 };
+		preselect = { ids, nonce: ++preselectSeq };
 		if (currentView !== 'all') switchView('all');
 	}
 
@@ -1720,6 +1722,7 @@
 										showMapToggles
 										canSelect={canModifyCollection}
 										{preselect}
+										onpreselectconsumed={() => (preselect = undefined)}
 										onAdd={showComposer ? openCreate : undefined}
 										on:openEdit={handleOpenEdit}
 									/>
