@@ -40,8 +40,10 @@ test('select several locations, add them to another collection and remove them f
 
 	// Add both to the other collection; they stay here.
 	await page.getByRole('button', { name: 'Add to collection…' }).click();
-	const picker = page.getByRole('dialog', { name: 'Manage Collections' });
-	await picker.getByText(`Target ${suffix}`).click();
+	const picker = page
+		.getByRole('dialog')
+		.filter({ has: page.getByRole('heading', { name: 'Manage Collections' }) });
+	await picker.getByRole('checkbox', { name: `Target ${suffix}` }).check();
 	await expect(picker.getByRole('checkbox', { checked: true })).toHaveCount(1);
 	await picker.getByRole('button', { name: 'Done' }).click();
 	await expect(page.getByText(`Alpha Cove ${suffix}`).first()).toBeVisible();
