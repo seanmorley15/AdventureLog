@@ -509,7 +509,16 @@
     "your_time": "Din tidszon",
     "transportation_not_found": "Transporten hittades inte.",
     "import_link_existing": "Använd platser som redan finns",
-    "import_link_existing_help": "Om en plats i filen matchar en plats på ditt konto läggs den till i den nya samlingen i stället för att kopieras. Stäng av det här för att skapa en ny kopia av varje plats."
+    "import_link_existing_help": "Om en plats i filen matchar en plats på ditt konto läggs den till i den nya samlingen i stället för att kopieras. Stäng av det här för att skapa en ny kopia av varje plats.",
+    "minimum_rating": "Lägsta betyg",
+    "copy_to_my_locations": "Kopiera till mina platser",
+    "error_occurred": "Något gick fel. Försök igen.",
+    "failed_to_fetch_activities": "Det gick inte att läsa in aktiviteterna.",
+    "found_activities": "{count, plural, one {# aktivitet hittades} other {# aktiviteter hittades}}",
+    "no_strava_activities_found": "Inga Strava-aktiviteter hittades för de här datumen.",
+    "strava_not_connected": "Strava är inte anslutet.",
+    "transport_start": "Avresa",
+    "transport_end": "Ankomst"
   },
   "home": {
     "desc_1": "Upptäck, planera och utforska med lätthet",
@@ -527,7 +536,12 @@
     "explore_world": "Utforska världen",
     "latest_travel_experiences": "Dina senaste reseupplevelser",
     "of_world": "av världen",
-    "start_your_journey": "Börja din resa"
+    "start_your_journey": "Börja din resa",
+    "where_next_1": "Vart ska du",
+    "where_next_2": "härnäst?",
+    "welcome_line": "Dina platser, planer och minnen samlade på en karta.",
+    "itinerary_title": "Dag för dag",
+    "countries_visited": "Besökta länder"
   },
   "navbar": {
     "about": "Om AdventureLog",
@@ -1048,7 +1062,10 @@
     "plan": "Resplan",
     "read": "Läs",
     "convert_to_folder_warning": "Resan visas som en mapp. Dagarna sparas, och om du gör om mappen till en resa visas de igen.",
-    "folder_to_trip_hint": "Länkade platser läggs till i Idéer. Dagar skapas inte om du inte anger ett antal."
+    "folder_to_trip_hint": "Länkade platser läggs till i Idéer. Dagar skapas inte om du inte anger ett antal.",
+    "trip_timezone": "Resans tidszon",
+    "trip_timezone_hint": "Nya besök, boenden och resor i samlingen använder den här tidszonen.",
+    "save_and_share": "Spara och dela"
   },
   "notes": {
     "content": "Innehåll",
@@ -1242,7 +1259,9 @@
     "photos": "Foton",
     "show_photos": "Visa foton",
     "hide_controls": "Dölj kartreglage",
-    "show_controls": "Visa kartreglage"
+    "show_controls": "Visa kartreglage",
+    "hide_image_pins": "Dölj bildnålar",
+    "show_image_pins": "Visa bildnålar"
   },
   "share": {
     "no_users_shared": "Inga användare delas med",
@@ -1400,7 +1419,8 @@
     "select_category": "Välj Kategori",
     "add_new_category": "Lägg till en ny kategori",
     "name_required": "Kategorinamn krävs",
-    "location_update_after_refresh": "Platskorten kommer att uppdateras när du uppdaterar sidan."
+    "location_update_after_refresh": "Platskorten kommer att uppdateras när du uppdaterar sidan.",
+    "no_categories_yet": "Inga kategorier än."
   },
   "dashboard": {
     "countries_visited": "Besökta länder",
@@ -1489,7 +1509,8 @@
     "no_images": "Inga bilder hittades",
     "select_album": "Välj album",
     "try_different_date": "Prova ett annat datum",
-    "immich_updated": "Immich-integrationen har uppdaterats"
+    "immich_updated": "Immich-integrationen har uppdaterats",
+    "api_key_keep": "Lämna tomt för att behålla den nuvarande nyckeln"
   },
   "recomendations": {
     "recommendations": "Rekommendationer",
@@ -1516,7 +1537,22 @@
     "away": "bort",
     "hours": "Timmar",
     "open": "Öppna",
-    "your_location": "Din plats"
+    "your_location": "Din plats",
+    "attractions": "Sevärdheter",
+    "culture": "Konst och kultur",
+    "nature": "Natur och parker",
+    "nightlife": "Kaféer och nattliv",
+    "activities": "Aktiviteter och shopping",
+    "subtitle": "Hitta platser nära resan och lägg till dem med ett tryck",
+    "search_near": "Sök i närheten av",
+    "this_map_area": "Det här kartområdet",
+    "search_place_placeholder": "Sök efter en stad eller plats…",
+    "sort": "Sortera",
+    "sort_best": "Bästa träff",
+    "sort_nearest": "Närmaste",
+    "sort_rating": "Högst betyg",
+    "hide_added": "Dölj platser som redan finns i resan",
+    "in_trip": "I resan"
   },
   "lodging": {
     "apartment": "Lägenhet",
@@ -1640,7 +1676,10 @@
     "not_found": "Samlingen hittades inte",
     "statistics": "Statistik",
     "times_shown_in": "Tider som visas i",
-    "trip_costs": "Resekostnader"
+    "trip_costs": "Resekostnader",
+    "no_items": "Inga objekt i den här samlingen än",
+    "search_items": "Sök efter platser, boenden och anteckningar...",
+    "day_numbers": "Dagsnummer"
   },
   "common": {
     "show_less": "Dölj detaljer",
@@ -1749,7 +1788,47 @@
     "where": "Var",
     "ends_on": "Slutar",
     "same_day": "Samma dag",
-    "start_time": "Starttid"
+    "start_time": "Starttid",
+    "end_time": "Sluttid",
+    "mark_optional": "Markera som valfritt",
+    "mark_required": "Markera som obligatoriskt",
+    "edit_placement": "Redigera placering",
+    "add_again": "Lägg till på ytterligare en dag",
+    "remove_from_plan": "Ta bort från resplanen",
+    "edit_details": "Redigera information",
+    "add_to_plan": "Lägg till i resplanen",
+    "add_to_ideas": "Lägg till i Idéer",
+    "already_in_collection": "I den här samlingen",
+    "already_on_plan": "I resplanen",
+    "search_place_or_location": "Sök bland dina platser eller på kartan",
+    "search_place_hint": "Välj en plats som du redan har sparat eller en ny plats från sökningen. Den registreras inte som ett besök när du lägger till den.",
+    "new_place": "Ny plats",
+    "link_location": "Länka en plats",
+    "add_existing": "Lägg till befintlig",
+    "add_existing_hint": "Sök bland platser på ditt konto eller objekt i samlingen. Klicka en gång för att lägga till.",
+    "places_nearby": "Platser nära den här samlingen",
+    "search_for_a_place": "Sök efter en plats. Ingen plats i samlingen har någon kartposition än.",
+    "add_to_collection": "Lägg till i samlingen",
+    "added": "Tillagd",
+    "showing_count": "Visar {shown} av {total}",
+    "sorted_nearest": "Närmaste plats först",
+    "sorted_name": "A–Ö",
+    "load_more": "Läs in fler",
+    "added_n": "{n} tillagda",
+    "your_places": "Dina platser",
+    "search_items": "Sök bland dina platser",
+    "no_matching_items": "Inga matchande objekt",
+    "on_day": "Dag {n}",
+    "in_ideas": "I Idéer",
+    "plan_updated_elsewhere": "Någon annan uppdaterade resplanen nyss. Den senaste versionen visas.",
+    "order_conflict": "Resplanen ändrades medan du redigerade. Den senaste versionen visas.",
+    "save_failed": "Det gick inte att spara ändringen.",
+    "placement_saved": "Resplanen har uppdaterats",
+    "drop_plans_here": "Dra planer hit",
+    "jump_to_day": "Gå till en dag",
+    "connect_stops": "Anslut stopp",
+    "show_day_route": "Visa en linje genom dagens stopp i ordning",
+    "hide_day_route": "Dölj linjen genom dagens stopp"
   },
   "api_keys": {
     "copied": "Kopierade!",
@@ -2043,5 +2122,30 @@
     "member_added": "{who} gick med som {role}",
     "member_left": "{who} lämnade resan",
     "member_removed": "{who} tog bort {name}"
+  },
+  "jobs": {
+    "preparing": "Förbereder filen. Det kan ta en stund för ett stort konto.",
+    "restoring": "Återställningen körs i bakgrunden. Du kan fortsätta använda appen.",
+    "importing": "Importen körs i bakgrunden.",
+    "failed": "Jobbet misslyckades.",
+    "timeout": "Det här tar en stund. Jobbet fortsätter på servern, så titta till det senare.",
+    "download_ready": "Filen är klar."
+  },
+  "pdf_export": {
+    "title_trip": "Resebok",
+    "title_folder": "Fälthandbok",
+    "description_trip": "En PDF att ta med på resan, även utan internet: ett omslag, en översiktskarta, dina bokningar och kostnader samt en sida för varje dag med egen karta och tidslinje.",
+    "description_folder": "En arbetsbok för dina platser med översiktskarta, checklista och en post för varje plats med rutor att kryssa i och rader att skriva på.",
+    "paper": "Pappersstorlek",
+    "paper_a4": "A4",
+    "paper_letter": "Letter",
+    "photos": "Ta med foton",
+    "photos_hint": "Stäng av för en mindre fil som förbrukar mindre bläck.",
+    "journal_trip": "Skrivutrymme",
+    "journal_trip_hint": "Skrivlinjer för anteckningar varje dag och tomma anteckningssidor sist.",
+    "journal_folder": "Utrymme för anteckningar",
+    "journal_folder_hint": "Ett datum att fylla i, ett betyg att färglägga och skrivlinjer under varje plats.",
+    "maps_note": "Kartor hämtas från OpenStreetMap om servern kan nå tjänsten. Annars visas de utan bakgrundskarta.",
+    "download": "Hämta PDF"
   }
 }
