@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Location } from '#lib/types.js';
-import { CatalogFilters, locationMatches } from './catalog.svelte';
+import { CatalogFilters, catalogStateFromParams, locationMatches } from './catalog.svelte';
 
 function place(name: string, rating: number | null): Location {
 	return { id: name, name, rating, visits: [], is_visited: false } as unknown as Location;
@@ -34,5 +34,25 @@ describe('minimum rating filter', () => {
 		filters.reset();
 		expect(filters.minRating).toBeNull();
 		expect(filters.isPristine()).toBe(true);
+	});
+});
+
+describe('catalogStateFromParams', () => {
+	it('reads the search and a known sort', () => {
+		expect(catalogStateFromParams(new URLSearchParams('view=all&q=Spot&sort=date-desc'))).toEqual({
+			search: 'Spot',
+			sort: 'date-desc'
+		});
+	});
+
+	it('ignores an unknown sort and defaults the search to empty', () => {
+		expect(catalogStateFromParams(new URLSearchParams('view=all&sort=bogus'))).toEqual({
+			search: '',
+			sort: null
+		});
+	});
+
+	it('treats an empty sort as none', () => {
+		expect(catalogStateFromParams(new URLSearchParams('sort=')).sort).toBeNull();
 	});
 });

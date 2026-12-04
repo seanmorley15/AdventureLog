@@ -4,7 +4,7 @@
 	import { replaceState } from '$app/navigation';
 	import type { Collection } from '#lib/types.js';
 	import { planPins } from '#lib/collections/plan.js';
-	import { CatalogFilters, type CatalogSort } from '#lib/collections/catalog.svelte.js';
+	import { CatalogFilters, catalogStateFromParams } from '#lib/collections/catalog.svelte.js';
 	import CollectionMap from './CollectionMap.svelte';
 	import TripDayPlanner from './TripDayPlanner.svelte';
 	import type { LinkScope } from './LinkItemsModal.svelte';
@@ -30,15 +30,16 @@
 		children
 	}: Props = $props();
 
-	const SORTS: CatalogSort[] = ['name-asc', 'name-desc', 'date-asc', 'date-desc', 'visited'];
-
 	const catalogFilters = new CatalogFilters();
-	// Search and sort live in the URL so back-navigation and reloads keep them.
+	// Search and sort live in the URL so back-navigation and reloads keep them. The bar is
+	// written with replaceState (shallow routing), so after Back `page.url` is the entry's
+	// original URL without them; `location` is what the person sees.
 	{
-		const params = page.url.searchParams;
-		catalogFilters.search = params.get('q') ?? '';
-		const sort = params.get('sort') as CatalogSort | null;
-		if (sort && SORTS.includes(sort)) catalogFilters.sort = sort;
+		const state = catalogStateFromParams(
+			typeof window !== 'undefined' ? new URLSearchParams(location.search) : page.url.searchParams
+		);
+		catalogFilters.search = state.search;
+		if (state.sort) catalogFilters.sort = state.sort;
 	}
 
 	let paneEl = $state<HTMLElement | null>(null);
@@ -70,12 +71,13 @@
 		const search = catalogFilters.search.trim();
 		const sort = catalogFilters.sort;
 		const timer = setTimeout(() => {
-			const url = new URL(page.url.href);
+			// `page.url` never sees these shallow writes, so work from what the bar shows.
+			const url = new URL(location.href);
 			if (search) url.searchParams.set('q', search);
 			else url.searchParams.delete('q');
 			if (sort !== 'name-asc') url.searchParams.set('sort', sort);
 			else url.searchParams.delete('sort');
-			if (url.href === page.url.href) return;
+			if (url.href === location.href) return;
 			try {
 				replaceState(url, page.state);
 			} catch {

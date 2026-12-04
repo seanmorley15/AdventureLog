@@ -2,6 +2,30 @@ import type { Checklist, Collection, Location, Lodging, Note, Transportation } f
 
 export type CatalogSort = 'name-asc' | 'name-desc' | 'date-asc' | 'date-desc' | 'visited';
 
+export const CATALOG_SORTS: CatalogSort[] = [
+	'name-asc',
+	'name-desc',
+	'date-asc',
+	'date-desc',
+	'visited'
+];
+
+/**
+ * Search and sort as the address bar carries them. Read these from `location.search`, not
+ * `page.url`: the bar is written with shallow routing, and after Back the router's own
+ * `page.url` is the entry's original URL without them.
+ */
+export function catalogStateFromParams(params: Pick<URLSearchParams, 'get'>): {
+	search: string;
+	sort: CatalogSort | null;
+} {
+	const sort = params.get('sort') as CatalogSort | null;
+	return {
+		search: params.get('q') ?? '',
+		sort: sort && CATALOG_SORTS.includes(sort) ? sort : null
+	};
+}
+
 export class CatalogFilters {
 	search = $state('');
 	showLocations = $state(true);

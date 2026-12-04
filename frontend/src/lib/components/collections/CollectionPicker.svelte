@@ -34,6 +34,8 @@
 		addedByCollaborator?: boolean;
 	}
 
+	const titleId = $props.id();
+
 	let {
 		locationId = '',
 		locationIds,
@@ -313,7 +315,7 @@
 	{/if}
 {/snippet}
 
-<dialog bind:this={dialog} class="modal backdrop-blur-xs" {onclose}>
+<dialog bind:this={dialog} class="modal backdrop-blur-xs" aria-labelledby={titleId} {onclose}>
 	<div class="modal-box flex max-h-[85vh] w-11/12 max-w-lg flex-col p-0">
 		<div class="border-b border-base-300 p-4">
 			<div class="flex items-start justify-between gap-3">
@@ -322,7 +324,9 @@
 						<Collections class="h-6 w-6 text-primary" />
 					</div>
 					<div class="min-w-0">
-						<h2 class="text-lg font-bold">{$t('collection.manage_collections')}</h2>
+						<h2 id={titleId} class="text-lg font-bold">
+							{$t('collection.manage_collections')}
+						</h2>
 						{#if locationName}
 							<p class="truncate text-sm text-base-content/60">{locationName}</p>
 						{/if}

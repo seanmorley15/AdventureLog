@@ -455,7 +455,8 @@
 	}
 
 	function switchView(view: ViewType) {
-		const url = new URL(page.url.href);
+		// Start from the address bar: it carries the catalog's q/sort, which page.url does not.
+		const url = new URL(location.href);
 		url.searchParams.set('view', view);
 		goto(url.toString(), { replace: true, reset: false });
 	}
