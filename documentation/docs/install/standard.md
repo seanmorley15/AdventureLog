@@ -47,6 +47,10 @@ docker compose logs app | grep -A3 "Admin username"
 Or set a strong `DJANGO_ADMIN_PASSWORD` in `.env` before the first start. See [First Steps](first_steps.md).
 :::
 
+## Community hosting
+
+[Deploy on Weeny Cloud](https://weeny.cloud/deploy/adventurelog) to run the Standard Deployment on a VM with private HTTPS. Follow the [Weeny Cloud recipe](https://weeny.cloud/recipes/adventurelog) to retrieve the first admin password and back up the PostGIS database and uploaded media.
+
 ## Configuration
 
 Only `POSTGRES_PASSWORD` is required in `.env`:
