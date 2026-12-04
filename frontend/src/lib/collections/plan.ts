@@ -107,6 +107,17 @@ export function indexedDays(collection: Collection): CollectionItineraryDay[] {
 }
 
 /**
+ * Whether Select mode and the wrap-up review are offered: they end in bulk actions that need a
+ * signed-in member, so an editor who arrived by a guest link does not get them.
+ */
+export function canBulkSelect(
+	canModify: boolean,
+	audience: { is_guest?: boolean } | null | undefined
+): boolean {
+	return canModify && !audience?.is_guest;
+}
+
+/**
  * Today's date (YYYY-MM-DD) where the trip happens: in the trip's time zone when it has one,
  * otherwise on this device. Collections store 'UTC' until a zone is chosen, so 'UTC' counts
  * as none.

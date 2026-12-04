@@ -153,7 +153,7 @@
 		)
 	);
 
-	let countriesVisited = $derived(
+	let countriesInTrip = $derived(
 		(() => {
 			const map = new Map<string, { name: string; code: string; flag?: string }>();
 			(collection.locations || []).forEach((loc) => {
@@ -224,6 +224,16 @@
 			lodgingStays.forEach((stay) => (total += stay.images?.length || 0));
 			return total;
 		})()
+	);
+
+	// Same basis as countriesInTrip: every location with a region, visited or not.
+	let regionsInTrip = $derived(
+		new Set(
+			(collection.locations || [])
+				.map((loc) => loc.region)
+				.filter((region) => !!region)
+				.map((region) => String(region!.id || region!.name))
+		).size
 	);
 
 	let regionsVisited = $derived(
@@ -323,7 +333,7 @@
 		const dayCount = tripDurationDays || 0;
 		const dayUnit = dayCount === 1 ? $t('adventures.day') : $t('adventures.days');
 
-		const countryCount = countriesVisited.length || 0;
+		const countryCount = countriesInTrip.length || 0;
 		const countryUnit =
 			countryCount === 1 ? $t('adventures.country') : $t('adventures.countries') || 'countries';
 
@@ -560,7 +570,7 @@
 					</div>
 				</div>
 				<div class="flex flex-wrap items-center gap-2">
-					{#each countriesVisited.slice(0, 4) as country (country.code || country.name)}
+					{#each countriesInTrip.slice(0, 4) as country (country.code || country.name)}
 						{#if country.flag}
 							<img src={country.flag} alt={country.name} class="h-4 w-6 rounded-sm" />
 						{/if}
@@ -603,9 +613,9 @@
 						<Earth class="h-4 w-4 text-primary" />
 						{$t('adventures.countries')}
 					</div>
-					<p class="mt-2 text-2xl font-bold tabular-nums">{countriesVisited.length}</p>
+					<p class="mt-2 text-2xl font-bold tabular-nums">{countriesInTrip.length}</p>
 					<p class="mt-1 text-xs text-base-content/60">
-						{regionsVisited.length}
+						{regionsInTrip}
 						{$t('adventures.regions')}
 					</p>
 				</div>
@@ -695,7 +705,7 @@
 	{/if}
 
 	<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-		{#if countriesVisited.length || regionsVisited.length || citiesVisited.length}
+		{#if countriesInTrip.length || regionsVisited.length || citiesVisited.length}
 			<section class="card bg-base-200 shadow-xl">
 				<div class="card-body gap-4 p-4 sm:p-5">
 					<div class="flex items-center gap-3">
@@ -703,13 +713,13 @@
 						<h3 class="text-lg font-bold">{$t('adventures.geographic_breakdown')}</h3>
 					</div>
 
-					{#if countriesVisited.length}
+					{#if countriesInTrip.length}
 						<div>
 							<p class="mb-2 text-xs font-medium text-base-content/60">
-								{$t('adventures.countries')} ({countriesVisited.length})
+								{$t('adventures.countries')} ({countriesInTrip.length})
 							</p>
 							<div class="flex flex-wrap gap-2">
-								{#each countriesVisited as country (country.code || country.name)}
+								{#each countriesInTrip as country (country.code || country.name)}
 									<span class="badge badge-outline gap-2">
 										{#if country.flag}
 											<img src={country.flag} alt="" class="h-3 w-5 rounded-sm" />
@@ -773,7 +783,7 @@
 		{/if}
 
 		<section
-			class="card bg-base-200 shadow-xl {countriesVisited.length ||
+			class="card bg-base-200 shadow-xl {countriesInTrip.length ||
 			regionsVisited.length ||
 			citiesVisited.length
 				? ''

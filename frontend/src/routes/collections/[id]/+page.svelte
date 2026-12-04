@@ -34,7 +34,12 @@
 	import CheckboxMarkedOutline from '~icons/mdi/checkbox-marked-outline';
 	import LinkItemsModal from '#lib/components/collections/LinkItemsModal.svelte';
 	import type { LinkScope } from '#lib/components/collections/LinkItemsModal.svelte';
-	import { placementType, showsDayPlanner, type PlanObjectType } from '#lib/collections/plan.js';
+	import {
+		canBulkSelect,
+		placementType,
+		showsDayPlanner,
+		type PlanObjectType
+	} from '#lib/collections/plan.js';
 	import CollectionRecommendationView from '#lib/components/collections/CollectionRecommendationView.svelte';
 	import CollectionMap from '#lib/components/collections/CollectionMap.svelte';
 	import CollectionStats from '#lib/components/collections/CollectionStats.svelte';
@@ -82,7 +87,10 @@
 	import EyeOutline from '~icons/mdi/eye-outline';
 	import { addToast } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
-	import { linkLocationToCollection, setArchived } from '#lib/collection-membership.js';
+	import {
+		linkLocationToCollection,
+		toggleArchived as flipArchived
+	} from '#lib/collection-membership.js';
 	import NoteModal from '#lib/components/NoteModal.svelte';
 	import ChecklistModal from '#lib/components/ChecklistModal.svelte';
 	import LodgingModal from '#lib/components/lodging/LodgingModal.svelte';
@@ -696,6 +704,8 @@
 			return false;
 		})()
 	);
+	// Select mode and the wrap-up review end in bulk actions that need a signed-in member.
+	let canSelectItems = $derived(canBulkSelect(canModifyCollection, collection?.audience));
 	// Anyone who can open the collection can export it. A story reader's PDF follows the story groups.
 	let canExportCollection = $derived(!!collection?.audience || canModifyCollection);
 	let visibility = $derived(
@@ -819,8 +829,8 @@
 
 	async function toggleArchived() {
 		if (!collection) return;
-		const archived = !collection.is_archived;
-		if (await setArchived(collection.id, archived)) {
+		const { archived, ok } = await flipArchived(collection);
+		if (ok) {
 			collection.is_archived = archived;
 			addToast(
 				'info',
@@ -1571,6 +1581,8 @@
 			<TripWrapUpBanner
 				{collection}
 				canModify={canModifyCollection}
+				canArchive={isOwner}
+				canReview={canSelectItems}
 				onreview={reviewUnvisited}
 				onviewstory={() => switchView('story')}
 				onarchive={toggleArchived}
@@ -1721,7 +1733,7 @@
 										{isFolderView}
 										{filters}
 										showMapToggles
-										canSelect={canModifyCollection}
+										canSelect={canSelectItems}
 										{preselect}
 										onpreselectconsumed={() => (preselect = undefined)}
 										onAdd={showComposer ? openCreate : undefined}

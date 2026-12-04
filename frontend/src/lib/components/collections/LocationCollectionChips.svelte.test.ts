@@ -143,4 +143,25 @@ describe('LocationCollectionChips Delete location', () => {
 		);
 		expect(deletes).toHaveLength(1);
 	});
+
+	it('tells the page when the membership request is refused, and shows no chips', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response('{}', { status: 404 }))
+		);
+		const onunavailable = vi.fn();
+		render(LocationCollectionChips, { locationId: 'L1', onunavailable });
+		await vi.waitFor(() => expect(onunavailable).toHaveBeenCalledTimes(1));
+		expect(page.getByRole('link').elements()).toHaveLength(0);
+	});
+
+	it('keeps the row when the membership request fails for another reason', async () => {
+		const fetchMock = vi.fn(async () => new Response('{}', { status: 500 }));
+		vi.stubGlobal('fetch', fetchMock);
+		const onunavailable = vi.fn();
+		render(LocationCollectionChips, { locationId: 'L1', onunavailable });
+		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+		await new Promise((r) => setTimeout(r, 50));
+		expect(onunavailable).not.toHaveBeenCalled();
+	});
 });

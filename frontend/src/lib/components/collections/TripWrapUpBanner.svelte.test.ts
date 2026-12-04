@@ -11,6 +11,7 @@ init({ fallbackLocale: 'en', initialLocale: 'en' });
 const trip = (over: Record<string, unknown> = {}) =>
 	({
 		id: 'C1',
+		type: 'trip',
 		status: 'completed',
 		is_archived: false,
 		locations: [
@@ -24,6 +25,7 @@ const trip = (over: Record<string, unknown> = {}) =>
 const props = (over: Record<string, unknown> = {}) => ({
 	collection: trip(),
 	canModify: true,
+	canArchive: true,
 	onreview: vi.fn(),
 	onviewstory: vi.fn(),
 	onarchive: vi.fn(),
@@ -54,10 +56,24 @@ describe('TripWrapUpBanner', () => {
 	it.each([
 		['not completed', { collection: trip({ status: 'in_progress' }) }],
 		['not an editor', { canModify: false }],
-		['archived', { collection: trip({ is_archived: true }) }]
+		['archived', { collection: trip({ is_archived: true }) }],
+		['a folder, not a trip', { collection: trip({ type: 'folder' }) }]
 	])('is hidden when %s', async (_name, over) => {
 		render(TripWrapUpBanner, props(over));
 		await expect.element(page.getByRole('button', { name: 'View story' })).not.toBeInTheDocument();
+	});
+
+	it('offers Archive only to the owner, not to an editor', async () => {
+		render(TripWrapUpBanner, props({ canArchive: false }));
+		await expect.element(page.getByRole('button', { name: 'View story' })).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Review' })).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
+	});
+
+	it('hides Review from a guest-link session but keeps the rest', async () => {
+		render(TripWrapUpBanner, props({ canReview: false }));
+		await expect.element(page.getByRole('button', { name: 'View story' })).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Review' })).not.toBeInTheDocument();
 	});
 
 	it('stays dismissed per collection', async () => {

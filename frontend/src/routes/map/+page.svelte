@@ -974,7 +974,14 @@
 	// A place named in the URL (Ctrl+K) opens, whether we just arrived or were already on /map.
 	afterNavigate(() => {
 		const place = placeFromSearchParams(page.url.searchParams);
-		if (place) void selectPlace(place);
+		if (!place) return;
+		void selectPlace(place);
+		// Applied once: drop the place params so Back or a reload doesn't select it again.
+		// The view (lat, lng, zoom) and anything else stays.
+		// Plain history API: kit's replaceState throws if this runs before the router has started.
+		const url = new URL(window.location.href);
+		for (const key of ['name', 'place_id', 'address']) url.searchParams.delete(key);
+		history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
 	});
 
 	onMount(() => {

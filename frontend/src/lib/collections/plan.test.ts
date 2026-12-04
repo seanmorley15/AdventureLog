@@ -5,6 +5,7 @@ import {
 	dayLink,
 	initialPlanDay,
 	planPins,
+	canBulkSelect,
 	recordedVisit,
 	initialTravelers,
 	rememberedOnTrip,
@@ -316,6 +317,43 @@ describe('planPins visited', () => {
 	it('shows a visit still to come as logged', () => {
 		const [pin] = planPins(trip(['me'], '2026-07-01'), 'me', '2026-06-10');
 		expect(pin).toMatchObject({ visited: false, logged: true });
+	});
+});
+
+describe('planPins in the trip zone', () => {
+	const trip = {
+		timezone: 'Pacific/Auckland',
+		itinerary: [
+			{
+				id: 'i1',
+				object_id: 'L1',
+				content_type: 'location',
+				item_type: 'location',
+				day_index: 1,
+				logged_visit: 'v1'
+			}
+		],
+		locations: [
+			{ id: 'L1', visits: [{ id: 'v1', start_date: '2026-03-02', travelers: [{ uuid: 'me' }] }] }
+		]
+	} as any;
+
+	it("reads a visit as visited by the trip's date, not the device's", () => {
+		// 20:00 UTC on 1 Mar is already 2 Mar in Auckland, but still 1 Mar in Los Angeles.
+		const now = new Date('2026-03-01T20:00:00Z');
+		const [auckland] = planPins(trip, 'me', tripToday(trip.timezone, now));
+		expect(auckland).toMatchObject({ visited: true, logged: false });
+		const [la] = planPins(trip, 'me', tripToday('America/Los_Angeles', now));
+		expect(la).toMatchObject({ visited: false, logged: true });
+	});
+});
+
+describe('canBulkSelect', () => {
+	it('is for members who can edit, never a guest link', () => {
+		expect(canBulkSelect(true, { is_guest: false })).toBe(true);
+		expect(canBulkSelect(true, undefined)).toBe(true);
+		expect(canBulkSelect(true, { is_guest: true })).toBe(false);
+		expect(canBulkSelect(false, { is_guest: false })).toBe(false);
 	});
 });
 

@@ -25,6 +25,8 @@
 		canDelete?: boolean;
 		/** The location was deleted from the remove dialog. */
 		ondeleted?: () => void;
+		/** The membership request was refused (a guest link has no account for it): show nothing. */
+		onunavailable?: () => void;
 	}
 
 	let {
@@ -35,7 +37,8 @@
 		addedByCollaborator = false,
 		ownerUuid = null,
 		canDelete = false,
-		ondeleted
+		ondeleted,
+		onunavailable
 	}: Props = $props();
 
 	let rows: CollectionMembership[] = $state([]);
@@ -45,8 +48,12 @@
 	async function load() {
 		try {
 			rows = await fetchMembership(locationId);
-		} catch {
+		} catch (err) {
 			rows = [];
+			// Only a refusal means this viewer can't see memberships (a guest link);
+			// a network blip or server error keeps the row and its Add chip.
+			const status = (err as { status?: number } | null)?.status;
+			if (status === 401 || status === 403 || status === 404) onunavailable?.();
 		}
 	}
 

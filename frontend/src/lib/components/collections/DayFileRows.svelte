@@ -9,7 +9,7 @@
 		Visit
 	} from '#lib/types.js';
 	import { addToast } from '#lib/toasts.js';
-	import { errorMessage, initialTravelers } from '#lib/collections/plan.js';
+	import { errorMessage, initialTravelers, tripToday } from '#lib/collections/plan.js';
 	import { rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
 	import TravelerPicker from '#lib/components/locations/TravelerPicker.svelte';
 	import Hiking from '~icons/mdi/hiking';
@@ -76,7 +76,7 @@
 	let stopFor = $state<string | null>(null);
 	let chosenStop = $state('');
 	let dateFor = $state<string | null>(null);
-	let visitDate = $state(new Date().toISOString().slice(0, 10));
+	let visitDate = $state(tripToday(collection.timezone));
 	let logging = $state<string | null>(null);
 	let whoFor = $state<string | null>(null);
 	let picked = $state<string[]>([]);

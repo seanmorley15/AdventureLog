@@ -142,7 +142,7 @@
 
 	async function updateFilter(key: 'type' | 'status', value: string) {
 		const url = new URL(page.url.href);
-		url.searchParams.delete('status', 'folder');
+		if (url.searchParams.get('status') === 'folder') url.searchParams.delete('status');
 		if (value) {
 			url.searchParams.set(key, value);
 		} else {

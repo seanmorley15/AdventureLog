@@ -153,7 +153,7 @@ class CollectionViewSet(
 
         if not all(LocationViewSet._may_unlink(request, location, collection) for location in locations):
             raise PermissionDenied(
-                'Only the collection owner, the place owner, or the person who added a place can remove it '
+                'Only the collection owner, the location owner, or the person who added a location can remove it '
                 'from a collection.'
             )
 

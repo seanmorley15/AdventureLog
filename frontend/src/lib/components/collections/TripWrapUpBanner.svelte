@@ -12,13 +12,25 @@
 	interface Props {
 		collection: Collection;
 		canModify: boolean;
+		/** Archiving is the owner's; an editor sees the rest of the wrap-up without it. */
+		canArchive?: boolean;
+		/** Review ends in a bulk remove, which needs a signed-in member (not a guest link). */
+		canReview?: boolean;
 		/** The ids of the planned locations this person has no visit for. */
 		onreview: (ids: string[]) => void;
 		onviewstory: () => void;
 		onarchive: () => void;
 	}
 
-	let { collection, canModify, onreview, onviewstory, onarchive }: Props = $props();
+	let {
+		collection,
+		canModify,
+		canArchive = false,
+		canReview = true,
+		onreview,
+		onviewstory,
+		onarchive
+	}: Props = $props();
 
 	const keyFor = (id: string) => `adventurelog:wrapup-dismissed:${id}`;
 
@@ -54,6 +66,7 @@
 	);
 	let show = $derived(
 		mounted &&
+			collection.type === 'trip' &&
 			collection.status === 'completed' &&
 			canModify &&
 			!collection.is_archived &&
@@ -68,7 +81,7 @@
 	>
 		<FlagCheckered class="h-4 w-4 shrink-0" />
 		<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-			{#if unvisited.length > 0}
+			{#if canReview && unvisited.length > 0}
 				<span>{$t('collection.wrapup_unvisited', { values: { count: unvisited.length } })}</span>
 				<button type="button" class="btn btn-ghost btn-xs" onclick={() => onreview(unvisited)}>
 					{$t('collection.wrapup_review')}
@@ -77,9 +90,11 @@
 			<button type="button" class="btn btn-ghost btn-xs" onclick={onviewstory}>
 				{$t('collection.wrapup_view_story')}
 			</button>
-			<button type="button" class="btn btn-ghost btn-xs" onclick={onarchive}>
-				{$t('collection.wrapup_archive')}
-			</button>
+			{#if canArchive}
+				<button type="button" class="btn btn-ghost btn-xs" onclick={onarchive}>
+					{$t('collection.wrapup_archive')}
+				</button>
+			{/if}
 		</div>
 		<button
 			type="button"

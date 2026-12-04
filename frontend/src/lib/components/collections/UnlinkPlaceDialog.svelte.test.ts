@@ -392,6 +392,21 @@ describe('UnlinkPlaceDialog undo', () => {
 			]);
 		});
 
+		it('shows the refusal and removes nothing when the preview is a 403', async () => {
+			const fetchMock = vi.fn(async () =>
+				Response.json({ error: 'Only the location owner can remove it.' }, { status: 403 })
+			);
+			vi.stubGlobal('fetch', fetchMock);
+			const p = bulkProps();
+			render(UnlinkPlaceDialog, p);
+			await expect.element(page.getByRole('alert')).toBeVisible();
+			await expect
+				.element(page.getByRole('button', { name: 'Remove', exact: true }))
+				.toBeDisabled();
+			expect(unlinkCalls(fetchMock).every((b) => b.preview === true)).toBe(true);
+			expect(p.onunlinked).not.toHaveBeenCalled();
+		});
+
 		it('offers no Undo when the server removed plan stops after a quiet preview', async () => {
 			bulkFetch(quietPreview, 2);
 			const p = bulkProps();

@@ -16,7 +16,7 @@ const collaborators = [
 	{ uuid: 'sam', username: 'sam', first_name: 'Sam', last_name: 'Roe' }
 ];
 
-function setup(people: any[]) {
+function setup(people: any[], timezone?: string, anchored = true) {
 	const fetchMock = vi.fn(async () => ({
 		ok: true,
 		json: async () => ({ activity: { id: 'a1', name: 'Hike', day: 'd1' }, created: false })
@@ -25,6 +25,7 @@ function setup(people: any[]) {
 	render(DayFileRows as any, {
 		collection: {
 			id: 'c1',
+			timezone,
 			collaborators: people,
 			day_trails: [],
 			day_images: [],
@@ -32,7 +33,7 @@ function setup(people: any[]) {
 		},
 		day: { id: 'd1', index: 1 },
 		canModify: true,
-		anchored: true,
+		anchored,
 		currentUserUuid: 'me'
 	});
 	return fetchMock;
@@ -61,5 +62,18 @@ describe('DayFileRows Log visit', () => {
 		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
 		const [, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string }];
 		expect(JSON.parse(init.body)).not.toHaveProperty('traveler_uuids');
+	});
+
+	it("defaults the visit date to the trip's local day, not UTC or the device's", async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(new Date('2026-03-01T20:00:00Z'));
+		try {
+			// An undated trip asks which date to log.
+			setup([collaborators[0]], 'Pacific/Auckland', false);
+			await userEvent.click(page.getByRole('button', { name: en.itinerary.log_visit }));
+			await expect.element(page.getByLabelText(en.itinerary.visit_date)).toHaveValue('2026-03-02');
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

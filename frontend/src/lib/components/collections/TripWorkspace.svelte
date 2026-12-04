@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import type { Collection } from '#lib/types.js';
-	import { planPins } from '#lib/collections/plan.js';
+	import { planPins, tripToday } from '#lib/collections/plan.js';
 	import { CatalogFilters, catalogStateFromParams } from '#lib/collections/catalog.svelte.js';
 	import CollectionMap from './CollectionMap.svelte';
 	import TripDayPlanner from './TripDayPlanner.svelte';
@@ -96,7 +96,7 @@
 			(collection.collaborators ?? []).find((person) => person.is_current_user)?.uuid ??
 			null
 	);
-	const pins = $derived(planPins(collection, currentUserUuid));
+	const pins = $derived(planPins(collection, currentUserUuid, tripToday(collection.timezone)));
 
 	function scrollToPin(type: string, objectId: string, dayIndex: number | null) {
 		const ids = [

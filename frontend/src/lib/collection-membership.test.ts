@@ -1,7 +1,41 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setArchived, unlinkLocationsFromCollection } from './collection-membership';
+import {
+	setArchived,
+	toggleArchived,
+	unlinkLocationsFromCollection
+} from './collection-membership';
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('toggleArchived', () => {
+	it('archives an active collection and unarchives an archived one', async () => {
+		const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+		vi.stubGlobal('fetch', fetchMock);
+		expect(await toggleArchived({ id: 'C1', is_archived: false })).toEqual({
+			archived: true,
+			ok: true
+		});
+		expect(await toggleArchived({ id: 'C1', is_archived: true })).toEqual({
+			archived: false,
+			ok: true
+		});
+		const bodies = (fetchMock.mock.calls as unknown as [string, RequestInit][]).map(([, i]) =>
+			JSON.parse(i.body as string)
+		);
+		expect(bodies).toEqual([{ is_archived: true }, { is_archived: false }]);
+	});
+
+	it('reports a refusal', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response('{}', { status: 404 }))
+		);
+		expect(await toggleArchived({ id: 'C1', is_archived: false })).toEqual({
+			archived: true,
+			ok: false
+		});
+	});
+});
 
 describe('setArchived', () => {
 	it('PATCHes is_archived on the collection and reports success', async () => {

@@ -17,7 +17,7 @@ export async function fetchMembership(
 ): Promise<CollectionMembership[]> {
 	const params = query ? `?q=${encodeURIComponent(query)}` : '';
 	const res = await fetch(`/api/locations/${locationId}/collections/${params}`);
-	if (!res.ok) throw new Error('membership fetch failed');
+	if (!res.ok) throw Object.assign(new Error('membership fetch failed'), { status: res.status });
 	return res.json();
 }
 
@@ -84,6 +84,18 @@ export async function setArchived(id: string, archived: boolean): Promise<boolea
 	} catch {
 		return false;
 	}
+}
+
+/**
+ * Flip a collection's archived state (the page's Archive/Unarchive menu item and the wrap-up
+ * banner). Returns the state it asked for and whether the server accepted it.
+ */
+export async function toggleArchived(collection: {
+	id: string;
+	is_archived?: boolean;
+}): Promise<{ archived: boolean; ok: boolean }> {
+	const archived = !collection.is_archived;
+	return { archived, ok: await setArchived(collection.id, archived) };
 }
 
 /** What `unlinkLocationsFromCollection` answers: the unlink's result, or with `preview` what it would do. */

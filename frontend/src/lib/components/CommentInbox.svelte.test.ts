@@ -107,6 +107,21 @@ describe('CommentInbox notifications', () => {
 		);
 	});
 
+	it('lists a collection invite under a general heading, not Visits', async () => {
+		stubFetch(204, {
+			...note,
+			kind: 'collection_invite',
+			collection_id: 'c1',
+			collection_name: 'Lofoten',
+			visit_id: null,
+			location_id: null
+		} as any);
+		render(CommentInbox, { initialCommentUnread: 1 });
+		await page.getByRole('button', { name: en.comments.inbox_title }).click();
+		await expect.element(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+		expect(page.getByRole('heading', { name: 'Visits' }).elements()).toHaveLength(0);
+	});
+
 	it('keeps the row when Remove me fails', async () => {
 		stubFetch(500);
 		render(CommentInbox, { initialCommentUnread: 1 });

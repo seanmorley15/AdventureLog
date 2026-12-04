@@ -410,11 +410,13 @@ def clear_invite_notification(collection_id, user_id):
     from adventures.models import Notification
 
     try:
-        Notification.objects.filter(
-            user_id=user_id,
-            kind=Notification.Kind.COLLECTION_INVITE,
-            data__collection_id=str(collection_id),
-        ).delete()
+        # A savepoint: a caught DB error must not poison the caller's transaction.
+        with transaction.atomic():
+            Notification.objects.filter(
+                user_id=user_id,
+                kind=Notification.Kind.COLLECTION_INVITE,
+                data__collection_id=str(collection_id),
+            ).delete()
     except Exception:
         logger.exception('Could not clear the invitation notice for user %s', user_id)
 

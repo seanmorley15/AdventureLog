@@ -379,6 +379,8 @@
 	let isOwnPlace = $derived(
 		Boolean(data.user?.uuid && adventure?.user?.uuid && data.user.uuid === adventure.user.uuid)
 	);
+	// A guest link has no account for the membership request: hide the row rather than show it empty.
+	let membershipUnavailable = $state(false);
 	let isOwner = $derived(!embedded && isOwnPlace);
 	let hasMapContent = $derived(
 		adventure
@@ -991,7 +993,7 @@
 						{:else if adventure.user}
 							{@render person($t('detail.added_by'), adventure.user)}
 						{/if}
-						{#if isOwner || (adventure.collections && adventure.collections.length > 0)}
+						{#if !membershipUnavailable && (isOwner || (adventure.collections && adventure.collections.length > 0))}
 							<DetailFact label={$t('navbar.collections')} icon={Folder}>
 								<LocationCollectionChips
 									locationId={adventure.id}
@@ -1002,6 +1004,7 @@
 									ownerUuid={adventure.user?.uuid ?? null}
 									canDelete={Boolean(adventure.can_delete)}
 									ondeleted={() => goto('/locations')}
+									onunavailable={() => (membershipUnavailable = true)}
 								/>
 							</DetailFact>
 						{/if}
