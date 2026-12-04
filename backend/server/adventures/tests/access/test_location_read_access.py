@@ -1,5 +1,7 @@
+from datetime import timedelta
 from unittest.mock import patch
 
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from adventures.models import Collection, CollectionGuestLink, CollectionMember, Location
@@ -136,6 +138,18 @@ class GuestLinkLocationRetrieveTests(APITestCase):
 
     def test_revoked_guest_link_gets_404(self):
         self.guest_link.delete()
+
+        self.assertEqual(self.get(self.place, **self.header).status_code, 404)
+
+    def test_soft_revoked_guest_link_gets_404(self):
+        self.guest_link.revoked_at = timezone.now()
+        self.guest_link.save()
+
+        self.assertEqual(self.get(self.place, **self.header).status_code, 404)
+
+    def test_expired_guest_link_gets_404(self):
+        self.guest_link.expires_at = timezone.now() - timedelta(hours=1)
+        self.guest_link.save()
 
         self.assertEqual(self.get(self.place, **self.header).status_code, 404)
 
