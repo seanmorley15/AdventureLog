@@ -311,7 +311,7 @@
 							/>
 						</div>
 
-						{#if !locationToEdit && collection && !collection.audience?.is_owner}
+						{#if !locationToEdit?.id && collection && !collection.audience?.is_owner}
 							{@const collectionOwner = collection.collaborators?.find((c) => c.role === 'owner')}
 							{#if collectionOwner}
 								<p class="field-hint" data-testid="location-owner-hint">

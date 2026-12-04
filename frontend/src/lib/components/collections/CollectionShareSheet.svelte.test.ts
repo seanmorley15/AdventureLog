@@ -260,6 +260,10 @@ describe('CollectionShareSheet sharing clarity', () => {
 		await expect
 			.element(page.getByText('Anyone with this link can change the plan.'))
 			.toBeVisible();
+		await page.getByLabelText('Role').selectOptions('viewer');
+		await expect
+			.element(page.getByText('Anyone with this link can change the plan.'))
+			.not.toBeInTheDocument();
 	});
 
 	it('names the guest link and says which link was copied', async () => {

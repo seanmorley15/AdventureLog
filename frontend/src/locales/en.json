@@ -1649,7 +1649,6 @@
 		"story_is_live_signed_in": "The story is published. Everyone signed in to this server can read it at this link.",
 		"story_is_live_unlisted": "The story is published. Only people with this link can read it.",
 		"story_is_live_public": "The story is published. Anyone can read it at this link.",
-		"story_link": "Story link",
 		"copy_link": "Copy link",
 		"open": "Open",
 		"visibility_changed_private": "The story is private again. Its link no longer works.",

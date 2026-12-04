@@ -3,6 +3,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { addMessages, init } from 'svelte-i18n';
 import en from '../../../locales/en.json';
+import { createEmptyLocation } from '#lib/location-draft.js';
 import LocationDetails from './LocationDetails.svelte';
 
 vi.mock('$app/env/public', () => ({ PUBLIC_CARTO_BASEMAP_API_KEY: '' }));
@@ -47,6 +48,11 @@ const render_ = (props: Record<string, unknown>) => {
 describe('LocationDetails ownership hint', () => {
 	it('tells a non-owner who will own a new location', async () => {
 		render_({ collection: collection(false) });
+		await expect.element(page.getByText('Olive will own this location')).toBeVisible();
+	});
+
+	it('shows for the empty draft the modal passes for a new location', async () => {
+		render_({ collection: collection(false), editingLocation: createEmptyLocation() });
 		await expect.element(page.getByText('Olive will own this location')).toBeVisible();
 	});
 
