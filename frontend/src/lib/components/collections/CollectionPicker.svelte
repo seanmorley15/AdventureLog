@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
 	import { t } from 'svelte-i18n';
 	import { addToast, type ToastAction } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
@@ -51,8 +50,6 @@
 	let query = $state('');
 	let loading = $state(true);
 	let failed = $state(false);
-	// Multi mode: collections everything was just added to, kept across searches.
-	const addedHere = new SvelteSet<string>();
 	let busy: Record<string, boolean> = $state({});
 	let search: ReturnType<typeof setTimeout> | undefined;
 
@@ -77,13 +74,25 @@
 		loading = true;
 		failed = false;
 		try {
-			const found = await fetchMembership(targets[0], query.trim());
-			// Several locations: what one of them is in says nothing about the rest, so every row starts unchecked.
-			rows = multi
-				? found
-						.filter((r) => r.id !== excludeCollectionId)
-						.map((r) => ({ ...r, is_linked: addedHere.has(r.id), placements: [] }))
-				: found;
+			if (multi) {
+				// What one location can join says nothing about the rest: ask for each, and a collection
+				// is open to all of them only when it is open to every one.
+				const all = await Promise.all(targets.map((id) => fetchMembership(id, query.trim())));
+				const byId = all.map((list) => new Map(list.map((r) => [r.id, r])));
+				rows = all[0]
+					.filter((r) => r.id !== excludeCollectionId && byId.every((m) => m.has(r.id)))
+					.map((r) => {
+						const each = byId.map((m) => m.get(r.id)!);
+						return {
+							...r,
+							is_linked: each.every((x) => x.is_linked),
+							can_link: each.every((x) => x.can_link),
+							placements: []
+						};
+					});
+			} else {
+				rows = await fetchMembership(targets[0], query.trim());
+			}
 		} catch {
 			failed = true;
 		} finally {
@@ -121,27 +130,32 @@
 		emit();
 	}
 
-	/** Add every target to a collection; the first failure stops it. True when all went in. */
-	async function linkAll(collectionId: string): Promise<boolean> {
+	/** Add every target to a collection, carrying on past failures. Says what happened; true when all went in. */
+	async function linkAll(collectionId: string, name: string): Promise<boolean> {
+		let added = 0;
+		let firstError: unknown = null;
 		for (const id of targets) {
 			const change = await linkLocationToCollection(id, collectionId);
-			if (!change.ok) {
-				addToast(
-					'error',
-					apiErrorMessage(change.error, $t('adventures.collection_link_location_error'))
-				);
-				return false;
-			}
+			if (change.ok) added++;
+			else firstError ??= change.error;
 		}
-		return true;
+		if (added === targets.length) return true;
+		addToast(
+			'error',
+			added === 0
+				? apiErrorMessage(firstError, $t('adventures.collection_link_location_error'))
+				: $t('collection.n_locations_partly_added', {
+						values: { added, count: targets.length, name }
+					})
+		);
+		return false;
 	}
 
 	async function toggleMulti(row: CollectionMembership) {
 		if (busy[row.id] || row.is_linked) return;
 		busy[row.id] = true;
-		if (await linkAll(row.id)) {
+		if (await linkAll(row.id, row.name)) {
 			row.is_linked = true;
-			addedHere.add(row.id);
 			addToast(
 				'info',
 				$t('collection.n_locations_added_to', {
@@ -200,8 +214,7 @@
 			}
 			const made = await res.json();
 			if (multi) {
-				if (await linkAll(made.id)) {
-					addedHere.add(made.id);
+				if (await linkAll(made.id, name)) {
 					addToast('success', $t('collection.collection_created'));
 				}
 			} else {

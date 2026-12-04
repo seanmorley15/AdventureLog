@@ -1064,6 +1064,8 @@
 		"add_to_collection_ellipsis": "Add to collection…",
 		"remove_from_this_collection": "Remove from this collection",
 		"n_locations_added_to": "{count, plural, one {# location added to {name}.} other {# locations added to {name}.}}",
+		"n_locations_not_restored": "{failed} of {count} locations could not be put back.",
+		"n_locations_partly_added": "{added} of {count} locations added to {name}.",
 		"n_locations_removed": "{count, plural, one {# location removed from this collection.} other {# locations removed from this collection.}}",
 		"trip_timezone": "Trip time zone",
 		"trip_timezone_hint": "New visits, stays and journeys in this trip start in this time zone.",

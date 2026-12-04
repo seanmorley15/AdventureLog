@@ -11,6 +11,7 @@
 	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
 	import CollectionPicker from './CollectionPicker.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { untrack } from 'svelte';
 	import { addToast, type ToastAction } from '#lib/toasts.js';
 	import CheckboxMultipleMarkedOutline from '~icons/mdi/checkbox-multiple-marked-outline';
 	import ClipboardList from '~icons/mdi/clipboard-list';
@@ -47,6 +48,11 @@
 		onAdd?: (type: AddType) => void;
 		/** Editors only: shows "Select" for taking several locations out of, or into, collections. */
 		canSelect?: boolean;
+		/**
+		 * Open select mode with these locations ticked (only the visible ones). Bump ``nonce`` to ask
+		 * again with the same ids.
+		 */
+		preselect?: { ids: string[]; nonce: number };
 	}
 
 	let {
@@ -56,7 +62,8 @@
 		filters = new CatalogFilters(),
 		showMapToggles = false,
 		onAdd,
-		canSelect = false
+		canSelect = false,
+		preselect
 	}: Props = $props();
 
 	// Generic handlers for editing and deleting items in the collection.
@@ -97,6 +104,13 @@
 	let removeIds = $state<string[] | null>(null);
 	let adding = $state(false);
 
+	function openRemove() {
+		removedSnapshot = (collection.locations ?? []).filter((loc) =>
+			selectedIds.includes(String(loc.id))
+		);
+		removeIds = [...selectedIds];
+	}
+
 	function stopSelecting() {
 		selecting = false;
 		selected.clear();
@@ -118,34 +132,33 @@
 		};
 	}
 
+	// The locations the open remove dialog is for, as they were: Undo puts back the ones that return.
+	let removedSnapshot: any[] = [];
+
 	function bulkUnlinked(ids: string[], undo?: ToastAction) {
-		const removedLocations = (collection.locations ?? []).filter((loc) =>
-			ids.includes(String(loc.id))
-		);
 		dropLocations(ids);
 		stopSelecting();
-		// Undo brings the locations back (without their old day stops).
-		const action = undo && {
-			...undo,
-			run: async () => {
-				await undo.run();
-				(collection as any) = {
-					...(collection as any),
-					locations: [
-						...(collection.locations ?? []),
-						...removedLocations.filter(
-							(loc) => !(collection.locations ?? []).some((l) => String(l.id) === String(loc.id))
-						)
-					]
-				};
-			}
-		};
 		addToast(
 			'info',
 			$t('collection.n_locations_removed', { values: { count: ids.length } }),
 			undefined,
-			action
+			undo
 		);
+	}
+
+	/** Undo relinked these (a failed one stays out); they are back without their old day stops. */
+	function bulkRelinked(ids: string[]) {
+		const back = new Set(ids);
+		const current = collection.locations ?? [];
+		(collection as any) = {
+			...(collection as any),
+			locations: [
+				...current,
+				...removedSnapshot.filter(
+					(loc) => back.has(String(loc.id)) && !current.some((l) => String(l.id) === String(loc.id))
+				)
+			]
+		};
 	}
 
 	function handleItemEdit(type: string, detail: any, initialStep: 'visits' | null = null) {
@@ -230,6 +243,29 @@
 	let selectedIds = $derived(
 		sortedLocations.filter((loc) => selected.has(String(loc.id))).map((loc) => String(loc.id))
 	);
+
+	let handledNonce: number | undefined;
+	$effect(() => {
+		const request = preselect;
+		if (!request || request.nonce === handledNonce) return;
+		handledNonce = request.nonce;
+		untrack(() => {
+			if (!canSelect) return;
+			const visible = new Set(sortedLocations.map((loc) => String(loc.id)));
+			selected.clear();
+			for (const id of request.ids) if (visible.has(String(id))) selected.add(String(id));
+			selecting = true;
+		});
+	});
+
+	// Another collection: nothing carries over.
+	let shownCollectionId = untrack(() => collection.id);
+	$effect(() => {
+		const id = collection.id;
+		if (id === shownCollectionId) return;
+		shownCollectionId = id;
+		untrack(stopSelecting);
+	});
 
 	const hasItems = $derived(
 		(collection.locations?.length ?? 0) +
@@ -544,7 +580,7 @@
 		<SelectionBar
 			count={selectedIds.length}
 			onadd={() => (adding = true)}
-			onremove={() => (removeIds = [...selectedIds])}
+			onremove={openRemove}
 			oncancel={stopSelecting}
 		/>
 	{/if}
@@ -558,6 +594,7 @@
 		collectionName={collection.name}
 		meUuid={user?.uuid ?? null}
 		onunlinked={(_removed, undo) => bulkUnlinked(ids, undo)}
+		onrelinked={bulkRelinked}
 		onclose={() => (removeIds = null)}
 	/>
 {/if}

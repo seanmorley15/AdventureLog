@@ -40,8 +40,8 @@
 		 * host puts on its own "removed" toast (one toast, with Undo); it is left out when a dialog asked.
 		 */
 		onunlinked: (removed: number, undo?: ToastAction) => void;
-		/** Undo put the place back: hosts show it again, the way they dropped it on unlinking. */
-		onrelinked?: () => void;
+		/** Undo put the place back (``ids``: those that did come back): hosts show it again, the way they dropped it on unlinking. */
+		onrelinked?: (ids: string[]) => void;
 		onclose: () => void;
 	}
 
@@ -115,15 +115,29 @@
 			run: async () => {
 				if (used) return;
 				used = true;
-				let failed = false;
+				const back: string[] = [];
+				let firstError: unknown = null;
+				let failures = 0;
 				for (const id of ids) {
-					const back = await linkLocationToCollection(id, col);
-					if (!back.ok) {
-						failed = true;
-						addToast('error', apiErrorMessage(back.error, message));
+					const change = await linkLocationToCollection(id, col);
+					if (change.ok) back.push(id);
+					else {
+						failures++;
+						firstError ??= change.error;
 					}
 				}
-				if (!failed) relinked?.();
+				// One error for the lot, not one per location.
+				if (failures > 0) {
+					addToast(
+						'error',
+						ids.length === 1
+							? apiErrorMessage(firstError, message)
+							: $t('collection.n_locations_not_restored', {
+									values: { failed: failures, count: ids.length }
+								})
+					);
+				}
+				if (back.length > 0) relinked?.(back);
 			}
 		};
 	}

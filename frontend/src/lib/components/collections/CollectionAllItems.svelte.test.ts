@@ -112,4 +112,60 @@ describe('CollectionAllItems select mode', () => {
 		await expect.element(page.getByRole('checkbox')).not.toBeInTheDocument();
 		await expect.element(page.getByText('Reine').first()).toBeVisible();
 	});
+
+	it('Undo puts back only the locations that were relinked', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string, init?: RequestInit) => {
+				if (String(url).endsWith('/locations/unlink/')) {
+					const body = JSON.parse(String(init!.body));
+					return Response.json(
+						body.preview
+							? {
+									people_released: [],
+									includes_you: false,
+									visits_deleted: 0,
+									others_uploads: 0,
+									removed_placements: 0,
+									travelers_losing_access: [],
+									places: 0
+								}
+							: { unlinked: body.location_ids.length, removed_placements: 0 }
+					);
+				}
+				// Relinking: Reine (L1) works, Hamnoy (L2) is refused.
+				if (String(url).startsWith('/api/locations/L2/'))
+					return Response.json({ detail: 'no' }, { status: 403 });
+				return Response.json({ linked: true });
+			})
+		);
+		render(CollectionAllItems, {
+			collection: collection(),
+			user: { uuid: 'me' },
+			canSelect: true
+		});
+		await page.getByRole('button', { name: 'Select', exact: true }).click();
+		await page.getByRole('checkbox', { name: 'Select Reine' }).click();
+		await page.getByRole('checkbox', { name: 'Select Hamnoy' }).click();
+		await page.getByRole('button', { name: 'Remove from this collection' }).click();
+		await vi.waitFor(() => expect(addToast).toHaveBeenCalled());
+		await expect.element(page.getByText('Reine')).not.toBeInTheDocument();
+		const undo = vi.mocked(addToast).mock.calls[0][3] as { run: () => Promise<void> };
+		await undo.run();
+		await expect.element(page.getByText('Reine').first()).toBeVisible();
+		await expect.element(page.getByText('Hamnoy')).not.toBeInTheDocument();
+		expect(addToast).toHaveBeenCalledWith('error', '1 of 2 locations could not be put back.');
+	});
+
+	it('opens select mode with the preselected locations ticked', async () => {
+		render(CollectionAllItems, {
+			collection: collection(),
+			user: { uuid: 'me' },
+			canSelect: true,
+			preselect: { ids: ['L1', 'L3', 'nope'], nonce: 1 }
+		});
+		await expect.element(page.getByText('2 selected')).toBeVisible();
+		await expect.element(page.getByRole('checkbox', { name: 'Select Reine' })).toBeChecked();
+		await expect.element(page.getByRole('checkbox', { name: 'Select Hamnoy' })).not.toBeChecked();
+	});
 });

@@ -176,4 +176,47 @@ describe('CollectionPicker create', () => {
 		await expect.element(page.getByText('Alps')).toBeVisible();
 		await expect.element(page.getByText('Lofoten')).not.toBeInTheDocument();
 	});
+
+	it('enables a collection only when every selected location can join it', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string) => {
+				const row = { ...linked('C1', 'Lofoten'), is_linked: false };
+				// The second location's owner cannot join Lofoten.
+				return Response.json([{ ...row, can_link: !String(url).includes('/L2/') }]);
+			})
+		);
+		render(CollectionPicker, { locationIds: ['L1', 'L2'], onclose: () => {} });
+		await expect.element(page.getByRole('checkbox')).toBeDisabled();
+	});
+
+	it('shows a collection that already holds every selected location as checked', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => Response.json([linked('C1', 'Lofoten')]))
+		);
+		render(CollectionPicker, { locationIds: ['L1', 'L2'], onclose: () => {} });
+		await expect.element(page.getByRole('checkbox')).toBeChecked();
+	});
+
+	it('carries on past a failure and says how many went in', async () => {
+		const posts: string[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: string, init?: RequestInit) => {
+				if (init?.method === 'POST') {
+					posts.push(String(url));
+					return String(url).includes('/L1/')
+						? Response.json({ detail: 'no' }, { status: 403 })
+						: Response.json({ linked: true });
+				}
+				return Response.json([{ ...linked('C1', 'Lofoten'), is_linked: false }]);
+			})
+		);
+		render(CollectionPicker, { locationIds: ['L1', 'L2'], onclose: () => {} });
+		await page.getByRole('checkbox').click();
+		await vi.waitFor(() => expect(posts).toHaveLength(2));
+		expect(vi.mocked(addToast)).toHaveBeenCalledWith('error', '1 of 2 locations added to Lofoten.');
+		await expect.element(page.getByRole('checkbox')).not.toBeChecked();
+	});
 });
