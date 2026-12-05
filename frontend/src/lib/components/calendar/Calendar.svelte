@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Calendar, DayGrid, Interaction, TimeGrid } from '@event-calendar/core';
+	import { Calendar, DayGrid, TimeGrid } from '@event-calendar/core';
 	import '@event-calendar/core/index.css';
 	import { t } from 'svelte-i18n';
 	import { createEventDispatcher, onMount } from 'svelte';
@@ -26,7 +26,7 @@
 		datesSet: { start: Date; end: Date; view: string };
 	}>();
 
-	let plugins = [TimeGrid, DayGrid, Interaction];
+	let plugins = [TimeGrid, DayGrid];
 	let styleInjected = false;
 
 	let options = $derived({
