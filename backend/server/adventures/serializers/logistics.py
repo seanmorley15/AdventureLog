@@ -73,10 +73,11 @@ class TransportationSerializer(MediaFieldsMixin, TransportationCoordinateMixin, 
                     if segment_length:
                         total_meters += segment_length
 
-            for route in gpx.routes:
-                route_length = route.length_3d() or route.length_2d()
-                if route_length:
-                    total_meters += route_length
+            if total_meters == 0:
+                for route in gpx.routes:
+                    route_length = route.length()
+                    if route_length:
+                        total_meters += route_length
 
             if total_meters > 0:
                 return round(total_meters / 1000, 2)
