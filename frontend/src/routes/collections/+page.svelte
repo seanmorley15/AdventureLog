@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { apiErrorMessage } from '#lib/api/index.js';
 
-import { enhance } from '$app/forms';
+	import { enhance } from '$app/forms';
 	import { jobErrorMessage, waitForJob } from '#lib/jobs.js';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
