@@ -1,7 +1,5 @@
 <script lang="ts">
 	import { apiErrorMessage } from '#lib/api/index.js';
-	import { run } from 'svelte/legacy';
-
 	import { enhance } from '$app/forms';
 	import { jobErrorMessage, waitForJob } from '#lib/jobs.js';
 	import { goto } from '$app/navigation';
@@ -79,7 +77,7 @@
 
 	let currentCount = $derived(
 		activeView === 'owned'
-			? collections.length
+			? count
 			: activeView === 'shared'
 				? sharedCollections.length
 				: activeView === 'archived'
@@ -88,13 +86,6 @@
 						? invites.length
 						: 0
 	);
-
-	// Optionally, keep count in sync with collections only for owned view
-	run(() => {
-		if (activeView === 'owned' && count !== collections.length) {
-			count = collections.length;
-		}
-	});
 
 	async function goToPage(pageNum: number) {
 		const url = new URL(page.url.href);
