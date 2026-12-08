@@ -172,7 +172,7 @@
 		"create_location": "Créer un emplacement",
 		"delete_location": "Supprimer l'emplacement",
 		"edit_location": "Modifier l'emplacement",
-		"location_delete_confirm": "Êtes-vous sûr de vouloir supprimer cet emplacement ? Cette action ne peut pas être annulée.",
+		"location_delete_confirm": "Êtes-vous sûr de vouloir supprimer {name}  ? Cette action ne peut pas être annulée.",
 		"location_delete_success": "Emplacement supprimé avec succès !",
 		"location_not_found": "Emplacement introuvable",
 		"location_not_found_desc": "L'emplacement que vous recherchiez n'a pas pu être trouvé. Veuillez essayer un autre emplacement ou revenir plus tard.",
@@ -492,7 +492,16 @@
 		"visit_update_failed": "Impossible de mettre à jour la visite",
 		"required_fields_hint": "Les champs obligatoires sont marqués d'un *",
 		"activity_gpx_optional_hint": "Facultatif — un fichier GPX peut renseigner automatiquement les détails d'altitude et d'itinéraire.",
-		"hide_details": "Masquer les détails"
+		"hide_details": "Masquer les détails",
+		"trip_totals": "Total du voyage",
+		"minimum_rating": "Note minimum",
+		"copy_to_my_locations": "Copier vers mes emplacements",
+		"location_duplicate_quota": "La copie des photos ferait dépasser votre limite de stockage. Libérez de l'espace, puis réessayez.",
+		"delete_collection_error": "Impossible de supprimer la collection.",
+		"delete_collection_warning": "Supprimer cette collection ? Cette action est irréversible. Les lieux dont vous êtes propriétaire restent sur votre compte, et ceux qui appartiennent à d’autres personnes restent sur le leur.",
+		"status_planned": "Prévu",
+		"type_filter": "Type",
+		"trips": "Voyages"
 	},
 	"home": {
 		"desc_1": "Découvrez, planifiez et explorez en toute simplicité",
@@ -510,7 +519,12 @@
 		"explore_world": "Explorer le monde",
 		"latest_travel_experiences": "Vos dernières expériences de voyage",
 		"of_world": "du monde",
-		"start_your_journey": "Commencez votre voyage"
+		"start_your_journey": "Commencez votre voyage",
+		"where_next_1": "Où aller",
+		"where_next_2": "Suivant ?",
+		"welcome_line": "Vos lieux, vos projets et vos souvenirs, réunis sur une seule carte.",
+		"itinerary_title": "Jour par jour",
+		"countries_visited": "Pays visités"
 	},
 	"navbar": {
 		"about": "À propos de AdventureLog",
@@ -1686,5 +1700,30 @@
 		"checkout_canceled": "La commande a été annulée. Aucune modification n'a été apportée.",
 		"checkout_error_title": "Échec de la transaction",
 		"portal_error_title": "Impossible d'ouvrir le portail de facturation"
+	},
+	"jobs": {
+		"preparing": "Préparation de votre fichier. Cela peut prendre un certain temps pour un compte important.",
+		"restoring": "Restauration en cours en arrière-plan. Vous pouvez continuer à utiliser l'application.",
+		"importing": "Importation en arrière-plan.",
+		"failed": "La tâche a échoué.",
+		"timeout": "Cette opération prend un certain temps. Elle est toujours en cours sur le serveur, veuillez réessayer plus tard.",
+		"download_ready": "Votre fichier est prêt."
+	},
+	"pdf_export": {
+		"title_trip": "Carnet de voyage",
+		"title_folder": "Guide de terrain",
+		"description_trip": "Un PDF à emporter en voyage, même hors ligne : Une page de garde, une carte globale avec le voyage complet, vos réservations et vos coûts, puis une page pour chaque jour avec sa propre carte et son calendrier.",
+		"description_folder": "Un fascicule pour vos emplacements : une carte global, une checklist et une fiche pour chaque lieux avec des cases à cocher et des lignes pour vos notes.",
+		"paper": "Taille du papier",
+		"paper_a4": "A4",
+		"paper_letter": "Lettre",
+		"photos": "Inclure les photos",
+		"photos_hint": "Mettre sur off pour un fichier plus petit et utiliser moins d'encre",
+		"journal_trip": "Espace pour écrire",
+		"journal_trip_hint": "Des lignes tracées pour prendre des notes chaque jour, et des pages blanches à la fin.",
+		"journal_folder": "Espace pour écrire",
+		"journal_folder_hint": "Une date à renseigner, une note à colorier et des lignes pour les notes sous chaque emplacement.",
+		"maps_note": "Les cartes sont dessinées à partir d'OpenStreetMap lorsque le serveur peut y accéder, et sans fond de carte lorsqu'il ne le peut pas.",
+		"download": "Téléchargement PDF"
 	}
 }
