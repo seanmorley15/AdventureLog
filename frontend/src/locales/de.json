@@ -529,7 +529,9 @@
 		"show": "Anzeigen",
 		"ownership_filter": "Wesssen Standorte",
 		"ownership_owned": "Meine eigenen",
-		"ownership_shared": "Mit mir geteilt"
+		"ownership_shared": "Mit mir geteilt",
+		"leave_trip": "Reise verlassen",
+		"leave_retry": "Erneut versuchen"
 	},
 	"home": {
 		"desc_1": "Entdecke, plane und erkunde mühelos",
@@ -1112,7 +1114,17 @@
 		"new_lodging": "Neue Unterkunft",
 		"new_note": "Neue Notiz",
 		"new_checklist": "Neue Checkliste",
-		"add": "Hinzufügen"
+		"add": "Hinzufügen",
+		"save_to_collection": "Sammlung speichern…",
+		"shorten_has_stops": "Einige der Tage, die Sie entfernen möchten, enthalten Zwischenstopps. Verkürzen Sie die Reise über das Steuerelement „Tage“ im Reiseplaner, um auszuwählen, wohin die Reise gehen soll.",
+		"removing_named": "Entfernen aus {name}…",
+		"more_tab": "Mehr",
+		"archive_failed": "Der Archivstatus konnte nicht aktualisiert werden.",
+		"wrapup_review": "Zusammenfassung",
+		"wrapup_archive": "Archiv",
+		"trip_to_folder_title": "In einen Ordner ändern",
+		"trip_to_folder_button": "Ändern zu Ordner",
+		"trip_to_folder_confirm": "Möchtest du diese Reise in einen Ordner ändern? Deine Tage bleiben erhalten und werden wieder angezeigt, wenn du daraus erneut eine Reise machst."
 	},
 	"notes": {
 		"content": "Inhalt",
@@ -1388,7 +1400,7 @@
 		"search_people": "Suche nach Name oder Benutzername",
 		"search_people_hint": "Mindestens 2 Buchstaben tippen, um ein öffentliches Profil zu finden.",
 		"searching": "Suchen…",
-		"no_people_found": "Niemand gefunden. Sie wurden vielleicht schon eingeladen oder ihr Profil ist privat.",
+		"no_people_found": "Es wurde niemand gefunden. Personen, die bereits in der Sammlung enthalten sind oder bereits eingeladen wurden, werden nicht aufgeführt. Andere Personen können eingeladen werden, sobald die Sichtbarkeit ihres Profils auf „Angemeldete Nutzer“ eingestellt ist.",
 		"guest_links": "Gästelinks",
 		"guest_links_off": "Gästelinks sind deaktiviert. Nur Personen mit einem Konto können Sammlungen anzeigen.",
 		"guest_links_hint": "Jeder mit einem Gastlink kann den privaten Plan ohne ein Konto anzeigen. Bearbeiter können ändern.",
@@ -1452,7 +1464,20 @@
 		"link_label": "Beschriftung",
 		"story_groups_private_hint": "Diese gelten, wenn der Bericht nicht gelistet oder öffentlich ist.",
 		"preview": "Vorschau",
-		"story_groups": "In dem Bericht angezeigt"
+		"story_groups": "In dem Bericht angezeigt",
+		"add_to_visits": "Zu den Besuchen auf dieser Reise hinzufügen",
+		"add_person_to_visits": "Füge {name} zu den Besuchen dieser Reise hinzu",
+		"add_to_visits_title": "Zu Besuchen hinzufügen",
+		"add_to_visits_none": "Es sind keine Besuche protokolliert, da {name} noch nicht angemeldet ist.",
+		"add_to_visits_done": "{name} wurde zu {visits, plural, one {# visit} other {# visits}}.",
+		"remove_member_confirm": "{name} verliert den Zugriff auf diese Reise. Alle anderen behalten die Orte und ihre Besuche.",
+		"remove_member_keeps": "{name} bewahrt eine eigene Kopie der {count, plural, one {# location} other {# locations}} Orte auf, die er/sie besucht hat.",
+		"remove_member_uploads": "{count, plural, one {# photo, file or activity} other {# photos, files or activities}}, die von anderen Personen hinzugefügt wurden, werden gelöscht, wenn {name} der einzige Besucher war.",
+		"guest_link_full_plan": "Vollständiger Plan (Gastlink)",
+		"guest_link_copied": "Link zum vollständigen Plan für Gäste kopiert",
+		"role_editor_warning": "Jeder, der diesen Link hat, kann den Plan ändern.",
+		"add_to_visits_choose": "Wählen Sie die Besuche aus, an denen {name} teilgenommen hat. Die betreffenden Personen werden benachrichtigt und können sich selbst aus der Liste entfernen.",
+		"already_on_visit": "{name} ist schon dabei"
 	},
 	"profile": {
 		"member_since": "Mitglied seit",
@@ -1558,7 +1583,8 @@
 		"add_new_category": "Neue Kategorie hinzufügen",
 		"name_required": "Der Kategorienname ist erforderlich",
 		"location_update_after_refresh": "Die Standortkarten werden aktualisiert, sobald du die Seite aktualisiert hast.",
-		"no_categories_yet": "Noch keine Kategorien."
+		"no_categories_yet": "Noch keine Kategorien.",
+		"not_your_category": "Von Orten, die mit dir geteilt wurden und an denen du schon warst, aber nicht aus einer deiner eigenen Kategorien"
 	},
 	"dashboard": {
 		"countries_visited": "Besuchte Länder",
@@ -2195,7 +2221,8 @@
 		"photos_hint": "Tippe auf ein Foto, um es in voller Größe anzuzeigen.",
 		"files_hint": "Dokumente die diesem Eintrag angefügt sind.",
 		"map_hint": "Wo es auf der Karte ist.",
-		"open_in": "Öffnen in"
+		"open_in": "Öffnen in",
+		"owner": "Besitzer"
 	},
 	"story": {
 		"tab": "Beitrag",
@@ -2293,12 +2320,13 @@
 		"story_read_only": "Kommentare sind nur für angemeldete Benutzer verfügbar.",
 		"story_title": "Kommentare",
 		"story_subtitle": "Was Leser über diese Reise sagen.",
-		"inbox_title": "Neue Kommentare",
-		"inbox_empty": "Nichts neues. Kommentare an deinen Reisen tauchen hier auf.",
+		"inbox_title": "Posteingang",
+		"inbox_empty": "Nichts Neues. Kommentare zu deinen Reisen und Besuchen werden hier angezeigt.",
 		"mark_read": "Alles als gelesen markieren",
 		"unread": "Ungelesen",
 		"on_story": "über die Geschichte",
-		"on_plan": "an dem Plan"
+		"on_plan": "an dem Plan",
+		"inbox_load_failed": "Kommentare konnten nicht geladen werden."
 	},
 	"activity": {
 		"title": "Aktivität",
@@ -2317,7 +2345,8 @@
 		"story_comment": "{who} kommentierte über die Geschichte",
 		"member_added": "{who} nahm als {role} teil",
 		"member_left": "{who} hat die Reise verlassen",
-		"member_removed": "{who} löschte {name}"
+		"member_removed": "{who} löschte {name}",
+		"travelers_added": "{who} hat {count, plural, one {# person} weitere {# people}} zu den Besichtigungen der Reise hinzugefügt"
 	},
 	"activities": {
 		"edit_activity": "Aktivität bearbeiten",
@@ -2387,5 +2416,11 @@
 		"login_hint": "Wenn du ein Administrator bist überprüfe, dass PUBLIC_SERVER_URL in der Frontend-Konfiguration das Backend erreichen kann.",
 		"map_unavailable_title": "Diese Karte ist nicht verfügbar",
 		"map_unavailable_description": "Das Profil könnte privat sein oder Einbetten ist dafür abgeschaltet."
+	},
+	"traveler_impact": {
+		"checking": "Überprüfen, wen das betrifft…",
+		"preview_failed": "Es konnte nicht überprüft werden, was sich dadurch ändern würde. Bitte versuche es erneut.",
+		"unlink_intro": "Dieser Standort wird nicht mehr zu {name} gehören.",
+		"unlink_added_by_collaborator": "Ein Mitwirkender hat es hinzugefügt, daher bleibt es auf der Karte und in der Liste des Besitzers."
 	}
 }
