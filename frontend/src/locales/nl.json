@@ -172,7 +172,7 @@
 		"create_location": "Locatie maken",
 		"delete_location": "Verwijder locatie",
 		"edit_location": "Locatie bewerken",
-		"location_delete_confirm": "Weet u zeker dat u deze locatie wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
+		"location_delete_confirm": "Weet u zeker dat u {name} wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
 		"location_delete_success": "Locatie verwijderd met succes!",
 		"location_not_found": "Locatie niet gevonden",
 		"location_not_found_desc": "De locatie waarnaar u op zoek was, kon niet worden gevonden. Probeer een andere locatie of kom later terug.",
