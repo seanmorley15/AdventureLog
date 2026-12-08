@@ -593,7 +593,7 @@
 		"leave_copies_off": "Estas localizações vão deixar o seu mapa, juntamente com as fotos, ficheiro e atividades que você adicionou a elas.",
 		"location_delete_travelers": "{names} viajaram aqui também. Eles mantêm as suas próprias copias disso, com as suas visitas.",
 		"delete_location_short": "Apagar localização",
-		"location_delete_failed": "Não pude apagar esta localização",
+		"location_delete_failed": "Não pude apagar esta localização.",
 		"left_copied": "{count, plural, one {# localização foi copiada para a sua conta.} other {# localizações foram copiadas para a sua conta.}}",
 		"leave_keep_copies": "Mantenha as suas próprias cópias {count, plural, one {# da localização} other {# das localizações}} que você visitou",
 		"leave_take_uploads_off": "Eles ficam nas visitas partilhadas, e as suas cópias obtêm eles também. As fotos e ficheiros que outras pessoas adicionaram ficam onde estão.",
@@ -601,7 +601,8 @@
 		"leave_trip_warning": "Você vai deixar esta viagem e ser removido das visitas e localizações que não são suas. As localizações que possui continuam suas, e todos os outros mantêm as localizações e visitas de onde estiveram.",
 		"leave_collection_warning": "Você vai deixar esta coleção e ser removido das visitas e localizações que não são suas. As localizações que possui continuam suas, e todos os outros mantêm as localizações e visitas de onde estiveram.",
 		"leave_take_uploads_on": "Eles moveram para as suas cópias e deixaram as visitas que você partilhou. Fotos e ficheiros que outras pessoas adicionaram ficam onde estão.",
-		"location_delete_uploads": "{count, plural, one {# foto, ficheiro ou atividade nas visitas a ser copiada não foi adicionada pelo viajante, assim é apagada com a localização. Cada cópia mantém apenas o que o viajante adicionou.} other {# fotos, ficheiros ou atividades nas visitas a serem copiadas não foram adicionadas pelo viajante, assim são apagadas com a localização. Cada cópia mantém apenas o que o viajante adicionou.}}"
+		"location_delete_uploads": "{count, plural, one {# foto, ficheiro ou atividade nas visitas a ser copiada não foi adicionada pelo viajante, assim é apagada com a localização. Cada cópia mantém apenas o que o viajante adicionou.} other {# fotos, ficheiros ou atividades nas visitas a serem copiadas não foram adicionadas pelo viajante, assim são apagadas com a localização. Cada cópia mantém apenas o que o viajante adicionou.}}",
+		"leave_take_uploads": "{count, plural, one {Tira o meu próprio envio para fora de {kind, select, trip {esta viagem} other {esta coleção}} (# foto, ficheiro ou atividade)} other {Tira os meus próprios envios para fora de {kind, select, trip {esta viagem} other {esta coleção}} (# fotos, ficheiros ou atividades)}}"
 	},
 	"api_keys": {
 		"copied": "Copiado!",
@@ -1079,7 +1080,7 @@
 		"shift_dates": "Mudar datas",
 		"shift_by_days": "Mover por dias",
 		"new_start_date": "Nova data de inicio",
-		"shift": "Mudar",
+		"shift": "Mudança",
 		"apply": "Aplicar",
 		"times_in": "Horas em {zone}",
 		"plan_by_days": "Plano por dias",
@@ -1929,7 +1930,8 @@
 		"remove_member_keeps": "{name} mantém a sua própria cópia da {count, plural, one {# localização} other {# localizações}} que visitou.",
 		"role_editor_warning": "Qualquer pessoa com esta ligação pode alterar o plano.",
 		"add_to_visits_choose": "Escolha as visitas em que {name} esteve. Elas são notificadas e podem remover-se a elas próprias.",
-		"add_to_visits_none": "Não existem visitas registadas {name} ainda não está ligado."
+		"add_to_visits_none": "Não existem visitas registadas {name} ainda não está ligado.",
+		"remove_member_uploads": "{count, plural, one {# foto, ficheiro ou atividade} other {# fotos, ficheiros ou atividades}} adicionados por outras pessoas vão ser apagados com as visitas {name} era o único lá."
 	},
 	"social_share": {
 		"aspect_landscape": "Paisagem",
@@ -2474,12 +2476,24 @@
 		"share_note": "Se alguém sair ou for removido, ele mantém a sua própria cópia das localizações que visitou, com as suas visitas.",
 		"picker_hint": "Apenas pessoas nestas viagens desta localização podem ser adicionadas. Elas são notificadas e podem remover-se elas próprias.",
 		"account_left": "{count, plural, one {Você vai deixar # viagem partilhada consigo.} other {Você vai deixar # viagens partilhadas consigo.}}",
-		"privacy_left": "{count, plural, one {Você vai sair de # viagem partilhada consigo.} other {Você vai sair de # viagens partilhadas consigo.}}"
+		"privacy_left": "{count, plural, one {Você vai sair de # viagem partilhada consigo.} other {Você vai sair de # viagens partilhadas consigo.}}",
+		"plan_stops": "{count, plural, one {também deixa # paragem no plano de {name}.} other {também deixa # paragens no plano de {name}.}}",
+		"people_copy": "{count, plural, one {# pessoa que viajou lá vai obter a sua própria cópia, com as suas visitas.} other {# pessoas que viajaram lá vão obter as suas próprias cópias, com as suas visitas.}}",
+		"others_uploads": "Isto também apaga {count, plural, one {# foto, ficheiro ou atividade} other {# fotos, ficheiros ou atividades}} que outras pessoas adicionaram a essas visitas.",
+		"account_deleted": "{locations, plural, one {# localização} other {# localizações}} e {collections, plural, one {# coleção} other {# coleções}} que você possui vão ser apagadas.",
+		"account_detached": "{count, plural, one {Você vai sair de # visita que outros também viajaram. Vai permanecer para eles.} other {Você vai sair de # visitas que outros também viajaram. Elas vão permanecer para eles.}}",
+		"privacy_invites": "{count, plural, one {# convite que você não respondeu vai ser cancelado.} other {# convites que você não respondeu vão ser cancelados.}}",
+		"privacy_visits_deleted": "{count, plural, one {# visita em que apenas você viajou é apagada do lugar original.} other {# visitas em que apenas você viajou são apagadas do lugar original.}}",
+		"visits_deleted": "{count, plural, one {# visita onde apenas eles tiveram é movida para a cópia deles e sai desta localização.} other {# visitas onde apenas eles tiveram são movidas para as cópias deles e sai desta localização.}}",
+		"account_visits_deleted": "{count, plural, one {# visita ao lugar de outra pessoa que apenas você viajou é apagada.} other {# visitas aos lugares de outras pessoas que apenas você viajou são apagadas.}}",
+		"privacy_copies": "{count, plural, one {Você mantém a sua própria cópia de # localização que viajou para lá, com as suas vistas.} other {Você mantém as suas próprias cópias de # localizações que viajou para lá, com as suas vistas.}}"
 	},
 	"copy_location": {
 		"location_only": "Copiar apenas a localização",
 		"location_only_hint": "A suas visitas permanecem no original.",
-		"move_visits": "Copiar e mover as minhas visitas"
+		"move_visits": "Copiar e mover as minhas visitas",
+		"you_have_visits": "{count, plural, one {Você tem # visita aqui.} other {Você tem # visitas aqui.}} O que deve a sua cópia incluir?",
+		"move_visits_hint": "As suas visitas são movidas para a sua cópia, com as suas fotos e atividades, e você é retirado delas no original. Uma visita com mais ninguém nela é removida do original."
 	},
 	"notifications": {
 		"added_you_to_planned_visit_at": "{name} adicionou-o a uma visita planeada a {place}",
@@ -2510,14 +2524,22 @@
 		"review_legend": "Visitas de onde você se retirou",
 		"remove_me_from_selected": "Remover-me do selecionado",
 		"only_traveler_warning": "Remover-se a si próprio apaga esta visita",
-		"left_visits": "{count, plural, one {Você está fora de # visita.} other {Você está fora de # visitas.}}"
+		"left_visits": "{count, plural, one {Você está fora de # visita.} other {Você está fora de # visitas.}}",
+		"added_you_to_planned_visit": "{name} adicionou-o a si a uma visita planeada",
+		"pending_planned": "Não visitado ainda. Se você não responder, vamos perguntar onde você foi após ter começado.",
+		"pending_confirmations": "{count, plural, one {# visita não é contada como visitada até que confirme que foi.} other {# visitas não são contadas como visitadas até que confirme que foi.}}",
+		"took_you_off_visits_on": "{count, plural, one {{name} retirou-o de # visita em {trip}} other {{name} retirou-o de # visitas em {trip}}}",
+		"added_you_to_planned_visits": "{count, plural, one {{name} adicionou-o a si a # visita planeada} other {{name} adicionou-o a si a # visitas planeadas}}",
+		"added_you_to_planned_visits_on": "{count, plural, one {{name} adicionou-o a si a # visita planeada em {trip}} other {{name} adicionou-o a si a # visitas planeadas em {trip}}}",
+		"added_you_to_visits": "{count, plural, one {{name} adicionou-o a si a # visita} other {{name} adicoinou-o a si a # visitas}}"
 	},
 	"api_errors": {
 		"visit_has_travelers": "Outras pessoas viajaram nesta visita. Apague-a para todos para a remover.",
 		"traveler_required": "Uma visita precisa de pelo menos uma pessoa que lá esteve.",
 		"permission_denied": "Você não tem permissão para fazer isso.",
 		"no_visits_to_take": "Você não está em nenhuma visita a esta localização.",
-		"not_pending": "Não há nada para confirmar nesta visita."
+		"not_pending": "Não há nada para confirmar nesta visita.",
+		"traveler_not_allowed": "Alguém que você escolheu não pode estar nesta visita. Apenas pessoas nas viagens a esta localização podem ser adicionadas."
 	},
 	"visits": {
 		"who_was_there": "Quem esteve lá",
