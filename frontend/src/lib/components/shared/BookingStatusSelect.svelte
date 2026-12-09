@@ -14,7 +14,7 @@
 	<label class="field-label" for={id}>{$t('booking.status')}</label>
 	<select
 		{id}
-		class="select bg-base-100/80 focus:bg-base-100 w-full"
+		class="select w-full bg-base-100 text-base-content"
 		value={value ?? ''}
 		onchange={(event) => {
 			const next = event.currentTarget.value;
