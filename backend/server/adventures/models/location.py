@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from djmoney.models.fields import MoneyField
 
+from .choices import BOOKING_STATUSES
 from .managers import LocationManager
 from adventures.utils.get_is_visited import is_location_visited
 from core.geo import has_coordinates
@@ -107,6 +108,7 @@ class Location(models.Model):
     description = models.TextField(blank=True, null=True)
     rating = models.FloatField(blank=True, null=True)
     price = MoneyField(max_digits=12, decimal_places=2, default_currency='USD', null=True, blank=True)
+    booking_status = models.CharField(max_length=20, choices=BOOKING_STATUSES, blank=True, null=True)
     link = models.URLField(blank=True, null=True, max_length=2083)
     is_public = models.BooleanField(default=False)
     coordinates = gis_models.PointField(srid=4326, null=True, blank=True)

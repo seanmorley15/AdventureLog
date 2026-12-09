@@ -74,7 +74,7 @@ def build_rich_account(owner, friend):
 
     hut = Location(
         user=owner, name='Refuge du Goûter', location='Saint-Gervais', tags=['hut', 'alpine'],
-        description='High hut', rating=4.5, price=120, price_currency='EUR',
+        description='High hut', rating=4.5, price=120, price_currency='EUR', booking_status='reserved',
         link='https://example.com/hut', is_public=True, coordinates=make_point(6.85, 45.85),
         city=city, region=region, country=country, category=food,
     )
@@ -120,7 +120,7 @@ def build_rich_account(owner, friend):
 
     train = Transportation.objects.create(
         user=owner, collection=trip, type='train', name='TGV to Annecy', description='Paris to Annecy',
-        rating=4.0, price=89, price_currency='EUR', link='https://example.com/tgv',
+        rating=4.0, price=89, price_currency='EUR', booking_status='paid', link='https://example.com/tgv',
         date=datetime(2026, 6, 1, 7, 0, tzinfo=timezone.utc), end_date=datetime(2026, 6, 1, 10, 30, tzinfo=timezone.utc),
         start_timezone='Europe/Paris', end_timezone='Europe/Paris', flight_number=None,
         from_location='Paris', to_location='Annecy', start_code='PAR', end_code='NCY', origin=make_point(2.37, 48.84),
@@ -132,7 +132,7 @@ def build_rich_account(owner, friend):
         user=owner, collection=trip, name='Chalet Mont-Blanc', type='cabin', description='Cosy',
         rating=5.0, link='https://example.com/chalet', check_in=datetime(2026, 6, 2, 15, 0, tzinfo=timezone.utc),
         check_out=datetime(2026, 6, 4, 10, 0, tzinfo=timezone.utc), timezone='Europe/Paris',
-        reservation_number='CH-77', price=0, price_currency='EUR', coordinates=make_point(6.87, 45.92),
+        reservation_number='CH-77', price=0, price_currency='EUR', booking_status='deposit_paid', coordinates=make_point(6.87, 45.92),
         location='Chamonix', is_public=False,
     )
     _image(owner, inn, 'chalet.png')

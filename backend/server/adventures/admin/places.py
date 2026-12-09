@@ -119,6 +119,7 @@ class LocationAdmin(CoordinatesDisplayMixin, AdventureLogGeoModelAdmin):
                     'tags',
                     'rating',
                     'price',
+                    'booking_status',
                     'link',
                     'is_public',
                     'collections',

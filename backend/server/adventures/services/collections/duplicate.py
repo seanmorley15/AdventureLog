@@ -68,7 +68,7 @@ def _copy_records(original, copy, user):
     for item in Transportation.objects.filter(collection=original):
         new_item = Transportation.objects.create(
             user=user, collection=copy, type=item.type, name=item.name, description=item.description,
-            rating=item.rating, price=item.price, link=item.link, date=item.date, end_date=item.end_date,
+            rating=item.rating, price=item.price, booking_status=item.booking_status, link=item.link, date=item.date, end_date=item.end_date,
             start_timezone=item.start_timezone, end_timezone=item.end_timezone,
             flight_number=item.flight_number, from_location=item.from_location, origin=item.origin,
             destination=item.destination, start_code=item.start_code, end_code=item.end_code,
@@ -90,6 +90,7 @@ def _copy_records(original, copy, user):
             user=user, collection=copy, name=item.name, type=item.type, description=item.description,
             rating=item.rating, link=item.link, check_in=item.check_in, check_out=item.check_out,
             timezone=item.timezone, reservation_number=item.reservation_number, price=item.price,
+            booking_status=item.booking_status,
             coordinates=item.coordinates, location=item.location, is_public=item.is_public,
         )
         id_map[item.id] = new_item.id

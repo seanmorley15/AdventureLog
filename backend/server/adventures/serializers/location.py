@@ -166,6 +166,7 @@ class LocationListSerializer(MediaFieldsMixin, CoordinateSerializerMixin, serial
             'id', 'name', 'rating', 'tags', 'location', 'is_public', 'collections',
             'created_at', 'updated_at', 'images', 'link', 'longitude', 'latitude',
             'is_visited', 'category', 'user', 'created_by_you', 'added_by', 'can_delete', 'price', 'price_currency',
+            'booking_status',
         ]
         read_only_fields = fields
 
@@ -250,7 +251,7 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
             'id', 'name', 'description', 'rating', 'tags', 'location', 
             'is_public', 'collections', 'created_at', 'updated_at', 'images', 'link', 'longitude', 
             'latitude', 'visits', 'is_visited', 'category', 'attachments', 'user', 'created_by_you', 'added_by', 'can_delete', 'city', 'country', 'region', 'trails',
-            'price', 'price_currency'
+            'price', 'price_currency', 'booking_status',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'user', 'created_by_you', 'added_by', 'can_delete', 'is_visited']
 

@@ -2599,5 +2599,15 @@
 		"reason_changed_notes": "You changed the notes on one of its visits.",
 		"reason_own_files": "It has photos, files or trails of its own.",
 		"reason_in_collections": "It is in one of your collections."
+	},
+	"booking": {
+		"status": "Booking status",
+		"status_unset": "Not tracked",
+		"not_booked": "Not booked",
+		"reserved": "Reserved",
+		"deposit_paid": "Deposit paid",
+		"paid": "Paid in full",
+		"status_help": "Track whether this is booked and how much is paid.",
+		"by_status": "By booking status"
 	}
 }

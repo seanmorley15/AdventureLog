@@ -14465,6 +14465,18 @@ components:
     BlankEnum:
       enum:
       - ''
+    BookingStatusEnum:
+      enum:
+      - not_booked
+      - reserved
+      - deposit_paid
+      - paid
+      type: string
+      description: |-
+        * `not_booked` - Not booked
+        * `reserved` - Reserved
+        * `deposit_paid` - Deposit paid
+        * `paid` - Paid in full
     BulkUnlinkPreview:
       type: object
       description: What taking a place away from the people who travelled there would
@@ -17729,6 +17741,12 @@ components:
           oneOf:
           - $ref: '#/components/schemas/PriceCurrencyEnum'
           - $ref: '#/components/schemas/NullEnum'
+        booking_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
       required:
       - added_by
       - attachments
@@ -17948,8 +17966,15 @@ components:
           oneOf:
           - $ref: '#/components/schemas/PriceCurrencyEnum'
           - $ref: '#/components/schemas/NullEnum'
+        booking_status:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          - $ref: '#/components/schemas/NullEnum'
       required:
       - added_by
+      - booking_status
       - can_delete
       - category
       - collections
@@ -18101,6 +18126,12 @@ components:
           oneOf:
           - $ref: '#/components/schemas/PriceCurrencyEnum'
           - $ref: '#/components/schemas/NullEnum'
+        booking_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         quick_add_itinerary_item:
           allOf:
           - $ref: '#/components/schemas/CollectionItineraryItem'
@@ -18187,6 +18218,12 @@ components:
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
           nullable: true
+        booking_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
       required:
       - name
     LocationSuggestResponse:
@@ -18355,6 +18392,12 @@ components:
           oneOf:
           - $ref: '#/components/schemas/PriceCurrencyEnum'
           - $ref: '#/components/schemas/NullEnum'
+        booking_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         latitude:
           type: number
           format: double
@@ -18463,6 +18506,12 @@ components:
           oneOf:
           - $ref: '#/components/schemas/PriceCurrencyEnum'
           - $ref: '#/components/schemas/NullEnum'
+        booking_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         latitude:
           type: number
           format: double
@@ -18561,6 +18610,12 @@ components:
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
           nullable: true
+        booking_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         latitude:
           type: number
           format: double
@@ -19709,6 +19764,12 @@ components:
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
           nullable: true
+        booking_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
     PatchedLodgingRequest:
       type: object
       description: The ``images`` and ``attachments`` fields of records that carry
@@ -19750,6 +19811,12 @@ components:
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
           nullable: true
+        booking_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         latitude:
           type: number
           format: double
@@ -19884,6 +19951,12 @@ components:
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
           nullable: true
+        booking_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         link:
           nullable: true
           oneOf:
@@ -23080,6 +23153,12 @@ components:
           oneOf:
           - $ref: '#/components/schemas/PriceCurrencyEnum'
           - $ref: '#/components/schemas/NullEnum'
+        booking_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         link:
           nullable: true
           oneOf:
@@ -23213,6 +23292,12 @@ components:
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
           nullable: true
+        booking_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BookingStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         link:
           nullable: true
           oneOf:

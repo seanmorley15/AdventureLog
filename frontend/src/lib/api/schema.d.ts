@@ -4571,6 +4571,14 @@ export interface components {
         };
         /** @enum {unknown} */
         BlankEnum: "";
+        /**
+         * @description * `not_booked` - Not booked
+         *     * `reserved` - Reserved
+         *     * `deposit_paid` - Deposit paid
+         *     * `paid` - Paid in full
+         * @enum {string}
+         */
+        BookingStatusEnum: "not_booked" | "reserved" | "deposit_paid" | "paid";
         /** @description What taking a place away from the people who travelled there would do. */
         BulkUnlinkPreview: {
             /** @description People who travelled to the place, do not own it and could no longer reach it. Each would get their own copy of it with their visits, and come off the original visits. */
@@ -6044,6 +6052,7 @@ export interface components {
             /** Format: decimal */
             price?: string | null;
             readonly price_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
+            booking_status?: (components["schemas"]["BookingStatusEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         /**
          * @description A category as sent inside a place. ``name`` is enough to pick one of the user's
@@ -6133,6 +6142,7 @@ export interface components {
             /** Format: decimal */
             readonly price: string | null;
             readonly price_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly booking_status: (components["schemas"]["BookingStatusEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         /** @description The ``images`` and ``attachments`` fields of records that carry photos and files. */
         LocationQuickAddResult: {
@@ -6175,6 +6185,7 @@ export interface components {
             /** Format: decimal */
             price?: string | null;
             readonly price_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
+            booking_status?: (components["schemas"]["BookingStatusEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             /** @description Present when `itinerary_date` placed it on a day. */
             quick_add_itinerary_item?: components["schemas"]["CollectionItineraryItem"];
             /** @description Present when some photos failed to import. */
@@ -6199,6 +6210,7 @@ export interface components {
             category?: components["schemas"]["LocationCategoryRequest"];
             /** Format: decimal */
             price?: string | null;
+            booking_status?: (components["schemas"]["BookingStatusEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         LocationSuggestResponse: {
             count: number;
@@ -6271,6 +6283,7 @@ export interface components {
             /** Format: decimal */
             price?: string | null;
             readonly price_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
+            booking_status?: (components["schemas"]["BookingStatusEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             /** Format: double */
             latitude?: number | null;
             /** Format: double */
@@ -6310,6 +6323,7 @@ export interface components {
             /** Format: decimal */
             price?: string | null;
             readonly price_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
+            booking_status?: (components["schemas"]["BookingStatusEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             /** Format: double */
             latitude?: number | null;
             /** Format: double */
@@ -6343,6 +6357,7 @@ export interface components {
             reservation_number?: string | null;
             /** Format: decimal */
             price?: string | null;
+            booking_status?: (components["schemas"]["BookingStatusEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             /** Format: double */
             latitude?: number | null;
             /** Format: double */
@@ -6879,6 +6894,7 @@ export interface components {
             category?: components["schemas"]["LocationCategoryRequest"];
             /** Format: decimal */
             price?: string | null;
+            booking_status?: (components["schemas"]["BookingStatusEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         /** @description The ``images`` and ``attachments`` fields of records that carry photos and files. */
         PatchedLodgingRequest: {
@@ -6894,6 +6910,7 @@ export interface components {
             reservation_number?: string | null;
             /** Format: decimal */
             price?: string | null;
+            booking_status?: (components["schemas"]["BookingStatusEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             /** Format: double */
             latitude?: number | null;
             /** Format: double */
@@ -6947,6 +6964,7 @@ export interface components {
             rating?: number | null;
             /** Format: decimal */
             price?: string | null;
+            booking_status?: (components["schemas"]["BookingStatusEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             link?: (string) | null;
             /** Format: date-time */
             date?: string | null;
@@ -8407,6 +8425,7 @@ export interface components {
             /** Format: decimal */
             price?: string | null;
             readonly price_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
+            booking_status?: (components["schemas"]["BookingStatusEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             link?: (string) | null;
             /** Format: date-time */
             date?: string | null;
@@ -8452,6 +8471,7 @@ export interface components {
             rating?: number | null;
             /** Format: decimal */
             price?: string | null;
+            booking_status?: (components["schemas"]["BookingStatusEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             link?: (string) | null;
             /** Format: date-time */
             date?: string | null;

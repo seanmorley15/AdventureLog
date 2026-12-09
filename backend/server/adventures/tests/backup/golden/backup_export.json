@@ -390,6 +390,7 @@
           "name": "Reservation"
         }
       ],
+      "booking_status": "reserved",
       "category_name": "food",
       "city": "FR-ARA-1",
       "collection_export_ids": [
@@ -543,6 +544,7 @@
     },
     {
       "attachments": [],
+      "booking_status": null,
       "category_name": "general",
       "city": null,
       "collection_export_ids": [
@@ -570,6 +572,7 @@
     },
     {
       "attachments": [],
+      "booking_status": null,
       "category_name": "general",
       "city": null,
       "collection_export_ids": [],
@@ -601,6 +604,7 @@
           "name": "Booking"
         }
       ],
+      "booking_status": "deposit_paid",
       "check_in": "2026-06-02T15:00:00+00:00",
       "check_out": "2026-06-04T10:00:00+00:00",
       "collection_export_id": 1,
@@ -677,6 +681,7 @@
           "name": "Ticket"
         }
       ],
+      "booking_status": "paid",
       "collection_export_id": 1,
       "date": "2026-06-01T07:00:00+00:00",
       "description": "Paris to Annecy",

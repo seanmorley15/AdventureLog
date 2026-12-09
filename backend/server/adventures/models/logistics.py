@@ -10,7 +10,7 @@ from djmoney.models.fields import MoneyField
 from core.timezones import TIMEZONES
 
 from .base import User, default_user
-from .choices import LODGING_TYPES, TRANSPORTATION_TYPES
+from .choices import BOOKING_STATUSES, LODGING_TYPES, TRANSPORTATION_TYPES
 
 
 class Transportation(models.Model):
@@ -21,6 +21,7 @@ class Transportation(models.Model):
     description = models.TextField(blank=True, null=True)
     rating = models.FloatField(blank=True, null=True)
     price = MoneyField(max_digits=12, decimal_places=2, default_currency='USD', null=True, blank=True)
+    booking_status = models.CharField(max_length=20, choices=BOOKING_STATUSES, blank=True, null=True)
     link = models.URLField(blank=True, null=True, max_length=2083)
     date = models.DateTimeField(blank=True, null=True)
     end_date = models.DateTimeField(blank=True, null=True)
@@ -132,6 +133,7 @@ class Lodging(models.Model):
     timezone = models.CharField(max_length=50, choices=[(tz, tz) for tz in TIMEZONES], null=True, blank=True)
     reservation_number = models.CharField(max_length=100, blank=True, null=True)
     price = MoneyField(max_digits=12, decimal_places=2, default_currency='USD', null=True, blank=True)
+    booking_status = models.CharField(max_length=20, choices=BOOKING_STATUSES, blank=True, null=True)
     coordinates = gis_models.PointField(srid=4326, null=True, blank=True)
     location = models.CharField(max_length=200, blank=True, null=True)
     is_public = models.BooleanField(default=False)

@@ -177,7 +177,7 @@ class StoryTests(AudienceTestBase):
         self.hut.save()
         self.hotel = Lodging.objects.create(
             user=self.owner, name='Rorbu', collection=self.trip, reservation_number='ABC123',
-            price=420, location='Hamnøy 7', description='Code 4411 at the door',
+            price=420, booking_status='paid', location='Hamnøy 7', description='Code 4411 at the door',
         )
         self.flight = Transportation.objects.create(
             user=self.owner, name='WF 870', type='plane', collection=self.trip, flight_number='WF870', price=99,
@@ -205,6 +205,7 @@ class StoryTests(AudienceTestBase):
         hotel = body['lodging'][0]
         self.assertNotIn('reservation_number', hotel)
         self.assertNotIn('price', hotel)
+        self.assertNotIn('booking_status', hotel)
         self.assertNotIn('location', hotel)
         self.assertNotIn('description', hotel)
         flight = body['transportations'][0]
@@ -231,6 +232,7 @@ class StoryTests(AudienceTestBase):
         self.assertEqual(hotel['reservation_number'], 'ABC123')
         self.assertEqual(hotel['location'], 'Hamnøy 7')
         self.assertIn('price', hotel)
+        self.assertEqual(hotel['booking_status'], 'paid')
         self.assertEqual(body['transportations'][0]['flight_number'], 'WF870')
         self.assertEqual(body['locations'][0]['location'], 'Reine 1')
         self.assertEqual(body['notes'][0]['content'], 'Book ahead')

@@ -25,6 +25,7 @@
 	import TimezoneSelector from '../TimezoneSelector.svelte';
 	import { defaultTimezone } from '#lib/dateUtils.js';
 	import MoneyInput from '../shared/MoneyInput.svelte';
+	import BookingStatusSelect from '../shared/BookingStatusSelect.svelte';
 	import DateInput from '../shared/DateInput.svelte';
 	import { DEFAULT_CURRENCY, normalizeMoneyPayload, toMoneyValue } from '#lib/money.js';
 	import { normalizeBasemapType } from '#lib';
@@ -87,7 +88,8 @@
 		collection: undefined,
 		is_public: true,
 		price: null,
-		price_currency: DEFAULT_CURRENCY
+		price_currency: DEFAULT_CURRENCY,
+		booking_status: null
 	});
 
 	let collectionId = $derived(collection?.id);
@@ -538,6 +540,7 @@
 				? Number(initialTransportation.price)
 				: null;
 			transportation.price_currency = initialTransportation.price_currency || preferredCurrency;
+			transportation.booking_status = initialTransportation.booking_status ?? null;
 			moneyValue = toMoneyValue(
 				transportation.price,
 				transportation.price_currency,
@@ -783,6 +786,8 @@
 									transportation.price_currency = event.detail.currency || preferredCurrency;
 								}}
 							/>
+
+							<BookingStatusSelect bind:value={transportation.booking_status} />
 
 							<!-- Description Field -->
 							<div class="flex flex-col">
