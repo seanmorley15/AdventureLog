@@ -1111,7 +1111,7 @@
 		"no_stop_for_activity": "Adiciona uma paragem de localização neste dia antes de registar esta atividade.",
 		"listed_through": "Listado até ao Dia {n}",
 		"continues_trail": "Continua a partir de Dia {n}",
-		"destination_desc_days": "Os dias a serem removidos ({days}) têm paragens. Escolha para onde as mover.",
+		"destination_desc_days": "{count, plural, one {# dia} other {# dias}} vão ser removidos. {stopCount, plural, one {Dia {days} tem} other {Dias {days} têm}} paragens — escolha onde eles vão.",
 		"start_date_optional": "Data de inicio (opcional)",
 		"shift_dates_hint": "Dias, ordem e horas de relógio permanecem. O alojamento e transporte movem com os seus dias. As visitas registadas não se movem.",
 		"plan_by_days_desc": "Esta viagem cobre {days} dias u usa o planeador baseado em data. Plane-o por dias para obter Ideias, permanências de vários dias, e Registe a visita.",
@@ -1154,13 +1154,17 @@
 		"you_lowercase": "você",
 		"log_with": "Com {names}",
 		"change": "Mudar",
-		"change_who_went": "Mudar quem esteve lá"
+		"change_who_went": "Mudar quem esteve lá",
+		"logged": "Registado",
+		"logged_hint": "Alguém registou esta visita, ou ela ainda não aconteceu"
 	},
 	"locations": {
 		"best_happened_at": "O melhor aconteceu em",
 		"location": "Localização",
 		"locations": "Localizações",
-		"my_locations": "Meus locais"
+		"my_locations": "Meus locais",
+		"name_required": "Um nome é obrigatório",
+		"owned_by_collection_owner": "{owner} vai ser dono desta localização"
 	},
 	"lodging": {
 		"apartment": "Apartamento",
@@ -2531,7 +2535,13 @@
 		"took_you_off_visits_on": "{count, plural, one {{name} retirou-o de # visita em {trip}} other {{name} retirou-o de # visitas em {trip}}}",
 		"added_you_to_planned_visits": "{count, plural, one {{name} adicionou-o a si a # visita planeada} other {{name} adicionou-o a si a # visitas planeadas}}",
 		"added_you_to_planned_visits_on": "{count, plural, one {{name} adicionou-o a si a # visita planeada em {trip}} other {{name} adicionou-o a si a # visitas planeadas em {trip}}}",
-		"added_you_to_visits": "{count, plural, one {{name} adicionou-o a si a # visita} other {{name} adicoinou-o a si a # visitas}}"
+		"added_you_to_visits": "{count, plural, one {{name} adicionou-o a si a # visita} other {{name} adicoinou-o a si a # visitas}}",
+		"added_you_to_visits_on": "{count, plural, one {{name} adicionou-o a si a # visita em {trip}} other {{name} adicionou-o a si a # visitas em {trip}}}",
+		"removed_you_from": "{copied, plural, =0 {{name} removeu-o a si de {trip}.} one {{name} removeu-o a si de {trip}. # localização foi copiada para a sua conta.} other {{name} removeu-o a si de {trip}. # localizações foram copiadas para a sua conta.}}",
+		"removed_you_from_unnamed": "{copied, plural, =0 {{name} removeu-o a si de uma viagem.} one {{name} removeu-o a si de uma viagem. # localização foi copiada para a sua conta.} other {{name} removeu-o a si de uma viagem. # localizações foram copiadas para a sua conta.}}",
+		"took_you_off_visits": "{count, plural, one {{name} retirou-o de # visita} other {{name} retirou-o de # visitas}}",
+		"deleted_visits": "{count, plural, one {# visita onde apenas você esteve foi apagada.} other {# visitas onde apenas você esteve foram apagadas.}}",
+		"skipped_visits": "{count, plural, one {# visita já estava alterada, assim foi saltada.} other {# visitas já estavam alteradas, assim foram saltadas.}}"
 	},
 	"api_errors": {
 		"visit_has_travelers": "Outras pessoas viajaram nesta visita. Apague-a para todos para a remover.",
@@ -2539,7 +2549,12 @@
 		"permission_denied": "Você não tem permissão para fazer isso.",
 		"no_visits_to_take": "Você não está em nenhuma visita a esta localização.",
 		"not_pending": "Não há nada para confirmar nesta visita.",
-		"traveler_not_allowed": "Alguém que você escolheu não pode estar nesta visita. Apenas pessoas nas viagens a esta localização podem ser adicionadas."
+		"traveler_not_allowed": "Alguém que você escolheu não pode estar nesta visita. Apenas pessoas nas viagens a esta localização podem ser adicionadas.",
+		"not_a_traveler": "Apenas o dono da localização ou alguém que esteve nessa visita pode fazer isso.",
+		"media_quota_exceeded": "Isso iria ultrapassar o limite de armazenamento.",
+		"traveler_removal_not_allowed": "Apenas o dono da localização pode retirar outras pessoas de uma visita. Você pode retirar-se a si.",
+		"visit_not_editable": "Você não pode mudar esta visita: você não pode ver ninguém que lá tenha estado.",
+		"visit_not_in_trip": "Uma das visitas escolhidas não faz parte desta viagem."
 	},
 	"visits": {
 		"who_was_there": "Quem esteve lá",
@@ -2554,7 +2569,16 @@
 		"join_failed": "Não pude adicioná-lo a esta visita.",
 		"pick_one_traveler": "Escolha pelo menos uma pessoa",
 		"remove_failed": "Não pude remover esta visita.",
-		"not_confirmed": "ainda não confirmado"
+		"not_confirmed": "ainda não confirmado",
+		"others_lose_it": "{names} também vão perder, com as fotos e atividades que eles adicionaram.",
+		"stays_for_others": "Remover-se a si próprio retira-o desta visita. {names} vão mantê-la, com tudo o que adicionaram.",
+		"leave_failed": "Não pude removê-lo desta visita.",
+		"removed_you": "Você está fora desta visita. Ela permanece para os outros que estiveram lá.",
+		"last_traveler_warning": "Não está mais ninguém nesta visita, assim remover-se a si próprio apaga-a, com quaisquer fotos e atividades nela.",
+		"not_on_visit_owner": "Você não esteve nesta visita. {names} viajaram nela; apaga-la para todos é a única maneira de a remover.",
+		"companions_hint": "A viajar com alguém que não tem uma conta? Mencione as pessoas nas notas da visita.",
+		"selected_count": "{count} de {total} selecionado",
+		"did_you_go": "Você foi adicionado a esta visita antes de ter acontecido. Você foi?"
 	},
 	"merge_copies": {
 		"review": "Revisão",
@@ -2565,6 +2589,14 @@
 		"failed": "Não pude fundir as suas cópias.",
 		"reason_changed_notes": "Você mudou as notas em uma das suas visitas.",
 		"reason_own_files": "Tem fotos, ficheiros ou trilhos dele próprio.",
-		"reason_in_collections": "Está numa das suas coleções."
+		"reason_in_collections": "Está numa das suas coleções.",
+		"confirm": "{count, plural, =0 {Fundir} one {Fundir # cópia} other {Fundir # cópias}}",
+		"reason_hidden_visits": "A sua visita original está nesta viagem mas você não a consegue ver mais — peça ao dono para o adicionar como viajante.",
+		"done": "{count, plural, one {Fundida # cópia de volta nesta viagem.} other {Fundidas # cópias de volta nesta viagem.}}",
+		"reason_unmatched_visits": "Uma das suas visitas não tem visita nas mesmas datas aqui.",
+		"reason_other_travelers": "Outra pessoa está numa das suas visitas.",
+		"banner": "{count, plural, one {Você já tem # cópia de uma localização nesta viagem.} other {Você já tem # cópias de localizações nesta viagem.}}",
+		"intro": "Quando você deixa esta viagem, mantém as suas próprias cópias destas localizações. Fundir coloca-o de volta nas visitas da viagem nas mesmas datas, move o que você adicionou lá, e apaga a sua cópia.",
+		"reason_not_found": "Já não é mais uma das suas cópias de uma localização nesta viagem."
 	}
 }
