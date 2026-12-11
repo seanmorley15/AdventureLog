@@ -160,13 +160,20 @@ def trip_date_ranges(requester, location):
     return [(c.start_date, c.end_date) for c in editable]
 
 
-def ensure_visit_in_trip_dates(requester, location, start, end, timezone=None):
-    """A 400 ``visit_outside_trip`` unless the visit's dates fit in one trip (``trip_date_ranges``)."""
+def ensure_visit_in_trip_dates(requester, location, start, end, timezone=None, collection=None):
+    """
+    A 400 ``visit_outside_trip`` unless the visit's dates fit in one trip (``trip_date_ranges``). A
+    visit that belongs to a dated trip (``collection``) must fit that trip, whoever changes it, the
+    place owner included: a visit from another time is a separate visit outside the trip.
+    """
     from adventures.services.day_plan.dates import local_date
 
     if start is None:
         return
-    ranges = trip_date_ranges(requester, location)
+    if collection is not None and collection.start_date and collection.end_date:
+        ranges = [(collection.start_date, collection.end_date)]
+    else:
+        ranges = trip_date_ranges(requester, location)
     if ranges is None:
         return
     first, last = local_date(start, timezone), local_date(end or start, timezone)

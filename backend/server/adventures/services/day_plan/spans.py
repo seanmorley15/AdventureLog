@@ -9,6 +9,7 @@ from .errors import DayPlanError
 from .constants import SPAN_TYPES
 from .dates import local_date, move_to_date, projected_date, shift_datetime
 from .registry import indexed_days, item_kind
+from .visit_sync import follow_stop
 
 
 def sync_projection(collection, days=None):
@@ -27,11 +28,16 @@ def sync_projection(collection, days=None):
         CollectionItineraryDay.objects.bulk_update(changed_days, ['date'])
 
     date_by_day = {day.pk: day.date for day in days}
-    items = list(CollectionItineraryItem.objects.filter(collection=collection, day__isnull=False))
+    items = list(
+        CollectionItineraryItem.objects.filter(collection=collection, day__isnull=False)
+        .select_related('content_type', 'logged_visit__location')
+    )
     changed_items = []
     for item in items:
         new_date = date_by_day.get(item.day_id)
         if item.date != new_date:
+            # A visited stop's visit moves with its day (reordered days, a shifted trip).
+            follow_stop(item, item.date, new_date)
             item.date = new_date
             changed_items.append(item)
     if changed_items:

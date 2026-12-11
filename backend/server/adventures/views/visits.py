@@ -12,6 +12,7 @@ from adventures.models import Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess
 from adventures.serializers import VisitSerializer
 from adventures.services import travelers, visit_confirm
+from adventures.services.day_plan.visit_sync import move_stop_to_visit
 from adventures.services.visited import ensure_not_in_future
 from adventures.services.visit_access import (
     ensure_can_change_visit,
@@ -127,7 +128,7 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
             raise PermissionDenied('You can only mark a visit from a collection you can edit that holds this location.')
         ensure_not_in_future(data.get('start_date'), data.get('timezone'))
         ensure_visit_in_trip_dates(
-            self.request, location, data.get('start_date'), data.get('end_date'), data.get('timezone')
+            self.request, location, data.get('start_date'), data.get('end_date'), data.get('timezone'), trip
         )
 
         # A visit nobody can be named on is refused whole: nothing is saved.
@@ -167,14 +168,19 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         if any(dates[field] != getattr(instance, field) for field in dates):
             ensure_not_in_future(dates['start_date'], dates['timezone'])
             ensure_visit_in_trip_dates(
-                self.request, instance.location, dates['start_date'], dates['end_date'], dates['timezone']
+                self.request, instance.location, dates['start_date'], dates['end_date'], dates['timezone'],
+                instance.collection,
             )
 
+        dates_moved = any(dates[field] != getattr(instance, field) for field in dates)
         with transaction.atomic():
             visit = serializer.save()
             people = serializer.validated_data.get('traveler_uuids')
             if people is not None:
                 travelers.set_travelers(visit, people, self.request.user)
+            if dates_moved:
+                # Its stop follows it to the new day.
+                move_stop_to_visit(visit)
 
         geocode_and_assign_location(str(instance.location.id))
 

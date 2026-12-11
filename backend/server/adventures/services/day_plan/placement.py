@@ -10,6 +10,7 @@ from .constants import GLOBAL_TYPES, PLACEABLE_TYPES, TEMP_ORDER_OFFSET
 from .registry import day_count, indexed_days, item_kind, require_day_based
 from .ordering import compact_bucket, lock, next_order, reorder_bucket
 from .spans import clear_object_dates, span_bounds, validate_span, write_object_dates
+from .visit_sync import follow_stop
 
 
 def place_object(collection, content_type, object_id, *, day=None, is_global=False, order=None,
@@ -125,6 +126,7 @@ def move_placement(collection, item, *, day=None, is_global=False, order=None, s
             span_end_index = None
 
         old_bucket = (item.day_id, item.is_global)
+        old_date = item.date
         item.order = TEMP_ORDER_OFFSET * 3
         CollectionItineraryItem.objects.filter(pk=item.pk).update(order=item.order)
 
@@ -143,6 +145,7 @@ def move_placement(collection, item, *, day=None, is_global=False, order=None, s
             write_object_dates(item, collection.start_date)
         elif not is_global:
             clear_object_dates(item)
+        follow_stop(item, old_date, item.date)
         return item
 
 def reorder_day_plan(collection, entries):
@@ -168,6 +171,7 @@ def reorder_day_plan(collection, entries):
             raise DayPlanError('Some itinerary items were not found in this trip.', code='not_found')
 
         before = {pk: (item.day_id, item.is_global, span_bounds(item)) for pk, item in items.items()}
+        old_dates = {pk: item.date for pk, item in items.items()}
 
         ordered = list(items.values())
         for offset, item in enumerate(ordered):
@@ -215,6 +219,9 @@ def reorder_day_plan(collection, entries):
                 obj = clear_object_dates(item)
                 if obj is not None:
                     updated_objects.append(obj)
+
+        for pk, item in items.items():
+            follow_stop(item, old_dates[pk], item.date)
 
         touched = {(b[0], b[1]) for b in before.values()} | {(i.day_id, i.is_global) for i in ordered}
         for day_id, is_global in touched:

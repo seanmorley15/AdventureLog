@@ -1,0 +1,80 @@
+"""
+A visited stop always sits on the day of its visit.
+
+When a stop that was marked visited moves to another day (it is moved, its day is reordered, or the
+trip's dates shift), its visit moves by the same number of days, keeping its clock time. Only a
+visit that sat on the stop's old day follows: a visit whose date was picked separately stays put. A
+move that would put a visit after today is refused (``visit_in_future``) and the caller's
+transaction undoes the whole change.
+
+The other way round, changing a trip visit's dates moves its stop to the matching day
+(``move_stop_to_visit``).
+"""
+from __future__ import annotations
+
+from .dates import local_date, shift_datetime
+from .errors import DayPlanError
+from .registry import item_kind
+
+
+def follow_stop(item, old_date, new_date):
+    """
+    Move ``item``'s visit by the days the stop moved (``old_date`` to ``new_date``) when it sat on the
+    old day. Returns the moved visit, or None.
+    """
+    if not item.logged_visit_id or old_date is None or new_date is None or old_date == new_date:
+        return None
+    if item_kind(item) != 'location':
+        return None
+    visit = item.logged_visit
+    if local_date(visit.start_date, visit.timezone) != old_date:
+        return None
+    days = (new_date - old_date).days
+    start = shift_datetime(visit.start_date, days, visit.timezone)
+    _refuse_future(visit, start, old_date)
+    visit.start_date = start
+    visit.end_date = shift_datetime(visit.end_date, days, visit.timezone)
+    visit.save(update_fields=['start_date', 'end_date', 'updated_at'])
+    return visit
+
+
+def _refuse_future(visit, start, old_date):
+    from adventures.services.travelers import TravelerError
+    from adventures.services.visited import ensure_not_in_future
+
+    try:
+        ensure_not_in_future(start, visit.timezone)
+    except TravelerError:
+        raise DayPlanError(
+            f"{visit.location.name} was already visited on {old_date.strftime('%b %-d')}. "
+            "It can't move to a day that hasn't happened yet.",
+            code='visit_in_future',
+        )
+
+
+def move_stop_to_visit(visit):
+    """
+    Put the stop that marked ``visit`` on the day of the visit's start, keeping its span length.
+    Only in a dated trip, and only for a stop on a day (Ideas and Trip context stay where they are).
+    Returns the moved stop, or None.
+    """
+    from adventures.models import CollectionItineraryItem
+
+    from .placement import move_placement
+    from .registry import get_day_by_index, day_count
+
+    trip = visit.collection
+    if trip is None or trip.start_date is None:
+        return None
+    item = (
+        CollectionItineraryItem.objects.filter(collection=trip, logged_visit=visit, day__isnull=False)
+        .select_related('day', 'content_type')
+        .first()
+    )
+    start = local_date(visit.start_date, visit.timezone)
+    if item is None or start is None:
+        return None
+    index = (start - trip.start_date).days + 1
+    if index == item.day.index or not 1 <= index <= day_count(trip):
+        return None
+    return move_placement(trip, item, day=get_day_by_index(trip, index))
