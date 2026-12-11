@@ -4,6 +4,7 @@
 	import CategoryDropdown from '../CategoryDropdown.svelte';
 	import LocationSearchMap from '../shared/LocationSearchMap.svelte';
 	import MoneyInput from '../shared/MoneyInput.svelte';
+	import BookingStatusSelect from '../shared/BookingStatusSelect.svelte';
 	import MarkdownEditor from '../MarkdownEditor.svelte';
 	import TagComplete from '../TagComplete.svelte';
 	import { DEFAULT_CURRENCY, toMoneyValue } from '#lib/money.js';
@@ -12,7 +13,14 @@
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
 	import DuplicateLocationPrompt from './DuplicateLocationPrompt.svelte';
 	import { addToast } from '#lib/toasts.js';
-	import type { Category, Collection, Location, MoneyValue, User } from '#lib/types.js';
+	import type {
+		BookingStatus,
+		Category,
+		Collection,
+		Location,
+		MoneyValue,
+		User
+	} from '#lib/types.js';
 	import MapIcon from '~icons/mdi/map';
 	import InfoIcon from '~icons/mdi/information';
 	import CategoryIcon from '~icons/mdi/tag';
@@ -32,6 +40,7 @@
 		rating: number;
 		price: number | null;
 		price_currency: string | null;
+		booking_status: BookingStatus | null;
 		is_public: boolean;
 		link: string;
 		description: string;
@@ -46,6 +55,7 @@
 		rating: NaN,
 		price: null,
 		price_currency: DEFAULT_CURRENCY,
+		booking_status: null,
 		is_public: false,
 		link: '',
 		description: '',
@@ -234,6 +244,9 @@
 				location.price_currency = money.currency;
 			}
 
+			if (!location.booking_status)
+				location.booking_status = initialLocation.booking_status ?? null;
+
 			if (location.is_public === false) location.is_public = initialLocation.is_public || false;
 
 			// Set category
@@ -357,6 +370,8 @@
 								location.price_currency = event.detail.currency || defaultCurrency;
 							}}
 						/>
+
+						<BookingStatusSelect bind:value={location.booking_status} />
 
 						<!-- Rating Field -->
 						<div class="flex flex-col">

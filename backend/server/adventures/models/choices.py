@@ -49,3 +49,11 @@ TRANSPORTATION_TYPES = [
     ('walking', 'Walking'),
     ('other', 'Other')
 ]
+
+# How far along a trip item's booking is. Unset means the item isn't tracked (a free park, say).
+BOOKING_STATUSES = [
+    ('not_booked', 'Not booked'),
+    ('reserved', 'Reserved'),
+    ('deposit_paid', 'Deposit paid'),
+    ('paid', 'Paid in full'),
+]

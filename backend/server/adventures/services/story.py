@@ -69,7 +69,7 @@ def _location(data, groups, location_public):
     if groups.get('coordinates'):
         picked.update(_pick(data, ('latitude', 'longitude', 'location', 'city', 'region', 'country')))
     if groups.get('costs'):
-        picked.update(_pick(data, ('price', 'price_currency')))
+        picked.update(_pick(data, ('price', 'price_currency', 'booking_status')))
     picked['attachments'] = _attachments(data.get('attachments'), groups)
     return picked
 
@@ -82,7 +82,7 @@ def _lodging(data, groups):
     if groups.get('reservations'):
         picked.update(_pick(data, ('reservation_number', 'link')))
     if groups.get('costs'):
-        picked.update(_pick(data, ('price', 'price_currency')))
+        picked.update(_pick(data, ('price', 'price_currency', 'booking_status')))
     if groups.get('note_text'):
         picked.update(_pick(data, ('description',)))
     picked['attachments'] = _attachments(data.get('attachments'), groups)
@@ -103,7 +103,7 @@ def _transportation(data, groups):
     if groups.get('reservations'):
         picked.update(_pick(data, ('flight_number', 'link')))
     if groups.get('costs'):
-        picked.update(_pick(data, ('price', 'price_currency')))
+        picked.update(_pick(data, ('price', 'price_currency', 'booking_status')))
     if groups.get('note_text'):
         picked.update(_pick(data, ('description',)))
     picked['attachments'] = _attachments(data.get('attachments'), groups)

@@ -19,6 +19,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
 from django.utils.dateparse import parse_datetime
 
+from adventures.models.choices import BOOKING_STATUSES
 from adventures.models import (
     Activity, Category, Checklist, ChecklistItem, Collection, CollectionComment,
     CollectionGuestLink, CollectionInvite, CollectionItineraryDay, CollectionItineraryItem,
@@ -45,6 +46,7 @@ from . import serialization as ser
 from core.visibility import shareable_profiles_q
 
 logger = logging.getLogger(__name__)
+BOOKING_STATUS_KEYS = {key for key, _ in BOOKING_STATUSES}
 User = get_user_model()
 
 CREATE_NEW_LOCATIONS = 'create'
@@ -78,6 +80,11 @@ def _new_summary():
 
 def _seconds(value):
     return timedelta(seconds=float(value)) if value not in (None, '') else None
+
+
+def _booking_status(value):
+    # Older backups have no status; anything unknown is dropped rather than stored.
+    return value if value in BOOKING_STATUS_KEYS else None
 
 
 class BackupRestorer:
@@ -329,6 +336,7 @@ class BackupRestorer:
                 rating=adv_data.get('rating'),
                 price=price,
                 price_currency=price_currency,
+                booking_status=_booking_status(adv_data.get('booking_status')),
                 link=adv_data.get('link'),
                 is_public=adv_data.get('is_public', False),
                 coordinates=make_point(adv_data.get('longitude'), adv_data.get('latitude')),
@@ -474,6 +482,7 @@ class BackupRestorer:
                 rating=data.get('rating'),
                 price=price,
                 price_currency=price_currency,
+                booking_status=_booking_status(data.get('booking_status')),
                 link=data.get('link'),
                 date=data.get('date'),
                 end_date=data.get('end_date'),
@@ -548,6 +557,7 @@ class BackupRestorer:
                 reservation_number=data.get('reservation_number'),
                 price=price,
                 price_currency=price_currency,
+                booking_status=_booking_status(data.get('booking_status')),
                 coordinates=make_point(data.get('longitude'), data.get('latitude')),
                 location=data.get('location'),
                 is_public=data.get('is_public', False),

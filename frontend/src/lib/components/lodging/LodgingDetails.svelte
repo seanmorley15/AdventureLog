@@ -11,7 +11,7 @@
 		toDateOnlyLocal,
 		toTimedLocalDefault
 	} from '#lib/dateUtils.js';
-	import type { Collection, Lodging, MoneyValue } from '#lib/types.js';
+	import type { BookingStatus, Collection, Lodging, MoneyValue } from '#lib/types.js';
 	import LocationSearchMap from '../shared/LocationSearchMap.svelte';
 
 	// Icons
@@ -25,6 +25,7 @@
 	import TimezoneSelector from '../TimezoneSelector.svelte';
 	import { defaultTimezone } from '#lib/dateUtils.js';
 	import MoneyInput from '../shared/MoneyInput.svelte';
+	import BookingStatusSelect from '../shared/BookingStatusSelect.svelte';
 	import DateInput from '../shared/DateInput.svelte';
 	import { DEFAULT_CURRENCY, normalizeMoneyPayload, toMoneyValue } from '#lib/money.js';
 	import { normalizeBasemapType } from '#lib';
@@ -76,6 +77,7 @@
 		reservation_number: string | null;
 		price: number | null;
 		price_currency: string | null;
+		booking_status: BookingStatus | null;
 		latitude: number | null;
 		longitude: number | null;
 		location: string;
@@ -94,6 +96,7 @@
 		reservation_number: null,
 		price: null,
 		price_currency: DEFAULT_CURRENCY,
+		booking_status: null,
 		latitude: null,
 		longitude: null,
 		location: '',
@@ -471,6 +474,7 @@
 			);
 			lodging.price = money.amount;
 			lodging.price_currency = money.currency || preferredCurrency;
+			lodging.booking_status = initialLodging.booking_status ?? null;
 
 			if (initialLodging.location) {
 				lodging.location = initialLodging.location;
@@ -659,6 +663,8 @@
 									lodging.price_currency = event.detail.currency || preferredCurrency;
 								}}
 							/>
+
+							<BookingStatusSelect bind:value={lodging.booking_status} />
 
 							<!-- Description Field -->
 							<div class="flex flex-col">

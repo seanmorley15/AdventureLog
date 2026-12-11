@@ -223,6 +223,9 @@ export type DayImage = ContentImage & {
 	object_id: string;
 };
 
+/** How far along booking a trip item is. Unset means it isn't tracked. */
+export type BookingStatus = 'not_booked' | 'reserved' | 'deposit_paid' | 'paid';
+
 export type Location = {
 	id: string;
 	name: string;
@@ -232,6 +235,7 @@ export type Location = {
 	rating?: number | null;
 	price?: number | null;
 	price_currency?: string | null;
+	booking_status?: BookingStatus | null;
 	link?: string | null;
 	images: ContentImage[];
 	visits: Visit[];
@@ -428,6 +432,7 @@ export type Transportation = {
 	rating: number | null;
 	price: number | null;
 	price_currency: string | null;
+	booking_status?: BookingStatus | null;
 	link: string | null;
 	date: string | null; // ISO 8601 date string
 	end_date: string | null; // ISO 8601 date string
@@ -610,6 +615,7 @@ export type Lodging = {
 	reservation_number: string | null;
 	price: number | null;
 	price_currency: string | null;
+	booking_status?: BookingStatus | null;
 	latitude: number | null;
 	longitude: number | null;
 	location: string | null;

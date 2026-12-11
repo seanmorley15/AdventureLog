@@ -208,6 +208,7 @@
 			rating: locationToEdit?.rating ?? NaN,
 			price: locationToEdit?.price ?? null,
 			price_currency: locationToEdit?.price_currency ?? null,
+			booking_status: locationToEdit?.booking_status ?? null,
 			is_public: locationToEdit?.is_public ?? false,
 			latitude: locationToEdit?.latitude ?? NaN,
 			longitude: locationToEdit?.longitude ?? NaN,
