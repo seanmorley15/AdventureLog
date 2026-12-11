@@ -416,15 +416,6 @@ class TravelerSerializer(serializers.Serializer):
 class VisitTravelerSerializer(TravelerSerializer):
     """A traveler on a visit."""
 
-    pending = serializers.SerializerMethodField(
-        help_text='Someone else named them before the visit started and they have not confirmed they went, '
-        'so it does not count as visited for them yet.'
-    )
-
-    @extend_schema_field(serializers.BooleanField())
-    def get_pending(self, obj):
-        return obj.pk in self.context.get('_pending_ids', ())
-
 
 class VisitSerializer(serializers.ModelSerializer):
 
@@ -433,10 +424,6 @@ class VisitSerializer(serializers.ModelSerializer):
         help_text='Who travelled. Left out unless you own the location, belong to a collection holding it, or '
         'travelled. Except for the location owner, it lists only the owner, you, and people you share a '
         'collection holding the location with.',
-    )
-    needs_confirmation = serializers.SerializerMethodField(
-        help_text='Someone else put you on this visit before it started and you have not said whether you went: '
-        'it does not count as visited for you until you do (`POST /api/visits/{id}/confirm/`).'
     )
     traveler_uuids = serializers.ListField(
         child=serializers.UUIDField(), write_only=True, required=False, max_length=100,
@@ -455,9 +442,9 @@ class VisitSerializer(serializers.ModelSerializer):
         model = Visit
         fields = [
             'id', 'start_date', 'end_date', 'timezone', 'notes', 'activities', 'location', 'collection',
-            'travelers', 'traveler_uuids', 'needs_confirmation', 'created_at', 'updated_at',
+            'travelers', 'traveler_uuids', 'created_at', 'updated_at',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at', 'needs_confirmation']
+        read_only_fields = ['id', 'created_at', 'updated_at']
 
     def validate_traveler_uuids(self, value):
         """Turn the uuids into users. One that names nobody is refused like someone who may not be named."""
@@ -468,13 +455,7 @@ class VisitSerializer(serializers.ModelSerializer):
     @extend_schema_field(VisitTravelerSerializer(many=True))
     def get_travelers(self, obj):
         people = visible_travelers(self.context.get('request'), obj) or []
-        pending = {row.user_id for row in obj.pending.all()}
-        return VisitTravelerSerializer(people, many=True, context={'_pending_ids': pending}).data
-
-    @extend_schema_field(serializers.BooleanField())
-    def get_needs_confirmation(self, obj):
-        user = getattr(self.context.get('request'), 'user', None)
-        return bool(user and user.is_authenticated and any(row.user_id == user.pk for row in obj.pending.all()))
+        return VisitTravelerSerializer(people, many=True).data
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

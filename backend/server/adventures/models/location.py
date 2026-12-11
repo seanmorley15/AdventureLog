@@ -74,29 +74,6 @@ class Visit(models.Model):
     def __str__(self):
         return f"{self.location.name} - {self.start_date} to {self.end_date}"
 
-class VisitTravelerPending(models.Model):
-    """
-    Someone another person named on a visit before it started. They are on the visit (and see
-    it), but it does not count as visited for them (no visited place, region or stats) until they
-    confirm they went (``POST /api/visits/{id}/confirm/``). Once the visit has started they are
-    asked once, in the app (``asked_at``). Leaving the visit drops the row.
-    """
-
-    visit = models.ForeignKey(Visit, on_delete=models.CASCADE, related_name='pending')
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
-    added_by = models.ForeignKey(User, on_delete=models.SET_NULL, related_name='+', blank=True, null=True)
-    # How to name who added them (a guest link has no account): kept for the "Did you go?" question.
-    added_by_name = models.CharField(max_length=150, blank=True, default='')
-    created_at = models.DateTimeField(auto_now_add=True)
-    asked_at = models.DateTimeField(blank=True, null=True)
-
-    class Meta:
-        constraints = [models.UniqueConstraint(fields=['visit', 'user'], name='unique_pending_visit_traveler')]
-
-    def __str__(self):
-        return f'{self.user_id} pending on {self.visit_id}'
-
-
 class Location(models.Model):
     id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, primary_key=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, default=default_user)

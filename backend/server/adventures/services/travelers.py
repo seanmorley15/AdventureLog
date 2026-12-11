@@ -183,7 +183,6 @@ def set_travelers(visit, users, actor, fresh=False, collection=None):
     ``visit_traveler_removed``); everyone else may only take themselves off, and dropping another
     traveler is a 403 ``traveler_removal_not_allowed``. The owner default on a ``fresh`` visit is
     not anyone's to keep.
-    People someone else adds to a visit that has not started wait to confirm (``visit_confirm``).
     A visit always keeps at least one traveler: a result with nobody is ``traveler_required``.
     """
     wanted = {user.pk: user for user in users}
@@ -206,16 +205,9 @@ def set_travelers(visit, users, actor, fresh=False, collection=None):
     already = set() if fresh else set(existing)
     added = [u for pk, u in wanted.items() if pk not in already]
     visit.travelers.set(final)
-    _record_pending(visit, added, actor, collection)
     mark_regions_for_travelers(visit.location)
     notifications.travelers_added(visit, added, actor, collection)
     notifications.travelers_removed(visit, [u for u in removed if me is None or u.pk != me.pk], actor, collection)
-
-
-def _record_pending(visit, users, actor, collection=None):
-    from adventures.services.visit_confirm import record_pending
-
-    record_pending(visit, users, actor, collection)
 
 
 def add_travelers(visit, users, actor=None, collection=None):
@@ -242,7 +234,6 @@ def _add_locked(visit, wanted, actor=None, collection=None):
         already = set(visit.travelers.filter(pk__in=wanted).values_list('pk', flat=True))
         added = [u for pk, u in wanted.items() if pk not in already]
         visit.travelers.add(*wanted.values())
-        _record_pending(visit, added, actor, collection)
         mark_regions_for_travelers(visit.location)
         notifications.travelers_added(visit, added, actor, collection)
 
@@ -499,7 +490,6 @@ def take_my_visits(original, user, collection=None, take_uploads=False):
 
     from adventures.models import Visit
     from adventures.services.locations import copy as copying
-    from adventures.services.visit_confirm import carry_pending
 
     if original.user_id == user.pk:
         raise TravelerError('This location is already yours.', code='location_already_yours')
@@ -520,7 +510,6 @@ def take_my_visits(original, user, collection=None, take_uploads=False):
                 timezone=visit.timezone, notes=visit.notes,
             )
             moved.travelers.set([user])
-            carry_pending(visit, moved, user)
             copying.copy_visit_uploads(visit, moved, user)
             if take_uploads:
                 copying.remove_own_uploads(visit, user)

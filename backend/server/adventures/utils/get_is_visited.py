@@ -4,7 +4,7 @@ def is_location_visited(location, user=None):
 
     A visit counts when it has started by its own time zone, the person travelled on it, and they
     are not waiting to confirm it (``services.visited.counts_for``). ``user=None`` means the
-    location's owner. Reads the loaded ``visits`` (with ``travelers`` and ``pending``).
+    location's owner. Reads the loaded ``visits`` (with ``travelers``).
 
     Returns:
         bool: True if the person has visited the location, False otherwise

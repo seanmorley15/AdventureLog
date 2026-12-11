@@ -58,59 +58,6 @@ describe('NotificationRow', () => {
 			.toBeInTheDocument();
 	});
 
-	const planned = (extra: object = {}) =>
-		({
-			...(single as object),
-			pending: 1,
-			start_date: '2099-06-02',
-			end_date: '2099-06-02',
-			...extra
-		}) as never;
-
-	it('words a future visit as planned and lets you say you are going', async () => {
-		const fetchSpy = vi.fn(async (_url: string, _init?: RequestInit) => json({ id: 'v1' }));
-		vi.stubGlobal('fetch', fetchSpy);
-		const onremoved = vi.fn();
-		render(NotificationRow, { item: planned(), onremoved });
-		await expect
-			.element(page.getByText('Mia Lee added you to a planned visit at Hut'))
-			.toBeVisible();
-		await expect.element(page.getByText(en.notifications.pending_planned)).toBeVisible();
-		await expect
-			.element(page.getByRole('button', { name: en.notifications.not_going }))
-			.toBeVisible();
-
-		await page.getByRole('button', { name: en.notifications.im_going }).click();
-		await expect.element(page.getByText(en.notifications.you_are_going)).toBeVisible();
-		expect(fetchSpy.mock.calls[0][0]).toBe('/api/visits/v1/confirm/');
-		expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))).toEqual({ went: true });
-		expect(page.getByRole('button', { name: en.notifications.im_going }).elements()).toHaveLength(
-			0
-		);
-		expect(onremoved).not.toHaveBeenCalled();
-	});
-
-	it('keeps "remove me" for a started visit still waiting on you', async () => {
-		render(NotificationRow, { item: planned({ start_date: '2020-06-02' }) });
-		await expect.element(page.getByText(en.notifications.pending_confirmation)).toBeVisible();
-		await expect
-			.element(page.getByRole('button', { name: en.notifications.remove_me }))
-			.toBeVisible();
-		expect(page.getByRole('button', { name: en.notifications.im_going }).elements()).toHaveLength(
-			0
-		);
-	});
-
-	it('words several planned visits as planned', async () => {
-		render(NotificationRow, { item: planned({ count: 2, pending: 2, visit_id: null }) });
-		await expect
-			.element(page.getByText('Mia Lee added you to 2 planned visits on Lofoten'))
-			.toBeVisible();
-		await expect
-			.element(page.getByText('2 visits are not counted as visited until you confirm you went.'))
-			.toBeVisible();
-	});
-
 	it('is the summary form for several visits, linking to the trip, with no remove button', async () => {
 		render(NotificationRow, { item: { ...(single as object), count: 5, visit_id: null } as never });
 		await expect.element(page.getByText('Mia Lee added you to 5 visits on Lofoten')).toBeVisible();
@@ -122,7 +69,7 @@ describe('NotificationRow', () => {
 		const fetchSpy = mockVisit([{ uuid: 'me' }, { uuid: 'mia' }]);
 		const onremoved = vi.fn();
 		render(NotificationRow, { item: single, onremoved });
-		await page.getByRole('button', { name: en.notifications.remove_me }).click();
+		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		await vi.waitFor(() => expect(onremoved).toHaveBeenCalledWith(single));
 		expect(fetchSpy).toHaveBeenCalledWith('/api/visits/v1/leave/', { method: 'POST' });
 		await vi.waitFor(() => expect(page.getByRole('button').elements()).toHaveLength(0));
@@ -132,19 +79,17 @@ describe('NotificationRow', () => {
 		const fetchSpy = mockVisit([{ uuid: 'me' }, { uuid: 'mia' }], 500);
 		const onremoved = vi.fn();
 		render(NotificationRow, { item: single, onremoved });
-		await page.getByRole('button', { name: en.notifications.remove_me }).click();
+		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		await vi.waitFor(() => expect(leaves(fetchSpy)).toHaveLength(1));
 		expect(onremoved).not.toHaveBeenCalled();
-		await expect
-			.element(page.getByRole('button', { name: en.notifications.remove_me }))
-			.toBeVisible();
+		await expect.element(page.getByRole('button', { name: en.visits.i_wasnt_there })).toBeVisible();
 	});
 
 	it('asks first when you are the only one on the visit, since leaving deletes it', async () => {
 		const fetchSpy = mockVisit([{ uuid: 'me' }]);
 		const onremoved = vi.fn();
 		render(NotificationRow, { item: single, onremoved });
-		await page.getByRole('button', { name: en.notifications.remove_me }).click();
+		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		const dialog = page.getByRole('dialog', { name: en.visits.delete_visit_title });
 		await expect.element(dialog).toBeVisible();
 		await expect.element(dialog.getByText(en.visits.last_traveler_warning)).toBeVisible();
@@ -157,7 +102,7 @@ describe('NotificationRow', () => {
 	it('leaves you on the visit when that confirm is cancelled', async () => {
 		const fetchSpy = mockVisit([{ uuid: 'me' }]);
 		render(NotificationRow, { item: single });
-		await page.getByRole('button', { name: en.notifications.remove_me }).click();
+		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		await page.getByRole('button', { name: en.adventures.cancel, exact: true }).first().click();
 		await expect
 			.element(page.getByRole('dialog', { name: en.visits.delete_visit_title }))
@@ -337,78 +282,6 @@ describe('NotificationRow review of a summary', () => {
 		render(NotificationRow, { item: { ...(summaryItem as object), visits: [] } as never });
 		await expect.element(page.getByRole('link')).toHaveAttribute('href', '/collections/c1');
 		expect(page.getByRole('button').elements()).toHaveLength(0);
-	});
-});
-
-describe('NotificationRow "Did you go?"', () => {
-	const confirmItem = {
-		...(single as object),
-		kind: 'visit_confirm',
-		visits: []
-	} as never;
-
-	function mockConfirm(travelers: unknown[], status = 200) {
-		const spy = vi.fn(async (url: string, _init?: RequestInit) => {
-			if (url.endsWith('/confirm/'))
-				return status === 204 ? new Response(null, { status }) : json({ id: 'v1' }, status);
-			return json({ id: 'v1', travelers });
-		});
-		vi.stubGlobal('fetch', spy);
-		return spy;
-	}
-	const confirms = (spy: ReturnType<typeof vi.fn>) =>
-		spy.mock.calls.filter(([url]) => String(url).endsWith('/confirm/'));
-
-	it('asks whether you went to the place, with Yes and No', async () => {
-		render(NotificationRow, { item: confirmItem });
-		await expect.element(page.getByText('Did you go to Hut?')).toBeVisible();
-		await expect
-			.element(page.getByRole('button', { name: en.notifications.yes_i_went }))
-			.toBeVisible();
-		expect(page.getByRole('button', { name: en.notifications.remove_me }).elements()).toHaveLength(
-			0
-		);
-	});
-
-	it('says yes with went: true and drops the row', async () => {
-		const spy = mockConfirm([{ uuid: 'me' }]);
-		const onremoved = vi.fn();
-		render(NotificationRow, { item: confirmItem, onremoved });
-		await page.getByRole('button', { name: en.notifications.yes_i_went }).click();
-		await vi.waitFor(() => expect(onremoved).toHaveBeenCalled());
-		const [url, init] = confirms(spy)[0];
-		expect(url).toBe('/api/visits/v1/confirm/');
-		expect(JSON.parse(String(init?.body))).toEqual({ went: true });
-	});
-
-	it('asks first when No would delete the visit', async () => {
-		const spy = mockConfirm([{ uuid: 'me' }], 204);
-		const onremoved = vi.fn();
-		render(NotificationRow, { item: confirmItem, onremoved });
-		await page.getByRole('button', { name: en.notifications.answer_no, exact: true }).click();
-		await expect
-			.element(page.getByRole('dialog', { name: en.visits.delete_visit_title }))
-			.toBeVisible();
-		expect(confirms(spy)).toHaveLength(0);
-		await page.getByRole('button', { name: en.visits.remove_me_from_visit }).click();
-		await vi.waitFor(() => expect(onremoved).toHaveBeenCalled());
-		expect(JSON.parse(String(confirms(spy)[0][1]?.body))).toEqual({ went: false });
-	});
-
-	it('says the error in the app language when there is nothing to confirm', async () => {
-		const spy = mockConfirm([{ uuid: 'me' }, { uuid: 'sam' }], 409);
-		spy.mockImplementation(async (url: string) =>
-			url.endsWith('/confirm/')
-				? json({ detail: 'Nothing to confirm.', code: 'not_pending' }, 409)
-				: json({ id: 'v1', travelers: [{ uuid: 'me' }, { uuid: 'sam' }] })
-		);
-		render(NotificationRow, { item: confirmItem });
-		await page.getByRole('button', { name: en.notifications.yes_i_went }).click();
-		await vi.waitFor(() =>
-			expect(get(toasts).map((toast: { message: string }) => toast.message)).toContain(
-				en.api_errors.not_pending
-			)
-		);
 	});
 });
 

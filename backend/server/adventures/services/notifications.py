@@ -8,9 +8,7 @@ The one exception is a guest link (no account) logging a visit that names nobody
 then puts the location owner on it, and they are told. ``collection_member_removed``: the owner took
 you out of a collection (``member_removed``), with how many locations were copied to your account; it
 sends no e-mail. ``visit_traveler_removed``: the location owner took you off visits
-(``travelers_removed``, batched like additions, no e-mail). ``visit_confirm``: "Did you go?" for a
-planned visit someone else put you on, asked once after it started (``ask_whether_they_went``, no
-e-mail). The visit kinds store ``visit_ids``, every visit they are about (``notification_review``).
+(``travelers_removed``, batched like additions, no e-mail). The visit kinds store ``visit_ids``, every visit they are about (``notification_review``).
 
 Wrap a request that adds people to many visits in ``batch()`` and each person gets one notification
 with a count instead of one per visit. Each person gets at most one e-mail from the same actor about
@@ -318,10 +316,7 @@ def send_traveler_added_email(note, page_url=None, fail_silently=True):
     who = note.actor_name or 'Someone'
     count = data.get('count', 1)
     when = _when(data)
-    waiting = _waiting_visit_ids([note], note.user_id)
-    # Still ahead and unanswered: worded as planned, never as something that happened.
-    planned = bool(waiting) and (data.get('start_date') or '') > timezone.now().date().isoformat()
-    kind = 'planned visit' if planned else 'visit'
+    kind = 'visit'
     if count > 1:
         trip = data.get('collection_name')
         target = f'{count} {kind}s' + (f' on {trip}' if trip else '')
@@ -337,15 +332,10 @@ def send_traveler_added_email(note, page_url=None, fail_silently=True):
     lines = [first]
     if count > 1 and when:
         lines.append(f'Dates: {when}.')
-    if waiting:
-        what = 'This visit' if count == 1 else 'Visits that have not started'
-        lines.append(f'{what} will not count as visited until you confirm you went. AdventureLog will ask you.')
     lines += ['']
     if page_url:
         lines += [page_url, '']
-    if planned and count == 1:
-        lines.append('If you are not going, you can remove yourself from the visit on that page.')
-    elif count > 1:
+    if count > 1:
         # The link is the trip, which lists the places, not the visits: each is left from its own page.
         lines.append('If you were not there, open each location and choose "I wasn\'t there".')
     else:
@@ -448,17 +438,6 @@ def _added_visit_ids(note):
     return {str(pk) for pk in ids if pk}
 
 
-def _waiting_visit_ids(notes, user_id):
-    """Which of the visits ``notes`` added them to they have yet to confirm, in one query."""
-    from adventures.models import VisitTravelerPending
-
-    ids = set().union(*[_added_visit_ids(note) for note in notes])
-    if not ids:
-        return set()
-    rows = VisitTravelerPending.objects.filter(user_id=user_id, visit_id__in=ids)
-    return {str(pk) for pk in rows.values_list('visit_id', flat=True)}
-
-
 def serialize_notifications(notes, user):
     """
     Notifications as their recipient sees them. The place and trip names are read again now:
@@ -490,7 +469,6 @@ def serialize_notifications(notes, user):
     from adventures.services.notification_review import visit_rows
 
     visits = visit_rows(notes, user)
-    waiting = _waiting_visit_ids(notes, user.pk)
 
     def readable(location):
         return (
@@ -526,7 +504,6 @@ def serialize_notifications(notes, user):
             'collection_name': collection_name,
             'copied': data.get('copied', 0) if removed else None,
             'visits': visits.get(note.pk, []),
-            'pending': len(waiting & _added_visit_ids(note)),
             'count': data.get('count', 1),
             'locations': data.get('locations', 1),
             'start_date': data.get('start_date'),
@@ -539,7 +516,7 @@ def serialize_notifications(notes, user):
 
 def clear_visit_notifications(visit_ids, user_ids=None, removals=False):
     """
-    Delete the single-visit "added you" and "Did you go?" notifications for these visits and these
+    Delete the single-visit "added you" notifications for these visits and these
     people, because they are off the visit or it is gone; with ``removals``, the single-visit "took
     you off" ones instead, because they are back on it. Always pass ``user_ids`` so the recipient index is used
     (``None`` means everyone and scans the table). Summary notifications name no visit and stay.
@@ -556,7 +533,7 @@ def clear_visit_notifications(visit_ids, user_ids=None, removals=False):
         with transaction.atomic():
             kinds = (
                 [Notification.Kind.VISIT_TRAVELER_REMOVED] if removals
-                else [Notification.Kind.VISIT_TRAVELER_ADDED, Notification.Kind.VISIT_CONFIRM]
+                else [Notification.Kind.VISIT_TRAVELER_ADDED]
             )
             qs = Notification.objects.filter(kind__in=kinds, data__visit_id__in=ids)
             if user_ids is not None:
@@ -564,30 +541,6 @@ def clear_visit_notifications(visit_ids, user_ids=None, removals=False):
             qs.delete()
     except Exception:
         logger.exception('Could not clear notifications for visits %s', visit_ids)
-
-
-def ask_whether_they_went(pending):
-    """
-    Ask the person a ``VisitTravelerPending`` row is for whether they went, now that the visit has
-    started: one ``visit_confirm`` notification, in the app only, named after who added them. Returns
-    whether it was written. Never raises.
-    """
-    from adventures.models import Notification
-
-    visit = pending.visit
-    try:
-        with transaction.atomic():
-            Notification.objects.create(
-                user_id=pending.user_id,
-                kind=Notification.Kind.VISIT_CONFIRM,
-                actor_user=pending.added_by,
-                actor_name=pending.added_by_name[:150],
-                data=_visit_data([visit], None),
-            )
-    except Exception:
-        logger.exception('Could not ask user %s about visit %s', pending.user_id, visit.pk)
-        return False
-    return True
 
 
 def actor_name_for(actor, collection=None, visits=()):

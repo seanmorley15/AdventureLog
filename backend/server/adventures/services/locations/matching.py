@@ -353,7 +353,7 @@ def _candidate_locations(user, exclude_id: str | UUID | None = None, owned_only=
     queryset = (
         Location.objects.filter(Q(user=user) if owned_only else where_ive_been_q(user))
         .select_related('category')
-        .prefetch_related('visits__travelers', 'visits__pending')
+        .prefetch_related('visits__travelers')
         .annotate(visit_count=Count('visits'))
     )
     if exclude_id:

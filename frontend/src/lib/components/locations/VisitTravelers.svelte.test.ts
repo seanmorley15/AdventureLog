@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { addMessages, init } from 'svelte-i18n';
@@ -43,71 +43,5 @@ describe('VisitTravelers', () => {
 	it('renders nothing without a travelers field', async () => {
 		render(VisitTravelers, { visit: visit(undefined), currentUserUuid: 'me' });
 		expect(page.getByRole('button').elements()).toHaveLength(0);
-	});
-});
-
-describe('VisitTravelers waiting for your answer', () => {
-	afterEach(() => vi.unstubAllGlobals());
-
-	const pendingVisit = (travelers: unknown[]) =>
-		({
-			id: 'v1',
-			needs_confirmation: true,
-			travelers: travelers.map((person: any) =>
-				person.uuid === 'me' ? { ...person, pending: true } : person
-			)
-		}) as never;
-
-	function mockConfirm(status = 200) {
-		const spy = vi.fn(async (url: string, _init?: RequestInit) =>
-			status === 204
-				? new Response(null, { status: 204 })
-				: new Response(JSON.stringify({ id: 'v1', needs_confirmation: false, travelers: [] }), {
-						status,
-						headers: { 'Content-Type': 'application/json' }
-					})
-		);
-		vi.stubGlobal('fetch', spy);
-		return spy;
-	}
-
-	it('asks whether you went, instead of the leave button, and marks you not confirmed', async () => {
-		render(VisitTravelers, { visit: pendingVisit([me, sam]), currentUserUuid: 'me' });
-		await expect.element(page.getByText(en.visits.did_you_go)).toBeVisible();
-		await expect.element(page.getByText(`You (${en.visits.not_confirmed}), sam`)).toBeVisible();
-		expect(page.getByRole('button', { name: en.visits.i_wasnt_there }).elements()).toHaveLength(0);
-	});
-
-	it('says yes with went: true and hands back the visit', async () => {
-		const spy = mockConfirm();
-		const onchange = vi.fn();
-		render(VisitTravelers, { visit: pendingVisit([me, sam]), currentUserUuid: 'me', onchange });
-		await page.getByRole('button', { name: en.notifications.yes_i_went }).click();
-		await vi.waitFor(() => expect(onchange).toHaveBeenCalled());
-		const [url, init] = spy.mock.calls[0];
-		expect(url).toBe('/api/visits/v1/confirm/');
-		expect(JSON.parse(String(init?.body))).toEqual({ went: true });
-		expect(onchange.mock.calls[0][0]).toMatchObject({ id: 'v1' });
-	});
-
-	it('says no straight away when others stay on it', async () => {
-		const spy = mockConfirm();
-		render(VisitTravelers, { visit: pendingVisit([me, sam]), currentUserUuid: 'me' });
-		await page.getByRole('button', { name: en.notifications.answer_no, exact: true }).click();
-		await vi.waitFor(() => expect(spy).toHaveBeenCalledOnce());
-		expect(JSON.parse(String(spy.mock.calls[0][1]?.body))).toEqual({ went: false });
-	});
-
-	it('asks first when no would delete the visit, then reports it gone', async () => {
-		const spy = mockConfirm(204);
-		const onchange = vi.fn();
-		render(VisitTravelers, { visit: pendingVisit([me]), currentUserUuid: 'me', onchange });
-		await page.getByRole('button', { name: en.notifications.answer_no, exact: true }).click();
-		await expect
-			.element(page.getByRole('dialog', { name: en.visits.delete_visit_title }))
-			.toBeVisible();
-		expect(spy).not.toHaveBeenCalled();
-		await page.getByRole('button', { name: en.visits.remove_me_from_visit }).click();
-		await vi.waitFor(() => expect(onchange).toHaveBeenCalledWith(null));
 	});
 });

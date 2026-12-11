@@ -807,8 +807,8 @@ export type Visit = {
 	notes: string;
 	timezone: string | null;
 	activities: Activity[];
-	/** Left out when the viewer may not see who was there. ``pending``: named before it started, not confirmed yet. */
-	travelers?: (TravelerSummary & { pending?: boolean })[];
+	/** Left out when the viewer may not see who was there. */
+	travelers?: TravelerSummary[];
 	/** Someone else put you on it before it started and you have not said whether you went. */
 	needs_confirmation?: boolean;
 	location: string;

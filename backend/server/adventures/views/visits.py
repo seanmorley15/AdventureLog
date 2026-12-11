@@ -11,7 +11,7 @@ from adventures.access.audience import can_edit
 from adventures.models import Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess
 from adventures.serializers import VisitSerializer
-from adventures.services import travelers, visit_confirm
+from adventures.services import travelers
 from adventures.services.day_plan.visit_sync import move_stop_to_visit
 from adventures.services.visited import ensure_not_in_future
 from adventures.services.visit_access import (
@@ -30,13 +30,6 @@ class VisitDeleteQuerySerializer(serializers.Serializer):
         default=False,
         help_text='Delete the visit for every traveler. Only the location owner may. Otherwise only you are '
         'removed from it.',
-    )
-
-
-class VisitConfirmSerializer(serializers.Serializer):
-    went = serializers.BooleanField(
-        help_text='`true`: you went, so the visit counts as visited for you. `false`: you did not, so you are '
-        'taken off it (as `leave` does).'
     )
 
 
@@ -105,11 +98,11 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         if not user or not user.is_authenticated:
             raise NotAuthenticated()
         reach = readable_visits_q(user)
-        if self.action in ('leave', 'confirm'):
+        if self.action == 'leave':
             reach |= Q(pk__in=Visit.objects.filter(travelers=user).values('pk'))
         # What the serializer reads (travelers and who may see them), loaded once for the whole page.
         return Visit.objects.filter(reach).select_related('location').prefetch_related(
-            'travelers', 'pending', 'location__collections__shared_with', 'activities'
+            'travelers', 'location__collections__shared_with', 'activities'
         )
 
     def perform_create(self, serializer):
@@ -216,33 +209,6 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         visit = self.get_object()
         travelers.join(visit, request.user)
         return Response(self.get_serializer(self.get_queryset().get(pk=visit.pk)).data)
-
-    @extend_schema(
-        request=VisitConfirmSerializer,
-        responses={
-            200: VisitSerializer,
-            204: OpenApiResponse(
-                description='`went: false`: the visit was deleted (you were its last traveler), or you can no '
-                'longer read it.'
-            ),
-            409: OpenApiResponse(response=ErrorSerializer, description='`not_pending`: you have nothing to confirm.'),
-        },
-    )
-    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
-    def confirm(self, request, pk=None):
-        """
-        Say whether you went
-
-        For someone another person put on the visit before it started (`needs_confirmation`). With
-        `went: true` it counts as visited for you from now on, and its region and city are marked.
-        With `went: false` you are taken off it, as `leave` does (a visit left with nobody is deleted).
-        Anyone else gets 409 `not_pending`.
-        """
-        went = validated(VisitConfirmSerializer, request.data)['went']
-        visit = self.get_object()
-        if visit_confirm.confirm(visit, request.user, went) == 'deleted':
-            return Response(status=status.HTTP_204_NO_CONTENT)
-        return self._still_readable(request, visit)
 
     def _still_readable(self, request, visit):
         """The visit, or 204 when the requester can no longer read it."""

@@ -9,7 +9,7 @@ they choose, in one transaction, with the usual rule that a visit left with nobo
 from django.db import transaction
 from django.db.models import Count
 
-VISIT_KINDS = ('visit_traveler_added', 'visit_traveler_removed', 'visit_confirm')
+VISIT_KINDS = ('visit_traveler_added', 'visit_traveler_removed')
 
 
 def note_visit_ids(note):

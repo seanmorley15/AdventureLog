@@ -97,14 +97,7 @@ def delete_stored_file(model_label, field_name, name):
 @app.periodic(cron='0 0 * * *')
 @app.task(name='adventures.sync_visited_regions', queueing_lock='adventures.sync_visited_regions', lock='adventures.sync_visited_regions')
 def sync_visited_regions_nightly(timestamp):
-    """
-    Midnight UTC: ask everyone waiting to confirm a visit that has now started whether they went
-    (``visit_confirm.ask_due``, once each), then mark the regions and cities of every user's
-    visited places as visited.
-    """
-    from adventures.services.visit_confirm import ask_due
-
-    ask_due()
+    """Midnight UTC: mark the regions and cities of every user's visited places as visited."""
     call_command('sync_visited_regions')
 
 

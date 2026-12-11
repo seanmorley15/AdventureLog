@@ -535,7 +535,7 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         # MapPinSerializer reads each place's visits and travelers (perspective_user, is_visited).
         locations = (
             Location.objects.filter(user=request.user).select_related('category__user', 'user')
-            .prefetch_related('visits__travelers', 'visits__pending', 'collections__shared_with')
+            .prefetch_related('visits__travelers', 'collections__shared_with')
         )
         query = params['q'].strip()
         if len(query) >= 2:

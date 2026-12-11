@@ -23,7 +23,7 @@ def get_collection_for_pdf(collection_id) -> Collection:
                 'locations',
                 queryset=Location.objects.select_related(
                     'category', 'country', 'region', 'city'
-                ).prefetch_related('visits__travelers', 'visits__pending', 'images', 'trails'),
+                ).prefetch_related('visits__travelers', 'images', 'trails'),
             ),
             'transportation_set',
             'note_set',

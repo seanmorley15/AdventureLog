@@ -1,24 +1,22 @@
 """
 The rules of a single visit: who sees it, who may change it or take someone off it, when it has
-started (by its own time zone), and "Did you go?" for someone named on a planned visit.
+started (by its own time zone).
 """
 import itertools
-from datetime import date, datetime, timedelta, timezone as tz
+from datetime import date, timedelta
 from unittest import mock
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
-from django.utils import timezone
 
 from adventures.access.file_permissions import check_file_permission
 from adventures.models import (
     Activity, Collection, CollectionGuestLink, CollectionItineraryItem, ContentAttachment, ContentImage, Location,
-    Notification, Visit, VisitTravelerPending,
+    Notification, Visit,
 )
 from adventures.services.day_plan import convert_collection, place_object
 from adventures.services.travelers import mark_regions_for_travelers, visited_by
 from adventures.services.user_stats import UserStatsService
-from adventures.services.visit_confirm import ask_due
 from adventures.services.visited import has_started, started_q
 from adventures.tests.base import make_user
 from adventures.tests.factories import PNG, ensure_geography
@@ -299,133 +297,3 @@ class StartedRuleTests(TravelerTestBase):
             mark_regions_for_travelers(place)
         self.assertTrue(VisitedRegion.objects.filter(user=self.owner, region=region).exists())
 
-
-def day(offset):
-    """All-day ``offset`` days from today (UTC)."""
-    today = timezone.now().astimezone(tz.utc).date() + timedelta(days=offset)
-    return datetime(today.year, today.month, today.day, tzinfo=tz.utc)
-
-
-class VisitConfirmTests(TravelerTestBase):
-    """"Did you go?": someone named by another person on a planned visit counts as visited only once they confirm."""
-
-    def setUp(self):
-        super().setUp()
-        _, self.region, _ = ensure_geography()
-        self.spouse = self.editor
-        self.place = Location.objects.create(user=self.owner, name='Cabin', region=self.region)
-        self.place.collections.add(self.trip)
-        # The trip runs around today, so its members see the visits on its dates.
-        Collection.objects.filter(pk=self.trip.pk).update(start_date=day(-30).date(), end_date=day(30).date())
-
-    def _plan(self, offset=10, who=None):
-        """The owner logs a visit ``offset`` days away naming the spouse (and themself)."""
-        self.as_user(self.owner)
-        response = self.client.post('/api/visits/', {
-            'location': str(self.place.id), 'start_date': day(offset).isoformat(),
-            'traveler_uuids': [str(u.uuid) for u in (who or [self.owner, self.spouse])],
-        }, format='json')
-        self.assertEqual(response.status_code, 201, response.content)
-        return Visit.objects.get(pk=response.data['id'])
-
-    def _visited(self, user):
-        return Location.objects.prefetch_related('visits__travelers', 'visits__pending').get(
-            pk=self.place.pk
-        ).is_visited_status(user)
-
-    def _after(self, days):
-        return mock.patch('django.utils.timezone.now', return_value=timezone.now() + timedelta(days=days))
-
-    def test_the_spouse_waits_until_they_confirm(self):
-        visit = self._plan()
-        self.assertTrue(VisitTravelerPending.objects.filter(visit=visit, user=self.spouse).exists())
-        self.assertFalse(VisitTravelerPending.objects.filter(visit=visit, user=self.owner).exists())
-        with self._after(11):
-            self.assertTrue(self._visited(self.owner))
-            self.assertFalse(self._visited(self.spouse))
-            self.assertEqual(UserStatsService().get_visited_locations_count(self.spouse), 0)
-            self.as_user(self.spouse)
-            self.assertIn(str(visit.id), {v['id'] for v in self.client.get('/api/visits/').data})
-            row = self.client.get(f'/api/visits/{visit.id}/').data
-            self.assertTrue(row['needs_confirmation'])
-            self.assertEqual({t['username']: t['pending'] for t in row['travelers']}, {'owner': False, 'editor': True})
-
-    def test_the_question_is_asked_once_after_the_date(self):
-        visit = self._plan()
-        self.assertEqual(ask_due(), 0)
-        with self._after(11):
-            self.assertEqual(ask_due(), 1)
-            self.assertEqual(ask_due(), 0)
-        note = Notification.objects.get(user=self.spouse, kind='visit_confirm')
-        self.assertEqual(note.actor_user, self.owner)
-        self.assertEqual(note.data['visit_id'], str(visit.id))
-        self.assertEqual(note.data['location_name'], 'Cabin')
-        self.assertEqual(note.data['start_date'], day(10).date().isoformat())
-        self.assertFalse(Notification.objects.filter(user=self.owner, kind='visit_confirm').exists())
-
-    def test_going_counts_it_and_marks_the_region(self):
-        visit = self._plan()
-        with self._after(11):
-            ask_due()
-            self.as_user(self.spouse)
-            response = self.client.post(f'/api/visits/{visit.id}/confirm/', {'went': True}, format='json')
-            self.assertEqual(response.status_code, 200, response.content)
-            self.assertFalse(response.data['needs_confirmation'])
-            self.assertTrue(self._visited(self.spouse))
-        self.assertTrue(VisitedRegion.objects.filter(user=self.spouse, region=self.region).exists())
-        self.assertFalse(Notification.objects.filter(user=self.spouse, kind='visit_confirm').exists())
-
-    def test_not_going_takes_them_off(self):
-        visit = self._plan()
-        with self._after(11):
-            self.as_user(self.spouse)
-            response = self.client.post(f'/api/visits/{visit.id}/confirm/', {'went': False}, format='json')
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(self.names(visit), ['owner'])
-        self.assertFalse(VisitTravelerPending.objects.exists())
-
-    def test_not_going_as_the_only_traveler_deletes_the_visit(self):
-        visit = self._plan(who=[self.spouse])
-        self.as_user(self.spouse)
-        response = self.client.post(f'/api/visits/{visit.id}/confirm/', {'went': False}, format='json')
-        self.assertEqual(response.status_code, 204, response.content)
-        self.assertFalse(Visit.objects.filter(pk=visit.pk).exists())
-
-    def test_someone_with_nothing_to_confirm_is_refused(self):
-        visit = self._plan()
-        self.as_user(self.owner)
-        response = self.client.post(f'/api/visits/{visit.id}/confirm/', {'went': True}, format='json')
-        self.assertEqual(response.status_code, 409, response.content)
-        self.assertEqual(response.data['code'], 'not_pending')
-
-    def test_a_visit_logged_after_the_fact_counts_at_once(self):
-        visit = self._plan(offset=-3)
-        self.assertFalse(VisitTravelerPending.objects.filter(visit=visit).exists())
-        self.assertTrue(self._visited(self.spouse))
-        self.assertTrue(VisitedRegion.objects.filter(user=self.spouse, region=self.region).exists())
-
-    def test_adding_yourself_never_waits(self):
-        visit = self.visit([self.owner], day(10), location=self.place)
-        self.as_user(self.spouse)
-        self.assertEqual(self.client.post(f'/api/visits/{visit.id}/join/').status_code, 200)
-        self.as_user(self.editor)
-        self.client.patch(f'/api/visits/{visit.id}/', {
-            'traveler_uuids': [str(self.owner.uuid), str(self.editor.uuid)],
-        }, format='json')
-        self.assertFalse(VisitTravelerPending.objects.filter(user=self.editor).exists())
-
-    def test_leaving_drops_the_wait(self):
-        visit = self._plan()
-        self.as_user(self.spouse)
-        self.client.post(f'/api/visits/{visit.id}/leave/')
-        self.assertFalse(VisitTravelerPending.objects.exists())
-        with self._after(11):
-            self.assertEqual(ask_due(), 0)
-
-    def test_the_nightly_job_asks(self):
-        from adventures.tasks import sync_visited_regions_nightly
-
-        self._plan()
-        with self._after(11), mock.patch('adventures.tasks.call_command'):
-            sync_visited_regions_nightly(0)
-        self.assertEqual(Notification.objects.filter(user=self.spouse, kind='visit_confirm').count(), 1)

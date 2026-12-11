@@ -21,7 +21,6 @@ class Notification(models.Model):
         VISIT_TRAVELER_ADDED = 'visit_traveler_added', 'Added to a visit'
         COLLECTION_MEMBER_REMOVED = 'collection_member_removed', 'Removed from a collection'
         VISIT_TRAVELER_REMOVED = 'visit_traveler_removed', 'Removed from a visit'
-        VISIT_CONFIRM = 'visit_confirm', 'Asked whether you went'
         COLLECTION_INVITE = 'collection_invite', 'Invited to a collection'
 
     id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, primary_key=True)

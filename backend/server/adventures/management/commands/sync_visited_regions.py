@@ -145,7 +145,7 @@ class Command(BaseCommand):
         # Get all visited locations with their region and city data in a single query
         visited_locations = Location.objects.filter(
             where_ive_been_q(user_id)
-        ).select_related('region', 'city').prefetch_related('visits__travelers', 'visits__pending')
+        ).select_related('region', 'city').prefetch_related('visits__travelers')
         
         # Collect unique regions and cities from visited locations
         regions_to_mark = set()

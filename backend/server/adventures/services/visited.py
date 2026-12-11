@@ -1,9 +1,7 @@
 """
 Whether a visit counts as visited for a person.
 
-A visit counts for someone when it has started and they are among its travelers, unless another
-person named them on it before it started and they have not confirmed yet (``VisitTravelerPending``,
-see ``services/visit_confirm``).
+A visit counts for someone when it has started and they are among its travelers.
 
 When a visit has started, by its own time zone:
 
@@ -125,25 +123,22 @@ def started_q(now=None, prefix=''):
 
 def counts_for(visit, user, now=None):
     """
-    Whether ``visit`` (loaded with ``travelers`` and, ideally, ``pending``) counts as visited for
-    ``user`` (a user or a pk): started, they travelled, and they are not waiting to confirm.
+    Whether ``visit`` (loaded with ``travelers``) counts as visited for ``user`` (a user or a pk):
+    it has started and they travelled.
     """
     user_id = getattr(user, 'pk', user)
-    if not has_started(visit, now) or not any(t.pk == user_id for t in visit.travelers.all()):
-        return False
-    return not any(row.user_id == user_id for row in visit.pending.all())
+    return has_started(visit, now) and any(t.pk == user_id for t in visit.travelers.all())
 
 
 def counted_q(user, now=None, prefix=''):
     """``Q`` over visits that count as visited for ``user``: ``counts_for`` in the database."""
-    from adventures.models import Visit, VisitTravelerPending
+    from adventures.models import Visit
 
     user_field = Visit.travelers.field.m2m_reverse_name()
     user_id = getattr(user, 'pk', user)
     visit = f'{prefix}pk' if prefix else 'pk'
     travelled = Visit.travelers.through.objects.filter(**{user_field: user_id}).values('visit_id')
-    waiting = VisitTravelerPending.objects.filter(user_id=user_id).values('visit_id')
-    return started_q(now, prefix) & Q(**{f'{visit}__in': travelled}) & ~Q(**{f'{visit}__in': waiting})
+    return started_q(now, prefix) & Q(**{f'{visit}__in': travelled})
 
 
 def visited_by(user, now=None):
@@ -175,22 +170,18 @@ def where_ive_been_q(user):
 
 def mark_regions_for_travelers(location):
     """
-    Mark the location's region and city as visited for everyone a started visit there counts for
-    (travelers who are not waiting to confirm).
+    Mark the location's region and city as visited for everyone a started visit there counts for.
     """
-    from django.db.models import Exists, OuterRef
-
-    from adventures.models import Visit, VisitTravelerPending
+    from adventures.models import Visit
     from worldtravel.services import mark_cities_visited, mark_regions_visited
 
     if not (location.region_id or location.city_id):
         return
     user_field = Visit.travelers.field.m2m_reverse_name()
-    waiting = VisitTravelerPending.objects.filter(visit_id=OuterRef('visit_id'), user_id=OuterRef(user_field))
     user_ids = set(
         Visit.travelers.through.objects.filter(
             visit__in=Visit.objects.filter(started_q(), location_id=location.pk).values('pk')
-        ).exclude(Exists(waiting)).values_list(user_field, flat=True)
+        ).values_list(user_field, flat=True)
     )
     for user_id in user_ids:
         if location.region_id:

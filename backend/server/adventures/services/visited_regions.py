@@ -17,7 +17,7 @@ def sync_visited_regions(user):
     locations = (
         Location.objects.filter(where_ive_been_q(user))
         .select_related('region', 'city')
-        .prefetch_related('visits__travelers', 'visits__pending')
+        .prefetch_related('visits__travelers')
     )
     for location in locations:
         if not location.is_visited_status(user):

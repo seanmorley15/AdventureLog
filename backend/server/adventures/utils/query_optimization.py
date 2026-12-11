@@ -27,7 +27,6 @@ def location_prefetches():
         Prefetch('trails', queryset=Trail.objects.select_related('user')),
         Prefetch('visits__activities', queryset=Activity.objects.select_related('user', 'day', 'promoted_activity__visit')),
         'visits__travelers',
-        'visits__pending',
         'collections__shared_with',
     ]
 

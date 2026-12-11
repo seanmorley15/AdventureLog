@@ -130,28 +130,15 @@ def clear_notifications_when_a_traveler_leaves(sender, instance, action, reverse
 
 
 @receiver(m2m_changed, sender=Visit.travelers.through)
-def drop_pending_when_a_traveler_leaves(sender, instance, action, reverse=False, pk_set=None, **kwargs):
-    """Someone no longer on a visit has nothing left to confirm about it."""
-    from adventures.models import VisitTravelerPending
-
-    if action == 'post_clear':
-        if reverse:
-            VisitTravelerPending.objects.filter(user=instance).delete()
-        else:
-            VisitTravelerPending.objects.filter(visit=instance).delete()
-    elif action == 'post_add' and pk_set:
-        # Back on the visit: an earlier "you were taken off it" is out of date.
+def clear_removals_when_a_traveler_is_back(sender, instance, action, reverse=False, pk_set=None, **kwargs):
+    """Back on a visit: an earlier "you were taken off it" is out of date."""
+    if action == 'post_add' and pk_set:
         from adventures.services.notifications import clear_visit_notifications
 
         if reverse:
             clear_visit_notifications(pk_set, [instance.pk], removals=True)
         else:
             clear_visit_notifications([instance.pk], pk_set, removals=True)
-    elif action == 'post_remove' and pk_set:
-        if reverse:
-            VisitTravelerPending.objects.filter(user=instance, visit_id__in=pk_set).delete()
-        else:
-            VisitTravelerPending.objects.filter(visit=instance, user_id__in=pk_set).delete()
 
 
 @receiver(pre_delete, sender=Visit)
