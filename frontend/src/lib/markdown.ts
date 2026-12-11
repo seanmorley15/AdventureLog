@@ -1,62 +1,41 @@
 import { Marked, Renderer, type Tokens } from 'marked';
 
-const HTML_ESCAPES: Record<string, string> = {
-	'&': '&amp;',
-	'<': '&lt;',
-	'>': '&gt;',
-	'"': '&quot;',
-	"'": '&#39;'
-};
+import {
+	balanceTags,
+	escapeHtml,
+	isSafeImageSrc,
+	isSafeUrl,
+	sanitizeHtml,
+	WEB_LINK
+} from './html-sanitize';
 
-export function escapeHtml(value: string): string {
-	return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
-}
-
-const SAFE_URL_SCHEMES = new Set(['http', 'https', 'mailto', 'tel']);
-
-/**
- * Whether a link or image address may be put in an href/src. Relative addresses and
- * http(s), mailto and tel are fine; javascript:, data:, vbscript: and anything else are not.
- * Entities and the control characters a browser ignores inside a scheme are undone first,
- * so `java&#x09;script:` or `javascript&colon;` cannot slip through.
- */
-export function isSafeUrl(href: string | null | undefined): boolean {
-	if (!href) return false;
-	const decoded = href
-		.replace(/&#x([0-9a-f]+);?/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
-		.replace(/&#(\d+);?/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
-		.replace(/&colon;/gi, ':')
-		.replace(/&(tab|newline);/gi, '')
-		// eslint-disable-next-line no-control-regex
-		.replace(/[\u0000- \u007f-\u009f]/g, '');
-	const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(decoded);
-	if (!scheme) return true; // relative path, fragment or query
-	return SAFE_URL_SCHEMES.has(scheme[1].toLowerCase());
-}
+export { escapeHtml, isSafeUrl };
 
 /**
  * Markdown for text other people wrote (notes, descriptions).
  *
  * It needs no DOM, so the server render and the browser render are identical: Svelte does
  * not repair an {@html} block that differs after hydration, and DOMPurify cannot run on
- * the server. Raw HTML in the source is shown as text, and links or images with an unsafe
+ * the server. Raw HTML goes through `sanitizeHtml`: formatting, tables, images and safe
+ * inline styles are kept, anything else is shown as text. Links or images with an unsafe
  * scheme lose their address. Links to other websites open in a new tab, so a reader keeps
  * their place; in-app, mailto and tel links stay in the same tab.
  */
-const WEB_LINK = /^(https?:)?\/\//i;
-
 const safeMarked = new Marked({
 	gfm: true,
 	async: false,
 	walkTokens(token) {
-		if (token.type === 'link' || token.type === 'image') {
-			const link = token as Tokens.Link | Tokens.Image;
+		if (token.type === 'link') {
+			const link = token as Tokens.Link;
 			if (!isSafeUrl(link.href)) link.href = '#';
+		} else if (token.type === 'image') {
+			const image = token as Tokens.Image;
+			if (!isSafeImageSrc(image.href)) image.href = '#';
 		}
 	},
 	renderer: {
 		html(token: Tokens.HTML | Tokens.Tag) {
-			return escapeHtml(token.text);
+			return sanitizeHtml(token.text);
 		},
 		link(this: Renderer, token: Tokens.Link) {
 			const html = Renderer.prototype.link.call(this, token);
@@ -68,7 +47,7 @@ const safeMarked = new Marked({
 
 export function renderMarkdown(value: string | null | undefined): string {
 	if (!value) return '';
-	return safeMarked.parse(String(value)) as string;
+	return balanceTags(safeMarked.parse(String(value)) as string);
 }
 
 /**
