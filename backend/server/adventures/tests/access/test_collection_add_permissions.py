@@ -2,7 +2,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory, APITestCase, force_authenticate
 
-from adventures.models import Collection, CollectionMember
+from adventures.models import Collection, CollectionMember, Location
 from adventures.permissions import ensure_can_add_to_collections
 from users.models import CustomUser
 
@@ -57,3 +57,21 @@ class EnsureCanAddToCollectionsTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, 403, response.content)
+
+    def test_an_editor_creates_a_location_with_a_category_in_the_owners_collection(self):
+        # v0.14.0 answered 500 here: the category was the editor's, the place the owner's (#1447).
+        self.client.force_authenticate(user=self.editor)
+
+        response = self.client.post(
+            '/api/locations/',
+            {
+                'name': 'Hut',
+                'collections': [str(self.trip.id)],
+                'category': {'name': 'lodging', 'display_name': 'Lodging', 'icon': '🛏️'},
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 201, response.content)
+        place = Location.objects.get(id=response.json()['id'])
+        self.assertEqual((place.user_id, place.category.user_id), (self.owner.id, self.owner.id))
