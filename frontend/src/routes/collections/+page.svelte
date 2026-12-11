@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { apiErrorMessage } from '#lib/api/index.js';
-	import { run } from 'svelte/legacy';
 
 	import { enhance } from '$app/forms';
 	import { jobErrorMessage, waitForJob } from '#lib/jobs.js';
@@ -52,7 +51,10 @@
 
 	let next: string | null = $derived(data.props.next || null);
 	let previous: string | null = $derived(data.props.previous || null);
-	let count = $state(0);
+	let serverCount = $state(0);
+	let loadedPageLength = $state(0);
+	// The server's total, moved by whatever was added or removed on this page since it loaded.
+	let count = $derived(Math.max(0, serverCount + collections.length - loadedPageLength));
 	let totalPages = $derived(Math.ceil(count / resultsPerPage));
 	let currentPage: number = $state(1);
 	let orderBy = $state('updated_at');
@@ -66,7 +68,8 @@
 		collections = data.props.adventures || [];
 		sharedCollections = data.props.sharedCollections || [];
 		archivedCollections = data.props.archivedCollections || [];
-		count = data.props.count || 0;
+		serverCount = data.props.count || 0;
+		loadedPageLength = collections.length;
 		currentPage = data.props.currentPage || 1;
 		orderBy = data.props.order_by || 'updated_at';
 		orderDirection = data.props.order_direction || 'asc';
@@ -90,7 +93,7 @@
 
 	let currentCount = $derived(
 		activeView === 'owned'
-			? collections.length
+			? count
 			: activeView === 'shared'
 				? sharedCollections.length
 				: activeView === 'archived'
@@ -99,13 +102,6 @@
 						? invites.length
 						: 0
 	);
-
-	// Optionally, keep count in sync with collections only for owned view
-	run(() => {
-		if (activeView === 'owned' && count !== collections.length) {
-			count = collections.length;
-		}
-	});
 
 	async function goToPage(pageNum: number) {
 		const url = new URL(page.url.href);
