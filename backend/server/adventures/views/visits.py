@@ -7,6 +7,7 @@ from rest_framework.exceptions import NotAuthenticated, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from adventures.access.audience import can_edit
 from adventures.models import Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess
 from adventures.serializers import VisitSerializer
@@ -118,6 +119,11 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, location):
             raise PermissionDenied("You do not have permission to add a visit to this location.")
         data = serializer.validated_data
+        trip = data.get('collection')
+        if trip is not None and not (
+            can_edit(self.request, trip) and trip.locations.filter(pk=location.pk).exists()
+        ):
+            raise PermissionDenied('You can only mark a visit from a collection you can edit that holds this location.')
         ensure_visit_in_trip_dates(
             self.request, location, data.get('start_date'), data.get('end_date'), data.get('timezone')
         )
@@ -151,6 +157,8 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, instance.location):
             raise PermissionDenied("You do not have permission to update this visit.")
         ensure_can_change_visit(self.request, instance)
+        # The trip a visit was marked from is fixed.
+        serializer.validated_data.pop('collection', None)
         # Moving a visit's dates follows the trip rule; changing its notes or travelers does not.
         data = serializer.validated_data
         dates = {field: data.get(field, getattr(instance, field)) for field in ('start_date', 'end_date', 'timezone')}

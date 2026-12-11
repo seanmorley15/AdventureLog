@@ -3,7 +3,7 @@
 import logging
 from adventures.serializers.common import _build_profile_pic_url
 from adventures.services.travelers import visible_travelers
-from adventures.models import Visit, Trail, Activity
+from adventures.models import Activity, Collection, Trail, Visit
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 from core.serializers import CustomModelSerializer
@@ -445,10 +445,16 @@ class VisitSerializer(serializers.ModelSerializer):
         'A new visit defaults to you.',
     )
 
+    collection = serializers.PrimaryKeyRelatedField(
+        queryset=Collection.objects.all(), required=False, allow_null=True,
+        help_text='The trip it was marked visited from; its members see it. Set it when creating a visit from a '
+        'trip you can edit that holds the location. It cannot be changed afterwards.',
+    )
+
     class Meta:
         model = Visit
         fields = [
-            'id', 'start_date', 'end_date', 'timezone', 'notes', 'activities', 'location',
+            'id', 'start_date', 'end_date', 'timezone', 'notes', 'activities', 'location', 'collection',
             'travelers', 'traveler_uuids', 'needs_confirmation', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'needs_confirmation']
@@ -571,4 +577,5 @@ class LocationVisitSerializer(VisitSerializer):
         list_serializer_class = VisibleVisitListSerializer
         # Travelers are not changed by saving a location, so they are read only here.
         fields = [name for name in VisitSerializer.Meta.fields if name != 'traveler_uuids']
-        read_only_fields = ['location', 'created_at', 'updated_at']
+        # A location's own form never ties a visit to a trip: that is Mark visited's job.
+        read_only_fields = ['location', 'collection', 'created_at', 'updated_at']

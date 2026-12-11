@@ -351,40 +351,31 @@ def detach_if_traveler(visit, user):
         return 'kept'
 
 
-def claimable_by(collection):
+def trip_visits_q(collection):
     """
-    ``Q`` over visits a trip may take as its own: ones its itinerary logged, or ones no other
-    collection's itinerary logged. A visit another trip logged on overlapping dates stays that trip's.
-    """
-    from django.db.models import Q
-
-    from adventures.models import CollectionItineraryItem
-
-    logged = CollectionItineraryItem.objects.filter(logged_visit__isnull=False)
-    return Q(pk__in=logged.filter(collection=collection).values('logged_visit_id')) | ~Q(
-        pk__in=logged.exclude(collection=collection).values('logged_visit_id')
-    )
-
-
-def trip_visits(collection):
-    """
-    The visits that belong to a trip: the ones its itinerary logged, plus, when the trip has
-    dates, visits to its locations that started on those days (inclusive, by date) that no other
-    collection's itinerary logged (``claimable_by``). An undated trip owns only the visits it
-    logged, so an earlier visit to the same place stays out.
+    ``Q`` over the visits that belong to a trip: the ones marked visited from it (``Visit.collection``),
+    plus, when the trip has dates, older visits with no trip to its locations that started on those
+    days (inclusive, by date). A visit another trip marked stays that trip's, and an undated trip owns
+    only what was marked from it. The plan changing (a stop removed or moved) changes none of this.
     """
     from django.db.models import Q
 
-    from adventures.models import Visit
-
-    belongs = Q(pk__in=collection.itinerary_items.filter(logged_visit__isnull=False).values('logged_visit_id'))
+    belongs = Q(collection=collection)
     if collection.start_date and collection.end_date:
         belongs |= Q(
+            collection__isnull=True,
             location__collections=collection,
             start_date__date__gte=collection.start_date,
             start_date__date__lte=collection.end_date,
-        ) & claimable_by(collection)
-    return Visit.objects.filter(belongs).distinct()
+        )
+    return belongs
+
+
+def trip_visits(collection):
+    """The visits that belong to a trip (``trip_visits_q``)."""
+    from adventures.models import Visit
+
+    return Visit.objects.filter(trip_visits_q(collection)).distinct()
 
 
 def _trip_gains(collection, users, visit_ids=None):

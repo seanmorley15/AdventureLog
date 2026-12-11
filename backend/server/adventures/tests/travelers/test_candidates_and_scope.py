@@ -120,10 +120,11 @@ class TravelerScopeTests(TravelerTestBase):
     def test_join_is_for_people_who_reach_the_location(self):
         visit = self.visit([self.owner])
         self.as_user(self.carol)
-        # A visit of Lofoten (on its dates) is not Carol's to join; one Offsite logged is.
+        # A visit of Lofoten (on its dates) is not Carol's to join; one marked from Offsite is.
         self.assertEqual(self.client.post(f'/api/visits/{visit.id}/join/').status_code, 404)
         item, _ = place_object(self.offsite, ContentType.objects.get_for_model(Location), self.hut.pk)
         CollectionItineraryItem.objects.filter(pk=item.pk).update(logged_visit=visit)
+        Visit.objects.filter(pk=visit.pk).update(collection=self.offsite)
         self.assertEqual(self.client.post(f'/api/visits/{visit.id}/join/').status_code, 200)
 
 

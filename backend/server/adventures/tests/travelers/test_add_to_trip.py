@@ -5,7 +5,7 @@ undated, or only the ones chosen), and the preview says what that would do witho
 from django.core.cache import cache
 from django.test import override_settings
 
-from adventures.models import CollectionActivity, CollectionItineraryItem, Location
+from adventures.models import CollectionActivity, CollectionItineraryItem, Location, Visit
 from adventures.tests.travelers.helpers import TravelerTestBase, utc
 
 
@@ -60,6 +60,7 @@ class AddToTripTests(TravelerTestBase):
         logged = self.visit([self.owner], at(2026, 6, 2))
         unlogged = self.visit([self.owner], at(2026, 6, 2))
         CollectionItineraryItem.objects.filter(pk=self.stop.pk).update(logged_visit=logged)
+        Visit.objects.filter(pk=logged.pk).update(collection=self.trip)
         response = self._post(self.owner, [self.editor])
         self.assertEqual(response.json(), {'visits': 1, 'locations': 1})
         self.assertEqual(self.names(logged), ['editor', 'owner'])

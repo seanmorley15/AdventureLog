@@ -5,9 +5,8 @@ A visit to a place you reach (you own it, or own or belong to a collection holdi
 you when:
 
 - you travelled on it,
-- it belongs to a trip you own or belong to: that trip's itinerary logged it, or it is one of the
-  trip's ``trip_visits`` (a visit to one of its places that started on its dates and no other
-  collection's itinerary logged), or
+- it belongs to a trip you own or belong to (``travelers.trip_visits_q``): it was marked visited
+  from that trip, or it has no trip and started on the trip's dates, or
 - you own the place (the owner sees every visit to it).
 
 Every other visit is left out entirely, never redacted: it is not listed, a direct read is a 404,
@@ -61,17 +60,11 @@ def visible_visits_q(requester):
     ``Q`` over visits ``requester`` may see, wherever the place is (combine it with ``reachable_q``):
     their own travel, visits of their trips, and every visit to a place they own. Subqueries only.
     """
-    from adventures.models import Collection, CollectionItineraryItem, Visit
+    from adventures.models import Collection, Visit
 
     trips = _trips(requester)
-    logged_by_trip = CollectionItineraryItem.objects.filter(
-        collection__in=trips, logged_visit__isnull=False
-    ).values('logged_visit_id')
-    # A visit another collection's itinerary logged is that trip's, not one found by date.
-    logged_elsewhere = CollectionItineraryItem.objects.filter(logged_visit=OuterRef(OuterRef('pk'))).exclude(
-        collection=OuterRef('pk')
-    )
-    # The visit's start date, as ``trip_visits`` reads it (``start_date__date``).
+    # Same rule as ``travelers.trip_visits_q``: marked from one of their trips, or an older visit with
+    # no trip that started within the dates of one of their trips holding the place.
     started_on = TruncDate(ExpressionWrapper(OuterRef('start_date'), output_field=DateTimeField()))
     on_trip_dates = Collection.objects.filter(
         pk__in=trips,
@@ -80,8 +73,8 @@ def visible_visits_q(requester):
         end_date__isnull=False,
         start_date__lte=started_on,
         end_date__gte=started_on,
-    ).filter(~Exists(logged_elsewhere))
-    q = Q(pk__in=logged_by_trip) | Exists(on_trip_dates)
+    )
+    q = Q(collection__in=trips) | (Q(collection__isnull=True) & Exists(on_trip_dates))
     user = _account(requester)
     if user is not None:
         user_field = Visit.travelers.field.m2m_reverse_name()

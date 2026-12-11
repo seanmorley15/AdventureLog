@@ -14,16 +14,17 @@ from .spans import span_bounds
 
 def _visit_on_dates(location_id, start, end, collection, actor=None):
     """
-    An existing visit whose dates overlap this stop. The earliest start wins. A visit another
-    collection's itinerary logged is never taken (``claimable_by``): it is that trip's. With an
+    An existing visit whose dates overlap this stop. The earliest start wins. Only a visit of this
+    trip or of no trip is taken; a visit another trip marked is that trip's. With an
     ``actor``, only a visit they may see (``visit_access``: theirs, one of a trip they are on, or any
     at their own place) is taken, never one that exists only in the owner's other trips.
     """
+    from django.db.models import Q
+
     from adventures.models import Visit
-    from adventures.services.travelers import claimable_by
     from adventures.services.visit_access import visible_visits_q
 
-    visits = Visit.objects.filter(claimable_by(collection), location_id=location_id)
+    visits = Visit.objects.filter(Q(collection=collection) | Q(collection__isnull=True), location_id=location_id)
     if actor is not None:
         visits = visits.filter(visible_visits_q(actor))
     match = None
@@ -42,8 +43,8 @@ def log_visited(item, visit_date=None, travelers=None, actor=None):
     """
     Create one visit for a location placement, or return one that already covers it.
 
-    A visit logged earlier on these dates is linked instead of copied, unless another
-    collection's itinerary logged it (that one stays the other trip's). Uses the
+    A visit of this trip, or of no trip, already on these dates is linked instead of copied (and then
+    belongs to this trip); one another trip marked stays that trip's. The visit records the trip. Uses the
     projected date; ``visit_date`` is required when the trip has no anchor or the
     placement is in Ideas. Both visit bounds are always set.
 
@@ -79,6 +80,10 @@ def log_visited(item, visit_date=None, travelers=None, actor=None):
 
         existing = _visit_on_dates(item.object_id, start_day, end_day or start_day, item.collection, actor)
         if existing is not None:
+            if existing.collection_id is None:
+                # An older visit with no trip, marked from this one, now belongs to it.
+                existing.collection = item.collection
+                existing.save(update_fields=['collection', 'updated_at'])
             item.logged_visit = existing
             item.save(update_fields=['logged_visit', 'updated_at'])
             traveler_rules.add_travelers(existing, people, actor, item.collection)
@@ -96,6 +101,7 @@ def log_visited(item, visit_date=None, travelers=None, actor=None):
             start_date=all_day(start_day),
             end_date=all_day(end_day or start_day),
             timezone=item.timezone or None,
+            collection=item.collection,
         )
         if people:
             # Replaces the owner default: someone logging alone is the only traveler.
