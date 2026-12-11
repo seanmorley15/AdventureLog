@@ -12,6 +12,7 @@ from adventures.models import Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess
 from adventures.serializers import VisitSerializer
 from adventures.services import travelers, visit_confirm
+from adventures.services.visited import ensure_not_in_future
 from adventures.services.visit_access import (
     ensure_can_change_visit,
     ensure_visit_in_trip_dates,
@@ -124,6 +125,7 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
             can_edit(self.request, trip) and trip.locations.filter(pk=location.pk).exists()
         ):
             raise PermissionDenied('You can only mark a visit from a collection you can edit that holds this location.')
+        ensure_not_in_future(data.get('start_date'), data.get('timezone'))
         ensure_visit_in_trip_dates(
             self.request, location, data.get('start_date'), data.get('end_date'), data.get('timezone')
         )
@@ -163,6 +165,7 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         data = serializer.validated_data
         dates = {field: data.get(field, getattr(instance, field)) for field in ('start_date', 'end_date', 'timezone')}
         if any(dates[field] != getattr(instance, field) for field in dates):
+            ensure_not_in_future(dates['start_date'], dates['timezone'])
             ensure_visit_in_trip_dates(
                 self.request, instance.location, dates['start_date'], dates['end_date'], dates['timezone']
             )

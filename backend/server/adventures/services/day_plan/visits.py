@@ -89,6 +89,9 @@ def log_visited(item, visit_date=None, travelers=None, actor=None):
             traveler_rules.add_travelers(existing, people, actor, item.collection)
             return existing, False
 
+        from adventures.services.visited import ensure_not_in_future
+
+        ensure_not_in_future(all_day(start_day))
         if actor is not None:
             from adventures.models import Location
             from adventures.services.visit_access import ensure_visit_in_trip_dates

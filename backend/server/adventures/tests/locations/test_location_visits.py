@@ -50,7 +50,7 @@ class LocationVisitSyncTests(APITestCase):
         self.assertEqual([v['id'] for v in response.json()['visits']], [str(self.first.id)])
 
     def test_visit_without_an_id_is_created(self):
-        new_start = timezone.now() + timedelta(days=3)
+        new_start = timezone.now() - timedelta(days=3)
         response = self.client.patch(
             self.url,
             {
@@ -70,7 +70,7 @@ class LocationVisitSyncTests(APITestCase):
         self.assertTrue(Visit.objects.filter(pk=self.second.pk).exists())
 
     def test_clients_that_send_no_ids_still_replace_the_list(self):
-        new_start = timezone.now() + timedelta(days=3)
+        new_start = timezone.now() - timedelta(days=3)
         response = self.client.patch(
             self.url,
             {'visits': [{'start_date': new_start.isoformat(), 'end_date': new_start.isoformat(), 'notes': 'only'}]},

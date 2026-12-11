@@ -540,6 +540,7 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
         visit they may not see (``visit_access``), is ignored, never adopted. Changing a visit
         they may not change is a 403 ``visit_not_editable``; sending it back unchanged is not.
         """
+        from adventures.services.visited import ensure_not_in_future
         from adventures.services.visit_access import (
             ensure_can_change_visit,
             ensure_visit_in_trip_dates,
@@ -562,6 +563,7 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
                 continue
             visit = existing.get(visit_id)
             if visit is None:
+                ensure_not_in_future(visit_data.get('start_date'), visit_data.get('timezone'))
                 ensure_visit_in_trip_dates(
                     request, location, visit_data.get('start_date'), visit_data.get('end_date'),
                     visit_data.get('timezone'),
@@ -577,6 +579,9 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
                 continue
             ensure_can_change_visit(request, visit)
             if changed.keys() & {'start_date', 'end_date', 'timezone'}:
+                ensure_not_in_future(
+                    visit_data.get('start_date', visit.start_date), visit_data.get('timezone', visit.timezone)
+                )
                 ensure_visit_in_trip_dates(
                     request, location, visit_data.get('start_date', visit.start_date),
                     visit_data.get('end_date', visit.end_date), visit_data.get('timezone', visit.timezone),

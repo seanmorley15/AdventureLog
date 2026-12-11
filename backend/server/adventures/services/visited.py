@@ -44,6 +44,29 @@ def today_in(tz_name, now=None):
     return (now or timezone.now()).astimezone(_tzinfo(tz_name)).date()
 
 
+# The zone whose date is furthest ahead (UTC+14). A visit with no time zone is a date, not an
+# instant: it is in the future only once no place on Earth has reached that date yet.
+_FURTHEST_AHEAD = 'Pacific/Kiritimati'
+
+
+def ensure_not_in_future(start, timezone_name=None, now=None):
+    """
+    Refuse a visit that starts after today: a visit records a day that has happened. Today is the
+    visit's own time zone's, or, without one, the latest date anywhere. A 400 ``visit_in_future``.
+    """
+    from adventures.services.day_plan.dates import local_date
+    from adventures.services.travelers import TravelerError
+
+    day = local_date(start, timezone_name)
+    if day is None:
+        return
+    if day > today_in(timezone_name or _FURTHEST_AHEAD, now):
+        raise TravelerError(
+            'A visit records a day that has happened. Add it to the plan instead.',
+            code='visit_in_future', status=400,
+        )
+
+
 def has_started(visit, now=None):
     """Whether the visit's start date is on or before today in its own time zone."""
     from adventures.services.day_plan.dates import local_date
