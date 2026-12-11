@@ -55,6 +55,11 @@ class Visit(models.Model):
     timezone = models.CharField(max_length=50, choices=[(tz, tz) for tz in TIMEZONES], null=True, blank=True)
     notes = models.TextField(blank=True, null=True)
     travelers = models.ManyToManyField(User, related_name='visits_traveled', blank=True)
+    # The trip it was marked visited from. Its members see it whatever happens to the plan later.
+    # None for a visit added outside any trip (and for older visits never logged from a plan).
+    collection = models.ForeignKey(
+        'Collection', on_delete=models.SET_NULL, null=True, blank=True, related_name='visits'
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
