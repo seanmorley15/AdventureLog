@@ -8453,9 +8453,10 @@ paths:
           description: The resource does not exist, or you cannot see it (`not_found`).
     put:
       operationId: locations_update
-      description: Collaborators change visits, photos and collection links; `name`,
-        `description`, `category`, `is_public`, `location` and the coordinates are
-        kept as the owner set them.
+      description: 'The owner, and editors of a collection the location is in, change
+        its details. A category is always one of the owner''s. Only the owner changes
+        `is_public`: anyone else changing it gets a 403. `can_edit` on a location
+        says whether you may.'
       summary: Replace a location
       parameters:
       - in: header
@@ -17698,6 +17699,12 @@ components:
           description: 'Whether you may delete the place: you own it, or you added
             it and it is still only yours.'
           readOnly: true
+        can_edit:
+          type: boolean
+          description: 'Whether you may change the place: you own it, or you can edit
+            a collection it is in (owner, editor or guest editor). Only the owner
+            changes `is_public`.'
+          readOnly: true
         city:
           allOf:
           - $ref: '#/components/schemas/City'
@@ -17733,6 +17740,7 @@ components:
       - added_by
       - attachments
       - can_delete
+      - can_edit
       - city
       - country
       - created_at
@@ -17936,6 +17944,12 @@ components:
           description: 'Whether you may delete the place: you own it, or you added
             it and it is still only yours.'
           readOnly: true
+        can_edit:
+          type: boolean
+          description: 'Whether you may change the place: you own it, or you can edit
+            a collection it is in (owner, editor or guest editor). Only the owner
+            changes `is_public`.'
+          readOnly: true
         price:
           type: string
           format: decimal
@@ -17951,6 +17965,7 @@ components:
       required:
       - added_by
       - can_delete
+      - can_edit
       - category
       - collections
       - created_at
@@ -18070,6 +18085,12 @@ components:
           description: 'Whether you may delete the place: you own it, or you added
             it and it is still only yours.'
           readOnly: true
+        can_edit:
+          type: boolean
+          description: 'Whether you may change the place: you own it, or you can edit
+            a collection it is in (owner, editor or guest editor). Only the owner
+            changes `is_public`.'
+          readOnly: true
         city:
           allOf:
           - $ref: '#/components/schemas/City'
@@ -18113,6 +18134,7 @@ components:
       - added_by
       - attachments
       - can_delete
+      - can_edit
       - city
       - country
       - created_at

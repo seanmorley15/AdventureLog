@@ -244,6 +244,10 @@
 	// Creator avatar helpers
 	// Who added the place: the creator when the server says, else the owner (places from before creators were recorded).
 	let creator = $derived(adventure.added_by ?? adventure.user);
+	// Owner, or an editor of a collection holding it. Viewers see the menu but cannot change the place.
+	let canEdit = $derived(
+		adventure.can_edit ?? Boolean(user?.uuid && adventure.user?.uuid === user.uuid)
+	);
 	// "Added by you" only tells anyone something when others are on the collection too.
 	let collectionShared = $derived(
 		(collection?.shared_with?.length ?? 0) > 0 || (collection?.collaborators?.length ?? 0) > 1
@@ -351,32 +355,34 @@
 					<Launch class="h-5 w-5" />
 				</button>
 				{#if !readOnly}
-					{#if (adventure.user && adventure.user.uuid == user?.uuid) || (collection && user && collection.shared_with?.includes(user.uuid)) || (collection && user && collection.user == user.uuid)}
+					{#if canEdit || (collection && user && collection.shared_with?.includes(user.uuid)) || (collection && user && collection.user == user.uuid)}
 						<CardActionsMenu
 							label={$t('adventures.location_actions') || 'Location actions'}
 							busy={isEditLoading || isLoadingDeletePreview}
 						>
 							{#snippet children({ close })}
-								<li>
-									<button onclick={editAdventure} disabled={isEditLoading}>
-										{#if isEditLoading}
-											<span class="loading loading-spinner loading-xs"></span>
-										{:else}
-											<FileDocumentEdit class="h-4 w-4" />
-										{/if}
-										{$t('adventures.edit_location')}
-									</button>
-								</li>
-								<li>
-									<button type="button" onclick={editVisits} disabled={isEditLoading}>
-										{#if isEditLoading}
-											<span class="loading loading-spinner loading-xs"></span>
-										{:else}
-											<Calendar class="h-4 w-4" />
-										{/if}
-										{$t('adventures.manage_visits')}
-									</button>
-								</li>
+								{#if canEdit}
+									<li>
+										<button onclick={editAdventure} disabled={isEditLoading}>
+											{#if isEditLoading}
+												<span class="loading loading-spinner loading-xs"></span>
+											{:else}
+												<FileDocumentEdit class="h-4 w-4" />
+											{/if}
+											{$t('adventures.edit_location')}
+										</button>
+									</li>
+									<li>
+										<button type="button" onclick={editVisits} disabled={isEditLoading}>
+											{#if isEditLoading}
+												<span class="loading loading-spinner loading-xs"></span>
+											{:else}
+												<Calendar class="h-4 w-4" />
+											{/if}
+											{$t('adventures.manage_visits')}
+										</button>
+									</li>
+								{/if}
 								{#if user?.uuid == adventure.user?.uuid}
 									<li>
 										<button

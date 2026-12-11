@@ -76,12 +76,10 @@ from core.sync import ClientIdsMixin, ConditionalWritesMixin
 logger = logging.getLogger(__name__)
 
 
-# Fields of a place record that only its owner changes. They appear in every
-# collection the place is linked to, so a collaborator edit would leak across trips.
-OWNER_ONLY_LOCATION_FIELDS = (
-    'name', 'description', 'category', 'is_public', 'location',
-    'latitude', 'longitude', 'coordinates',
-)
+# Fields only the place owner changes. Editors of a collection holding the place change the rest
+# (name, description, category, address, pin, ...), as they do lodging and notes in that trip.
+# ``is_public`` puts the place on its owner's public profile, so it stays theirs.
+OWNER_ONLY_LOCATION_FIELDS = ('is_public',)
 
 ASPECT_PARAMETER = OpenApiParameter(
     'aspect', str, OpenApiParameter.PATH, enum=['square', 'story', 'landscape'],
@@ -103,8 +101,9 @@ PNG_RESPONSE = {(200, 'image/png'): OpenApiResponse(response=bytes, description=
         "collection belongs to the collection's owner.",
     ),
     update=extend_schema(
-        description='Collaborators change visits, photos and collection links; `name`, `description`, '
-        '`category`, `is_public`, `location` and the coordinates are kept as the owner set them.',
+        description='The owner, and editors of a collection the location is in, change its details. A category '
+        "is always one of the owner's. Only the owner changes `is_public`: anyone else changing it gets a 403. "
+        '`can_edit` on a location says whether you may.',
     ),
     partial_update=extend_schema(
         description='Like PUT, for the fields you send. Sending `collections` changes only links to '
@@ -271,11 +270,12 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
 
-        # The place record belongs to its owner and shows up in every collection.
-        # A collaborator changes placements, visits, and photos, not these fields.
+        # Sending an owner-only field back unchanged is fine (the edit form sends the whole place);
+        # changing one is refused, never silently dropped.
         if instance.user_id != request.user.id:
             for field in OWNER_ONLY_LOCATION_FIELDS:
-                serializer.validated_data.pop(field, None)
+                if field in serializer.validated_data and serializer.validated_data[field] != getattr(instance, field):
+                    raise PermissionDenied(f'Only the owner can change `{field}` of this location.')
 
         removed_collections = []
         if 'collections' in serializer.validated_data:

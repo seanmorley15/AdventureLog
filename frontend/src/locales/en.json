@@ -203,6 +203,7 @@
 		"tags": "Tags",
 		"add_a_tag": "Add a tag",
 		"date_constrain": "Constrain to collection dates",
+		"date_constrain_locked": "Visits you add here fall within the trip dates. The location's owner can log other dates.",
 		"rating": "Rating",
 		"distance": "Distance",
 		"share_collection": "Share this Collection!",
@@ -2131,6 +2132,7 @@
 	"locations": {
 		"name_required": "A name is required",
 		"owned_by_collection_owner": "{owner} will own this location",
+		"public_owner_only": "Only {owner} can change whether this location is public.",
 		"location": "Location",
 		"locations": "Locations",
 		"my_locations": "My Locations",

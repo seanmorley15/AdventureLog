@@ -11,7 +11,11 @@ from adventures.models import Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess
 from adventures.serializers import VisitSerializer
 from adventures.services import travelers, visit_confirm
-from adventures.services.visit_access import ensure_can_change_visit, readable_visits_q
+from adventures.services.visit_access import (
+    ensure_can_change_visit,
+    ensure_visit_in_trip_dates,
+    readable_visits_q,
+)
 from adventures.services.geocoding.assignment import geocode_and_assign_location
 from core.openapi import ErrorSerializer
 from core.serializers import validated
@@ -113,6 +117,10 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
 
         if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, location):
             raise PermissionDenied("You do not have permission to add a visit to this location.")
+        data = serializer.validated_data
+        ensure_visit_in_trip_dates(
+            self.request, location, data.get('start_date'), data.get('end_date'), data.get('timezone')
+        )
 
         # A visit nobody can be named on is refused whole: nothing is saved.
         with transaction.atomic():
@@ -143,6 +151,13 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, instance.location):
             raise PermissionDenied("You do not have permission to update this visit.")
         ensure_can_change_visit(self.request, instance)
+        # Moving a visit's dates follows the trip rule; changing its notes or travelers does not.
+        data = serializer.validated_data
+        dates = {field: data.get(field, getattr(instance, field)) for field in ('start_date', 'end_date', 'timezone')}
+        if any(dates[field] != getattr(instance, field) for field in dates):
+            ensure_visit_in_trip_dates(
+                self.request, instance.location, dates['start_date'], dates['end_date'], dates['timezone']
+            )
 
         with transaction.atomic():
             visit = serializer.save()

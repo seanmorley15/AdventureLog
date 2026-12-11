@@ -251,6 +251,8 @@ export type Location = {
 	added_by?: Pick<User, 'uuid' | 'username' | 'first_name' | 'last_name' | 'profile_pic'> | null;
 	/** Whether the signed-in user may delete it: they own it, or added it and it is still only theirs. */
 	can_delete?: boolean;
+	/** Whether the signed-in user may change it: they own it, or can edit a collection it is in. Only the owner changes `is_public`. */
+	can_edit?: boolean;
 	city?: City | null;
 	region?: Region | null;
 	country?: Country | null;

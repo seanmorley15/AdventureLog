@@ -2556,7 +2556,7 @@ export interface paths {
         get: operations["locations_retrieve"];
         /**
          * Replace a location
-         * @description Collaborators change visits, photos and collection links; `name`, `description`, `category`, `is_public`, `location` and the coordinates are kept as the owner set them.
+         * @description The owner, and editors of a collection the location is in, change its details. A category is always one of the owner's. Only the owner changes `is_public`: anyone else changing it gets a 403. `can_edit` on a location says whether you may.
          */
         put: operations["locations_update"];
         post?: never;
@@ -6037,6 +6037,8 @@ export interface components {
             readonly added_by: unknown;
             /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
             readonly can_delete: boolean;
+            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner, editor or guest editor). Only the owner changes `is_public`. */
+            readonly can_edit: boolean;
             readonly city: components["schemas"]["City"] | null;
             readonly country: components["schemas"]["Country"] | null;
             readonly region: components["schemas"]["Region"] | null;
@@ -6130,6 +6132,8 @@ export interface components {
             readonly added_by: unknown;
             /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
             readonly can_delete: boolean;
+            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner, editor or guest editor). Only the owner changes `is_public`. */
+            readonly can_edit: boolean;
             /** Format: decimal */
             readonly price: string | null;
             readonly price_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
@@ -6168,6 +6172,8 @@ export interface components {
             readonly added_by: unknown;
             /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
             readonly can_delete: boolean;
+            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner, editor or guest editor). Only the owner changes `is_public`. */
+            readonly can_edit: boolean;
             readonly city: components["schemas"]["City"] | null;
             readonly country: components["schemas"]["Country"] | null;
             readonly region: components["schemas"]["Region"] | null;

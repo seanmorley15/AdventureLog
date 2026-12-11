@@ -104,19 +104,6 @@ class RoleTests(AudienceTestBase):
         self.trip.refresh_from_db()
         self.assertEqual(self.trip.visibility, 'private')
 
-    def test_editor_cannot_change_the_owners_location_record(self):
-        self.as_user(self.editor)
-        response = self.client.patch(
-            f'/api/locations/{self.hut.id}/',
-            {'name': 'Renamed', 'is_public': True, 'latitude': 10, 'longitude': 10},
-            format='json',
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        self.hut.refresh_from_db()
-        self.assertEqual(self.hut.name, 'Hut')
-        self.assertFalse(self.hut.is_public)
-        self.assertIsNone(self.hut.coordinates)
-
     def test_invite_role_and_owner_role_change(self):
         guest = make_user('guest')
         self.as_user(self.owner)

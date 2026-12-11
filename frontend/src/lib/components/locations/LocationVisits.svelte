@@ -138,7 +138,17 @@
 	let localEndDate: string = $state('');
 	let fullStartDate: string = $state('');
 	let fullEndDate: string = $state('');
+	// In a trip with dates, a visit's date pickers start limited to them, for a new visit as for an
+	// existing one. The place owner may switch that off to log a visit from before or after the trip;
+	// anyone else reaches the place through the trip, so the server holds them to its dates
+	// (`visit_outside_trip`) and the switch is not offered.
+	const tripHasDates = $derived(Boolean(collection?.start_date && collection?.end_date));
+	const datesLocked = $derived(tripHasDates && Boolean(ownerUuid) && ownerUuid !== currentUserUuid);
 	let constrainDates: boolean = $state(false);
+	$effect.pre(() => {
+		constrainDates = tripHasDates;
+	});
+	const limitDates = $derived(datesLocked || constrainDates);
 	let isEditing = $state(false);
 	let visitIdEditing: string | null = $state(null);
 	// An existing visit none of whose travelers you can see (they are all on another trip) saves
@@ -506,7 +516,7 @@
 
 		selectedTravelers = visit.travelers?.map((person) => person.uuid) ?? [];
 		note = visit.notes;
-		constrainDates = Boolean(collection?.start_date && collection?.end_date);
+		constrainDates = tripHasDates;
 		utcStartDate = visit.start_date;
 		utcEndDate = visit.end_date;
 
@@ -711,7 +721,11 @@
 							>
 						</label>
 
-						{#if collection?.start_date && collection?.end_date}
+						{#if datesLocked}
+							<span class="text-sm text-base-content/70" data-testid="visit-dates-locked">
+								{$t('adventures.date_constrain_locked')}
+							</span>
+						{:else if tripHasDates}
 							<label class="flex items-center gap-2 cursor-pointer" for="constrain-dates">
 								<input
 									id="constrain-dates"
@@ -742,8 +756,8 @@
 								bind:value={localStartDate}
 								onchange={handleStartDateChange}
 								showTime={!allDay}
-								min={constrainDates ? constraintStartDate : undefined}
-								max={constrainDates ? constraintEndDate : undefined}
+								min={limitDates ? constraintStartDate : undefined}
+								max={limitDates ? constraintEndDate : undefined}
 							/>
 						</div>
 
@@ -755,8 +769,8 @@
 									bind:value={localEndDate}
 									onchange={handleLocalDateChange}
 									showTime={!allDay}
-									min={constrainDates ? localStartDate : undefined}
-									max={constrainDates ? constraintEndDate : undefined}
+									min={limitDates ? localStartDate : undefined}
+									max={limitDates ? constraintEndDate : undefined}
 								/>
 							</div>
 						{/if}

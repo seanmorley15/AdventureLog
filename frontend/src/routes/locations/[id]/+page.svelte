@@ -382,6 +382,8 @@
 	// A guest link has no account for the membership request: hide the row rather than show it empty.
 	let membershipUnavailable = $state(false);
 	let isOwner = $derived(!embedded && isOwnPlace);
+	// Owner, or an editor of a collection holding it (the server decides: `can_edit`).
+	let canEditPlace = $derived(!embedded && Boolean(adventure?.can_edit));
 	let hasMapContent = $derived(
 		adventure
 			? Boolean(
@@ -563,7 +565,14 @@
 					</ul>
 				</div>
 			{:else if data.user && !isOwnPlace}
-				<!-- Someone else's place you can see: keep your own copy to edit (#1005). -->
+				{#if canEditPlace}
+					<!-- An editor of a trip holding the place changes it like the owner, except its public flag. -->
+					<button class="btn btn-primary btn-sm gap-2" onclick={() => (isEditModalOpen = true)}>
+						<FileDocumentEdit class="h-4 w-4" />
+						{$t('detail.edit')}
+					</button>
+				{/if}
+				<!-- Someone else's place you can see: keep your own copy (#1005). -->
 				<button
 					class="btn btn-outline btn-primary btn-sm gap-2"
 					onclick={copyToMyLocations}

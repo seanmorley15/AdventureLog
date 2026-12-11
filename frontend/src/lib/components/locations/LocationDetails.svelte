@@ -332,20 +332,8 @@
 							<label class="field-label" for="category">
 								{$t('adventures.category')}
 							</label>
-							{#if (user && ownerUser && user.uuid == ownerUser.uuid) || !ownerUser}
-								<CategoryDropdown id="category" bind:selected_category={location.category} />
-							{:else}
-								<div
-									class="flex items-center gap-3 p-3 bg-base-200/40 border border-base-300 rounded-lg"
-								>
-									{#if location.category?.icon}
-										<span class="text-xl shrink-0">{location.category.icon}</span>
-									{/if}
-									<span class="font-medium">
-										{location.category?.display_name || location.category?.name}
-									</span>
-								</div>
-							{/if}
+							<!-- Saved to the owner's category of that name, whoever picks it. -->
+							<CategoryDropdown id="category" bind:selected_category={location.category} />
 						</div>
 
 						<MoneyInput
@@ -431,6 +419,17 @@
 									</span>
 								</label>
 							</div>
+						{:else}
+							<!-- Puts the place on its owner's public profile, so it stays theirs. -->
+							<p class="field-hint" data-testid="location-public-owner-only">
+								{$t('locations.public_owner_only', {
+									values: {
+										owner:
+											[ownerUser.first_name, ownerUser.last_name].filter(Boolean).join(' ') ||
+											ownerUser.username
+									}
+								})}
+							</p>
 						{/if}
 
 						<!-- Description Field -->

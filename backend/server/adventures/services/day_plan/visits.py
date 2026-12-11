@@ -84,6 +84,13 @@ def log_visited(item, visit_date=None, travelers=None, actor=None):
             traveler_rules.add_travelers(existing, people, actor, item.collection)
             return existing, False
 
+        if actor is not None:
+            from adventures.models import Location
+            from adventures.services.visit_access import ensure_visit_in_trip_dates
+
+            ensure_visit_in_trip_dates(
+                actor, Location.objects.get(pk=item.object_id), all_day(start_day), all_day(end_day or start_day)
+            )
         visit = Visit.objects.create(
             location_id=item.object_id,
             start_date=all_day(start_day),

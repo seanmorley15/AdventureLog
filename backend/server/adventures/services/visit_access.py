@@ -18,6 +18,10 @@ who can read it, as before.
 An editor who is not the place owner may change a visit (dates, notes, travelers, photos, files,
 activities) only when they can see at least one of its travelers (``can_change_visit``); otherwise
 it is a 403 ``visit_not_editable``.
+
+Someone who reaches a place only through trips adds or moves its visits within the dates of a trip
+they can edit that holds it (``ensure_visit_in_trip_dates``); otherwise it is a 400
+``visit_outside_trip``. A trip without dates sets no limit. The place owner may log any date.
 """
 from django.db.models import DateTimeField, Exists, ExpressionWrapper, OuterRef, Q
 from django.db.models.functions import TruncDate
@@ -143,3 +147,40 @@ def ensure_can_change_visit(requester, visit):
             'You cannot change a visit none of whose travelers you share a trip with.',
             code='visit_not_editable', status=403,
         )
+
+
+def trip_date_ranges(requester, location):
+    """
+    The ``(start, end)`` date ranges a visit to ``location`` by ``requester`` must fall in, or None
+    when any date will do: they own the place, or a trip they can edit that holds it has no dates.
+    """
+    from adventures.access.audience import can_edit
+    from adventures.models import Collection
+
+    user = _account(requester)
+    if user is not None and user.pk == location.user_id:
+        return None
+    editable = [c for c in Collection.objects.filter(locations=location.pk) if can_edit(requester, c)]
+    if not editable or any(c.start_date is None or c.end_date is None for c in editable):
+        # With no trip to edit they cannot write at all; that is answered elsewhere.
+        return None
+    return [(c.start_date, c.end_date) for c in editable]
+
+
+def ensure_visit_in_trip_dates(requester, location, start, end, timezone=None):
+    """A 400 ``visit_outside_trip`` unless the visit's dates fit in one trip (``trip_date_ranges``)."""
+    from adventures.services.day_plan.dates import local_date
+
+    if start is None:
+        return
+    ranges = trip_date_ranges(requester, location)
+    if ranges is None:
+        return
+    first, last = local_date(start, timezone), local_date(end or start, timezone)
+    if any(trip_start <= first and last <= trip_end for trip_start, trip_end in ranges):
+        return
+    raise TravelerError(
+        "A visit to someone else's location must fall within the dates of your trip. "
+        'Ask the owner to log other visits.',
+        code='visit_outside_trip', status=400,
+    )
