@@ -65,11 +65,14 @@
 	let invites: CollectionInvite[] = $state<CollectionInvite[]>([]);
 
 	$effect.pre(() => {
-		collections = data.props.adventures || [];
+		// Read the page from `data`, not from `collections`: reading the state this effect
+		// writes makes it re-run itself forever.
+		const pageCollections = data.props.adventures || [];
+		collections = pageCollections;
 		sharedCollections = data.props.sharedCollections || [];
 		archivedCollections = data.props.archivedCollections || [];
 		serverCount = data.props.count || 0;
-		loadedPageLength = collections.length;
+		loadedPageLength = pageCollections.length;
 		currentPage = data.props.currentPage || 1;
 		orderBy = data.props.order_by || 'updated_at';
 		orderDirection = data.props.order_direction || 'asc';
