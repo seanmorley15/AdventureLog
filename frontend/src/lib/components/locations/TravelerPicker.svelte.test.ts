@@ -16,7 +16,7 @@ const candidates = [
 describe('TravelerPicker', () => {
 	it('hides the legend visually but keeps it for screen readers', async () => {
 		render(TravelerPicker, { candidates, selected: ['me'], hideLegend: true });
-		await expect.element(page.getByText('Who was there')).toHaveClass('sr-only');
+		await expect.element(page.getByText(en.visits.who_was_there)).toHaveClass('sr-only');
 	});
 
 	it('calls the signed-in user You, and everyone else by name', async () => {
@@ -33,7 +33,7 @@ describe('TravelerPicker', () => {
 
 	it('shows the legend by default', async () => {
 		render(TravelerPicker, { candidates, selected: ['me'] });
-		await expect.element(page.getByText('Who was there')).not.toHaveClass('sr-only');
+		await expect.element(page.getByText(en.visits.who_was_there)).not.toHaveClass('sr-only');
 	});
 
 	it('lets anyone be unchecked, including the current user, and shows no warning while someone is', async () => {

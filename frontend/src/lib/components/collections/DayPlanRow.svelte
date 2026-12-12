@@ -506,7 +506,7 @@
 						{#if joining}
 							<span class="loading loading-spinner loading-xs"></span>
 						{/if}
-						{$t('itinerary.was_there_too')}
+						{$t('visits.i_was_there_too')}
 					</button>
 				{:else if canLeave}
 					<button type="button" class="btn btn-sm btn-ghost" disabled={joining} onclick={askLeave}>

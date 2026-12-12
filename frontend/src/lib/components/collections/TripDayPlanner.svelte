@@ -2260,7 +2260,6 @@
 		locationToEdit={locationToEdit ?? undefined}
 		bind:location={locationDraft}
 		{collection}
-		initialVisitDate={null}
 		initialPhotoDate={locationToEdit ? null : createDate}
 	/>
 {/if}

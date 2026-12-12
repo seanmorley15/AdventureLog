@@ -62,7 +62,6 @@
 		objectId: string;
 		trails?: Trail[];
 		measurementSystem?: 'metric' | 'imperial';
-		initialVisitDate?: string | null; // Used to pre-fill visit date when adding from itinerary planner
 		/** The uuid of the location's owner; only they may delete a visit for everyone. */
 		ownerUuid?: string | null;
 	}
@@ -77,7 +76,6 @@
 		objectId,
 		trails = $bindable([]),
 		measurementSystem = 'metric',
-		initialVisitDate = $bindable(null),
 		ownerUuid = null
 	}: Props = $props();
 
@@ -119,6 +117,8 @@
 	}
 
 	const isLocationOwner = $derived(Boolean(currentUserUuid && ownerUuid === currentUserUuid));
+	// Without a known owner (a new place being created) the person editing is its owner.
+	const canAdd = $derived(!ownerUuid || isLocationOwner);
 	// Ties the "Today" buttons to the picker's message while it has nobody checked.
 	const uid = $props.id();
 	const pickerMessageId = `visit-travelers-${uid}`;
@@ -202,6 +202,11 @@
 				? fullEndDate.split('T')[0]
 				: ''
 			: fullEndDate || ''
+	);
+	// A visit records a day that has happened: today at the latest, for everyone.
+	let todayMax = $derived(allDay ? getTodayDate() : `${getTodayDate()}T23:59`);
+	let maxDate = $derived(
+		limitDates && constraintEndDate && constraintEndDate < todayMax ? constraintEndDate : todayMax
 	);
 
 	// Set the full date range for constraining purposes
@@ -326,7 +331,7 @@
 		}
 	}
 
-	async function addVisit(isAuto: boolean = false): Promise<boolean> {
+	async function addVisit(): Promise<boolean> {
 		// Never send a visit nobody was on.
 		if (travelersMissing) return false;
 		isSavingVisit = true;
@@ -391,9 +396,7 @@
 					const newVisit: Visit = await response.json();
 					visits = visits ? [...visits, newVisit] : [newVisit];
 					dispatch('visitAdded', newVisit);
-					if (!isAuto) {
-						addToast('success', $t('adventures.visit_added'));
-					}
+					addToast('success', $t('adventures.visit_added'));
 				} else {
 					const data = await response.json().catch(() => null);
 					addToast('error', apiErrorMessage(data, $t('adventures.visit_add_failed')));
@@ -401,14 +404,11 @@
 				}
 			}
 
-			// Reset form fields. If this call was an auto-generated visit, allow clearing even if initialVisitDate is set
-			if (!initialVisitDate || isAuto) {
-				note = '';
-				localStartDate = '';
-				localEndDate = '';
-				utcStartDate = null;
-				utcEndDate = null;
-			}
+			note = '';
+			localStartDate = '';
+			localEndDate = '';
+			utcStartDate = null;
+			utcEndDate = null;
 			resetTravelers();
 			return true;
 		} finally {
@@ -437,7 +437,7 @@
 			allDay: true
 		}).utcDate;
 
-		await addVisit(false);
+		await addVisit();
 	}
 
 	/** A saved activity replaces its older version on the visit, or is added to it. */
@@ -664,39 +664,6 @@
 		if (!selectedStartTimezone) {
 			selectedStartTimezone = defaultTimezone(collection);
 		}
-
-		// If initialVisitDate is provided and a visit on that date doesn't exist, create and upload a new all day visit on that date
-		if (initialVisitDate) {
-			const targetDate = initialVisitDate.split('T')[0]; // Ensure we have just YYYY-MM-DD
-
-			// Check if any visit already exists for this date
-			const visitExists = visits?.some((visit) => visitCoversDate(visit, targetDate));
-
-			if (!visitExists) {
-				// Set up an all-day visit for this date
-				allDay = true;
-				localStartDate = targetDate;
-				localEndDate = targetDate;
-
-				// Convert to UTC dates
-				utcStartDate = updateUTCDate({
-					localDate: localStartDate,
-					timezone: selectedStartTimezone,
-					allDay: true
-				}).utcDate;
-
-				utcEndDate = updateUTCDate({
-					localDate: localEndDate,
-					timezone: selectedStartTimezone,
-					allDay: true
-				}).utcDate;
-
-				// Automatically save the visit
-				await addVisit(true);
-				// Clear the initialVisitDate after successful creation
-				initialVisitDate = null;
-			}
-		}
 	});
 
 	let isDateValid = $derived(validateDateRange(utcStartDate ?? '', utcEndDate ?? '').valid);
@@ -758,7 +725,7 @@
 								onchange={handleStartDateChange}
 								showTime={!allDay}
 								min={limitDates ? constraintStartDate : undefined}
-								max={limitDates ? constraintEndDate : undefined}
+								max={maxDate}
 							/>
 						</div>
 
@@ -771,7 +738,7 @@
 									onchange={handleLocalDateChange}
 									showTime={!allDay}
 									min={limitDates ? localStartDate : undefined}
-									max={limitDates ? constraintEndDate : undefined}
+									max={maxDate}
 								/>
 							</div>
 						{/if}
@@ -817,7 +784,7 @@
 							class="btn btn-primary btn-sm gap-2"
 							type="button"
 							disabled={!localStartDate || !isDateValid || isSavingVisit || travelersMissing}
-							onclick={() => addVisit(false)}
+							onclick={() => addVisit()}
 						>
 							{#if isSavingVisit}
 								<span class="loading loading-spinner loading-xs"></span>
@@ -843,8 +810,8 @@
 				</button>
 			{/snippet}
 
-			<!-- Add Visit Section -->
-			{#if !visitIdEditing}
+			<!-- Add Visit Section: only the location's owner adds visits here; a trip's are marked from its plan. -->
+			{#if !visitIdEditing && canAdd}
 				<div class="card bg-base-100 border border-base-300 shadow-lg">
 					<div class="card-body p-6">
 						<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
@@ -895,6 +862,11 @@
 							>
 						</h2>
 					</div>
+					{#if !canAdd}
+						<p class="-mt-4 mb-4 text-sm text-base-content/60" data-testid="visits-from-plan">
+							{$t('visits.marked_from_plan')}
+						</p>
+					{/if}
 
 					{#if !visits || visits.length === 0}
 						<div class="text-center py-10 text-base-content/60">
@@ -903,17 +875,19 @@
 							<p class="text-xs text-base-content/40 mt-1 mb-4">
 								{$t('adventures.no_visits_description')}
 							</p>
-							<button
-								type="button"
-								class="btn btn-primary btn-sm gap-2"
-								disabled={todayCovered || isSavingVisit || travelersMissing}
-								title={travelersMissing ? $t('visits.pick_one_traveler') : undefined}
-								aria-describedby={travelersMissing ? pickerMessageId : undefined}
-								onclick={() => addTodayVisit()}
-							>
-								<CalendarTodayIcon class="w-4 h-4" />
-								{$t('adventures.add_today_visit')}
-							</button>
+							{#if canAdd}
+								<button
+									type="button"
+									class="btn btn-primary btn-sm gap-2"
+									disabled={todayCovered || isSavingVisit || travelersMissing}
+									title={travelersMissing ? $t('visits.pick_one_traveler') : undefined}
+									aria-describedby={travelersMissing ? pickerMessageId : undefined}
+									onclick={() => addTodayVisit()}
+								>
+									<CalendarTodayIcon class="w-4 h-4" />
+									{$t('adventures.add_today_visit')}
+								</button>
+							{/if}
 						</div>
 					{:else}
 						<div class="space-y-3">

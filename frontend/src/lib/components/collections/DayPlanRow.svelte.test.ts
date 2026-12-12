@@ -240,7 +240,7 @@ describe("DayPlanRow I wasn't there", () => {
 			onJoinVisit: vi.fn()
 		});
 		await expect
-			.element(page.getByRole('button', { name: en.itinerary.was_there_too }))
+			.element(page.getByRole('button', { name: en.visits.i_was_there_too }))
 			.toBeVisible();
 		expect(page.getByRole('button', { name: en.visits.i_wasnt_there }).elements()).toHaveLength(0);
 	});
@@ -374,7 +374,7 @@ describe('DayPlanRow on a phone', () => {
 		const group = (await status.element()).parentElement!;
 		expect(group.className).toMatch(/max-sm:order-last/);
 		expect(group.className).toMatch(/max-sm:w-full/);
-		const avatars = page.getByRole('img', { name: /Who was there/ });
+		const avatars = page.getByRole('img', { name: new RegExp(en.itinerary.went_with) });
 		const more = (await avatars.element()).querySelector('[aria-hidden="true"]');
 		expect(more?.textContent?.trim()).toBe('+1');
 		expect(more?.className).toMatch(/sm:hidden/);

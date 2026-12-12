@@ -521,7 +521,6 @@
 					}}
 					measurementSystem={user?.measurement_system || 'metric'}
 					{collection}
-					initialVisitDate={storedInitialVisitDate}
 				/>
 			{/if}
 		</div>
