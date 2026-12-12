@@ -188,7 +188,9 @@ describe('DayPlanRow visited stop', () => {
 });
 
 function loggedRow(travelers: typeof collaborators, start = '2026-06-01') {
-	const visit = { id: 'v1', start_date: start, end_date: start, travelers };
+	// What the server says: you went when you were on it and it has started.
+	const you_went = travelers.some((person) => person.uuid === 'me') && start <= '2026-12-11';
+	const visit = { id: 'v1', start_date: start, end_date: start, travelers, you_went };
 	const row: any = {
 		id: 'row1',
 		item: { id: 'row1', object_id: 'loc1', day_index: 1, logged_visit: 'v1', is_optional: false },

@@ -24,7 +24,7 @@ import {
 	findObject,
 	placementRange,
 	placementType,
-	recordedVisitId
+	hasVisitOnPlacementDays
 } from '#lib/collections/plan.js';
 
 export const CALENDAR_EVENT_COLORS: Record<CalendarEventType, string> = {
@@ -477,7 +477,7 @@ function itineraryEvent(
 	const obj = findObject(collection, type, item.object_id);
 	if (!obj) return null;
 
-	if (type === 'location' && recordedVisitId(collection, item)) return null;
+	if (type === 'location' && hasVisitOnPlacementDays(collection, item)) return null;
 	if (type === 'lodging' && ((obj as Lodging).check_in || (obj as Lodging).check_out)) return null;
 	if (type === 'transportation' && (obj as Transportation).date) return null;
 

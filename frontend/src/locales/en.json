@@ -2245,6 +2245,7 @@
 		"log_visit": "Log visit",
 		"who_went": "Who was there?",
 		"logged": "Logged",
+		"visited_by_others": "Visited by others",
 		"logged_hint": "Someone logged this visit, or it hasn't happened yet",
 		"was_there_too": "I was there too",
 		"went_with": "Who was there",

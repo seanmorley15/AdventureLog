@@ -809,9 +809,11 @@ export type Visit = {
 	activities: Activity[];
 	/** Left out when the viewer may not see who was there. */
 	travelers?: TravelerSummary[];
-	/** Someone else put you on it before it started and you have not said whether you went. */
-	needs_confirmation?: boolean;
+	/** It has started and you were on it: whether it counts as visited for you. */
+	you_went: boolean;
 	location: string;
+	/** The trip it was marked visited from, or null. */
+	collection: string | null;
 	created_at: string;
 	updated_at: string;
 };

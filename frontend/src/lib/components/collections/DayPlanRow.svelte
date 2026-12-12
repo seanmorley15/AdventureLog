@@ -228,12 +228,8 @@
 		row.type === 'location' && collection ? findRecordedVisit(collection, item) : null
 	);
 	const travelers = $derived(visit?.travelers ?? []);
-	// Green "Visited" is only for a visit you were on that has started; otherwise it is "Logged".
-	const visitState = $derived(
-		isLogged
-			? (visitStatus(visit, currentUserUuid, tripToday(collection?.timezone)) ?? 'logged')
-			: null
-	);
+	// Green "Visited" is only for a visit you went on; otherwise others went.
+	const visitState = $derived(isLogged ? (visitStatus(visit) ?? 'visited_by_others') : null);
 	const canJoin = $derived(
 		isLogged &&
 			!continuation &&

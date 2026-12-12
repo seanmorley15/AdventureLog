@@ -39,7 +39,6 @@
 		indexedDays,
 		initialPlanDay,
 		recordedVisitId,
-		visitStatus,
 		initialTravelers,
 		travelersToSend,
 		tripToday,
@@ -443,10 +442,8 @@
 			return {
 				...location,
 				visits: [...byId.values()],
-				// Visited means you were there: someone else's visit, or one to come, does not count.
-				is_visited:
-					location.is_visited ||
-					added.some((visit) => visitStatus(visit, currentUserUuid, tripDate) === 'visited')
+				// Visited means you went: someone else's visit does not count.
+				is_visited: location.is_visited || added.some((visit) => visit.you_went)
 			};
 		});
 	}
@@ -458,15 +455,7 @@
 			const visits = (location.visits ?? []).flatMap((visit) =>
 				visit.id !== visitId ? [visit] : next ? [next] : []
 			);
-			// With every visit's travelers known, whether you were there can be worked out again.
-			const known = visits.every((visit) => Array.isArray(visit.travelers));
-			return {
-				...location,
-				visits,
-				is_visited: known
-					? visits.some((visit) => visitStatus(visit, currentUserUuid, tripDate) === 'visited')
-					: location.is_visited
-			};
+			return { ...location, visits, is_visited: visits.some((visit) => visit.you_went) };
 		});
 		if (!next) {
 			collection.itinerary = (collection.itinerary ?? []).map((item) =>

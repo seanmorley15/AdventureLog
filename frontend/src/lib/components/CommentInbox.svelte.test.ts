@@ -101,7 +101,7 @@ describe('CommentInbox notifications', () => {
 		render(CommentInbox, { initialCommentUnread: 1 });
 		await page.getByRole('button', { name: en.comments.inbox_title }).click();
 		await expect.element(page.getByText('Mia Lee added you to a visit at Hut')).toBeVisible();
-		await page.getByRole('button', { name: en.notifications.remove_me }).click();
+		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		await vi.waitFor(() =>
 			expect(page.getByText('Mia Lee added you to a visit at Hut').elements()).toHaveLength(0)
 		);
@@ -111,7 +111,7 @@ describe('CommentInbox notifications', () => {
 		stubFetch(500);
 		render(CommentInbox, { initialCommentUnread: 1 });
 		await page.getByRole('button', { name: en.comments.inbox_title }).click();
-		await page.getByRole('button', { name: en.notifications.remove_me }).click();
+		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		await expect.element(page.getByText('Mia Lee added you to a visit at Hut')).toBeVisible();
 	});
 
@@ -120,7 +120,7 @@ describe('CommentInbox notifications', () => {
 		render(CommentInbox, {});
 		await page.getByRole('button', { name: en.comments.inbox_title }).click();
 		await expect.element(page.getByText('3', { exact: true })).toBeVisible();
-		await page.getByRole('button', { name: en.notifications.remove_me }).click();
+		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		await expect.element(page.getByText('2', { exact: true })).toBeVisible();
 	});
 
@@ -129,7 +129,7 @@ describe('CommentInbox notifications', () => {
 		render(CommentInbox, {});
 		await page.getByRole('button', { name: en.comments.inbox_title }).click();
 		await expect.element(page.getByText('1', { exact: true })).toBeVisible();
-		await page.getByRole('button', { name: en.notifications.remove_me }).click();
+		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		await vi.waitFor(() =>
 			expect(page.getByText('Mia Lee added you to a visit at Hut').elements()).toHaveLength(0)
 		);
@@ -140,7 +140,7 @@ describe('CommentInbox notifications', () => {
 		stubFetch(500);
 		render(CommentInbox, {});
 		await page.getByRole('button', { name: en.comments.inbox_title }).click();
-		await page.getByRole('button', { name: en.notifications.remove_me }).click();
+		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		await expect.element(page.getByText('Mia Lee added you to a visit at Hut')).toBeVisible();
 		await expect.element(page.getByText('3', { exact: true })).toBeVisible();
 	});
@@ -268,7 +268,7 @@ describe('CommentInbox removing a row it already marked read', () => {
 		render(CommentInbox, {});
 		await page.getByRole('button', { name: en.comments.inbox_title }).click();
 		await expect.element(page.getByText('3', { exact: true })).toBeVisible();
-		await page.getByRole('button', { name: en.notifications.remove_me }).first().click();
+		await page.getByRole('button', { name: en.visits.i_wasnt_there }).first().click();
 		await vi.waitFor(() =>
 			expect(page.getByText('Mia Lee added you to a visit at Hut').elements()).toHaveLength(1)
 		);

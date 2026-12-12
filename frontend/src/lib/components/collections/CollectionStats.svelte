@@ -23,6 +23,7 @@
 		allDayDatePart
 	} from '#lib';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
+	import { isTripVisit } from '#lib/collections/plan.js';
 	import ChartBar from '~icons/mdi/chart-bar';
 	import MapMarker from '~icons/mdi/map-marker';
 	import MapMarkerCheck from '~icons/mdi/map-marker-check';
@@ -139,17 +140,16 @@
 		tripStart && tripEnd ? Math.max(1, Math.floor(tripEnd.diff(tripStart, 'days').days) + 1) : null
 	);
 
+	// The trip's visits: marked visited from it, or older ones within its dates (``isTripVisit``).
 	let visitedLocations = $derived(
 		(collection.locations || []).filter((loc) =>
-			loc.visits?.some((visit) => overlapsCollectionRange(visit.start_date, visit.end_date))
+			loc.visits?.some((visit) => isTripVisit(collection, visit))
 		)
 	);
 
 	let visitsInRange = $derived(
 		visitedLocations.flatMap((loc) =>
-			(loc.visits || []).filter((visit) =>
-				overlapsCollectionRange(visit.start_date, visit.end_date)
-			)
+			(loc.visits || []).filter((visit) => isTripVisit(collection, visit))
 		)
 	);
 

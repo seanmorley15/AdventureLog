@@ -1180,7 +1180,7 @@
 							{:else}
 								{markerProps.categoryIcon || '📍'}
 							{/if}
-							{#if (pin?.visited || pin?.logged) && pin.visitId}
+							{#if (pin?.visited || pin?.visitedByOthers) && pin.visitId}
 								<a
 									href={`/locations/${pin.objectId}#visit-${pin.visitId}`}
 									class={[
@@ -1189,8 +1189,9 @@
 											? 'bg-success text-success-content'
 											: 'bg-base-300 text-base-content'
 									]}
-									aria-label={pin.visited ? $t('itinerary.visited') : $t('itinerary.logged')}
-									title={pin.visited ? undefined : $t('itinerary.logged_hint')}
+									aria-label={pin.visited
+										? $t('itinerary.visited')
+										: $t('itinerary.visited_by_others')}
 									onclick={(e) => e.stopPropagation()}
 								>
 									✓

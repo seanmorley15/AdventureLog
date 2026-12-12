@@ -181,8 +181,9 @@
 		return `${y}-${m}-${d}`;
 	}
 
+	// You already went today: someone else's visit today leaves the button for yours.
 	let todayCovered = $derived(
-		Boolean(visits?.some((visit) => visitCoversDate(visit, getTodayDate())))
+		Boolean(visits?.some((visit) => visit.you_went && visitCoversDate(visit, getTodayDate())))
 	);
 
 	let isSavingVisit = $state(false);

@@ -14,7 +14,9 @@ import {
 	travelersToSend,
 	tripDayOf,
 	tripToday,
-	visitStatus
+	visitStatus,
+	recordedVisitId,
+	isTripVisit
 } from './plan';
 
 function day(index: number, date: string | null): CollectionItineraryDay {
@@ -259,34 +261,34 @@ describe('travelersToSend', () => {
 });
 
 describe('visitStatus', () => {
-	const today = '2026-06-10';
-	const visit = (start: string, travelers: string[]) => ({
-		start_date: start,
-		travelers: travelers.map((uuid) => ({ uuid }))
+	it('is visited when the server says you went', () => {
+		expect(visitStatus({ you_went: true } as any)).toBe('visited');
 	});
 
-	it('is visited when you were on a visit that has started', () => {
-		expect(visitStatus(visit('2026-06-10', ['me']) as any, 'me', today)).toBe('visited');
-		expect(visitStatus(visit('2026-06-01T09:00:00Z', ['me']) as any, 'me', today)).toBe('visited');
-	});
-
-	it('is only logged when you were not on it', () => {
-		expect(visitStatus(visit('2026-06-01', ['sam']) as any, 'me', today)).toBe('logged');
-		expect(visitStatus(visit('2026-06-01', ['sam']) as any, null, today)).toBe('logged');
-		expect(visitStatus({ start_date: '2026-06-01' } as any, 'me', today)).toBe('logged');
-	});
-
-	it('is only logged while it is still to come', () => {
-		expect(visitStatus(visit('2026-06-11', ['me']) as any, 'me', today)).toBe('logged');
+	it('is visited by others when you did not go', () => {
+		expect(visitStatus({ you_went: false } as any)).toBe('visited_by_others');
 	});
 
 	it('is null with no visit', () => {
-		expect(visitStatus(null, 'me', today)).toBeNull();
+		expect(visitStatus(null)).toBeNull();
+	});
+});
+
+describe('recordedVisitId', () => {
+	it('is only the visit the stop was marked visited with', () => {
+		const collection = {
+			locations: [
+				{ id: 'L1', visits: [{ id: 'v1', start_date: '2026-06-01', end_date: '2026-06-01' }] }
+			]
+		} as any;
+		const onSameDay = { object_id: 'L1', date: '2026-06-01', day_index: 1 } as any;
+		expect(recordedVisitId(collection, onSameDay)).toBeNull();
+		expect(recordedVisitId(collection, { ...onSameDay, logged_visit: 'v1' })).toBe('v1');
 	});
 });
 
 describe('planPins visited', () => {
-	function trip(travelers: string[], start = '2026-06-01') {
+	function trip(youWent: boolean) {
 		return {
 			itinerary: [
 				{
@@ -298,53 +300,15 @@ describe('planPins visited', () => {
 					logged_visit: 'v1'
 				}
 			],
-			locations: [
-				{
-					id: 'L1',
-					visits: [{ id: 'v1', start_date: start, travelers: travelers.map((uuid) => ({ uuid })) }]
-				}
-			]
+			locations: [{ id: 'L1', visits: [{ id: 'v1', start_date: '2026-06-01', you_went: youWent }] }]
 		} as any;
 	}
 
-	it('marks a stop visited only for someone who was there', () => {
-		const [mine] = planPins(trip(['me', 'sam']), 'me', '2026-06-10');
-		expect(mine).toMatchObject({ visited: true, logged: false, visitId: 'v1' });
-		const [theirs] = planPins(trip(['sam']), 'me', '2026-06-10');
-		expect(theirs).toMatchObject({ visited: false, logged: true, visitId: 'v1' });
-	});
-
-	it('shows a visit still to come as logged', () => {
-		const [pin] = planPins(trip(['me'], '2026-07-01'), 'me', '2026-06-10');
-		expect(pin).toMatchObject({ visited: false, logged: true });
-	});
-});
-
-describe('planPins in the trip zone', () => {
-	const trip = {
-		timezone: 'Pacific/Auckland',
-		itinerary: [
-			{
-				id: 'i1',
-				object_id: 'L1',
-				content_type: 'location',
-				item_type: 'location',
-				day_index: 1,
-				logged_visit: 'v1'
-			}
-		],
-		locations: [
-			{ id: 'L1', visits: [{ id: 'v1', start_date: '2026-03-02', travelers: [{ uuid: 'me' }] }] }
-		]
-	} as any;
-
-	it("reads a visit as visited by the trip's date, not the device's", () => {
-		// 20:00 UTC on 1 Mar is already 2 Mar in Auckland, but still 1 Mar in Los Angeles.
-		const now = new Date('2026-03-01T20:00:00Z');
-		const [auckland] = planPins(trip, 'me', tripToday(trip.timezone, now));
-		expect(auckland).toMatchObject({ visited: true, logged: false });
-		const [la] = planPins(trip, 'me', tripToday('America/Los_Angeles', now));
-		expect(la).toMatchObject({ visited: false, logged: true });
+	it('marks a stop visited for someone who went, and visited by others for the rest', () => {
+		const [mine] = planPins(trip(true));
+		expect(mine).toMatchObject({ visited: true, visitedByOthers: false, visitId: 'v1' });
+		const [theirs] = planPins(trip(false));
+		expect(theirs).toMatchObject({ visited: false, visitedByOthers: true, visitId: 'v1' });
 	});
 });
 
@@ -373,5 +337,30 @@ describe('tripDayOf', () => {
 
 	it('is null without dates', () => {
 		expect(tripDayOf({ ...trip, end_date: null }, new Date('2026-03-03T00:00:00Z'))).toBeNull();
+	});
+});
+
+describe('isTripVisit', () => {
+	const trip = { id: 't1', start_date: '2026-06-01', end_date: '2026-06-03' } as any;
+
+	it('is a visit marked from this trip, whatever its date', () => {
+		expect(isTripVisit(trip, { collection: 't1', start_date: '2026-05-01T00:00:00Z' } as any)).toBe(
+			true
+		);
+		expect(isTripVisit(trip, { collection: 't2', start_date: '2026-06-02T00:00:00Z' } as any)).toBe(
+			false
+		);
+	});
+
+	it('takes an older visit with no trip when it started within the trip dates', () => {
+		expect(isTripVisit(trip, { collection: null, start_date: '2026-06-03T00:00:00Z' } as any)).toBe(
+			true
+		);
+		expect(isTripVisit(trip, { collection: null, start_date: '2026-06-04T00:00:00Z' } as any)).toBe(
+			false
+		);
+		expect(
+			isTripVisit({ id: 't1' } as any, { collection: null, start_date: '2026-06-02' } as any)
+		).toBe(false);
 	});
 });

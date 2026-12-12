@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import type { Collection } from '#lib/types.js';
-	import { planPins, tripToday } from '#lib/collections/plan.js';
+	import { planPins } from '#lib/collections/plan.js';
 	import { CatalogFilters, catalogStateFromParams } from '#lib/collections/catalog.svelte.js';
 	import CollectionMap from './CollectionMap.svelte';
 	import TripDayPlanner from './TripDayPlanner.svelte';
@@ -90,13 +90,7 @@
 	let selectedDay = $state<number | null>(null);
 	let highlightedDay = $state<number | null>(null);
 
-	// "Visited" pins are your own visits; the rest of what is logged reads as logged.
-	const currentUserUuid = $derived<string | null>(
-		user?.uuid ??
-			(collection.collaborators ?? []).find((person) => person.is_current_user)?.uuid ??
-			null
-	);
-	const pins = $derived(planPins(collection, currentUserUuid, tripToday(collection.timezone)));
+	const pins = $derived(planPins(collection));
 
 	function scrollToPin(type: string, objectId: string, dayIndex: number | null) {
 		const ids = [

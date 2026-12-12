@@ -193,10 +193,10 @@ export type PlanPin = {
 	spanEnd: number | null;
 	optional: boolean;
 	ideas: boolean;
-	/** You were on the logged visit and it has started (see ``visitStatus``). */
+	/** The stop was marked visited and you went (see ``visitStatus``). */
 	visited: boolean;
-	/** A visit is logged here that is not (yet) yours: someone else's, or one still to come. */
-	logged: boolean;
+	/** The stop was marked visited, but you were not on the visit. */
+	visitedByOthers: boolean;
 	visitId: string | null;
 };
 
@@ -224,40 +224,29 @@ export function pinCoversDay(pin: PlanPin, day: number): boolean {
 }
 
 /**
- * How a stop's logged visit reads for you: ``visited`` when you were on it and it has started,
- * ``logged`` when it is someone else's or still to come, null when nothing is logged.
+ * How a stop's visit reads for you, as the server worked it out (``you_went``): ``visited`` when you
+ * went, ``visited_by_others`` when others did, null when the stop was not marked visited.
  */
 export function visitStatus(
-	visit: Pick<Visit, 'start_date' | 'travelers'> | null | undefined,
-	currentUserUuid: string | null | undefined,
-	today: string = tripToday(null)
-): 'visited' | 'logged' | null {
+	visit: Pick<Visit, 'you_went'> | null | undefined
+): 'visited' | 'visited_by_others' | null {
 	if (!visit) return null;
-	const mine = Boolean(
-		currentUserUuid && visit.travelers?.some((person) => person.uuid === currentUserUuid)
-	);
-	const started = Boolean(visit.start_date) && visit.start_date.slice(0, 10) <= today;
-	return mine && started ? 'visited' : 'logged';
+	return visit.you_went ? 'visited' : 'visited_by_others';
 }
 
 /** One entry per placement that can be a pin. A span is a single entry. */
-export function planPins(
-	collection: Collection,
-	currentUserUuid: string | null = null,
-	today?: string
-): PlanPin[] {
+export function planPins(collection: Collection): PlanPin[] {
 	const pins: PlanPin[] = [];
 	for (const item of collection.itinerary ?? []) {
 		const type = placementType(item);
 		if (!type || !PIN_TYPES.has(type)) continue;
 		const ideas = !item.day && !item.is_global;
-		const visitId =
-			type === 'location' ? recordedVisitId(collection, item) : (item.logged_visit ?? null);
+		const visitId = item.logged_visit ?? null;
 		// Only a stop's visit carries its travelers; a logged lodging or transport stays "visited".
 		const status = !visitId
 			? null
 			: type === 'location'
-				? (visitStatus(recordedVisit(collection, item), currentUserUuid, today) ?? 'logged')
+				? (visitStatus(recordedVisit(collection, item)) ?? 'visited_by_others')
 				: 'visited';
 		pins.push({
 			type,
@@ -267,7 +256,7 @@ export function planPins(
 			optional: Boolean(item.is_optional),
 			ideas,
 			visited: status === 'visited',
-			logged: status === 'logged',
+			visitedByOthers: status === 'visited_by_others',
 			visitId
 		});
 	}
@@ -347,28 +336,47 @@ export function placementRange(
 }
 
 /**
- * A visit already written for this stop, either by Log visit or earlier on the
- * same dates. A visit on a different day does not count.
+ * Whether the stop's location has a visit on the stop's days, linked or not. For showing a day once
+ * (the calendar); whether a stop was visited is ``recordedVisitId``.
  */
-export function recordedVisitId(
+export function hasVisitOnPlacementDays(
 	collection: Collection,
-	item: CollectionItineraryItem | null | undefined
-): string | null {
-	if (!item) return null;
-	if (item.logged_visit) return item.logged_visit;
+	item: CollectionItineraryItem
+): boolean {
+	if (item.logged_visit) return true;
 	const range = placementRange(item);
-	if (!range) return null;
+	if (!range) return false;
 	const location = (collection.locations ?? []).find(
 		(entry) => String(entry.id) === String(item.object_id)
 	);
-	let match: { id: string; start: string } | null = null;
-	for (const visit of location?.visits ?? []) {
+	return (location?.visits ?? []).some((visit) => {
 		const start = dateOnly(visit.start_date);
 		const end = dateOnly(visit.end_date) || start;
-		if (!start || !end || start > range.end || end < range.start) continue;
-		if (!match || start < match.start) match = { id: visit.id, start };
-	}
-	return match?.id ?? null;
+		return Boolean(start && end && start <= range.end && end >= range.start);
+	});
+}
+
+/** The visit this stop was marked visited with, or null. */
+export function recordedVisitId(
+	_collection: Collection,
+	item: CollectionItineraryItem | null | undefined
+): string | null {
+	return item?.logged_visit ?? null;
+}
+
+/**
+ * Whether ``visit`` belongs to the trip: it was marked visited from it, or (older data, with no trip)
+ * it started within the trip's dates. The server's ``trip_visits`` rule.
+ */
+export function isTripVisit(
+	collection: Pick<Collection, 'id' | 'start_date' | 'end_date'>,
+	visit: Pick<Visit, 'collection' | 'start_date'>
+): boolean {
+	if (visit.collection) return String(visit.collection) === String(collection.id);
+	const start = dateOnly(visit.start_date);
+	const from = dateOnly(collection.start_date);
+	const to = dateOnly(collection.end_date);
+	return Boolean(start && from && to && from <= start && start <= to);
 }
 
 /** The visit behind a logged stop, when the collection carries it. */

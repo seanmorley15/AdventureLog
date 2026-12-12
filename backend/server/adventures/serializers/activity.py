@@ -432,6 +432,10 @@ class VisitSerializer(serializers.ModelSerializer):
         'A new visit defaults to you.',
     )
 
+    you_went = serializers.SerializerMethodField(
+        help_text='Whether this visit counts as visited for you: it has started and you were on it.',
+    )
+
     collection = serializers.PrimaryKeyRelatedField(
         queryset=Collection.objects.all(), required=False, allow_null=True,
         help_text='The trip it was marked visited from; its members see it. Set it when creating a visit from a '
@@ -442,7 +446,7 @@ class VisitSerializer(serializers.ModelSerializer):
         model = Visit
         fields = [
             'id', 'start_date', 'end_date', 'timezone', 'notes', 'activities', 'location', 'collection',
-            'travelers', 'traveler_uuids', 'created_at', 'updated_at',
+            'travelers', 'traveler_uuids', 'you_went', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
@@ -451,6 +455,12 @@ class VisitSerializer(serializers.ModelSerializer):
         from adventures.services.travelers import users_for_uuids
 
         return users_for_uuids(value)
+
+    def get_you_went(self, obj) -> bool:
+        from adventures.services.visited import counts_for
+
+        user = getattr(self.context.get('request'), 'user', None)
+        return bool(user and user.is_authenticated and counts_for(obj, user))
 
     @extend_schema_field(VisitTravelerSerializer(many=True))
     def get_travelers(self, obj):
