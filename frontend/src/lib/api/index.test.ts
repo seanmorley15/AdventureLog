@@ -56,7 +56,6 @@ describe('apiErrorMessage', () => {
 				'media_quota_exceeded',
 				'no_visits_to_take',
 				'not_a_traveler',
-				'not_pending',
 				'permission_denied',
 				'traveler_not_allowed',
 				'traveler_removal_not_allowed',

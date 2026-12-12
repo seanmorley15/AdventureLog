@@ -2043,9 +2043,6 @@
 		"show_day_route": "Zeige eine Linie durch die Halte dieses Tages an, in der Reihenfolge",
 		"hide_day_route": "Verstecken die Linie durch die Halte dieses Tages",
 		"who_went": "Wer war dabei?",
-		"logged": "Erfasst",
-		"logged_hint": "Jemand hat diesen Besuch erfasst oder er hat noch nicht stattgefunden",
-		"was_there_too": "Ich war auch dabei",
 		"went_with": "Wer war dabei",
 		"you_lowercase": "du",
 		"log_with": "Mit {names}",
@@ -2500,16 +2497,6 @@
 		"move_visits_hint": "Deine Besuche werden zusammen mit deinen Fotos und Aktivitäten in deine Kopie verschoben. Du wirst aus den Besuchen am ursprünglichen Ort entfernt. Besuche ohne weitere Teilnehmer werden dort gelöscht."
 	},
 	"notifications": {
-		"added_you_to_planned_visit": "{name} hat dich zu einem geplanten Besuch hinzugefügt",
-		"added_you_to_planned_visit_at": "{name} hat dich zu einem geplanten Besuch bei {place} hinzugefügt",
-		"added_you_to_planned_visits": "{count, plural, one {{name} hat dich zu # geplanten Besuch hinzugefügt} other {{name} hat dich zu # geplanten Besuchen hinzugefügt}}",
-		"added_you_to_planned_visits_on": "{count, plural, one {{name} hat dich zu # geplanten Besuch auf der Reise {trip} hinzugefügt} other {{name} hat dich zu # geplanten Besuchen auf der Reise {trip} hinzugefügt}}",
-		"not_going": "Ich nehme nicht teil",
-		"im_going": "Ich nehme teil",
-		"you_are_going": "Du nimmst teil. Sobald der Besuch beginnt, gilt der Ort für dich als besucht.",
-		"pending_planned": "Noch nicht besucht. Wenn du nicht antwortest, fragen wir dich nach Beginn des Besuchs, ob du teilgenommen hast.",
-		"pending_confirmation": "Gilt erst als besucht, wenn du deine Teilnahme bestätigst.",
-		"pending_confirmations": "{count, plural, one {# Besuch wird erst gezählt, wenn du deine Teilnahme bestätigst.} other {# Besuche werden erst gezählt, wenn du deine Teilnahme bestätigst.}}",
 		"section_title": "Benachrichtigungen",
 		"comments_title": "Kommentare",
 		"added_you_to_visit": "{name} hat dich zu einem Besuch hinzugefügt",
@@ -2517,7 +2504,6 @@
 		"added_you_to_visits": "{count, plural, one {{name} hat dich zu # Besuch hinzugefügt} other {{name} hat dich zu # Besuchen hinzugefügt}}",
 		"added_you_to_visits_on": "{count, plural, one {{name} hat dich zu # Besuch auf der Reise {trip} hinzugefügt} other {{name} hat dich zu # Besuchen auf der Reise {trip} hinzugefügt}}",
 		"someone": "Jemand",
-		"remove_me": "Mich entfernen",
 		"removed": "Du nimmst nicht mehr an diesem Besuch teil.",
 		"remove_failed": "Du konntest nicht aus diesem Besuch entfernt werden.",
 		"unread": "Ungelesen",
@@ -2525,12 +2511,6 @@
 		"removed_you_from_unnamed": "{copied, plural, =0 {{name} hat dich aus einer Reise entfernt.} one {{name} hat dich aus einer Reise entfernt. # Ort wurde in dein Konto kopiert.} other {{name} hat dich aus einer Reise entfernt. # Orte wurden in dein Konto kopiert.}}",
 		"invited_you_to": "{name} hat dich zu {trip} eingeladen",
 		"invited_you": "{name} hat dich zu einer Sammlung eingeladen",
-		"did_you_go_to": "Warst du bei {place}?",
-		"did_you_go": "Hast du an diesem Besuch teilgenommen?",
-		"yes_i_went": "Ja, ich war dabei",
-		"answer_no": "Nein",
-		"confirmed_went": "Danke. Der Ort gilt jetzt für dich als besucht.",
-		"answer_failed": "Deine Antwort konnte nicht gespeichert werden.",
 		"took_you_off_visit_at": "{name} hat dich aus dem Besuch bei {place} entfernt",
 		"took_you_off_visit": "{name} hat dich aus einem Besuch entfernt",
 		"took_you_off_visits": "{count, plural, one {{name} hat dich aus # Besuch entfernt} other {{name} hat dich aus # Besuchen entfernt}}",
@@ -2553,7 +2533,6 @@
 		"media_quota_exceeded": "Dadurch würde das Speicherlimit überschritten.",
 		"traveler_removal_not_allowed": "Nur der Eigentümer des Ortes kann andere Personen aus einem Besuch entfernen. Du kannst dich selbst entfernen.",
 		"visit_not_editable": "Du kannst diesen Besuch nicht ändern, da du keine der teilnehmenden Personen sehen kannst.",
-		"not_pending": "Für diesen Besuch gibt es nichts zu bestätigen.",
 		"visit_not_in_trip": "Einer der ausgewählten Besuche ist nicht Teil dieser Reise."
 	},
 	"visits": {
@@ -2576,9 +2555,7 @@
 		"not_on_visit_owner": "Du hast an diesem Besuch nicht teilgenommen. {names} waren dabei. Du kannst ihn nur entfernen, indem du ihn für alle löschst.",
 		"last_traveler_warning": "Niemand sonst nimmt an diesem Besuch teil. Wenn du dich entfernst, wird er zusammen mit allen zugehörigen Fotos und Aktivitäten gelöscht.",
 		"companions_hint": "Reist du mit jemandem, der kein Konto hat? Erwähne diese Person in den Notizen zum Besuch.",
-		"selected_count": "{count} von {total} ausgewählt",
-		"did_you_go": "Du wurdest vor Beginn zu diesem Besuch hinzugefügt. Warst du dabei?",
-		"not_confirmed": "noch nicht bestätigt"
+		"selected_count": "{count} von {total} ausgewählt"
 	},
 	"merge_copies": {
 		"banner": "{count, plural, one {Du hast bereits # Kopie eines Ortes dieser Reise.} other {Du hast bereits # Kopien von Orten dieser Reise.}}",

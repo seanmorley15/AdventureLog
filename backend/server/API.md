@@ -112,7 +112,7 @@ Codes clients rely on (keep them stable):
 | `traveler_not_allowed`, `traveler_required`, `location_already_yours`, `no_visits_to_take`                                                  | Travelers (`TravelerError`, 400): someone who may not be named, nobody left, `take_my_visits` refused.     |
 | `not_a_traveler` (403), `visit_has_travelers` (409)                                                                                       | `DELETE /api/visits/{id}/` by someone not on the visit (see [Travelers](#travelers)).                     |
 | `traveler_removal_not_allowed` (403), `visit_not_editable` (403)                                                                         | Taking someone else off a visit when you are not the location owner; changing a visit none of whose travelers you can see (see [Travelers](#travelers)). |
-| `not_pending` (409), `visit_not_in_trip` (400)                                                                                           | `POST /api/visits/{id}/confirm/` with nothing to confirm; an `add-travelers` `visit_ids` entry that is not one of the trip's visits. |
+| `visit_in_future` (400), `visit_outside_trip` (400), `visit_not_in_trip` (400)                                                          | A visit dated after today (see [Travelers](#travelers)); a trip visit dated outside its trip; an `add-travelers` `visit_ids` entry that is not one of the trip's visits. |
 
 ### Lists
 
@@ -292,8 +292,8 @@ Visits say who was there. A visit has `travelers` (people: `uuid`, `username`, n
   you own or belong to. Being a traveler alone is not enough: someone left on a visit after losing the location can
   only `leave` it.
 - **Which visits you see.** At a place you reach you see the visits you travelled on, the visits that belong to a
-  trip you own or belong to (its itinerary logged them, or they are visits to its places that started on its dates
-  and no other collection's itinerary logged), and, at a place you own, every visit. The rest are left out entirely,
+  trip you own or belong to (marked visited from it, its `collection`, or older visits with no trip to its places
+  that started on its dates), and, at a place you own, every visit. The rest are left out entirely,
   not redacted: `/api/visits/` does not list them and a direct read is a `404`, a location's nested `visits` leaves
   them out, and their photos, files and activities are not listed or served (`/api/images/`, `/api/attachments/`,
   `/api/activities/`, the media files). A guest link counts its own collection as its trip. A public place still
@@ -314,13 +314,10 @@ Visits say who was there. A visit has `travelers` (people: `uuid`, `username`, n
 - **Visited is per person.** A location is visited for you when a visit that has started lists you as a traveler;
   otherwise it is planned. A visit has started when its start date, in the visit's own `timezone` (UTC when it has
   none; an all-day visit is its calendar date), is on or before today in that time zone, so a visit logged for
-  today in Auckland counts as soon as it is today there. _(Changed 2026-11-29: by the UTC date.)_ When someone else
-  puts you on a visit that has not started yet, it waits for you to say you went: you are on it and see it
-  (`needs_confirmation` on the visit, `pending` on its traveler entry), but it does not count as visited for you,
-  for your regions or your stats. After its start date the nightly job asks you once in the app (a `visit_confirm`
-  notification), and `POST /api/visits/{id}/confirm/` `{"went": true}` counts it (and marks its region and city),
-  while `{"went": false}` takes you off it as `leave` does. A visit logged after the fact counts at once, and adding
-  yourself never waits. Lists, the map, the dashboard, the calendar and regions show locations
+  today in Auckland counts as soon as it is today there. _(Changed 2026-11-29: by the UTC date.)_ Each visit has
+  `you_went`: whether it counts as visited for the person asking. Being put on a visit by someone else counts at
+  once; whoever was not there leaves it. _(Changed 2026-12-10: someone put on a visit before it started had to
+  confirm they went.)_ Lists, the map, the dashboard, the calendar and regions show locations
   you travelled to as well as your own, but only while you are the owner or a member of a collection holding them.
 - **Counts.** One definition everywhere: a count of places is over a set of places, and `visited` is how many of
   them are visited for you; the rest are planned. The locations list's `visited_count` + `planned_count` is its
@@ -339,16 +336,24 @@ Visits say who was there. A visit has `travelers` (people: `uuid`, `username`, n
   your own (a duplicate's `is_visited` is yours), and the locations list's `ordering=date` sorts by the latest visit
   you travelled on. _(Changed 2026-11-29: these used every collection holding the place, only your own places, the
   owner's visits, and everyone's visits.)_
-- **One trip's visit stays that trip's.** Log visit links a stop to an existing visit on the same dates, and
-  `add-travelers` reaches visits to the trip's places on its dates, but never a visit another collection's
-  itinerary logged: that one belongs to the other trip, so logging the same place on two overlapping trips makes two
-  visits. A visit no itinerary logged is still linked. _(Changed 2026-11-29: the other trip's visit was taken over.)_
+- **A visit records a day that has happened.** A visit starts today or earlier, by its own `timezone` (an all-day
+  visit with none counts as today once that date has begun anywhere). Creating one later, or moving one there, is a
+  `400` `visit_in_future`; future days belong in the plan. _(Added 2026-12-10.)_
+- **A trip's visit stays with its trip, and on its stop's day.** A visit has `collection`, the trip it was marked
+  visited from: Log visit sets it, and `POST /api/visits/` takes it from someone who can edit that trip (which must
+  hold the location; otherwise `403`). It cannot be changed afterwards. Removing the stop keeps the visit in the
+  trip. Moving a marked stop to another day (moving it, reordering days, shifting the trip's dates) moves its visit
+  by the same days, keeping its clock time, when the visit sat on the stop's old day; a move that would put it after
+  today is a `400` `visit_in_future` and changes nothing. Changing the visit's dates moves its stop to that day. A
+  dated trip's visit stays within the trip's dates, for everyone: `400` `visit_outside_trip`. Log visit links a stop
+  to an existing visit on the same dates only when that visit is this trip's or has no trip, so the same place on
+  two overlapping trips makes two visits. _(Changed 2026-12-10: a visit belonged to a trip only through the
+  itinerary item that logged it, so removing the stop could hide it from the other travelers.)_
 
 | Endpoint                                                            | What it does                                                                                                                                                                                                                               |
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET /api/locations/{id}/traveler-candidates/`                      | The people you can name on a visit here (`?collection=` for one trip's).                                                                                                                                                                                                        |
 | `POST /api/visits/{id}/join/`                                       | Adds you (any member of a collection holding the location, viewers too) to a visit you can see. 200 with the visit; 404 for a visit of a trip you are not on. |
-| `POST /api/visits/{id}/confirm/` `{went}`                           | For a person someone else put on the visit before it started (`needs_confirmation`). `true`: it counts as visited for you (200 with the visit). `false`: you are taken off it, as `leave` does (200, or 204 when it was deleted). Anyone else: 409 `not_pending`. |
 | `POST /api/visits/{id}/leave/`                                      | Removes you. 200 with the visit; 204 when nobody was left, so the visit was deleted, or when you can no longer read its location (a traveler who lost access can leave, but not read). Not being a traveler is a 200 and changes nothing.                                                                                                    |
 | `DELETE /api/visits/{id}/`                                          | A traveler: removes you (the visit goes with you when you were the last traveler). The location owner: `?for_everyone=1` deletes it for everyone (from anyone else that is 403, not a plain remove-me); a plain DELETE deletes a visit nobody travelled on, and is 409 `visit_has_travelers` on one others travelled on. Anyone else not on the visit: 403 `not_a_traveler`. A viewer's DELETE is 403 too (viewers use `leave`). 204 when the visit was deleted; 200 `{"result": "detached"}` when you came off it and it stays for the others. _(Changed 2026-11-28: a detach answered 204 too.)_ |
 | `POST …/itinerary-items/{id}/log-visit/`, `…/days/{day}/log-visit/` | `traveler_uuids` names who was there: leave it out to log for yourself only, or list people (you may leave yourself off to log for someone else). An empty list or someone who is not a collaborator is a `400`. A stop already logged adds them to its visit (200). An editor guest link that names nobody leaves a new visit with the location owner as its traveler, and the owner is told (a `visit_traveler_added` notification named by the link's label); the same goes for `POST /api/visits/` from a guest link. Log day gives the visits its day activities are logged on the same travelers. |
@@ -362,8 +367,10 @@ Visits say who was there. A visit has `travelers` (people: `uuid`, `username`, n
 | `POST /api/collections/{id}/duplicate/`                             | Owner. The copy has no members, so only the locations you own are linked to it; members' locations and their stops are left out. _(Changed 2026-11-29: members' places were linked too, though their owners are not in the copy.)_ |
 | `POST /api/locations/{id}/duplicate/` `{take_my_visits}`            | With `take_my_visits`, the copy keeps the original name, your visits move onto it and you are taken off the original's. Either way the copy counts toward your media storage limit: photo files you don't already hold (other people's; your own uploads add nothing) are counted once, and over the limit it is `413 media_quota_exceeded` with nothing created. The copies made for you by leaving, removal, unlinking, place, collection or account deletion and going private are never refused; they count toward your usage from then on. |
 
-`DELETE …/itinerary-items/{id}/?confirm_delete_visits=1` follows the same rule but never refuses: a visit you are not on
-is left as it is. So does saving a location with its `visits` list (see
+`DELETE …/itinerary-items/{id}/` removes a stop and keeps its visit in the trip. With `?confirm_delete_visits=1` the
+location owner also deletes that visit, for everyone; anyone else gets a `403` `permission_denied` and the stop
+stays. _(Changed 2026-12-10: it took you off the visit.)_ Saving a location with its `visits` list follows the
+DELETE rule above (see
 [Writing from an offline client](#writing-from-an-offline-client)).
 
 Backups carry only your own travel, and travelers are not exported. An account backup carries the visits you
@@ -485,9 +492,6 @@ They get a notification in the app and, when the server has SMTP set up and they
 - **Taken off a visit.** When the location owner takes you off a visit (`traveler_uuids` without you), you get a
   `visit_traveler_removed` notification in the app only: `actor`, the place and the dates (several visits in one
   action are one notification with a count). Taking yourself off sends nothing. _(Added 2026-11-29.)_
-- **Did you go?** Someone put on a planned visit by someone else is asked once, after its start date, with a
-  `visit_confirm` notification (in the app only; `actor` is who added them, `visit_id`, the place and the dates).
-  Answering it (`POST /api/visits/{id}/confirm/`) or leaving the visit removes it. _(Added 2026-11-29.)_
 - **Reviewing the visits.** Every visit notification lists its `visits`, `{id, location_name, start_date,
   end_date, still_on, only_traveler}`: the visits it is about that you can still see (see [Travelers](#travelers)),
   whether you are still on each, and whether you are its only traveler (leaving would delete it). `POST
@@ -498,7 +502,7 @@ They get a notification in the app and, when the server has SMTP set up and they
 
 | Endpoint                                  | What it does                                                                                                                                                                    |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/notifications/`                 | Your notifications, newest first, paginated like other lists, plus `unread_count` (all of yours). `?unread=1` leaves out the read ones. Each has `kind` (`visit_traveler_added`, `visit_traveler_removed`, `visit_confirm` or `collection_member_removed`), `visit_id` (single form), `visits` (the ones you can still see), `location_id`, `collection_id`, `count` (more than 1 is the summary form), `copied` (removals only) and the dates. |
+| `GET /api/notifications/`                 | Your notifications, newest first, paginated like other lists, plus `unread_count` (all of yours). `?unread=1` leaves out the read ones. Each has `kind` (`visit_traveler_added`, `visit_traveler_removed`, `collection_member_removed` or `collection_invite`), `visit_id` (single form), `visits` (the ones you can still see), `location_id`, `collection_id`, `count` (more than 1 is the summary form), `copied` (removals only) and the dates. |
 | `POST /api/notifications/{id}/leave-visits/` | `{visit_ids}`: leave those of the notification's visits at once. Answers `{left, deleted, skipped}`. Yours only (404 otherwise). |
 | `POST /api/notifications/mark-read/`      | `{ids: []}` marks those, an empty body marks all of yours. Answers `{unread_count}`. Ids that are not yours are ignored.                                                        |
 | `GET /api/account/`                       | Also carries `unread_notification_count`, next to `unread_comment_count`, so the header badge needs no extra request.                                                           |
@@ -769,6 +773,12 @@ kept their paths, because they are configured outside AdventureLog.
 ### Visits and travelers
 
 Visits say who was there, and people are told when someone adds them. See [Travelers](#travelers).
+
+- A visit records a day that has happened (`visit_in_future`), has `collection` (the trip it was marked visited
+  from) and `you_went`. "Did you go?" is gone: `POST /api/visits/{id}/confirm/`, `needs_confirmation`, the
+  traveler's `pending` and the `visit_confirm` notification were removed.
+- A marked stop and its visit stay on the same day; removing the stop keeps the visit, and
+  `confirm_delete_visits` deletes it for everyone (location owner only).
 
 ### Fixed along the way
 

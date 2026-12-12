@@ -20,7 +20,8 @@ it is a 403 ``visit_not_editable``.
 
 Someone who reaches a place only through trips adds or moves its visits within the dates of a trip
 they can edit that holds it (``ensure_visit_in_trip_dates``); otherwise it is a 400
-``visit_outside_trip``. A trip without dates sets no limit. The place owner may log any date.
+``visit_outside_trip``. A trip without dates sets no limit. The place owner may log any date,
+except that a visit marked from a dated trip stays within that trip's dates, for everyone.
 """
 from django.db.models import DateTimeField, Exists, ExpressionWrapper, OuterRef, Q
 from django.db.models.functions import TruncDate
@@ -170,7 +171,8 @@ def ensure_visit_in_trip_dates(requester, location, start, end, timezone=None, c
 
     if start is None:
         return
-    if collection is not None and collection.start_date and collection.end_date:
+    in_trip = collection is not None and collection.start_date and collection.end_date
+    if in_trip:
         ranges = [(collection.start_date, collection.end_date)]
     else:
         ranges = trip_date_ranges(requester, location)
@@ -179,8 +181,11 @@ def ensure_visit_in_trip_dates(requester, location, start, end, timezone=None, c
     first, last = local_date(start, timezone), local_date(end or start, timezone)
     if any(trip_start <= first and last <= trip_end for trip_start, trip_end in ranges):
         return
-    raise TravelerError(
-        "A visit to someone else's location must fall within the dates of your trip. "
-        'Ask the owner to log other visits.',
-        code='visit_outside_trip', status=400,
-    )
+    if in_trip:
+        message = f"A visit on {collection.name} stays within the trip's dates."
+    else:
+        message = (
+            "A visit to someone else's location must fall within the dates of your trip. "
+            'Ask the owner to log other visits.'
+        )
+    raise TravelerError(message, code='visit_outside_trip', status=400)

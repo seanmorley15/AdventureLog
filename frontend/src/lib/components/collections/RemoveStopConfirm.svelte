@@ -79,7 +79,7 @@
 				class={['btn', deleteVisit ? 'btn-error' : 'btn-primary']}
 				onclick={confirm}
 			>
-				{deleteVisit ? $t('itinerary.remove_stop_and_visit') : $t('itinerary.remove_stop')}
+				{deleteVisit ? $t('itinerary.remove_stop_and_visit') : $t('itinerary.remove_from_plan')}
 			</button>
 		</div>
 	</div>

@@ -2049,16 +2049,6 @@
 		"move_visits_hint": "Your visits move to your copy, with your photos and activities, and you are taken off them on the original. A visit with nobody else on it is removed from the original."
 	},
 	"notifications": {
-		"added_you_to_planned_visit": "{name} added you to a planned visit",
-		"added_you_to_planned_visit_at": "{name} added you to a planned visit at {place}",
-		"added_you_to_planned_visits": "{count, plural, one {{name} added you to # planned visit} other {{name} added you to # planned visits}}",
-		"added_you_to_planned_visits_on": "{count, plural, one {{name} added you to # planned visit on {trip}} other {{name} added you to # planned visits on {trip}}}",
-		"not_going": "Not going",
-		"im_going": "I'm going",
-		"you_are_going": "You're going. It counts as visited once it starts.",
-		"pending_planned": "Not visited yet. If you don't answer, we'll ask whether you went after it starts.",
-		"pending_confirmation": "Not counted as visited until you confirm you went.",
-		"pending_confirmations": "{count, plural, one {# visit is not counted as visited until you confirm you went.} other {# visits are not counted as visited until you confirm you went.}}",
 		"section_title": "Notifications",
 		"comments_title": "Comments",
 		"added_you_to_visit": "{name} added you to a visit",
@@ -2066,7 +2056,6 @@
 		"added_you_to_visits": "{count, plural, one {{name} added you to # visit} other {{name} added you to # visits}}",
 		"added_you_to_visits_on": "{count, plural, one {{name} added you to # visit on {trip}} other {{name} added you to # visits on {trip}}}",
 		"someone": "Someone",
-		"remove_me": "Remove me",
 		"removed": "You are no longer on this visit.",
 		"remove_failed": "Could not remove you from this visit.",
 		"unread": "Unread",
@@ -2074,12 +2063,6 @@
 		"removed_you_from_unnamed": "{copied, plural, =0 {{name} removed you from a trip.} one {{name} removed you from a trip. # location was copied to your account.} other {{name} removed you from a trip. # locations were copied to your account.}}",
 		"invited_you_to": "{name} invited you to {trip}",
 		"invited_you": "{name} invited you to a collection",
-		"did_you_go_to": "Did you go to {place}?",
-		"did_you_go": "Did you go on this visit?",
-		"yes_i_went": "Yes, I went",
-		"answer_no": "No",
-		"confirmed_went": "Thanks. It counts as visited for you now.",
-		"answer_failed": "Could not save your answer.",
 		"took_you_off_visit_at": "{name} took you off the visit at {place}",
 		"took_you_off_visit": "{name} took you off a visit",
 		"took_you_off_visits": "{count, plural, one {{name} took you off # visit} other {{name} took you off # visits}}",
@@ -2102,7 +2085,6 @@
 		"media_quota_exceeded": "That would go over the storage limit.",
 		"traveler_removal_not_allowed": "Only the location owner can take other people off a visit. You can take yourself off.",
 		"visit_not_editable": "You can't change this visit: you can't see anyone who was on it.",
-		"not_pending": "There is nothing to confirm on this visit.",
 		"visit_not_in_trip": "One of the chosen visits is not part of this trip."
 	},
 	"visits": {
@@ -2126,9 +2108,7 @@
 		"not_on_visit_owner": "You were not on this visit. {names} traveled on it; deleting it for everyone is the only way to remove it.",
 		"last_traveler_warning": "Nobody else is on this visit, so removing yourself deletes it, with any photos or activities on it.",
 		"companions_hint": "Traveling with someone who doesn't have an account? Mention them in the visit notes.",
-		"selected_count": "{count} of {total} selected",
-		"did_you_go": "You were added to this visit before it happened. Did you go?",
-		"not_confirmed": "not confirmed yet"
+		"selected_count": "{count} of {total} selected"
 	},
 	"locations": {
 		"name_required": "A name is required",
@@ -2252,7 +2232,6 @@
 		"remove_stop_keeps_visit": "The visit on {date} stays in this trip's history.",
 		"remove_stop_keeps_visit_undated": "Its visit stays in this trip's history.",
 		"remove_stop_delete_visit": "Also delete the visit and its photos, notes and activities",
-		"remove_stop": "Remove from plan",
 		"remove_stop_and_visit": "Remove and delete visit",
 		"went_with": "Who went",
 		"log_day": "Mark day visited",

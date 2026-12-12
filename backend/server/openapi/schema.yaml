@@ -3545,8 +3545,9 @@ paths:
           description: The resource does not exist, or you cannot see it (`not_found`).
     delete:
       operationId: collections_itinerary_items_destroy
-      description: Removes the placement, not the record. Visits it logged stay unless
-        `confirm_delete_visits`.
+      description: 'Removes the placement, not the record: a visit it was marked visited
+        with stays in the trip. With `confirm_delete_visits` the location owner also
+        deletes that visit, for everyone; anyone else gets a 403 and the stop stays.'
       summary: Remove an itinerary item
       parameters:
       - in: path
@@ -3561,9 +3562,9 @@ paths:
         schema:
           type: boolean
           default: false
-        description: Also take you off the visit this item logged; it is deleted when
-          you were its only traveler (or, for the location owner, when nobody travelled
-          on it). A visit you are not on is left as it is.
+        description: Also delete the visit this stop was marked visited with, for
+          everyone. Only the location owner may (else 403 `permission_denied`, and
+          the stop stays). Without it the visit stays in the trip.
       - in: path
         name: id
         schema:
@@ -12884,84 +12885,6 @@ paths:
                 $ref: '#/components/schemas/PreconditionFailed'
           description: The record changed since the `If-Match` version (`precondition_failed`).
             `current` is the record now.
-  /api/visits/{id}/confirm/:
-    post:
-      operationId: visits_confirm
-      description: |-
-        For someone another person put on the visit before it started (`needs_confirmation`). With
-        `went: true` it counts as visited for you from now on, and its region and city are marked.
-        With `went: false` you are taken off it, as `leave` does (a visit left with nobody is deleted).
-        Anyone else gets 409 `not_pending`.
-      summary: Say whether you went
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this visit.
-        required: true
-      tags:
-      - Visits
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/VisitConfirmRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/VisitConfirmRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/VisitConfirmRequest'
-        required: true
-      security:
-      - ApiKeyAuth: []
-      - ApiKeyAuthorization: []
-      - SessionTokenAuth: []
-      - cookieAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Visit'
-          description: ''
-        '204':
-          description: '`went: false`: the visit was deleted (you were its last traveler),
-            or you can no longer read it.'
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ValidationError'
-          description: The request was not valid. `fields` lists the problems for
-            each input.
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: No valid credentials were sent (`not_authenticated`), or an
-            API key was rejected (`authentication_failed`).
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: You can see this resource but may not do this to it (`permission_denied`).
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: The resource does not exist, or you cannot see it (`not_found`).
-        '409':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: '`not_pending`: you have nothing to confirm.'
   /api/visits/{id}/join/:
     post:
       operationId: visits_join
@@ -18264,6 +18187,13 @@ components:
           type: string
           format: uuid
           readOnly: true
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from; its members see it. Set
+            it when creating a visit from a trip you can edit that holds the location.
+            It cannot be changed afterwards.
         travelers:
           type: array
           items:
@@ -18273,12 +18203,11 @@ components:
             to a collection holding it, or travelled. Except for the location owner,
             it lists only the owner, you, and people you share a collection holding
             the location with.
-        needs_confirmation:
+        you_went:
           type: boolean
           readOnly: true
-          description: 'Someone else put you on this visit before it started and you
-            have not said whether you went: it does not count as visited for you until
-            you do (`POST /api/visits/{id}/confirm/`).'
+          description: 'Whether this visit counts as visited for you: it has started
+            and you were on it.'
         created_at:
           type: string
           format: date-time
@@ -18291,9 +18220,9 @@ components:
       - activities
       - created_at
       - location
-      - needs_confirmation
       - travelers
       - updated_at
+      - you_went
     LocationVisitRequest:
       type: object
       description: |-
@@ -18322,6 +18251,13 @@ components:
         notes:
           type: string
           nullable: true
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from; its members see it. Set
+            it when creating a visit from a trip you can edit that holds the location.
+            It cannot be changed afterwards.
     Lodging:
       type: object
       description: The ``images`` and ``attachments`` fields of records that carry
@@ -19018,7 +18954,6 @@ components:
             * `visit_traveler_added` - Added to a visit
             * `collection_member_removed` - Removed from a collection
             * `visit_traveler_removed` - Removed from a visit
-            * `visit_confirm` - Asked whether you went
             * `collection_invite` - Invited to a collection
         actor:
           allOf:
@@ -19060,11 +18995,6 @@ components:
           description: The visits it is about that you can still see (empty for other
             kinds). `POST /api/notifications/{id}/leave-visits/` takes you off the
             ones you choose.
-        pending:
-          type: integer
-          description: '`visit_traveler_added` only (0 otherwise): how many of its
-            visits you have yet to confirm. They do not count as visited until you
-            do.'
         count:
           type: integer
           description: How many visits. More than 1 is the summary form.
@@ -19097,7 +19027,6 @@ components:
       - location_id
       - location_name
       - locations
-      - pending
       - read
       - start_date
       - visit_id
@@ -19132,14 +19061,12 @@ components:
       - visit_traveler_added
       - collection_member_removed
       - visit_traveler_removed
-      - visit_confirm
       - collection_invite
       type: string
       description: |-
         * `visit_traveler_added` - Added to a visit
         * `collection_member_removed` - Removed from a collection
         * `visit_traveler_removed` - Removed from a visit
-        * `visit_confirm` - Asked whether you went
         * `collection_invite` - Invited to a collection
     NotificationVisit:
       type: object
@@ -19999,6 +19926,13 @@ components:
         location:
           type: string
           format: uuid
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from; its members see it. Set
+            it when creating a visit from a trip you can edit that holds the location.
+            It cannot be changed afterwards.
         traveler_uuids:
           type: array
           items:
@@ -23644,6 +23578,13 @@ components:
         location:
           type: string
           format: uuid
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from; its members see it. Set
+            it when creating a visit from a trip you can edit that holds the location.
+            It cannot be changed afterwards.
         travelers:
           type: array
           items:
@@ -23653,12 +23594,11 @@ components:
             to a collection holding it, or travelled. Except for the location owner,
             it lists only the owner, you, and people you share a collection holding
             the location with.
-        needs_confirmation:
+        you_went:
           type: boolean
           readOnly: true
-          description: 'Someone else put you on this visit before it started and you
-            have not said whether you went: it does not count as visited for you until
-            you do (`POST /api/visits/{id}/confirm/`).'
+          description: 'Whether this visit counts as visited for you: it has started
+            and you were on it.'
         created_at:
           type: string
           format: date-time
@@ -23672,18 +23612,9 @@ components:
       - created_at
       - id
       - location
-      - needs_confirmation
       - travelers
       - updated_at
-    VisitConfirmRequest:
-      type: object
-      properties:
-        went:
-          type: boolean
-          description: '`true`: you went, so the visit counts as visited for you.
-            `false`: you did not, so you are taken off it (as `leave` does).'
-      required:
-      - went
+      - you_went
     VisitDetached:
       type: object
       properties:
@@ -23719,6 +23650,13 @@ components:
         location:
           type: string
           format: uuid
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from; its members see it. Set
+            it when creating a visit from a trip you can edit that holds the location.
+            It cannot be changed afterwards.
         traveler_uuids:
           type: array
           items:
@@ -23748,15 +23686,9 @@ components:
           type: string
           nullable: true
           readOnly: true
-        pending:
-          type: boolean
-          readOnly: true
-          description: Someone else named them before the visit started and they have
-            not confirmed they went, so it does not count as visited for them yet.
       required:
       - first_name
       - last_name
-      - pending
       - profile_pic
       - username
       - uuid
