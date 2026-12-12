@@ -16,6 +16,7 @@ from adventures.services.day_plan.visit_sync import move_stop_to_visit
 from adventures.services.visited import ensure_not_in_future
 from adventures.services.visit_access import (
     ensure_can_change_visit,
+    ensure_can_move_trip_visit,
     ensure_visit_in_trip_dates,
     readable_visits_q,
 )
@@ -159,6 +160,7 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         data = serializer.validated_data
         dates = {field: data.get(field, getattr(instance, field)) for field in ('start_date', 'end_date', 'timezone')}
         if any(dates[field] != getattr(instance, field) for field in dates):
+            ensure_can_move_trip_visit(self.request, instance)
             ensure_not_in_future(dates['start_date'], dates['timezone'])
             ensure_visit_in_trip_dates(
                 self.request, instance.location, dates['start_date'], dates['end_date'], dates['timezone'],

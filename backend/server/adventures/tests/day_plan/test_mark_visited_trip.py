@@ -66,3 +66,24 @@ class MarkVisitedTripTests(TravelerTestBase):
         elsewhere = Collection.objects.create(user=self.owner, name='Elsewhere', type='trip')
         self.assertEqual(self.add_visit(self.owner, self.hut, elsewhere).status_code, 403)
         self.assertFalse(Visit.objects.filter(location=self.hut).exists())
+
+    def mark_ideas_stop(self, user, day):
+        from adventures.services.day_plan import move_placement
+
+        move_placement(self.trip, self.stop, day=None)
+        self.as_user(user)
+        return self.client.post(
+            f'/api/collections/{self.trip.id}/itinerary-items/{self.stop.id}/log-visit/', {'date': day}, format='json'
+        )
+
+    def test_marking_from_a_dated_trip_keeps_the_visit_within_its_dates_for_the_owner_too(self):
+        response = self.mark_ideas_stop(self.owner, '2026-05-15')
+        self.assertEqual((response.status_code, response.data.get('code')), (400, 'visit_outside_trip'))
+        self.assertFalse(Visit.objects.filter(location=self.hut).exists())
+
+    def test_an_older_visit_outside_the_trip_dates_is_not_claimed(self):
+        older = self.visit([self.owner], start='2026-05-15T00:00:00Z', end_date='2026-05-15T00:00:00Z')
+        response = self.mark_ideas_stop(self.owner, '2026-05-15')
+        self.assertEqual(response.status_code, 400, response.data)
+        older.refresh_from_db()
+        self.assertIsNone(older.collection_id)

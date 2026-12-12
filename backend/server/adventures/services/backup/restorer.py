@@ -106,6 +106,7 @@ class BackupRestorer:
             'location': {}, 'visit': {}, 'transportation': {}, 'note': {}, 'lodging': {},
         }
         self.placements = {}       # position in itinerary_items -> CollectionItineraryItem
+        self.untripped_visits = set()  # ids of visits from files that predate a visit's trip
         self.pending_covers = []
 
     def restore(self):
@@ -390,7 +391,10 @@ class BackupRestorer:
             end_date=visit_data.get('end_date'),
             timezone=visit_data.get('timezone'),
             notes=visit_data.get('notes'),
+            collection=self._collection_of(visit_data),
         )
+        if 'collection_export_id' not in visit_data:
+            self.untripped_visits.add(visit.id)
 
         visit_export_id = visit_data.get('export_id')
         key = (location_export_id, visit_export_id)
@@ -833,6 +837,12 @@ class BackupRestorer:
                 **placement,
             )
             self.summary['itinerary_items'] += 1
+            logged = placement.get('logged_visit')
+            if logged is not None and logged.id in self.untripped_visits:
+                # Older files: a visit marked from a stop stays with that stop's trip.
+                self.untripped_visits.discard(logged.id)  # the first stop wins, as migration 0100
+                logged.collection = collection
+                logged.save(update_fields=['collection'])
 
     def _build_day_plans(self):
         """Schema 2 and older stored no days: build the plan once per trip from the records' dates."""

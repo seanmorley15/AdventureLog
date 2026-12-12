@@ -3,7 +3,9 @@ from datetime import datetime, timezone as dt_timezone
 from unittest import mock
 
 from adventures.models import Visit
-from adventures.services.day_plan import DayPlanError, get_day_by_index, move_day, move_placement, shift_anchor
+from adventures.services.day_plan import (
+    DayPlanError, delete_day, get_day_by_index, move_day, move_placement, shift_anchor,
+)
 from adventures.services.day_plan.dates import local_date
 from adventures.tests.travelers.helpers import TravelerTestBase
 
@@ -96,3 +98,34 @@ class VisitSyncTests(TravelerTestBase):
         }, format='json')
         self.assertEqual((response.status_code, response.data.get('code')), (400, 'visit_outside_trip'))
         self.assertEqual(Visit.objects.get(pk=visit.pk).start_date.date().isoformat(), '2026-06-01')
+
+    def test_deleting_a_day_moves_its_visited_stops_visit_to_the_day_they_go_to(self, _now):
+        move_placement(self.trip, self.stop, day=get_day_by_index(self.trip, 2))
+        visit = self.mark(start='2026-06-02T00:00:00Z', end='2026-06-02T00:00:00Z')
+        delete_day(self.trip, get_day_by_index(self.trip, 2).pk, destination='day',
+                   target_day_id=get_day_by_index(self.trip, 1).pk)
+        self.assertEqual((self.stop_day(), self.visit_day(visit)), (1, '2026-06-01'))
+
+    def test_a_visit_saved_in_the_future_before_this_rule_does_not_block_rescheduling(self, _now):
+        # Saved for June 3 before visits had to be in the past: moving the trip still works.
+        move_placement(self.trip, self.stop, day=get_day_by_index(self.trip, 3))
+        visit = self.mark(start='2026-06-03T00:00:00Z', end='2026-06-03T00:00:00Z')
+        shift_anchor(self.trip, days=1)
+        self.assertEqual(self.visit_day(visit), '2026-06-04')
+
+    def test_someone_who_cannot_edit_the_trip_cannot_move_its_visits_dates(self, _now):
+        # A viewer of this trip who edits another trip holding the same place.
+        from datetime import date
+        from adventures.models import Collection
+
+        other = Collection.objects.create(user=self.viewer, name='Other', type='trip',
+                                          start_date=date(2026, 5, 1), end_date=date(2026, 6, 30))
+        self.hut.collections.add(other)
+        visit = self.mark()
+        visit.travelers.add(self.viewer)
+        self.as_user(self.viewer)
+        response = self.client.patch(f'/api/visits/{visit.id}/', {
+            'start_date': '2026-06-02T00:00:00Z', 'end_date': '2026-06-02T00:00:00Z',
+        }, format='json')
+        self.assertEqual((response.status_code, response.data.get('code')), (403, 'visit_not_editable'))
+        self.assertEqual((self.stop_day(), self.visit_day(visit)), (1, '2026-06-01'))

@@ -16,7 +16,8 @@ import {
 	tripToday,
 	visitStatus,
 	recordedVisitId,
-	isTripVisit
+	isTripVisit,
+	tripVisitOf
 } from './plan';
 
 function day(index: number, date: string | null): CollectionItineraryDay {
@@ -362,5 +363,31 @@ describe('isTripVisit', () => {
 		expect(
 			isTripVisit({ id: 't1' } as any, { collection: null, start_date: '2026-06-02' } as any)
 		).toBe(false);
+	});
+});
+
+describe('tripVisitOf', () => {
+	const visits = [
+		{ id: 'older', collection: 't1', start_date: '2026-06-01T00:00:00Z' },
+		{ id: 'later', collection: 't1', start_date: '2026-06-02T00:00:00Z' },
+		{ id: 'elsewhere', collection: 't2', start_date: '2026-06-03T00:00:00Z' }
+	];
+	const trip = {
+		id: 't1',
+		start_date: '2026-06-01',
+		end_date: '2026-06-05',
+		locations: [
+			{ id: 'hut', visits },
+			{ id: 'cabin', visits: [visits[2]] }
+		]
+	} as any;
+
+	it("is the location's latest visit of this trip, so a location off the plan shows it was visited", () => {
+		expect(tripVisitOf(trip, 'hut')?.id).toBe('later');
+	});
+
+	it("is nothing when the location's visits belong to other trips", () => {
+		expect(tripVisitOf(trip, 'cabin')).toBeNull();
+		expect(tripVisitOf(trip, 'missing')).toBeNull();
 	});
 });

@@ -78,6 +78,21 @@ def log_visited(item, visit_date=None, travelers=None, actor=None):
         if start_day is None:
             raise DayPlanError('Choose the date you visited.', code='date_required')
 
+        # A trip visit records a day that has happened, within its trip's dates (whoever marks it),
+        # whether it is new or an older visit this trip takes over.
+        from adventures.models import Location
+        from adventures.services.visit_access import ensure_visit_in_trip_dates
+        from adventures.services.visited import ensure_not_in_future
+
+        timezone_name = item.timezone or None
+        ensure_not_in_future(all_day(start_day), timezone_name)
+        trip = item.collection
+        if actor is not None or (trip.start_date and trip.end_date):
+            ensure_visit_in_trip_dates(
+                actor, Location.objects.get(pk=item.object_id), all_day(start_day), all_day(end_day or start_day),
+                collection=trip,
+            )
+
         existing = _visit_on_dates(item.object_id, start_day, end_day or start_day, item.collection, actor)
         if existing is not None:
             if existing.collection_id is None:
@@ -89,21 +104,11 @@ def log_visited(item, visit_date=None, travelers=None, actor=None):
             traveler_rules.add_travelers(existing, people, actor, item.collection)
             return existing, False
 
-        from adventures.services.visited import ensure_not_in_future
-
-        ensure_not_in_future(all_day(start_day))
-        if actor is not None:
-            from adventures.models import Location
-            from adventures.services.visit_access import ensure_visit_in_trip_dates
-
-            ensure_visit_in_trip_dates(
-                actor, Location.objects.get(pk=item.object_id), all_day(start_day), all_day(end_day or start_day)
-            )
         visit = Visit.objects.create(
             location_id=item.object_id,
             start_date=all_day(start_day),
             end_date=all_day(end_day or start_day),
-            timezone=item.timezone or None,
+            timezone=timezone_name,
             collection=item.collection,
         )
         if people:

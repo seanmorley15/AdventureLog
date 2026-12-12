@@ -379,6 +379,19 @@ export function isTripVisit(
 	return Boolean(start && from && to && from <= start && start <= to);
 }
 
+/**
+ * The latest visit of this trip to a location that is not on the plan (marked from "Not on plan",
+ * or kept when its stop was removed), so its row shows it was visited instead of Mark visited.
+ */
+export function tripVisitOf(collection: Collection, locationId: string): Visit | null {
+	const location = (collection.locations ?? []).find(
+		(entry) => String(entry.id) === String(locationId)
+	);
+	const visits = (location?.visits ?? []).filter((visit) => isTripVisit(collection, visit));
+	visits.sort((a, b) => String(b.start_date ?? '').localeCompare(String(a.start_date ?? '')));
+	return visits[0] ?? null;
+}
+
 /** The visit behind a logged stop, when the collection carries it. */
 export function recordedVisit(
 	collection: Collection,

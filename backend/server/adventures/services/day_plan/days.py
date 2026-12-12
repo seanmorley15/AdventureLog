@@ -188,6 +188,8 @@ def delete_day(collection, day_id, destination=None, target_day_id=None):
         shrink_trail_spans(collection, removed, next_day)
 
         ideas_moves = []
+        # The day each stop sat on, so a visited stop's visit can follow it to its new day.
+        dates_before = {item.pk: item.date for item in blocking}
         if blocking:
             for item in blocking:
                 item.span_end_index = None
@@ -211,9 +213,24 @@ def delete_day(collection, day_id, destination=None, target_day_id=None):
         day.delete()
         renumber(remaining)
         sync_projection(collection, remaining)
+        if destination == 'day' and blocking:
+            _follow_moved_stops(dates_before)
         for item in ideas_moves:
             clear_object_dates(item)
         rewrite_changed_spans(collection, before)
+
+def _follow_moved_stops(dates_before):
+    """Move the visits of stops that went to another day from the day they sat on (``follow_stop``)."""
+    from adventures.models import CollectionItineraryItem
+
+    from .visit_sync import follow_stop
+
+    items = CollectionItineraryItem.objects.filter(
+        pk__in=list(dates_before), logged_visit__isnull=False,
+    ).select_related('logged_visit__location', 'content_type')
+    for item in items:
+        follow_stop(item, dates_before[item.pk], item.date)
+
 
 def set_duration(collection, count, anchor=..., destination=None, target_day_id=None, timezone_name=None):
     """
@@ -308,7 +325,7 @@ def shift_anchor(collection, days=None, start_date=None):
     Move an anchored trip by a civil-day delta, or to a new ``start_date``.
 
     Day indexes, order, and spans stay. Lodging and transport clocks move with
-    their days in their own timezones. Visits are not touched. This never runs
+    their days in their own timezones. A visited stop's visit moves with its day (``follow_stop``). This never runs
     the out-of-range cleanup that a collection PATCH runs.
     """
     with transaction.atomic():

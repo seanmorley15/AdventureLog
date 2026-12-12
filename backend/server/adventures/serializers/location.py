@@ -544,6 +544,7 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
         from adventures.services.visited import ensure_not_in_future
         from adventures.services.visit_access import (
             ensure_can_change_visit,
+            ensure_can_move_trip_visit,
             ensure_visit_in_trip_dates,
             visible_visit_ids,
         )
@@ -580,6 +581,7 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
                 continue
             ensure_can_change_visit(request, visit)
             if changed.keys() & {'start_date', 'end_date', 'timezone'}:
+                ensure_can_move_trip_visit(request, visit)
                 ensure_not_in_future(
                     visit_data.get('start_date', visit.start_date), visit_data.get('timezone', visit.timezone)
                 )

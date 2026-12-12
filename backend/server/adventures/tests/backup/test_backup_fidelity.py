@@ -137,3 +137,50 @@ class BackupFidelityTests(APITestCase):
         for visit in restored:
             self.assertEqual(list(visit.travelers.all()), [self.owner])
         self.assertTrue(Location.objects.get(user=self.owner, name='Shared hut').is_visited_status(self.owner))
+
+    def _trip_with_a_visit(self, stop):
+        from adventures.models import CollectionItineraryItem, Visit
+        from django.contrib.contenttypes.models import ContentType
+
+        trip = Collection.objects.create(user=self.owner, name='Hut trip', type='trip')
+        place = Location.objects.create(user=self.owner, name='Trip hut')
+        place.collections.add(trip)
+        visit = Visit.objects.create(location=place, collection=trip, start_date='2026-01-01T00:00:00Z')
+        visit.travelers.set([self.owner])
+        if stop:
+            CollectionItineraryItem.objects.create(
+                collection=trip, content_type=ContentType.objects.get_for_model(Location),
+                object_id=place.id, is_global=True, order=0, logged_visit=visit,
+            )
+        return trip
+
+    def restored_visit_trip(self):
+        from adventures.models import Visit
+        visit = Visit.objects.get(location__user=self.owner, location__name='Trip hut')
+        return visit.collection and visit.collection.name
+
+    def test_a_visit_keeps_its_trip_through_a_restore_with_no_stop_left(self):
+        # Removing the stop kept the visit in the trip; a restore must too.
+        self._trip_with_a_visit(stop=False)
+        _, content = self.export_data()
+        Collection.objects.all().delete()
+        Location.objects.all().delete()
+        self.restore(content)
+        self.assertEqual(self.restored_visit_trip(), 'Hut trip')
+
+    def test_an_older_backup_gives_a_marked_visit_the_trip_of_its_stop(self):
+        # Backups made before visits carried a trip: the stop it was marked from names it.
+        self._trip_with_a_visit(stop=True)
+        data, content = self.export_data()
+        for location in data['locations']:
+            for visit in location['visits']:
+                visit.pop('collection_export_id', None)
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(content)) as source, zipfile.ZipFile(buffer, 'w') as target:
+            for name in source.namelist():
+                body = json.dumps(data) if name == 'data.json' else source.read(name)
+                target.writestr(name, body)
+        Collection.objects.all().delete()
+        Location.objects.all().delete()
+        self.restore(buffer.getvalue())
+        self.assertEqual(self.restored_visit_trip(), 'Hut trip')

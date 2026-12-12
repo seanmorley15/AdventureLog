@@ -15,6 +15,7 @@
 		dateOnly,
 		recordedVisit as findRecordedVisit,
 		recordedVisitId,
+		tripVisitOf,
 		initialTravelers,
 		tripToday,
 		visitStatus,
@@ -190,10 +191,16 @@
 		const parts = [start, end].filter(Boolean).map((value) => formatDisplayTime(value, dateFormat));
 		return parts.join(' – ');
 	});
+	// A location off the plan shows the trip's visit to it, if it has one.
+	const unplacedVisit = $derived(
+		row.type === 'location' && collection && !item ? tripVisitOf(collection, row.objectId) : null
+	);
 	const recordedVisit = $derived(
-		row.type === 'location' && collection
-			? recordedVisitId(collection, item)
-			: (item?.logged_visit ?? null)
+		unplacedVisit
+			? unplacedVisit.id
+			: row.type === 'location' && collection
+				? recordedVisitId(collection, item)
+				: (item?.logged_visit ?? null)
 	);
 	// Today in the trip's zone: a visit records a day that has happened.
 	const today = $derived(tripToday(collection?.timezone));
@@ -204,6 +211,8 @@
 			!continuation &&
 			row.type === 'location' &&
 			!recordedVisit &&
+			// Off the plan it is a new visit, which needs an account (not a guest link).
+			Boolean(item || currentUserUuid) &&
 			!(stopDate && stopDate > today)
 	);
 	// The date picked for a visit: today or earlier, and within the trip when it has dates.
@@ -242,7 +251,8 @@
 	const needsPrompt = $derived((hasCompany && !oneTap) || !hasProjectedDate);
 
 	const visit = $derived(
-		row.type === 'location' && collection ? findRecordedVisit(collection, item) : null
+		unplacedVisit ??
+			(row.type === 'location' && collection ? findRecordedVisit(collection, item) : null)
 	);
 	const travelers = $derived(visit?.travelers ?? []);
 	// Green "Visited" is only for a visit you went on; otherwise it names who went.

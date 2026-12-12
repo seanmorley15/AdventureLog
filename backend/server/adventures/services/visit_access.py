@@ -161,6 +161,21 @@ def trip_date_ranges(requester, location):
     return [(c.start_date, c.end_date) for c in editable]
 
 
+def ensure_can_move_trip_visit(requester, visit):
+    """
+    A 403 ``visit_not_editable`` when ``visit`` belongs to a trip ``requester`` cannot edit: moving a
+    trip's visit moves its stop, which is the trip's to change.
+    """
+    from adventures.access.audience import can_edit
+
+    trip = visit.collection
+    if trip is not None and not can_edit(requester, trip):
+        raise TravelerError(
+            f'Only people who can edit {trip.name} can change the dates of its visits.',
+            code='visit_not_editable', status=403,
+        )
+
+
 def ensure_visit_in_trip_dates(requester, location, start, end, timezone=None, collection=None):
     """
     A 400 ``visit_outside_trip`` unless the visit's dates fit in one trip (``trip_date_ranges``). A

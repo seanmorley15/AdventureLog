@@ -323,6 +323,8 @@ class BackupExporter:
                 'end_date': ser.iso(visit.end_date),
                 'timezone': visit.timezone,
                 'notes': visit.notes,
+                # The trip it was marked from; null when that trip is not in this file.
+                'collection_export_id': self._collection_ref(visit),
                 'activities': [self._visit_activity(a) for a in self._mine(location, visit.activities)],
                 'images': ser.serialize_images(images),
                 'attachments': ser.serialize_attachments(self._mine(location, visit.attachments)),

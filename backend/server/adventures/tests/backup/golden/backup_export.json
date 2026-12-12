@@ -512,6 +512,7 @@
               "name": "Visit log"
             }
           ],
+          "collection_export_id": null,
           "end_date": "2026-06-02T17:00:00+00:00",
           "export_id": 0,
           "images": [
@@ -532,6 +533,7 @@
         {
           "activities": [],
           "attachments": [],
+          "collection_export_id": null,
           "end_date": null,
           "export_id": 1,
           "images": [],

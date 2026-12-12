@@ -5,7 +5,8 @@ When a stop that was marked visited moves to another day (it is moved, its day i
 trip's dates shift), its visit moves by the same number of days, keeping its clock time. Only a
 visit that sat on the stop's old day follows: a visit whose date was picked separately stays put. A
 move that would put a visit after today is refused (``visit_in_future``) and the caller's
-transaction undoes the whole change.
+transaction undoes the whole change, unless the visit was already after today (saved before visits
+had to be in the past): that one just moves with its stop.
 
 The other way round, changing a trip visit's dates moves its stop to the matching day
 (``move_stop_to_visit``).
@@ -42,9 +43,16 @@ def _refuse_future(visit, start, old_date):
     from adventures.services.travelers import TravelerError
     from adventures.services.visited import ensure_not_in_future
 
-    try:
-        ensure_not_in_future(start, visit.timezone)
-    except TravelerError:
+    def in_future(moment):
+        try:
+            ensure_not_in_future(moment, visit.timezone)
+        except TravelerError:
+            return True
+        return False
+
+    if in_future(visit.start_date):
+        return
+    if in_future(start):
         raise DayPlanError(
             f"{visit.location.name} was already visited on {old_date.strftime('%b %-d')}. "
             "It can't move to a day that hasn't happened yet.",
