@@ -23,6 +23,7 @@
 	} from '#lib/types.js';
 	import { addToast, type ToastAction } from '#lib/toasts.js';
 	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
+	import RemoveStopConfirm from './RemoveStopConfirm.svelte';
 	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 	import { defaultTimezone } from '#lib/dateUtils.js';
@@ -39,6 +40,7 @@
 		indexedDays,
 		initialPlanDay,
 		recordedVisitId,
+		recordedVisit,
 		initialTravelers,
 		travelersToSend,
 		tripToday,
@@ -696,12 +698,25 @@
 		if (res.ok) applyItemResponse(res.data);
 	}
 
-	async function removePlacement(row: PlanRow) {
+	// A stop that was marked visited, while the confirm asks whether its visit goes too.
+	let removingStop = $state<PlanRow | null>(null);
+
+	function removePlacement(row: PlanRow) {
+		if (row.type === 'location' && row.item?.logged_visit) {
+			if (!removingStop) removingStop = row;
+		} else void deletePlacement(row, false);
+	}
+
+	async function deletePlacement(row: PlanRow, deleteVisit: boolean) {
+		const visitId = row.item?.logged_visit ?? null;
+		const query = deleteVisit ? '?confirm_delete_visits=true' : '';
 		const res = await send(
-			`/api/collections/${collection.id}/itinerary-items/${row.id}/`,
+			`/api/collections/${collection.id}/itinerary-items/${row.id}/${query}`,
 			'DELETE'
 		);
-		if (res.ok) removeItem(row.id);
+		if (!res.ok) return;
+		removeItem(row.id);
+		if (deleteVisit && visitId) replaceVisit(visitId, null);
 	}
 
 	// The place being taken out of the trip. The dialog asks who that affects first.
@@ -2126,6 +2141,21 @@
 			</form>
 		</div>
 	</div>
+{/if}
+
+{#if removingStop}
+	{@const row = removingStop}
+	{@const owner = (row.object as Location | null)?.user?.uuid ?? null}
+	<RemoveStopConfirm
+		name={row.object?.name ?? ''}
+		visit={recordedVisit(collection, row.item)}
+		canDelete={Boolean(currentUserUuid && owner === currentUserUuid)}
+		onconfirm={(deleteVisit) => {
+			removingStop = null;
+			void deletePlacement(row, deleteVisit);
+		}}
+		oncancel={() => (removingStop = null)}
+	/>
 {/if}
 
 {#if unlinking}

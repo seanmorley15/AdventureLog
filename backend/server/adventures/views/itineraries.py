@@ -135,7 +135,9 @@ class _DayPlanViewMixin(CollectionScopedMixin):
     retrieve=extend_schema(summary='Get an itinerary item'),
     destroy=extend_schema(
         summary='Remove an itinerary item',
-        description='Removes the placement, not the record. Visits it logged stay unless `confirm_delete_visits`.',
+        description='Removes the placement, not the record: a visit it was marked visited with stays in the trip. '
+        'With `confirm_delete_visits` the location owner also deletes that visit, for everyone; anyone else gets '
+        'a 403 and the stop stays.',
         parameters=[ItemDeleteQuerySerializer],
     ),
 )
@@ -337,13 +339,18 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
     @transaction.atomic
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        if validated(ItemDeleteQuerySerializer, request.query_params)['confirm_delete_visits'] and instance.logged_visit_id:
-            visit = instance.logged_visit
-            if IsOwnerOrSharedWithFullAccess().has_object_permission(request, self, visit):
-                travelers.detach_if_traveler(visit, request.user)
+        delete_visit = (
+            validated(ItemDeleteQuerySerializer, request.query_params)['confirm_delete_visits']
+            and instance.logged_visit_id
+        )
         collection = instance.collection
         bucket = (instance.day_id, instance.is_global)
-        instance.delete()
+        with transaction.atomic():
+            if delete_visit:
+                # Only the location owner deletes it, for everyone; anyone else gets a 403 and
+                # the stop stays. Without the flag the visit stays in the trip.
+                travelers.remove_or_delete(instance.logged_visit, request.user, for_everyone=True)
+            instance.delete()
         if day_plan.is_day_based(collection):
             day_plan.compact_bucket(collection, *bucket)
         return Response(status=status.HTTP_204_NO_CONTENT)

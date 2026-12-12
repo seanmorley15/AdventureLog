@@ -35,6 +35,7 @@
 		type DeleteWarning as LocationDeleteWarning
 	} from '#lib/location-delete.js';
 	import UnlinkPlaceDialog from '../collections/UnlinkPlaceDialog.svelte';
+	import RemoveStopConfirm from '../collections/RemoveStopConfirm.svelte';
 	import DeleteWarning from '../DeleteWarning.svelte';
 	import CardCarousel from '../CardCarousel.svelte';
 	import CardActionsMenu from './parts/CardActionsMenu.svelte';
@@ -140,19 +141,32 @@
 		}
 	}
 
-	async function removeFromItinerary() {
-		let itineraryItemId = itineraryItem?.id;
+	// A stop that was marked visited asks first whether its visit goes too.
+	let confirmingRemoveStop = $state(false);
+
+	function removeFromItinerary() {
+		if (itineraryItem?.logged_visit) confirmingRemoveStop = true;
+		else void deleteStop(false);
+	}
+
+	async function deleteStop(deleteVisit: boolean) {
+		const visitId = itineraryItem?.logged_visit ?? null;
+		const query = deleteVisit ? '?confirm_delete_visits=true' : '';
 		let res = await fetch(
-			`/api/collections/${itineraryItem?.collection}/itinerary-items/${itineraryItemId}/`,
+			`/api/collections/${itineraryItem?.collection}/itinerary-items/${itineraryItem?.id}/${query}`,
 			{
 				method: 'DELETE'
 			}
 		);
 		if (res.ok) {
+			if (deleteVisit && visitId) {
+				adventure.visits = (adventure.visits ?? []).filter((visit) => visit.id !== visitId);
+			}
 			addToast('info', $t('itinerary.item_remove_success'));
 			dispatch('removeFromItinerary', itineraryItem);
 		} else {
-			addToast('error', $t('itinerary.item_remove_error'));
+			const data = await res.json().catch(() => null);
+			addToast('error', apiErrorMessage(data, $t('itinerary.item_remove_error')));
 		}
 	}
 
@@ -270,6 +284,20 @@
 			if (collection?.id && !ids.includes(String(collection.id))) dispatch('unlink', adventure);
 		}}
 		onclose={() => (isCollectionModalOpen = false)}
+	/>
+{/if}
+
+{#if confirmingRemoveStop}
+	<RemoveStopConfirm
+		name={adventure.name}
+		visit={(adventure.visits ?? []).find((visit) => visit.id === itineraryItem?.logged_visit) ??
+			null}
+		canDelete={Boolean(user?.uuid && adventure.user?.uuid === user.uuid)}
+		onconfirm={(deleteVisit) => {
+			confirmingRemoveStop = false;
+			void deleteStop(deleteVisit);
+		}}
+		oncancel={() => (confirmingRemoveStop = false)}
 	/>
 {/if}
 

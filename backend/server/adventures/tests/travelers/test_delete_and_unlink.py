@@ -23,10 +23,6 @@ from users.services.account_deletion import delete_user_account
 
 
 class DeleteSharedVisitTests(TravelerTestBase):
-    def _stop_delete(self):
-        url = f'/api/collections/{self.trip.id}/itinerary-items/{self.stop.id}/?confirm_delete_visits=true'
-        return self.client.delete(url)
-
     def test_a_traveler_deleting_a_shared_visit_is_only_taken_off(self):
         for user, left in ((self.editor, ['owner']), (self.owner, ['editor'])):
             with self.subTest(user=user.username):
@@ -104,31 +100,6 @@ class DeleteSharedVisitTests(TravelerTestBase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(self.names(shared), ['owner'])
         self.assertEqual(self.names(not_mine), ['owner'])
-
-    def test_stop_delete_confirm_visits_detaches_when_shared(self):
-        visit = self.visit([self.owner, self.editor])
-        self.stop.logged_visit = visit
-        self.stop.save()
-        self.as_user(self.editor)
-        self.assertEqual(self._stop_delete().status_code, 204)
-        self.assertEqual(self.names(visit), ['owner'])
-
-    def test_stop_delete_confirm_visits_leaves_a_visit_you_are_not_on(self):
-        visit = self.visit([self.owner])
-        self.stop.logged_visit = visit
-        self.stop.save()
-        self.as_user(self.editor)
-        self.assertEqual(self._stop_delete().status_code, 204)
-        self.assertEqual(self.names(visit), ['owner'])
-        self.assertFalse(type(self.stop).objects.filter(pk=self.stop.pk).exists())
-
-    def test_stop_delete_confirm_visits_deletes_when_alone(self):
-        visit = self.visit([self.editor])
-        self.stop.logged_visit = visit
-        self.stop.save()
-        self.as_user(self.editor)
-        self.assertEqual(self._stop_delete().status_code, 204)
-        self.assertFalse(Visit.objects.filter(pk=visit.pk).exists())
 
     def test_account_deletion_takes_only_the_visits_nobody_else_was_on(self):
         alone = self.visit([self.editor])
