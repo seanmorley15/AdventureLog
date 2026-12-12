@@ -2259,7 +2259,7 @@
 		"visit_date": "Visit date",
 		"log": "Save",
 		"visit_logged": "Marked visited",
-		"day_logged": "Marked {count, plural, one {# visit} other {# visits}} visited",
+		"day_logged": "Marked {count, plural, one {# stop} other {# stops}} visited",
 		"nothing_to_log": "Every stop on this day is already marked visited.",
 		"span": "Day {start} → {end}",
 		"continues_from": "Continues from Day {n}",

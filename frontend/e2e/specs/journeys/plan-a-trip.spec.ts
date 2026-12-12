@@ -48,7 +48,8 @@ test('plan a trip to Paris', async ({ page }) => {
 			await createLocationThroughWizard(page, dialog, {
 				...place,
 				category: 'Landmark',
-				visit: { start: '06/11/2027' }
+				// An earlier trip: a visit records a day that has happened.
+				visit: { start: '06/11/2025' }
 			});
 		}
 		await page.reload();
@@ -95,8 +96,7 @@ test('plan a trip to Paris', async ({ page }) => {
 		await addNewLocation(page, planSection(page, 2), {
 			name: 'Café de Flore',
 			category: 'Landmark',
-			tags: ['coffee'],
-			visit: { start: '06/11/2027' }
+			tags: ['coffee']
 		});
 		await expect(planSection(page, 2)).toContainText('Café de Flore');
 

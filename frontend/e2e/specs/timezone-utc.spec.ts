@@ -13,7 +13,7 @@ test.describe('browser in UTC', () => {
 		await createLocationThroughWizard(page, dialog, {
 			name: 'UTC Visit Test',
 			category: 'Landmark',
-			visit: { start: '06/12/2027' }
+			visit: { start: '06/12/2025' }
 		});
 		await expect(page.getByText('UTC Visit Test').first()).toBeVisible();
 	});

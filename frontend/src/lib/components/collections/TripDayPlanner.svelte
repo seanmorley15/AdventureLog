@@ -2190,15 +2190,16 @@
 {/if}
 
 {#if removingStop}
-	{@const row = removingStop}
-	{@const owner = (row.object as Location | null)?.user?.uuid ?? null}
 	<RemoveStopConfirm
-		name={row.object?.name ?? ''}
-		visit={recordedVisit(collection, row.item)}
-		canDelete={Boolean(currentUserUuid && owner === currentUserUuid)}
+		name={removingStop?.object?.name ?? ''}
+		visit={recordedVisit(collection, removingStop?.item)}
+		canDelete={Boolean(
+			currentUserUuid && (removingStop?.object as Location | null)?.user?.uuid === currentUserUuid
+		)}
 		onconfirm={(deleteVisit) => {
+			const row = removingStop;
 			removingStop = null;
-			void deletePlacement(row, deleteVisit);
+			if (row) void deletePlacement(row, deleteVisit);
 		}}
 		oncancel={() => (removingStop = null)}
 	/>
