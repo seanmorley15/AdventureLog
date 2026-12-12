@@ -611,6 +611,7 @@
 		if (res.ok) {
 			upsertItems(res.data.items);
 			mergeUpdatedObjects(res.data.updated_objects ?? []);
+			followVisits();
 		} else if (res.status !== 409) {
 			await refetch(false);
 		}
@@ -638,6 +639,7 @@
 		// A visit needs someone on it; an empty pick is never "just me".
 		if (travelerUuids && !travelerUuids.length) return 'error';
 		const who = travelersToSend(travelerUuids, currentUserUuid);
+		if (!row.item) return markUnplacedVisited(row, date, who);
 		const res = await send<{ item: CollectionItineraryItem; visit: Visit }>(
 			`/api/collections/${collection.id}/itinerary-items/${row.id}/log-visit/`,
 			'POST',
@@ -656,6 +658,42 @@
 		if (res.data?.code === 'date_required') return 'date_required';
 		if (res.status !== 409) addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
 		return 'error';
+	}
+
+	/** Mark a trip location that is not in the plan visited: a visit of this trip on ``date``. */
+	async function markUnplacedVisited(
+		row: PlanRow,
+		date: string | undefined,
+		who: string[] | undefined
+	): Promise<LogVisitResult> {
+		if (!date) return 'date_required';
+		const res = await send<Visit>(
+			'/api/visits/',
+			'POST',
+			{
+				location: row.objectId,
+				collection: collection.id,
+				start_date: `${date}T00:00:00Z`,
+				end_date: `${date}T00:00:00Z`,
+				...(who ? { traveler_uuids: who } : {})
+			},
+			true
+		);
+		if (res.ok) {
+			addVisits([res.data]);
+			addToast('success', $t('itinerary.visit_logged'));
+			return 'ok';
+		}
+		addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
+		return 'error';
+	}
+
+	/**
+	 * A visited stop's visit moves with it on the server (it keeps to the stop's day): read the
+	 * trip's visits again after the plan's days changed.
+	 */
+	function followVisits() {
+		if ((collection.itinerary ?? []).some((item) => item.logged_visit)) void refetch(false);
 	}
 
 	/** "I was there too": add the current user to a stop that is already logged. */
@@ -808,7 +846,10 @@
 			'PATCH',
 			body
 		);
-		if (res.ok) applyItemResponse(res.data);
+		if (res.ok) {
+			applyItemResponse(res.data);
+			if (item.logged_visit) followVisits();
+		}
 		return res.ok;
 	}
 
@@ -853,7 +894,10 @@
 	async function dayAction(action: string, body: Record<string, unknown>, quiet = false) {
 		const [url, method, payload] = dayActionRequest(action, body);
 		const res = await send<DayPlanState>(url, method, payload, quiet);
-		if (res.ok) applyState(res.data);
+		if (res.ok) {
+			applyState(res.data);
+			followVisits();
+		}
 		return res;
 	}
 
@@ -1093,6 +1137,8 @@
 	}
 
 	function loggableCount(day: CollectionItineraryDay): number {
+		// A day still to come has nothing to mark visited yet.
+		if (day.date && day.date.slice(0, 10) > tripDate) return 0;
 		const unloggedStops = (zones[dayZone(day.id)] ?? []).filter(
 			(row) =>
 				row.type === 'location' &&

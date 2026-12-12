@@ -59,12 +59,12 @@ describe('DayPlanRow Log visit', () => {
 
 	it('pre-checks everyone on a small trip and logs exactly the checked people', async () => {
 		const onLogVisit = setup();
-		await page.getByRole('button', { name: 'Log visit' }).click();
+		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
 		const [mia, sam] = [page.getByRole('checkbox').first(), page.getByRole('checkbox').nth(1)];
 		await expect.element(mia).toBeChecked();
 		await expect.element(sam).toBeChecked();
 		await mia.click();
-		await page.getByRole('button', { name: 'Log', exact: true }).click();
+		await page.getByRole('button', { name: en.itinerary.log, exact: true }).click();
 		expect(onLogVisit).toHaveBeenCalledWith(expect.anything(), undefined, ['sam']);
 	});
 
@@ -75,7 +75,7 @@ describe('DayPlanRow Log visit', () => {
 			{ uuid: 'b', username: 'ben', first_name: 'Ben', last_name: null },
 			{ uuid: 'c', username: 'cy', first_name: 'Cy', last_name: null }
 		]);
-		await page.getByRole('button', { name: 'Log visit' }).click();
+		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
 		const boxes = page.getByRole('checkbox');
 		await expect.element(boxes.first()).toBeChecked();
 		for (let index = 1; index < 5; index++) {
@@ -88,15 +88,15 @@ describe('DayPlanRow Log visit', () => {
 
 	it('asks the first time, then logs in one tap with the same people, offering Change', async () => {
 		const onLogVisit = setup();
-		await page.getByRole('button', { name: 'Log visit' }).click();
+		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
 		await page.getByRole('checkbox').first().click();
-		await page.getByRole('button', { name: 'Log', exact: true }).click();
+		await page.getByRole('button', { name: en.itinerary.log, exact: true }).click();
 		expect(onLogVisit).toHaveBeenCalledWith(expect.anything(), undefined, ['sam']);
 		document.body.innerHTML = '';
 
 		const again = setup();
 		await expectWith('With Sam Roe');
-		await page.getByRole('button', { name: 'Log visit' }).click();
+		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
 		expect(again).toHaveBeenCalledWith(expect.anything(), undefined, ['sam']);
 		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 	});
@@ -110,14 +110,14 @@ describe('DayPlanRow Log visit', () => {
 		await expect.element(mia).toBeChecked();
 		await expect.element(sam).not.toBeChecked();
 		await sam.click();
-		await page.getByRole('button', { name: 'Log', exact: true }).click();
+		await page.getByRole('button', { name: en.itinerary.log, exact: true }).click();
 		expect(onLogVisit).toHaveBeenCalledWith(expect.anything(), undefined, ['me', 'sam']);
 	});
 
 	it('still asks for the people when it must ask for a date', async () => {
 		localStorage.setItem('trip-travelers:v3:me:c1', JSON.stringify(['sam']));
 		const onLogVisit = setup(undefined, collaborators, false);
-		await page.getByRole('button', { name: 'Log visit' }).click();
+		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
 		await expect.element(page.getByRole('dialog')).toBeVisible();
 		await expect.element(page.getByRole('checkbox').nth(1)).toBeChecked();
 		await expect.element(page.getByRole('checkbox').first()).not.toBeChecked();
@@ -126,11 +126,11 @@ describe('DayPlanRow Log visit', () => {
 
 	it('disables Log while nobody is checked and never sends an empty list', async () => {
 		const onLogVisit = setup();
-		await page.getByRole('button', { name: 'Log visit' }).click();
+		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
 		await page.getByRole('checkbox').first().click();
 		await page.getByRole('checkbox').nth(1).click();
 		await expect.element(page.getByRole('alert')).toHaveTextContent('Pick at least one person');
-		const log = page.getByRole('button', { name: 'Log', exact: true });
+		const log = page.getByRole('button', { name: en.itinerary.log, exact: true });
 		await expect.element(log).toBeDisabled();
 		expect(onLogVisit).not.toHaveBeenCalled();
 	});
@@ -143,7 +143,7 @@ describe('DayPlanRow "Who went with you?" popover', () => {
 
 	it('is a labelled dialog the trigger controls, taking focus in and giving it back', async () => {
 		setup();
-		const trigger = page.getByRole('button', { name: 'Log visit' });
+		const trigger = page.getByRole('button', { name: en.itinerary.log_visit });
 		await expect.element(trigger).toHaveAttribute('aria-expanded', 'false');
 		await trigger.click();
 		const popover = page.getByRole('dialog', { name: en.itinerary.who_went });
@@ -208,7 +208,7 @@ function loggedRow(travelers: typeof collaborators, start = '2026-06-01') {
 	};
 }
 
-describe('DayPlanRow Visited or Logged', () => {
+describe('DayPlanRow Visited or visited by others', () => {
 	it('says Visited, in green, when you were on a visit that has started', async () => {
 		render(DayPlanRow as any, loggedRow(collaborators));
 		const badge = page.getByRole('link', { name: en.itinerary.visited });
@@ -216,19 +216,11 @@ describe('DayPlanRow Visited or Logged', () => {
 		await expect.element(badge).toHaveClass(/badge-success/);
 	});
 
-	it("says Logged, not Visited, on someone else's visit", async () => {
+	it("names who went on someone else's visit, not Visited", async () => {
 		render(DayPlanRow as any, loggedRow([collaborators[1]]));
-		const badge = page.getByRole('link', { name: en.itinerary.logged, exact: true });
+		const badge = page.getByRole('link', { name: 'Visited by Sam Roe' });
 		await expect.element(badge).toBeVisible();
 		await expect.element(badge).not.toHaveClass(/badge-success/);
-		expect(page.getByRole('link', { name: en.itinerary.visited }).elements()).toHaveLength(0);
-	});
-
-	it('says Logged while your visit is still to come', async () => {
-		render(DayPlanRow as any, loggedRow(collaborators, '2999-01-01'));
-		await expect
-			.element(page.getByRole('link', { name: en.itinerary.logged, exact: true }))
-			.toBeVisible();
 	});
 });
 
@@ -282,14 +274,14 @@ describe('DayPlanRow Log visit when the server asks for a date', () => {
 	it('keeps the people just checked when it reopens for the date', async () => {
 		const onLogVisit = vi.fn().mockResolvedValueOnce('date_required').mockResolvedValueOnce('ok');
 		setup(onLogVisit);
-		await page.getByRole('button', { name: 'Log visit' }).click();
+		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
 		const [mia, sam] = [page.getByRole('checkbox').first(), page.getByRole('checkbox').nth(1)];
 		await mia.click();
-		await page.getByRole('button', { name: 'Log', exact: true }).click();
+		await page.getByRole('button', { name: en.itinerary.log, exact: true }).click();
 		await expect.element(page.getByLabelText(en.itinerary.visit_date)).toBeVisible();
 		await expect.element(mia).not.toBeChecked();
 		await expect.element(sam).toBeChecked();
-		await page.getByRole('button', { name: 'Log', exact: true }).click();
+		await page.getByRole('button', { name: en.itinerary.log, exact: true }).click();
 		expect(onLogVisit).toHaveBeenLastCalledWith(expect.anything(), expect.any(String), ['sam']);
 	});
 });
@@ -366,7 +358,7 @@ describe('DayPlanRow on a phone', () => {
 
 	it('offers one way to close the Log visit popover', async () => {
 		setup();
-		await page.getByRole('button', { name: 'Log visit' }).click();
+		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
 		const popover = page.getByRole('dialog', { name: en.itinerary.who_went });
 		await expect.element(popover).toBeVisible();
 		expect(popover.getByRole('button', { name: en.about.close }).elements()).toHaveLength(1);

@@ -3,11 +3,16 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { dragHandle } from 'svelte-dnd-action';
 	import type { Checklist, Location, Lodging, Note, Transportation } from '#lib/types.js';
-	import { formatDisplayTime, type DateFormatPreference } from '#lib/dateFormat.js';
+	import {
+		formatDisplayDate,
+		formatDisplayTime,
+		type DateFormatPreference
+	} from '#lib/dateFormat.js';
 	import { applyDropdownFlip } from '#lib/utils/flipDropdown.js';
 	import {
 		canUnlinkPlace,
 		clockValue,
+		dateOnly,
 		recordedVisit as findRecordedVisit,
 		recordedVisitId,
 		initialTravelers,
@@ -190,9 +195,21 @@
 			? recordedVisitId(collection, item)
 			: (item?.logged_visit ?? null)
 	);
+	// Today in the trip's zone: a visit records a day that has happened.
+	const today = $derived(tripToday(collection?.timezone));
+	const stopDate = $derived(dateOnly(item?.date));
+	// Mark visited is for stops, Ideas and unplaced trip locations; not on a day still to come.
 	const canLog = $derived(
-		canModify && !continuation && row.type === 'location' && Boolean(item) && !recordedVisit
+		canModify &&
+			!continuation &&
+			row.type === 'location' &&
+			!recordedVisit &&
+			!(stopDate && stopDate > today)
 	);
+	// The date picked for a visit: today or earlier, and within the trip when it has dates.
+	const tripStart = $derived(dateOnly(collection?.start_date));
+	const tripEnd = $derived(dateOnly(collection?.end_date));
+	const maxVisitDate = $derived(tripEnd && tripEnd < today ? tripEnd : today);
 	/** The stop has a logged visit; whether it reads as yours is ``visitState``. */
 	const isLogged = $derived(row.type === 'location' && Boolean(recordedVisit));
 
@@ -228,8 +245,20 @@
 		row.type === 'location' && collection ? findRecordedVisit(collection, item) : null
 	);
 	const travelers = $derived(visit?.travelers ?? []);
-	// Green "Visited" is only for a visit you went on; otherwise others went.
+	// Green "Visited" is only for a visit you went on; otherwise it names who went.
 	const visitState = $derived(isLogged ? (visitStatus(visit) ?? 'visited_by_others') : null);
+	const visitLabel = $derived.by(() => {
+		if (visitState === 'visited') return $t('itinerary.visited');
+		const names = travelers.map(travelerName).join(', ');
+		return names
+			? $t('itinerary.visited_by', { values: { names } })
+			: $t('itinerary.visited_by_others');
+	});
+	// A visit dated apart from its stop's day (older data) says when it was.
+	const visitDay = $derived(visit ? dateOnly(visit.start_date) : null);
+	const visitOn = $derived(
+		visitDay && stopDate && visitDay !== stopDate ? formatDisplayDate(visitDay, dateFormat) : null
+	);
 	const canJoin = $derived(
 		isLogged &&
 			!continuation &&
@@ -302,6 +331,9 @@
 	/** Open the prompt with ``keep`` checked, or else the last picks that are still on the trip. */
 	function openPrompt(required = false, keep?: string[]) {
 		dateRequired = required;
+		// Keep the picked date on a day that has happened, within the trip.
+		if (visitDate > maxVisitDate) visitDate = maxVisitDate;
+		if (tripStart && visitDate < tripStart) visitDate = tripStart;
 		picked = collection
 			? initialTravelers(
 					collection.id,
@@ -439,14 +471,13 @@
 			{#if isLogged}
 				<a
 					href={`/locations/${row.objectId}#visit-${recordedVisit}`}
-					title={visitState === 'visited' ? undefined : $t('itinerary.logged_hint')}
 					class={[
 						'badge gap-1 px-2 py-3 font-medium',
 						visitState === 'visited' ? 'badge-success' : 'badge-ghost'
 					]}
 				>
 					<CheckCircle class="h-3.5 w-3.5" />
-					{visitState === 'visited' ? $t('itinerary.visited') : $t('itinerary.logged')}
+					{visitLabel}{#if visitOn}<span class="font-normal opacity-80">· {visitOn}</span>{/if}
 				</a>
 				{#if travelers.length}
 					<span
@@ -491,6 +522,8 @@
 						type="date"
 						class="input input-sm join-item w-36"
 						bind:value={visitDate}
+						min={tripStart ?? undefined}
+						max={maxVisitDate}
 						aria-label={$t('itinerary.visit_date')}
 						required
 					/>
@@ -564,6 +597,8 @@
 										type="date"
 										class="input input-sm w-full pr-3"
 										bind:value={visitDate}
+										min={tripStart ?? undefined}
+										max={maxVisitDate}
 										aria-label={$t('itinerary.visit_date')}
 										required
 									/>
