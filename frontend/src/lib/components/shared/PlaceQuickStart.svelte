@@ -370,7 +370,9 @@
 
 			if (selectedLocation) {
 				const isCoordinatePlaceholder = selectedLocation.name.startsWith('Location at ');
-				const shouldAutoEnrichQuickAdd = isCoordinatePlaceholder || !selectedLocation.place_id;
+				// Only enrich map clicks. A picked search result already has the name the user chose;
+				// OSM results never carry a place_id, so checking it would rename every one of them.
+				const shouldAutoEnrichQuickAdd = isCoordinatePlaceholder;
 				const resolvedLocationName = (formatted.location_name || '').trim();
 				const resolvedDisplayName = (formatted.display_name || '').trim();
 
