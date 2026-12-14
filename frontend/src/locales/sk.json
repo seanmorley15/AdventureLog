@@ -83,7 +83,7 @@
 		"timezone": "Časové pásmo",
 		"no_visits": "Žiadne návštevy",
 		"collection_link_location_error": "Chyba pri prepájaní miesta so zbierkou",
-		"location_delete_confirm": "Naozaj chcete odstrániť toto miesto? Táto akcia sa nedá vrátiť späť.",
+		"location_delete_confirm": "Naozaj chcete odstrániť {name}? Túto akciu nie je možné vrátiť späť.",
 		"checklist_delete_confirm": "Naozaj chcete odstrániť tento kontrolný zoznam? Táto akcia sa nedá vrátiť späť.",
 		"note_delete_confirm": "Naozaj chcete odstrániť túto poznámku? Táto akcia sa nedá vrátiť späť.",
 		"transportation_delete_confirm": "Naozaj chcete odstrániť túto dopravu? Táto akcia sa nedá vrátiť späť.",
@@ -601,7 +601,8 @@
 		"location_delete_failed": "Toto miesto sa nepodarilo odstrániť.",
 		"leave_take_uploads": "{count, plural, one {Odstrániť moje vlastné nahrané položky z {kind, select, trip {tejto cesty} other {tejto zbierky}} (# fotografia, súbor alebo aktivita)} other {Odstrániť moje vlastné nahrané položky z {kind, select, trip {tejto cesty} other {tejto zbierky}} (# fotografií, súborov alebo aktivít)}}",
 		"leave_take_uploads_on": "Presunú sa do vašich kópií a zachovajú sa návštevy, ktoré ste zdieľali. Fotografie a súbory, ktoré pridali iní ľudia, zostanú na svojom mieste.",
-		"leave_take_uploads_off": "Zostávajú v zdieľaných priečinkoch a dostupné budú aj vo vašich kópiách. Fotografie a súbory, ktoré pridali iní používatelia, zostávajú tam, kde sú."
+		"leave_take_uploads_off": "Zostávajú v zdieľaných priečinkoch a dostupné budú aj vo vašich kópiách. Fotografie a súbory, ktoré pridali iní používatelia, zostávajú tam, kde sú.",
+		"trip_totals": "Súhrnné údaje o ceste"
 	},
 	"worldtravel": {
 		"country_list": "Zoznam krajín",
@@ -949,7 +950,7 @@
 		"date_format_dmy": "DD/MM/YYYY",
 		"date_format_ymd": "YYYY-MM-DD",
 		"download_backup": "Stiahnuť zálohu",
-		"about": "O",
+		"about": "O aplikácii",
 		"about_app_desc": "Licencia, odkazy a informácie o projekte",
 		"about_desc": "Informácie o aplikácii a podrobnosti o vašom účte",
 		"account_details": "Podrobnosti o účte",
@@ -1124,7 +1125,7 @@
 		"more_tab": "Viac",
 		"archive_failed": "Nepodarilo sa aktualizovať stav archívu.",
 		"wrapup_unvisited": "{count, plural, one {# plánované miesto nebolo navštívené} other {# plánované miesta neboli navštívené}}",
-		"wrapup_review": "Prehľad",
+		"wrapup_review": "Zhrnutie",
 		"wrapup_view_story": "Zobraziť príbeh",
 		"wrapup_archive": "Archív",
 		"wrapup_dismiss": "Odmietnuť",
@@ -1452,7 +1453,7 @@
 		"search_people": "Vyhľadať podľa mena alebo používateľského mena",
 		"search_people_hint": "Zadajte aspoň 2 znaky, aby ste našli niekoho s verejným profilom.",
 		"searching": "Vyhľadávanie…",
-		"no_people_found": "Žiadne zhody. Možno už dostali pozvánku, alebo majú súkromný profil.",
+		"no_people_found": "Nenašiel sa nikto. Osoby, ktoré už sú v zozname alebo boli pozvané, sa v zozname nezobrazujú; ostatných je možné pozvať, ak majú viditeľnosť profilu nastavenú na „Prihlásení používatelia“.",
 		"guest_links": "Odkazy pre hostí",
 		"guest_links_off": "Odkazy pre hostí sú na tomto serveri vypnuté: zbierky môžu otvárať iba používatelia s účtom.",
 		"guest_links_hint": "Ktokoľvek s odkazom pre hostí môže otvoriť súkromný plán aj bez účtu. Editori ho môžu upravovať.",
@@ -1827,7 +1828,9 @@
 		"location": "Miesto",
 		"locations": "Miesta",
 		"my_locations": "Moje miesta",
-		"best_happened_at": "Najlepšie sa stalo o"
+		"best_happened_at": "Najlepšie sa stalo o",
+		"name_required": "Meno je povinné",
+		"owned_by_collection_owner": "{owner} bude vlastniť toto miesto"
 	},
 	"invites": {
 		"accepted": "Pozvánka prijatá",
@@ -1977,7 +1980,7 @@
 		"remove": "Odstrániť",
 		"listed_through": "Uvedené do dňa {n}",
 		"continues_trail": "Pokračuje z dňa {n}",
-		"destination_desc_days": "Dni, ktoré sa odstraňujú ({days}), obsahujú zastávky. Zvoľte, kam ich presunúť.",
+		"destination_desc_days": "{count, plural, one {# deň bude odstránený.} other {# dni budú odstránené.}} {stopCount, plural, one {Deň {days} má} other {Dni {days} majú}} zastávky — vyberte, kam sa presunú.",
 		"days_label": "Dni",
 		"start_date_optional": "Dátum začiatku (nepovinné)",
 		"dates_not_set": "Dátumy nie sú nastavené",
@@ -2037,7 +2040,16 @@
 		"jump_to_day": "Prejsť na deň",
 		"connect_stops": "Prepojiť zastávky",
 		"show_day_route": "Zobraziť líniu spojujúcu zastávky tohto dňa, v danom poradí",
-		"hide_day_route": "Skryť líniu spojujúcu zastávky tohto dňa"
+		"hide_day_route": "Skryť líniu spojujúcu zastávky tohto dňa",
+		"who_went": "Kto sa zúčastnil?",
+		"logged": "Zaznamenané",
+		"logged_hint": "Niekto túto návštevu zaznamenal, alebo k nej ešte nedošlo",
+		"was_there_too": "Aj ja som sa zúčastnil",
+		"went_with": "Kto sa zúčastnil",
+		"you_lowercase": "vy",
+		"log_with": "S {names}",
+		"change": "Zmeniť",
+		"change_who_went": "Zmeniť, kto sa zúčastnil"
 	},
 	"api_keys": {
 		"copied": "Skopírované!",
@@ -2333,8 +2345,8 @@
 		"story_read_only": "Komentáre sú k dispozícii pre prihlásených čitateľov.",
 		"story_title": "Komentáre",
 		"story_subtitle": "Čo hovoria čitatelia o tejto ceste.",
-		"inbox_title": "Nové komentáre",
-		"inbox_empty": "Nič nové. Tu sa zobrazujú komentáre k vašim cestám.",
+		"inbox_title": "Doručené",
+		"inbox_empty": "Nič nové. Komentáre k vašim výletom a návštevám sa budú zobrazovať tu.",
 		"mark_read": "Označiť všetko ako prečítané",
 		"unread": "Neprečítané",
 		"on_story": "k príbehu",
@@ -2378,7 +2390,9 @@
 		"open_card": "Otvoriť {name}",
 		"added_by": "Pridal {name}",
 		"collection_actions": "Akcie zbierky",
-		"item_actions": "Ďalšie akcie"
+		"item_actions": "Ďalšie akcie",
+		"added_by_you": "Pridané vami",
+		"with_owner": "Vlastní {name}"
 	},
 	"errors": {
 		"bad_request_title": "Tá požiadavka nedávala zmysel",
@@ -2520,7 +2534,7 @@
 		"took_you_off_visit": "{name} vás odobral z návštevy",
 		"took_you_off_visits": "{count, plural, one {{name} vás odobral z # návštevy} other {{name} vás odobral z # návštev}}",
 		"took_you_off_visits_on": "{count, plural, one {{name} vás odobral z # návštevy v rámci {trip}} other {{name} vás odobral z # návštev v rámci {trip}}}",
-		"review": "Prehľad",
+		"review": "Zhrnutie",
 		"review_legend": "Návštevy z ktorých vás odobrať",
 		"remove_me_from_selected": "Odstrániť ma z vybratých",
 		"only_traveler_warning": "Ak sa odstránite, táto návšteva sa vymaže",
@@ -2556,6 +2570,35 @@
 		"join_failed": "Nepodarilo sa vás pridať k tejto návšteve.",
 		"leave_failed": "Nepodarilo sa vás odstrániť z tejto návštevy.",
 		"pick_one_traveler": "Vyberte si aspoň jednu osobu",
-		"remove_failed": "Túto návštevu sa nepodarilo odstrániť."
+		"remove_failed": "Túto návštevu sa nepodarilo odstrániť.",
+		"removed_you": "Bol si odobratý z tejto návštevy. Pre všetkých ostatných účastníkov zostáva zachovaná.",
+		"not_on_visit_owner": "Tejto návštevy ste sa nezúčastnili. Cestovali na nej {names}; jediným spôsobom, ako ju odstrániť, je vymazať ju pre všetkých.",
+		"last_traveler_warning": "Na tejto návšteve nie je nikto iný, takže ak sa z nej odstránite, návšteva sa vymaže – vrátane všetkých fotografií či aktivít, ktoré sú jej súčasťou.",
+		"companions_hint": "Cestujete s niekým, kto nemá účet? Uveďte ho v poznámkach k návšteve.",
+		"selected_count": "{count} z {total} vybraných",
+		"did_you_go": "Do tejto návštevy ste boli pridaní ešte predtým, než sa uskutočnila. Zúčastnili ste sa jej?",
+		"not_confirmed": "zatiaľ nepotvrdené"
+	},
+	"merge_copies": {
+		"banner": "{count, plural, one {V tejto ceste už máte # kópiu miesta.} other {V tejto ceste už máte # kópie miest.}}",
+		"review": "Zhrnutie",
+		"dismiss": "Odmietnuť",
+		"title": "Zlúčte svoje kópie späť",
+		"intro": "Keď ste z tejto cesty odišli, ponechali ste si vlastné kópie týchto miest. Zlúčenie vás vráti k návštevám v rámci cesty v príslušných dátumoch, presunie tam položky, ktoré ste pridali, a vašu kópiu odstráni.",
+		"visits": "{mine, plural, one {# vaša návšteva} other {# vašich návštev}} · {matching, plural, =0 {žiadna v rovnakých termínoch} other {# v rovnakých termínoch}}",
+		"unmatched": "{count, plural, one {# z vašich návštev tu nemá žiadnu návštevu v rovnakých dátumoch, takže túto kópiu nie je možné zlúčiť.} other {# z vašich návštev tu nemá žiadnu návštevu v rovnakých dátumoch, takže túto kópiu nie je možné zlúčiť.}}",
+		"will_join": "{count, plural, =0 {Zlučuje sa. Už ste priradený v rámci jej návštev.} one {Zlučuje sa a znovu vás priradí k # návšteve.} other {Zlučuje sa a znovu vás priradí k # návštevám.}}",
+		"checking": "Kontrola toho, čo by sa zlúčilo…",
+		"confirm": "{count, plural, =0 {Zlúčiť} one {Zlúčiť # kópiu} other {Zlúčiť # kópie}}",
+		"done": "{count, plural, one {Do tejto cesty bola zlúčená # kópia.} other {Do tejto cesty boli zlúčené # kópie.}}",
+		"skipped_named": "{name} zostalo bez zmeny. {reason}",
+		"failed": "Vaše kópie sa nepodarilo zlúčiť.",
+		"reason_hidden_visits": "Vaša pôvodná návšteva je súčasťou tejto cesty, ale už ju nemôžete vidieť – požiadajte majiteľa, aby vás pridal ako účastníka cesty.",
+		"reason_not_found": "Toto už nie je jedna z vašich kópii miesta v rámci tejto cesty.",
+		"reason_unmatched_visits": "Jedna z týchto návštev sa nekoná v tých istých termínoch.",
+		"reason_other_travelers": "Niekto iný je na jednej z jeho návštev.",
+		"reason_changed_notes": "Pri jednej z jeho návštev ste zmenili poznámky.",
+		"reason_own_files": "Obsahuje vlastné fotografie, súbory alebo trasy.",
+		"reason_in_collections": "Nachádza sa v jednej z vašich zbierok."
 	}
 }
