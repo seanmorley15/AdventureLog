@@ -2544,6 +2544,12 @@
 	"visits": {
 		"who_was_there": "Kto sa zúčastnil",
 		"select_all": "Vybrať všetko",
-		"select_none": "Vybrať žiadne"
+		"select_none": "Vybrať žiadne",
+		"i_was_there_too": "Aj ja som sa zúčastnil",
+		"i_wasnt_there": "Ja som sa nezúčastnil",
+		"remove_me_from_visit": "Odstrániť ma z tejto návštevy",
+		"delete_for_everyone": "Odstrániť pre všetkých",
+		"others_lose_it": "{names} o to tiež prídu, spolu s fotkami a aktivitami, ktoré pridali.",
+		"delete_visit_title": "Odstrániť túto návštevu?"
 	}
 }
