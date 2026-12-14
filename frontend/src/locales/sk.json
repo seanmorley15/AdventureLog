@@ -2555,6 +2555,7 @@
 		"you": "Vy",
 		"join_failed": "Nepodarilo sa vás pridať k tejto návšteve.",
 		"leave_failed": "Nepodarilo sa vás odstrániť z tejto návštevy.",
-		"pick_one_traveler": "Vyberte si aspoň jednu osobu"
+		"pick_one_traveler": "Vyberte si aspoň jednu osobu",
+		"remove_failed": "Túto návštevu sa nepodarilo odstrániť."
 	}
 }
