@@ -2550,6 +2550,10 @@
 		"remove_me_from_visit": "Odstrániť ma z tejto návštevy",
 		"delete_for_everyone": "Odstrániť pre všetkých",
 		"others_lose_it": "{names} o to tiež prídu, spolu s fotkami a aktivitami, ktoré pridali.",
-		"delete_visit_title": "Odstrániť túto návštevu?"
+		"delete_visit_title": "Odstrániť túto návštevu?",
+		"stays_for_others": "Ak sa odstránite, budete odobraný z tejto návštevy. {names} si to ponechajú so všetkým, čo pridali.",
+		"you": "Vy",
+		"join_failed": "Nepodarilo sa vás pridať k tejto návšteve.",
+		"leave_failed": "Nepodarilo sa vás odstrániť z tejto návštevy."
 	}
 }
