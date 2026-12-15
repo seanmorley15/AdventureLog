@@ -342,7 +342,7 @@
 										<span class="inline-flex items-center gap-1">
 											<MapMarkerMultiple class="h-4 w-4 shrink-0 text-primary/70" />
 											{heroTrip.location_count}
-											{$t('locations.locations').toLowerCase()}
+											{$t('locations.locations')}
 										</span>
 										{#if heroTrip.start_date}
 											<span class="inline-flex items-center gap-1">
@@ -453,7 +453,7 @@
 									</div>
 									<div class="mt-1 text-sm text-success/70">
 										{stats.visited_country_count}/{stats.total_countries}
-										{$t('home.of_world').toLowerCase()}
+										{$t('home.of_world')}
 									</div>
 								</div>
 								<div class="rounded-2xl bg-success/15 p-4">
@@ -615,7 +615,7 @@
 								<h3 class="truncate text-lg font-bold">{activeTrip.name}</h3>
 								<p class="text-sm text-base-content/60">
 									{activeTrip.location_count}
-									{$t('locations.locations').toLowerCase()}
+									{$t('locations.locations')}
 								</p>
 							</div>
 							<ChevronRight
