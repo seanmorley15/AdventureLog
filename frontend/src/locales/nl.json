@@ -1029,7 +1029,9 @@
 		"about_license_title": "Licentie",
 		"about_license_desc": "AdventureLog is vrije software onder de GNU General Public License, versie 3 of nieuwer.",
 		"delete_account_travelers_keep": "Iemand anders die naar één van uw locaties is gereisd behoud zijn eigen kopie ervan, met hun bezoeken.",
-		"public_profile_kept_copies": "{count, plural, one {U heeft nu uw eigen kopie vna # locatie waar u naartoe bent gereisd met uw bezoeken.} other {U heeft nu uw eigen kopiën van # locaties waar u naartoe bent gereisd met uw bezoeken.}}"
+		"public_profile_kept_copies": "{count, plural, one {U heeft nu uw eigen kopie vna # locatie waar u naartoe bent gereisd met uw bezoeken.} other {U heeft nu uw eigen kopiën van # locaties waar u naartoe bent gereisd met uw bezoeken.}}",
+		"trip_emails": "E-mail mij over reisactiviteit (toevoegen aan bezoeken, opmerkingen)",
+		"trip_emails_desc": "Uitgeschakeld, u ziet alles nog steeds in de Inbox maar er wordt geen e-mail verstuurd."
 	},
 	"checklist": {
 		"checklist_delete_error": "Fout bij het verwijderen van de checklist",
@@ -1128,7 +1130,23 @@
 		"new_lodging": "Nieuw verblijf",
 		"new_note": "Nieuwe notitie",
 		"new_checklist": "Nieuwe checklist",
-		"add": "Toevoegen"
+		"add": "Toevoegen",
+		"undo": "Ongedaan maken",
+		"select_locations": "Selecteren",
+		"select_location_named": "Selecteer {name}",
+		"n_selected": "{count} geselecteerd",
+		"add_to_collection_ellipsis": "Toevoegen aan collectie…",
+		"remove_from_this_collection": "Verwijderen vanuit deze collectie",
+		"n_locations_added_to": "{count, plural, one {# locatie toegevoegd aan {name}.} other {# locaties toegevoegd aan {name}.}}",
+		"n_locations_not_restored": "{count, plural, one {{failed} van # locatie kon niet worden teruggeplaatst.} other {{failed} van # locaties konden niet worden teruggeplaatst.}}",
+		"n_locations_partly_added": "{count, plural, one {{added} van # locatie toegevoegd aan {name}.} other {{added} van # locaties toegevoegd aan {name}.}}",
+		"n_locations_removed": "{count, plural, one {# locatie verwijderd vanuit deze collectie.} other { # locaties verwijderd vanuit deze collectie.}}",
+		"create_named": "+ Nieuwe collectie \"{name}\"",
+		"save_to_collection": "Opslaan naar collectie…",
+		"shorten_has_stops": "Sommige van de dagen die u verwijderd hebben stops. Verkort de trip vanuit de Dagen controle in de planne om te kiezen waar ze heen gaan.",
+		"removing_named": "Verwijderen vanuit {name}…",
+		"more_tab": "Meer",
+		"archive_failed": "Kon archiefstatus niet updaten."
 	},
 	"notes": {
 		"content": "Inhoud",
