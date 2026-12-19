@@ -2345,6 +2345,11 @@
 		"remove_me_from_visit": "Me remova desta visita",
 		"delete_for_everyone": "Apagar para todos",
 		"others_lose_it": "{names} também perderão isso, com as fotos e atividades que eles adicionaram.",
-		"delete_visit_title": "Remover esta visita?"
+		"delete_visit_title": "Remover esta visita?",
+		"join_failed": "Não foi possível adicionar você a esta visita.",
+		"leave_failed": "Não foi possível remover você desta visita.",
+		"pick_one_traveler": "Selecione pelo menos uma pessoa",
+		"remove_failed": "Não foi possível remover esta visita.",
+		"removed_you": "Você saiu desta visita. Ela continua para outras pessoas que estavam nela."
 	}
 }
