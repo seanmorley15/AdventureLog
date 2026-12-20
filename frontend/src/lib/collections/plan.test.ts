@@ -15,6 +15,7 @@ import {
 	tripDayOf,
 	tripToday,
 	markableToday,
+	visitFormZone,
 	visitStatus,
 	recordedVisitId,
 	isTripVisit,
@@ -118,6 +119,60 @@ describe('markableToday', () => {
 	it('uses the device alone when there is no trip zone', () => {
 		expect(markableToday(null, NOW, 'Asia/Tokyo')).toBe('2027-01-11');
 		expect(markableToday(null, NOW, 'America/New_York')).toBe('2027-01-10');
+	});
+});
+
+describe('visitFormZone', () => {
+	// 23:30 UTC on 1 Jun 2026: already 2 Jun in Tokyo, still 1 Jun in New York and Los Angeles.
+	const NOW = new Date('2026-06-01T23:30:00Z');
+	const trip = { defaultZone: 'America/New_York', tripZone: 'America/New_York', now: NOW };
+
+	it('leaves an all-day zone on its default to the server, which accepts the device today', () => {
+		expect(
+			visitFormZone({
+				...trip,
+				pickedZone: 'America/New_York',
+				allDay: true,
+				deviceZone: 'Asia/Tokyo'
+			})
+		).toEqual({ timezone: null, lastDay: '2026-06-02' });
+	});
+
+	it('sends a picked zone and stops at today there', () => {
+		expect(
+			visitFormZone({
+				...trip,
+				pickedZone: 'America/Los_Angeles',
+				allDay: true,
+				deviceZone: 'Asia/Tokyo'
+			})
+		).toEqual({ timezone: 'America/Los_Angeles', lastDay: '2026-06-01' });
+	});
+
+	it("sends a timed visit's zone, even the default", () => {
+		expect(
+			visitFormZone({
+				...trip,
+				pickedZone: 'America/New_York',
+				allDay: false,
+				deviceZone: 'Asia/Tokyo'
+			})
+		).toEqual({ timezone: 'America/New_York', lastDay: '2026-06-01' });
+	});
+
+	it('never sends a device zone the server does not know', () => {
+		const folder = { defaultZone: 'Atlantic/Faroe', tripZone: null, now: NOW };
+		for (const allDay of [true, false]) {
+			// The server falls back to UTC (the folder's zone), whose today is 1 Jun.
+			expect(
+				visitFormZone({
+					...folder,
+					pickedZone: 'Atlantic/Faroe',
+					allDay,
+					deviceZone: 'Atlantic/Faroe'
+				})
+			).toEqual({ timezone: null, lastDay: '2026-06-01' });
+		}
 	});
 });
 

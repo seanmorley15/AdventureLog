@@ -151,6 +151,42 @@ export function markableToday(
 }
 
 /**
+ * The zone a new visit from the visit form sends as its own, and the last day (YYYY-MM-DD) it may
+ * record. An all-day visit whose zone was left on the form's default sends none: the server then
+ * picks it from the device's zone (as Mark visited does), so the last day is ``markableToday``. A
+ * zone the user picked, or a timed visit's, is the visit's: it is sent, and the last day is today
+ * there, so the form never offers a day the server refuses. The form's default can be this device's
+ * own zone, which the server may not know: that one is never sent as the visit's.
+ */
+export function visitFormZone({
+	pickedZone,
+	defaultZone,
+	allDay,
+	tripZone,
+	now = new Date(),
+	deviceZone = localTimeZone()
+}: {
+	pickedZone: string | null | undefined;
+	defaultZone: string;
+	allDay: boolean;
+	tripZone: string | null | undefined;
+	now?: Date;
+	deviceZone?: string;
+}): { timezone: string | null; lastDay: string } {
+	const unknownDevice = pickedZone === deviceZone && !isKnownTimezone(pickedZone);
+	const sendsZone =
+		Boolean(pickedZone) && !unknownDevice && !(allDay && pickedZone === defaultZone);
+	if (!sendsZone || !pickedZone) {
+		return { timezone: null, lastDay: markableToday(tripZone, now, deviceZone) };
+	}
+	const zoned = DateTime.fromJSDate(now, { zone: pickedZone });
+	return {
+		timezone: pickedZone,
+		lastDay: (zoned.isValid ? zoned : DateTime.fromJSDate(now, { zone: 'UTC' })).toISODate()!
+	};
+}
+
+/**
  * Which day of the trip it is right now ("Day 2 of 4"), counted in the trip's time zone.
  * Null before the trip starts, after it ends, or when it has no dates.
  */

@@ -10,11 +10,11 @@
 		TravelerSummary
 	} from '#lib/types.js';
 	import { travelerName } from '#lib/travelers.js';
-	import { markableToday } from '#lib/collections/plan.js';
+	import { visitFormZone } from '#lib/collections/plan.js';
 	import TravelerPicker from './TravelerPicker.svelte';
 	import VisitTravelers from './VisitTravelers.svelte';
 	import TimezoneSelector from '../TimezoneSelector.svelte';
-	import { defaultTimezone, isKnownTimezone, localTimeZone } from '#lib/dateUtils.js';
+	import { defaultTimezone, localTimeZone } from '#lib/dateUtils.js';
 	import { t } from 'svelte-i18n';
 	import {
 		updateLocalDate,
@@ -196,21 +196,34 @@
 		return targetDate >= visitStart && targetDate <= visitEnd;
 	}
 
-	function getTodayDate(): string {
-		const now = new Date();
-		const y = now.getFullYear();
-		const m = String(now.getMonth() + 1).padStart(2, '0');
-		const d = String(now.getDate()).padStart(2, '0');
-		return `${y}-${m}-${d}`;
+	/**
+	 * The zone a new visit sends as its own (none when the server should pick it from this device's,
+	 * as Mark visited does) and the last day it may record (``visitFormZone``).
+	 */
+	function zoneFor(isAllDay: boolean) {
+		return visitFormZone({
+			pickedZone: selectedStartTimezone,
+			defaultZone: defaultTimezone(collection),
+			allDay: isAllDay,
+			tripZone: collection?.type === 'trip' ? collection.timezone : null
+		});
 	}
 
 	/**
-	 * The day "Add today" records: today on this device, or in the trip's zone when that is later,
-	 * the same day Mark visited records on the trip's plan (the server accepts it).
+	 * The day "Add today" records: with the zone left on its default, today on this device or in the
+	 * trip's zone when that is later (the day Mark visited records); otherwise today in the zone picked.
 	 */
 	function visitToday(): string {
-		return markableToday(collection?.type === 'trip' ? collection.timezone : null);
+		return zoneFor(true).lastDay;
 	}
+
+	// Someone who reaches the place only through this trip adds visits within its dates, so Add
+	// today waits for the trip (the server would refuse it, `visit_outside_trip`).
+	let todayOutsideTrip = $derived.by(() => {
+		if (!datesLocked || !collection?.start_date || !collection?.end_date) return false;
+		const today = visitToday();
+		return today < collection.start_date.slice(0, 10) || today > collection.end_date.slice(0, 10);
+	});
 
 	// You already went today: someone else's visit today leaves the button for yours.
 	let todayCovered = $derived(
@@ -234,8 +247,10 @@
 				: ''
 			: fullEndDate || ''
 	);
-	// A visit records a day that has happened: today at the latest, for everyone.
-	let todayMax = $derived(allDay ? getTodayDate() : `${getTodayDate()}T23:59`);
+	// A visit records a day that has happened: today at the latest, as the server counts it for the
+	// zone this visit sends (or the one it will pick).
+	let formLastDay = $derived(zoneFor(allDay).lastDay);
+	let todayMax = $derived(allDay ? formLastDay : `${formLastDay}T23:59`);
 	let maxDate = $derived(
 		limitDates && constraintEndDate && constraintEndDate < todayMax ? constraintEndDate : todayMax
 	);
@@ -362,16 +377,12 @@
 		}
 	}
 
-	/**
-	 * Save the visit. ``zoneChosen`` says the picker's zone is the visit's; otherwise (Add today) the
-	 * server picks it from the device's zone, as Mark visited does. The picker starts on this
-	 * device's zone, which the server may not know: that one is sent as the device's, not refused.
-	 */
-	async function addVisit(zoneChosen = true): Promise<boolean> {
+	async function addVisit(): Promise<boolean> {
 		// Never send a visit nobody was on.
 		if (travelersMissing) return false;
 		isSavingVisit = true;
 		const visitCollectionId = visitCollectionFor(localStartDate, localEndDate);
+		const visitZone = zoneFor(allDay).timezone;
 		try {
 			// If editing an existing visit, patch instead of creating new
 			if (visitIdEditing) {
@@ -422,10 +433,7 @@
 						start_date: utcStartDate,
 						end_date: utcEndDate,
 						notes: note,
-						...(zoneChosen &&
-						(isKnownTimezone(selectedStartTimezone) || selectedStartTimezone !== localTimeZone())
-							? { timezone: selectedStartTimezone }
-							: {}),
+						...(visitZone ? { timezone: visitZone } : {}),
 						device_timezone: localTimeZone(),
 						location: objectId,
 						...(visitCollectionId ? { collection: visitCollectionId } : {}),
@@ -459,7 +467,7 @@
 	}
 
 	async function addTodayVisit() {
-		if (todayCovered || isSavingVisit || visitIdEditing) return;
+		if (todayCovered || todayOutsideTrip || isSavingVisit || visitIdEditing) return;
 
 		const today = visitToday();
 		allDay = true;
@@ -479,7 +487,7 @@
 			allDay: true
 		}).utcDate;
 
-		await addVisit(false);
+		await addVisit();
 	}
 
 	/** A saved activity replaces its older version on the visit, or is added to it. */
@@ -868,12 +876,14 @@
 							<button
 								type="button"
 								class="btn btn-primary btn-sm gap-2"
-								disabled={todayCovered || isSavingVisit || travelersMissing}
+								disabled={todayCovered || todayOutsideTrip || isSavingVisit || travelersMissing}
 								title={todayCovered
 									? $t('adventures.visited_today')
-									: travelersMissing
-										? $t('visits.pick_one_traveler')
-										: $t('adventures.add_today_visit')}
+									: todayOutsideTrip
+										? $t('adventures.date_constrain_locked')
+										: travelersMissing
+											? $t('visits.pick_one_traveler')
+											: $t('adventures.add_today_visit')}
 								aria-describedby={travelersMissing ? pickerMessageId : undefined}
 								onclick={() => addTodayVisit()}
 							>
@@ -904,7 +914,7 @@
 							>
 						</h2>
 					</div>
-					{#if !canAdd && collection?.type !== 'folder'}
+					{#if !canAdd && collection?.type === 'trip'}
 						<p class="-mt-4 mb-4 text-sm text-base-content/60" data-testid="visits-from-plan">
 							{$t('visits.marked_from_plan')}
 						</p>
@@ -921,8 +931,12 @@
 								<button
 									type="button"
 									class="btn btn-primary btn-sm gap-2"
-									disabled={todayCovered || isSavingVisit || travelersMissing}
-									title={travelersMissing ? $t('visits.pick_one_traveler') : undefined}
+									disabled={todayCovered || todayOutsideTrip || isSavingVisit || travelersMissing}
+									title={todayOutsideTrip
+										? $t('adventures.date_constrain_locked')
+										: travelersMissing
+											? $t('visits.pick_one_traveler')
+											: undefined}
 									aria-describedby={travelersMissing ? pickerMessageId : undefined}
 									onclick={() => addTodayVisit()}
 								>
