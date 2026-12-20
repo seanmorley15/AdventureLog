@@ -182,7 +182,7 @@ def ensure_visit_in_trip_dates(requester, location, start, end, timezone=None, c
     visit that belongs to a dated trip (``collection``) must fit that trip, whoever changes it, the
     place owner included: a visit from another time is a separate visit outside the trip.
     """
-    from adventures.services.day_plan.dates import local_date
+    from adventures.services.day_plan.dates import visit_local_date
 
     if start is None:
         return
@@ -193,7 +193,7 @@ def ensure_visit_in_trip_dates(requester, location, start, end, timezone=None, c
         ranges = trip_date_ranges(requester, location)
     if ranges is None:
         return
-    first, last = local_date(start, timezone), local_date(end or start, timezone)
+    first, last = visit_local_date(start, timezone), visit_local_date(end or start, timezone)
     if any(trip_start <= first and last <= trip_end for trip_start, trip_end in ranges):
         return
     if in_trip:

@@ -232,9 +232,9 @@ def _create(user, actor_user, actor_name, visits, collection, email=True, kind=N
 
 
 def _day(value, tz_name):
-    from adventures.services.day_plan.dates import local_date
+    from adventures.services.day_plan.dates import visit_local_date
 
-    day = local_date(value, tz_name)
+    day = visit_local_date(value, tz_name)
     return day.isoformat() if day else None
 
 

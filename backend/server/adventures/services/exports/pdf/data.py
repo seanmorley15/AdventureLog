@@ -325,13 +325,13 @@ def visit_info(location: Location, user=None) -> Tuple[bool, Optional[date]]:
     """
     if getattr(location, '_story_hide_visits', False):
         return False, None
-    from adventures.services.day_plan.dates import local_date
+    from adventures.services.day_plan.dates import visit_local_date
     from adventures.services.visited import counts_for, has_started
 
     visited = location.is_visited_status(user)
     now = timezone.now()
     dates = [
-        local_date(v.start_date, v.timezone) for v in location.visits.all()
+        visit_local_date(v.start_date, v.timezone) for v in location.visits.all()
         if (has_started(v, now) if user is None else counts_for(v, user, now))
     ]
     return visited, max(dates) if dates else None

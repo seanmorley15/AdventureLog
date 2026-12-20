@@ -5,20 +5,20 @@ A day-based trip is planned with the rest of this package. These two operations 
 trips that still place records by calendar date rather than by day.
 """
 
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import List
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
-from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
-from zoneinfo import ZoneInfo
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from adventures.models import (
     Checklist, Collection, CollectionItineraryItem, Lodging, Note, Transportation, Visit,
 )
 from adventures.access.audience import can_edit
+
+from .dates import local_date, visit_local_date
 
 
 @transaction.atomic
@@ -131,46 +131,6 @@ def reorder_itinerary_items(request, items_data: List[dict]):
     return updated_items
 
 
-def _datetime_to_date_in_timezone(dt, timezone_str: str | None) -> date:
-    """
-    Convert a datetime to a date, accounting for timezone only if there's actual time information.
-    
-    If the datetime is at UTC midnight (00:00:00), treat it as a date-only value and don't convert.
-    If the datetime has a time component, apply timezone conversion.
-    
-    Args:
-        dt: datetime object (can be timezone-aware or naive)
-        timezone_str: IANA timezone string (e.g., 'America/New_York')
-        
-    Returns:
-        date: The date in the specified timezone (or UTC if date-only)
-    """
-    if dt is None:
-        return None
-    
-    # If it's already a date, return it
-    if isinstance(dt, date) and not hasattr(dt, 'time'):
-        return dt
-    
-    # Check if this is a date-only value (stored as UTC midnight)
-    # If time is 00:00:00, treat it as date-only and don't apply timezone conversion
-    if hasattr(dt, 'hour') and dt.hour == 0 and dt.minute == 0 and dt.second == 0:
-        return dt.date() if hasattr(dt, 'date') else dt
-    
-    # Ensure datetime is timezone-aware (assume UTC if naive)
-    if hasattr(dt, 'tzinfo') and dt.tzinfo is None:
-        dt = timezone.make_aware(dt, timezone.utc)
-    
-    # Convert to target timezone if provided, otherwise use UTC
-    if timezone_str:
-        try:
-            target_tz = ZoneInfo(timezone_str)
-            dt = dt.astimezone(target_tz)
-        except Exception:
-            # If timezone conversion fails, use UTC
-            pass
-    
-    return dt.date() if hasattr(dt, 'date') else dt
 def auto_generate_itinerary(collection: Collection) -> List[CollectionItineraryItem]:
     """
     Auto-generate itinerary items for a collection based on dated records.
@@ -232,8 +192,8 @@ def auto_generate_itinerary(collection: Collection) -> List[CollectionItineraryI
     for visit in visits:
         if visit.start_date and visit.location:
             # Convert to date using visit's timezone
-            visit_start = _datetime_to_date_in_timezone(visit.start_date, visit.timezone)
-            visit_end = _datetime_to_date_in_timezone(visit.end_date, visit.timezone) if visit.end_date else visit_start
+            visit_start = visit_local_date(visit.start_date, visit.timezone)
+            visit_end = visit_local_date(visit.end_date, visit.timezone) if visit.end_date else visit_start
             
             # Only include dates within collection range
             visit_start = max(visit_start, start_date)
@@ -255,7 +215,7 @@ def auto_generate_itinerary(collection: Collection) -> List[CollectionItineraryI
     for lodging in lodgings:
         if lodging.check_in:
             # Convert to date using lodging's timezone
-            checkin_date = _datetime_to_date_in_timezone(lodging.check_in, lodging.timezone)
+            checkin_date = local_date(lodging.check_in, lodging.timezone)
             
             # Only include if within collection range
             if start_date <= checkin_date <= end_date:
@@ -272,7 +232,7 @@ def auto_generate_itinerary(collection: Collection) -> List[CollectionItineraryI
     for transportation in transportations:
         if transportation.date:
             # Convert to date using transportation's start timezone
-            trans_date = _datetime_to_date_in_timezone(transportation.date, transportation.start_timezone)
+            trans_date = local_date(transportation.date, transportation.start_timezone)
             
             # Only include if within collection range
             if start_date <= trans_date <= end_date:
@@ -289,7 +249,7 @@ def auto_generate_itinerary(collection: Collection) -> List[CollectionItineraryI
     for note in notes:
         if note.date:
             # Notes don't have timezone field, use UTC
-            note_date = _datetime_to_date_in_timezone(note.date, None)
+            note_date = local_date(note.date)
             
             # Only include if within collection range
             if start_date <= note_date <= end_date:
@@ -306,7 +266,7 @@ def auto_generate_itinerary(collection: Collection) -> List[CollectionItineraryI
     for checklist in checklists:
         if checklist.date:
             # Checklists don't have timezone field, use UTC
-            checklist_date = _datetime_to_date_in_timezone(checklist.date, None)
+            checklist_date = local_date(checklist.date)
             
             # Only include if within collection range
             if start_date <= checklist_date <= end_date:

@@ -21,7 +21,7 @@ from adventures.models import (
 from core.dates import is_midnight_utc
 from core.parsing import parse_iso_date
 from adventures.services.travelers import where_ive_been_q
-from adventures.services.day_plan import local_date, projected_date, span_bounds
+from adventures.services.day_plan import projected_date, span_bounds, visit_local_date
 
 CALENDAR_EVENT_COLORS = {
     'visit': '#3b82f6',
@@ -434,8 +434,8 @@ def _owner_visit_days(user, location_ids) -> set[tuple[str, date]]:
         travelers=user, location_id__in=location_ids, start_date__isnull=False
     ).select_related('location')
     for visit in visits:
-        start = local_date(visit.start_date, visit.timezone)
-        end = local_date(visit.end_date, visit.timezone) or start
+        start = visit_local_date(visit.start_date, visit.timezone)
+        end = visit_local_date(visit.end_date, visit.timezone) or start
         current = start
         while current <= end:
             covered.add((str(visit.location_id), current))

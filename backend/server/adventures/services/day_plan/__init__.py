@@ -21,7 +21,10 @@ models.
 """
 
 from .conversion import apply_type_change, build_days, convert_collection, plan_by_days
-from .dates import inclusive_span, local_date, move_to_date, projected_date, shift_datetime
+from .dates import (
+    inclusive_span, local_date, move_to_date, projected_date, shift_datetime, shift_visit_datetime,
+    visit_local_date,
+)
 from .days import delete_day, duplicate_day, insert_day, move_day, set_anchor, set_duration, shift_anchor
 from .errors import DayPlanError
 from .inputs import parse_clock, parse_day_date, parse_flag
@@ -44,6 +47,6 @@ __all__ = [
     'inclusive_span', 'indexed_days', 'insert_day', 'is_day_based', 'local_date', 'log_day',
     'log_visited', 'move_day', 'move_placement', 'move_to_date', 'place_object', 'plan_by_days',
     'parse_clock', 'parse_day_date', 'parse_flag', 'projected_date', 'reorder_day_plan', 'set_anchor', 'set_duration', 'shift_anchor',
-    'shift_datetime', 'shift_object_dates', 'span_bounds', 'sync_projection', 'validate_span',
-    'write_object_dates',
+    'shift_datetime', 'shift_object_dates', 'shift_visit_datetime', 'span_bounds', 'sync_projection',
+    'validate_span', 'visit_local_date', 'write_object_dates',
 ]

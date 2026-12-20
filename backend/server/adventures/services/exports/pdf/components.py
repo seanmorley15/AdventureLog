@@ -161,7 +161,7 @@ def transport_text(ctx: Ctx, transport) -> List:
     if transport.date:
         out.append(P('Departs ' + format_datetime(transport.date, transport.start_timezone), s['ItemMeta']))
     if transport.end_date:
-        out.append(P('Arrives ' + format_datetime(transport.end_date, transport.end_timezone), s['ItemMeta']))
+        out.append(P('Arrives ' + format_datetime(transport.end_date, transport.end_timezone or transport.start_timezone), s['ItemMeta']))
     out.extend(body_paragraphs(transport.description, s['ItemBody']))
     price = format_money(transport.price, transport.price_currency)
     extras = _extras(ctx, transport.rating, price, transport.link)

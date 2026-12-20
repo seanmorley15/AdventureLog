@@ -12,7 +12,7 @@ from adventures.models import Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess
 from adventures.serializers import VisitSerializer
 from adventures.services import travelers
-from adventures.services.day_plan.dates import local_date
+from adventures.services.day_plan.dates import local_date, visit_local_date
 from adventures.services.day_plan.visit_sync import link_stop, move_stop_to_visit, unlogged_stop_on
 from adventures.services.visited import ensure_not_in_future, resolve_visit_zone
 from adventures.services.visit_access import (
@@ -127,7 +127,7 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         start = data.get('start_date')
         trip_zone = trip.timezone if trip is not None else None
         # The trip's stop for this day, which the visit marks visited (as Mark visited on it would).
-        stop = unlogged_stop_on(trip, location.pk, local_date(start, data.get('timezone') or trip_zone))
+        stop = unlogged_stop_on(trip, location.pk, visit_local_date(start, data.get('timezone') or trip_zone))
         device_zone = data.pop('device_timezone', None)
         if not data.get('timezone'):
             # No zone chosen: the stop's, the device's or the collection's, as Mark visited records.

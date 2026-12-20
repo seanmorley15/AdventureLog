@@ -13,7 +13,7 @@ The other way round, changing a trip visit's dates moves its stop to the matchin
 """
 from __future__ import annotations
 
-from .dates import local_date, shift_datetime
+from .dates import shift_visit_datetime, visit_local_date
 from .errors import DayPlanError
 from .registry import item_kind
 
@@ -28,13 +28,13 @@ def follow_stop(item, old_date, new_date):
     if item_kind(item) != 'location':
         return None
     visit = item.logged_visit
-    if local_date(visit.start_date, visit.timezone) != old_date:
+    if visit_local_date(visit.start_date, visit.timezone) != old_date:
         return None
     days = (new_date - old_date).days
-    start = shift_datetime(visit.start_date, days, visit.timezone)
+    start = shift_visit_datetime(visit.start_date, days, visit.timezone)
     _refuse_future(visit, start, old_date)
     visit.start_date = start
-    visit.end_date = shift_datetime(visit.end_date, days, visit.timezone)
+    visit.end_date = shift_visit_datetime(visit.end_date, days, visit.timezone)
     visit.save(update_fields=['start_date', 'end_date', 'updated_at'])
     return visit
 
@@ -79,7 +79,7 @@ def move_stop_to_visit(visit):
         .select_related('day', 'content_type')
         .first()
     )
-    start = local_date(visit.start_date, visit.timezone)
+    start = visit_local_date(visit.start_date, visit.timezone)
     if item is None or start is None:
         return None
     index = (start - trip.start_date).days + 1
@@ -116,7 +116,7 @@ def link_stop(stop, visit):
 
     from adventures.models import CollectionItineraryItem
 
-    if stop is None or local_date(visit.start_date, visit.timezone) != projected_date_of(stop):
+    if stop is None or visit_local_date(visit.start_date, visit.timezone) != projected_date_of(stop):
         return False
     return bool(
         CollectionItineraryItem.objects.filter(pk=stop.pk, logged_visit__isnull=True)

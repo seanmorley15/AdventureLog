@@ -19,7 +19,9 @@ import {
 	visitStatus,
 	recordedVisitId,
 	isTripVisit,
-	tripVisitOf
+	tripVisitOf,
+	spanEndFromRecord,
+	type PlanObject
 } from './plan';
 
 function day(index: number, date: string | null): CollectionItineraryDay {
@@ -468,5 +470,38 @@ describe('tripVisitOf', () => {
 	it("is nothing when the location's visits belong to other trips", () => {
 		expect(tripVisitOf(trip, 'cabin')).toBeNull();
 		expect(tripVisitOf(trip, 'missing')).toBeNull();
+	});
+});
+
+describe("spanEndFromRecord counts nights in the booking's own zone", () => {
+	// The trip's day 1 is Jan 10. A lodging span ends on its last night; check-out is the morning after.
+	it('spanEndFromRecord keeps two nights for a 7 PM NY check-in', () => {
+		// 7 PM Jan 10 to 11 AM Jan 12 in New York: the nights of Jan 10 and Jan 11 (days 1-2).
+		const inn = {
+			check_in: '2027-01-11T00:00:00Z',
+			check_out: '2027-01-12T16:00:00Z',
+			timezone: 'America/New_York'
+		} as unknown as PlanObject;
+		expect(spanEndFromRecord('lodging', inn, 1, 5)).toBe(2);
+	});
+
+	it('keeps an all-day stay with no zone on its UTC dates', () => {
+		const inn = {
+			check_in: '2027-01-10T00:00:00Z',
+			check_out: '2027-01-12T00:00:00Z',
+			timezone: null
+		} as unknown as PlanObject;
+		expect(spanEndFromRecord('lodging', inn, 1, 5)).toBe(2);
+	});
+
+	it('reads an evening departure and its arrival in their own zones', () => {
+		// Leaves New York 7 PM Jan 10, lands in London 8 AM Jan 11: the leg covers days 1-2.
+		const flight = {
+			date: '2027-01-11T00:00:00Z',
+			end_date: '2027-01-11T08:00:00Z',
+			start_timezone: 'America/New_York',
+			end_timezone: 'Europe/London'
+		} as unknown as PlanObject;
+		expect(spanEndFromRecord('transportation', flight, 1, 5)).toBe(2);
 	});
 });

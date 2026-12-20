@@ -263,7 +263,7 @@ def _essentials(ctx: Ctx) -> List:
             route = f'<b>{pdf_markup(codes)}</b><br/>{pdf_markup(places)}' if codes else pdf_markup(places or t.name or '')
             when = pdf_markup(format_datetime(t.date, t.start_timezone))
             if t.end_date:
-                when += '<br/>' + pdf_markup('Arrives ' + format_datetime(t.end_date, t.end_timezone))
+                when += '<br/>' + pdf_markup('Arrives ' + format_datetime(t.end_date, t.end_timezone or t.start_timezone))
             kind = (t.type or '').replace('_', ' ').title()
             details = pdf_markup(' · '.join(x for x in (t.name, kind, t.flight_number) if x))
             rows.append([Paragraph(when, s['TableCell']), Paragraph(route, s['TableCell']), Paragraph(details, s['TableCell'])])

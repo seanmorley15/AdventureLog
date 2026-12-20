@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon';
 import { apiErrorMessage } from '#lib/api/index.js';
+import { isAllDayEntry } from '#lib';
 import { defaultTimezone, isKnownTimezone, localTimeZone } from '#lib/dateUtils.js';
 import type {
 	Checklist,
@@ -571,6 +572,23 @@ export function daysBetween(from: string | null, to: string | null): number {
 	return Math.round((b - a) / 86_400_000);
 }
 
+/**
+ * The calendar date of a lodging or transport time, as the server reads it: an all-day entry
+ * (UTC midnight with no zone, `isAllDayEntry`) is its date; a timed one is read in its own zone,
+ * or in UTC without one. A 7 PM check-in in New York (00:00 UTC) is on its New York date.
+ */
+export function bookingDate(
+	value: string | null | undefined,
+	timezone: string | null | undefined
+): string | null {
+	if (!value) return null;
+	if (isAllDayEntry(value, timezone)) return dateOnly(value);
+	const instant = DateTime.fromISO(value, { zone: 'utc' });
+	if (!instant.isValid) return dateOnly(value);
+	const local = timezone ? instant.setZone(timezone) : instant;
+	return (local.isValid ? local : instant).toISODate();
+}
+
 export function addDays(iso: string, days: number): string {
 	const base = new Date(`${iso}T00:00:00Z`);
 	base.setUTCDate(base.getUTCDate() + days);
@@ -590,10 +608,17 @@ export function spanEndFromRecord(
 	let extra = 0;
 	if (type === 'lodging') {
 		const lodging = record as Lodging;
-		extra = daysBetween(dateOnly(lodging.check_in), dateOnly(lodging.check_out)) - 1;
+		extra =
+			daysBetween(
+				bookingDate(lodging.check_in, lodging.timezone),
+				bookingDate(lodging.check_out, lodging.timezone)
+			) - 1;
 	} else if (type === 'transportation') {
 		const transport = record as Transportation;
-		extra = daysBetween(dateOnly(transport.date), dateOnly(transport.end_date));
+		extra = daysBetween(
+			bookingDate(transport.date, transport.start_timezone),
+			bookingDate(transport.end_date, transport.end_timezone || transport.start_timezone)
+		);
 	}
 	if (extra <= 0) return null;
 	return Math.min(startIndex + extra, dayCount);

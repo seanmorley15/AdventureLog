@@ -52,10 +52,10 @@ def ensure_not_in_future(start, timezone_name=None, now=None):
     Refuse a visit that starts after today: a visit records a day that has happened. Today is the
     visit's own time zone's, or, without one, the latest date anywhere. A 400 ``visit_in_future``.
     """
-    from adventures.services.day_plan.dates import local_date
+    from adventures.services.day_plan.dates import visit_local_date
     from adventures.services.travelers import TravelerError
 
-    day = local_date(start, timezone_name)
+    day = visit_local_date(start, timezone_name)
     if day is None:
         return
     if day > today_in(timezone_name or _FURTHEST_AHEAD, now):
@@ -92,9 +92,9 @@ def resolve_visit_zone(item_tz, device_tz, trip_tz, day=None, now=None):
 
 def has_started(visit, now=None):
     """Whether the visit's start date is on or before today in its own time zone."""
-    from adventures.services.day_plan.dates import local_date
+    from adventures.services.day_plan.dates import visit_local_date
 
-    start = local_date(visit.start_date, visit.timezone)
+    start = visit_local_date(visit.start_date, visit.timezone)
     return start is not None and start <= today_in(visit.timezone, now)
 
 

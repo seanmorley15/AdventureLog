@@ -21,14 +21,17 @@ from django.db import transaction
 from django.db.models import Q
 
 from adventures.models import Activity, ContentAttachment, ContentImage, Location, Visit
-from adventures.services.day_plan.dates import local_date
+from adventures.services.day_plan.dates import visit_local_date
 from adventures.services.visit_access import visible_visits_q
 from adventures.services.visited import mark_regions_for_travelers
 
 
 def _span(visit):
     """The days a visit covers in its own time zone: what two visits must share to match."""
-    return local_date(visit.start_date, visit.timezone), local_date(visit.end_date or visit.start_date, visit.timezone)
+    return (
+        visit_local_date(visit.start_date, visit.timezone),
+        visit_local_date(visit.end_date or visit.start_date, visit.timezone),
+    )
 
 
 def _copies(collection, user):

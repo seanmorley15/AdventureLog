@@ -7,7 +7,7 @@ import datetime
 from django.db import transaction
 
 from .errors import DayPlanError
-from .dates import all_day, local_date, projected_date
+from .dates import all_day, projected_date, visit_local_date
 from .registry import item_kind
 from .spans import span_bounds
 
@@ -30,8 +30,8 @@ def _visit_on_dates(location_id, start, end, collection, actor=None):
     match = None
     match_start = None
     for visit in visits:
-        visit_start = local_date(visit.start_date, visit.timezone)
-        visit_end = local_date(visit.end_date, visit.timezone) or visit_start
+        visit_start = visit_local_date(visit.start_date, visit.timezone)
+        visit_end = visit_local_date(visit.end_date, visit.timezone) or visit_start
         if visit_start is None or visit_end is None:
             continue
         if visit_start <= end and visit_end >= start and (match_start is None or visit_start < match_start):

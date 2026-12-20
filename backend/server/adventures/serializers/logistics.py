@@ -10,6 +10,7 @@ from geopy.distance import geodesic
 from adventures.utils.geojson import cached_gpx_distance_km
 from core.geo import point_to_lat_lon
 from adventures.serializers.geo_fields import CoordinateSerializerMixin, TransportationCoordinateMixin
+from adventures.services.day_plan.dates import is_all_day
 from .media import MediaFieldsMixin
 
 logger = logging.getLogger(__name__)
@@ -94,7 +95,9 @@ class TransportationSerializer(MediaFieldsMixin, TransportationCoordinateMixin, 
         if not obj.date or not obj.end_date:
             return None
 
-        if self._is_all_day(obj.date) and self._is_all_day(obj.end_date):
+        # All-day journeys (UTC midnight with no zone) have no duration; a zoned 7 PM departure does.
+        arrival_zone = obj.end_timezone or obj.start_timezone
+        if is_all_day(obj.date, obj.start_timezone) and is_all_day(obj.end_date, arrival_zone):
             return None
 
         try:
@@ -107,14 +110,6 @@ class TransportationSerializer(MediaFieldsMixin, TransportationCoordinateMixin, 
                 exc_info=True,
             )
             return None
-
-    def _is_all_day(self, dt_value):
-        return (
-            dt_value.time().hour == 0
-            and dt_value.time().minute == 0
-            and dt_value.time().second == 0
-            and dt_value.time().microsecond == 0
-        )
 
 
 class LodgingSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomModelSerializer):
