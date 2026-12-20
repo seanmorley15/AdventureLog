@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type {
 		Activity,
@@ -9,6 +10,8 @@
 		Visit
 	} from '#lib/types.js';
 	import { addToast } from '#lib/toasts.js';
+	import { deferredDelete, hideFromList } from '#lib/deferred-delete.js';
+	import TrailDeleteConfirm from '#lib/components/trails/TrailDeleteConfirm.svelte';
 	import { errorMessage, initialTravelers, markableToday } from '#lib/collections/plan.js';
 	import { localTimeZone } from '#lib/dateUtils.js';
 	import { rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
@@ -46,7 +49,8 @@
 	const planning = $derived(canModify && !readMode);
 
 	const trails = $derived.by(() => {
-		const all = collection.day_trails ?? [];
+		// A trail being deleted stays hidden even if a refetch brings it back before the DELETE.
+		const all = (collection.day_trails ?? []).filter((trail) => !trailDeletes.isHidden(trail.id));
 		if (!day) return all.filter((trail) => !trail.day);
 		return all.filter((trail) => coversDay(trail, day));
 	});
@@ -107,13 +111,30 @@
 		else addToast('error', $t('itinerary.save_failed'));
 	}
 
-	function removeTrail(trail: Trail) {
-		void remove(`/api/trails/${trail.id}/`, () => {
+	// Deleting a trail: confirm, hide it with an Undo toast, and send the DELETE when the toast goes.
+	let trailToDelete = $state<Trail | null>(null);
+	const trailDeletes = deferredDelete<Trail>({
+		url: (trail) => `/api/trails/${trail.id}/`,
+		hide: (trail) =>
+			hideFromList(
+				trail,
+				() => collection.day_trails ?? [],
+				(next) => (collection.day_trails = next)
+			),
+		// Gone for good, also from a list a refetch replaced; its activities stay, unlinked.
+		onDeleted: (trail) => {
 			collection.day_trails = (collection.day_trails ?? []).filter(
 				(existing) => existing.id !== trail.id
 			);
-		});
-	}
+			collection.day_activities = (collection.day_activities ?? []).map((activity) =>
+				activity.trail === trail.id ? { ...activity, trail: null } : activity
+			);
+		},
+		message: () => $t('adventures.trail_removed_successfully'),
+		undoLabel: () => $t('collection.undo'),
+		failedMessage: () => $t('adventures.trail_removal_failed')
+	});
+	onMount(() => trailDeletes.listen());
 
 	function removeActivity(activity: Activity) {
 		void remove(`/api/activities/${activity.id}/`, () => {
@@ -239,7 +260,7 @@
 						type="button"
 						class="btn btn-sm btn-square btn-ghost text-error"
 						aria-label={$t('itinerary.remove')}
-						onclick={() => removeTrail(trail)}
+						onclick={() => (trailToDelete = trail)}
 					>
 						<Close class="h-4 w-4" />
 					</button>
@@ -390,4 +411,12 @@
 			</div>
 		{/if}
 	</div>
+{/if}
+
+{#if trailToDelete}
+	<TrailDeleteConfirm
+		trail={trailToDelete}
+		onconfirm={trailDeletes.remove}
+		onclose={() => (trailToDelete = null)}
+	/>
 {/if}

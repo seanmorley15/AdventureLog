@@ -427,6 +427,8 @@
 		"trail_update_failed": "Failed to update trail",
 		"trail_removed_successfully": "Trail removed successfully",
 		"trail_removal_failed": "Failed to remove trail",
+		"trail_delete_title": "Delete {name}?",
+		"trail_delete_keeps_activities": "{count, plural, =0 {No activities are linked to this trail.} one {# activity stays, unlinked from this trail.} other {# activities stay, unlinked from this trail.}}",
 		"image_management": "Image Management",
 		"upload_from_device": "Upload From Device",
 		"upload_from_url": "Upload From URL",

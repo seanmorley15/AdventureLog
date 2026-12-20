@@ -89,6 +89,20 @@ def readable_visits_q(requester):
     return reachable_q(requester) & visible_visits_q(requester)
 
 
+def readable_activities_q(requester):
+    """
+    ``Q`` over activities ``requester`` may read: those on a visit they read (``readable_visits_q``),
+    and day and Ideas activities of a collection they own, belong to or hold a guest link to.
+    Subqueries, so no DISTINCT.
+    """
+    from adventures.models import Visit
+
+    trips = _trips(requester)
+    on_visit = Q(visit__in=Visit.objects.filter(readable_visits_q(requester)).values('pk'))
+    on_plan = Q(visit__isnull=True) & (Q(day__collection__in=trips) | Q(collection__in=trips))
+    return on_visit | on_plan
+
+
 def visit_visible(requester, visit):
     """Whether ``requester`` may see this visit (``visible_visits_q``). The owner and travelers cost no query."""
     from adventures.models import Visit

@@ -8371,6 +8371,8 @@ export interface components {
             readonly wanderer_link: string | null;
             /** @description The GPX track as GeoJSON. */
             readonly geojson: unknown;
+            /** @description How many activities you can see are linked to this trail: those on visits you can see, and on days or in Ideas of trips you are on. Deleting the trail keeps them, unlinked. */
+            readonly activity_count: number;
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         TrailRequest: {

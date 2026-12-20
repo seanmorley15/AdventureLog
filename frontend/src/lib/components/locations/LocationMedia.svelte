@@ -24,6 +24,8 @@
 	import Camera from '~icons/mdi/camera';
 
 	import { addToast } from '#lib/toasts.js';
+	import { deferredDelete, hideFromList } from '#lib/deferred-delete.js';
+	import TrailDeleteConfirm from '../trails/TrailDeleteConfirm.svelte';
 	import ImageManagement from '../ImageManagement.svelte';
 	import { parseImmichIntegration } from '#lib/integrations.js';
 	import AttachmentManagement from '../AttachmentManagement.svelte';
@@ -328,23 +330,21 @@
 		}
 	}
 
-	async function removeTrail(trailId: string) {
-		try {
-			const res = await fetch(`/api/trails/${trailId}`, {
-				method: 'DELETE'
-			});
-
-			if (res.status === 204) {
-				trails = trails.filter((trail) => trail.id !== trailId);
-				addToast('success', $t('adventures.trail_removed_successfully'));
-			} else {
-				throw new Error('Failed to remove trail');
-			}
-		} catch (error) {
-			console.error('Error removing trail:', error);
-			addToast('error', $t('adventures.trail_removal_failed'));
-		}
-	}
+	// Deleting a trail: confirm, hide it with an Undo toast, and send the DELETE when the toast goes.
+	let trailToDelete: Trail | null = $state(null);
+	const trailDeletes = deferredDelete<Trail>({
+		url: (trail) => `/api/trails/${trail.id}/`,
+		hide: (trail) =>
+			hideFromList(
+				trail,
+				() => trails,
+				(next) => (trails = next)
+			),
+		message: () => $t('adventures.trail_removed_successfully'),
+		undoLabel: () => $t('collection.undo'),
+		failedMessage: () => $t('adventures.trail_removal_failed')
+	});
+	onMount(() => trailDeletes.listen());
 
 	// Navigation handlers
 	function handleBack() {
@@ -655,7 +655,7 @@
 												type="button"
 												class="btn btn-error btn-xs btn-square tooltip tooltip-top"
 												data-tip="Remove Trail"
-												onclick={() => removeTrail(trail.id)}
+												onclick={() => (trailToDelete = trail)}
 											>
 												<TrashIcon class="w-3 h-3" />
 											</button>
@@ -692,3 +692,11 @@
 		</button>
 	</div>
 </div>
+
+{#if trailToDelete}
+	<TrailDeleteConfirm
+		trail={trailToDelete}
+		onconfirm={trailDeletes.remove}
+		onclose={() => (trailToDelete = null)}
+	/>
+{/if}

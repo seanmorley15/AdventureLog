@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { addToast, removeToast, toasts } from './toasts.js';
+import { addToast, removeToast, runToastAction, toasts } from './toasts.js';
 
 beforeEach(() => {
 	vi.useFakeTimers();
@@ -30,5 +30,31 @@ describe('toasts', () => {
 		expect(get(toasts)).toHaveLength(1);
 		vi.advanceTimersByTime(1);
 		expect(get(toasts)).toHaveLength(0);
+	});
+
+	it('calls onExpire once when an action toast times out or is closed', () => {
+		const onExpire = vi.fn();
+		addToast('info', 'a', undefined, { label: 'Undo', run: () => {}, onExpire });
+		vi.advanceTimersByTime(8000);
+		expect(onExpire).toHaveBeenCalledTimes(1);
+
+		const closed = vi.fn();
+		const id = addToast('info', 'b', undefined, { label: 'Undo', run: () => {}, onExpire: closed });
+		removeToast(id);
+		expect(closed).toHaveBeenCalledTimes(1);
+		vi.advanceTimersByTime(8000);
+		expect(closed).toHaveBeenCalledTimes(1);
+	});
+
+	it('runs the action and never calls onExpire after it', async () => {
+		const run = vi.fn();
+		const onExpire = vi.fn();
+		const id = addToast('info', 'a', undefined, { label: 'Undo', run, onExpire });
+		await runToastAction(id);
+		expect(run).toHaveBeenCalledTimes(1);
+		expect(get(toasts)).toHaveLength(0);
+		removeToast(id);
+		vi.advanceTimersByTime(8000);
+		expect(onExpire).not.toHaveBeenCalled();
 	});
 });

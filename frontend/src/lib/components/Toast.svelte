@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { toasts, removeToast } from '#lib/toasts.js';
+	import { toasts, removeToast, runToastAction } from '#lib/toasts.js';
 	import { onMount } from 'svelte';
 
 	let toastList: any[] = $state([]);
@@ -90,12 +90,7 @@
 					<button
 						type="button"
 						class="btn btn-sm btn-ghost shrink-0"
-						onclick={() => {
-							removeToast(id);
-							Promise.resolve()
-								.then(() => action.run())
-								.catch(() => {});
-						}}
+						onclick={() => void runToastAction(id)}
 					>
 						{action.label}
 					</button>

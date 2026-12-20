@@ -23,6 +23,28 @@ from integrations.facade import (
 logger = logging.getLogger(__name__)
 
 
+def readable_trail_activity_counts(context):
+    """
+    Linked-activity counts by trail id, counting only activities the requester may read
+    (``visit_access.readable_activities_q``): one query answers every trail of a response.
+    """
+    from django.db.models import Count
+
+    from adventures.services.visit_access import readable_activities_q
+
+    memo = context.get('_trail_activity_counts') if isinstance(context, dict) else None
+    if memo is None:
+        rows = (
+            Activity.objects.filter(readable_activities_q(context.get('request')), trail__isnull=False)
+            .values('trail_id')
+            .annotate(n=Count('pk'))
+        )
+        memo = {row['trail_id']: row['n'] for row in rows}
+        if isinstance(context, dict):
+            context['_trail_activity_counts'] = memo
+    return memo
+
+
 class TrailSerializer(CustomModelSerializer):
     provider = serializers.SerializerMethodField()
     wanderer_data = serializers.SerializerMethodField()
@@ -39,15 +61,25 @@ class TrailSerializer(CustomModelSerializer):
             'id', 'user', 'name', 'location', 'day', 'collection', 'span_end_index', 'day_index',
             'created_at', 'link',
             'wanderer_id', 'wanderer_author_username', 'wanderer_author_domain',
-            'provider', 'wanderer_data', 'wanderer_link', 'geojson',
+            'provider', 'wanderer_data', 'wanderer_link', 'geojson', 'activity_count',
         ]
-        read_only_fields = ['id', 'created_at', 'user', 'provider', 'wanderer_link', 'day_index']
+        read_only_fields = ['id', 'created_at', 'user', 'provider', 'wanderer_link', 'day_index', 'activity_count']
 
     day_index = serializers.SerializerMethodField()
+    activity_count = serializers.SerializerMethodField(
+        help_text=(
+            'How many activities you can see are linked to this trail: those on visits you can see, and on '
+            'days or in Ideas of trips you are on. Deleting the trail keeps them, unlinked.'
+        )
+    )
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_day_index(self, obj):
         return obj.day.index if obj.day_id else None
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_activity_count(self, obj):
+        return readable_trail_activity_counts(self.context).get(obj.pk, 0)
 
     def validate(self, attrs):
         instance = getattr(self, 'instance', None)

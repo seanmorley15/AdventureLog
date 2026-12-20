@@ -651,6 +651,7 @@ export type Trail = {
 	wanderer_data: WandererTrail | null; // Optional data from Wanderer integration
 	wanderer_link: string | null; // Optional link to the Wanderer trail
 	geojson?: any | null;
+	activity_count?: number; // Activities linked to it; deleting the trail keeps them, unlinked
 };
 
 export type StravaActivity = {
