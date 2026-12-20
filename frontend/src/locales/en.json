@@ -2239,6 +2239,7 @@
 		"day_logged": "Marked {count, plural, one {# stop} other {# stops}} visited",
 		"nothing_to_log": "Every stop on this day is already marked visited.",
 		"span": "Day {start} → {end}",
+		"booked_not_on_day": "Booked {when} · not on a day",
 		"continues_from": "Continues from Day {n}",
 		"insert_day_before": "Insert day before",
 		"insert_day_after": "Insert day after",

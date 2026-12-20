@@ -3,6 +3,7 @@ import io
 import json
 import zipfile
 from datetime import date, time
+from zoneinfo import ZoneInfo
 
 from django.apps import apps as global_apps
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -19,7 +20,7 @@ from adventures.models import (
     Visit,
 )
 from adventures.utils.collection_type import BACKUP_SCHEMA
-from adventures.services.day_plan import convert_collection
+from adventures.services.day_plan import convert_collection, get_day_by_index, move_placement
 from adventures.tests.day_plan.base import DayPlanTestBase, ct, utc, item_url, plan_request
 from users.models import CustomUser
 
@@ -279,7 +280,7 @@ class PlacementTests(DayPlanTestBase):
         self.assertEqual(Visit.objects.count(), 0)
         self.assertEqual(response.json()['updated_object']['id'], str(hotel.id))
 
-    def test_moving_a_hotel_keeps_its_clock_and_ideas_clears_it(self):
+    def test_moving_a_hotel_keeps_its_clock_and_ideas_keeps_it(self):
         hotel = Lodging.objects.create(
             user=self.user, name='Hotel', collection=self.trip,
             check_in=utc(2026, 6, 1, 15), check_out=utc(2026, 6, 2, 11), timezone='UTC',
@@ -297,8 +298,21 @@ class PlacementTests(DayPlanTestBase):
         )
         self.assertEqual(response.status_code, 200, response.content)
         hotel.refresh_from_db()
-        self.assertIsNone(hotel.check_in)
-        self.assertIsNone(hotel.check_out)
+        self.assertEqual(hotel.check_in, utc(2026, 6, 3, 15))
+        self.assertEqual(hotel.check_out, utc(2026, 6, 5, 11))
+
+        # Dragged back onto day 2, the stay takes its two nights from its own dates.
+        response = self.client.post(
+            f'/api/collections/{self.trip.id}/itinerary/reorder/',
+            {'items': [{'id': str(item.id), 'day_index': 2, 'is_global': False, 'order': 0}]},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        hotel.refresh_from_db()
+        item.refresh_from_db()
+        self.assertEqual(item.span_end_index, 3)
+        self.assertEqual(hotel.check_in, utc(2026, 6, 2, 15))
+        self.assertEqual(hotel.check_out, utc(2026, 6, 4, 11))
 
     def test_an_item_already_on_a_day_cannot_also_sit_in_ideas(self):
         museum = self.location('Museum', self.trip)
@@ -467,6 +481,109 @@ class PlacementTests(DayPlanTestBase):
         self.assertEqual(item.timezone, 'Europe/Paris')
 
 
+class IdeasKeepsBookingDatesTests(DayPlanTestBase):
+    """Q2 (D5): Ideas only unplaces a booking; placing it again re-applies the day at its own clock."""
+
+    NY = ZoneInfo('America/New_York')
+
+    def setUp(self):
+        super().setUp()
+        self.trip = self.make_trip(start=date(2027, 1, 10), end=date(2027, 1, 15))
+        convert_collection(self.trip)
+
+    def place(self, obj, kind, day_index, **extra):
+        response = self.client.post(
+            item_url(self.trip),
+            {'content_type': kind, 'object_id': str(obj.id), 'day_index': day_index, **extra},
+            format='json',
+        )
+        self.assertIn(response.status_code, (200, 201), response.content)
+        return CollectionItineraryItem.objects.select_related('day', 'content_type').get(pk=response.json()['id'])
+
+    def move(self, item, day_index):
+        day = get_day_by_index(self.trip, day_index) if day_index is not None else None
+        move_placement(self.trip, item, day=day)
+        item.refresh_from_db()
+        return item
+
+    def test_move_transport_to_ideas_keeps_dates(self):
+        flight = Transportation.objects.create(
+            user=self.user, name='Flight', type='plane', collection=self.trip,
+            date=utc(2027, 1, 11, 14, 30), end_date=utc(2027, 1, 12, 8),
+            start_timezone='America/New_York', end_timezone='Europe/London',
+        )
+        item = self.place(flight, 'transportation', 2)
+        flight.refresh_from_db()
+        placed = (flight.date, flight.end_date)
+
+        item = self.move(item, None)
+
+        flight.refresh_from_db()
+        self.assertIsNone(item.day_id)
+        self.assertEqual((flight.date, flight.end_date), placed)
+        self.assertEqual(flight.date, utc(2027, 1, 11, 14, 30))
+        self.assertEqual(flight.end_date, utc(2027, 1, 12, 8))
+
+    def test_delete_day_sending_lodging_to_ideas_keeps_dates(self):
+        inn = Lodging.objects.create(
+            user=self.user, name='Inn', collection=self.trip,
+            check_in=utc(2027, 1, 11, 20), check_out=utc(2027, 1, 12, 16), timezone='America/New_York',
+        )
+        self.place(inn, 'lodging', 2)
+
+        response = plan_request(
+            self.client, self.trip, 'days/delete', {'day': str(self.day(self.trip, 2).id), 'destination': 'ideas'}
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        inn.refresh_from_db()
+        self.assertIsNone(self.placements(self.trip, inn)[0].day_id)
+        self.assertEqual(inn.check_in, utc(2027, 1, 11, 20))
+        self.assertEqual(inn.check_out, utc(2027, 1, 12, 16))
+
+    def test_place_from_ideas_reapplies_to_target_day(self):
+        ferry = Transportation.objects.create(
+            user=self.user, name='Ferry', type='boat', collection=self.trip,
+            date=utc(2027, 1, 11, 14, 30), end_date=utc(2027, 1, 11, 17),
+            start_timezone='America/New_York', end_timezone='America/New_York',
+        )
+        item = self.move(self.place(ferry, 'transportation', 2), None)
+
+        item = self.move(item, 3)
+
+        ferry.refresh_from_db()
+        self.assertEqual(item.day.date, date(2027, 1, 12))
+        self.assertEqual(ferry.date.astimezone(self.NY).date(), date(2027, 1, 12))
+        self.assertEqual(ferry.date.astimezone(self.NY).time(), time(9, 30))
+        self.assertEqual(ferry.end_date.astimezone(self.NY).date(), date(2027, 1, 12))
+        self.assertEqual(ferry.end_date.astimezone(self.NY).time(), time(12, 0))
+
+    def test_ny_7pm_lodging_ideas_round_trip_keeps_local_time(self):
+        # 7 PM in New York on Jan 10 is exactly 00:00 UTC on Jan 11; two nights, out at 11 AM Jan 12.
+        inn = Lodging.objects.create(
+            user=self.user, name='Inn', collection=self.trip,
+            check_in=utc(2027, 1, 11), check_out=utc(2027, 1, 12, 16), timezone='America/New_York',
+        )
+        item = self.place(inn, 'lodging', 1, span_end_index=2)
+
+        item = self.move(item, None)
+
+        inn.refresh_from_db()
+        self.assertIsNone(item.day_id)
+        self.assertEqual(inn.check_in, utc(2027, 1, 11))
+        self.assertEqual(inn.check_out, utc(2027, 1, 12, 16))
+
+        item = self.move(item, 3)
+
+        inn.refresh_from_db()
+        self.assertEqual(item.day.date, date(2027, 1, 12))
+        self.assertEqual(inn.check_in, utc(2027, 1, 13))
+        self.assertEqual(inn.check_in.astimezone(self.NY).time(), time(19, 0))
+        self.assertEqual(item.span_end_index, 4)
+        self.assertEqual(inn.check_out, utc(2027, 1, 14, 16))
+        self.assertEqual(inn.check_out - inn.check_in, utc(2027, 1, 12, 16) - utc(2027, 1, 11))
+
+
 class DayActionTests(DayPlanTestBase):
     def setUp(self):
         super().setUp()
@@ -545,7 +662,7 @@ class DayActionTests(DayPlanTestBase):
         self.assertEqual(moved.status_code, 200, moved.content)
         self.assertEqual(self.placements(self.trip, museum)[0].day.index, 1)
 
-    def test_delete_to_ideas_clears_lodging_dates(self):
+    def test_delete_to_ideas_keeps_transport_dates(self):
         flight = Transportation.objects.create(user=self.user, name='Flight', type='plane', collection=self.trip)
         self.client.post(
             item_url(self.trip.id),
@@ -553,11 +670,12 @@ class DayActionTests(DayPlanTestBase):
             format='json',
         )
         flight.refresh_from_db()
+        placed = (flight.date, flight.end_date)
         self.assertIsNotNone(flight.date)
         response = self.post('days/delete', {'day': str(self.day(self.trip, 1).id), 'destination': 'ideas'})
         self.assertEqual(response.status_code, 200, response.content)
         flight.refresh_from_db()
-        self.assertIsNone(flight.date)
+        self.assertEqual((flight.date, flight.end_date), placed)
         self.assertIsNone(self.placements(self.trip, flight)[0].day_id)
 
     def test_move_and_duplicate_day(self):

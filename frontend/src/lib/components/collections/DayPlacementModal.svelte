@@ -6,6 +6,7 @@
 		clockValue,
 		GLOBAL_TYPES,
 		SPAN_TYPES,
+		spanEndFromRecord,
 		type PlacementPayload,
 		type PlanRow,
 		dayPinColor
@@ -83,7 +84,8 @@
 
 	let previousIndex: number | null = initial.index;
 
-	// Moving a span keeps its length, clamped to the last day.
+	// Moving a span keeps its length, clamped to the last day. A booking put on a day from
+	// Ideas still has its dates, so it takes its nights or arrival day from them.
 	function handleWhereChange() {
 		const next = dayIndex;
 		if (next === null) {
@@ -92,6 +94,12 @@
 			const length = spanEnd - previousIndex;
 			const shifted = Math.min(next + length, days.length);
 			spanEnd = length > 0 && shifted > next ? shifted : null;
+		} else if (
+			previousIndex === null &&
+			row.object &&
+			(row.type === 'lodging' || row.type === 'transportation')
+		) {
+			spanEnd = spanEndFromRecord(row.type, row.object, next, days.length);
 		}
 		previousIndex = next;
 	}

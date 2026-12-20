@@ -10,6 +10,7 @@
 	} from '#lib/dateFormat.js';
 	import { applyDropdownFlip } from '#lib/utils/flipDropdown.js';
 	import {
+		bookedStart,
 		canUnlinkPlace,
 		clockValue,
 		dateOnly,
@@ -190,6 +191,19 @@
 		if (!start && !end) return null;
 		const parts = [start, end].filter(Boolean).map((value) => formatDisplayTime(value, dateFormat));
 		return parts.join(' – ');
+	});
+	// A booking in Ideas keeps its dates: it says when it is booked, in its own zone.
+	const bookedLabel = $derived.by(() => {
+		if (!item || item.day_index || item.is_global) return null;
+		const start = bookedStart(row.type, row.object);
+		if (!start) return null;
+		const when = [
+			formatDisplayDate(start.date, dateFormat),
+			start.clock ? formatDisplayTime(start.clock, dateFormat) : ''
+		]
+			.filter(Boolean)
+			.join(' ');
+		return $t('itinerary.booked_not_on_day', { values: { when } });
 	});
 	// A location off the plan shows the trip's visit to it, if it has one.
 	const unplacedVisit = $derived(
@@ -470,6 +484,9 @@
 				</p>
 			{:else if secondary}
 				<p class="truncate text-xs opacity-60">{secondary}</p>
+			{/if}
+			{#if bookedLabel}
+				<p class="truncate text-xs opacity-60">{bookedLabel}</p>
 			{/if}
 		</div>
 	</div>

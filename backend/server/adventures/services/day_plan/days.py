@@ -10,7 +10,7 @@ from .errors import DayPlanError
 from .constants import SPAN_TYPES, TEMP_ORDER_OFFSET
 from .registry import get_day, has_legacy_dated_items, indexed_days, is_day_based, item_kind, require_day_based
 from .ordering import day_blocking_items, lock, next_order, place_after_existing, renumber, save_spans, spanning_items
-from .spans import clear_object_dates, rewrite_changed_spans, shift_spans, span_snapshot, sync_projection
+from .spans import rewrite_changed_spans, shift_spans, span_snapshot, sync_projection
 from .conversion import build_days, convert_collection
 
 
@@ -187,7 +187,6 @@ def delete_day(collection, day_id, destination=None, target_day_id=None):
             place_after_existing(collection, next_day, moved_starts)
         shrink_trail_spans(collection, removed, next_day)
 
-        ideas_moves = []
         # The day each stop sat on, so a visited stop's visit can follow it to its new day.
         dates_before = {item.pk: item.date for item in blocking}
         if blocking:
@@ -205,7 +204,6 @@ def delete_day(collection, day_id, destination=None, target_day_id=None):
                     item.day = None
                     item.date = None
                     item.order = order + offset
-                    ideas_moves.append(item)
                 CollectionItineraryItem.objects.bulk_update(blocking, ['day', 'date', 'order'])
         if file_count:
             move_blocking_files(day, destination, target_day, collection)
@@ -215,8 +213,6 @@ def delete_day(collection, day_id, destination=None, target_day_id=None):
         sync_projection(collection, remaining)
         if destination == 'day' and blocking:
             _follow_moved_stops(dates_before)
-        for item in ideas_moves:
-            clear_object_dates(item)
         rewrite_changed_spans(collection, before)
 
 def _follow_moved_stops(dates_before):

@@ -9,7 +9,7 @@ from .errors import DayPlanError
 from .constants import GLOBAL_TYPES, PLACEABLE_TYPES, TEMP_ORDER_OFFSET
 from .registry import day_count, indexed_days, item_kind, require_day_based
 from .ordering import compact_bucket, lock, next_order, reorder_bucket
-from .spans import clear_object_dates, span_bounds, validate_span, write_object_dates
+from .spans import span_bounds, span_from_dates, validate_span, write_object_dates
 from .visit_sync import follow_stop
 
 
@@ -100,12 +100,15 @@ def place_object(collection, content_type, object_id, *, day=None, is_global=Fal
             reorder_bucket(collection, item, int(order))
         if day is not None:
             write_object_dates(item, collection.start_date)
-        elif not is_global:
-            clear_object_dates(item)
         return item, True
 
 def move_placement(collection, item, *, day=None, is_global=False, order=None, span_end_index=None, span_given=False):
-    """Move one placement and write or clear lodging and transport dates with it."""
+    """
+    Move one placement and write lodging and transport dates with it.
+
+    Ideas only unplaces: a booking moved there keeps its dates. Put back on a day without a
+    span, it takes its length from those dates.
+    """
     from adventures.models import CollectionItineraryItem
 
     item_type = item_kind(item)
@@ -122,6 +125,8 @@ def move_placement(collection, item, *, day=None, is_global=False, order=None, s
             span_end_index = min(day.index + length, count) if length > 0 else None
             if span_end_index is not None and span_end_index <= day.index:
                 span_end_index = None
+        elif day is not None and not item.day_id:
+            span_end_index = span_from_dates(item, day.index, count)
         else:
             span_end_index = None
 
@@ -143,8 +148,6 @@ def move_placement(collection, item, *, day=None, is_global=False, order=None, s
 
         if day is not None:
             write_object_dates(item, collection.start_date)
-        elif not is_global:
-            clear_object_dates(item)
         follow_stop(item, old_date, item.date)
         return item
 
@@ -153,7 +156,7 @@ def reorder_day_plan(collection, entries):
     Apply a batch of placements in one transaction.
 
     Each entry is ``{"id", "day_index" | None, "is_global", "order", "span_end_index"?}``.
-    Lodging and transport dates move in the same transaction.
+    Lodging and transport dates move in the same transaction; sent to Ideas they keep them.
     """
     from adventures.models import CollectionItineraryItem
 
@@ -197,6 +200,8 @@ def reorder_day_plan(collection, entries):
                 length = item.span_end_index - item.day.index
                 span = min(day.index + length, count) if length > 0 else None
                 span = span if span and span > day.index else None
+            elif day is not None and not item.day_id:
+                span = span_from_dates(item, day.index, count)
             else:
                 span = None
             item.day = day
@@ -210,15 +215,12 @@ def reorder_day_plan(collection, entries):
         updated_objects = []
         for pk, item in items.items():
             old_day, old_global, old_span = before[pk]
+            # A booking sent to Ideas keeps its dates, so only placements on a day write them.
             if item.day_id is not None:
                 if (old_day, old_global, old_span) != (item.day_id, item.is_global, span_bounds(item)):
                     obj = write_object_dates(item, collection.start_date)
                     if obj is not None:
                         updated_objects.append(obj)
-            elif not item.is_global and old_day is not None:
-                obj = clear_object_dates(item)
-                if obj is not None:
-                    updated_objects.append(obj)
 
         for pk, item in items.items():
             follow_stop(item, old_dates[pk], item.date)

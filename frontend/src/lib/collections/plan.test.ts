@@ -21,6 +21,7 @@ import {
 	isTripVisit,
 	tripVisitOf,
 	spanEndFromRecord,
+	bookedStart,
 	type PlanObject
 } from './plan';
 
@@ -503,5 +504,37 @@ describe("spanEndFromRecord counts nights in the booking's own zone", () => {
 			end_timezone: 'Europe/London'
 		} as unknown as PlanObject;
 		expect(spanEndFromRecord('transportation', flight, 1, 5)).toBe(2);
+	});
+});
+
+describe("bookedStart reads a booking's start in its own zone", () => {
+	it('keeps a 7 PM New York check-in (00:00 UTC) on its New York date and clock', () => {
+		const inn = {
+			check_in: '2027-01-11T00:00:00Z',
+			check_out: '2027-01-12T16:00:00Z',
+			timezone: 'America/New_York'
+		} as unknown as PlanObject;
+		expect(bookedStart('lodging', inn)).toEqual({ date: '2027-01-10', clock: '19:00' });
+	});
+
+	it('gives only the date for an all-day booking', () => {
+		const inn = {
+			check_in: '2027-01-10T00:00:00Z',
+			check_out: '2027-01-12T00:00:00Z',
+			timezone: null
+		} as unknown as PlanObject;
+		expect(bookedStart('lodging', inn)).toEqual({ date: '2027-01-10', clock: null });
+	});
+
+	it('reads a departure in its start zone, and nothing without dates', () => {
+		const flight = {
+			date: '2027-01-11T14:30:00Z',
+			end_date: '2027-01-12T08:00:00Z',
+			start_timezone: 'America/New_York',
+			end_timezone: 'Europe/London'
+		} as unknown as PlanObject;
+		expect(bookedStart('transportation', flight)).toEqual({ date: '2027-01-11', clock: '09:30' });
+		expect(bookedStart('transportation', { date: null } as unknown as PlanObject)).toBeNull();
+		expect(bookedStart('note', flight)).toBeNull();
 	});
 });

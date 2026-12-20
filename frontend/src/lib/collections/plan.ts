@@ -589,6 +589,36 @@ export function bookingDate(
 	return (local.isValid ? local : instant).toISODate();
 }
 
+/**
+ * When a lodging or transport starts, in its own zone: the check-in or departure date, and its
+ * HH:MM clock (null for an all-day entry). Null for other types or without a start. An Ideas row
+ * shows it, since a booking moved to Ideas keeps its dates.
+ */
+export function bookedStart(
+	type: PlanObjectType | null | undefined,
+	record: PlanObject | null | undefined
+): { date: string; clock: string | null } | null {
+	if (!record) return null;
+	let value: string | null | undefined;
+	let timezone: string | null | undefined;
+	if (type === 'lodging') {
+		value = (record as Lodging).check_in;
+		timezone = (record as Lodging).timezone;
+	} else if (type === 'transportation') {
+		value = (record as Transportation).date;
+		timezone = (record as Transportation).start_timezone;
+	} else {
+		return null;
+	}
+	const date = bookingDate(value, timezone);
+	if (!value || !date) return null;
+	if (isAllDayEntry(value, timezone)) return { date, clock: null };
+	const instant = DateTime.fromISO(value, { zone: 'utc' });
+	if (!instant.isValid) return { date, clock: null };
+	const local = timezone ? instant.setZone(timezone) : instant;
+	return { date, clock: (local.isValid ? local : instant).toFormat('HH:mm') };
+}
+
 export function addDays(iso: string, days: number): string {
 	const base = new Date(`${iso}T00:00:00Z`);
 	base.setUTCDate(base.getUTCDate() + days);

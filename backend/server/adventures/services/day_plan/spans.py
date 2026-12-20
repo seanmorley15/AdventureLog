@@ -104,24 +104,31 @@ def write_object_dates(item, anchor):
     obj.save(update_fields=['date', 'end_date', 'updated_at'])
     return obj
 
-def clear_object_dates(item):
+def span_from_dates(item, day_index, count):
+    """
+    The span end a lodging or transport takes from its own dates when it is put on a day from Ideas.
+
+    Lodging covers its nights, counted in its zone; transport covers the days from departure (in
+    ``start_timezone``) to arrival (in ``end_timezone``), as the frontend's ``spanEndFromRecord``
+    does. Clamped to the last day; None for a single day or a booking without both dates.
+    """
     item_type = item_kind(item)
-    obj = item.item
-    if obj is None or item_type not in SPAN_TYPES:
+    obj = item.item if item_type in SPAN_TYPES else None
+    if obj is None or day_index is None:
         return None
     if item_type == 'lodging':
-        if obj.check_in is None and obj.check_out is None:
-            return obj
-        obj.check_in = None
-        obj.check_out = None
-        obj.save(update_fields=['check_in', 'check_out', 'updated_at'])
+        if obj.check_in is None or obj.check_out is None:
+            return None
+        extra = (local_date(obj.check_out, obj.timezone) - local_date(obj.check_in, obj.timezone)).days - 1
     else:
-        if obj.date is None and obj.end_date is None:
-            return obj
-        obj.date = None
-        obj.end_date = None
-        obj.save(update_fields=['date', 'end_date', 'updated_at'])
-    return obj
+        if obj.date is None or obj.end_date is None:
+            return None
+        arrival = local_date(obj.end_date, obj.end_timezone or obj.start_timezone)
+        extra = (arrival - local_date(obj.date, obj.start_timezone)).days
+    if extra <= 0:
+        return None
+    end = min(day_index + extra, count)
+    return end if end > day_index else None
 
 def shift_object_dates(item, days):
     """
