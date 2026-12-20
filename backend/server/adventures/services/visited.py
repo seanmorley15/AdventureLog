@@ -60,7 +60,7 @@ def ensure_not_in_future(start, timezone_name=None, now=None):
         return
     if day > today_in(timezone_name or _FURTHEST_AHEAD, now):
         raise TravelerError(
-            'A visit records a day that has happened. Add it to the plan instead.',
+            'A visit records a day that has happened.',
             code='visit_in_future', status=400,
         )
 

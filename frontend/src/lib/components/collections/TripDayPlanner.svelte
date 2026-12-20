@@ -2009,7 +2009,7 @@
 						>
 							{#if hasCompany}
 								<div class="w-full">
-									<p class="mb-1 text-sm font-medium">{$t('itinerary.who_went')}</p>
+									<p class="mb-1 text-sm font-medium">{$t('visits.who_was_there')}</p>
 									<TravelerPicker
 										candidates={collaborators}
 										bind:selected={logDayTravelers}

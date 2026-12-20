@@ -422,7 +422,7 @@
 				void markVisited([...pickedTravelers]);
 			}}
 		>
-			<h3 id="mark-visited-{uid}" class="text-lg font-bold">{$t('itinerary.who_went')}</h3>
+			<h3 id="mark-visited-{uid}" class="text-lg font-bold">{$t('visits.who_was_there')}</h3>
 			<TravelerPicker
 				candidates={folderPeople}
 				bind:selected={pickedTravelers}

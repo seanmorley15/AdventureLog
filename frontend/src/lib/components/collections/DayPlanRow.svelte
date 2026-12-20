@@ -494,7 +494,7 @@
 					<span
 						class="flex -space-x-1.5"
 						role="img"
-						aria-label="{$t('itinerary.went_with')}: {travelers.map(travelerName).join(', ')}"
+						aria-label="{$t('visits.who_was_there')}: {travelers.map(travelerName).join(', ')}"
 					>
 						{#each travelers as person, index (person.uuid)}
 							<!-- On a phone only the first two show, then "+N". -->
@@ -596,7 +596,9 @@
 						>
 							<form class="flex flex-col gap-3" onsubmit={confirmDate}>
 								<!-- Closed by the Close button below, Escape, or a click outside. -->
-								<p id="{popoverId}-title" class="text-sm font-medium">{$t('itinerary.who_went')}</p>
+								<p id="{popoverId}-title" class="text-sm font-medium">
+									{$t('visits.who_was_there')}
+								</p>
 								<TravelerPicker
 									candidates={collaborators}
 									bind:selected={picked}

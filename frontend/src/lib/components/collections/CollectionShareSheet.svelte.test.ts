@@ -167,13 +167,13 @@ describe('CollectionShareSheet add to visits', () => {
 		).toHaveLength(0);
 	});
 
-	it('says there is nothing to add them to when no logged visit is missing them', async () => {
+	it('says there is nothing to add them to when no visit is missing them', async () => {
 		mockFetch(0);
 		sheet('trip');
 		await page.getByRole('button', { name: "Add Sam to this trip's visits" }).click();
 		await vi.waitFor(() =>
 			expect(get(toasts).map((toast: { message: string }) => toast.message)).toContain(
-				"There are no logged visits Sam isn't already on."
+				"There are no visits Sam isn't already on."
 			)
 		);
 	});

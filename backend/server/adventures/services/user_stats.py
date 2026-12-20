@@ -14,8 +14,8 @@ class UserStatsService:
 
     def get_visited_locations_count(self, user, within=None):
         """
-        Places with a visit that counts as visited for the person (started by its own time zone,
-        they travelled, and they are not waiting to confirm it: the rule in ``is_location_visited``),
+        Locations with a visit that counts as visited for the person (its start day has begun in its
+        own time zone and they are one of its travelers: the rule in ``is_location_visited``),
         counted in the database. ``within`` (a location queryset) counts only those, so a count
         shown beside it never exceeds it.
         """

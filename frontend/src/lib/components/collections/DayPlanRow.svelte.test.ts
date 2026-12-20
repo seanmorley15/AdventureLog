@@ -136,7 +136,7 @@ describe('DayPlanRow Log visit', () => {
 	});
 });
 
-describe('DayPlanRow "Who went with you?" popover', () => {
+describe('DayPlanRow "Who went" popover', () => {
 	beforeEach(() => {
 		localStorage.clear();
 	});
@@ -146,7 +146,7 @@ describe('DayPlanRow "Who went with you?" popover', () => {
 		const trigger = page.getByRole('button', { name: en.itinerary.log_visit });
 		await expect.element(trigger).toHaveAttribute('aria-expanded', 'false');
 		await trigger.click();
-		const popover = page.getByRole('dialog', { name: en.itinerary.who_went });
+		const popover = page.getByRole('dialog', { name: en.visits.who_was_there });
 		await expect.element(popover).toBeVisible();
 		await expect.element(trigger).toHaveAttribute('aria-expanded', 'true');
 		const popoverEl = await popover.element();
@@ -182,7 +182,7 @@ describe('DayPlanRow visited stop', () => {
 			currentUserUuid: 'me'
 		});
 		await expect
-			.element(page.getByRole('img', { name: `${en.itinerary.went_with}: Mia Lee, Sam Roe` }))
+			.element(page.getByRole('img', { name: `${en.visits.who_was_there}: Mia Lee, Sam Roe` }))
 			.toBeVisible();
 	});
 });
@@ -359,7 +359,7 @@ describe('DayPlanRow on a phone', () => {
 	it('offers one way to close the Log visit popover', async () => {
 		setup();
 		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
-		const popover = page.getByRole('dialog', { name: en.itinerary.who_went });
+		const popover = page.getByRole('dialog', { name: en.visits.who_was_there });
 		await expect.element(popover).toBeVisible();
 		expect(popover.getByRole('button', { name: en.about.close }).elements()).toHaveLength(1);
 	});
@@ -374,7 +374,7 @@ describe('DayPlanRow on a phone', () => {
 		const group = (await status.element()).parentElement!;
 		expect(group.className).toMatch(/max-sm:order-last/);
 		expect(group.className).toMatch(/max-sm:w-full/);
-		const avatars = page.getByRole('img', { name: new RegExp(en.itinerary.went_with) });
+		const avatars = page.getByRole('img', { name: new RegExp(en.visits.who_was_there) });
 		const more = (await avatars.element()).querySelector('[aria-hidden="true"]');
 		expect(more?.textContent?.trim()).toBe('+1');
 		expect(more?.className).toMatch(/sm:hidden/);
