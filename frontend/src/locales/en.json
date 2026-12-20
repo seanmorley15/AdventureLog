@@ -405,7 +405,7 @@
 		"create_new_location": "Create new location",
 		"wikipedia_error": "Failed to fetch description from Wikipedia",
 		"public_location_description": "Make this location visible to other users",
-		"public_location_profile_hint": "Publishes this location on your profile and at its own page. It does not follow the collections it is in.",
+		"public_location_profile_hint": "Publishes this location on your profile and at its own page. It does not follow the collections it is in. Your own visits to it are shown too; other people's visits stay private.",
 		"location_map": "Location & Map",
 		"location_display_name": "Location Display Name",
 		"or": "OR",

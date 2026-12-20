@@ -1,3 +1,5 @@
+from django.contrib.contenttypes.models import ContentType
+
 from adventures.models import Activity, Collection, ContentAttachment, ContentImage, Visit
 from adventures.access.audience import is_member
 from core.visibility import can_read_published
@@ -58,25 +60,20 @@ def _collection_allows(collection, user, request=None, story_group=None):
     return _published_collection(collection, user, story_group)
 
 
-def _published_location(location, user, story_group=None):
-    """A place readable without being its owner or a member: public, or in a published story."""
-    if getattr(location, 'is_public', False) and can_read_published(user):
-        return True
-    return any(_published_collection(collection, user, story_group) for collection in location.collections.all())
-
-
 def _check_content_object_permission(content_object, user, request=None, story_group=None):
     """Check if the requester may read a file attached to ``content_object``."""
     # A visit's files follow its location, for the people who may see that visit
-    # (``services.visit_access``); anyone else reads them only the public way.
+    # (``services.visit_access``), and at a public place for those it is shown to there
+    # (``visit_shown_publicly``). A published story shows no visits, so it opens none of their files.
     if isinstance(content_object, Visit):
-        from adventures.services.visit_access import visit_visible
+        from adventures.services.visit_access import visit_shown_publicly, visit_visible
 
         location = content_object.location
         if location is None:
             return False
-        if not visit_visible(request if request is not None else user, content_object):
-            return _published_location(location, user, story_group)
+        requester = request if request is not None else user
+        if not visit_visible(requester, content_object):
+            return visit_shown_publicly(requester, content_object)
         content_object = location
 
     # Check if user owns the content object
@@ -111,7 +108,12 @@ def can_read_content_image(content_image, user, request=None):
     if day_collection is not None:
         return _collection_allows(day_collection, user, request)
     content_object = content_image.content_object
-    return bool(content_object and _check_content_object_permission(content_object, user, request))
+    if content_object and _check_content_object_permission(content_object, user, request):
+        return True
+    # A visit photo chosen as a collection's cover is shown with that collection, its story included.
+    return isinstance(content_object, Visit) and any(
+        _collection_allows(collection, user, request) for collection in Collection.objects.filter(primary_image=content_image)
+    )
 
 
 def check_file_permission(fileId, user, mediaType, request=None):
@@ -164,3 +166,25 @@ def is_day_owned_media(file_id, media_type):
         images = list(ContentImage.objects.filter(image=f'images/{file_id}'))
         return bool(images) and all(image_day_collection(image) is not None for image in images)
     return False
+
+
+def is_hidden_public_visit_media(file_id, media_type, user):
+    """
+    True when every row for this file belongs to a visit at a public place ``user`` may read.
+
+    A denied request for that file is 404: the visit is left out of the place entirely
+    (``services.visit_access``), so its files are not admitted to exist either.
+    """
+    visit_type = ContentType.objects.get_for_model(Visit)
+    if media_type == 'activities/':
+        visit_ids = list(Activity.objects.filter(gpx_file=f'activities/{file_id}').values_list('visit_id', flat=True))
+    elif media_type in ('images/', 'attachments/'):
+        model, field = (ContentImage, 'image') if media_type == 'images/' else (ContentAttachment, 'file')
+        rows = list(model.objects.filter(**{field: f'{media_type}{file_id}'}).values_list('content_type_id', 'object_id'))
+        visit_ids = [object_id if content_type == visit_type.pk else None for content_type, object_id in rows]
+    else:
+        return False
+    if not visit_ids or None in visit_ids or not can_read_published(user):
+        return False
+    wanted = set(visit_ids)
+    return Visit.objects.filter(pk__in=wanted, location__is_public=True).count() == len(wanted)

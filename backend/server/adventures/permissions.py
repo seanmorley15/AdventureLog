@@ -96,13 +96,13 @@ class IsOwnerOrSharedWithFullAccess(permissions.BasePermission):
         if type(obj).__name__ == 'Trail':
             obj = obj.location
 
-        # A visit hidden from the requester (``services.visit_access``) is reached only the public way.
-        from adventures.services.visit_access import visit_visible
+        # A visit hidden from the requester (``services.visit_access``) is read only where its public
+        # place shows it to them (``visit_shown_publicly``).
+        from adventures.services.visit_access import visit_shown_publicly, visit_visible
 
         visit = obj.visit if type(obj).__name__ == 'Activity' and obj.visit_id else obj
         if type(visit).__name__ == 'Visit' and not visit_visible(request, visit):
-            location = visit.location
-            return is_safe_method and getattr(location, 'is_public', False) and can_read_published(user)
+            return is_safe_method and visit_shown_publicly(request, visit)
 
         if type(obj).__name__ == 'Activity':
             # Place activities are reached through the visit's location.

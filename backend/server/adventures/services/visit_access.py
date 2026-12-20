@@ -11,8 +11,13 @@ you when:
 
 Every other visit is left out entirely, never redacted: it is not listed, a direct read is a 404,
 and its notes, photos, files and activities stay out of reach. A guest link counts its own
-collection as its trip. Public pages are not affected: a public place shows its visits to everyone
-who can read it, as before.
+collection as its trip.
+
+A public place also shows everyone who reads it the visits its owner went on (``public_visits_q``),
+on top of what the rules above show them; nobody sees more than that because the place is public.
+So a member of one trip holding it, or a guest link to it, does not see someone else's visit from
+another trip there. A published story shows no visits, so its readers get none of their files
+either (``access.file_permissions``), except a visit photo chosen as the collection's cover.
 
 An editor who is not the place owner may change a visit (dates, notes, travelers, photos, files,
 activities) only when they can see at least one of its travelers (``can_change_visit``); otherwise
@@ -85,20 +90,55 @@ def visible_visits_q(requester):
 
 
 def readable_visits_q(requester):
-    """Visits ``requester`` reads through ``/api/visits/`` and the media and activity endpoints."""
+    """
+    Visits ``requester`` reads through ``/api/visits/`` and the media and activity endpoints. Public
+    places are not in it: their visits are read only inside the place (``public_visits_q``).
+    """
     return reachable_q(requester) & visible_visits_q(requester)
+
+
+def public_visits_q(requester):
+    """
+    ``Q`` over the visits ``requester`` sees at public places on top of ``visible_visits_q``: the
+    ones its owner went on (a visit with no travelers is the owner's) and, signed in, the ones they
+    went on themself, whether or not they reach the place. Nothing when public things are hidden
+    from them (``can_read_published``). Subqueries only.
+    """
+    from adventures.models import Visit
+    from core.visibility import can_read_published
+
+    user = _account(requester)
+    if not can_read_published(user):
+        return Q(pk__in=[])
+    through = Visit.travelers.through
+    visit_field = Visit.travelers.field.m2m_column_name()
+    user_field = Visit.travelers.field.m2m_reverse_name()
+    owner_went = Exists(
+        through.objects.filter(**{visit_field: OuterRef('pk'), user_field: OuterRef('location__user_id')})
+    )
+    nobody = ~Exists(through.objects.filter(**{visit_field: OuterRef('pk')}))
+    q = Q(owner_went) | Q(nobody)
+    if user is not None:
+        q |= Q(pk__in=through.objects.filter(**{user_field: user.pk}).values(visit_field))
+    return Q(location__is_public=True) & q
+
+
+def shown_visits_q(requester):
+    """``Q`` over the visits ``requester`` sees at a place they read: ``visible_visits_q`` and ``public_visits_q``."""
+    return visible_visits_q(requester) | public_visits_q(requester)
 
 
 def readable_activities_q(requester):
     """
-    ``Q`` over activities ``requester`` may read: those on a visit they read (``readable_visits_q``),
-    and day and Ideas activities of a collection they own, belong to or hold a guest link to.
-    Subqueries, so no DISTINCT.
+    ``Q`` over activities ``requester`` may read: those on a visit they read (``readable_visits_q``,
+    or at a public place ``public_visits_q``), and day and Ideas activities of a collection they
+    own, belong to or hold a guest link to. Subqueries, so no DISTINCT.
     """
     from adventures.models import Visit
 
     trips = _trips(requester)
-    on_visit = Q(visit__in=Visit.objects.filter(readable_visits_q(requester)).values('pk'))
+    readable = readable_visits_q(requester) | public_visits_q(requester)
+    on_visit = Q(visit__in=Visit.objects.filter(readable).values('pk'))
     on_plan = Q(visit__isnull=True) & (Q(day__collection__in=trips) | Q(collection__in=trips))
     return on_visit | on_plan
 
@@ -112,6 +152,25 @@ def visit_visible(requester, visit):
         if user.pk == visit.location.user_id or any(t.pk == user.pk for t in visit.travelers.all()):
             return True
     return Visit.objects.filter(visible_visits_q(requester), pk=visit.pk).exists()
+
+
+def visit_shown_publicly(requester, visit):
+    """Whether ``visit``'s place is public and shows it to ``requester`` (``public_visits_q``)."""
+    from adventures.models import Visit
+
+    if not visit.location.is_public:
+        return False
+    return Visit.objects.filter(public_visits_q(requester), pk=visit.pk).exists()
+
+
+def shown_visit_ids(requester, location_ids):
+    """The ids of the visits to ``location_ids`` that ``requester`` sees there (``shown_visits_q``), in one query."""
+    from adventures.models import Visit
+
+    return set(
+        Visit.objects.filter(shown_visits_q(requester), location_id__in=list(location_ids))
+        .values_list('pk', flat=True)
+    )
 
 
 def visible_visit_ids(requester, location_ids):

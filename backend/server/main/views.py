@@ -12,6 +12,7 @@ from django.core.files.storage import default_storage
 from adventures.access.file_permissions import (
     check_file_permission,
     is_day_owned_media,
+    is_hidden_public_visit_media,
     is_public_media_path,
     is_protected_media_path,
     normalize_media_request_path,
@@ -132,7 +133,9 @@ def serve_protected_media(request, path):
     if check_file_permission(file_id, user if authenticated else None, media_type, request):
         return _serve_media_file(request, normalized_path)
 
-    if is_day_owned_media(file_id, media_type):
+    if is_day_owned_media(file_id, media_type) or is_hidden_public_visit_media(
+        file_id, media_type, user if authenticated else None
+    ):
         return HttpResponseNotFound()
 
     return HttpResponseForbidden()

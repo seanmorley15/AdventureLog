@@ -49,7 +49,7 @@ So to plan ahead, add a visit with a future date. When the day comes, the locati
 
 ## Who sees which visits
 
-At a place shared through trips, you see the visits you were on, the visits of the trips you are on, and, at your own places, every visit. A coworker on a work trip to your cabin sees the work trip's visit, not your anniversary there, nor its notes, photos, or activities. A public place still shows all its visits.
+At a place shared through trips, you see the visits you were on, the visits of the trips you are on, and, at your own places, every visit. A coworker on a work trip to your cabin sees the work trip's visit, not your anniversary there, nor its notes, photos, or activities. If the cabin is public, everyone also sees the visits you went on, and nothing more: a signed-in reader also sees the visits they went on themselves, and the coworker sees the work trip's visit and yours, but never a visit someone else made on another trip. A published trip story shows no visits.
 
 Only the place's owner can take someone else off a visit; anyone can take themselves off. Someone the owner takes off is told in their **Inbox**.
 

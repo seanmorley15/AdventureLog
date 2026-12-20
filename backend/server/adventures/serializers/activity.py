@@ -557,19 +557,16 @@ def _location_rows(serializer, location):
 
 def shown_visit_ids(serializer, location):
     """
-    The ids of ``location``'s visits the viewer may see (``services.visit_access``), or None for all
-    of them: the place's owner, and anyone reading a public place, see every visit, as before. For
-    the rest, one query answers every row of the list being serialized.
+    The ids of ``location``'s visits the viewer may see (``visit_access.shown_visits_q``), or None
+    for all of them: the place's owner sees every visit. A public place adds its owner's visits for
+    everyone else, and nothing more. One query answers every row of the list being serialized.
     """
-    from adventures.services.visit_access import visible_visit_ids
-    from core.visibility import can_read_published
+    from adventures.services import visit_access
 
     request = serializer.context.get('request')
     user = getattr(request, 'user', None)
     signed_in = bool(user and user.is_authenticated)
     if signed_in and user.pk == location.user_id:
-        return None
-    if location.is_public and can_read_published(user):
         return None
     if request is None:
         return None
@@ -577,7 +574,7 @@ def shown_visit_ids(serializer, location):
     memo = context.setdefault('_shown_visit_ids', {'locations': set(), 'visits': set()})
     if location.pk not in memo['locations']:
         rows = [row.pk for row in _location_rows(serializer, location) if row.pk not in memo['locations']]
-        memo['visits'] |= visible_visit_ids(request, rows)
+        memo['visits'] |= visit_access.shown_visit_ids(request, rows)
         memo['locations'].update(rows)
     return memo['visits']
 
