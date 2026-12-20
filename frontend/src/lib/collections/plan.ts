@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 import { apiErrorMessage } from '#lib/api/index.js';
-import { defaultTimezone } from '#lib/dateUtils.js';
+import { VALID_TIMEZONES, defaultTimezone, localTimeZone } from '#lib/dateUtils.js';
 import type {
 	Checklist,
 	Collection,
@@ -125,6 +125,31 @@ export function canBulkSelect(
 export function tripToday(timezone: string | null | undefined, now: Date = new Date()): string {
 	const zoned = DateTime.fromJSDate(now, { zone: defaultTimezone({ timezone }) });
 	return (zoned.isValid ? zoned : DateTime.fromJSDate(now)).toISODate()!;
+}
+
+const KNOWN_ZONES = new Set(VALID_TIMEZONES);
+
+/**
+ * The last day (YYYY-MM-DD) that can be marked visited: the later of today in the trip's zone and
+ * today on this device, so a traveler ahead of the trip's zone can mark today's stop. The server
+ * accepts the same days when the planner sends the device zone as `timezone`. With no trip zone
+ * (or 'UTC', which counts as none) it is the device's today.
+ *
+ * The server ignores a device zone it does not know, so then the device's date opens no day: it is
+ * the trip's today, or UTC's without a trip zone.
+ */
+export function markableToday(
+	tripZone: string | null | undefined,
+	now: Date = new Date(),
+	deviceZone: string = localTimeZone()
+): string {
+	const trip = tripZone && tripZone !== 'UTC' ? tripToday(tripZone, now) : null;
+	if (!KNOWN_ZONES.has(deviceZone)) {
+		return trip ?? DateTime.fromJSDate(now, { zone: 'UTC' }).toISODate()!;
+	}
+	const zoned = DateTime.fromJSDate(now, { zone: deviceZone });
+	const device = (zoned.isValid ? zoned : DateTime.fromJSDate(now)).toISODate()!;
+	return trip && trip > device ? trip : device;
 }
 
 /**

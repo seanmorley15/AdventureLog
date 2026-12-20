@@ -26,7 +26,7 @@
 	import RemoveStopConfirm from './RemoveStopConfirm.svelte';
 	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
-	import { defaultTimezone } from '#lib/dateUtils.js';
+	import { defaultTimezone, localTimeZone } from '#lib/dateUtils.js';
 	import { applyDropdownFlip } from '#lib/utils/flipDropdown.js';
 	import { addedByCollaborator } from '#lib/collection-membership.js';
 	import { createEmptyLocation } from '#lib/location-draft.js';
@@ -44,6 +44,8 @@
 		initialTravelers,
 		travelersToSend,
 		tripToday,
+		markableToday,
+		dateOnly,
 		objectsOfType,
 		placementType,
 		planFingerprint,
@@ -144,6 +146,14 @@
 	const anchored = $derived(Boolean(collection.start_date));
 	// Today where the trip happens, for the Today badge and opening on today (#1346).
 	const tripDate = $derived(tripToday(collection.timezone));
+	// The last day that can be marked visited: today in the trip's zone or on this device, whichever
+	// is later. The device zone goes with each Mark visited, so the server agrees.
+	const markableDate = $derived(markableToday(collection.timezone));
+	// The Log day date picker: a day that has happened, and within the trip when it has an end.
+	const logDayMaxDate = $derived.by(() => {
+		const end = dateOnly(collection.end_date);
+		return end && end < markableDate ? end : markableDate;
+	});
 
 	function toRow(item: CollectionItineraryItem): PlanRow {
 		const type = placementType(item);
@@ -645,7 +655,8 @@
 			'POST',
 			{
 				...(date ? { date } : {}),
-				...(who ? { traveler_uuids: who } : {})
+				...(who ? { traveler_uuids: who } : {}),
+				timezone: localTimeZone()
 			},
 			true
 		);
@@ -1077,7 +1088,7 @@
 	// ---------------------------------------------------------------- log day
 
 	let logDayPromptFor = $state<string | null>(null);
-	let logDayDate = $state(tripToday(collection.timezone));
+	let logDayDate = $state(markableToday(collection.timezone));
 	let loggingDay = $state<string | null>(null);
 	let logDayTravelers = $state<string[]>([]);
 	/** The server wanted a date even though the trip seemed to have one. */
@@ -1138,7 +1149,7 @@
 
 	function loggableCount(day: CollectionItineraryDay): number {
 		// A day still to come has nothing to mark visited yet.
-		if (day.date && day.date.slice(0, 10) > tripDate) return 0;
+		if (day.date && day.date.slice(0, 10) > markableDate) return 0;
 		const unloggedStops = (zones[dayZone(day.id)] ?? []).filter(
 			(row) =>
 				row.type === 'location' &&
@@ -1177,7 +1188,8 @@
 				'POST',
 				{
 					...(date ? { date } : {}),
-					...(who ? { traveler_uuids: who } : {})
+					...(who ? { traveler_uuids: who } : {}),
+					timezone: localTimeZone()
 				},
 				true
 			);
@@ -2013,6 +2025,7 @@
 										type="date"
 										class="input input-sm join-item"
 										bind:value={logDayDate}
+										max={logDayMaxDate}
 										required
 									/>
 								{/if}

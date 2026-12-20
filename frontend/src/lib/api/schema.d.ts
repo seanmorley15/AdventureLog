@@ -4317,6 +4317,8 @@ export interface components {
             date?: string | null;
             /** @description Who was there. Leave it out to log the visit for yourself only. You may leave yourself off to log it for someone else, but at least one person is needed. Each must be the location owner, or the owner or a member of this trip (`traveler-candidates?collection=`). */
             traveler_uuids?: string[];
+            /** @description The marker's device time zone (IANA name). A new visit records the stop's zone, else this one, else the trip's: the first in which the day has begun, so "today" on the device counts at once. A name the server does not know is ignored. */
+            timezone?: string | null;
             /**
              * Format: uuid
              * @description The location stop to log it on, when the day has more than one.
@@ -6388,6 +6390,8 @@ export interface components {
             date?: string | null;
             /** @description Who was there. Leave it out to log the visit for yourself only. You may leave yourself off to log it for someone else, but at least one person is needed. Each must be the location owner, or the owner or a member of this trip (`traveler-candidates?collection=`). */
             traveler_uuids?: string[];
+            /** @description The marker's device time zone (IANA name). A new visit records the stop's zone, else this one, else the trip's: the first in which the day has begun, so "today" on the device counts at once. A name the server does not know is ignored. */
+            timezone?: string | null;
         };
         MadeLocationsPrivate: {
             updated: number;

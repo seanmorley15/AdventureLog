@@ -17,7 +17,7 @@
 		recordedVisitId,
 		tripVisitOf,
 		initialTravelers,
-		tripToday,
+		markableToday,
 		visitStatus,
 		type LogVisitResult,
 		type PlanRow
@@ -133,7 +133,7 @@
 	}
 	// Read once: the date input is the user's to edit after this.
 	// svelte-ignore state_referenced_locally
-	let visitDate = $state(tripToday(collection?.timezone));
+	let visitDate = $state(markableToday(collection?.timezone));
 	let logging = $state(false);
 	let joining = $state(false);
 	/** The server wanted a date even though the trip seemed to have one. */
@@ -202,8 +202,9 @@
 				? recordedVisitId(collection, item)
 				: (item?.logged_visit ?? null)
 	);
-	// Today in the trip's zone: a visit records a day that has happened.
-	const today = $derived(tripToday(collection?.timezone));
+	// A visit records a day that has happened: today in the trip's zone or on this device, whichever
+	// is later (the server accepts the same days from the zone the planner sends).
+	const today = $derived(markableToday(collection?.timezone));
 	const stopDate = $derived(dateOnly(item?.date));
 	// Mark visited is for stops, Ideas and unplaced trip locations; not on a day still to come.
 	const canLog = $derived(

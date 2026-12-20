@@ -1,8 +1,14 @@
 """Marking visited from a trip records the trip on the visit, also for a trip location not on the plan."""
 from datetime import date
+from unittest import mock
+
+from django.contrib.contenttypes.models import ContentType
 
 from adventures.models import Collection, Location, Visit
-from adventures.services.day_plan import get_day_by_index
+from adventures.services.day_plan import convert_collection, get_day_by_index, log_day, log_visited, place_object
+from adventures.services.travelers import TravelerError
+from adventures.services.visited import counts_for, has_started
+from adventures.tests.day_plan.base import plan_request, utc
 from adventures.tests.travelers.helpers import TravelerTestBase
 
 
@@ -87,3 +93,106 @@ class MarkVisitedTripTests(TravelerTestBase):
         self.assertEqual(response.status_code, 400, response.data)
         older.refresh_from_db()
         self.assertIsNone(older.collection_id)
+
+
+# 23:30 UTC on 10 Jan 2027: already 11 Jan 08:30 in Tokyo, still 10 Jan 18:30 in New York.
+NOW = utc(2027, 1, 10, 23, 30)
+# 20:00 UTC on 10 Jan 2027: 11 Jan 09:00 in Auckland.
+AUCKLAND_MORNING = utc(2027, 1, 10, 20, 0)
+
+
+class VisitZoneTests(TravelerTestBase):
+    """A visit marked from the plan records the marker's zone, so it counts as soon as it is marked."""
+
+    def setUp(self):
+        super().setUp()
+        self.winter = Collection.objects.create(
+            user=self.owner, name='Winter', type='trip', start_date=date(2027, 1, 10), end_date=date(2027, 1, 12),
+            timezone='America/New_York',
+        )
+        convert_collection(self.winter)
+        self.winter.shared_with.add(self.editor)
+        self.cabin = Location.objects.create(user=self.owner, name='Cabin')
+        self.cabin.collections.add(self.winter)
+        self.item_on_jan_11, _ = place_object(
+            self.winter, ContentType.objects.get_for_model(Location), self.cabin.id,
+            day=get_day_by_index(self.winter, 2),
+        )
+
+    def at(self, moment):
+        patcher = mock.patch('django.utils.timezone.now', return_value=moment)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def mark(self, visit_date, timezone_name, item=None):
+        visit, _ = log_visited(
+            item or self.item_on_jan_11, visit_date=visit_date, actor=self.owner, timezone_name=timezone_name,
+        )
+        return visit
+
+    def test_visit_records_device_zone_and_counts_at_once(self):
+        self.at(NOW)
+        visit = self.mark(date(2027, 1, 11), 'Asia/Tokyo')
+        self.assertEqual(visit.timezone, 'Asia/Tokyo')
+        self.assertIs(has_started(visit, now=NOW), True)
+
+    def test_auckland_morning_visit_counts_for_marker(self):
+        self.at(AUCKLAND_MORNING)
+        visit = self.mark(date(2027, 1, 11), 'Pacific/Auckland')
+        self.assertEqual(visit.timezone, 'Pacific/Auckland')
+        self.assertIs(counts_for(visit, self.owner, now=AUCKLAND_MORNING), True)
+
+    def test_unknown_device_zone_falls_back_to_trip_zone(self):
+        self.at(NOW)
+        visit = self.mark(date(2027, 1, 10), 'Atlantic/Faroe')  # not in TIMEZONES
+        self.assertEqual(visit.timezone, self.winter.timezone)
+
+    def test_future_day_still_refused_in_marker_zone(self):
+        self.at(NOW)
+        with self.assertRaises(TravelerError):
+            self.mark(date(2027, 1, 12), 'Asia/Tokyo')
+        self.assertFalse(Visit.objects.filter(location=self.cabin).exists())
+
+    def test_stop_zone_behind_the_device_still_counts_at_once(self):
+        # The stop is in Los Angeles, where it is still 10 Jan; the marker's Tokyo device says 11 Jan.
+        self.item_on_jan_11.timezone = 'America/Los_Angeles'
+        self.item_on_jan_11.save(update_fields=['timezone'])
+        self.at(NOW)
+        visit = self.mark(date(2027, 1, 11), 'Asia/Tokyo')
+        self.assertEqual(visit.timezone, 'Asia/Tokyo')
+        self.assertIs(counts_for(visit, self.owner, now=NOW), True)
+
+    def test_device_behind_the_trip_zone_records_the_trip_zone(self):
+        # A Tokyo trip marked from a New York device on Tokyo's 11 Jan: the trip zone makes it count now.
+        Collection.objects.filter(pk=self.winter.pk).update(timezone='Asia/Tokyo')
+        self.item_on_jan_11.refresh_from_db()
+        self.at(NOW)
+        visit = self.mark(date(2027, 1, 11), 'America/New_York')
+        self.assertEqual(visit.timezone, 'Asia/Tokyo')
+        self.assertIs(counts_for(visit, self.owner, now=NOW), True)
+
+    def test_log_day_records_the_device_zone(self):
+        self.at(NOW)
+        log_day(self.winter, get_day_by_index(self.winter, 2), actor=self.owner, timezone_name='Asia/Tokyo')
+        self.assertEqual(list(Visit.objects.filter(location=self.cabin).values_list('timezone', flat=True)),
+                         ['Asia/Tokyo'])
+
+    def test_mark_visited_and_log_day_requests_take_the_device_zone(self):
+        self.at(NOW)
+        self.as_user(self.editor)
+        response = self.client.post(
+            f'/api/collections/{self.winter.id}/itinerary-items/{self.item_on_jan_11.id}/log-visit/',
+            {'timezone': 'Asia/Tokyo'}, format='json',
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['visit']['timezone'], 'Asia/Tokyo')
+
+        hut = Location.objects.create(user=self.owner, name='Hut')
+        hut.collections.add(self.winter)
+        place_object(self.winter, ContentType.objects.get_for_model(Location), hut.id,
+                     day=get_day_by_index(self.winter, 1))
+        response = plan_request(self.client, self.winter, 'log-day', {
+            'day': get_day_by_index(self.winter, 1).id, 'timezone': 'Atlantic/Faroe',
+        })
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['visits'][0]['timezone'], 'America/New_York')

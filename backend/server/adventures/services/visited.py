@@ -65,6 +65,31 @@ def ensure_not_in_future(start, timezone_name=None, now=None):
         )
 
 
+def _known_zone(name):
+    """``name`` when it is one of ``TIMEZONES`` (the zones a visit may record), else None."""
+    from core.timezones import TIMEZONES
+
+    return name if name and name in TIMEZONES else None
+
+
+def resolve_visit_zone(item_tz, device_tz, trip_tz, day=None, now=None):
+    """
+    The time zone a visit marked from the plan records: the stop's own, else the marker's device's,
+    else the trip's (each only when it is one of ``TIMEZONES``), else None.
+
+    With the visit's ``day``, the first of those in which that day has already begun wins, so a
+    visit marked "today" counts at once for whoever marked it, even when the stop's or the
+    device's zone is still on the day before. When it has begun in none of them the plain order
+    applies, and ``ensure_not_in_future`` then refuses it.
+    """
+    zones = [zone for zone in map(_known_zone, (item_tz, device_tz, trip_tz)) if zone]
+    if day is not None:
+        for zone in zones:
+            if day <= today_in(zone, now):
+                return zone
+    return zones[0] if zones else None
+
+
 def has_started(visit, now=None):
     """Whether the visit's start date is on or before today in its own time zone."""
     from adventures.services.day_plan.dates import local_date

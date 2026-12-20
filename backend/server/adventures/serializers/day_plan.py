@@ -106,6 +106,12 @@ class LogVisitSerializer(serializers.Serializer):
         'it for someone else, but at least one person is needed. Each must be the location owner, or the owner or a '
         'member of this trip (`traveler-candidates?collection=`).',
     )
+    timezone = serializers.CharField(
+        required=False, allow_null=True, allow_blank=True, max_length=64,
+        help_text="The marker's device time zone (IANA name). A new visit records the stop's zone, else this one, "
+        'else the trip\'s: the first in which the day has begun, so "today" on the device counts at once. A name '
+        'the server does not know is ignored.',
+    )
 
     def validate_traveler_uuids(self, value):
         """Turn the uuids into users."""

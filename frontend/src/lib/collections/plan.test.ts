@@ -14,6 +14,7 @@ import {
 	travelersToSend,
 	tripDayOf,
 	tripToday,
+	markableToday,
 	visitStatus,
 	recordedVisitId,
 	isTripVisit,
@@ -94,6 +95,29 @@ describe('tripToday', () => {
 		const local = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 		expect(tripToday('UTC', now)).toBe(local);
 		expect(tripToday(null, now)).toBe(local);
+	});
+});
+
+describe('markableToday', () => {
+	// 23:30 UTC on 10 Jan 2027 is already 11 Jan in Tokyo and still 10 Jan in New York.
+	const NOW = new Date('2027-01-10T23:30:00Z');
+
+	it('markableToday picks the later of trip and device today', () => {
+		expect(markableToday('America/New_York', NOW, 'Asia/Tokyo')).toBe('2027-01-11');
+		expect(markableToday('Asia/Tokyo', NOW, 'America/New_York')).toBe('2027-01-11');
+		expect(markableToday('America/New_York', NOW, 'America/Los_Angeles')).toBe('2027-01-10');
+	});
+
+	it("uses the trip's today when the server does not know the device zone", () => {
+		// Atlantic/Faroe is UTC+0, so the device says 11 Jan; the server ignores the zone and
+		// checks New York's 10 Jan, so the device date would offer a button that fails.
+		const lateNight = new Date('2027-01-11T01:00:00Z');
+		expect(markableToday('America/New_York', lateNight, 'Atlantic/Faroe')).toBe('2027-01-10');
+	});
+
+	it('uses the device alone when there is no trip zone', () => {
+		expect(markableToday(null, NOW, 'Asia/Tokyo')).toBe('2027-01-11');
+		expect(markableToday(null, NOW, 'America/New_York')).toBe('2027-01-10');
 	});
 });
 

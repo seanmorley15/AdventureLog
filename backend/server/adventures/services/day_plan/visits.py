@@ -39,7 +39,7 @@ def _visit_on_dates(location_id, start, end, collection, actor=None):
             match_start = visit_start
     return match
 
-def log_visited(item, visit_date=None, travelers=None, actor=None):
+def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name=None):
     """
     Create one visit for a location placement, or return one that already covers it.
 
@@ -53,6 +53,11 @@ def log_visited(item, visit_date=None, travelers=None, actor=None):
     already existed gains them ("I was there too"). ``actor`` is a request (so a guest link is
     named by its label in notifications) or a user. A guest link has no account, so it is never
     a traveler: with nobody named a new visit keeps its default, the owner, who is told.
+
+    ``timezone_name`` is the marker's device zone. A new visit records the zone
+    ``resolve_visit_zone`` picks (the stop's, the device's or the trip's, the first in which the day
+    has begun), so "today" on the marker's device is accepted and counts at once; a day that has
+    begun in none of them is refused.
     """
     from adventures.models import Visit
     from adventures.services import travelers as traveler_rules
@@ -82,9 +87,9 @@ def log_visited(item, visit_date=None, travelers=None, actor=None):
         # whether it is new or an older visit this trip takes over.
         from adventures.models import Location
         from adventures.services.visit_access import ensure_visit_in_trip_dates
-        from adventures.services.visited import ensure_not_in_future
+        from adventures.services.visited import ensure_not_in_future, resolve_visit_zone
 
-        timezone_name = item.timezone or None
+        timezone_name = resolve_visit_zone(item.timezone, timezone_name, item.collection.timezone, start_day)
         ensure_not_in_future(all_day(start_day), timezone_name)
         trip = item.collection
         if actor is not None or (trip.start_date and trip.end_date):
@@ -120,12 +125,13 @@ def log_visited(item, visit_date=None, travelers=None, actor=None):
         item.save(update_fields=['logged_visit', 'updated_at'])
         return visit, True
 
-def log_day(collection, day, visit_date=None, travelers=None, actor=None):
+def log_day(collection, day, visit_date=None, travelers=None, actor=None, timezone_name=None):
     """
     Log every non-optional location stop on ``day`` that has no logged visit.
 
     Day activities are copied onto the visit when the day has one location stop.
     The day activity stays on the day. Every stop gets the same travelers: the list given, or just the actor.
+    ``timezone_name`` is the marker's device zone, as ``log_visited`` takes it.
     """
     from adventures.models import CollectionItineraryItem
     from .files import promote_ready_activities
@@ -151,7 +157,7 @@ def log_day(collection, day, visit_date=None, travelers=None, actor=None):
     # One notification per person for the whole day, not one per stop.
     with transaction.atomic(), notifications.batch(actor, collection):
         for item in items:
-            visit, _ = log_visited(item, visit_date, travelers, actor)
+            visit, _ = log_visited(item, visit_date, travelers, actor, timezone_name)
             logged.append(item)
-        promote_ready_activities(day, visit_date, travelers, actor)
+        promote_ready_activities(day, visit_date, travelers, actor, timezone_name)
     return logged

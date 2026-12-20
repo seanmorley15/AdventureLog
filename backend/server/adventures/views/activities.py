@@ -290,7 +290,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
                 raise DayPlanError('That stop is not on this day.')
         visit, _copy, created = promote_day_activity(
             activity, placement=placement, visit_date=params.get('date'),
-            travelers=params.get('traveler_uuids'), actor=request,
+            travelers=params.get('traveler_uuids'), actor=request, timezone_name=params.get('timezone'),
         )
         activity.refresh_from_db()
         placement = activity.promoted_activity and CollectionItineraryItem.objects.filter(

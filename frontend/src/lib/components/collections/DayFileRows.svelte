@@ -9,7 +9,8 @@
 		Visit
 	} from '#lib/types.js';
 	import { addToast } from '#lib/toasts.js';
-	import { errorMessage, initialTravelers, tripToday } from '#lib/collections/plan.js';
+	import { errorMessage, initialTravelers, markableToday } from '#lib/collections/plan.js';
+	import { localTimeZone } from '#lib/dateUtils.js';
 	import { rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
 	import TravelerPicker from '#lib/components/locations/TravelerPicker.svelte';
 	import Hiking from '~icons/mdi/hiking';
@@ -76,10 +77,14 @@
 	let stopFor = $state<string | null>(null);
 	let chosenStop = $state('');
 	let dateFor = $state<string | null>(null);
-	let visitDate = $state(tripToday(collection.timezone));
+	let visitDate = $state(markableToday(collection.timezone));
 	let logging = $state<string | null>(null);
 	let whoFor = $state<string | null>(null);
 	let picked = $state<string[]>([]);
+
+	// A visit records a day that has happened: today in the trip's zone or on this device.
+	const markableDate = $derived(markableToday(collection.timezone));
+	const dayToCome = $derived(Boolean(day?.date && day.date.slice(0, 10) > markableDate));
 
 	const collaborators = $derived(collection.collaborators ?? []);
 	const hasCompany = $derived(collaborators.some((person) => person.uuid !== currentUserUuid));
@@ -133,7 +138,8 @@
 				body: JSON.stringify({
 					...(placement ? { placement } : {}),
 					...(date ? { date } : {}),
-					...(hasCompany ? { traveler_uuids: picked } : {})
+					...(hasCompany ? { traveler_uuids: picked } : {}),
+					timezone: localTimeZone()
 				})
 			});
 			const data = await res.json().catch(() => null);
@@ -266,7 +272,7 @@
 							<CheckCircle class="h-4 w-4" />
 							{$t('itinerary.visited')}
 						</a>
-					{:else if canModify && day}
+					{:else if canModify && day && !dayToCome}
 						<button
 							type="button"
 							class="btn btn-sm btn-ghost"
@@ -355,6 +361,7 @@
 							type="date"
 							class="input input-sm"
 							bind:value={visitDate}
+							max={markableDate}
 							required
 						/>
 						<button type="submit" class="btn btn-sm btn-primary">{$t('itinerary.log')}</button>
