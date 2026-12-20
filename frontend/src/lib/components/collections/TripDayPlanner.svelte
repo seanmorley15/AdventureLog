@@ -686,6 +686,8 @@
 				collection: collection.id,
 				start_date: `${date}T00:00:00Z`,
 				end_date: `${date}T00:00:00Z`,
+				// The server records the trip's zone, or this device's when the day has begun only here.
+				device_timezone: localTimeZone(),
 				...(who ? { traveler_uuids: who } : {})
 			},
 			true

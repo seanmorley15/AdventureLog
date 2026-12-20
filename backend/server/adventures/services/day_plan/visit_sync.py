@@ -86,3 +86,48 @@ def move_stop_to_visit(visit):
     if index == item.day.index or not 1 <= index <= day_count(trip):
         return None
     return move_placement(trip, item, day=get_day_by_index(trip, index))
+
+
+def unlogged_stop_on(trip, location_id, day):
+    """
+    The stop of ``location_id`` in the dated ``trip`` that starts on ``day`` and has no visit yet,
+    or None. A visit made for that day from the trip (``POST /api/visits/`` with ``collection``)
+    marks it visited, as Mark visited on the stop would; a stop in Ideas or on another day is left
+    alone.
+    """
+    from adventures.models import CollectionItineraryItem
+
+    if trip is None or day is None or trip.start_date is None:
+        return None
+    stops = (
+        CollectionItineraryItem.objects.filter(
+            collection=trip, content_type__model='location', object_id=location_id,
+            logged_visit__isnull=True, day__isnull=False,
+        )
+        .select_related('day', 'collection')
+        .order_by('day__index', 'order')
+    )
+    return next((stop for stop in stops if projected_date_of(stop) == day), None)
+
+
+def link_stop(stop, visit):
+    """Record ``visit`` as ``stop``'s, unless another visit got there first. Returns whether it did."""
+    from django.utils import timezone
+
+    from adventures.models import CollectionItineraryItem
+
+    if stop is None or local_date(visit.start_date, visit.timezone) != projected_date_of(stop):
+        return False
+    return bool(
+        CollectionItineraryItem.objects.filter(pk=stop.pk, logged_visit__isnull=True)
+        .update(logged_visit=visit, updated_at=timezone.now())
+    )
+
+
+def projected_date_of(stop):
+    """The date ``stop`` starts on in its dated trip, or None."""
+    from .dates import projected_date
+    from .spans import span_bounds
+
+    start_index, _ = span_bounds(stop)
+    return projected_date(stop.collection.start_date, start_index)

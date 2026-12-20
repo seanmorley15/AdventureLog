@@ -12,8 +12,9 @@ from adventures.models import Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess
 from adventures.serializers import VisitSerializer
 from adventures.services import travelers
-from adventures.services.day_plan.visit_sync import move_stop_to_visit
-from adventures.services.visited import ensure_not_in_future
+from adventures.services.day_plan.dates import local_date
+from adventures.services.day_plan.visit_sync import link_stop, move_stop_to_visit, unlogged_stop_on
+from adventures.services.visited import ensure_not_in_future, resolve_visit_zone
 from adventures.services.visit_access import (
     ensure_can_change_visit,
     ensure_can_move_trip_visit,
@@ -21,6 +22,7 @@ from adventures.services.visit_access import (
     readable_visits_q,
 )
 from adventures.services.geocoding.assignment import geocode_and_assign_location
+from core.dates import is_all_day_bound
 from core.openapi import ErrorSerializer
 from core.serializers import validated
 from core.sync import ClientIdsMixin, ConditionalWritesMixin
@@ -70,7 +72,9 @@ class VisitDetachedSerializer(serializers.Serializer):
     ),
     create=extend_schema(
         description='Send `location`. A visit in the past makes the location visited, which also marks its '
-        'region and city visited.'
+        'region and city visited. With `collection` (a folder or trip you can edit that holds the location; '
+        'otherwise 403) the visit belongs to it, and a stop of that trip on the visit\'s day with no visit yet '
+        'is marked visited by it. Without `timezone`, the zone comes from `device_timezone` as described there.'
     ),
     partial_update=extend_schema(description='The location of a visit cannot be changed.'),
 )
@@ -120,24 +124,37 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
             can_edit(self.request, trip) and trip.locations.filter(pk=location.pk).exists()
         ):
             raise PermissionDenied('You can only mark a visit from a collection you can edit that holds this location.')
-        ensure_not_in_future(data.get('start_date'), data.get('timezone'))
+        start = data.get('start_date')
+        trip_zone = trip.timezone if trip is not None else None
+        # The trip's stop for this day, which the visit marks visited (as Mark visited on it would).
+        stop = unlogged_stop_on(trip, location.pk, local_date(start, data.get('timezone') or trip_zone))
+        device_zone = data.pop('device_timezone', None)
+        if not data.get('timezone'):
+            # No zone chosen: the stop's, the device's or the collection's, as Mark visited records.
+            data['timezone'] = resolve_visit_zone(
+                stop.timezone if stop else None, device_zone, trip_zone,
+                local_date(start) if is_all_day_bound(start) else None,
+            )
+        ensure_not_in_future(start, data.get('timezone'))
         ensure_visit_in_trip_dates(
-            self.request, location, data.get('start_date'), data.get('end_date'), data.get('timezone'), trip
+            self.request, location, start, data.get('end_date'), data.get('timezone'), trip
         )
 
         # A visit nobody can be named on is refused whole: nothing is saved.
         with transaction.atomic():
             visit = serializer.save()
+            link_stop(stop, visit)
             people = serializer.validated_data.get('traveler_uuids')
             if self.request.user.is_authenticated:
                 travelers.set_travelers(
-                    visit, people if people is not None else [self.request.user], self.request.user, fresh=True
+                    visit, people if people is not None else [self.request.user], self.request.user, fresh=True,
+                    collection=trip,
                 )
             elif people is not None:
                 # A guest link names no one of its own; it keeps the owner default unless it names people.
-                travelers.set_travelers(visit, people, self.request, fresh=True)
+                travelers.set_travelers(visit, people, self.request, fresh=True, collection=trip)
             else:
-                travelers.tell_owner_of_guest_visit(visit, self.request)
+                travelers.tell_owner_of_guest_visit(visit, self.request, trip)
 
         # This will update any visited regions or cities based on if it's now visited
         geocode_and_assign_location(str(location.id))

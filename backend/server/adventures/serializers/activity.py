@@ -441,12 +441,19 @@ class VisitSerializer(serializers.ModelSerializer):
         help_text='The trip it was marked visited from; its members see it. Set it when creating a visit from a '
         'trip you can edit that holds the location. It cannot be changed afterwards.',
     )
+    device_timezone = serializers.CharField(
+        write_only=True, required=False, allow_null=True, allow_blank=True, max_length=64,
+        help_text='The time zone of the device recording a new visit, used when `timezone` is not sent. The '
+        "visit then records the zone of the trip's stop for that day, else this one, else the collection's "
+        '(the first in which the visit\'s day has begun). A zone the server does not know is ignored, never '
+        'refused. Ignored on updates.',
+    )
 
     class Meta:
         model = Visit
         fields = [
             'id', 'start_date', 'end_date', 'timezone', 'notes', 'activities', 'location', 'collection',
-            'travelers', 'traveler_uuids', 'you_went', 'created_at', 'updated_at',
+            'travelers', 'traveler_uuids', 'device_timezone', 'you_went', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
@@ -492,12 +499,14 @@ class VisitSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         validated_data.pop('traveler_uuids', None)  # the view applies them after saving
+        validated_data.pop('device_timezone', None)  # the view has turned it into ``timezone``
         if not validated_data.get('end_date') and validated_data.get('start_date'):
             validated_data['end_date'] = validated_data['start_date']
         return super().create(validated_data)
 
     def update(self, instance, validated_data):
         validated_data.pop('traveler_uuids', None)
+        validated_data.pop('device_timezone', None)
         return super().update(instance, validated_data)
 
 
@@ -566,7 +575,10 @@ class LocationVisitSerializer(VisitSerializer):
 
     class Meta(VisitSerializer.Meta):
         list_serializer_class = VisibleVisitListSerializer
-        # Travelers are not changed by saving a location, so they are read only here.
-        fields = [name for name in VisitSerializer.Meta.fields if name != 'traveler_uuids']
+        # Travelers are not changed by saving a location, so they are read only here. Its visits carry
+        # their own zone: the device's is only for ``POST /api/visits/``.
+        fields = [
+            name for name in VisitSerializer.Meta.fields if name not in ('traveler_uuids', 'device_timezone')
+        ]
         # A location's own form never ties a visit to a trip: that is Mark visited's job.
         read_only_fields = ['location', 'collection', 'created_at', 'updated_at']

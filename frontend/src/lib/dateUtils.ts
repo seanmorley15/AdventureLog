@@ -834,3 +834,10 @@ export const VALID_TIMEZONES = [
 	'Pacific/Wake',
 	'Pacific/Wallis'
 ];
+
+const KNOWN_TIMEZONES = new Set(VALID_TIMEZONES);
+
+/** Whether the server knows ``zone``, so a visit may record it (anything else it ignores or refuses). */
+export function isKnownTimezone(zone: string | null | undefined): boolean {
+	return Boolean(zone && KNOWN_TIMEZONES.has(zone));
+}

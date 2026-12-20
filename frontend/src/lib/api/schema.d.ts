@@ -3696,7 +3696,7 @@ export interface paths {
         put?: never;
         /**
          * Create a visit
-         * @description Send `location`. A visit in the past makes the location visited, which also marks its region and city visited.
+         * @description Send `location`. A visit in the past makes the location visited, which also marks its region and city visited. With `collection` (a folder or trip you can edit that holds the location; otherwise 403) the visit belongs to it, and a stop of that trip on the visit's day with no visit yet is marked visited by it. Without `timezone`, the zone comes from `device_timezone` as described there.
          */
         post: operations["visits_create"];
         delete?: never;
@@ -6980,6 +6980,8 @@ export interface components {
             collection?: string | null;
             /** @description Replace the travelers you can see. Each must be the location owner or share a collection holding the location with you (see `traveler-candidates`). Travelers you cannot see are kept. A new visit defaults to you. */
             traveler_uuids?: string[];
+            /** @description The time zone of the device recording a new visit, used when `timezone` is not sent. The visit then records the zone of the trip's stop for that day, else this one, else the collection's (the first in which the visit's day has begun). A zone the server does not know is ignored, never refused. Ignored on updates. */
+            device_timezone?: string | null;
         };
         PatchedWandererIntegrationRequest: {
             server_url?: string;
@@ -8653,6 +8655,8 @@ export interface components {
             collection?: string | null;
             /** @description Replace the travelers you can see. Each must be the location owner or share a collection holding the location with you (see `traveler-candidates`). Travelers you cannot see are kept. A new visit defaults to you. */
             traveler_uuids?: string[];
+            /** @description The time zone of the device recording a new visit, used when `timezone` is not sent. The visit then records the zone of the trip's stop for that day, else this one, else the collection's (the first in which the visit's day has begun). A zone the server does not know is ignored, never refused. Ignored on updates. */
+            device_timezone?: string | null;
         };
         /** @description A traveler on a visit. */
         VisitTraveler: {

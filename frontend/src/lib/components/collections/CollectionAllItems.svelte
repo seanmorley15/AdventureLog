@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Collection } from '#lib/types.js';
+	import type { Collection, Visit } from '#lib/types.js';
 	import { createEventDispatcher } from 'svelte';
 	import LocationCard from '#lib/components/cards/LocationCard.svelte';
 	import TransportationCard from '#lib/components/cards/TransportationCard.svelte';
@@ -178,6 +178,23 @@
 
 		// Bubble up so parent can open edit modals
 		dispatch('openEdit', { type, item: updated, initialStep });
+	}
+
+	// A visit marked from a folder card: the location shows it, and counts as visited when you went.
+	function handleLocationVisitAdded(detail: { locationId: string; visit: Visit }) {
+		const { locationId, visit } = detail;
+		collection = {
+			...collection,
+			locations: (collection.locations ?? []).map((loc) =>
+				String(loc.id) === String(locationId)
+					? {
+							...loc,
+							visits: [...(loc.visits ?? []), visit],
+							is_visited: Boolean(loc.is_visited || visit.you_went)
+						}
+					: loc
+			)
+		};
 	}
 
 	function handleLocationEditVisits(detail: any) {
@@ -395,6 +412,7 @@
 								on:delete={(e) => handleItemDelete('locations', e.detail)}
 								on:edit={(e) => handleItemEdit('locations', e.detail)}
 								on:editVisits={(e) => handleLocationEditVisits(e.detail)}
+								on:visitAdded={(e) => handleLocationVisitAdded(e.detail)}
 								on:duplicate={(e) => handleLocationDuplicate(e.detail)}
 								on:unlink={(e) => handleItemDelete('locations', e.detail)}
 								on:relink={(e) => handleLocationRelink(e.detail)}

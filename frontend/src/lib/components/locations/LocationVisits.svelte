@@ -10,10 +10,11 @@
 		TravelerSummary
 	} from '#lib/types.js';
 	import { travelerName } from '#lib/travelers.js';
+	import { markableToday } from '#lib/collections/plan.js';
 	import TravelerPicker from './TravelerPicker.svelte';
 	import VisitTravelers from './VisitTravelers.svelte';
 	import TimezoneSelector from '../TimezoneSelector.svelte';
-	import { defaultTimezone } from '#lib/dateUtils.js';
+	import { defaultTimezone, isKnownTimezone, localTimeZone } from '#lib/dateUtils.js';
 	import { t } from 'svelte-i18n';
 	import {
 		updateLocalDate,
@@ -101,7 +102,11 @@
 
 	async function loadTravelerCandidates() {
 		try {
-			const response = await fetch(`/api/locations/${objectId}/traveler-candidates/`);
+			// A visit added from a collection names that collection's people (the server holds it to them).
+			const scope = editableCollectionId
+				? `?collection=${encodeURIComponent(editableCollectionId)}`
+				: '';
+			const response = await fetch(`/api/locations/${objectId}/traveler-candidates/${scope}`);
 			if (response.ok) travelerCandidates = await response.json();
 		} catch (error) {
 			console.error('Error loading who can be on a visit:', error);
@@ -117,8 +122,13 @@
 	}
 
 	const isLocationOwner = $derived(Boolean(currentUserUuid && ownerUuid === currentUserUuid));
-	// Without a known owner (a new place being created) the person editing is its owner.
-	const canAdd = $derived(!ownerUuid || isLocationOwner);
+	// The folder or trip this is opened from, when you can edit it: a visit added here belongs to it.
+	const editableCollectionId = $derived(
+		collection?.audience?.can_edit ? String(collection.id) : null
+	);
+	// Without a known owner (a new place being created) the person editing is its owner. Editors of
+	// the collection this is opened from add visits too.
+	const canAdd = $derived(!ownerUuid || isLocationOwner || Boolean(editableCollectionId));
 	// Ties the "Today" buttons to the picker's message while it has nobody checked.
 	const uid = $props.id();
 	const pickerMessageId = `visit-travelers-${uid}`;
@@ -149,6 +159,19 @@
 		constrainDates = tripHasDates;
 	});
 	const limitDates = $derived(datesLocked || constrainDates);
+	/**
+	 * The collection a new visit on these days belongs to: the one it is added from, unless the visit
+	 * falls outside that trip's dates (the owner logging another time), which is a separate visit.
+	 */
+	function visitCollectionFor(start: string, end: string): string | null {
+		if (!editableCollectionId) return null;
+		if (!collection?.start_date || !collection?.end_date) return editableCollectionId;
+		const first = start.split('T')[0];
+		const last = (end || start).split('T')[0];
+		const inTrip =
+			first >= collection.start_date.slice(0, 10) && last <= collection.end_date.slice(0, 10);
+		return inTrip ? editableCollectionId : null;
+	}
 	let isEditing = $state(false);
 	let visitIdEditing: string | null = $state(null);
 	// An existing visit none of whose travelers you can see (they are all on another trip) saves
@@ -181,9 +204,17 @@
 		return `${y}-${m}-${d}`;
 	}
 
+	/**
+	 * The day "Add today" records: today on this device, or in the trip's zone when that is later,
+	 * the same day Mark visited records on the trip's plan (the server accepts it).
+	 */
+	function visitToday(): string {
+		return markableToday(collection?.type === 'trip' ? collection.timezone : null);
+	}
+
 	// You already went today: someone else's visit today leaves the button for yours.
 	let todayCovered = $derived(
-		Boolean(visits?.some((visit) => visit.you_went && visitCoversDate(visit, getTodayDate())))
+		Boolean(visits?.some((visit) => visit.you_went && visitCoversDate(visit, visitToday())))
 	);
 
 	let isSavingVisit = $state(false);
@@ -331,10 +362,16 @@
 		}
 	}
 
-	async function addVisit(): Promise<boolean> {
+	/**
+	 * Save the visit. ``zoneChosen`` says the picker's zone is the visit's; otherwise (Add today) the
+	 * server picks it from the device's zone, as Mark visited does. The picker starts on this
+	 * device's zone, which the server may not know: that one is sent as the device's, not refused.
+	 */
+	async function addVisit(zoneChosen = true): Promise<boolean> {
 		// Never send a visit nobody was on.
 		if (travelersMissing) return false;
 		isSavingVisit = true;
+		const visitCollectionId = visitCollectionFor(localStartDate, localEndDate);
 		try {
 			// If editing an existing visit, patch instead of creating new
 			if (visitIdEditing) {
@@ -385,8 +422,13 @@
 						start_date: utcStartDate,
 						end_date: utcEndDate,
 						notes: note,
-						timezone: selectedStartTimezone,
+						...(zoneChosen &&
+						(isKnownTimezone(selectedStartTimezone) || selectedStartTimezone !== localTimeZone())
+							? { timezone: selectedStartTimezone }
+							: {}),
+						device_timezone: localTimeZone(),
 						location: objectId,
+						...(visitCollectionId ? { collection: visitCollectionId } : {}),
 						// Always say who was there; without a picker that is you.
 						...(selectedTravelers.length ? { traveler_uuids: selectedTravelers } : {})
 					})
@@ -419,7 +461,7 @@
 	async function addTodayVisit() {
 		if (todayCovered || isSavingVisit || visitIdEditing) return;
 
-		const today = getTodayDate();
+		const today = visitToday();
 		allDay = true;
 		localStartDate = today;
 		localEndDate = today;
@@ -437,7 +479,7 @@
 			allDay: true
 		}).utcDate;
 
-		await addVisit();
+		await addVisit(false);
 	}
 
 	/** A saved activity replaces its older version on the visit, or is added to it. */
@@ -810,7 +852,7 @@
 				</button>
 			{/snippet}
 
-			<!-- Add Visit Section: only the location's owner adds visits here; a trip's are marked from its plan. -->
+			<!-- Add Visit Section: the location's owner, and editors of the collection it is opened from. -->
 			{#if !visitIdEditing && canAdd}
 				<div class="card bg-base-100 border border-base-300 shadow-lg">
 					<div class="card-body p-6">
@@ -835,7 +877,7 @@
 								aria-describedby={travelersMissing ? pickerMessageId : undefined}
 								onclick={() => addTodayVisit()}
 							>
-								{#if isSavingVisit && localStartDate === getTodayDate()}
+								{#if isSavingVisit && localStartDate === visitToday()}
 									<span class="loading loading-spinner loading-xs"></span>
 								{:else}
 									<CalendarTodayIcon class="w-4 h-4" />
@@ -862,7 +904,7 @@
 							>
 						</h2>
 					</div>
-					{#if !canAdd}
+					{#if !canAdd && collection?.type !== 'folder'}
 						<p class="-mt-4 mb-4 text-sm text-base-content/60" data-testid="visits-from-plan">
 							{$t('visits.marked_from_plan')}
 						</p>

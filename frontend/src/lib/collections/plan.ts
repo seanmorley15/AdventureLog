@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 import { apiErrorMessage } from '#lib/api/index.js';
-import { VALID_TIMEZONES, defaultTimezone, localTimeZone } from '#lib/dateUtils.js';
+import { defaultTimezone, isKnownTimezone, localTimeZone } from '#lib/dateUtils.js';
 import type {
 	Checklist,
 	Collection,
@@ -127,8 +127,6 @@ export function tripToday(timezone: string | null | undefined, now: Date = new D
 	return (zoned.isValid ? zoned : DateTime.fromJSDate(now)).toISODate()!;
 }
 
-const KNOWN_ZONES = new Set(VALID_TIMEZONES);
-
 /**
  * The last day (YYYY-MM-DD) that can be marked visited: the later of today in the trip's zone and
  * today on this device, so a traveler ahead of the trip's zone can mark today's stop. The server
@@ -144,7 +142,7 @@ export function markableToday(
 	deviceZone: string = localTimeZone()
 ): string {
 	const trip = tripZone && tripZone !== 'UTC' ? tripToday(tripZone, now) : null;
-	if (!KNOWN_ZONES.has(deviceZone)) {
+	if (!isKnownTimezone(deviceZone)) {
 		return trip ?? DateTime.fromJSDate(now, { zone: 'UTC' }).toISODate()!;
 	}
 	const zoned = DateTime.fromJSDate(now, { zone: deviceZone });

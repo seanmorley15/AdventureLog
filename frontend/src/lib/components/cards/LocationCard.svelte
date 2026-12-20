@@ -2,7 +2,7 @@
 	import { createEventDispatcher } from 'svelte';
 	import { duplicateErrorMessage } from '#lib/location-duplicate.js';
 	import { openLocationDrawer } from '#lib/location-drawer.svelte.js';
-	import type { Location, Collection, User, CollectionItineraryItem } from '#lib/types.js';
+	import type { Location, Collection, User, CollectionItineraryItem, Visit } from '#lib/types.js';
 	const dispatch = createEventDispatcher();
 
 	import Launch from '~icons/mdi/launch';
@@ -25,7 +25,10 @@
 	import { copyToClipboard } from '#lib/index.js';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import CollectionPicker from '../collections/CollectionPicker.svelte';
-	import { canUnlinkPlace } from '#lib/collections/plan.js';
+	import { canUnlinkPlace, initialTravelers, markableToday } from '#lib/collections/plan.js';
+	import { rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
+	import { localTimeZone } from '#lib/dateUtils.js';
+	import TravelerPicker from '../locations/TravelerPicker.svelte';
 	import { addedByCollaborator } from '#lib/collection-membership.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import {
@@ -247,6 +250,79 @@
 		dispatch('editVisits', adventure);
 	}
 
+	// A folder has no plan: its editors mark a location visited today from its card. The visit
+	// belongs to the folder, and is named on who went as Mark visited on a trip's plan is.
+	const uid = $props.id();
+	const folderPeople = $derived(collection?.collaborators ?? []);
+	const folderHasCompany = $derived(folderPeople.some((person) => person.uuid !== user?.uuid));
+	let wentToday = $derived.by(() => {
+		const today = markableToday(null);
+		return (adventure.visits ?? []).some((visit) => {
+			const start = visit.start_date?.split('T')[0];
+			const end = (visit.end_date || visit.start_date)?.split('T')[0];
+			return visit.you_went && start && end && start <= today && today <= end;
+		});
+	});
+	let canMarkVisited = $derived(
+		!readOnly &&
+			collection?.type === 'folder' &&
+			Boolean(collection.audience?.can_edit) &&
+			Boolean(user?.uuid) &&
+			!wentToday
+	);
+	let pickingTravelers = $state(false);
+	let pickedTravelers: string[] = $state([]);
+	let markingVisited = $state(false);
+
+	function startMarkVisited() {
+		if (!collection) return;
+		if (!folderHasCompany) {
+			void markVisited(undefined);
+			return;
+		}
+		pickedTravelers = initialTravelers(
+			collection.id,
+			folderPeople.map((person) => person.uuid),
+			user?.uuid ?? null
+		);
+		pickingTravelers = true;
+	}
+
+	/** Record today's visit with exactly ``people`` (just you when nobody was asked). */
+	async function markVisited(people: string[] | undefined) {
+		if (!collection || !user?.uuid || markingVisited) return;
+		markingVisited = true;
+		try {
+			const day = markableToday(null);
+			const res = await fetch('/api/visits/', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					location: adventure.id,
+					collection: collection.id,
+					start_date: `${day}T00:00:00Z`,
+					end_date: `${day}T00:00:00Z`,
+					device_timezone: localTimeZone(),
+					traveler_uuids: people ?? [user.uuid]
+				})
+			});
+			if (res.ok) {
+				const visit: Visit = await res.json();
+				if (people) rememberPicks(collection.id, user.uuid, people);
+				pickingTravelers = false;
+				addToast('success', $t('itinerary.visit_logged'));
+				dispatch('visitAdded', { locationId: adventure.id, visit });
+			} else {
+				const data = await res.json().catch(() => null);
+				addToast('error', apiErrorMessage(data, $t('adventures.visit_add_failed')));
+			}
+		} catch {
+			addToast('error', $t('adventures.visit_add_failed'));
+		} finally {
+			markingVisited = false;
+		}
+	}
+
 	function link() {
 		dispatch('link', adventure);
 	}
@@ -331,6 +407,54 @@
 	/>
 {/if}
 
+{#if pickingTravelers}
+	<!-- Closing (Close, Escape, the backdrop) or a saved visit takes it away. -->
+	<dialog
+		class="modal"
+		aria-labelledby="mark-visited-{uid}"
+		{@attach (node: HTMLDialogElement) => node.showModal()}
+		onclose={() => (pickingTravelers = false)}
+	>
+		<form
+			class="modal-box flex max-w-sm flex-col gap-3"
+			onsubmit={(event) => {
+				event.preventDefault();
+				void markVisited([...pickedTravelers]);
+			}}
+		>
+			<h3 id="mark-visited-{uid}" class="text-lg font-bold">{$t('itinerary.who_went')}</h3>
+			<TravelerPicker
+				candidates={folderPeople}
+				bind:selected={pickedTravelers}
+				currentUserUuid={user?.uuid ?? null}
+				hideLegend
+			/>
+			<div class="modal-action mt-0">
+				<button
+					type="button"
+					class="btn btn-sm btn-ghost"
+					onclick={(event) => event.currentTarget.closest('dialog')?.close()}
+				>
+					{$t('about.close')}
+				</button>
+				<button
+					type="submit"
+					class="btn btn-sm btn-primary"
+					disabled={markingVisited || pickedTravelers.length === 0}
+				>
+					{#if markingVisited}
+						<span class="loading loading-spinner loading-xs"></span>
+					{/if}
+					{$t('itinerary.log')}
+				</button>
+			</div>
+		</form>
+		<form method="dialog" class="modal-backdrop">
+			<button>{$t('about.close')}</button>
+		</form>
+	</dialog>
+{/if}
+
 {#if isSocialShareModalOpen}
 	<SocialShareModal
 		type="location"
@@ -389,6 +513,24 @@
 							busy={isEditLoading || isLoadingDeletePreview}
 						>
 							{#snippet children({ close })}
+								{#if canMarkVisited}
+									<li>
+										<button
+											onclick={() => {
+												close();
+												startMarkVisited();
+											}}
+											disabled={markingVisited}
+										>
+											{#if markingVisited}
+												<span class="loading loading-spinner loading-xs"></span>
+											{:else}
+												<CheckCircle class="h-4 w-4" />
+											{/if}
+											{$t('itinerary.log_visit')}
+										</button>
+									</li>
+								{/if}
 								{#if canEdit}
 									<li>
 										<button onclick={editAdventure} disabled={isEditLoading}>
