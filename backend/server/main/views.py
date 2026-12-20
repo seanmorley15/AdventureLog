@@ -128,6 +128,10 @@ def serve_protected_media(request, path):
     media_type = path_parts[0] + '/'
     file_id = path_parts[1]
     authenticated = bool(user and getattr(user, 'is_authenticated', False))
+    if authenticated:
+        # An API key or app session token names the person only here; checks that read the request
+        # (visit rules, collection audiences) must see them too. A guest link on the request still counts.
+        request.user = user
 
     # Owners and members, guest links (cookie), and story readers. See check_file_permission.
     if check_file_permission(file_id, user if authenticated else None, media_type, request):

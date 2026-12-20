@@ -2,9 +2,17 @@ from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
 
-from adventures.models import Activity, ContentAttachment, Location, Visit
+from adventures.access.audience import GUEST_COOKIE
+from adventures.models import Activity, CollectionGuestLink, ContentAttachment, Location, Visit
+from adventures.tests.activities.factories import make_gpx, walk
+from adventures.tests.base import make_user
+from adventures.tests.travelers.helpers import TempMedia, TravelerTestBase, june
+from users.models import APIKey
+from users.tests.test_session_token_auth import app_login
 
 User = get_user_model()
 
@@ -117,3 +125,69 @@ class ProtectedMediaTestCase(TestCase):
         self.assertEqual(self.client.get(f'/media/{path}').status_code, 403)
         self.client.logout()
         self.assertEqual(self.client.get(f'/media/{path}').status_code, 403)
+
+
+class HeaderCredentialVisitMediaTests(TempMedia, TravelerTestBase):
+    """
+    API keys and app session tokens (``X-Session-Token``) reach visit files exactly as a browser session
+    does: every permission check sees the person they name, not an anonymous request.
+    """
+
+    def setUp(self):
+        super().setUp()
+        # The editor went alone on the trip; the hut is the owner's.
+        self.editors = self.visit([self.editor], june(2), collection=self.trip)
+        self.hike = self.gpx(self.editor, self.editors, 'editor-hike')
+
+    def gpx(self, user, visit, name):
+        return Activity.objects.create(
+            user=user, visit=visit, name=name, gpx_file=ContentFile(make_gpx(walk(30)), name=f'{name}.gpx'),
+        )
+
+    def publish_hut(self):
+        Location.objects.filter(pk=self.hut.pk).update(is_public=True)
+
+    def credentials(self, user):
+        """Headers for each kind of header credential naming ``user``."""
+        _, key = APIKey.generate(user=user, name='media')
+        token = app_login(APIClient(), username=user.username, password='pw-12345678')
+        return {'api key': {'HTTP_X_API_KEY': key}, 'session token': {'HTTP_X_SESSION_TOKEN': token}}
+
+    def status(self, activity, **headers):
+        self.client.logout()
+        return self.client.get(f'/media/{activity.gpx_file.name}', **headers).status_code
+
+    def assert_each(self, user, activity, expected):
+        for kind, headers in self.credentials(user).items():
+            with self.subTest(user=user.username, credential=kind):
+                self.assertEqual(self.status(activity, **headers), expected)
+
+    def test_owner_reads_a_cotravelers_visit_file_at_their_private_location(self):
+        self.assert_each(self.owner, self.hike, 200)
+
+    def test_owner_reads_a_cotravelers_visit_file_at_their_public_location(self):
+        self.publish_hut()
+        self.assert_each(self.owner, self.hike, 200)
+
+    def test_traveler_reads_their_own_visit_file_at_someone_elses_public_location(self):
+        self.publish_hut()
+        former = make_user('former')  # in no collection holding the hut
+        theirs = self.gpx(former, self.visit([former], june(1)), 'former-hike')
+        self.assert_each(former, theirs, 200)
+
+    def test_stranger_with_a_header_credential_still_gets_404_for_a_hidden_visit_file(self):
+        self.publish_hut()
+        self.assert_each(self.stranger, self.hike, 404)
+
+    def test_a_guest_link_still_counts_alongside_a_header_credential(self):
+        link = CollectionGuestLink.objects.create(collection=self.trip, role='viewer', label='Family')
+        self.client.cookies[GUEST_COOKIE] = link.token
+        for kind, headers in self.credentials(self.stranger).items():
+            with self.subTest(credential=kind):
+                response = self.client.get(f'/media/{self.hike.gpx_file.name}', **headers)
+                self.assertEqual(response.status_code, 200)
+
+    def test_anonymous_without_a_credential_is_unchanged(self):
+        self.assertEqual(self.status(self.hike), 403)
+        self.publish_hut()
+        self.assertEqual(self.status(self.hike), 404)
