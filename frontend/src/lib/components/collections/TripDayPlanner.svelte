@@ -43,6 +43,7 @@
 		recordedVisitId,
 		recordedVisit,
 		isTripVisit,
+		keepTripVisit,
 		withTripVisit,
 		initialTravelers,
 		travelersToSend,
@@ -421,15 +422,22 @@
 		const key = OBJECT_LISTS[type];
 		const list = [...((collection[key] as PlanObject[] | undefined) ?? [])];
 		const index = list.findIndex((existing) => String(existing.id) === String(obj.id));
-		if (index >= 0) {
-			const merged = { ...list[index], ...obj } as PlanObject;
-			if (type === 'location' && !(obj as Location).visits) {
-				(merged as Location).visits = (list[index] as Location).visits ?? [];
-			}
-			list[index] = merged;
-		} else {
-			list.unshift(obj);
+		let entry: PlanObject = index >= 0 ? ({ ...list[index], ...obj } as PlanObject) : obj;
+		if (index >= 0 && type === 'location' && !(obj as Location).visits) {
+			(entry as Location).visits = (list[index] as Location).visits ?? [];
 		}
+		if (type === 'location' && !(obj as Location).trip_visit) {
+			// The location API sends no ``trip_visit``: keep the trip's, or read the trip again.
+			const kept = keepTripVisit(
+				index >= 0 ? (list[index] as Location) : null,
+				{ ...(entry as Location), trip_visit: undefined },
+				collection.type === 'trip'
+			);
+			entry = kept.location;
+			if (kept.stale) void refetch(false);
+		}
+		if (index >= 0) list[index] = entry;
+		else list.unshift(entry);
 		(collection as Record<string, unknown>)[key] = list;
 	}
 

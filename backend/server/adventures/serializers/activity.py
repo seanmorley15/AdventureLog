@@ -527,8 +527,9 @@ class VisitSerializer(serializers.ModelSerializer):
 
     collection = serializers.PrimaryKeyRelatedField(
         queryset=Collection.objects.all(), required=False, allow_null=True,
-        help_text='The trip it was marked visited from; its members see it. Set it when creating a visit from a '
-        'trip you can edit that holds the location. It cannot be changed afterwards.',
+        help_text='The trip it was marked visited from. Shown only to its owner, its members and its guest links, '
+        'while it still holds the location; null for everyone else. Set it when creating a visit from a trip you '
+        'can edit that holds the location. It cannot be changed afterwards.',
     )
     device_timezone = serializers.CharField(
         write_only=True, required=False, allow_null=True, allow_blank=True, max_length=64,
@@ -564,9 +565,15 @@ class VisitSerializer(serializers.ModelSerializer):
         return VisitTravelerSerializer(people, many=True).data
 
     def to_representation(self, instance):
+        from adventures.services.visit_access import visit_trip_for
+
         data = super().to_representation(instance)
-        if visible_travelers(self.context.get('request'), instance) is None:
+        request = self.context.get('request')
+        if visible_travelers(request, instance) is None:
             data.pop('travelers', None)
+        # The trip is named only to its people (``visit_trip_for``): an unlisted trip opens by its id.
+        if 'collection' in data and data['collection'] is not None and visit_trip_for(request, instance) is None:
+            data['collection'] = None
         return data
 
     def validate(self, attrs):
@@ -664,8 +671,7 @@ class LocationVisitSerializer(VisitSerializer):
 
     id = serializers.UUIDField(required=False)
     collection_name = serializers.SerializerMethodField(
-        help_text="The name of the trip it was marked visited from (`collection`), when that trip still holds the "
-        'location and you own it or belong to it; else null.',
+        help_text='The name of the trip it was marked visited from (`collection`), shown when `collection` is.',
     )
 
     class Meta(VisitSerializer.Meta):
@@ -680,15 +686,7 @@ class LocationVisitSerializer(VisitSerializer):
         read_only_fields = ['location', 'collection', 'created_at', 'updated_at']
 
     def get_collection_name(self, obj) -> str | None:
-        # From the location's loaded collections (``collections__shared_with``), so a list costs no queries.
-        if not obj.collection_id:
-            return None
-        user = getattr(self.context.get('request'), 'user', None)
-        if not (user and user.is_authenticated):
-            return None
-        for collection in obj.location.collections.all():
-            if collection.pk == obj.collection_id and (
-                collection.user_id == user.pk or any(m.pk == user.pk for m in collection.shared_with.all())
-            ):
-                return collection.name
-        return None
+        from adventures.services.visit_access import visit_trip_for
+
+        trip = visit_trip_for(self.context.get('request'), obj)
+        return trip.name if trip is not None else None

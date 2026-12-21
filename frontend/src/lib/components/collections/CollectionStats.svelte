@@ -149,11 +149,15 @@
 		)
 	);
 
-	// Those locations' visits of the trip: marked visited from it, or older ones within its dates.
+	// Those locations' visits of the trip that count (``tripVisitState``); off a trip, its visits
+	// by ``isTripVisit``.
 	let visitsInRange = $derived(
-		visitedLocations.flatMap((loc) =>
-			(loc.visits || []).filter((visit) => isTripVisit(collection, visit))
-		)
+		visitedLocations.flatMap((loc) => {
+			const state = tripVisitState(loc);
+			return (loc.visits || []).filter((visit) =>
+				state ? state.visitIds.includes(String(visit.id)) : isTripVisit(collection, visit)
+			);
+		})
 	);
 
 	let countriesInTrip = $derived(

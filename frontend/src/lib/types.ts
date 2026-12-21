@@ -269,6 +269,8 @@ export type TripVisit = {
 	others: { uuid: string; name: string }[];
 	/** The first local date (YYYY-MM-DD) of each counted visit of this trip here, in order. */
 	dates: string[];
+	/** The ids of those counted visits (among the location's `visits`). */
+	visit_ids: string[];
 };
 
 export type DuplicateLocationReason = 'similar_name' | 'nearby_coordinates' | 'similar_address';

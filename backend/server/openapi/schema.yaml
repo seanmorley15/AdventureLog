@@ -15633,7 +15633,6 @@ components:
         trip_visit:
           allOf:
           - $ref: '#/components/schemas/TripVisit'
-          readOnly: true
           description: 'Only on a trip: who went here on a visit of this trip, and
             when. Left out for a folder.'
       required:
@@ -15652,7 +15651,6 @@ components:
       - price_currency
       - region
       - trails
-      - trip_visit
       - updated_at
       - user
     CollectionMembership:
@@ -18480,9 +18478,10 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The trip it was marked visited from; its members see it. Set
-            it when creating a visit from a trip you can edit that holds the location.
-            It cannot be changed afterwards.
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
         travelers:
           type: array
           items:
@@ -18510,8 +18509,7 @@ components:
           nullable: true
           readOnly: true
           description: The name of the trip it was marked visited from (`collection`),
-            when that trip still holds the location and you own it or belong to it;
-            else null.
+            shown when `collection` is.
       required:
       - activities
       - collection_name
@@ -18552,9 +18550,10 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The trip it was marked visited from; its members see it. Set
-            it when creating a visit from a trip you can edit that holds the location.
-            It cannot be changed afterwards.
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
     Lodging:
       type: object
       description: The ``images`` and ``attachments`` fields of records that carry
@@ -20269,9 +20268,10 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The trip it was marked visited from; its members see it. Set
-            it when creating a visit from a trip you can edit that holds the location.
-            It cannot be changed afterwards.
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
         traveler_uuids:
           type: array
           items:
@@ -23680,9 +23680,17 @@ components:
             format: date
           description: The first local date of each visit of this trip here that counts
             for anyone, in order.
+        visit_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: The ids of the visits of this trip here that count for anyone
+            (among `visits`).
       required:
       - dates
       - others
+      - visit_ids
       - you
     TripVisitPerson:
       type: object
@@ -23982,9 +23990,10 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The trip it was marked visited from; its members see it. Set
-            it when creating a visit from a trip you can edit that holds the location.
-            It cannot be changed afterwards.
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
         travelers:
           type: array
           items:
@@ -24054,9 +24063,10 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The trip it was marked visited from; its members see it. Set
-            it when creating a visit from a trip you can edit that holds the location.
-            It cannot be changed afterwards.
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
         traveler_uuids:
           type: array
           items:

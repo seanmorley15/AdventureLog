@@ -154,6 +154,49 @@ def visit_visible(requester, visit):
     return Visit.objects.filter(visible_visits_q(requester), pk=visit.pk).exists()
 
 
+def _guest_trip_id(requester):
+    """
+    The collection a request's guest link opens, or None. Read once per request: lists of visits
+    ask for every row.
+    """
+    if not hasattr(requester, 'META'):
+        return None
+    cached = getattr(requester, '_visit_guest_trip_id', False)
+    if cached is not False:
+        return cached
+    from adventures.access.audience import guest_link_for, guest_token_from_request
+
+    token = guest_token_from_request(requester)
+    link = guest_link_for(token) if token else None
+    trip_id = link.collection_id if link is not None else None
+    try:
+        requester._visit_guest_trip_id = trip_id
+    except AttributeError:
+        pass
+    return trip_id
+
+
+def visit_trip_for(requester, visit):
+    """
+    The trip ``visit`` was marked visited from (``Visit.collection``), when ``requester`` may know it:
+    the trip still holds the location, and they own it, belong to it, or hold a guest link to it.
+    Otherwise None, so the trip is neither named nor linked to anyone else (a reader of a public
+    location, its owner after leaving the trip). Reads the location's loaded
+    ``collections__shared_with``, so a list costs no queries per visit.
+    """
+    if not visit.collection_id:
+        return None
+    trip = next((c for c in visit.location.collections.all() if c.pk == visit.collection_id), None)
+    if trip is None:
+        return None
+    user = _account(requester)
+    if user is not None and (trip.user_id == user.pk or any(m.pk == user.pk for m in trip.shared_with.all())):
+        return trip
+    if _guest_trip_id(requester) == trip.pk:
+        return trip
+    return None
+
+
 def visit_shown_publicly(requester, visit):
     """Whether ``visit``'s place is public and shows it to ``requester`` (``public_visits_q``)."""
     from adventures.models import Visit

@@ -36,6 +36,7 @@
 	import type { LinkScope } from '#lib/components/collections/LinkItemsModal.svelte';
 	import {
 		canBulkSelect,
+		keepTripVisit,
 		placementType,
 		showsDayPlanner,
 		type PlanObjectType
@@ -165,8 +166,14 @@
 	function upsertCollectionItem(key: CollectionArrayKey, item: any) {
 		if (!item || item.id === undefined || item.id === null || !collection) return;
 		const items = ensureCollectionArray(key);
-		const exists = items.some((entry: any) => String(entry.id) === String(item.id));
-		(collection as any)[key] = exists
+		const existing = items.find((entry: any) => String(entry.id) === String(item.id));
+		if (key === 'locations') {
+			// The location API sends no ``trip_visit``: keep the trip's, or read the trip again.
+			const kept = keepTripVisit(existing, item, collection.type === 'trip');
+			item = kept.location;
+			if (kept.stale) void refreshCollection();
+		}
+		(collection as any)[key] = existing
 			? items.map((entry: any) => (String(entry.id) === String(item.id) ? item : entry))
 			: [...items, item];
 		if (key === 'locations' && Array.isArray(item.visits)) {
@@ -345,8 +352,9 @@
 		}
 	}
 
-	// Re-reads the trip after the sharing sheet changes who is on its visits.
-	async function refreshCollectionTravelers() {
+	// Re-reads the trip after something only the server works out changed: who is on its visits
+	// (the sharing sheet), or a location's visits (``trip_visit``).
+	async function refreshCollection() {
 		const id = collection?.id;
 		if (!id) return;
 		try {
@@ -355,7 +363,7 @@
 				collection = { ...collection, ...((await res.json()) as Collection) };
 			}
 		} catch (e) {
-			console.warn('Unable to refresh collection after adding travelers', e);
+			console.warn('Unable to refresh collection', e);
 		}
 	}
 
@@ -535,7 +543,9 @@
 					// Avoid duplicates
 					const exists = collection.locations.some((l) => String(l.id) === String(location.id));
 					if (!exists) {
-						collection.locations = [...collection.locations, location];
+						const kept = keepTripVisit(null, location, collection.type === 'trip');
+						collection.locations = [...collection.locations, kept.location];
+						if (kept.stale) void refreshCollection();
 					}
 				} catch (e) {
 					// if collection shape is unexpected, ignore and continue
@@ -591,8 +601,10 @@
 			return false;
 		}
 		const location = (await loaded.json()) as Location;
-		collection.locations = [...(collection.locations ?? []), location];
+		const kept = keepTripVisit(null, location, collection.type === 'trip');
+		collection.locations = [...(collection.locations ?? []), kept.location];
 		collection = { ...collection };
+		if (kept.stale) void refreshCollection();
 		return true;
 	}
 
@@ -1115,7 +1127,7 @@
 	<CollectionShareSheet
 		bind:collection
 		initialTab={shareSheetTab}
-		onTravelersAdded={refreshCollectionTravelers}
+		onTravelersAdded={refreshCollection}
 		onClose={() => (isShareSheetOpen = false)}
 	/>
 {/if}
@@ -1645,7 +1657,7 @@
 		{#if canMergeCopies}
 			<!-- Once per trip opened: a member back on a trip they left may have copies to merge. -->
 			{#key collection.id}
-				<MergeCopiesBanner collectionId={collection.id} onmerged={refreshCollectionTravelers} />
+				<MergeCopiesBanner collectionId={collection.id} onmerged={refreshCollection} />
 			{/key}
 		{/if}
 		{#key collection.id}
@@ -1809,6 +1821,7 @@
 										onpreselectconsumed={() => (preselect = undefined)}
 										onAdd={showComposer ? openCreate : undefined}
 										on:openEdit={handleOpenEdit}
+										on:tripVisitStale={refreshCollection}
 									/>
 								{/snippet}
 							</TripWorkspace>

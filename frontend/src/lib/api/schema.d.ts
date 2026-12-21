@@ -5012,7 +5012,7 @@ export interface components {
             price?: string | null;
             readonly price_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             /** @description Only on a trip: who went here on a visit of this trip, and when. Left out for a folder. */
-            readonly trip_visit: components["schemas"]["TripVisit"];
+            trip_visit?: components["schemas"]["TripVisit"];
         };
         CollectionMembership: {
             /** Format: uuid */
@@ -6290,7 +6290,7 @@ export interface components {
             readonly location: string;
             /**
              * Format: uuid
-             * @description The trip it was marked visited from; its members see it. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
              */
             collection?: string | null;
             /** @description Who travelled. Left out unless you own the location, belong to a collection holding it, or travelled. Except for the location owner, it lists only the owner, you, and people you share a collection holding the location with. */
@@ -6301,7 +6301,7 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
-            /** @description The name of the trip it was marked visited from (`collection`), when that trip still holds the location and you own it or belong to it; else null. */
+            /** @description The name of the trip it was marked visited from (`collection`), shown when `collection` is. */
             readonly collection_name: string | null;
         };
         /**
@@ -6321,7 +6321,7 @@ export interface components {
             notes?: string | null;
             /**
              * Format: uuid
-             * @description The trip it was marked visited from; its members see it. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
              */
             collection?: string | null;
         };
@@ -7079,7 +7079,7 @@ export interface components {
             location?: string;
             /**
              * Format: uuid
-             * @description The trip it was marked visited from; its members see it. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
              */
             collection?: string | null;
             /** @description Replace the travelers you can see. Each must be the location owner or share a collection holding the location with you (see `traveler-candidates`). Travelers you cannot see are kept. A new visit defaults to you. */
@@ -8621,6 +8621,8 @@ export interface components {
             others: components["schemas"]["TripVisitPerson"][];
             /** @description The first local date of each visit of this trip here that counts for anyone, in order. */
             dates: string[];
+            /** @description The ids of the visits of this trip here that count for anyone (among `visits`). */
+            visit_ids: string[];
         };
         TripVisitPerson: {
             /** Format: uuid */
@@ -8742,7 +8744,7 @@ export interface components {
             location: string;
             /**
              * Format: uuid
-             * @description The trip it was marked visited from; its members see it. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
              */
             collection?: string | null;
             /** @description Who travelled. Left out unless you own the location, belong to a collection holding it, or travelled. Except for the location owner, it lists only the owner, you, and people you share a collection holding the location with. */
@@ -8773,7 +8775,7 @@ export interface components {
             location: string;
             /**
              * Format: uuid
-             * @description The trip it was marked visited from; its members see it. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
              */
             collection?: string | null;
             /** @description Replace the travelers you can see. Each must be the location owner or share a collection holding the location with you (see `traveler-candidates`). Travelers you cannot see are kept. A new visit defaults to you. */

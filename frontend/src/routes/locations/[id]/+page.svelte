@@ -690,6 +690,16 @@
 															</div>
 														</div>
 													{/if}
+													<!-- The trip it was marked visited from, named only to that trip's people. -->
+													{#if visit.collection && visit.collection_name}
+														<a
+															href={`/collections/${visit.collection}`}
+															class="badge badge-primary badge-soft badge-sm mt-2 hover:underline"
+															data-testid="visit-from-trip"
+														>
+															{$t('visits.from_trip', { values: { trip: visit.collection_name } })}
+														</a>
+													{/if}
 													{#if visit.notes}
 														<div class="mt-3 rounded-lg bg-base-200 p-3">
 															<p class="text-sm italic">"{visit.notes}"</p>

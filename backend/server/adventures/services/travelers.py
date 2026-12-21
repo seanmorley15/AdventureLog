@@ -381,10 +381,11 @@ def _person_name(user):
 def trip_visit_states(collection, locations, request):
     """
     Per location of the trip (loaded with ``visits__travelers`` and ``collections__shared_with``),
-    ``{'you': bool, 'others': [{'uuid', 'name'}], 'dates': ['YYYY-MM-DD']}``: whether a visit of the
-    trip (``trip_visits_q``) counts for the requester (``counts_for``), the other people it counts for
-    whom they may see (``visible_travelers``), and the first local date of every visit of the trip
-    that counts for anyone. One query, whatever the number of locations.
+    ``{'you': bool, 'others': [{'uuid', 'name'}], 'dates': ['YYYY-MM-DD'], 'visit_ids': [...]}``:
+    whether a visit of the trip (``trip_visits_q``) counts for the requester (``counts_for``), the
+    other people it counts for whom they may see (``visible_travelers``), and the first local date
+    and the id of every visit of the trip that counts for anyone (it has started and someone was on
+    it). One query, whatever the number of locations.
     """
     from adventures.models import Visit
     from adventures.services.day_plan.dates import visit_local_dates
@@ -398,7 +399,7 @@ def trip_visit_states(collection, locations, request):
     user = _account(request)
     states = {}
     for location in locations:
-        you, others, dates = False, {}, set()
+        you, others, dates, visit_ids = False, {}, set(), []
         for visit in location.visits.all():
             if visit.pk not in ids or not has_started(visit):
                 continue
@@ -406,6 +407,7 @@ def trip_visit_states(collection, locations, request):
             if not people:
                 continue
             dates.add(visit_local_dates(visit.start_date, visit.end_date, visit.timezone)[0].isoformat())
+            visit_ids.append(str(visit.pk))
             you = you or (user is not None and counts_for(visit, user))
             for person in visible_travelers(request, visit) or []:
                 if user is None or person.pk != user.pk:
@@ -414,6 +416,7 @@ def trip_visit_states(collection, locations, request):
             'you': you,
             'others': sorted(others.values(), key=lambda p: (p['name'].lower(), p['uuid'])),
             'dates': sorted(dates),
+            'visit_ids': sorted(visit_ids),
         }
     return states
 

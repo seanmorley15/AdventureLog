@@ -24,6 +24,7 @@ import {
 	tripVisitStatus,
 	visitBadgeDate,
 	withTripVisit,
+	keepTripVisit,
 	spanEndFromRecord,
 	bookingExtraDays,
 	bookedStart,
@@ -480,16 +481,13 @@ describe('tripVisitState', () => {
 		const others = [{ uuid: 'u2', name: 'Jo' }];
 		expect(
 			tripVisitState({ trip_visit: { you: false, others, dates: ['2026-06-02'] } } as any)
-		).toEqual({ you: false, anyone: true, others, dates: ['2026-06-02'] });
+		).toEqual({ you: false, anyone: true, others, dates: ['2026-06-02'], visitIds: [] });
 		expect(
 			tripVisitState({ trip_visit: { you: true, others: [], dates: ['2026-06-01'] } } as any)
 		).toMatchObject({ you: true, anyone: true });
-		expect(tripVisitState({ trip_visit: { you: false, others: [], dates: [] } } as any)).toEqual({
-			you: false,
-			anyone: false,
-			others: [],
-			dates: []
-		});
+		expect(
+			tripVisitState({ trip_visit: { you: false, others: [], dates: [], visit_ids: [] } } as any)
+		).toEqual({ you: false, anyone: false, others: [], dates: [], visitIds: [] });
 	});
 
 	it('is null off a trip, where the payload carries no trip_visit', () => {
@@ -506,8 +504,14 @@ describe('tripVisitState', () => {
 	});
 
 	it('takes in a visit just marked from the trip, on its local date', () => {
-		const state = { you: false, others: [{ uuid: 'u2', name: 'Jo' }], dates: ['2026-06-02'] };
+		const state = {
+			you: false,
+			others: [{ uuid: 'u2', name: 'Jo' }],
+			dates: ['2026-06-02'],
+			visit_ids: ['v1']
+		};
 		const visit = {
+			id: 'v2',
 			you_went: true,
 			travelers: [
 				{ uuid: 'me', username: 'me' },
@@ -518,14 +522,59 @@ describe('tripVisitState', () => {
 			end_date: '2026-06-04T01:00:00Z',
 			timezone: 'America/New_York'
 		} as any;
-		expect(withTripVisit(state, visit, 'me')).toEqual({
+		expect(withTripVisit(state, visit, 'me', new Date('2026-06-10T12:00:00Z'))).toEqual({
 			you: true,
 			others: [
 				{ uuid: 'u2', name: 'Jo' },
 				{ uuid: 'u3', name: 'Sam' }
 			],
-			dates: ['2026-06-02', '2026-06-03']
+			dates: ['2026-06-02', '2026-06-03'],
+			visit_ids: ['v1', 'v2']
 		});
+	});
+
+	it("leaves out a visit that has not started in its zone, as the server's count does", () => {
+		const state = { you: false, others: [], dates: [], visit_ids: [] };
+		const visit = {
+			id: 'v3',
+			you_went: false,
+			travelers: [{ uuid: 'u2', username: 'jo' }],
+			start_date: '2026-06-04T00:00:00Z',
+			end_date: '2026-06-04T01:00:00Z',
+			timezone: 'America/New_York'
+		} as any;
+		// 11 PM on June 2 in New York: the visit's June 3 has not begun there.
+		expect(withTripVisit(state, visit, 'me', new Date('2026-06-03T03:00:00Z'))).toBe(state);
+	});
+});
+
+describe('keepTripVisit', () => {
+	const tripVisit = { you: true, others: [], dates: ['2026-06-02'], visit_ids: ['v1'] };
+	const visit = { id: 'v1', start_date: '2026-06-02T00:00:00Z', end_date: null, timezone: null };
+	const previous = { id: 'hut', name: 'Hut', visits: [visit], trip_visit: tripVisit } as any;
+
+	it('keeps the trip state when a save left the visits as they were', () => {
+		const saved = { id: 'hut', name: 'Hut lodge', visits: [{ ...visit }] } as any;
+		expect(keepTripVisit(previous, saved, true)).toEqual({
+			location: { ...saved, trip_visit: tripVisit },
+			stale: false
+		});
+	});
+
+	it('asks for the trip again when the visits changed, or a linked location has visits', () => {
+		const moved = { id: 'hut', visits: [{ ...visit, start_date: '2026-06-03T00:00:00Z' }] } as any;
+		expect(keepTripVisit(previous, moved, true).stale).toBe(true);
+		expect(keepTripVisit(previous, { id: 'hut', visits: [] } as any, true).stale).toBe(true);
+		expect(keepTripVisit(null, { id: 'old', visits: [visit] } as any, true).stale).toBe(true);
+	});
+
+	it('gives a new location with no visits an empty state, and leaves a folder alone', () => {
+		const fresh = { id: 'new', visits: [] } as any;
+		expect(keepTripVisit(null, fresh, true)).toEqual({
+			location: { ...fresh, trip_visit: { you: false, others: [], dates: [], visit_ids: [] } },
+			stale: false
+		});
+		expect(keepTripVisit(previous, fresh, false)).toEqual({ location: fresh, stale: false });
 	});
 });
 

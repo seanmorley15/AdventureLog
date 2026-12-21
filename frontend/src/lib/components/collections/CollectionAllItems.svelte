@@ -33,7 +33,7 @@
 		transportationDateOf,
 		transportationMatches
 	} from '#lib/collections/catalog.svelte.js';
-	import { isTripVisit, withTripVisit } from '#lib/collections/plan.js';
+	import { isTripVisit, keepTripVisit, withTripVisit } from '#lib/collections/plan.js';
 
 	const dispatch = createEventDispatcher();
 
@@ -172,13 +172,23 @@
 		const arr = (collection as any)[type];
 		if (!arr || !Array.isArray(arr)) return;
 
+		// A location from its card may come without ``trip_visit``: keep the trip's, or ask the
+		// page to read the trip again.
+		let row = updated;
+		if (type === 'locations') {
+			const previous = arr.find((item: any) => String(item.id) === String(updated.id));
+			const kept = keepTripVisit(previous, updated, collection.type === 'trip');
+			row = kept.location;
+			if (kept.stale) dispatch('tripVisitStale');
+		}
+
 		(collection as any) = {
 			...(collection as any),
-			[type]: arr.map((item: any) => (String(item.id) === String(updated.id) ? updated : item))
+			[type]: arr.map((item: any) => (String(item.id) === String(updated.id) ? row : item))
 		};
 
 		// Bubble up so parent can open edit modals
-		dispatch('openEdit', { type, item: updated, initialStep });
+		dispatch('openEdit', { type, item: row, initialStep });
 	}
 
 	// A visit marked from a folder card: the location shows it, and counts as visited when you went.

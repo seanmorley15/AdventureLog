@@ -31,7 +31,12 @@
 	import { addToast } from '#lib/toasts.js';
 	import { getMapViewportCenter } from '#lib/map/viewportCenter.js';
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
-	import { indexedDays, showsDayPlanner } from '#lib/collections/plan.js';
+	import {
+		indexedDays,
+		keepTripVisit,
+		showsDayPlanner,
+		tripLocations
+	} from '#lib/collections/plan.js';
 	import {
 		fetchRecommendations,
 		nearbyRadiusOptions,
@@ -347,7 +352,16 @@
 
 	function upsertLocation(created: Location) {
 		if (!(collection.locations ?? []).some((item) => item.id === created.id)) {
-			collection.locations = [...(collection.locations ?? []), created];
+			// The location API sends no ``trip_visit``: a new location has none to count, else the
+			// trip is read again.
+			const kept = keepTripVisit(null, created, collection.type === 'trip');
+			collection.locations = [...(collection.locations ?? []), kept.location];
+			if (kept.stale) {
+				const id = collection.id;
+				void tripLocations(id).then((locations) => {
+					if (locations && collection.id === id) collection.locations = locations;
+				});
+			}
 		}
 	}
 

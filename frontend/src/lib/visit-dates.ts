@@ -67,3 +67,23 @@ function dayLabel(value: string, lang?: string): string {
 		return new Date(y, m - 1, d).toLocaleDateString(undefined, options);
 	}
 }
+
+/**
+ * Whether a visit has started, as the server's ``has_started`` says: its first local date
+ * (``visitLocalDates``) is today or earlier in its own zone, or in UTC without a usable one.
+ */
+export function visitHasStarted(
+	visit: {
+		start_date: string | null | undefined;
+		end_date?: string | null;
+		timezone?: string | null;
+	},
+	now: Date = new Date()
+): boolean {
+	const start = visitLocalDates(visit).start;
+	if (!start) return false;
+	const utc = DateTime.fromJSDate(now, { zone: 'utc' });
+	const local = visit.timezone ? utc.setZone(visit.timezone) : utc;
+	const today = (local.isValid ? local : utc).toISODate();
+	return Boolean(today && start <= today);
+}

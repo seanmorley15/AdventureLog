@@ -3,7 +3,7 @@ import { apiErrorMessage } from '#lib/api/index.js';
 import { isAllDayEntry } from '#lib';
 import { defaultTimezone, isKnownTimezone, localTimeZone } from '#lib/dateUtils.js';
 import { travelerName } from '#lib/travelers.js';
-import { visitLocalDates } from '#lib/visit-dates.js';
+import { visitHasStarted, visitLocalDates } from '#lib/visit-dates.js';
 import type {
 	Checklist,
 	Collection,
@@ -310,6 +310,8 @@ export type TripVisitState = {
 	others: TripVisit['others'];
 	/** The first local date of each counted visit of the trip here, in order. */
 	dates: string[];
+	/** The ids of those visits: the trip's visits here, for per-visit numbers such as Stats. */
+	visitIds: string[];
 };
 
 export function tripVisitState(
@@ -319,11 +321,13 @@ export function tripVisitState(
 	if (!state) return null;
 	const others = state.others ?? [];
 	const dates = state.dates ?? [];
+	const visitIds = state.visit_ids ?? [];
 	return {
 		you: Boolean(state.you),
-		anyone: Boolean(state.you) || others.length > 0 || dates.length > 0,
+		anyone: Boolean(state.you) || others.length > 0 || dates.length > 0 || visitIds.length > 0,
 		others,
-		dates
+		dates,
+		visitIds
 	};
 }
 
@@ -357,15 +361,18 @@ export function visitBadgeDate(
 
 /**
  * ``trip_visit`` once ``visit`` was marked visited from the trip (or joined) here, until the next
- * read of the trip: you went when it counts for you, the people on it went, on its local date.
+ * read of the trip, by the server's rule: a visit counts once it has started (``visitHasStarted``)
+ * and someone is on it. Then you went when it counts for you, the people on it went, on its local
+ * date.
  */
 export function withTripVisit(
 	state: TripVisit,
-	visit: Pick<Visit, 'you_went' | 'travelers' | 'start_date' | 'end_date' | 'timezone'>,
-	currentUserUuid: string | null | undefined
+	visit: Pick<Visit, 'id' | 'you_went' | 'travelers' | 'start_date' | 'end_date' | 'timezone'>,
+	currentUserUuid: string | null | undefined,
+	now: Date = new Date()
 ): TripVisit {
 	const people = visit.travelers ?? [];
-	if (!visit.you_went && !people.length) return state;
+	if (!visitHasStarted(visit, now) || (!visit.you_went && !people.length)) return state;
 	const others = new Map(state.others.map((person) => [person.uuid, person]));
 	for (const person of people) {
 		if (person.uuid === currentUserUuid) continue;
@@ -373,7 +380,53 @@ export function withTripVisit(
 	}
 	const day = visitLocalDates(visit).start;
 	const dates = day ? [...new Set([...state.dates, day])].sort() : state.dates;
-	return { you: state.you || Boolean(visit.you_went), others: [...others.values()], dates };
+	const visitIds = [...new Set([...(state.visit_ids ?? []), String(visit.id)])].sort();
+	return {
+		you: state.you || Boolean(visit.you_went),
+		others: [...others.values()],
+		dates,
+		visit_ids: visitIds
+	};
+}
+
+const EMPTY_TRIP_VISIT: TripVisit = { you: false, others: [], dates: [], visit_ids: [] };
+
+function visitsKey(visits: Visit[] | null | undefined): string {
+	return JSON.stringify(
+		(visits ?? [])
+			.map((visit) => [
+				String(visit.id),
+				visit.start_date,
+				visit.end_date,
+				visit.timezone,
+				String(visit.collection ?? ''),
+				(visit.travelers ?? []).map((person) => person.uuid).sort()
+			])
+			.sort((a, b) => String(a[0]).localeCompare(String(b[0])))
+	);
+}
+
+/**
+ * A trip location saved or linked through the location API, which sends no ``trip_visit``: the
+ * row to show, and whether the trip must be read again (``stale``) so the state stays the
+ * server's. The previous ``trip_visit`` is kept while the visits are unchanged; a new location
+ * with no visits has none to count. Off a trip (``onTrip`` false) the row is used as it is.
+ */
+export function keepTripVisit(
+	previous: Location | null | undefined,
+	next: Location,
+	onTrip: boolean
+): { location: Location; stale: boolean } {
+	if (!onTrip || next.trip_visit) return { location: next, stale: false };
+	if (!previous) {
+		return (next.visits ?? []).length
+			? { location: next, stale: true }
+			: { location: { ...next, trip_visit: EMPTY_TRIP_VISIT }, stale: false };
+	}
+	if (!previous.trip_visit) return { location: next, stale: true };
+	// Until the trip is read again, the last state shows rather than another rule's.
+	const location = { ...next, trip_visit: previous.trip_visit };
+	return { location, stale: visitsKey(previous.visits) !== visitsKey(next.visits) };
 }
 
 /** One entry per placement that can be a pin. A span is a single entry. */
@@ -885,6 +938,12 @@ export async function planRequest<T = any>(
 		data = await res.json().catch(() => null);
 	}
 	return { ok: res.ok, status: res.status, data };
+}
+
+/** A trip's locations as the server has them now, each with its ``trip_visit``; null on failure. */
+export async function tripLocations(collectionId: string): Promise<Location[] | null> {
+	const res = await planRequest<Collection>(`/api/collections/${collectionId}/`, 'GET');
+	return res.ok && Array.isArray(res.data?.locations) ? res.data.locations : null;
 }
 
 /** The message to show for a failed plan request. */

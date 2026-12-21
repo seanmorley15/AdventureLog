@@ -83,13 +83,19 @@ class TripVisitSerializer(serializers.Serializer):
         child=serializers.DateField(),
         help_text="The first local date of each visit of this trip here that counts for anyone, in order.",
     )
+    visit_ids = serializers.ListField(
+        child=serializers.UUIDField(),
+        help_text='The ids of the visits of this trip here that count for anyone (among `visits`).',
+    )
 
 
 class CollectionLocationSerializer(LocationSerializer):
     """A location inside a collection: on a trip it carries ``trip_visit``."""
 
+    # Not read only, so the schema does not mark it required: a folder's locations leave it out. This
+    # serializer only describes the response; nothing is written through it.
     trip_visit = TripVisitSerializer(
-        read_only=True, required=False,
+        required=False,
         help_text='Only on a trip: who went here on a visit of this trip, and when. Left out for a folder.',
     )
 
@@ -237,7 +243,9 @@ class CollectionSerializer(CollectionSummaryMixin, CustomModelSerializer):
             states = trip_visit_states(obj, obj.locations.all(), self.context.get('request'))
             states = {str(pk): state for pk, state in states.items()}
             for row in data:
-                row['trip_visit'] = states.get(str(row.get('id')), {'you': False, 'others': [], 'dates': []})
+                row['trip_visit'] = states.get(
+                    str(row.get('id')), {'you': False, 'others': [], 'dates': [], 'visit_ids': []}
+                )
         return data
 
     @extend_schema_field(TransportationSerializer(many=True))

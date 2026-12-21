@@ -2,7 +2,7 @@
 A trip's visit state per location (``trip_visit`` in the collection payload): who went on a counted
 visit of this trip (``trip_visits_q`` and ``counts_for``) and on which local dates.
 """
-from adventures.models import Location, Visit
+from adventures.models import CollectionGuestLink, Location, Visit
 from adventures.services.travelers import trip_visits
 from adventures.services.visit_access import visible_visits_q
 from adventures.tests.travelers.helpers import TravelerTestBase
@@ -18,19 +18,22 @@ class TripVisitStateTests(TravelerTestBase):
         return row['trip_visit']
 
     def test_trip_visit_state_you_vs_others(self):
-        self.visit([self.editor], start='2026-06-02T00:00:00Z', collection=self.trip)
+        visit = self.visit([self.editor], start='2026-06-02T00:00:00Z', collection=self.trip)
 
-        self.assertEqual(self._state(self.editor), {'you': True, 'others': [], 'dates': ['2026-06-02']})
+        self.assertEqual(self._state(self.editor), {'you': True, 'others': [], 'dates': ['2026-06-02'], 'visit_ids': [str(visit.id)]})
         self.assertEqual(
             self._state(self.owner),
-            {'you': False, 'others': [{'uuid': str(self.editor.uuid), 'name': 'editor'}], 'dates': ['2026-06-02']},
+            {
+                'you': False, 'others': [{'uuid': str(self.editor.uuid), 'name': 'editor'}], 'dates': ['2026-06-02'],
+                'visit_ids': [str(visit.id)],
+            },
         )
 
     def test_visit_from_other_year_not_counted_for_trip(self):
         # The same days a year earlier, with no trip: not this trip's visit, though the owner went.
         self.visit([self.owner], start='2025-06-02T00:00:00Z')
 
-        self.assertEqual(self._state(self.owner), {'you': False, 'others': [], 'dates': []})
+        self.assertEqual(self._state(self.owner), {'you': False, 'others': [], 'dates': [], 'visit_ids': []})
 
     def test_trip_visits_exclude_unlinked_locations(self):
         # Marked from the trip, then its location was taken out of the trip.
@@ -70,3 +73,42 @@ class TripVisitStateTests(TravelerTestBase):
         self.as_user(self.owner)
         visits = self.client.get(f'/api/locations/{self.hut.id}/').json()['visits']
         self.assertEqual([v['collection_name'] for v in visits], [None, None])
+
+
+class VisitTripPrivacyTests(TravelerTestBase):
+    """A visit names and links its trip (``collection``, ``collection_name``) only to that trip's people."""
+
+    def setUp(self):
+        super().setUp()
+        self.publish('unlisted')
+        self.hut.is_public = True
+        self.hut.save()
+        self.visit_ = self.visit([self.owner], collection=self.trip)
+
+    def _trip_fields(self, path, **headers):
+        response = self.client.get(path, **headers)
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        rows = body['visits'] if 'visits' in body else next(
+            r for r in body['locations'] if r['id'] == str(self.hut.id)
+        )['visits']
+        visit = next(v for v in rows if v['id'] == str(self.visit_.id))
+        return visit['collection'], visit['collection_name']
+
+    def test_a_stranger_on_a_public_location_gets_no_trip(self):
+        self.as_user(self.stranger)
+        self.assertEqual(self._trip_fields(f'/api/locations/{self.hut.id}/'), (None, None))
+        self.as_anonymous()
+        self.assertEqual(self._trip_fields(f'/api/locations/{self.hut.id}/'), (None, None))
+
+    def test_a_member_gets_the_trip(self):
+        self.as_user(self.viewer)
+        self.assertEqual(self._trip_fields(f'/api/locations/{self.hut.id}/'), (str(self.trip.id), 'Lofoten'))
+
+    def test_a_guest_link_to_the_trip_gets_it(self):
+        link = CollectionGuestLink.objects.create(collection=self.trip, role='viewer', label='Family')
+        self.as_anonymous()
+        self.assertEqual(
+            self._trip_fields(f'/api/collections/{self.trip.id}/', HTTP_X_GUEST_TOKEN=link.token),
+            (str(self.trip.id), 'Lofoten'),
+        )

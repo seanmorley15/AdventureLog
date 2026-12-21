@@ -33,7 +33,9 @@
 		errorMessage,
 		indexedDays,
 		pinCoversDay,
+		keepTripVisit,
 		planRequest,
+		tripLocations,
 		tripVisitState,
 		type PlanPin
 	} from '#lib/collections/plan.js';
@@ -624,12 +626,26 @@
 	function upsertLocation(newLocation: Location) {
 		const existingLocations = collection?.locations || [];
 		const idx = existingLocations.findIndex((loc) => loc.id === newLocation.id);
+		// The location API sends no ``trip_visit``: keep the trip's, or read the trip again.
+		const kept = keepTripVisit(
+			idx === -1 ? null : existingLocations[idx],
+			idx === -1
+				? newLocation
+				: { ...existingLocations[idx], ...newLocation, trip_visit: undefined },
+			collection?.type === 'trip'
+		);
 		const nextLocations =
 			idx === -1
-				? [...existingLocations, newLocation]
-				: existingLocations.map((loc, i) => (i === idx ? { ...loc, ...newLocation } : loc));
+				? [...existingLocations, kept.location]
+				: existingLocations.map((loc, i) => (i === idx ? kept.location : loc));
 
 		collection = { ...collection, locations: nextLocations };
+		if (kept.stale) {
+			const id = collection.id;
+			void tripLocations(id).then((locations) => {
+				if (locations && collection?.id === id) collection = { ...collection, locations };
+			});
+		}
 	}
 
 	function handleLocationCreated(event: CustomEvent<Location>) {
