@@ -79,6 +79,15 @@ export function getLodgingCalendarEndDate(stay: Lodging): string | null {
 	return checkOutDate.toISOString().split('T')[0];
 }
 
+/** ``end``, or ``start`` when there is no end or it falls before the start. */
+function laterOf(start: string, end: string | null | undefined, zone?: string | null): string {
+	if (!end) return start;
+	const opts = zone ? { zone } : {};
+	const startAt = DateTime.fromISO(start, opts);
+	const endAt = DateTime.fromISO(end, opts);
+	return startAt.isValid && endAt.isValid && endAt < startAt ? start : end;
+}
+
 export function buildEventTimes({
 	start,
 	end,
@@ -400,13 +409,16 @@ export function buildCollectionCalendarEvents(
 	(collection.lodging || []).forEach((stay: Lodging) => {
 		const start = stay.check_in || stay.check_out;
 		if (!start) return;
-		const calendarEnd = getLodgingCalendarEndDate(stay);
+		// A date-only stay (UTC midnight, no zone) covers its nights; any other runs from
+		// check-in to check-out on its own clock, as the server calendar draws it.
+		const allDay = !start.includes('T') || isAllDayEntry(start, stay.timezone);
+		const end = allDay ? getLodgingCalendarEndDate(stay) : laterOf(start, stay.check_out);
 		const times = buildEventTimes({
 			start,
-			end: calendarEnd || start,
+			end: end || start,
 			timezone: stay.timezone,
 			mode,
-			allDay: true,
+			allDay,
 			userTimezone,
 			timezoneLabelEvent: labels.eventTimezone,
 			timezoneLabelLocal: labels.localTimezone,
@@ -430,7 +442,7 @@ export function buildCollectionCalendarEvents(
 				timezoneUsed: times.timezoneUsed,
 				timezoneLabel: times.timezoneLabel,
 				timezoneMode: mode,
-				isAllDay: true,
+				isAllDay: times.isAllDay,
 				formattedStart: times.formattedStart,
 				formattedEnd: times.formattedEnd,
 				checkoutDate: stay.check_out || null,
@@ -482,14 +494,18 @@ function itineraryEvent(
 	if (type === 'transportation' && (obj as Transportation).date) return null;
 
 	// Stays and journeys are day-long; a planned time belongs to stops, notes and checklists.
-	const timed =
-		Boolean(item.start_time && item.start_datetime) &&
-		type !== 'lodging' &&
-		type !== 'transportation';
+	// It is a clock time on the placement's day, in the stop's zone or the trip's (#1431).
+	const timed = Boolean(item.start_time) && type !== 'lodging' && type !== 'transportation';
 	const timezone = item.timezone || collection.timezone;
+	const startAt = timed ? `${range.start}T${item.start_time}` : range.start;
+	const endAt = timed
+		? item.end_time
+			? laterOf(startAt, `${range.end}T${item.end_time}`, timezone)
+			: startAt
+		: range.end;
 	const times = buildEventTimes({
-		start: timed ? item.start_datetime : range.start,
-		end: timed ? item.end_datetime || item.start_datetime : range.end,
+		start: startAt,
+		end: endAt,
 		timezone: timed ? timezone : null,
 		mode,
 		allDay: !timed,

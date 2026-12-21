@@ -158,3 +158,93 @@ describe('buildCollectionCalendarEvents: itinerary (#1260)', () => {
 		expect(events.some((event) => /^(stop|note)-/.test(event.id))).toBe(false);
 	});
 });
+
+describe('buildCollectionCalendarEvents: planned times and stays in their zone', () => {
+	const newYork = (itinerary: CollectionItineraryItem[], overrides: Partial<Collection> = {}) =>
+		trip(itinerary, {
+			timezone: 'America/New_York',
+			start_date: '2027-01-10',
+			end_date: '2027-01-13',
+			...overrides
+		});
+
+	it('placement with start_time on a dated day is timed', () => {
+		// #1431: the location has no dates of its own, so the time comes from the day and start_time.
+		const events = buildCollectionCalendarEvents(
+			newYork([
+				placement('p1', 'location', 'loc-temple', '2027-01-10', { start_time: '14:00:00' })
+			]),
+			'local',
+			'UTC',
+			labels,
+			t
+		);
+		const stop = events.find((event) => event.id === 'stop-p1')!;
+		expect(stop.extendedProps.isAllDay).toBe(false);
+		expect(stop.start).toBe('2027-01-10T19:00:00.000Z');
+	});
+
+	it('times notes and checklists from their day too, ending at end_time', () => {
+		const events = buildCollectionCalendarEvents(
+			newYork([
+				placement('p3', 'note', 'note-1', '2027-01-11', {
+					start_time: '09:30:00',
+					end_time: '10:15:00'
+				}),
+				placement('p4', 'checklist', 'list-1', '2027-01-12', { start_time: '18:00:00' })
+			]),
+			'local',
+			'UTC',
+			labels,
+			t
+		);
+		const note = events.find((event) => event.id === 'note-p3')!;
+		expect(note.extendedProps.isAllDay).toBe(false);
+		expect(note.start).toBe('2027-01-11T14:30:00.000Z');
+		expect(note.end).toBe('2027-01-11T15:15:00.000Z');
+		const checklist = events.find((event) => event.id === 'checklist-p4')!;
+		expect(checklist.extendedProps.isAllDay).toBe(false);
+		expect(checklist.start).toBe('2027-01-12T23:00:00.000Z');
+	});
+
+	it('draws a 7 PM New York check-in as a timed stay', () => {
+		// 7 PM in New York is 00:00 UTC the next day; with a zone it is a time, not a date.
+		const events = build(
+			newYork([], {
+				lodging: [
+					{
+						id: 'stay-ny',
+						name: 'Hotel Chelsea',
+						check_in: '2027-01-11T00:00:00Z',
+						check_out: '2027-01-13T16:00:00Z',
+						timezone: 'America/New_York'
+					}
+				]
+			} as unknown as Partial<Collection>)
+		);
+		const stay = events.find((event) => event.id === 'lodging-stay-ny')!;
+		expect(stay.extendedProps.isAllDay).toBe(false);
+		expect(stay.start).toBe('2027-01-10T19:00:00.000-05:00');
+		expect(stay.end).toBe('2027-01-13T11:00:00.000-05:00');
+	});
+
+	it('keeps a stay without a zone at UTC midnight all-day over its nights', () => {
+		const events = build(
+			newYork([], {
+				lodging: [
+					{
+						id: 'stay-inn',
+						name: 'Inn',
+						check_in: '2027-03-01T00:00:00Z',
+						check_out: '2027-03-03T00:00:00Z',
+						timezone: null
+					}
+				]
+			} as unknown as Partial<Collection>)
+		);
+		const stay = events.find((event) => event.id === 'lodging-stay-inn')!;
+		expect(stay.extendedProps.isAllDay).toBe(true);
+		expect(stay.start).toBe('2027-03-01');
+		expect(stay.end).toBe('2027-03-03');
+	});
+});
