@@ -4,6 +4,7 @@
 	import { t } from 'svelte-i18n';
 	import { createEventDispatcher, onMount } from 'svelte';
 	import type { CalendarDisplayEvent } from '#lib/calendar/types.js';
+	import { toWallClockEvents } from '#lib/calendar/events.js';
 
 	interface Props {
 		events?: CalendarDisplayEvent[];
@@ -31,7 +32,8 @@
 
 	let options = $derived({
 		view,
-		events,
+		// On the clock each event was built in, not converted to the device zone.
+		events: toWallClockEvents(events),
 		date: initialDate || undefined,
 		headerToolbar: {
 			start: 'prev,next today',

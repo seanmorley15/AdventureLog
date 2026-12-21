@@ -260,9 +260,8 @@
 		if (lodging.check_in || lodging.check_out) {
 			const validation = validateDateRange(lodging.check_in || '', lodging.check_out || '');
 			if (!validation.valid) {
+				// Keep what was entered and refuse to save until it is fixed: never save another end.
 				dateError = validation.error || 'adventures.invalid_date_range';
-				lodging.check_out = null;
-				localEndDate = '';
 				return false;
 			}
 		}
@@ -758,7 +757,7 @@
 	>
 		<button
 			class="btn btn-primary gap-2"
-			disabled={!lodging.name || !lodging.type || isReverseGeocoding || isSaving}
+			disabled={!lodging.name || !lodging.type || isReverseGeocoding || isSaving || !!dateError}
 			onclick={handleSave}
 		>
 			{#if isSaving}

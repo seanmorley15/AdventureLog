@@ -647,6 +647,25 @@ class DayActionTests(DayPlanTestBase):
         self.assertEqual(trip.timezone, 'Europe/Paris')
         self.assertEqual(trip.end_date, date(2026, 10, 13))
 
+    def test_setting_an_anchor_keeps_a_zoneless_trip_zoneless(self):
+        # Q24: a trip with no zone keeps none until someone picks one on the trip itself. The Days
+        # control used to send the editor's device zone with a new start date.
+        from adventures.services.day_plan import build_days, set_anchor
+
+        trip = Collection.objects.create(user=self.user, name='Legacy', type='trip', timezone=None)
+        build_days(trip, 3)
+        set_anchor(trip, date(2026, 10, 10), timezone_name='America/New_York')
+        trip.refresh_from_db()
+        self.assertEqual((trip.start_date, trip.timezone), (date(2026, 10, 10), None))
+
+        response = plan_request(
+            self.client, trip, 'duration',
+            {'day_count': 3, 'start_date': '2026-10-12', 'timezone': 'America/New_York'},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        trip.refresh_from_db()
+        self.assertEqual((trip.start_date, trip.timezone), (date(2026, 10, 12), None))
+
     def test_plan_by_days_for_a_long_trip(self):
         year = self.make_trip(start=date(2026, 1, 1), end=date(2026, 12, 31))
         museum = self.location('Museum', year)

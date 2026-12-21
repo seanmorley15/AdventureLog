@@ -27,7 +27,7 @@
 	import RemoveStopConfirm from './RemoveStopConfirm.svelte';
 	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
-	import { defaultTimezone, localTimeZone } from '#lib/dateUtils.js';
+	import { localTimeZone } from '#lib/dateUtils.js';
 	import { applyDropdownFlip } from '#lib/utils/flipDropdown.js';
 	import { addedByCollaborator } from '#lib/collection-membership.js';
 	import { createEmptyLocation } from '#lib/location-draft.js';
@@ -1060,9 +1060,8 @@
 		const body: Record<string, unknown> = { day_count: durationCount };
 		const nextStart = durationStart || null;
 		if (nextStart !== (collection.start_date ?? null)) {
+			// The trip keeps its own zone, or none (Q24): a new start date never sets one.
 			body.start_date = nextStart;
-			// Keep a trip time zone the owner chose; a trip without one takes this browser's.
-			if (nextStart) body.timezone = defaultTimezone(collection);
 		}
 		const res = await dayAction('duration', body, true);
 		if (res.ok) {

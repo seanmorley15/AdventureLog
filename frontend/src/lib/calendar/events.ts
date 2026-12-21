@@ -144,11 +144,14 @@ export function buildEventTimes({
 	if (!startDateTime.isValid || !endDateTime.isValid) return null;
 
 	const startConverted = startDateTime.setZone(targetTimezone);
+	// The grid draws both ends on the start's clock, so the block keeps its true length; the
+	// arrival is told on its own clock.
+	const endOnGrid = endDateTime.setZone(targetTimezone);
 	const endConverted = endDateTime.setZone(endTargetTimezone);
 
 	return {
 		start: startConverted.toISO() || start,
-		end: endConverted.toISO() || end || start,
+		end: endOnGrid.toISO() || end || start,
 		formattedStart: startConverted.toFormat('ccc, LLL d • t ZZZZ'),
 		formattedEnd: endConverted.toFormat('ccc, LLL d • t ZZZZ'),
 		timezoneUsed: targetTimezone,
@@ -226,6 +229,24 @@ export function apiEventsToDisplayEvents(
 	return events
 		.map((event) => apiEventToDisplayEvent(event, mode, userTimezone, labels, dateFormat))
 		.filter((event): event is CalendarDisplayEvent => event !== null);
+}
+
+/** A timed ISO string's wall clock without its offset (``Z`` or ``±hh:mm``); a date is unchanged. */
+function wallClock(value: string): string {
+	return value.includes('T') ? value.replace(/(Z|[+-]\d{2}:?\d{2})$/, '') : value;
+}
+
+/**
+ * Events as the calendar grid takes them. Each event's times are already on the clock it should
+ * be drawn in (the trip's, the event's own or the viewer's). The grid converts any time that has
+ * an offset to the device zone, so the offset is dropped and the wall clock is drawn as written.
+ */
+export function toWallClockEvents(events: CalendarDisplayEvent[]): CalendarDisplayEvent[] {
+	return events.map((event) => ({
+		...event,
+		start: wallClock(event.start),
+		end: wallClock(event.end)
+	}));
 }
 
 export function filterCalendarEvents(

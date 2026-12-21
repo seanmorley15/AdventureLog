@@ -325,9 +325,8 @@
 				transportation.end_date || ''
 			);
 			if (!validation.valid) {
+				// Keep what was entered and refuse to save until it is fixed: never save another end.
 				dateError = validation.error || 'adventures.invalid_date_range';
-				transportation.end_date = null;
-				localEndDate = '';
 				return false;
 			}
 		}
@@ -891,7 +890,7 @@
 	>
 		<button
 			class="btn btn-primary gap-2"
-			disabled={!transportation.name || !transportation.type || isReverseGeocoding}
+			disabled={!transportation.name || !transportation.type || isReverseGeocoding || !!dateError}
 			onclick={handleSave}
 		>
 			{#if isReverseGeocoding}

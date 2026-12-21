@@ -285,7 +285,10 @@ def set_duration(collection, count, anchor=..., destination=None, target_day_id=
         return collection
 
 def set_anchor(collection, anchor, timezone_name=None):
-    """Set or clear the anchor and fill every lodging and transport date from its day."""
+    """
+    Set or clear the anchor and fill every lodging and transport date from its day. A trip that has
+    a zone takes ``timezone_name``; a trip with none keeps none.
+    """
     with transaction.atomic():
         collection = lock(collection)
         require_day_based(collection)
@@ -294,7 +297,9 @@ def set_anchor(collection, anchor, timezone_name=None):
         if collection.start_date != anchor:
             collection.start_date = anchor
             fields.append('start_date')
-        if timezone_name:
+        # A trip with no zone keeps none (Q24): its zone is set only by editing the trip, never as
+        # a side effect of dating its days (the planner sent the editor's device zone).
+        if timezone_name and collection.timezone:
             from core.timezones import validate_timezone
             from django.core.exceptions import ValidationError as DjangoValidationError
 

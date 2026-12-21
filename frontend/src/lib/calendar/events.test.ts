@@ -5,7 +5,8 @@ import {
 	apiEventToDisplayEvent,
 	buildCollectionCalendarEvents,
 	collectionTimezoneModes,
-	resolveCollectionTimezoneMode
+	resolveCollectionTimezoneMode,
+	toWallClockEvents
 } from './events';
 
 const labels = { eventTimezone: 'Event', localTimezone: 'Local' };
@@ -331,7 +332,8 @@ describe('global calendar: a journey lands in its own zone', () => {
 	it('shows the arrival on New York time in event timezone mode', () => {
 		const event = apiEventToDisplayEvent(flight, 'event', 'Europe/Berlin', labels)!;
 		expect(event.start).toBe('2027-01-10T08:00:00.000-08:00');
-		expect(event.end).toBe('2027-01-10T16:30:00.000-05:00');
+		// The grid block stays on the departure clock, so it keeps the flight's 5.5 hours.
+		expect(event.end).toBe('2027-01-10T13:30:00.000-08:00');
 		expect(event.extendedProps.formattedStart).toBe('Sun, Jan 10 • 8:00 AM PST');
 		expect(event.extendedProps.formattedEnd).toBe('Sun, Jan 10 • 4:30 PM EST');
 	});
@@ -343,8 +345,55 @@ describe('global calendar: a journey lands in its own zone', () => {
 			'UTC',
 			labels
 		)!;
-		expect(noArrivalZone.end).toBe('2027-01-10T13:30:00.000-08:00');
+		expect(noArrivalZone.extendedProps.formattedEnd).toBe('Sun, Jan 10 • 1:30 PM PST');
 		const mine = apiEventToDisplayEvent(flight, 'local', 'Europe/Berlin', labels)!;
 		expect(mine.end).toBe('2027-01-10T22:30:00.000+01:00');
+	});
+});
+
+describe('the calendar grid draws each event on the clock it was built in', () => {
+	// The grid library converts a time with an offset to the device zone (a New York device drew a
+	// 9:00 AM Tokyo check-in at 7:00 PM); a time without one is drawn as written.
+	const event = (start: string, end: string) =>
+		({ id: 'e', title: 'Hotel', start, end, extendedProps: {} }) as never;
+
+	it('drops the offset from timed events and keeps their wall clock', () => {
+		const [hotel] = toWallClockEvents([
+			event('2026-12-14T09:00:00.000+09:00', '2026-12-16T11:00:00.000+09:00')
+		]);
+		expect(hotel.start).toBe('2026-12-14T09:00:00.000');
+		expect(hotel.end).toBe('2026-12-16T11:00:00.000');
+		expect(
+			toWallClockEvents([event('2027-01-10T19:00:00Z', '2027-01-10T20:00:00-05:00')])[0]
+		).toMatchObject({
+			start: '2027-01-10T19:00:00',
+			end: '2027-01-10T20:00:00'
+		});
+	});
+
+	it('leaves dates and floating times alone', () => {
+		const [stay] = toWallClockEvents([event('2027-03-01', '2027-03-03')]);
+		expect([stay.start, stay.end]).toEqual(['2027-03-01', '2027-03-03']);
+		expect(toWallClockEvents([event('2027-05-03T14:00:00', '2027-05-03T15:00:00')])[0].start).toBe(
+			'2027-05-03T14:00:00'
+		);
+	});
+
+	it('a Tokyo trip drawn in the trip zone reaches the grid at 9:00 AM', () => {
+		const tokyo = trip([], {
+			timezone: 'Asia/Tokyo',
+			lodging: [
+				{
+					id: 'stay-1',
+					name: 'Hotel',
+					check_in: '2026-12-14T00:00:00Z',
+					check_out: '2026-12-16T02:00:00Z',
+					timezone: 'Asia/Tokyo'
+				}
+			]
+		} as unknown as Partial<Collection>);
+		const drawn = buildCollectionCalendarEvents(tokyo, 'trip', 'America/New_York', labels, t);
+		const hotel = toWallClockEvents(drawn).find((e) => e.id === 'lodging-stay-1')!;
+		expect(hotel.start).toBe('2026-12-14T09:00:00.000');
 	});
 });
