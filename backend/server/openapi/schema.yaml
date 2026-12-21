@@ -7611,7 +7611,8 @@ paths:
   /api/integrations/immich/search/:
     get:
       operationId: immich_search
-      description: Smart search by `query`, or the photos taken on a `date`.
+      description: Smart search by `query`, or the photos taken on a `date` (a day
+        in `tz`, else UTC).
       summary: Search your photos
       parameters:
       - in: query
@@ -7626,6 +7627,13 @@ paths:
           type: string
           minLength: 1
         description: Smart (CLIP) search text.
+      - in: query
+        name: tz
+        schema:
+          type: string
+          minLength: 1
+        description: The IANA zone `date` is a day in, e.g. the trip's. An unknown
+          zone is refused. Without it the day runs midnight to midnight UTC.
       tags:
       - Integrations
       security:

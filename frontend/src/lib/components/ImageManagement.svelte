@@ -125,6 +125,8 @@
 		immichIntegration?: boolean;
 		copyImmichLocally?: boolean;
 		defaultDate?: string;
+		/** The zone `defaultDate` is a day in, for the Immich date search. */
+		timezone?: string | null;
 		/** Google photo URLs from place search; imported only when the user chooses. */
 		pendingGooglePhotoUrls?: string[];
 		// Import temporary recommendation images (id starting with 'rec-') once objectId is available
@@ -139,6 +141,7 @@
 		immichIntegration = false,
 		copyImmichLocally = false,
 		defaultDate = '',
+		timezone = null,
 		pendingGooglePhotoUrls = $bindable([]),
 		importInProgress = $bindable(false)
 	}: Props = $props();
@@ -648,6 +651,7 @@
 						{contentType}
 						{copyImmichLocally}
 						{defaultDate}
+						{timezone}
 						on:localImage={handleImmichLocalImage}
 						on:remoteImmichSaved={handleImmichImageSaved}
 					/>

@@ -2277,7 +2277,7 @@ export interface paths {
         };
         /**
          * Search your photos
-         * @description Smart search by `query`, or the photos taken on a `date`.
+         * @description Smart search by `query`, or the photos taken on a `date` (a day in `tz`, else UTC).
          */
         get: operations["immich_search"];
         put?: never;
@@ -16560,6 +16560,8 @@ export interface operations {
                 date?: string;
                 /** @description Smart (CLIP) search text. */
                 query?: string;
+                /** @description The IANA zone `date` is a day in, e.g. the trip's. An unknown zone is refused. Without it the day runs midnight to midnight UTC. */
+                tz?: string;
             };
             header?: never;
             path?: never;

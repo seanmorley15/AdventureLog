@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import datetime, time, timedelta, timezone as dt_timezone
+from zoneinfo import ZoneInfo
 
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
@@ -246,11 +247,20 @@ class ImmichViewSet(viewsets.GenericViewSet):
 
     # -- Browsing ------------------------------------------------------------------------
 
-    def _build_date_range_arguments(self, selected_date):
-        next_day = selected_date + timedelta(days=1)
+    def _build_date_range_arguments(self, selected_date, tz_name=None):
+        """
+        The day ``selected_date`` as Immich's UTC ``takenAfter``/``takenBefore``: local midnight to
+        the next local midnight in ``tz_name`` (a daylight-saving day is 23 or 25 hours), or UTC.
+        """
+        zone = ZoneInfo(tz_name) if tz_name else dt_timezone.utc
+
+        def utc_midnight(day):
+            local = datetime.combine(day, time.min, tzinfo=zone)
+            return local.astimezone(dt_timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+
         return {
-            'takenAfter': f'{selected_date.strftime("%Y-%m-%d")}T00:00:00.000Z',
-            'takenBefore': f'{next_day.strftime("%Y-%m-%d")}T00:00:00.000Z',
+            'takenAfter': utc_midnight(selected_date),
+            'takenBefore': utc_midnight(selected_date + timedelta(days=1)),
         }
 
     def _paginate_immich_assets(self, integration, request, items):
@@ -338,7 +348,7 @@ class ImmichViewSet(viewsets.GenericViewSet):
         """
         Search your photos
 
-        Smart search by `query`, or the photos taken on a `date`.
+        Smart search by `query`, or the photos taken on a `date` (a day in `tz`, else UTC).
         """
         integration = self.get_integration()
         params = validated(ImmichSearchQuerySerializer, request.query_params)
@@ -346,7 +356,7 @@ class ImmichViewSet(viewsets.GenericViewSet):
         if params.get('query'):
             arguments['query'] = params['query']
         if params.get('date'):
-            arguments.update(self._build_date_range_arguments(params['date']))
+            arguments.update(self._build_date_range_arguments(params['date'], params.get('tz')))
         return self._fetch_immich_search_assets(
             integration, request, arguments, search_type='smart' if params.get('query') else 'metadata',
         )

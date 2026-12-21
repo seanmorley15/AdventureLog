@@ -1,6 +1,8 @@
 from .models import EndurainIntegration, ImmichIntegration, WandererIntegration
 from rest_framework import serializers
 
+from core.timezones import validate_timezone
+
 
 class WandererIntegrationSerializer(serializers.ModelSerializer):
     api_key = serializers.CharField(write_only=True, required=False)
@@ -48,6 +50,13 @@ class ImmichIntegrationSerializer(serializers.ModelSerializer):
 class ImmichSearchQuerySerializer(serializers.Serializer):
     query = serializers.CharField(required=False, help_text='Smart (CLIP) search text.')
     date = serializers.DateField(required=False, help_text='Photos taken on this day.')
+    tz = serializers.CharField(
+        required=False, validators=[validate_timezone],
+        help_text=(
+            "The IANA zone `date` is a day in, e.g. the trip's. An unknown zone is refused. "
+            'Without it the day runs midnight to midnight UTC.'
+        ),
+    )
 
     def validate(self, attrs):
         if not attrs.get('query') and not attrs.get('date'):

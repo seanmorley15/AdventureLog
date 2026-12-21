@@ -8,6 +8,7 @@
 	import CloseIcon from '~icons/mdi/close';
 	import type { ImmichAlbum } from '#lib/types.js';
 	import { debounce } from '#lib';
+	import { isKnownTimezone } from '#lib/dateUtils.js';
 	import DateInput from './shared/DateInput.svelte';
 
 	interface Props {
@@ -16,13 +17,16 @@
 		objectId?: string;
 		contentType?: string;
 		defaultDate?: string;
+		/** The zone a searched date is a day in (e.g. the trip's). Without it the server uses UTC. */
+		timezone?: string | null;
 	}
 
 	let {
 		copyImmichLocally = false,
 		objectId = '',
 		contentType = 'location',
-		defaultDate = ''
+		defaultDate = '',
+		timezone = null
 	}: Props = $props();
 
 	// Component state
@@ -61,6 +65,8 @@
 			params.append('query', immichSearchValue);
 		} else if (selectedDate && searchCategory === 'date') {
 			params.append('date', selectedDate);
+			// The server refuses a zone it does not know, so such a zone (a device's) is left out.
+			if (isKnownTimezone(timezone)) params.append('tz', timezone!);
 		}
 
 		return params.toString();

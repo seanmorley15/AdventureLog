@@ -10,6 +10,7 @@
 		Trail
 	} from '#lib/types.js';
 	import { parseImmichIntegration } from '#lib/integrations.js';
+	import { defaultTimezone } from '#lib/dateUtils.js';
 	import EditorDialog from '#lib/components/shared/EditorDialog.svelte';
 	import TrailComposer from '#lib/components/trails/TrailComposer.svelte';
 	import ActivityComposer from '#lib/components/activities/ActivityComposer.svelte';
@@ -151,6 +152,8 @@
 			objectId={day.id}
 			contentType="collectionitineraryday"
 			defaultSearchTerm={day.name || collection.name}
+			defaultDate={day.date ?? ''}
+			timezone={defaultTimezone(collection)}
 			{immichIntegration}
 			{copyImmichLocally}
 			on:imagesUpdated={(event) => rememberPhotos(event.detail)}
