@@ -219,21 +219,29 @@
 		}
 	}
 
-	// An edit updates the list and stays here; a new collection opens on its own page (T10).
+	// An edit updates its card in whichever tab holds it (owned, shared or archived) and stays
+	// here; only a new collection opens on its own page (T10).
 	function saveOrCreate(event: CustomEvent<SlimCollection>) {
-		if (collections.find((collection) => collection.id === event.detail.id)) {
-			collections = collections.map((collection) => {
-				if (collection.id === event.detail.id) {
-					return event.detail;
-				}
-				return collection;
-			});
-			isShowingCollectionModal = false;
+		const saved = event.detail;
+		const holds = (list: SlimCollection[]) => list.some((collection) => collection.id === saved.id);
+		const update = (list: SlimCollection[]) =>
+			list.map((collection) =>
+				collection.id === saved.id ? { ...collection, ...saved } : collection
+			);
+		isShowingCollectionModal = false;
+		if (
+			collectionToEdit?.id === saved.id ||
+			holds(collections) ||
+			holds(sharedCollections) ||
+			holds(archivedCollections)
+		) {
+			collections = update(collections);
+			sharedCollections = update(sharedCollections);
+			archivedCollections = update(archivedCollections);
 			return;
 		}
-		collections = [event.detail, ...collections];
-		isShowingCollectionModal = false;
-		void goto(`/collections/${event.detail.id}`);
+		collections = [saved, ...collections];
+		void goto(`/collections/${saved.id}`);
 	}
 
 	function duplicateCollectionInList(event: CustomEvent<SlimCollection | Collection>) {

@@ -288,7 +288,8 @@ class CollectionSerializer(CollectionSummaryMixin, CustomModelSerializer):
             validate_timezone(value)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages[0])
-        return value or 'UTC'
+        # An explicit null (or blank) is "no time zone": planned times float (Q24), not UTC.
+        return value or None
 
     @transaction.atomic
     def create(self, validated_data):

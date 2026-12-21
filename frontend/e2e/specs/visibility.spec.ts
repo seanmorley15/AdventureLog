@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import { newCredentials, signUp } from '../support/accounts';
-import { openNewCollection } from '../support/trip';
+import { expectNewCollectionPage, openNewCollection } from '../support/trip';
 
 // #1226: a profile can be shown to signed-in users only.
 test('a profile can be shown to signed-in users only', async ({ page }) => {
@@ -32,8 +32,7 @@ test('a collection shown to everyone signed in opens for other accounts only', a
 		'true'
 	);
 	await sheet.getByRole('button', { name: 'Close' }).first().click();
-	await page.getByRole('link', { name }).first().click();
-	await expect(page).toHaveURL(/\/collections\/[0-9a-f-]{36}/);
+	await expectNewCollectionPage(page, name);
 	const url = page.url().split('?')[0];
 
 	const other = await browser.newContext({ storageState: { cookies: [], origins: [] } });

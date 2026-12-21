@@ -5,6 +5,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.recorder import MigrationRecorder
 from django.test import TransactionTestCase
+from rest_framework.test import APITestCase
 
 BEFORE = [('adventures', '0102_activity_trail_set_null')]
 AFTER = [('adventures', '0103_legacy_utc_trip_zone')]
@@ -78,3 +79,39 @@ class LegacyZoneMigrationTests(TransactionTestCase):
         self.migrate(AFTER)
 
         self.assertEqual(self.zones(made), {'before_upgrade': None, 'after_upgrade': 'UTC'})
+
+
+class TripZoneApiTests(APITestCase):
+    """A trip with no zone stays without one until someone picks a zone (Q24)."""
+
+    def setUp(self):
+        from datetime import date
+
+        from adventures.models import Collection
+        from adventures.services.day_plan import convert_collection
+        from adventures.tests.base import make_user
+
+        self.user = make_user('zone-api-user')
+        self.trip = Collection.objects.create(
+            user=self.user, name='Old trip', type='trip', start_date=date(2027, 1, 10), end_date=date(2027, 1, 12),
+            timezone='America/New_York',
+        )
+        convert_collection(self.trip)
+        self.client.force_authenticate(self.user)
+
+    def patch(self, body):
+        response = self.client.patch(f'/api/collections/{self.trip.id}/', body, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.trip.refresh_from_db()
+        return response
+
+    def test_an_explicit_null_clears_the_zone(self):
+        response = self.patch({'timezone': None})
+        self.assertIsNone(self.trip.timezone)
+        self.assertIsNone(response.json()['timezone'])
+
+    def test_an_edit_without_the_field_leaves_no_zone_alone(self):
+        self.trip.timezone = None
+        self.trip.save(update_fields=['timezone'])
+        self.patch({'name': 'Renamed'})
+        self.assertEqual((self.trip.name, self.trip.timezone), ('Renamed', None))

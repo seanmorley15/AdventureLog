@@ -92,6 +92,7 @@ export function buildEventTimes({
 	start,
 	end,
 	timezone,
+	endTimezone,
 	mode,
 	allDay,
 	userTimezone,
@@ -102,6 +103,8 @@ export function buildEventTimes({
 	start: string | null;
 	end: string | null;
 	timezone: string | null | undefined;
+	// A journey's arrival zone. In 'event' mode the end is read and shown on that clock.
+	endTimezone?: string | null;
 	mode: CalendarTimezoneMode;
 	allDay: boolean;
 	userTimezone: string;
@@ -113,6 +116,8 @@ export function buildEventTimes({
 
 	const eventTimezone = timezone || userTimezone;
 	const targetTimezone = mode === 'local' ? userTimezone : eventTimezone;
+	const eventEndTimezone = endTimezone || eventTimezone;
+	const endTargetTimezone = mode === 'local' ? userTimezone : eventEndTimezone;
 
 	if (allDay) {
 		const startDate = start.split('T')[0];
@@ -135,11 +140,11 @@ export function buildEventTimes({
 	}
 
 	const startDateTime = DateTime.fromISO(start, { zone: eventTimezone });
-	const endDateTime = DateTime.fromISO(end || start, { zone: eventTimezone });
+	const endDateTime = DateTime.fromISO(end || start, { zone: eventEndTimezone });
 	if (!startDateTime.isValid || !endDateTime.isValid) return null;
 
 	const startConverted = startDateTime.setZone(targetTimezone);
-	const endConverted = endDateTime.setZone(targetTimezone);
+	const endConverted = endDateTime.setZone(endTargetTimezone);
 
 	return {
 		start: startConverted.toISO() || start,
@@ -169,6 +174,7 @@ export function apiEventToDisplayEvent(
 		start: event.start,
 		end: event.end,
 		timezone: event.timezone,
+		endTimezone: event.end_timezone,
 		mode,
 		allDay,
 		userTimezone,

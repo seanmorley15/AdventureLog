@@ -20,6 +20,8 @@ export type CalendarApiEvent = {
 	end: string;
 	all_day: boolean;
 	timezone: string | null;
+	// The zone the event ends in: a journey's arrival zone, else the same as ``timezone``.
+	end_timezone?: string | null;
 	color: string;
 	icon: string;
 	category: string;

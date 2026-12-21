@@ -21,11 +21,23 @@ export async function openNewCollection(page: Page): Promise<Locator> {
 	return dialog;
 }
 
-/** Create a trip (a collection with dates, which unlocks the day planner) and open it. */
+/**
+ * A new collection opens on its own page once it is saved (and, with "Save & share", once its
+ * share sheet closes). Wait for that page and return the collection's id from its URL.
+ */
+export async function expectNewCollectionPage(page: Page, name: string): Promise<string> {
+	await expect(page).toHaveURL(/\/collections\/[0-9a-f-]{36}/);
+	await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+	const id = new URL(page.url()).pathname.match(/\/collections\/([0-9a-f-]{36})/)?.[1];
+	if (!id) throw new Error(`No collection id in ${page.url()}`);
+	return id;
+}
+
+/** Create a trip (a collection with dates, which unlocks the day planner); it opens on its page. */
 export async function createTrip(
 	page: Page,
 	trip: { name: string; description?: string; start: string; end: string }
-) {
+): Promise<string> {
 	const dialog = await openNewCollection(page);
 	await dialog.getByRole('textbox', { name: 'Name*' }).fill(trip.name);
 	if (trip.description) {
@@ -38,10 +50,7 @@ export async function createTrip(
 	await typeDate(dialog.getByRole('textbox', { name: 'End Date' }), trip.end);
 	await dialog.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(dialog).toBeHidden();
-
-	await page.getByRole('link', { name: trip.name }).first().click();
-	await expect(page).toHaveURL(/\/collections\/[0-9a-f-]{36}/);
-	await expect(page.getByRole('heading', { name: trip.name, level: 1 })).toBeVisible();
+	return expectNewCollectionPage(page, trip.name);
 }
 
 /** A section of the Plan tab: a day number, or `global` (trip-wide) / `ideas`. */

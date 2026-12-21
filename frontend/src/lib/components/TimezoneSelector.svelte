@@ -11,13 +11,16 @@
 		label?: string | null;
 		size?: 'xs' | 'sm' | 'md';
 		class?: string;
+		// Called when the person picks a zone from the list (not when the browser zone is filled in).
+		onselect?: (timezone: string) => void;
 	}
 
 	let {
 		selectedTimezone = $bindable(),
 		label = null,
 		size = 'md',
-		class: className
+		class: className,
+		onselect
 	}: Props = $props();
 
 	if (!selectedTimezone) {
@@ -48,6 +51,7 @@
 
 	function selectTimezone(tz: string) {
 		selectedTimezone = tz;
+		onselect?.(tz);
 		searchQuery = '';
 		// Close after this click finishes so the same click cannot reopen the trigger.
 		setTimeout(() => popoverElement?.hidePopover(), 0);

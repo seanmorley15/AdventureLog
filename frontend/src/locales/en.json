@@ -1080,6 +1080,7 @@
 		"n_locations_removed": "{count, plural, one {# location removed from this collection.} other {# locations removed from this collection.}}",
 		"trip_timezone": "Trip time zone",
 		"trip_timezone_hint": "New visits, stays and journeys in this trip start in this time zone.",
+		"trip_timezone_unset": "This trip has no time zone yet, so planned times show the same clock to everyone. Pick one to set it.",
 		"save_and_share": "Save & share",
 		"collection_created": "Collection created successfully!",
 		"error_creating_collection": "Error creating collection",

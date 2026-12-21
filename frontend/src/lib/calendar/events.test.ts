@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Collection, CollectionItineraryItem } from '#lib/types.js';
+import type { CalendarApiEvent } from './types';
 import {
+	apiEventToDisplayEvent,
 	buildCollectionCalendarEvents,
 	collectionTimezoneModes,
 	resolveCollectionTimezoneMode
@@ -301,5 +303,48 @@ describe('collection calendar: trip timezone (#1458)', () => {
 		expect(collectionTimezoneModes({ timezone: undefined })).toEqual(['local']);
 		expect(resolveCollectionTimezoneMode('trip', { timezone: undefined })).toBe('local');
 		expect(resolveCollectionTimezoneMode('event', { timezone: 'Asia/Tokyo' })).toBe('trip');
+	});
+});
+
+describe('global calendar: a journey lands in its own zone', () => {
+	// 08:00 in Los Angeles; lands 16:30 in New York (13:30 Los Angeles time).
+	const flight: CalendarApiEvent = {
+		id: 'transportation-1',
+		type: 'transportation',
+		title: 'LAX to JFK',
+		start: '2027-01-10T16:00:00Z',
+		end: '2027-01-10T21:30:00Z',
+		all_day: false,
+		timezone: 'America/Los_Angeles',
+		end_timezone: 'America/New_York',
+		color: '',
+		icon: '✈️',
+		category: 'plane',
+		location_label: '',
+		description: '',
+		url: '',
+		resource_id: '1',
+		collection_id: null,
+		collection_name: null
+	};
+
+	it('shows the arrival on New York time in event timezone mode', () => {
+		const event = apiEventToDisplayEvent(flight, 'event', 'Europe/Berlin', labels)!;
+		expect(event.start).toBe('2027-01-10T08:00:00.000-08:00');
+		expect(event.end).toBe('2027-01-10T16:30:00.000-05:00');
+		expect(event.extendedProps.formattedStart).toBe('Sun, Jan 10 • 8:00 AM PST');
+		expect(event.extendedProps.formattedEnd).toBe('Sun, Jan 10 • 4:30 PM EST');
+	});
+
+	it('falls back to the departure zone, and draws both ends in my zone when asked', () => {
+		const noArrivalZone = apiEventToDisplayEvent(
+			{ ...flight, end_timezone: null },
+			'event',
+			'UTC',
+			labels
+		)!;
+		expect(noArrivalZone.end).toBe('2027-01-10T13:30:00.000-08:00');
+		const mine = apiEventToDisplayEvent(flight, 'local', 'Europe/Berlin', labels)!;
+		expect(mine.end).toBe('2027-01-10T22:30:00.000+01:00');
 	});
 });

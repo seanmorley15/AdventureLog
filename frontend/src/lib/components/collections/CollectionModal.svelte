@@ -68,6 +68,10 @@
 	let dayCount = $state<number | null>(null);
 	// Where the trip happens. New visits, stays and journeys in it start in this zone (#653, #801).
 	let tripTimezone = $state(defaultTimezone(null));
+	// A trip saved with no zone (Q24) keeps none until a zone is picked here; the picker only shows
+	// this browser's zone as a suggestion.
+	const zonelessTrip = $derived(collectionToEdit?.type === 'trip' && !collectionToEdit?.timezone);
+	let tripTimezonePicked = $state(false);
 	let isSaving = $state(false);
 	// A collection just made with "Save & share": the form gives way to its share sheet (#967).
 	let sharing = $state<Collection | null>(null);
@@ -155,6 +159,7 @@
 		dayCount = collectionToEdit?.day_count ?? null;
 		planMode = collectionToEdit?.day_count ? 'days' : 'dates';
 		tripTimezone = defaultTimezone(collectionToEdit);
+		tripTimezonePicked = false;
 	});
 
 	function selectCover(imageId: string | null) {
@@ -274,7 +279,7 @@
 		} else if (!usesDayCount) {
 			payload.end_date = collection.end_date;
 		}
-		if (collection.type === 'trip') {
+		if (collection.type === 'trip' && (!zonelessTrip || tripTimezonePicked)) {
 			payload.timezone = tripTimezone;
 		}
 
@@ -604,8 +609,13 @@
 											<TimezoneSelector
 												bind:selectedTimezone={tripTimezone}
 												label={$t('collection.trip_timezone')}
+												onselect={() => (tripTimezonePicked = true)}
 											/>
-											<p class="field-hint">{$t('collection.trip_timezone_hint')}</p>
+											<p class="field-hint">
+												{zonelessTrip && !tripTimezonePicked
+													? $t('collection.trip_timezone_unset')
+													: $t('collection.trip_timezone_hint')}
+											</p>
 										</div>
 									{/if}
 								</div>
