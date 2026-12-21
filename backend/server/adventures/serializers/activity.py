@@ -6,7 +6,7 @@ from adventures.services.travelers import visible_travelers
 from adventures.models import Activity, Collection, Trail, Visit
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
-from core.serializers import CustomModelSerializer
+from core.serializers import CustomModelSerializer, reject_end_before_start
 from core.public_url import build_media_url
 from adventures.utils.geojson import cached_gpx_geojson
 from adventures.utils.sports_types import SPORT_TYPE_CHOICES
@@ -570,6 +570,7 @@ class VisitSerializer(serializers.ModelSerializer):
         return data
 
     def validate(self, attrs):
+        dates_sent = 'start_date' in attrs or 'end_date' in attrs
         for field in ('start_date', 'end_date'):
             if field in attrs and attrs[field] is not None:
                 attrs[field] = ensure_aware_utc(attrs[field])
@@ -584,6 +585,10 @@ class VisitSerializer(serializers.ModelSerializer):
             if normalized_end is not None:
                 attrs['end_date'] = normalized_end
 
+        # After the all-day normalization, so a legacy end-of-day end is judged by its day. The
+        # normalization fills both dates in, so a PATCH that sent neither is left unchecked here.
+        if dates_sent:
+            reject_end_before_start(self, attrs, 'start_date', 'end_date', 'A visit cannot end before it starts.')
         return attrs
 
     def create(self, validated_data):

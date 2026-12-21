@@ -5,7 +5,7 @@ import gpxpy
 from adventures.models import ChecklistItem, Note, Transportation, Checklist, Lodging
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
-from core.serializers import CustomModelSerializer
+from core.serializers import CustomModelSerializer, reject_end_before_start
 from geopy.distance import geodesic
 from adventures.utils.geojson import cached_gpx_distance_km
 from core.geo import point_to_lat_lon
@@ -33,6 +33,11 @@ class TransportationSerializer(MediaFieldsMixin, TransportationCoordinateMixin, 
             'travel_duration_minutes'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'user', 'distance', 'travel_duration_minutes']
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        reject_end_before_start(self, attrs, 'date', 'end_date', 'Arrival cannot be before departure.')
+        return attrs
 
     @extend_schema_field(serializers.FloatField(allow_null=True, help_text='Kilometers between the two ends.'))
     def get_distance(self, obj):
@@ -124,6 +129,11 @@ class LodgingSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomModel
             'collection', 'created_at', 'updated_at', 'type', 'timezone', 'images', 'attachments'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'user']
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        reject_end_before_start(self, attrs, 'check_in', 'check_out', 'Check-out cannot be before check-in.')
+        return attrs
 
 
 class NoteSerializer(CustomModelSerializer):
