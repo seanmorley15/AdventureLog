@@ -16,6 +16,7 @@
 		resolveDateFormatLocale
 	} from '#lib/dateFormat.js';
 	import { attachPopoverFlip } from '#lib/utils/flipDropdown.js';
+	import { pickerViewDate } from '#lib/dateUtils.js';
 
 	interface Props {
 		value?: string | null;
@@ -32,6 +33,10 @@
 		clearable?: boolean;
 		onchange?: (value: string | null) => void;
 		class?: string;
+		/** The date an empty picker opens on, e.g. an end picker's start date (#757). Else today. */
+		defaultView?: string | null;
+		/** The HH:MM a picked date gets when the value has no time yet. Else 00:00. */
+		defaultTime?: string;
 	}
 
 	let {
@@ -48,7 +53,9 @@
 		size = 'md',
 		clearable = true,
 		onchange,
-		class: className
+		class: className,
+		defaultView = null,
+		defaultTime = undefined
 	}: Props = $props();
 
 	// Cally registers custom elements and touches `document` at import time — client only.
@@ -181,7 +188,7 @@
 		if (!newDate) return;
 
 		if (showTime) {
-			value = `${newDate}T${timePart || '00:00'}`;
+			value = `${newDate}T${hasTime ? timePart : defaultTime || '00:00'}`;
 		} else {
 			value = newDate;
 		}
@@ -255,7 +262,10 @@
 	const capturePopover: Attachment<HTMLDivElement> = (element) => {
 		popoverElement = element;
 		const onToggle = (event: Event) => {
-			if ((event as ToggleEvent).newState === 'open') viewDate = datePart;
+			if ((event as ToggleEvent).newState !== 'open') return;
+			viewDate = pickerViewDate(value, defaultView);
+			// An empty picker opens on its default view rather than today.
+			if (!datePart && viewDate && calendarElement) calendarElement.focusedDate = viewDate;
 		};
 		element.addEventListener('toggle', onToggle);
 		const detachFlip = attachPopoverFlip(element, () => document.getElementById(uniqueId), 320);

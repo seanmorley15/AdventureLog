@@ -38,8 +38,20 @@ export function resolveDateFormatLocale(
 	return PREFERENCE_LOCALES[preference];
 }
 
-export function prefersHour12(preference: DateFormatPreference = DEFAULT_DATE_FORMAT): boolean {
-	return preference === 'locale' || preference === 'mdy';
+/**
+ * Whether times use a 12-hour clock: the browser locale's own clock for `'locale'` (German is
+ * 24-hour, US English 12-hour), else the clock of the chosen format's locale (only MM/DD/YYYY).
+ */
+export function prefersHour12(
+	preference: DateFormatPreference = DEFAULT_DATE_FORMAT,
+	locale: string = resolveDateFormatLocale('locale')
+): boolean {
+	if (preference !== 'locale') return preference === 'mdy';
+	try {
+		return new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hour12 ?? false;
+	} catch {
+		return false;
+	}
 }
 
 /** Format an HH:MM clock time using the user's date preference (12h or 24h). */

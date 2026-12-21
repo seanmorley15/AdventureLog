@@ -82,22 +82,71 @@ export function toDateOnlyLocal(localDate: string): string {
 	return localDate.split('T')[0];
 }
 
-/** Add default start/end times when switching from all-day to timed inputs. */
-export function toTimedLocalDefault(localDate: string, end = false): string {
+/**
+ * Add default start/end times when switching from all-day to timed inputs: midnight and 23:59,
+ * or the given `clock` (HH:MM), as a lodging's hotel hours.
+ */
+export function toTimedLocalDefault(localDate: string, end = false, clock?: string): string {
 	if (!localDate) return '';
 	const datePart = toDateOnlyLocal(localDate);
-	return end ? `${datePart}T23:59` : `${datePart}T00:00`;
+	return `${datePart}T${clock ?? (end ? '23:59' : '00:00')}`;
+}
+
+/** Hotel hours (Q30): a new lodging checks in at 3 PM and out at 11 AM, in its own zone. */
+export const LODGING_CHECK_IN_CLOCK = '15:00';
+export const LODGING_CHECK_OUT_CLOCK = '11:00';
+
+/**
+ * The check-out a new stay gets from its check-in (a datetime-local value or a date): the next
+ * morning at 11 AM, or the next day for an all-day stay. Empty without a check-in.
+ */
+export function defaultLodgingCheckOut(localStart: string, allDay: boolean): string {
+	if (!localStart) return '';
+	const next = DateTime.fromISO(toDateOnlyLocal(localStart), { zone: 'UTC' }).plus({ days: 1 });
+	if (!next.isValid) return '';
+	const day = next.toISODate() ?? '';
+	return allDay ? day : `${day}T${LODGING_CHECK_OUT_CLOCK}`;
 }
 
 /**
- * Validate date ranges using UTC comparison
+ * The arrival a new journey gets from its departure (T11): its start date when all-day; when
+ * timed, the departure moment read in the arrival zone, so it is never before the departure.
+ * Empty without a departure.
+ */
+export function defaultTransportEnd(
+	localStart: string,
+	allDay: boolean,
+	departureZone: string,
+	arrivalZone: string
+): string {
+	if (!localStart) return '';
+	if (allDay) return toDateOnlyLocal(localStart);
+	const start = DateTime.fromISO(localStart, { zone: departureZone || 'UTC' });
+	if (!start.isValid) return '';
+	return start.setZone(arrivalZone || departureZone || 'UTC').toFormat("yyyy-MM-dd'T'HH:mm");
+}
+
+/**
+ * The date (YYYY-MM-DD) a date picker opens on (#757): its own value's, else `defaultView`'s (an
+ * end picker passes the start), else none, which opens on today.
+ */
+export function pickerViewDate(
+	value: string | null | undefined,
+	defaultView: string | null | undefined
+): string {
+	return toDateOnlyLocal(value || '') || toDateOnlyLocal(defaultView || '');
+}
+
+/**
+ * Whether an end may follow a start, comparing the two moments (so an arrival at an earlier
+ * local clock in another zone is fine). `error` is an i18n key for the form to show.
  */
 export function validateDateRange(
 	startDate: string,
 	endDate: string
 ): { valid: boolean; error?: string } {
 	if (endDate && !startDate) {
-		return { valid: false, error: 'Start date is required when end date is provided' };
+		return { valid: false, error: 'adventures.start_required_for_end' };
 	}
 	if (
 		startDate &&
@@ -105,7 +154,7 @@ export function validateDateRange(
 		DateTime.fromISO(startDate, { zone: 'utc' }).toMillis() >
 			DateTime.fromISO(endDate, { zone: 'utc' }).toMillis()
 	) {
-		return { valid: false, error: 'Start date must be before end date (based on UTC)' };
+		return { valid: false, error: 'adventures.end_before_start' };
 	}
 	return { valid: true };
 }

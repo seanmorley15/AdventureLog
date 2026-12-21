@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+	defaultLodgingCheckOut,
 	defaultTimezone,
+	defaultTransportEnd,
+	LODGING_CHECK_IN_CLOCK,
+	LODGING_CHECK_OUT_CLOCK,
+	pickerViewDate,
 	getEntitiesInDateRange,
 	getEntitiesOutsideDateRange,
 	inclusiveDayCount,
@@ -80,6 +85,50 @@ describe('all-day input helpers', () => {
 		expect(toTimedLocalDefault('2027-06-01', true)).toBe('2027-06-01T23:59');
 		expect(toTimedLocalDefault('')).toBe('');
 	});
+
+	it('uses a given clock, as lodging does for hotel hours (Q30)', () => {
+		expect(toTimedLocalDefault('2027-06-01', false, LODGING_CHECK_IN_CLOCK)).toBe(
+			'2027-06-01T15:00'
+		);
+		expect(toTimedLocalDefault('2027-06-03T09:30', true, LODGING_CHECK_OUT_CLOCK)).toBe(
+			'2027-06-03T11:00'
+		);
+	});
+});
+
+describe('defaultLodgingCheckOut (Q30)', () => {
+	it('checks out the next morning at 11 AM, or the next day for an all-day stay', () => {
+		expect(defaultLodgingCheckOut('2027-06-01T15:00', false)).toBe('2027-06-02T11:00');
+		expect(defaultLodgingCheckOut('2027-06-30T22:00', false)).toBe('2027-07-01T11:00');
+		expect(defaultLodgingCheckOut('2027-06-01', true)).toBe('2027-06-02');
+		expect(defaultLodgingCheckOut('', true)).toBe('');
+	});
+});
+
+describe('defaultTransportEnd (T11)', () => {
+	it('ends an all-day journey on its start date', () => {
+		expect(defaultTransportEnd('2027-06-01', true, 'UTC', 'UTC')).toBe('2027-06-01');
+	});
+
+	it('ends a timed journey at its departure, read in the arrival zone', () => {
+		expect(defaultTransportEnd('2027-06-01T09:00', false, 'Europe/London', 'Europe/London')).toBe(
+			'2027-06-01T09:00'
+		);
+		// 7 PM in New York is midnight in London: never before the departure.
+		expect(
+			defaultTransportEnd('2027-06-01T19:00', false, 'America/New_York', 'Europe/London')
+		).toBe('2027-06-02T00:00');
+		expect(defaultTransportEnd('', false, 'UTC', 'UTC')).toBe('');
+	});
+});
+
+describe('pickerViewDate (#757)', () => {
+	it("opens on the picker's own date, else on the start date, else on nothing", () => {
+		expect(pickerViewDate('2027-06-05T11:00', '2027-06-01T15:00')).toBe('2027-06-05');
+		expect(pickerViewDate('', '2027-06-01T15:00')).toBe('2027-06-01');
+		expect(pickerViewDate(null, '2027-06-01')).toBe('2027-06-01');
+		expect(pickerViewDate('', undefined)).toBe('');
+	});
 });
 
 describe('validateDateRange', () => {
@@ -97,7 +146,10 @@ describe('validateDateRange', () => {
 	it('rejects an end before the start', () => {
 		const result = validateDateRange('2027-06-02T10:00:00Z', '2027-06-01T10:00:00Z');
 		expect(result.valid).toBe(false);
-		expect(result.error).toBeTruthy();
+		expect(result.error).toBe('adventures.end_before_start');
+		expect(validateDateRange('', '2027-06-02T10:00:00Z').error).toBe(
+			'adventures.start_required_for_end'
+		);
 	});
 });
 

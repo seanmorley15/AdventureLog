@@ -23,7 +23,9 @@
 	import { TRANSPORTATION_TYPES_ICONS } from '#lib';
 	import MarkdownEditor from '../MarkdownEditor.svelte';
 	import TimezoneSelector from '../TimezoneSelector.svelte';
-	import { defaultTimezone } from '#lib/dateUtils.js';
+	import { defaultTimezone, defaultTransportEnd } from '#lib/dateUtils.js';
+	import { apiErrorMessage } from '#lib/api/index.js';
+	import { addToast } from '#lib/toasts.js';
 	import MoneyInput from '../shared/MoneyInput.svelte';
 	import DateInput from '../shared/DateInput.svelte';
 	import { DEFAULT_CURRENCY, normalizeMoneyPayload, toMoneyValue } from '#lib/money.js';
@@ -291,7 +293,7 @@
 		const arrivalZone = selectedEndTimezone || departureZone;
 
 		if (localEndDate && !localStartDate) {
-			dateError = 'Start date is required when end date is provided';
+			dateError = 'adventures.start_required_for_end';
 			localEndDate = '';
 			transportation.end_date = null;
 		}
@@ -304,39 +306,15 @@
 			: null;
 
 		if (!localEndDate && localStartDate && autoFillEnd) {
-			const start = allDay
-				? DateTime.fromISO(localStartDate, { zone: 'UTC' })
-				: DateTime.fromISO(localStartDate, { zone: departureZone });
-			if (start.isValid) {
-				if (allDay) {
-					const defaultEnd = start.plus({ days: 1 }).toISODate();
-					if (defaultEnd) {
-						localEndDate = defaultEnd;
-						transportation.end_date = updateUTCDate({
-							localDate: defaultEnd,
-							timezone: arrivalZone,
-							allDay
-						}).utcDate;
-					}
-				} else {
-					const defaultEnd = start
-						.setZone(arrivalZone)
-						.plus({ days: 1 })
-						.set({ hour: 9, minute: 0, second: 0, millisecond: 0 });
-					const defaultEndLocal = defaultEnd.toISO({
-						suppressSeconds: true,
-						suppressMilliseconds: true,
-						includeOffset: false
-					});
-					if (defaultEndLocal) {
-						localEndDate = defaultEndLocal.slice(0, 16);
-						transportation.end_date = updateUTCDate({
-							localDate: localEndDate,
-							timezone: arrivalZone,
-							allDay
-						}).utcDate;
-					}
-				}
+			// A new journey arrives on the day it leaves (T11), never before it leaves.
+			const defaultEnd = defaultTransportEnd(localStartDate, allDay, departureZone, arrivalZone);
+			if (defaultEnd) {
+				localEndDate = defaultEnd;
+				transportation.end_date = updateUTCDate({
+					localDate: defaultEnd,
+					timezone: arrivalZone,
+					allDay
+				}).utcDate;
 			}
 		}
 
@@ -347,7 +325,7 @@
 				transportation.end_date || ''
 			);
 			if (!validation.valid) {
-				dateError = validation.error || 'Invalid date range';
+				dateError = validation.error || 'adventures.invalid_date_range';
 				transportation.end_date = null;
 				localEndDate = '';
 				return false;
@@ -444,27 +422,30 @@
 			) {
 				delete payload.collection;
 			}
-
-			let res = await fetch(`/api/transportations/${transportationToEdit.id}`, {
-				method: 'PATCH',
-				headers: {
-					'Content-Type': 'application/json'
-				},
-				body: JSON.stringify(payload)
-			});
-			let updatedLocation = await res.json();
-			transportation = updatedLocation;
-		} else {
-			let res = await fetch(`/api/transportations`, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json'
-				},
-				body: JSON.stringify(payload)
-			});
-			let newTransportation = await res.json();
-			transportation = newTransportation;
 		}
+		const url = transportationToEdit?.id
+			? `/api/transportations/${transportationToEdit.id}`
+			: `/api/transportations`;
+		let res: Response;
+		try {
+			res = await fetch(url, {
+				method: transportationToEdit?.id ? 'PATCH' : 'POST',
+				headers: {
+					'Content-Type': 'application/json'
+				},
+				body: JSON.stringify(payload)
+			});
+		} catch {
+			addToast('error', $t('transportation.save_failed'));
+			return;
+		}
+		// A refused save keeps the form as it is and stays on this step.
+		if (!res.ok) {
+			const errorData = await res.json().catch(() => null);
+			addToast('error', apiErrorMessage(errorData, $t('transportation.save_failed')));
+			return;
+		}
+		transportation = await res.json();
 
 		dispatch('save', {
 			...transportation
@@ -559,14 +540,13 @@
 			}
 		}
 
-		// If adding from itinerary, pre-fill all-day stay with next-day checkout
+		// Adding from the itinerary: an all-day journey on that day, arriving the same day (T11).
 		if (!initialTransportation?.date && initialVisitDate && !localStartDate) {
 			const start = DateTime.fromISO(initialVisitDate, { zone: 'UTC' });
 			if (start.isValid) {
 				allDay = true;
 				localStartDate = start.toISODate() || '';
-				const nextDay = start.plus({ days: 1 }).toISODate();
-				localEndDate = nextDay || '';
+				localEndDate = localStartDate;
 
 				syncAndValidateDates(false);
 			}
@@ -851,7 +831,7 @@
 						{#if dateError}
 							<div class="alert alert-error bg-error/10 border border-error/30 text-error">
 								<InfoIcon class="w-4 h-4" />
-								<span class="text-sm">{dateError}</span>
+								<span class="text-sm">{$t(dateError)}</span>
 							</div>
 						{/if}
 
@@ -879,6 +859,7 @@
 								<DateInput
 									id="arrival-date"
 									bind:value={localEndDate}
+									defaultView={localStartDate}
 									onchange={handleLocalDateChange}
 									showTime={!allDay}
 									min={constrainDates ? constraintStartDate : undefined}

@@ -9,7 +9,10 @@
 		updateUTCDate,
 		validateDateRange,
 		toDateOnlyLocal,
-		toTimedLocalDefault
+		toTimedLocalDefault,
+		defaultLodgingCheckOut,
+		LODGING_CHECK_IN_CLOCK,
+		LODGING_CHECK_OUT_CLOCK
 	} from '#lib/dateUtils.js';
 	import type { Collection, Lodging, MoneyValue } from '#lib/types.js';
 	import LocationSearchMap from '../shared/LocationSearchMap.svelte';
@@ -206,8 +209,9 @@
 			localEndDate = toDateOnlyLocal(localEndDate);
 			lodging.timezone = null;
 		} else {
-			localStartDate = toTimedLocalDefault(localStartDate);
-			localEndDate = toTimedLocalDefault(localEndDate, true);
+			// Hotel hours (Q30): in at 3 PM, out at 11 AM.
+			localStartDate = toTimedLocalDefault(localStartDate, false, LODGING_CHECK_IN_CLOCK);
+			localEndDate = toTimedLocalDefault(localEndDate, true, LODGING_CHECK_OUT_CLOCK);
 			lodging.timezone = selectedTimezone;
 		}
 
@@ -228,7 +232,7 @@
 		dateError = '';
 
 		if (localEndDate && !localStartDate) {
-			dateError = 'Start date is required when end date is provided';
+			dateError = 'adventures.start_required_for_end';
 			localEndDate = '';
 			lodging.check_out = null;
 		}
@@ -241,45 +245,22 @@
 			: null;
 
 		if (!localEndDate && localStartDate && autoFillEnd) {
-			const start = allDay
-				? DateTime.fromISO(localStartDate, { zone: 'UTC' })
-				: DateTime.fromISO(localStartDate, { zone: selectedTimezone });
-			if (start.isValid) {
-				if (allDay) {
-					const defaultEnd = start.plus({ days: 1 }).toISODate();
-					if (defaultEnd) {
-						localEndDate = defaultEnd;
-						lodging.check_out = updateUTCDate({
-							localDate: defaultEnd,
-							timezone: selectedTimezone,
-							allDay
-						}).utcDate;
-					}
-				} else {
-					const defaultEnd = start
-						.plus({ days: 1 })
-						.set({ hour: 9, minute: 0, second: 0, millisecond: 0 });
-					const defaultEndLocal = defaultEnd.toISO({
-						suppressSeconds: true,
-						suppressMilliseconds: true,
-						includeOffset: false
-					});
-					if (defaultEndLocal) {
-						localEndDate = defaultEndLocal.slice(0, 16);
-						lodging.check_out = updateUTCDate({
-							localDate: localEndDate,
-							timezone: selectedTimezone,
-							allDay
-						}).utcDate;
-					}
-				}
+			// The next morning at hotel check-out time, or the next day for an all-day stay.
+			const defaultEnd = defaultLodgingCheckOut(localStartDate, allDay);
+			if (defaultEnd) {
+				localEndDate = defaultEnd;
+				lodging.check_out = updateUTCDate({
+					localDate: defaultEnd,
+					timezone: selectedTimezone,
+					allDay
+				}).utcDate;
 			}
 		}
 
 		if (lodging.check_in || lodging.check_out) {
 			const validation = validateDateRange(lodging.check_in || '', lodging.check_out || '');
 			if (!validation.valid) {
-				dateError = validation.error || 'Invalid date range';
+				dateError = validation.error || 'adventures.invalid_date_range';
 				lodging.check_out = null;
 				localEndDate = '';
 				return false;
@@ -487,8 +468,7 @@
 			if (start.isValid) {
 				allDay = true;
 				localStartDate = start.toISODate() || '';
-				const nextDay = start.plus({ days: 1 }).toISODate();
-				localEndDate = nextDay || '';
+				localEndDate = defaultLodgingCheckOut(localStartDate, true);
 
 				syncAndValidateDates(false);
 			}
@@ -727,7 +707,7 @@
 						{#if dateError}
 							<div class="alert alert-error bg-error/10 border border-error/30 text-error">
 								<InfoIcon class="w-4 h-4" />
-								<span class="text-sm">{dateError}</span>
+								<span class="text-sm">{$t(dateError)}</span>
 							</div>
 						{/if}
 
@@ -740,6 +720,7 @@
 									bind:value={localStartDate}
 									onchange={handleStartDateChange}
 									showTime={!allDay}
+									defaultTime={LODGING_CHECK_IN_CLOCK}
 									min={constrainDates ? constraintStartDate : undefined}
 									max={constrainDates ? constraintEndDate : undefined}
 								/>
@@ -753,6 +734,8 @@
 									bind:value={localEndDate}
 									onchange={handleLocalDateChange}
 									showTime={!allDay}
+									defaultView={localStartDate}
+									defaultTime={LODGING_CHECK_OUT_CLOCK}
 									min={constrainDates ? constraintStartDate : undefined}
 									max={constrainDates ? constraintEndDate : undefined}
 								/>

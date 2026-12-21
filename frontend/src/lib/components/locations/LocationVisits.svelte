@@ -716,7 +716,8 @@
 		}
 	});
 
-	let isDateValid = $derived(validateDateRange(utcStartDate ?? '', utcEndDate ?? '').valid);
+	const dateRange = $derived(validateDateRange(utcStartDate ?? '', utcEndDate ?? ''));
+	let isDateValid = $derived(dateRange.valid);
 </script>
 
 <div
@@ -761,7 +762,7 @@
 					{#if !isDateValid}
 						<div class="alert alert-error bg-error/10 border border-error/30 text-error">
 							<AlertIcon class="w-4 h-4" />
-							<span class="text-sm">{$t('adventures.invalid_date_range')}</span>
+							<span class="text-sm">{$t(dateRange.error ?? 'adventures.invalid_date_range')}</span>
 						</div>
 					{/if}
 
@@ -785,6 +786,7 @@
 								<DateInput
 									id="end-date-input"
 									bind:value={localEndDate}
+									defaultView={localStartDate}
 									onchange={handleLocalDateChange}
 									showTime={!allDay}
 									min={limitDates ? localStartDate : undefined}

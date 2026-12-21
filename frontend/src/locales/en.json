@@ -104,6 +104,8 @@
 		"collection_remove_location_error": "Error removing location from collection",
 		"collection_link_location_success": "Location linked to collection successfully!",
 		"invalid_date_range": "Invalid date range",
+		"end_before_start": "The end can't be before the start.",
+		"start_required_for_end": "Add a start date before an end date.",
 		"timezone": "Timezone",
 		"no_visits": "No visits",
 		"collection_link_location_error": "Error linking location to collection",
@@ -1243,7 +1245,8 @@
 		"arrival_date": "Arrival Date",
 		"departure_timezone": "Departure Timezone",
 		"arrival_timezone": "Arrival Timezone",
-		"departure_date": "Departure Date"
+		"departure_date": "Departure Date",
+		"save_failed": "Couldn't save the transportation. Please try again."
 	},
 	"lodging": {
 		"new_lodging": "New Lodging",
