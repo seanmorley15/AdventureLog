@@ -46,6 +46,8 @@ export type CalendarExtendedProps = {
 	isAllDay: boolean;
 	formattedStart: string;
 	formattedEnd: string;
+	// The time-grid block's label when its end is on another clock than its start.
+	gridTimeText?: string;
 	location?: string;
 	description?: string;
 	route?: string;

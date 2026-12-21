@@ -159,6 +159,31 @@ export function validateDateRange(
 	return { valid: true };
 }
 
+/**
+ * The date-range error for a form's local entries, or '' when they may be saved: each end is read
+ * in its own zone (a journey lands in another), then ``validateDateRange``. Forms derive their
+ * error and their save button from this, so any edit (a date or a zone) re-decides it.
+ */
+export function validateLocalRange({
+	start,
+	end,
+	startZone,
+	endZone,
+	allDay
+}: {
+	start: string;
+	end: string;
+	startZone: string;
+	endZone: string;
+	allDay: boolean;
+}): string {
+	const result = validateDateRange(
+		toUTCDatetime(start, startZone, allDay) ?? '',
+		toUTCDatetime(end, endZone, allDay) ?? ''
+	);
+	return result.valid ? '' : result.error || 'adventures.invalid_date_range';
+}
+
 export function formatDateInTimezone(
 	utcDate: string,
 	timezone: string | null,

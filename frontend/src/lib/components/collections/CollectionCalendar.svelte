@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { DateTime } from 'luxon';
 	import { t } from 'svelte-i18n';
 	import type { Collection } from '#lib/types.js';
 	import type { DateFormatPreference } from '#lib/dateFormat.js';
@@ -7,6 +6,7 @@
 	import EventDetailsModal from '#lib/components/calendar/EventDetailsModal.svelte';
 	import {
 		buildCollectionCalendarEvents,
+		collectionCalendarInitialDate,
 		collectionTimezoneModes,
 		resolveCollectionTimezoneMode
 	} from '#lib/calendar/events.js';
@@ -43,23 +43,7 @@
 			dateFormat
 		)
 	);
-	const initialDate = $derived.by(() => {
-		if (!events.length) return null;
-
-		const rangeStart = collection.start_date ? DateTime.fromISO(collection.start_date) : null;
-		const rangeEnd = collection.end_date ? DateTime.fromISO(collection.end_date) : null;
-		const valid = events
-			.map((event) => ({ date: DateTime.fromISO(event.start), event }))
-			.filter(({ date }) => date.isValid)
-			.sort((a, b) => a.date.toMillis() - b.date.toMillis());
-		const inRange = valid.filter(({ date }) => {
-			if (rangeStart?.isValid && date < rangeStart.startOf('day')) return false;
-			if (rangeEnd?.isValid && date > rangeEnd.endOf('day')) return false;
-			return true;
-		});
-
-		return (inRange[0] || valid[0])?.date.toISODate() || null;
-	});
+	const initialDate = $derived(collectionCalendarInitialDate(events, collection));
 
 	function openEvent(event: CalendarDisplayEvent) {
 		selectedEvent = event;

@@ -4,6 +4,7 @@ import type { CalendarApiEvent } from './types';
 import {
 	apiEventToDisplayEvent,
 	buildCollectionCalendarEvents,
+	collectionCalendarInitialDate,
 	collectionTimezoneModes,
 	resolveCollectionTimezoneMode,
 	toWallClockEvents
@@ -336,6 +337,18 @@ describe('global calendar: a journey lands in its own zone', () => {
 		expect(event.end).toBe('2027-01-10T13:30:00.000-08:00');
 		expect(event.extendedProps.formattedStart).toBe('Sun, Jan 10 • 8:00 AM PST');
 		expect(event.extendedProps.formattedEnd).toBe('Sun, Jan 10 • 4:30 PM EST');
+		// The block's own label gives the real arrival, never 1:30 on the departure clock.
+		expect(event.extendedProps.gridTimeText).toBe('8:00 AM – 4:30 PM EST');
+	});
+
+	it('leaves the block label to the grid when both ends share a clock', () => {
+		expect(
+			apiEventToDisplayEvent({ ...flight, end_timezone: null }, 'event', 'UTC', labels)!
+				.extendedProps.gridTimeText
+		).toBeUndefined();
+		expect(
+			apiEventToDisplayEvent(flight, 'local', 'Europe/Berlin', labels)!.extendedProps.gridTimeText
+		).toBeUndefined();
 	});
 
 	it('falls back to the departure zone, and draws both ends in my zone when asked', () => {
@@ -395,5 +408,26 @@ describe('the calendar grid draws each event on the clock it was built in', () =
 		const drawn = buildCollectionCalendarEvents(tokyo, 'trip', 'America/New_York', labels, t);
 		const hotel = toWallClockEvents(drawn).find((e) => e.id === 'lodging-stay-1')!;
 		expect(hotel.start).toBe('2026-12-14T09:00:00.000');
+	});
+});
+
+describe('the trip calendar opens on the first day drawn', () => {
+	const drawn = (start: string) =>
+		({ id: 'e', title: 'x', start, end: start, extendedProps: {} }) as never;
+	const trip = { start_date: '2027-01-01', end_date: '2027-01-05' };
+
+	it('reads each event on the clock it is drawn in', () => {
+		// 8:00 AM Jan 1 in Tokyo is Dec 31 in UTC; the grid draws it on Jan 1.
+		expect(collectionCalendarInitialDate([drawn('2027-01-01T08:00:00.000+09:00')], trip)).toBe(
+			'2027-01-01'
+		);
+	});
+
+	it('prefers an event inside the trip, else the first event, else the trip start', () => {
+		const events = [drawn('2026-12-20'), drawn('2027-01-03T10:00:00.000+09:00')];
+		expect(collectionCalendarInitialDate(events, trip)).toBe('2027-01-03');
+		expect(collectionCalendarInitialDate([drawn('2026-12-20')], trip)).toBe('2026-12-20');
+		expect(collectionCalendarInitialDate([], trip)).toBe('2027-01-01');
+		expect(collectionCalendarInitialDate([], { start_date: null, end_date: null })).toBeNull();
 	});
 });

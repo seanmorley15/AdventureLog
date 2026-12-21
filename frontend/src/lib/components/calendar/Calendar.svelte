@@ -61,6 +61,20 @@
 				view: info.view.type
 			});
 		},
+		// A journey that lands on another clock: the time-grid block names the real arrival (with its
+		// zone) instead of the grid's "start - end" on the departure clock. Other events keep the default.
+		eventContent: (info: Calendar.EventContentInfo) => {
+			const label = (info.event.extendedProps as { gridTimeText?: string } | undefined)
+				?.gridTimeText;
+			if (!label || info.event.allDay || !info.view.type.startsWith('timeGrid')) return undefined;
+			const time = document.createElement('time');
+			time.className = 'ec-event-time';
+			time.textContent = label;
+			const title = document.createElement('h4');
+			title.className = 'ec-event-title';
+			title.textContent = info.event.title as string;
+			return { domNodes: [time, title] };
+		},
 		eventMouseEnter: (info: Calendar.MouseEnterInfo) => {
 			info.el.style.cursor = 'pointer';
 		}

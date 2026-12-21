@@ -15,7 +15,8 @@ import {
 	toLocalDatetime,
 	toTimedLocalDefault,
 	toUTCDatetime,
-	validateDateRange
+	validateDateRange,
+	validateLocalRange
 } from './dateUtils';
 import type { Collection } from './types';
 
@@ -150,6 +151,38 @@ describe('validateDateRange', () => {
 		expect(validateDateRange('', '2027-06-02T10:00:00Z').error).toBe(
 			'adventures.start_required_for_end'
 		);
+	});
+});
+
+describe('validateLocalRange', () => {
+	const flight = {
+		start: '2026-12-16T18:00',
+		end: '2026-12-16T12:00',
+		startZone: 'Asia/Tokyo',
+		allDay: false
+	};
+
+	it('reads each end in its own zone, so a zone change can make the range valid', () => {
+		// 12:00 in Tokyo is before 18:00 in Tokyo; 12:00 in Los Angeles is 20:00Z, after 09:00Z.
+		expect(validateLocalRange({ ...flight, endZone: 'Asia/Tokyo' })).toBe(
+			'adventures.end_before_start'
+		);
+		expect(validateLocalRange({ ...flight, endZone: 'America/Los_Angeles' })).toBe('');
+	});
+
+	it('an end with no start asks for the start; an empty range is fine', () => {
+		expect(validateLocalRange({ ...flight, start: '', endZone: 'Asia/Tokyo' })).toBe(
+			'adventures.start_required_for_end'
+		);
+		expect(validateLocalRange({ ...flight, start: '', end: '', endZone: 'Asia/Tokyo' })).toBe('');
+	});
+
+	it('compares dates for an all-day range', () => {
+		const stay = { startZone: 'UTC', endZone: 'UTC', allDay: true };
+		expect(validateLocalRange({ ...stay, start: '2027-02-12', end: '2027-02-10' })).toBe(
+			'adventures.end_before_start'
+		);
+		expect(validateLocalRange({ ...stay, start: '2027-02-12', end: '2027-02-12' })).toBe('');
 	});
 });
 

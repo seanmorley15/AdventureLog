@@ -7,7 +7,7 @@
 	import {
 		updateLocalDate,
 		updateUTCDate,
-		validateDateRange,
+		validateLocalRange,
 		toDateOnlyLocal,
 		toTimedLocalDefault,
 		defaultLodgingCheckOut,
@@ -119,7 +119,16 @@
 	let user: User | null = $state(null);
 	let lodgingToEdit: Lodging | null = $state(null);
 	let ownerUser: User | null = null;
-	let dateError = $state('');
+	// Decided from what is entered now, so any edit (either date, the zone, All Day) can clear it.
+	const dateError = $derived(
+		validateLocalRange({
+			start: localStartDate,
+			end: localEndDate,
+			startZone: selectedTimezone,
+			endZone: selectedTimezone,
+			allDay
+		})
+	);
 	let moneyValue: MoneyValue = $state({ amount: null, currency: DEFAULT_CURRENCY });
 	let preferredCurrency: string = $state(DEFAULT_CURRENCY);
 
@@ -228,15 +237,9 @@
 		syncAndValidateDates(true);
 	}
 
+	// Copies the entered dates onto the stay (filling a missing check-out when asked). Never changes
+	// an entered end; returns whether the dates may be saved.
 	function syncAndValidateDates(autoFillEnd: boolean): boolean {
-		dateError = '';
-
-		if (localEndDate && !localStartDate) {
-			dateError = 'adventures.start_required_for_end';
-			localEndDate = '';
-			lodging.check_out = null;
-		}
-
 		lodging.check_in = localStartDate
 			? updateUTCDate({ localDate: localStartDate, timezone: selectedTimezone, allDay }).utcDate
 			: null;
@@ -257,16 +260,7 @@
 			}
 		}
 
-		if (lodging.check_in || lodging.check_out) {
-			const validation = validateDateRange(lodging.check_in || '', lodging.check_out || '');
-			if (!validation.valid) {
-				// Keep what was entered and refuse to save until it is fixed: never save another end.
-				dateError = validation.error || 'adventures.invalid_date_range';
-				return false;
-			}
-		}
-
-		return true;
+		return !dateError;
 	}
 
 	async function handleSave() {

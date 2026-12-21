@@ -6,7 +6,7 @@
 	import {
 		updateLocalDate,
 		updateUTCDate,
-		validateDateRange,
+		validateLocalRange,
 		toDateOnlyLocal,
 		toTimedLocalDefault
 	} from '#lib/dateUtils.js';
@@ -110,7 +110,17 @@
 	let user: User | null = $state(null);
 	let transportationToEdit: Transportation | null = $state(null);
 	let ownerUser: User | null = null;
-	let dateError = $state('');
+	// Decided from what is entered now, each end in its own zone, so any edit (a date, either zone,
+	// All Day) can clear it: an arrival zone picked after the dates makes the range valid at once.
+	const dateError = $derived(
+		validateLocalRange({
+			start: localStartDate,
+			end: localEndDate,
+			startZone: selectedStartTimezone || defaultZone,
+			endZone: selectedEndTimezone || selectedStartTimezone || defaultZone,
+			allDay
+		})
+	);
 	let moneyValue: MoneyValue = $state({ amount: null, currency: DEFAULT_CURRENCY });
 	let preferredCurrency: string = $state(DEFAULT_CURRENCY);
 
@@ -287,16 +297,8 @@
 	}
 
 	function syncAndValidateDates(autoFillEnd: boolean): boolean {
-		dateError = '';
-
 		const departureZone = selectedStartTimezone || defaultZone;
 		const arrivalZone = selectedEndTimezone || departureZone;
-
-		if (localEndDate && !localStartDate) {
-			dateError = 'adventures.start_required_for_end';
-			localEndDate = '';
-			transportation.end_date = null;
-		}
 
 		transportation.date = localStartDate
 			? updateUTCDate({ localDate: localStartDate, timezone: departureZone, allDay }).utcDate
@@ -318,20 +320,8 @@
 			}
 		}
 
-		if (transportation.date || transportation.end_date) {
-			// validate start/end dates (constraints are handled elsewhere)
-			const validation = validateDateRange(
-				transportation.date || '',
-				transportation.end_date || ''
-			);
-			if (!validation.valid) {
-				// Keep what was entered and refuse to save until it is fixed: never save another end.
-				dateError = validation.error || 'adventures.invalid_date_range';
-				return false;
-			}
-		}
-
-		return true;
+		// An entered end is never changed here; the derived error refuses the save until it is fixed.
+		return !dateError;
 	}
 
 	async function handleSave() {

@@ -135,7 +135,8 @@ export function buildEventTimes({
 				mode === 'local'
 					? `${timezoneLabelLocal} (${userTimezone})`
 					: `${timezoneLabelEvent} (${eventTimezone})`,
-			isAllDay: true
+			isAllDay: true,
+			gridTimeText: undefined
 		};
 	}
 
@@ -154,6 +155,12 @@ export function buildEventTimes({
 		end: endOnGrid.toISO() || end || start,
 		formattedStart: startConverted.toFormat('ccc, LLL d • t ZZZZ'),
 		formattedEnd: endConverted.toFormat('ccc, LLL d • t ZZZZ'),
+		// The block sits on the start's clock; when the end is told on another, the block's label says
+		// so instead of the grid's own "start - end" on one clock.
+		gridTimeText:
+			endTargetTimezone === targetTimezone
+				? undefined
+				: `${startConverted.toFormat('t')} – ${endConverted.toFormat('t ZZZZ')}`,
 		timezoneUsed: targetTimezone,
 		timezoneLabel:
 			mode === 'local'
@@ -209,6 +216,7 @@ export function apiEventToDisplayEvent(
 			isAllDay: times.isAllDay,
 			formattedStart: times.formattedStart,
 			formattedEnd: times.formattedEnd,
+			gridTimeText: times.gridTimeText,
 			location: event.location_label,
 			description: event.description,
 			url: event.url,
@@ -247,6 +255,25 @@ export function toWallClockEvents(events: CalendarDisplayEvent[]): CalendarDispl
 		start: wallClock(event.start),
 		end: wallClock(event.end)
 	}));
+}
+
+/**
+ * The day a trip calendar opens on: the first event inside the trip's dates, else the first event,
+ * else the trip's start. Each event is read on the clock it is drawn in (its own wall-clock date,
+ * ``toWallClockEvents``), not in the device zone, so a Tokyo trip opens on its own January.
+ */
+export function collectionCalendarInitialDate(
+	events: CalendarDisplayEvent[],
+	collection: { start_date?: string | null; end_date?: string | null }
+): string | null {
+	const days = events
+		.map((event) => event.start.slice(0, 10))
+		.filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day))
+		.sort();
+	const first = collection.start_date?.slice(0, 10) || null;
+	const last = collection.end_date?.slice(0, 10) || null;
+	const inTrip = days.find((day) => (!first || day >= first) && (!last || day <= last));
+	return inTrip ?? days[0] ?? first;
 }
 
 export function filterCalendarEvents(
