@@ -1108,7 +1108,22 @@
 		"new_lodging": "Nouveau logement",
 		"new_note": "Nouvelle note",
 		"new_checklist": "Nouvelle liste",
-		"add": "Ajouter"
+		"add": "Ajouter",
+		"day_count_hint": "Une date de début est facultative et peut être définie plus tard.",
+		"day_count_required": "Saisissez au moins un jour.",
+		"ends_on": "Se termine le {date}",
+		"day_plan_date_hint": "Modifier la date de début décale tous les jours avec elle. Les étapes restent sur leur jour.",
+		"more": "Plus d'actions",
+		"more_tab": "Plus",
+		"plan": "Plan",
+		"read": "Lire",
+		"archive_failed": "Impossible de mettre à jour le statut d'archivage.",
+		"wrapup_unvisited": "{count, plural, one {# lieu prévu n'a pas été visité} other {# lieux prévus n'ont pas été visités}}",
+		"wrapup_review": "Aperçu",
+		"wrapup_view_story": "Voir le récit",
+		"wrapup_archive": "Archive",
+		"wrapup_dismiss": "Ignorer",
+		"trip_to_folder_title": "Transformer en dossier"
 	},
 	"notes": {
 		"content": "Contenu",
