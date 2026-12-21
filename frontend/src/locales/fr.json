@@ -1098,7 +1098,17 @@
 		"n_locations_added_to": "{count, plural, one {# lieu ajouté à {name}.} other {# lieux ajoutés {name}.}}",
 		"n_locations_not_restored": "{count, plural, one {{failed} de # emplacement n'a pas pu être remis en place.} autre {{failed} de # emplacements n'a pas pu être remis en place.}}",
 		"n_locations_partly_added": "{count, plural, one {{added} of # lieu ajouté à {name}.} other {{added} of # lieux ajoutés à {name}.}}",
-		"n_locations_removed": "{count, plural, one {# lieu retiré de cette collection.} other {# lieux retirés de cette collection.}}"
+		"n_locations_removed": "{count, plural, one {# lieu retiré de cette collection.} other {# lieux retirés de cette collection.}}",
+		"add_failed": "Impossible d'ajouter ce lieu",
+		"already_in_collection_hint": "Ce lieu ressemble à un lieu existant dans cette collection",
+		"show_all_n": "Voir tout ({count})",
+		"show_less": "Voir moins",
+		"of_total": "de {total}",
+		"new_transportation": "Nouveau trajet",
+		"new_lodging": "Nouveau logement",
+		"new_note": "Nouvelle note",
+		"new_checklist": "Nouvelle liste",
+		"add": "Ajouter"
 	},
 	"notes": {
 		"content": "Contenu",
@@ -1115,7 +1125,9 @@
 		"create_new_note": "Créer une nouvelle note",
 		"enter_note_title": "Entrez le titre de la note",
 		"update_note_details": "Note de montage",
-		"viewing_note": "Note d'observation"
+		"viewing_note": "Note d'observation",
+		"no_content": "Cette notre est vide",
+		"private_from_story_hint": "Les membres peuvent toujours le voir. Un article publié ne le montre jamais, même lorsque le texte des notes est activé."
 	},
 	"transportation": {
 		"edit": "Modifier",
@@ -1151,7 +1163,8 @@
 		"arrival_timezone": "Fuseau horaire d'arrivée",
 		"departure_code": "Code de départ",
 		"departure_date": "Date de départ",
-		"departure_timezone": "Fuseau horaire de départ"
+		"departure_timezone": "Fuseau horaire de départ",
+		"codes": "Codes"
 	},
 	"search": {
 		"cities": "Villes",
@@ -1290,7 +1303,10 @@
 		"hide_photos": "Masquer les photos",
 		"photos": "Photos",
 		"hide_controls": "Masquer les commandes de la carte",
-		"show_controls": "Afficher les commandes de la carte"
+		"show_controls": "Afficher les commandes de la carte",
+		"new_location_here": "Nouveau lieu ici",
+		"hide_image_pins": "Masquer les images",
+		"show_image_pins": "Montrer les images"
 	},
 	"share": {
 		"no_users_shared": "Aucun utilisateur",
@@ -1308,7 +1324,9 @@
 		"invite_revoked": "Inviter révoqué",
 		"invite_sent": "Inviter envoyé",
 		"revoke_failed": "Revoke a échoué",
-		"unshare_failed": "Sans partage a échoué"
+		"unshare_failed": "Sans partage a échoué",
+		"comments_off": "Éteint",
+		"comments_off_hint": "Personne ne commente l'histoire"
 	},
 	"profile": {
 		"member_since": "Membre depuis",
@@ -1799,5 +1817,67 @@
 		"journal_folder_hint": "Une date à renseigner, une note à colorier et des lignes pour les notes sous chaque emplacement.",
 		"maps_note": "Les cartes sont dessinées à partir d'OpenStreetMap lorsque le serveur peut y accéder, et sans fond de carte lorsqu'il ne le peut pas.",
 		"download": "Téléchargement PDF"
+	},
+	"detail": {
+		"open_photo": "Ouvrir les photos de {name}",
+		"edit": "Editer",
+		"share": "Partager",
+		"photos": "Photos",
+		"files": "Fichiers",
+		"overview": "Aperçu",
+		"about": "Au sujet de",
+		"location": "Lieu",
+		"details": "Détails",
+		"dates": "Dates",
+		"nights": "{count, plural, one {# nuit} other {# nuits}}",
+		"route": "Route",
+		"route_from": "Depuis",
+		"route_to": "A",
+		"open_link": "Ouvrir le lien",
+		"open_in": "Ouvrir dans",
+		"copy_coordinates": "Copier les coordonnées",
+		"copy_map_link": "Copier lien carte",
+		"coordinates_copied": "Coordonnées copiées",
+		"more": "Plus d'actions",
+		"activities": "Activités",
+		"photos_and_files": "Photos & fichiers",
+		"nothing_here_yet": "Aucun élément n'a encore été ajouté à cette fiche. Modifiez là pour ajouter une description, des photos ou un nombre de visites.",
+		"added_by": "Ajouté par",
+		"owner": "Propriétaire",
+		"activity_summary": "Résumé de l'activité",
+		"total_elevation": "Elévation totale",
+		"photos_hint": "Touchez une photo pour l'afficher en taille réelle.",
+		"files_hint": "Documents attachés à cette enregistrement",
+		"map_hint": "Où il se situe sur la carte."
+	},
+	"story": {
+		"tab": "Histoire",
+		"travel_story": "Récit de voyage",
+		"collection_story": "Collection",
+		"by": "Par {name}",
+		"days_count": "{count, plural, one {# jour} other {# jours}}",
+		"places_count": "{count, plural, one {# lieu} other {# lieux}}",
+		"photos_count": "{count, plural, one {# photo} other {# photos}}",
+		"days": "Jours",
+		"day_n": "Jour {n}",
+		"before_you_go": "Avant de partir",
+		"places": "Lieux",
+		"whole_trip": "Voyage complet",
+		"show_map": "Montrer la carte",
+		"hide_map": "Cacher la carte",
+		"empty": "Aucun élément n'a encore été ajouté à cet article.",
+		"free_day": "Une journée libre, rien de prévu.",
+		"the_end": "La fin",
+		"share_prompt": "As-tu apprécié ce voyage ? Partage-le.",
+		"share": "Partage",
+		"made_with": "Réalisé avec AdventureLog",
+		"stay": "Rester",
+		"still_staying": "Reste toujours",
+		"trail": "Piste",
+		"note": "Note",
+		"checklist": "Liste de contrôle",
+		"optional": "Optionel",
+		"visited": "Visité",
+		"confirmation": "Confirmation"
 	}
 }
