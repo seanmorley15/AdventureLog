@@ -1108,7 +1108,7 @@ export interface paths {
         /**
          * Move the trip's dates
          * @description Shifts a dated trip by `days`, or to a new `start_date`. Days, order and times stay;
-         *     visits already logged do not move.
+         *     lodging, transportation and the visits of visited stops move with their days (`moved`).
          */
         post: operations["itinerary_shift"];
         delete?: never;
@@ -5302,6 +5302,20 @@ export interface components {
          * @enum {string}
          */
         DateFormatEnum: "locale" | "mdy" | "dmy" | "ymd";
+        DayChange: {
+            collection: components["schemas"]["_PlanCollection"];
+            itinerary: components["schemas"]["CollectionItineraryItem"][];
+            itinerary_days: components["schemas"]["CollectionItineraryDay"][];
+            lodging: components["schemas"]["Lodging"][];
+            transportations: components["schemas"]["Transportation"][];
+            day_activities: components["schemas"]["Activity"][];
+            day_trails: components["schemas"]["Trail"][];
+            day_images: {
+                [key: string]: unknown;
+            }[];
+            /** @description The lodging, transportation and visits whose dates this change moved. */
+            moved: components["schemas"]["MovedRecord"][];
+        };
         DayInsertRequest: {
             /** @description Becomes this day. Default: last. */
             position?: number | null;
@@ -6469,6 +6483,29 @@ export interface components {
             status: number;
             meta: components["schemas"]["_MobileTokenMeta"];
         };
+        MovedRecord: {
+            kind: components["schemas"]["MovedRecordKindEnum"];
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * Format: date
+             * @description The day it started on, in its own time zone.
+             */
+            before: string;
+            /**
+             * Format: date
+             * @description The day it starts on now.
+             */
+            after: string;
+        };
+        /**
+         * @description * `lodging` - lodging
+         *     * `transportation` - transportation
+         *     * `visit` - visit
+         * @enum {string}
+         */
+        MovedRecordKindEnum: "lodging" | "transportation" | "visit";
         MyDuplicate: {
             /**
              * Format: uuid
@@ -7088,6 +7125,8 @@ export interface components {
             day_images: {
                 [key: string]: unknown;
             }[];
+            /** @description The lodging, transportation and visits whose dates this change moved. */
+            moved: components["schemas"]["MovedRecord"][];
             /**
              * Format: uuid
              * @description The new day.
@@ -11773,7 +11812,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlanState"];
+                    "application/json": components["schemas"]["DayChange"];
                 };
             };
             /** @description `destination_required` (with `item_count`) when the day has stops and no `destination`. */
@@ -12029,7 +12068,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlanState"];
+                    "application/json": components["schemas"]["DayChange"];
                 };
             };
             /** @description The request was not valid. `fields` lists the problems for each input. */
@@ -12568,7 +12607,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlanState"];
+                    "application/json": components["schemas"]["DayChange"];
                 };
             };
             /** @description `destination_required` (with `day_indexes`) when removed days have stops. */
@@ -12765,7 +12804,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlanState"];
+                    "application/json": components["schemas"]["DayChange"];
                 };
             };
             /** @description The request was not valid. `fields` lists the problems for each input. */

@@ -3038,7 +3038,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PlanState'
+                $ref: '#/components/schemas/DayChange'
           description: ''
         '400':
           description: '`destination_required` (with `item_count`) when the day has
@@ -3236,7 +3236,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PlanState'
+                $ref: '#/components/schemas/DayChange'
           description: ''
         '400':
           content:
@@ -3793,7 +3793,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PlanState'
+                $ref: '#/components/schemas/DayChange'
           description: ''
         '400':
           description: '`destination_required` (with `day_indexes`) when removed days
@@ -3956,7 +3956,7 @@ paths:
       operationId: itinerary_shift
       description: |-
         Shifts a dated trip by `days`, or to a new `start_date`. Days, order and times stay;
-        visits already logged do not move.
+        lodging, transportation and the visits of visited stops move with their days (`moved`).
       summary: Move the trip's dates
       parameters:
       - in: path
@@ -3989,7 +3989,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PlanState'
+                $ref: '#/components/schemas/DayChange'
           description: ''
         '400':
           content:
@@ -16166,6 +16166,56 @@ components:
         * `mdy` - MM/DD/YYYY
         * `dmy` - DD/MM/YYYY
         * `ymd` - YYYY-MM-DD
+    DayChange:
+      type: object
+      properties:
+        collection:
+          $ref: '#/components/schemas/_PlanCollection'
+        itinerary:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionItineraryItem'
+        itinerary_days:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionItineraryDay'
+        lodging:
+          type: array
+          items:
+            $ref: '#/components/schemas/Lodging'
+        transportations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transportation'
+        day_activities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
+        day_trails:
+          type: array
+          items:
+            $ref: '#/components/schemas/Trail'
+        day_images:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        moved:
+          type: array
+          items:
+            $ref: '#/components/schemas/MovedRecord'
+          description: The lodging, transportation and visits whose dates this change
+            moved.
+      required:
+      - collection
+      - day_activities
+      - day_images
+      - day_trails
+      - itinerary
+      - itinerary_days
+      - lodging
+      - moved
+      - transportations
     DayInsertRequest:
       type: object
       properties:
@@ -18862,6 +18912,40 @@ components:
       required:
       - meta
       - status
+    MovedRecord:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/MovedRecordKindEnum'
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        before:
+          type: string
+          format: date
+          description: The day it started on, in its own time zone.
+        after:
+          type: string
+          format: date
+          description: The day it starts on now.
+      required:
+      - after
+      - before
+      - id
+      - kind
+      - name
+    MovedRecordKindEnum:
+      enum:
+      - lodging
+      - transportation
+      - visit
+      type: string
+      description: |-
+        * `lodging` - lodging
+        * `transportation` - transportation
+        * `visit` - visit
     MyDuplicate:
       type: object
       properties:
@@ -20290,6 +20374,12 @@ components:
           items:
             type: object
             additionalProperties: {}
+        moved:
+          type: array
+          items:
+            $ref: '#/components/schemas/MovedRecord'
+          description: The lodging, transportation and visits whose dates this change
+            moved.
         day:
           type: string
           format: uuid
@@ -20303,6 +20393,7 @@ components:
       - itinerary
       - itinerary_days
       - lodging
+      - moved
       - transportations
     PreconditionFailed:
       type: object

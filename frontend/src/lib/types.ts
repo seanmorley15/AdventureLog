@@ -1024,6 +1024,18 @@ export type DayPlanState = {
 	day_activities?: Activity[];
 	day_trails?: Trail[];
 	day_images?: DayImage[];
+	/** Day changes: the new day (insert, duplicate) and the records the change moved. */
+	day?: string;
+	moved?: MovedRecord[];
+};
+
+/** A booking or visit a day change moved; dates are local dates in the record's own zone. */
+export type MovedRecord = {
+	kind: 'lodging' | 'transportation' | 'visit';
+	id: string;
+	name: string;
+	before: string;
+	after: string;
 };
 
 export type ActivityRecord = {

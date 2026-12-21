@@ -17,6 +17,7 @@
 		DayPlanState,
 		Location,
 		Lodging,
+		MovedRecord,
 		Note,
 		Transportation,
 		Visit
@@ -907,20 +908,61 @@
 		return res;
 	}
 
-	function insertDay(position?: number) {
-		void dayAction('days/insert', position ? { position } : {});
+	/**
+	 * Say which bookings and visits a day change moved: up to three names, then "+N more".
+	 * `undo` runs the inverse change (delete the new day, move it back, shift back).
+	 */
+	function reportMoved(moved: MovedRecord[] | undefined, undo?: () => Promise<unknown>) {
+		if (!moved?.length) return;
+		const names = moved
+			.slice(0, 3)
+			.map((record) => record.name)
+			.join(', ');
+		const more = moved.length - 3;
+		const message =
+			more > 0
+				? $t('itinerary.moved_records_more', { values: { names, count: more } })
+				: $t('itinerary.moved_records', { values: { names } });
+		const action = undo
+			? { label: $t('collection.undo'), run: async () => void (await undo()) }
+			: undefined;
+		addToast('info', message, undefined, action);
+	}
+
+	/** Run a day change and say what it moved; the inverse of an Undo offers no Undo itself. */
+	async function dayChange(action: string, body: Record<string, unknown>) {
+		const res = await dayAction(action, body);
+		if (res.ok) reportMoved(res.data.moved);
+		return res;
+	}
+
+	async function insertDay(position?: number) {
+		const res = await dayAction('days/insert', position ? { position } : {});
+		if (!res.ok) return;
+		const newDay = res.data.day;
+		reportMoved(res.data.moved, async () => {
+			const inserted = days.find((day) => day.id === newDay);
+			if (inserted) await deleteDay(inserted);
+		});
 	}
 
 	function duplicateDay(day: CollectionItineraryDay) {
-		void dayAction('days/duplicate', { day: day.id });
+		void dayChange('days/duplicate', { day: day.id });
 	}
 
-	function moveDay(day: CollectionItineraryDay, position: number) {
-		void dayAction('days/move', { day: day.id, position });
+	async function moveDay(day: CollectionItineraryDay, position: number) {
+		const from = day.index;
+		const res = await dayAction('days/move', { day: day.id, position });
+		if (!res.ok) return;
+		reportMoved(
+			res.data.moved,
+			from ? () => dayChange('days/move', { day: day.id, position: from }) : undefined
+		);
 	}
 
 	async function deleteDay(day: CollectionItineraryDay) {
 		const res = await dayAction('days/delete', { day: day.id }, true);
+		if (res.ok) reportMoved(res.data.moved);
 		if (res.ok || res.status === 409) return;
 		if (res.data?.code === 'destination_required') {
 			destinationChoice = 'ideas';
@@ -952,6 +994,7 @@
 		if (res.ok) {
 			destinationPrompt = null;
 			if (prompt.kind === 'duration') editingDuration = false;
+			reportMoved(res.data.moved);
 		}
 	}
 
@@ -994,9 +1037,11 @@
 			shiftingDates = false;
 			return;
 		}
-		const res = await dayAction('shift', { days: shiftDays }, true);
+		const shifted = shiftDays;
+		const res = await dayAction('shift', { days: shifted }, true);
 		if (res.ok) {
 			shiftingDates = false;
+			reportMoved(res.data.moved, () => dayChange('shift', { days: -shifted }));
 		} else if (res.status !== 409) {
 			addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
 		}
@@ -1018,6 +1063,7 @@
 		const res = await dayAction('duration', body, true);
 		if (res.ok) {
 			editingDuration = false;
+			reportMoved(res.data.moved);
 		} else if (res.data?.code === 'destination_required') {
 			destinationChoice = 'ideas';
 			destinationPrompt = {

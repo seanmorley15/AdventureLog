@@ -2285,6 +2285,8 @@
 		"new_start_date": "New start date",
 		"shift_dates_hint": "Days, order, and clock times stay. Lodging, transport and visited stops move with their days.",
 		"shift": "Shift",
+		"moved_records": "Moved: {names}",
+		"moved_records_more": "Moved: {names} +{count} more",
 		"apply": "Apply",
 		"times_in": "Times in {zone}",
 		"plan_by_days": "Plan by days",

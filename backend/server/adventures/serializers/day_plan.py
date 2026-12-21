@@ -210,7 +210,21 @@ class PlanStateSerializer(serializers.Serializer):
     day_images = serializers.ListField(child=serializers.DictField())
 
 
-class PlanStateWithDaySerializer(PlanStateSerializer):
+class MovedRecordSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=['lodging', 'transportation', 'visit'])
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    before = serializers.DateField(help_text="The day it started on, in its own time zone.")
+    after = serializers.DateField(help_text='The day it starts on now.')
+
+
+class DayChangeSerializer(PlanStateSerializer):
+    moved = MovedRecordSerializer(
+        many=True, help_text='The lodging, transportation and visits whose dates this change moved.'
+    )
+
+
+class PlanStateWithDaySerializer(DayChangeSerializer):
     day = serializers.UUIDField(help_text='The new day.')
 
 

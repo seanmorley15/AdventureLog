@@ -39,6 +39,7 @@ from adventures.serializers import (
 )
 from adventures.serializers.day_plan import (
     AutoGenerateResultSerializer,
+    DayChangeSerializer,
     DayDeleteQuerySerializer,
     DayInsertSerializer,
     DayMoveSerializer,
@@ -59,6 +60,7 @@ from adventures.serializers.day_plan import (
 )
 from adventures.services import day_plan, travelers
 from adventures.services.activity_log import record_activity
+from adventures.services.day_plan.changes import collect_moves
 from adventures.services.day_plan.files import location_stops_on_day, serialize_day_files
 from adventures.services.day_plan.legacy import auto_generate_itinerary, reorder_itinerary_items
 from adventures.views.mixins import COLLECTION_ID_PARAMETER, CollectionScopedMixin
@@ -90,6 +92,11 @@ def _record_item_move(request, item):
         day_index=item.day.index if item.day_id else None,
         is_global=item.is_global,
     )
+
+
+def _moved_body(moved):
+    """The ``moved`` list a day change answers with (``collect_moves``)."""
+    return {'moved': [record.as_dict() for record in moved]}
 
 
 def _record_anchor_change(request, collection, before):
@@ -424,8 +431,9 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
         """
         params = validated(DayInsertSerializer, request.data)
         collection = self.get_editable_collection()
-        day = day_plan.insert_day(collection, params.get('position'), params.get('name'), params.get('description'))
-        return self._state_response(collection, {'day': str(day.pk)}, status.HTTP_201_CREATED)
+        with collect_moves() as moved:
+            day = day_plan.insert_day(collection, params.get('position'), params.get('name'), params.get('description'))
+        return self._state_response(collection, {'day': str(day.pk), **_moved_body(moved)}, status.HTTP_201_CREATED)
 
     @extend_schema(parameters=[DAY_PATH_PARAMETER], request=CollectionItineraryDaySerializer,
                    responses=CollectionItineraryDaySerializer)
@@ -445,7 +453,7 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
 
     @extend_schema(
         parameters=[DAY_PATH_PARAMETER, DayDeleteQuerySerializer],
-        responses={200: PlanStateSerializer, 400: OpenApiResponse(
+        responses={200: DayChangeSerializer, 400: OpenApiResponse(
             description='`destination_required` (with `item_count`) when the day has stops and no `destination`.'
         )},
     )
@@ -458,11 +466,12 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
         """
         params = validated(DayDeleteQuerySerializer, request.query_params)
         collection = self.get_editable_collection()
-        day_plan.delete_day(
-            collection, pk, destination=params.get('destination'),
-            target_day_id=str(params['target_day']) if params.get('target_day') else None,
-        )
-        return self._state_response(collection)
+        with collect_moves() as moved:
+            day_plan.delete_day(
+                collection, pk, destination=params.get('destination'),
+                target_day_id=str(params['target_day']) if params.get('target_day') else None,
+            )
+        return self._state_response(collection, _moved_body(moved))
 
     @extend_schema(parameters=[DAY_PATH_PARAMETER], request=None, responses={201: PlanStateWithDaySerializer})
     @action(detail=True, methods=['post'])
@@ -473,10 +482,11 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
         Adds a copy of the day and its stops right after it.
         """
         collection = self.get_editable_collection()
-        day = day_plan.duplicate_day(collection, pk)
-        return self._state_response(collection, {'day': str(day.pk)}, status.HTTP_201_CREATED)
+        with collect_moves() as moved:
+            day = day_plan.duplicate_day(collection, pk)
+        return self._state_response(collection, {'day': str(day.pk), **_moved_body(moved)}, status.HTTP_201_CREATED)
 
-    @extend_schema(parameters=[DAY_PATH_PARAMETER], request=DayMoveSerializer, responses=PlanStateSerializer)
+    @extend_schema(parameters=[DAY_PATH_PARAMETER], request=DayMoveSerializer, responses=DayChangeSerializer)
     @action(detail=True, methods=['post'])
     def move(self, request, collection_id=None, pk=None):
         """
@@ -488,14 +498,15 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
         collection = self.get_editable_collection()
         day = day_plan.get_day(collection, pk)
         from_index = day.index
-        day_plan.move_day(collection, day.pk, position)
+        with collect_moves() as moved:
+            day_plan.move_day(collection, day.pk, position)
         day.refresh_from_db()
         if day.index != from_index:
             record_activity(
                 collection, request, CollectionActivity.Verb.DAY_MOVED,
                 day=str(day.pk), name=day.name, from_index=from_index, to_index=day.index,
             )
-        return self._state_response(collection)
+        return self._state_response(collection, _moved_body(moved))
 
     @extend_schema(
         parameters=[DAY_PATH_PARAMETER],
@@ -630,7 +641,7 @@ class ItineraryViewSet(_DayPlanViewMixin, viewsets.GenericViewSet):
 
     @extend_schema(
         request=DurationSerializer,
-        responses={200: PlanStateSerializer, 400: OpenApiResponse(
+        responses={200: DayChangeSerializer, 400: OpenApiResponse(
             description='`destination_required` (with `day_indexes`) when removed days have stops.'
         )},
     )
@@ -653,30 +664,32 @@ class ItineraryViewSet(_DayPlanViewMixin, viewsets.GenericViewSet):
                     'end_date follows from the start date and the day count. Send day_count instead.', code='invalid'
                 )
         before = collection.start_date
-        day_plan.set_duration(
-            collection,
-            params['day_count'],
-            anchor=anchor,
-            destination=params.get('destination'),
-            target_day_id=str(params['target_day']) if params.get('target_day') else None,
-            timezone_name=params.get('timezone') or None,
-        )
+        with collect_moves() as moved:
+            day_plan.set_duration(
+                collection,
+                params['day_count'],
+                anchor=anchor,
+                destination=params.get('destination'),
+                target_day_id=str(params['target_day']) if params.get('target_day') else None,
+                timezone_name=params.get('timezone') or None,
+            )
         _record_anchor_change(request, collection, before)
-        return self._state_response(collection)
+        return self._state_response(collection, _moved_body(moved))
 
-    @extend_schema(request=ShiftSerializer, responses=PlanStateSerializer)
+    @extend_schema(request=ShiftSerializer, responses=DayChangeSerializer)
     @action(detail=False, methods=['post'])
     def shift(self, request, collection_id=None):
         """
         Move the trip's dates
 
         Shifts a dated trip by `days`, or to a new `start_date`. Days, order and times stay;
-        visits already logged do not move.
+        lodging, transportation and the visits of visited stops move with their days (`moved`).
         """
         params = validated(ShiftSerializer, request.data)
         collection = self.get_editable_collection()
         before = collection.start_date
-        day_plan.shift_anchor(collection, days=params.get('days'), start_date=params.get('start_date'))
+        with collect_moves() as moved:
+            day_plan.shift_anchor(collection, days=params.get('days'), start_date=params.get('start_date'))
         _record_anchor_change(request, collection, before)
-        return self._state_response(collection)
+        return self._state_response(collection, _moved_body(moved))
 

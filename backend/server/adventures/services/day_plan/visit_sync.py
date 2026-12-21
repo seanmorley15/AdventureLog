@@ -13,6 +13,7 @@ The other way round, changing a trip visit's dates moves its stop to the matchin
 """
 from __future__ import annotations
 
+from .changes import record_move
 from .dates import shift_visit_datetime, visit_local_date
 from .errors import DayPlanError
 from .registry import item_kind
@@ -21,7 +22,7 @@ from .registry import item_kind
 def follow_stop(item, old_date, new_date):
     """
     Move ``item``'s visit by the days the stop moved (``old_date`` to ``new_date``) when it sat on the
-    old day. Returns the moved visit, or None.
+    old day. Returns the moved visit, or None. The move is reported to the active ``collect_moves``.
     """
     if not item.logged_visit_id or old_date is None or new_date is None or old_date == new_date:
         return None
@@ -36,6 +37,7 @@ def follow_stop(item, old_date, new_date):
     visit.start_date = start
     visit.end_date = shift_visit_datetime(visit.end_date, days, visit.timezone)
     visit.save(update_fields=['start_date', 'end_date', 'updated_at'])
+    record_move('visit', visit, old_date)
     return visit
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 
 
+from .changes import record_move, start_date
 from .errors import DayPlanError
 from .constants import SPAN_TYPES
 from .dates import local_date, move_to_date, projected_date, shift_datetime
@@ -193,8 +194,11 @@ def shift_spans(collection, days):
         collection=collection, day__isnull=False
     ).select_related('day', 'content_type', 'collection')
     for item in items:
+        kind = item_kind(item)
+        before = start_date(kind, item.item) if kind in SPAN_TYPES else None
         obj = shift_object_dates(item, days)
         if obj is not None:
+            record_move(kind, obj, before)
             updated.append(obj)
     return updated
 
@@ -211,7 +215,8 @@ def rewrite_changed_spans(collection, before, force=False):
     """
     After the days change: re-derive each dated booking's plan span from its own length (it
     grows back when the trip is extended, and is clipped when it is shortened), then rewrite the
-    lodging and transport dates whose projected days changed. Bookings keep their length.
+    lodging and transport dates whose projected days changed. Bookings keep their length. Each
+    booking that moved is reported to the active ``collect_moves`` collector.
     """
     from adventures.models import CollectionItineraryItem
 
@@ -235,8 +240,11 @@ def rewrite_changed_spans(collection, before, force=False):
         return []
     updated = []
     for item in rewrite:
+        kind = item_kind(item)
+        before = start_date(kind, item.item)
         obj = write_object_dates(item, collection.start_date)
         if obj is not None:
+            record_move(kind, obj, before)
             updated.append(obj)
     return updated
 
