@@ -23,26 +23,81 @@ from integrations.facade import (
 logger = logging.getLogger(__name__)
 
 
-def readable_trail_activity_counts(context):
+def _loaded_trail_ids(value, depth=3):
     """
-    Linked-activity counts by trail id, counting only activities the requester may read
-    (``visit_access.readable_activities_q``): one query answers every trail of a response.
+    Ids of the trails already loaded under ``value`` (a model, a list, or an evaluated queryset),
+    following prefetched relations ``depth`` levels down. Never runs a query.
+    """
+    from django.db import models
+
+    ids = set()
+    seen = set()
+    stack = [(value, depth)]
+    while stack:
+        current, level = stack.pop()
+        if isinstance(current, Trail):
+            ids.add(current.pk)
+            continue
+        if isinstance(current, models.QuerySet):
+            current = current._result_cache
+        if isinstance(current, (list, tuple)):
+            stack.extend((child, level) for child in current)
+        elif isinstance(current, models.Model) and level > 0 and id(current) not in seen:
+            seen.add(id(current))
+            for cached in getattr(current, '_prefetched_objects_cache', {}).values():
+                stack.append((cached, level - 1))
+    return ids
+
+
+def readable_trail_activity_counts(context, trail_ids):
+    """
+    Linked-activity counts for ``trail_ids``, counting only activities the requester may read
+    (``visit_access.readable_activities_q``). Counts are kept in the serializer context, so a
+    trail is counted once per response; the trails already loaded under the response's root
+    are counted with the first ones, so a page of locations needs one query.
     """
     from django.db.models import Count
 
     from adventures.services.visit_access import readable_activities_q
 
-    memo = context.get('_trail_activity_counts') if isinstance(context, dict) else None
-    if memo is None:
+    memo = context.setdefault('_trail_activity_counts', {}) if isinstance(context, dict) else {}
+    missing = {pk for pk in trail_ids if pk is not None and pk not in memo}
+    if missing:
         rows = (
-            Activity.objects.filter(readable_activities_q(context.get('request')), trail__isnull=False)
+            Activity.objects.filter(readable_activities_q(context.get('request')), trail_id__in=missing)
             .values('trail_id')
             .annotate(n=Count('pk'))
         )
-        memo = {row['trail_id']: row['n'] for row in rows}
-        if isinstance(context, dict):
-            context['_trail_activity_counts'] = memo
+        found = {row['trail_id']: row['n'] for row in rows}
+        for pk in missing:
+            memo[pk] = found.get(pk, 0)
     return memo
+
+
+def _response_trail_ids(serializer):
+    """The trails loaded under the response's root instance, found once per response."""
+    context = serializer.context
+    if isinstance(context, dict) and '_response_trail_ids' in context:
+        return context['_response_trail_ids']
+    ids = _loaded_trail_ids(getattr(serializer.root, 'instance', None))
+    if isinstance(context, dict):
+        context['_response_trail_ids'] = ids
+    return ids
+
+
+class TrailListSerializer(serializers.ListSerializer):
+    """Counts the activities of every trail in the list (and the response) before any is shown."""
+
+    def to_representation(self, data):
+        from django.db import models
+
+        # As DRF does: a related manager is read with .all() (the prefetch cache); a queryset is iterated.
+        items = list(data.all() if isinstance(data, models.manager.BaseManager) else data)
+        if items:
+            readable_trail_activity_counts(
+                self.context, {trail.pk for trail in items} | _response_trail_ids(self)
+            )
+        return super().to_representation(items)
 
 
 class TrailSerializer(CustomModelSerializer):
@@ -57,6 +112,7 @@ class TrailSerializer(CustomModelSerializer):
     
     class Meta:
         model = Trail
+        list_serializer_class = TrailListSerializer
         fields = [
             'id', 'user', 'name', 'location', 'day', 'collection', 'span_end_index', 'day_index',
             'created_at', 'link',
@@ -79,7 +135,8 @@ class TrailSerializer(CustomModelSerializer):
 
     @extend_schema_field(serializers.IntegerField())
     def get_activity_count(self, obj):
-        return readable_trail_activity_counts(self.context).get(obj.pk, 0)
+        ids = {obj.pk} | _response_trail_ids(self)
+        return readable_trail_activity_counts(self.context, ids).get(obj.pk, 0)
 
     def validate(self, attrs):
         instance = getattr(self, 'instance', None)

@@ -3,8 +3,10 @@ from datetime import date
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
-from adventures.models import Activity, Collection, CollectionGuestLink, Trail
+from adventures.models import Activity, Collection, CollectionGuestLink, Location, Trail
 from adventures.services.day_plan import convert_collection, get_day_by_index
 from adventures.tests.base import make_user
 from adventures.tests.activities.factories import make_gpx, walk
@@ -114,3 +116,45 @@ class TrailDeleteTests(TempMedia, TravelerTestBase):
         self.assertEqual(self.count_seen(), (0, [0]))
         self.as_user(self.owner)
         self.assertEqual(self.count_seen(), (1, [1]))
+
+    def count_queries(self, queries):
+        return [
+            q['sql'] for q in queries
+            if 'COUNT(' in q['sql'] and '"adventures_activity"' in q['sql'] and '"trail_id"' in q['sql']
+        ]
+
+    def test_counts_only_the_trails_in_the_response_in_one_query(self):
+        second = Trail.objects.create(
+            user=self.owner, location=self.hut, name='Second', link='https://example.com/second'
+        )
+        visit = self.visit([self.owner])
+        Activity.objects.create(user=self.owner, visit=visit, trail=self.trail, name='one')
+        Activity.objects.create(user=self.owner, visit=visit, trail=second, name='two')
+        Activity.objects.create(user=self.owner, visit=visit, trail=second, name='three')
+        # A trail on another location, which the response does not show.
+        elsewhere = Location.objects.create(user=self.owner, name='Elsewhere')
+        far = Trail.objects.create(user=self.owner, location=elsewhere, name='Far', link='https://example.com/far')
+        Activity.objects.create(
+            user=self.owner, visit=self.visit([self.owner], location=elsewhere), trail=far, name='far'
+        )
+
+        self.as_user(self.owner)
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(f'/api/locations/{self.hut.id}/')
+        self.assertEqual(response.status_code, 200)
+        counts = {str(t['id']): t['activity_count'] for t in response.data['trails']}
+        self.assertEqual(counts, {str(self.trail.id): 1, str(second.id): 2})
+        [sql] = self.count_queries(queries)
+        # Filtered to the response's trails (the SQL shows uuids without dashes).
+        self.assertIn(self.trail.id.hex, sql)
+        self.assertIn(second.id.hex, sql)
+        self.assertNotIn(far.id.hex, sql)
+
+        # A trip whose locations each have trails is still answered by one count query.
+        elsewhere.collections.add(self.trip)
+        with CaptureQueriesContext(connection) as queries:
+            trip = self.client.get(f'/api/collections/{self.trip.id}/')
+        self.assertEqual(trip.status_code, 200)
+        seen = {str(t['id']): t['activity_count'] for row in trip.data['locations'] for t in row.get('trails', [])}
+        self.assertEqual(seen, {str(self.trail.id): 1, str(second.id): 2, str(far.id): 1})
+        self.assertEqual(len(self.count_queries(queries)), 1)

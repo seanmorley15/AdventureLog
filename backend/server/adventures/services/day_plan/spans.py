@@ -8,7 +8,7 @@ import datetime
 from .errors import DayPlanError
 from .constants import SPAN_TYPES
 from .dates import local_date, move_to_date, projected_date, shift_datetime
-from .registry import indexed_days, item_kind
+from .registry import day_count, indexed_days, item_kind
 from .visit_sync import follow_stop
 
 
@@ -57,14 +57,25 @@ def span_bounds(item, day_index=None):
     end = item.span_end_index if item.span_end_index and item.span_end_index > start else start
     return start, end
 
-def write_object_dates(item, anchor):
+def _kept_length_end(start, end, start_tz, end_tz, new_start_day):
+    """``end`` moved by the same civil days as ``start`` moves to ``new_start_day``: the booking's own length."""
+    if start is None or end is None:
+        return None
+    shift = (new_start_day - local_date(start, start_tz)).days
+    return shift_datetime(end, shift, end_tz)
+
+def write_object_dates(item, anchor, count=None):
     """
     Write lodging or transport dates from a day placement.
 
     Lodging check-in is the start day and check-out is the morning after the
     span. Transport departs on the start day in ``start_timezone`` and arrives on
     the span end in ``end_timezone``. Without an anchor nothing is written.
-    Returns the saved object, or None.
+
+    A span that ends on the trip's last day may have been clipped there (placed or
+    moved near the end, the trip shortened), so it never shortens the booking: the
+    end then moves with the start and keeps the booking's own length. ``count`` is
+    the trip's day count, looked up when not given. Returns the saved object, or None.
     """
     item_type = item_kind(item)
     if item_type not in SPAN_TYPES or anchor is None or not item.day_id:
@@ -75,12 +86,19 @@ def write_object_dates(item, anchor):
     start_index, end_index = span_bounds(item)
     start_day = projected_date(anchor, start_index)
     end_day = projected_date(anchor, end_index)
+    if count is None:
+        count = day_count(item.collection)
+    at_trip_end = end_index >= count
 
     if item_type == 'lodging':
         check_in = move_to_date(obj.check_in, start_day, obj.timezone, item.start_time)
         check_out = move_to_date(
             obj.check_out, end_day + datetime.timedelta(days=1), obj.timezone, item.end_time
         )
+        if at_trip_end:
+            kept = _kept_length_end(obj.check_in, obj.check_out, obj.timezone, obj.timezone, start_day)
+            if kept is not None and kept > check_out:
+                check_out = kept
         if obj.check_in == check_in and obj.check_out == check_out:
             return obj
         obj.check_in, obj.check_out = check_in, check_out
@@ -96,6 +114,10 @@ def write_object_dates(item, anchor):
     arrival = obj.end_date
     if obj.end_date is not None or end_index != start_index or item.end_time is not None:
         arrival = move_to_date(obj.end_date, end_day, arrival_zone, item.end_time)
+        if at_trip_end:
+            kept = _kept_length_end(obj.date, obj.end_date, obj.start_timezone, arrival_zone, start_day)
+            if kept is not None and kept > arrival:
+                arrival = kept
         if arrival < departure:
             arrival = departure
     if obj.date == departure and obj.end_date == arrival:
@@ -184,12 +206,13 @@ def rewrite_changed_spans(collection, before, force=False):
     if collection.start_date is None:
         return []
     updated = []
+    count = day_count(collection)
     items = CollectionItineraryItem.objects.filter(collection=collection, day__isnull=False).select_related('day', 'content_type')
     for item in items:
         if item_kind(item) not in SPAN_TYPES:
             continue
         if force or before.get(item.pk) != span_bounds(item):
-            obj = write_object_dates(item, collection.start_date)
+            obj = write_object_dates(item, collection.start_date, count=count)
             if obj is not None:
                 updated.append(obj)
     return updated

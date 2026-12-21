@@ -227,6 +227,8 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
             start_time=params.get('start_time'),
             end_time=params.get('end_time'),
             timezone_name=params.get('timezone') or None,
+            # Left out, a booking keeps its length (or takes it from its dates); sent, it is the span.
+            span_given='span_end_index' in params,
         )
         item = CollectionItineraryItem.objects.select_related('day', 'content_type').get(pk=item.pk)
         response_data = dict(self.get_serializer(item).data)

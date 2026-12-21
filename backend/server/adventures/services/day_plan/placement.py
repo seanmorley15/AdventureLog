@@ -14,13 +14,16 @@ from .visit_sync import follow_stop
 
 
 def place_object(collection, content_type, object_id, *, day=None, is_global=False, order=None,
-                 span_end_index=None, is_optional=False, start_time=None, end_time=None, timezone_name=None):
+                 span_end_index=None, is_optional=False, start_time=None, end_time=None, timezone_name=None,
+                 span_given=True):
     """
     Place an object on a day, in Ideas, or trip-wide.
 
     Locations may be placed more than once. Lodging, transport, notes, and
     checklists have one placement; placing again moves the existing row.
     Lodging and transport dates are written in the same transaction.
+    Without ``span_given`` the span is not the caller's: a booking already on a day keeps
+    its length, and one in Ideas or not yet placed takes it from its own dates.
     """
     from adventures.models import CollectionItineraryItem
 
@@ -63,7 +66,7 @@ def place_object(collection, content_type, object_id, *, day=None, is_global=Fal
                 is_global=is_global,
                 order=order,
                 span_end_index=span_end_index,
-                span_given=True,
+                span_given=span_given,
             )
             existing.refresh_from_db()
             changes = {}
@@ -98,8 +101,13 @@ def place_object(collection, content_type, object_id, *, day=None, is_global=Fal
         )
         if order is not None:
             reorder_bucket(collection, item, int(order))
+        if day is not None and not span_given:
+            derived = span_from_dates(item, day.index, count)
+            if derived is not None:
+                item.span_end_index = derived
+                item.save(update_fields=['span_end_index', 'updated_at'])
         if day is not None:
-            write_object_dates(item, collection.start_date)
+            write_object_dates(item, collection.start_date, count=count)
         return item, True
 
 def move_placement(collection, item, *, day=None, is_global=False, order=None, span_end_index=None, span_given=False):
@@ -147,7 +155,7 @@ def move_placement(collection, item, *, day=None, is_global=False, order=None, s
         compact_bucket(collection, *old_bucket)
 
         if day is not None:
-            write_object_dates(item, collection.start_date)
+            write_object_dates(item, collection.start_date, count=count)
         follow_stop(item, old_date, item.date)
         return item
 
@@ -218,7 +226,7 @@ def reorder_day_plan(collection, entries):
             # A booking sent to Ideas keeps its dates, so only placements on a day write them.
             if item.day_id is not None:
                 if (old_day, old_global, old_span) != (item.day_id, item.is_global, span_bounds(item)):
-                    obj = write_object_dates(item, collection.start_date)
+                    obj = write_object_dates(item, collection.start_date, count=count)
                     if obj is not None:
                         updated_objects.append(obj)
 
