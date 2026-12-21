@@ -614,24 +614,7 @@
 					</div>
 
 					<!-- Date Warning Alert -->
-					{#if collection.type === 'folder' && !collection.start_date && !collection.end_date}
-						<div role="alert" class="alert alert-info">
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								fill="none"
-								viewBox="0 0 24 24"
-								class="h-6 w-6 shrink-0 stroke-current"
-							>
-								<path
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									stroke-width="2"
-									d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-								></path>
-							</svg>
-							<span>{$t('adventures.collection_no_start_end_date')}</span>
-						</div>
-					{:else if editingDayPlan && collection.start_date !== (collectionToEdit?.start_date ?? null)}
+					{#if editingDayPlan && collection.start_date !== (collectionToEdit?.start_date ?? null)}
 						<div role="alert" class="alert alert-info">
 							<CalendarIcon class="h-6 w-6 shrink-0" />
 							<span>{$t('collection.day_plan_date_hint')}</span>

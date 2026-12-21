@@ -219,6 +219,7 @@
 		}
 	}
 
+	// An edit updates the list and stays here; a new collection opens on its own page (T10).
 	function saveOrCreate(event: CustomEvent<SlimCollection>) {
 		if (collections.find((collection) => collection.id === event.detail.id)) {
 			collections = collections.map((collection) => {
@@ -227,10 +228,12 @@
 				}
 				return collection;
 			});
-		} else {
-			collections = [event.detail, ...collections];
+			isShowingCollectionModal = false;
+			return;
 		}
+		collections = [event.detail, ...collections];
 		isShowingCollectionModal = false;
+		void goto(`/collections/${event.detail.id}`);
 	}
 
 	function duplicateCollectionInList(event: CustomEvent<SlimCollection | Collection>) {
