@@ -25,6 +25,9 @@ import {
 	bookedStart,
 	endsAfterTrip,
 	placementMove,
+	spanEndOptions,
+	followsOwnDates,
+	hasFixedLength,
 	type PlanObject
 } from './plan';
 
@@ -627,5 +630,115 @@ describe('endsAfterTrip keeps the past-trip ends on offer', () => {
 		expect(endsAfterTrip(5, 6, null)).toEqual([6]);
 		expect(endsAfterTrip(5, 4, 3)).toEqual([]);
 		expect(endsAfterTrip(5, null, null)).toEqual([]);
+	});
+});
+
+describe('spanEndOptions fixes the end of a fully dated journey (P2-h)', () => {
+	// Leaves New York 7 PM Jan 11, lands in London 7 AM Jan 12: arrives the next local day.
+	const redEye = {
+		date: '2027-01-12T00:00:00Z',
+		end_date: '2027-01-12T07:00:00Z',
+		start_timezone: 'America/New_York',
+		end_timezone: 'Europe/London'
+	} as unknown as PlanObject;
+
+	it('offers only the arrival day for a red-eye, shown as fixed', () => {
+		expect(hasFixedLength('transportation', redEye)).toBe(true);
+		expect(spanEndOptions('transportation', redEye, 2, 5, 4)).toEqual({
+			fixed: true,
+			sameDay: false,
+			inTrip: [3],
+			afterTrip: []
+		});
+		// Placed on the last day it lands after the trip.
+		expect(spanEndOptions('transportation', redEye, 5, 5)).toEqual({
+			fixed: true,
+			sameDay: false,
+			inTrip: [],
+			afterTrip: [6]
+		});
+	});
+
+	it('fixes a same-day journey with both dates to its one day', () => {
+		// Leaves 7 PM and arrives 10 PM the same evening in New York.
+		const train = {
+			...redEye,
+			end_date: '2027-01-12T03:00:00Z',
+			end_timezone: 'America/New_York'
+		} as unknown as PlanObject;
+		expect(spanEndOptions('transportation', train, 2, 5)).toEqual({
+			fixed: true,
+			sameDay: true,
+			inTrip: [],
+			afterTrip: []
+		});
+	});
+
+	it('offers every end for a stay or a journey missing a date', () => {
+		const inn = {
+			check_in: '2027-01-12T00:00:00Z',
+			check_out: '2027-01-14T16:00:00Z',
+			timezone: 'America/New_York'
+		} as unknown as PlanObject;
+		expect(spanEndOptions('lodging', inn, 2, 5, 3, 6)).toEqual({
+			fixed: false,
+			sameDay: true,
+			inTrip: [3, 4, 5],
+			afterTrip: [6]
+		});
+		const departureOnly = { ...redEye, end_date: null } as unknown as PlanObject;
+		expect(hasFixedLength('transportation', departureOnly)).toBe(false);
+		expect(spanEndOptions('transportation', departureOnly, 2, 5)).toEqual({
+			fixed: false,
+			sameDay: true,
+			inTrip: [3, 4, 5],
+			afterTrip: []
+		});
+	});
+});
+
+describe('a trip with no start date keeps the span the user chose (P2-g)', () => {
+	// Three nights by its own dates, set to two days on the plan.
+	const stay = {
+		type: 'lodging' as const,
+		object: {
+			check_in: '2027-01-11T20:00:00Z',
+			check_out: '2027-01-14T16:00:00Z',
+			timezone: 'America/New_York'
+		} as unknown as PlanObject
+	};
+	const onDay1 = { day_index: 1, is_global: false, span_end_index: 2 };
+
+	it('follows the booking dates only in a dated trip, or for a first placement', () => {
+		expect(followsOwnDates('lodging', stay.object, { tripDated: true, onADay: true })).toBe(true);
+		expect(followsOwnDates('lodging', stay.object, { tripDated: false, onADay: false })).toBe(true);
+		expect(followsOwnDates('lodging', stay.object, { tripDated: false, onADay: true })).toBe(false);
+		expect(followsOwnDates('location', stay.object, { tripDated: true, onADay: false })).toBe(
+			false
+		);
+		const flight = {
+			date: '2027-01-12T00:00:00Z',
+			end_date: '2027-01-12T07:00:00Z',
+			start_timezone: 'America/New_York',
+			end_timezone: 'Europe/London'
+		} as unknown as PlanObject;
+		// A fully dated journey follows its dates even there.
+		expect(followsOwnDates('transportation', flight, { tripDated: false, onADay: true })).toBe(
+			true
+		);
+	});
+
+	it('compares a chosen end with the stored span, not the booking, in an undated trip', () => {
+		// Picking the booking's own end (day 3) restores it: that is a change from the stored day 2.
+		expect(
+			placementMove(stay, onDay1, { day_index: 1, is_global: false, span_end_index: 3 }, false)
+		).toEqual({ day_index: 1, is_global: false, span_end_index: 3 });
+		expect(
+			placementMove(stay, onDay1, { day_index: 1, is_global: false, span_end_index: 2 }, false)
+		).toBeNull();
+		// In a dated trip the same pick is the booking's own end, so nothing moves.
+		expect(
+			placementMove(stay, onDay1, { day_index: 1, is_global: false, span_end_index: 3 })
+		).toBeNull();
 	});
 });

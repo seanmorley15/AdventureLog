@@ -7,7 +7,7 @@ import datetime
 
 from .changes import record_move, start_date
 from .errors import DayPlanError
-from .constants import SPAN_TYPES
+from .constants import LODGING_CHECK_IN_TIME, LODGING_CHECK_OUT_TIME, SPAN_TYPES
 from .dates import local_date, move_to_date, projected_date, shift_datetime
 from .registry import day_count, indexed_days, item_kind
 from .visit_sync import follow_stop
@@ -81,6 +81,14 @@ def booking_extra_days(item):
     arrival = local_date(obj.end_date, obj.end_timezone or obj.start_timezone)
     return max((arrival - local_date(obj.date, obj.start_timezone)).days, 0)
 
+def has_fixed_length(item):
+    """
+    A transport with both dates: the plan never changes its arrival (P2-h), so its span is always
+    its own departure-to-arrival days, whatever end a caller picks and whether or not the trip's
+    days have dates.
+    """
+    return item_kind(item) == 'transportation' and booking_extra_days(item) is not None
+
 def clip_span(start_index, end_index, count):
     """A plan span end clipped to the trip's last day; None when it covers only its start day."""
     if start_index is None or not end_index:
@@ -107,8 +115,9 @@ def write_object_dates(item, anchor, explicit_end=None):
     that length (``span_from_dates``), clipped to the trip.
 
     ``explicit_end`` is a span end the user chose (a day index, possibly past the trip's last
-    day): check-out is the morning after it and transport arrives on it, which may shorten or
-    lengthen the booking. A booking missing a date takes its end from the plan span the same way.
+    day): check-out is the morning after it, which may shorten or lengthen the stay, and a
+    transport missing its arrival arrives on it. A transport with both dates never gets one
+    (``has_fixed_length``). A booking missing a date takes its end from the plan span the same way.
     Lodging check-in is the start day; transport departs on it in ``start_timezone``. Without an
     anchor nothing is written. Returns the saved object, or None.
     """
@@ -126,13 +135,14 @@ def write_object_dates(item, anchor, explicit_end=None):
     end_day = projected_date(anchor, end_index)
 
     if item_type == 'lodging':
-        check_in = move_to_date(obj.check_in, start_day, obj.timezone, item.start_time)
+        check_in = move_to_date(obj.check_in, start_day, obj.timezone, item.start_time, LODGING_CHECK_IN_TIME)
         if keep_length:
             shift = (start_day - local_date(obj.check_in, obj.timezone)).days
             check_out = shift_datetime(obj.check_out, shift, obj.timezone)
         else:
             check_out = move_to_date(
-                obj.check_out, end_day + datetime.timedelta(days=1), obj.timezone, item.end_time
+                obj.check_out, end_day + datetime.timedelta(days=1), obj.timezone, item.end_time,
+                LODGING_CHECK_OUT_TIME,
             )
         if obj.check_in == check_in and obj.check_out == check_out:
             return obj
@@ -147,10 +157,6 @@ def write_object_dates(item, anchor, explicit_end=None):
         shift = (start_day - local_date(obj.date, obj.start_timezone)).days
         arrival = shift_datetime(obj.end_date, shift, arrival_zone)
     else:
-        if end_index == start_index and obj.date is not None and obj.end_date is not None:
-            # An overnight leg on one day keeps its own day gap, read in each end's zone.
-            gap = (local_date(obj.end_date, arrival_zone) - local_date(obj.date, obj.start_timezone)).days
-            end_day = end_day + datetime.timedelta(days=max(gap, 0))
         if obj.end_date is not None or end_index != start_index or item.end_time is not None:
             arrival = move_to_date(obj.end_date, end_day, arrival_zone, item.end_time)
     if arrival is not None and arrival < departure:
@@ -214,8 +220,9 @@ def span_snapshot(collection):
 def rewrite_changed_spans(collection, before, force=False):
     """
     After the days change: re-derive each dated booking's plan span from its own length (it
-    grows back when the trip is extended, and is clipped when it is shortened), then rewrite the
-    lodging and transport dates whose projected days changed. Bookings keep their length. Each
+    grows back when the trip is extended, and is clipped when it is shortened; a trip with no
+    start date keeps the spans as they are), then rewrite the lodging and transport dates whose
+    projected days changed. Bookings keep their length. Each
     booking that moved is reported to the active ``collect_moves`` collector.
     """
     from adventures.models import CollectionItineraryItem
@@ -227,7 +234,10 @@ def rewrite_changed_spans(collection, before, force=False):
     for item in items:
         if item_kind(item) not in SPAN_TYPES:
             continue
-        if booking_extra_days(item) is not None:
+        # Without a start date the days have no dates, so the span the user chose is kept; a
+        # fully dated transport has no chosen span, so it still follows its dates.
+        dated = collection.start_date is not None or has_fixed_length(item)
+        if dated and booking_extra_days(item) is not None:
             derived = span_from_dates(item, item.day.index, count)
             if derived != item.span_end_index:
                 item.span_end_index = derived

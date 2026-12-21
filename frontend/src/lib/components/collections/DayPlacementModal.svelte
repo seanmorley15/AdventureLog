@@ -3,12 +3,12 @@
 	import type { CollectionItineraryDay } from '#lib/types.js';
 	import { formatDisplayDate, type DateFormatPreference } from '#lib/dateFormat.js';
 	import {
-		bookingExtraDays,
 		clockValue,
-		endsAfterTrip,
+		followsOwnDates,
 		GLOBAL_TYPES,
 		SPAN_TYPES,
 		spanEndFromRecord,
+		spanEndOptions,
 		type PlacementPayload,
 		type PlanRow,
 		dayPinColor
@@ -35,12 +35,17 @@
 
 	let saving = $state(false);
 
+	// Days without dates: a trip with no start date. A booking already on a day there keeps the
+	// span the user chose (`followsOwnDates`).
+	const tripDated = $derived(days.some((d) => Boolean(d.date)));
+	const onADay = $derived(mode === 'edit' && Boolean(row.item?.day_index));
+
 	// The dialog is mounted per edit, so the form starts from the props once.
 	function initialForm() {
 		const item = mode === 'edit' ? row.item : null;
 		const index = item ? item.day_index : initialDayIndex;
 		// A booking with both dates shows the end of its own length, even past the trip.
-		const dated = row.type ? bookingExtraDays(row.type, row.object) !== null : false;
+		const dated = followsOwnDates(row.type, row.object, { tripDated, onADay });
 		const ownEnd =
 			dated && index && row.type && row.object
 				? spanEndFromRecord(row.type, row.object, index)
@@ -64,7 +69,7 @@
 
 	const dayIndex = $derived(where.startsWith('day:') ? Number(where.slice(4)) : null);
 	// A lodging or transport with both dates keeps its own length unless the user picks an end.
-	const datedBooking = $derived(bookingExtraDays(row.type, row.object) !== null);
+	const datedBooking = $derived(followsOwnDates(row.type, row.object, { tripDated, onADay }));
 	let lengthChosen = $state(false);
 	// Ends past the last day (the plan stops at the last day, the booking keeps its dates). The
 	// booking's own end stays on offer after an in-trip end is picked, so the user can go back.
@@ -73,12 +78,23 @@
 			? spanEndFromRecord(row.type, row.object, dayIndex)
 			: null
 	);
-	const afterTripEnds = $derived(endsAfterTrip(days.length, ownEnd, spanEnd));
+	// A transport with both dates has a fixed end: the plan never changes its arrival.
+	const endOptions = $derived(
+		dayIndex === null
+			? { fixed: false, sameDay: true, inTrip: [], afterTrip: [] }
+			: spanEndOptions(row.type, row.object, dayIndex, days.length, ownEnd, spanEnd)
+	);
+	const fixedEndLabel = $derived.by(() => {
+		if (!endOptions.fixed) return '';
+		if (endOptions.sameDay) return $t('itinerary.same_day');
+		const day = days.find((d) => d.index === endOptions.inTrip[0]);
+		if (day) return dayLabel(day);
+		return $t('itinerary.day_n_after_trip', { values: { n: endOptions.afterTrip[0] } });
+	});
+	const afterTripEnds = $derived(endOptions.afterTrip);
 	const canSpan = $derived(Boolean(row.type && SPAN_TYPES.includes(row.type)) && dayIndex !== null);
 	const canBeGlobal = $derived(Boolean(row.type && GLOBAL_TYPES.includes(row.type)));
-	const laterDays = $derived(
-		dayIndex === null ? [] : days.filter((d) => (d.index ?? 0) > dayIndex)
-	);
+	const laterDays = $derived(days.filter((d) => endOptions.inTrip.includes(d.index ?? 0)));
 	const dense = $derived(days.length > 10);
 	const name = $derived(row.object && 'name' in row.object ? row.object.name : '');
 
@@ -268,7 +284,14 @@
 							<ChevronDown class="h-4 w-4 transition group-open:rotate-180" />
 						</summary>
 						<div class="space-y-4 px-4 pb-4">
-							{#if canSpan}
+							{#if canSpan && endOptions.fixed}
+								<!-- A dated journey's end is its arrival day, which the plan never changes. -->
+								<div class="flex flex-col">
+									<span class="field-label">{$t('itinerary.ends_on')}</span>
+									<span class="py-2 text-sm" data-testid="placement-fixed-end">{fixedEndLabel}</span
+									>
+								</div>
+							{:else if canSpan}
 								<label class="flex flex-col" for="placement-end">
 									<span class="field-label">{$t('itinerary.ends_on')}</span>
 									<select

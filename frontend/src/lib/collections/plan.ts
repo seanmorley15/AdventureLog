@@ -668,20 +668,80 @@ export function spanEndFromRecord(
 }
 
 /**
+ * A transport with both dates: the plan never changes its arrival, so its span is always its own
+ * departure-to-arrival days and no end can be picked (the server's `has_fixed_length`, P2-h).
+ */
+export function hasFixedLength(
+	type: PlanObjectType | null | undefined,
+	record: PlanObject | null | undefined
+): boolean {
+	return type === 'transportation' && bookingExtraDays(type, record) !== null;
+}
+
+/**
+ * Whether a booking's plan span follows its own dates (`spanEndFromRecord`), as the server's
+ * `_placement_span` does: a lodging or transport with both dates, in a trip whose days have dates,
+ * or not yet on a day, and a fully dated transport always. In a trip with no start date a stay
+ * already on a day keeps the span the user chose, since there are no day dates to follow.
+ */
+export function followsOwnDates(
+	type: PlanObjectType | null | undefined,
+	record: PlanObject | null | undefined,
+	{ tripDated, onADay }: { tripDated: boolean; onADay: boolean }
+): boolean {
+	return (
+		bookingExtraDays(type, record) !== null &&
+		(tripDated || !onADay || hasFixedLength(type, record))
+	);
+}
+
+/**
+ * The "Ends on" choices for a placement starting on `startIndex` in a `dayCount`-day trip: whether
+ * "Same day" is offered, the later trip days, and the days past the trip (`endsAfterTrip` of
+ * `ends`). A fully dated transport is `fixed`: its own end is the only choice, shown as text.
+ */
+export function spanEndOptions(
+	type: PlanObjectType | null | undefined,
+	record: PlanObject | null | undefined,
+	startIndex: number,
+	dayCount: number,
+	...ends: (number | null | undefined)[]
+): { fixed: boolean; sameDay: boolean; inTrip: number[]; afterTrip: number[] } {
+	if (type && record && hasFixedLength(type, record)) {
+		const end = spanEndFromRecord(type, record, startIndex);
+		return {
+			fixed: true,
+			sameDay: end === null,
+			inTrip: end !== null && end <= dayCount ? [end] : [],
+			afterTrip: end !== null && end > dayCount ? [end] : []
+		};
+	}
+	const inTrip: number[] = [];
+	for (let index = startIndex + 1; index <= dayCount; index++) inTrip.push(index);
+	return { fixed: false, sameDay: true, inTrip, afterTrip: endsAfterTrip(dayCount, ...ends) };
+}
+
+/**
  * The move a placement edit makes, or null when it leaves the row where it is. A dated booking's
  * chosen end is compared with the end of its own dates (`spanEndFromRecord`, unclipped), not the
  * plan span the server clipped to the trip; otherwise shortening a stay that runs past the trip
- * to the last day would look unchanged. `span_end_index` is sent only when one was chosen.
+ * to the last day would look unchanged. In a trip with no start date (`tripDated` false) a booking
+ * on a day keeps its stored span (`followsOwnDates`), so the chosen end is compared with that.
+ * `span_end_index` is sent only when one was chosen.
  */
 export function placementMove(
 	row: Pick<PlanRow, 'type' | 'object'>,
 	item: Pick<CollectionItineraryItem, 'day_index' | 'is_global' | 'span_end_index'>,
-	payload: Pick<PlacementPayload, 'day_index' | 'is_global' | 'span_end_index'>
+	payload: Pick<PlacementPayload, 'day_index' | 'is_global' | 'span_end_index'>,
+	tripDated = true
 ): { day_index: number | null; is_global: boolean; span_end_index?: number | null } | null {
 	const currentWhere = item.is_global ? 'global' : (item.day_index ?? null);
 	const nextWhere = payload.is_global ? 'global' : payload.day_index;
 	const spanChosen = payload.span_end_index !== undefined;
-	const dated = bookingExtraDays(row.type, row.object) !== null;
+	const dated = followsOwnDates(row.type, row.object, {
+		tripDated,
+		onADay: Boolean(item.day_index)
+	});
 	const currentEnd =
 		dated && row.type && row.object && item.day_index
 			? spanEndFromRecord(row.type, row.object, item.day_index)

@@ -840,8 +840,12 @@
 		}
 		const item = target.row.item;
 		if (!item) return false;
-		// A dated booking's chosen end is compared with its own end, not the clipped plan span.
-		const body: Record<string, unknown> = { ...placementMove(target.row, item, payload) };
+		// A dated booking's chosen end is compared with its own end, not the clipped plan span;
+		// in a trip with no start date, with the span the user chose.
+		const tripDated = days.some((day) => Boolean(day.date));
+		const body: Record<string, unknown> = {
+			...placementMove(target.row, item, payload, tripDated)
+		};
 		if (payload.is_optional !== Boolean(item.is_optional)) body.is_optional = payload.is_optional;
 		if ((payload.start_time ?? '') !== (item.start_time ?? '').slice(0, 5))
 			body.start_time = payload.start_time;

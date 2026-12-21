@@ -9,18 +9,24 @@ from .errors import DayPlanError
 from .constants import GLOBAL_TYPES, PLACEABLE_TYPES, TEMP_ORDER_OFFSET
 from .registry import day_count, indexed_days, item_kind, require_day_based
 from .ordering import compact_bucket, lock, next_order, reorder_bucket
-from .spans import booking_extra_days, clip_span, span_bounds, span_from_dates, validate_span, write_object_dates
+from .spans import (
+    booking_extra_days, has_fixed_length, clip_span, span_bounds, span_from_dates, validate_span, write_object_dates,
+)
 from .visit_sync import follow_stop
 
 
-def _placement_span(item, day, count, *, given, requested=None):
+def _placement_span(item, day, count, *, given, requested=None, dated=True, fresh=False):
     """
     The plan span for ``item`` on ``day``, and the span end the caller chose, if it chose one.
 
     A chosen end (``given``) is obeyed: it may shorten or lengthen a booking, and past the trip's
-    last day it only clips the plan span (the booking keeps the full length in its dates). Left
-    out, a booking with both dates keeps its own length and its span shows it, clipped to the
-    trip; anything else keeps the plan length it had on a day.
+    last day it only clips the plan span (the booking keeps the full length in its dates). The
+    exception is a transport with both dates: a chosen end is ignored and it keeps its own length,
+    so the plan never changes its arrival (``has_fixed_length``). Left out, a booking with both
+    dates keeps its own length and its span shows it, clipped to the trip; anything else keeps
+    the plan length it had on a day. In a trip with no start date (``dated`` False) the days have
+    no dates, so a booking already on a day (not ``fresh``) keeps the plan length too, unless it
+    is a fully dated transport.
     """
     item_type = item_kind(item)
     if day is None:
@@ -29,8 +35,11 @@ def _placement_span(item, day, count, *, given, requested=None):
         return None, None
     if given:
         end = validate_span(item_type, day.index, requested)
+        if has_fixed_length(item):
+            return span_from_dates(item, day.index, count), None
         return clip_span(day.index, end, count), (end or day.index)
-    if booking_extra_days(item) is not None:
+    on_a_day = bool(item.day_id) and not fresh
+    if booking_extra_days(item) is not None and (dated or not on_a_day or has_fixed_length(item)):
         return span_from_dates(item, day.index, count), None
     if item.span_end_index and item.day_id:
         length = item.span_end_index - item.day.index
@@ -126,7 +135,10 @@ def place_object(collection, content_type, object_id, *, day=None, is_global=Fal
         )
         if order is not None:
             reorder_bucket(collection, item, int(order))
-        span, explicit_end = _placement_span(item, day, count, given=span_given, requested=span_end_index)
+        span, explicit_end = _placement_span(
+            item, day, count, given=span_given, requested=span_end_index,
+            dated=collection.start_date is not None, fresh=True,
+        )
         if span is not None:
             item.span_end_index = span
             item.save(update_fields=['span_end_index', 'updated_at'])
@@ -151,7 +163,8 @@ def move_placement(collection, item, *, day=None, is_global=False, order=None, s
         collection = lock(collection)
         count = day_count(collection)
         span_end_index, explicit_end = _placement_span(
-            item, day, count, given=span_given, requested=span_end_index
+            item, day, count, given=span_given, requested=span_end_index,
+            dated=collection.start_date is not None,
         )
 
         old_bucket = (item.day_id, item.is_global)
@@ -220,7 +233,8 @@ def reorder_day_plan(collection, entries):
                 if day is None:
                     raise DayPlanError(f'Day {day_index} is not part of this trip.')
             span, explicit_ends[str(item.pk)] = _placement_span(
-                item, day, count, given='span_end_index' in entry, requested=entry.get('span_end_index')
+                item, day, count, given='span_end_index' in entry, requested=entry.get('span_end_index'),
+                dated=collection.start_date is not None,
             )
             item.day = day
             item.date = day.date if day else None

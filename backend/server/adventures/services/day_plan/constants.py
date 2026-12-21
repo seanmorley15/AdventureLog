@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import datetime
+
 
 
 
 TEMP_ORDER_OFFSET = 1_000_000
+
+# Hotel hours (Q30): the local clock a lodging's missing check-in or check-out is filled at, in
+# the stay's zone. A stay without a zone is filled as an all-day date instead.
+LODGING_CHECK_IN_TIME = datetime.time(15, 0)
+LODGING_CHECK_OUT_TIME = datetime.time(11, 0)
 
 SPAN_TYPES = ('lodging', 'transportation')
 

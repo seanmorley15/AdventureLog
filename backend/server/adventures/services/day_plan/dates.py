@@ -44,13 +44,14 @@ def local_date(value, tz_name=None):
 def all_day(day):
     return datetime.datetime.combine(day, datetime.time.min, tzinfo=datetime.timezone.utc)
 
-def move_to_date(existing, new_day, tz_name=None, fallback_time=None):
+def move_to_date(existing, new_day, tz_name=None, fallback_time=None, zone_default=None):
     """
     Put ``new_day`` on a datetime, keeping the clock time it already had.
 
-    A missing value is filled on ``new_day`` in ``tz_name``: at ``fallback_time``, or at local
-    midnight. Only without a zone is it the all-day UTC midnight; a UTC midnight with a zone
-    would read as the evening before west of UTC.
+    A missing value is filled on ``new_day`` in ``tz_name``: at ``fallback_time`` (the placement's
+    time), else at ``zone_default`` (a lodging's hotel hours), else at local midnight. Only without
+    a zone is it the all-day UTC midnight; a UTC midnight with a zone would read as the evening
+    before west of UTC.
     """
     if existing is not None:
         if existing.tzinfo is None:
@@ -62,7 +63,10 @@ def move_to_date(existing, new_day, tz_name=None, fallback_time=None):
         return datetime.datetime.combine(new_day, local_time, tzinfo=tz).astimezone(datetime.timezone.utc)
     if fallback_time is not None or tz_name:
         tz = _tzinfo(tz_name)
-        clock = fallback_time if fallback_time is not None else datetime.time.min
+        if fallback_time is not None:
+            clock = fallback_time
+        else:
+            clock = zone_default if zone_default is not None else datetime.time.min
         return datetime.datetime.combine(new_day, clock, tzinfo=tz).astimezone(datetime.timezone.utc)
     return all_day(new_day)
 
