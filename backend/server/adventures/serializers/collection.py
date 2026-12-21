@@ -67,6 +67,36 @@ class CollectionSummaryMixin:
         return None
 
 
+class TripVisitPersonSerializer(serializers.Serializer):
+    uuid = serializers.UUIDField()
+    name = serializers.CharField(help_text='Their full name, else their username.')
+
+
+class TripVisitSerializer(serializers.Serializer):
+    """Whether this trip's location was visited on the trip (``travelers.trip_visit_states``)."""
+
+    you = serializers.BooleanField(help_text='A visit of this trip here counts as visited for you.')
+    others = TripVisitPersonSerializer(
+        many=True, help_text='The other people a visit of this trip here counts for, of those you may see.'
+    )
+    dates = serializers.ListField(
+        child=serializers.DateField(),
+        help_text="The first local date of each visit of this trip here that counts for anyone, in order.",
+    )
+
+
+class CollectionLocationSerializer(LocationSerializer):
+    """A location inside a collection: on a trip it carries ``trip_visit``."""
+
+    trip_visit = TripVisitSerializer(
+        read_only=True, required=False,
+        help_text='Only on a trip: who went here on a visit of this trip, and when. Left out for a folder.',
+    )
+
+    class Meta(LocationSerializer.Meta):
+        fields = [*LocationSerializer.Meta.fields, 'trip_visit']
+
+
 class CollectionSerializer(CollectionSummaryMixin, CustomModelSerializer):
     collaborators = serializers.SerializerMethodField()
     locations = serializers.SerializerMethodField()
@@ -189,7 +219,7 @@ class CollectionSerializer(CollectionSummaryMixin, CustomModelSerializer):
             return None
         return value
 
-    @extend_schema_field(LocationSerializer(many=True))
+    @extend_schema_field(CollectionLocationSerializer(many=True))
     def get_locations(self, obj):
         if self.context.get('nested', False):
             allowed_nested_fields = set(self.context.get('allowed_nested_fields', []))
@@ -199,7 +229,16 @@ class CollectionSerializer(CollectionSummaryMixin, CustomModelSerializer):
             context={**self.context, 'nested': True, 'allowed_nested_fields': allowed_nested_fields}
         ).data
         
-        return LocationSerializer(obj.locations.all(), many=True, context=self.context).data
+        data = LocationSerializer(obj.locations.all(), many=True, context=self.context).data
+        # A story never shows visits, so it is not worked out for one.
+        if obj.type == 'trip' and not self.context.get('story'):
+            from adventures.services.travelers import trip_visit_states
+
+            states = trip_visit_states(obj, obj.locations.all(), self.context.get('request'))
+            states = {str(pk): state for pk, state in states.items()}
+            for row in data:
+                row['trip_visit'] = states.get(str(row.get('id')), {'you': False, 'others': [], 'dates': []})
+        return data
 
     @extend_schema_field(TransportationSerializer(many=True))
     def get_transportations(self, obj):

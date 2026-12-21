@@ -2,6 +2,8 @@ import { DateTime } from 'luxon';
 import { apiErrorMessage } from '#lib/api/index.js';
 import { isAllDayEntry } from '#lib';
 import { defaultTimezone, isKnownTimezone, localTimeZone } from '#lib/dateUtils.js';
+import { travelerName } from '#lib/travelers.js';
+import { visitLocalDates } from '#lib/visit-dates.js';
 import type {
 	Checklist,
 	Collection,
@@ -11,6 +13,7 @@ import type {
 	Lodging,
 	Note,
 	Transportation,
+	TripVisit,
 	Visit
 } from '#lib/types.js';
 
@@ -294,6 +297,85 @@ export function visitStatus(
 	return visit.you_went ? 'visited' : 'visited_by_others';
 }
 
+/**
+ * What "visited" means on a trip page, for one of its locations: a visit of this trip there counts
+ * for someone on it (``anyone``), and whether that includes you (``you``, which only changes the
+ * wording). From the server's ``trip_visit`` (``trip_visits_q`` and ``counts_for``); null off a trip,
+ * where the payload carries none.
+ */
+export type TripVisitState = {
+	you: boolean;
+	anyone: boolean;
+	/** The other people it counts for, by name, for "Visited by …". */
+	others: TripVisit['others'];
+	/** The first local date of each counted visit of the trip here, in order. */
+	dates: string[];
+};
+
+export function tripVisitState(
+	location: Pick<Location, 'trip_visit'> | null | undefined
+): TripVisitState | null {
+	const state = location?.trip_visit;
+	if (!state) return null;
+	const others = state.others ?? [];
+	const dates = state.dates ?? [];
+	return {
+		you: Boolean(state.you),
+		anyone: Boolean(state.you) || others.length > 0 || dates.length > 0,
+		others,
+		dates
+	};
+}
+
+/**
+ * A stop's badge: ``visited`` when the trip's visits here include you, else ``visited_by_others``.
+ * Without a ``trip_visit`` it reads the stop's own visit (``visitStatus``).
+ */
+export function tripVisitStatus(
+	location: Pick<Location, 'trip_visit'> | null | undefined,
+	visit: Pick<Visit, 'you_went'> | null | undefined
+): 'visited' | 'visited_by_others' {
+	const state = tripVisitState(location);
+	if (state) return state.you ? 'visited' : 'visited_by_others';
+	return visitStatus(visit) ?? 'visited_by_others';
+}
+
+/**
+ * The date a "Visited" badge shows: the visit's own local date (``visitLocalDates``), else the
+ * latest of the trip's visit dates. Shown for an Ideas or undated row, and for a stop whose visit
+ * is on another day than the stop; null when it is on the stop's day.
+ */
+export function visitBadgeDate(
+	stopDate: string | null | undefined,
+	visit: Pick<Visit, 'start_date' | 'end_date' | 'timezone'> | null | undefined,
+	state: Pick<TripVisitState, 'dates'> | null | undefined
+): string | null {
+	const day = visit ? visitLocalDates(visit).start : (state?.dates.at(-1) ?? null);
+	if (!day) return null;
+	return !stopDate || day !== stopDate ? day : null;
+}
+
+/**
+ * ``trip_visit`` once ``visit`` was marked visited from the trip (or joined) here, until the next
+ * read of the trip: you went when it counts for you, the people on it went, on its local date.
+ */
+export function withTripVisit(
+	state: TripVisit,
+	visit: Pick<Visit, 'you_went' | 'travelers' | 'start_date' | 'end_date' | 'timezone'>,
+	currentUserUuid: string | null | undefined
+): TripVisit {
+	const people = visit.travelers ?? [];
+	if (!visit.you_went && !people.length) return state;
+	const others = new Map(state.others.map((person) => [person.uuid, person]));
+	for (const person of people) {
+		if (person.uuid === currentUserUuid) continue;
+		others.set(person.uuid, { uuid: person.uuid, name: travelerName(person) });
+	}
+	const day = visitLocalDates(visit).start;
+	const dates = day ? [...new Set([...state.dates, day])].sort() : state.dates;
+	return { you: state.you || Boolean(visit.you_went), others: [...others.values()], dates };
+}
+
 /** One entry per placement that can be a pin. A span is a single entry. */
 export function planPins(collection: Collection): PlanPin[] {
 	const pins: PlanPin[] = [];
@@ -306,7 +388,10 @@ export function planPins(collection: Collection): PlanPin[] {
 		const status = !visitId
 			? null
 			: type === 'location'
-				? (visitStatus(recordedVisit(collection, item)) ?? 'visited_by_others')
+				? tripVisitStatus(
+						findObject(collection, 'location', String(item.object_id)) as Location | null,
+						recordedVisit(collection, item)
+					)
 				: 'visited';
 		pins.push({
 			type,
@@ -410,8 +495,7 @@ export function hasVisitOnPlacementDays(
 		(entry) => String(entry.id) === String(item.object_id)
 	);
 	return (location?.visits ?? []).some((visit) => {
-		const start = dateOnly(visit.start_date);
-		const end = dateOnly(visit.end_date) || start;
+		const { start, end } = visitLocalDates(visit);
 		return Boolean(start && end && start <= range.end && end >= range.start);
 	});
 }
@@ -425,15 +509,17 @@ export function recordedVisitId(
 }
 
 /**
- * Whether ``visit`` belongs to the trip: it was marked visited from it, or (older data, with no trip)
- * it started within the trip's dates. The server's ``trip_visits`` rule.
+ * Whether ``visit``, one of a trip location's, belongs to the trip: it was marked visited from it, or
+ * (older data, with no trip) it started within the trip's dates, on its local date
+ * (``visitLocalDates``). The server's ``trip_visits_q`` for one visit; whether a location was
+ * visited on the trip is ``tripVisitState``.
  */
 export function isTripVisit(
 	collection: Pick<Collection, 'id' | 'start_date' | 'end_date'>,
-	visit: Pick<Visit, 'collection' | 'start_date'>
+	visit: Pick<Visit, 'collection' | 'start_date'> & Partial<Pick<Visit, 'end_date' | 'timezone'>>
 ): boolean {
 	if (visit.collection) return String(visit.collection) === String(collection.id);
-	const start = dateOnly(visit.start_date);
+	const start = visitLocalDates(visit).start;
 	const from = dateOnly(collection.start_date);
 	const to = dateOnly(collection.end_date);
 	return Boolean(start && from && to && from <= start && start <= to);

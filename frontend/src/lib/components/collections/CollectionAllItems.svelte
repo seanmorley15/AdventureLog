@@ -33,6 +33,7 @@
 		transportationDateOf,
 		transportationMatches
 	} from '#lib/collections/catalog.svelte.js';
+	import { isTripVisit, withTripVisit } from '#lib/collections/plan.js';
 
 	const dispatch = createEventDispatcher();
 
@@ -181,6 +182,7 @@
 	}
 
 	// A visit marked from a folder card: the location shows it, and counts as visited when you went.
+	// On a trip, a visit of the trip also joins its visit state (``tripVisitState``).
 	function handleLocationVisitAdded(detail: { locationId: string; visit: Visit }) {
 		const { locationId, visit } = detail;
 		collection = {
@@ -190,7 +192,10 @@
 					? {
 							...loc,
 							visits: [...(loc.visits ?? []), visit],
-							is_visited: Boolean(loc.is_visited || visit.you_went)
+							is_visited: Boolean(loc.is_visited || visit.you_went),
+							...(loc.trip_visit && isTripVisit(collection, visit)
+								? { trip_visit: withTripVisit(loc.trip_visit, visit, user?.uuid) }
+								: {})
 						}
 					: loc
 			)

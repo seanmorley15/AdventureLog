@@ -17,9 +17,11 @@
 		recordedVisit as findRecordedVisit,
 		recordedVisitId,
 		tripVisitOf,
+		tripVisitState,
+		tripVisitStatus,
+		visitBadgeDate,
 		initialTravelers,
 		markableToday,
-		visitStatus,
 		type LogVisitResult,
 		type PlanRow
 	} from '#lib/collections/plan.js';
@@ -270,20 +272,27 @@
 			(row.type === 'location' && collection ? findRecordedVisit(collection, item) : null)
 	);
 	const travelers = $derived(visit?.travelers ?? []);
-	// Green "Visited" is only for a visit you went on; otherwise it names who went.
-	const visitState = $derived(isLogged ? (visitStatus(visit) ?? 'visited_by_others') : null);
+	// The trip's visits to this location (``tripVisitState``): green "Visited" when they include
+	// you, otherwise it names who went.
+	const tripLocation = $derived(
+		row.type === 'location'
+			? ((collection?.locations ?? []).find((entry) => String(entry.id) === row.objectId) ?? null)
+			: null
+	);
+	const tripState = $derived(tripVisitState(tripLocation));
+	const visitState = $derived(isLogged ? tripVisitStatus(tripLocation, visit) : null);
 	const visitLabel = $derived.by(() => {
 		if (visitState === 'visited') return $t('itinerary.visited');
-		const names = travelers.map(travelerName).join(', ');
+		const names = (
+			tripState ? tripState.others.map((person) => person.name) : travelers.map(travelerName)
+		).join(', ');
 		return names
 			? $t('itinerary.visited_by', { values: { names } })
 			: $t('itinerary.visited_by_others');
 	});
-	// A visit dated apart from its stop's day (older data) says when it was.
-	const visitDay = $derived(visit ? dateOnly(visit.start_date) : null);
-	const visitOn = $derived(
-		visitDay && stopDate && visitDay !== stopDate ? formatDisplayDate(visitDay, dateFormat) : null
-	);
+	// An Ideas or undated row says when it was visited, and so does a stop visited on another day.
+	const visitDay = $derived(isLogged ? visitBadgeDate(stopDate, visit, tripState) : null);
+	const visitOn = $derived(visitDay ? formatDisplayDate(visitDay, dateFormat) : null);
 	const canJoin = $derived(
 		isLogged &&
 			!continuation &&

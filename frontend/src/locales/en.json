@@ -2123,7 +2123,8 @@
 		"not_on_visit_owner": "You were not on this visit. {names} traveled on it; deleting it for everyone is the only way to remove it.",
 		"last_traveler_warning": "Nobody else is on this visit, so removing yourself deletes it, with any photos or activities on it.",
 		"companions_hint": "Traveling with someone who doesn't have an account? Mention them in the visit notes.",
-		"selected_count": "{count} of {total} selected"
+		"selected_count": "{count} of {total} selected",
+		"from_trip": "From {trip}"
 	},
 	"locations": {
 		"name_required": "A name is required",

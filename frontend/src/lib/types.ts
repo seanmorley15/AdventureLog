@@ -257,6 +257,18 @@ export type Location = {
 	region?: Region | null;
 	country?: Country | null;
 	trails: Trail[];
+	/** On a trip's locations only: who went here on a visit of this trip, and when (``tripVisitState``). */
+	trip_visit?: TripVisit;
+};
+
+/** A trip location's visit state, as the server works it out from the trip's visits. */
+export type TripVisit = {
+	/** A visit of this trip here counts as visited for you. */
+	you: boolean;
+	/** The other people it counts for, of those you may see. */
+	others: { uuid: string; name: string }[];
+	/** The first local date (YYYY-MM-DD) of each counted visit of this trip here, in order. */
+	dates: string[];
 };
 
 export type DuplicateLocationReason = 'similar_name' | 'nearby_coordinates' | 'similar_address';
@@ -815,6 +827,8 @@ export type Visit = {
 	location: string;
 	/** The trip it was marked visited from, or null. */
 	collection: string | null;
+	/** That trip's name, on a location's visits, when you are in it and it still holds the location. */
+	collection_name?: string | null;
 	created_at: string;
 	updated_at: string;
 };

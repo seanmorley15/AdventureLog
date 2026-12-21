@@ -4730,7 +4730,7 @@ export interface components {
             visibility?: components["schemas"]["CollectionVisibilityEnum"];
             story_groups?: unknown;
             comment_access?: components["schemas"]["CommentAccessEnum"];
-            readonly locations: components["schemas"]["Location"][];
+            readonly locations: components["schemas"]["CollectionLocation"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date */
@@ -4797,7 +4797,7 @@ export interface components {
             visibility?: components["schemas"]["CollectionVisibilityEnum"];
             story_groups?: unknown;
             comment_access?: components["schemas"]["CommentAccessEnum"];
-            readonly locations: components["schemas"]["Location"][];
+            readonly locations: components["schemas"]["CollectionLocation"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date */
@@ -4865,7 +4865,7 @@ export interface components {
             visibility?: components["schemas"]["CollectionVisibilityEnum"];
             story_groups?: unknown;
             comment_access?: components["schemas"]["CommentAccessEnum"];
-            readonly locations: components["schemas"]["Location"][];
+            readonly locations: components["schemas"]["CollectionLocation"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date */
@@ -4967,6 +4967,52 @@ export interface components {
             linked: boolean;
             /** @description On unlink: itinerary placements of the place that were removed. */
             removed_placements?: number;
+        };
+        /** @description A location inside a collection: on a trip it carries ``trip_visit``. */
+        CollectionLocation: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            description?: string | null;
+            /** Format: double */
+            rating?: number | null;
+            tags?: string[] | null;
+            location?: string | null;
+            is_public?: boolean;
+            collections?: string[];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly images: components["schemas"]["ContentImage"][];
+            link?: (string) | null;
+            /** Format: double */
+            longitude?: number | null;
+            /** Format: double */
+            latitude?: number | null;
+            visits?: components["schemas"]["LocationVisit"][];
+            readonly is_visited: boolean;
+            category?: components["schemas"]["LocationCategory"];
+            readonly attachments: components["schemas"]["Attachment"][];
+            /** @description The owner. The owner themselves also sees their account fields. */
+            readonly user: components["schemas"]["PublicProfile"] | null;
+            /** @description Whether you added the place (see `added_by` for who else is told). */
+            readonly created_by_you: boolean;
+            /** @description Who added the place: `{uuid, username, first_name, last_name, profile_pic}`. Shown only to that person, the place owner, and someone who shares a collection holding the place with them (both its owner or members); null for everyone else. */
+            readonly added_by: unknown;
+            /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
+            readonly can_delete: boolean;
+            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner, editor or guest editor). Only the owner changes `is_public`. */
+            readonly can_edit: boolean;
+            readonly city: components["schemas"]["City"] | null;
+            readonly country: components["schemas"]["Country"] | null;
+            readonly region: components["schemas"]["Region"] | null;
+            readonly trails: components["schemas"]["Trail"][];
+            /** Format: decimal */
+            price?: string | null;
+            readonly price_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** @description Only on a trip: who went here on a visit of this trip, and when. Left out for a folder. */
+            readonly trip_visit: components["schemas"]["TripVisit"];
         };
         CollectionMembership: {
             /** Format: uuid */
@@ -6255,6 +6301,8 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+            /** @description The name of the trip it was marked visited from (`collection`), when that trip still holds the location and you own it or belong to it; else null. */
+            readonly collection_name: string | null;
         };
         /**
          * @description A visit as sent inside a location. The optional ``id`` says which of the location's
@@ -8565,6 +8613,21 @@ export interface components {
          * @enum {string}
          */
         TripStatusEnum: "upcoming" | "in_progress" | "completed";
+        /** @description Whether this trip's location was visited on the trip (``travelers.trip_visit_states``). */
+        TripVisit: {
+            /** @description A visit of this trip here counts as visited for you. */
+            you: boolean;
+            /** @description The other people a visit of this trip here counts for, of those you may see. */
+            others: components["schemas"]["TripVisitPerson"][];
+            /** @description The first local date of each visit of this trip here that counts for anyone, in order. */
+            dates: string[];
+        };
+        TripVisitPerson: {
+            /** Format: uuid */
+            uuid: string;
+            /** @description Their full name, else their username. */
+            name: string;
+        };
         /** @description Who is on a collection and where it stands in time, shared by the full and slim serializers. */
         UltraSlimCollection: {
             /** Format: uuid */

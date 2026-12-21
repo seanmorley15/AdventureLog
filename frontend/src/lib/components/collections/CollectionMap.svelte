@@ -34,6 +34,7 @@
 		indexedDays,
 		pinCoversDay,
 		planRequest,
+		tripVisitState,
 		type PlanPin
 	} from '#lib/collections/plan.js';
 	import { addToast } from '#lib/toasts.js';
@@ -290,7 +291,8 @@
 			properties: {
 				id: String(loc.id),
 				name: loc.name,
-				visitStatus: loc.is_visited ? 'visited' : 'planned',
+				// On a trip, visited on it by anyone on it (``tripVisitState``).
+				visitStatus: (tripVisitState(loc)?.anyone ?? loc.is_visited) ? 'visited' : 'planned',
 				categoryIcon: loc.category?.icon || '📍',
 				categoryName: loc.category?.display_name || null,
 				type: 'location',

@@ -20,6 +20,10 @@ import {
 	recordedVisitId,
 	isTripVisit,
 	tripVisitOf,
+	tripVisitState,
+	tripVisitStatus,
+	visitBadgeDate,
+	withTripVisit,
 	spanEndFromRecord,
 	bookingExtraDays,
 	bookedStart,
@@ -457,6 +461,98 @@ describe('isTripVisit', () => {
 		expect(
 			isTripVisit({ id: 't1' } as any, { collection: null, start_date: '2026-06-02' } as any)
 		).toBe(false);
+	});
+
+	it("reads an older timed visit on its own zone's date", () => {
+		// 7 PM to 9:30 PM in New York on the trip's last day is June 4 in UTC.
+		const evening = {
+			collection: null,
+			start_date: '2026-06-04T00:00:00Z',
+			end_date: '2026-06-04T01:30:00Z',
+			timezone: 'America/New_York'
+		} as any;
+		expect(isTripVisit(trip, evening)).toBe(true);
+	});
+});
+
+describe('tripVisitState', () => {
+	it("maps the server's trip_visit: anyone went, and whether that includes you", () => {
+		const others = [{ uuid: 'u2', name: 'Jo' }];
+		expect(
+			tripVisitState({ trip_visit: { you: false, others, dates: ['2026-06-02'] } } as any)
+		).toEqual({ you: false, anyone: true, others, dates: ['2026-06-02'] });
+		expect(
+			tripVisitState({ trip_visit: { you: true, others: [], dates: ['2026-06-01'] } } as any)
+		).toMatchObject({ you: true, anyone: true });
+		expect(tripVisitState({ trip_visit: { you: false, others: [], dates: [] } } as any)).toEqual({
+			you: false,
+			anyone: false,
+			others: [],
+			dates: []
+		});
+	});
+
+	it('is null off a trip, where the payload carries no trip_visit', () => {
+		expect(tripVisitState({} as any)).toBeNull();
+		expect(tripVisitState(null)).toBeNull();
+	});
+
+	it("words the badge by you, whoever's visit the stop logged", () => {
+		const mine = { trip_visit: { you: true, others: [], dates: ['2026-06-01'] } } as any;
+		const theirs = { trip_visit: { you: false, others: [{ uuid: 'u2', name: 'Jo' }], dates: [] } };
+		expect(tripVisitStatus(mine, { you_went: false })).toBe('visited');
+		expect(tripVisitStatus(theirs as any, { you_went: true })).toBe('visited_by_others');
+		expect(tripVisitStatus({} as any, { you_went: true })).toBe('visited');
+	});
+
+	it('takes in a visit just marked from the trip, on its local date', () => {
+		const state = { you: false, others: [{ uuid: 'u2', name: 'Jo' }], dates: ['2026-06-02'] };
+		const visit = {
+			you_went: true,
+			travelers: [
+				{ uuid: 'me', username: 'me' },
+				{ uuid: 'u3', username: 'sam', first_name: 'Sam', last_name: '' }
+			],
+			// 7 PM in New York on June 3.
+			start_date: '2026-06-04T00:00:00Z',
+			end_date: '2026-06-04T01:00:00Z',
+			timezone: 'America/New_York'
+		} as any;
+		expect(withTripVisit(state, visit, 'me')).toEqual({
+			you: true,
+			others: [
+				{ uuid: 'u2', name: 'Jo' },
+				{ uuid: 'u3', name: 'Sam' }
+			],
+			dates: ['2026-06-02', '2026-06-03']
+		});
+	});
+});
+
+describe('visitBadgeDate', () => {
+	const visit = { start_date: '2026-06-02T00:00:00Z', end_date: null, timezone: null } as any;
+
+	it('shows the date for Ideas and undated rows', () => {
+		expect(visitBadgeDate(null, visit, null)).toBe('2026-06-02');
+		expect(visitBadgeDate(undefined, null, { dates: ['2026-06-01', '2026-06-02'] })).toBe(
+			'2026-06-02'
+		);
+	});
+
+	it("shows it on a stop only when the visit is on another day than the stop's", () => {
+		expect(visitBadgeDate('2026-06-02', visit, null)).toBeNull();
+		expect(visitBadgeDate('2026-06-01', visit, null)).toBe('2026-06-02');
+		expect(visitBadgeDate('2026-06-01', null, { dates: [] })).toBeNull();
+	});
+
+	it("reads a timed visit on its own zone's date, not UTC's", () => {
+		const evening = {
+			start_date: '2026-06-04T00:00:00Z',
+			end_date: '2026-06-04T01:30:00Z',
+			timezone: 'America/New_York'
+		} as any;
+		expect(visitBadgeDate(null, evening, null)).toBe('2026-06-03');
+		expect(visitBadgeDate('2026-06-03', evening, null)).toBeNull();
 	});
 });
 

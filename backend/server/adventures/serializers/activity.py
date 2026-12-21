@@ -663,13 +663,32 @@ class LocationVisitSerializer(VisitSerializer):
     """
 
     id = serializers.UUIDField(required=False)
+    collection_name = serializers.SerializerMethodField(
+        help_text="The name of the trip it was marked visited from (`collection`), when that trip still holds the "
+        'location and you own it or belong to it; else null.',
+    )
 
     class Meta(VisitSerializer.Meta):
         list_serializer_class = VisibleVisitListSerializer
         # Travelers are not changed by saving a location, so they are read only here. Its visits carry
         # their own zone: the device's is only for ``POST /api/visits/``.
         fields = [
-            name for name in VisitSerializer.Meta.fields if name not in ('traveler_uuids', 'device_timezone')
+            *(name for name in VisitSerializer.Meta.fields if name not in ('traveler_uuids', 'device_timezone')),
+            'collection_name',
         ]
         # A location's own form never ties a visit to a trip: that is Mark visited's job.
         read_only_fields = ['location', 'collection', 'created_at', 'updated_at']
+
+    def get_collection_name(self, obj) -> str | None:
+        # From the location's loaded collections (``collections__shared_with``), so a list costs no queries.
+        if not obj.collection_id:
+            return None
+        user = getattr(self.context.get('request'), 'user', None)
+        if not (user and user.is_authenticated):
+            return None
+        for collection in obj.location.collections.all():
+            if collection.pk == obj.collection_id and (
+                collection.user_id == user.pk or any(m.pk == user.pk for m in collection.shared_with.all())
+            ):
+                return collection.name
+        return None

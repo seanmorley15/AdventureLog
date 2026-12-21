@@ -2,11 +2,12 @@
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type { Collection } from '#lib/types.js';
+	import { tripVisitState } from '#lib/collections/plan.js';
 	import Close from '~icons/mdi/close';
 	import FlagCheckered from '~icons/mdi/flag-checkered';
 
 	/**
-	 * Shown to editors once a trip has ended: how many planned locations this person never
+	 * Shown to editors once a trip has ended: how many planned locations nobody on the trip
 	 * visited (with a review that ticks them), a way to the story, and Archive.
 	 */
 	interface Props {
@@ -16,7 +17,7 @@
 		canArchive?: boolean;
 		/** Review ends in a bulk remove, which needs a signed-in member (not a guest link). */
 		canReview?: boolean;
-		/** The ids of the planned locations this person has no visit for. */
+		/** The ids of the planned locations with no visit of this trip by anyone on it. */
 		onreview: (ids: string[]) => void;
 		onviewstory: () => void;
 		onarchive: () => void;
@@ -60,9 +61,11 @@
 		}
 	}
 
-	// Per person: is_visited is the same flag the folder progress bar uses.
+	// Not visited on this trip by anyone on it (``tripVisitState``), the trip page's one meaning.
 	let unvisited = $derived(
-		(collection.locations ?? []).filter((loc) => !loc.is_visited).map((loc) => String(loc.id))
+		(collection.locations ?? [])
+			.filter((loc) => !(tripVisitState(loc)?.anyone ?? loc.is_visited))
+			.map((loc) => String(loc.id))
 	);
 	let show = $derived(
 		mounted &&

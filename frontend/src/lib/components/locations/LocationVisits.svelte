@@ -977,6 +977,16 @@
 													{#if visit.timezone && !isVisitAllDay(visit.start_date, visit.end_date)}
 														<span class="badge badge-ghost badge-sm">{visit.timezone}</span>
 													{/if}
+													<!-- The trip it was marked visited from, unless that is the one open here. -->
+													{#if visit.collection && visit.collection_name && String(visit.collection) !== String(collection?.id ?? '')}
+														<a
+															href={`/collections/${visit.collection}`}
+															class="badge badge-primary badge-soft badge-sm hover:underline"
+															data-testid="visit-from-trip"
+														>
+															{$t('visits.from_trip', { values: { trip: visit.collection_name } })}
+														</a>
+													{/if}
 												</div>
 												<div class="text-base font-semibold truncate">
 													{#if isVisitAllDay(visit.start_date, visit.end_date)}

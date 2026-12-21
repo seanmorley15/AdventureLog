@@ -193,7 +193,15 @@ function loggedRow(travelers: typeof collaborators, start = '2026-06-01') {
 	const visit = { id: 'v1', start_date: start, end_date: start, travelers, you_went };
 	const row: any = {
 		id: 'row1',
-		item: { id: 'row1', object_id: 'loc1', day_index: 1, logged_visit: 'v1', is_optional: false },
+		// On the visit's day, so the badge carries no date.
+		item: {
+			id: 'row1',
+			object_id: 'loc1',
+			day_index: 1,
+			date: start,
+			logged_visit: 'v1',
+			is_optional: false
+		},
 		type: 'location',
 		objectId: 'loc1',
 		object: { id: 'loc1', name: 'Hut', visits: [visit] }

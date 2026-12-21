@@ -42,6 +42,8 @@
 		initialPlanDay,
 		recordedVisitId,
 		recordedVisit,
+		isTripVisit,
+		withTripVisit,
 		initialTravelers,
 		travelersToSend,
 		tripToday,
@@ -453,11 +455,18 @@
 			if (!added.length) return location;
 			const byId = new Map((location.visits ?? []).map((visit) => [visit.id, visit]));
 			for (const visit of added) byId.set(visit.id, visit);
+			// The trip's visit state takes in the visits of this trip, until the next read.
+			let tripVisit = location.trip_visit;
+			for (const visit of added) {
+				if (tripVisit && isTripVisit(collection, visit))
+					tripVisit = withTripVisit(tripVisit, visit, currentUserUuid);
+			}
 			return {
 				...location,
 				visits: [...byId.values()],
 				// Visited means you went: someone else's visit does not count.
-				is_visited: location.is_visited || added.some((visit) => visit.you_went)
+				is_visited: location.is_visited || added.some((visit) => visit.you_went),
+				...(tripVisit ? { trip_visit: tripVisit } : {})
 			};
 		});
 	}
@@ -476,6 +485,8 @@
 				item.logged_visit === visitId ? { ...item, logged_visit: null } : item
 			);
 		}
+		// Someone left or the visit went: who still went on the trip is the server's to say.
+		void refetch(false);
 	}
 
 	function applyState(state: DayPlanState) {

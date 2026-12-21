@@ -5,6 +5,9 @@ import { addMessages, init } from 'svelte-i18n';
 import en from '../../../locales/en.json';
 import TripWrapUpBanner from './TripWrapUpBanner.svelte';
 
+vi.mock('$app/env/public', () => ({ PUBLIC_CARTO_BASEMAP_API_KEY: '' }));
+vi.mock('$app/state', () => ({ page: { data: {} } }));
+
 addMessages('en', en);
 init({ fallbackLocale: 'en', initialLocale: 'en' });
 

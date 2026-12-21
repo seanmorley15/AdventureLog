@@ -28,10 +28,10 @@ they can edit that holds it (``ensure_visit_in_trip_dates``); otherwise it is a 
 ``visit_outside_trip``. A trip without dates sets no limit. The place owner may log any date,
 except that a visit marked from a dated trip stays within that trip's dates, for everyone.
 """
-from django.db.models import DateTimeField, Exists, ExpressionWrapper, OuterRef, Q
-from django.db.models.functions import TruncDate
+from django.db.models import Exists, OuterRef, Q
 
 from adventures.services.travelers import TravelerError
+from adventures.services.visited import visit_start_day
 
 
 def _account(requester):
@@ -70,8 +70,8 @@ def visible_visits_q(requester):
 
     trips = _trips(requester)
     # Same rule as ``travelers.trip_visits_q``: marked from one of their trips, or an older visit with
-    # no trip that started within the dates of one of their trips holding the place.
-    started_on = TruncDate(ExpressionWrapper(OuterRef('start_date'), output_field=DateTimeField()))
+    # no trip that started (on its local date) within the dates of one of their trips holding the place.
+    started_on = visit_start_day(OuterRef)
     on_trip_dates = Collection.objects.filter(
         pk__in=trips,
         locations=OuterRef('location_id'),

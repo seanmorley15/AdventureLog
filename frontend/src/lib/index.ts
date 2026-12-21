@@ -14,6 +14,7 @@ import type {
 	Transportation,
 	User
 } from './types';
+import { isAllDay, isAllDayEnd, isVisitAllDay } from './visit-dates';
 
 type Quote = { quote: string; author: string };
 type MonthDay = { month: number; day: number };
@@ -340,11 +341,8 @@ export function groupChecklistsByDate(
 	return groupedChecklists;
 }
 
-// Helper to check if a given date string represents UTC midnight (all-day)
-export function isAllDay(dateStr: string): boolean {
-	if (!dateStr || !dateStr.includes('T')) return false;
-	return /^T00:00:00(\.0+)?(Z|[+-]00:00)?$/.test(dateStr.slice(10));
-}
+// The all-day rules live with the visit dates, which need no app modules (component tests import them).
+export { isAllDay, isAllDayEnd, isVisitAllDay };
 
 // Lodging and transportation save an all-day entry as midnight UTC with no time zone. A timed
 // one that falls at 00:00 UTC (8 PM in New York) keeps its zone, so it is not all-day (#1327).
@@ -353,18 +351,6 @@ export function isAllDayEntry(
 	timezone: string | null | undefined
 ): boolean {
 	return !!dateStr && !timezone && isAllDay(dateStr);
-}
-
-// Legacy itinerary visits stored end-of-day timestamps for all-day events.
-export function isAllDayEnd(dateStr: string): boolean {
-	if (!dateStr || !dateStr.includes('T')) return false;
-	return /^T23:59:59(\.\d+)?(Z|[+-]00:00)?$/.test(dateStr.slice(10));
-}
-
-export function isVisitAllDay(startDate: string, endDate?: string | null): boolean {
-	if (!isAllDay(startDate)) return false;
-	if (!endDate) return true;
-	return isAllDay(endDate) || isAllDayEnd(endDate);
 }
 
 export function allDayDatePart(dateStr: string): string {

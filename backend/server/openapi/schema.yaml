@@ -14837,7 +14837,7 @@ components:
         locations:
           type: array
           items:
-            $ref: '#/components/schemas/Location'
+            $ref: '#/components/schemas/CollectionLocation'
           readOnly: true
         created_at:
           type: string
@@ -15021,7 +15021,7 @@ components:
         locations:
           type: array
           items:
-            $ref: '#/components/schemas/Location'
+            $ref: '#/components/schemas/CollectionLocation'
           readOnly: true
         created_at:
           type: string
@@ -15201,7 +15201,7 @@ components:
         locations:
           type: array
           items:
-            $ref: '#/components/schemas/Location'
+            $ref: '#/components/schemas/CollectionLocation'
           readOnly: true
         created_at:
           type: string
@@ -15492,6 +15492,169 @@ components:
           description: 'On unlink: itinerary placements of the place that were removed.'
       required:
       - linked
+    CollectionLocation:
+      type: object
+      description: 'A location inside a collection: on a trip it carries ``trip_visit``.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+        rating:
+          type: number
+          format: double
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 100
+          nullable: true
+        location:
+          type: string
+          nullable: true
+          maxLength: 200
+        is_public:
+          type: boolean
+        collections:
+          type: array
+          items:
+            type: string
+            format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentImage'
+          readOnly: true
+        link:
+          nullable: true
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 2083
+          - type: string
+            maxLength: 0
+        longitude:
+          type: number
+          format: double
+          nullable: true
+        latitude:
+          type: number
+          format: double
+          nullable: true
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocationVisit'
+        is_visited:
+          type: boolean
+          readOnly: true
+        category:
+          $ref: '#/components/schemas/LocationCategory'
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+          readOnly: true
+        user:
+          allOf:
+          - $ref: '#/components/schemas/PublicProfile'
+          nullable: true
+          readOnly: true
+          description: The owner. The owner themselves also sees their account fields.
+        created_by_you:
+          type: boolean
+          readOnly: true
+          description: Whether you added the place (see `added_by` for who else is
+            told).
+        added_by:
+          nullable: true
+          description: 'Who added the place: `{uuid, username, first_name, last_name,
+            profile_pic}`. Shown only to that person, the place owner, and someone
+            who shares a collection holding the place with them (both its owner or
+            members); null for everyone else.'
+          readOnly: true
+        can_delete:
+          type: boolean
+          description: 'Whether you may delete the place: you own it, or you added
+            it and it is still only yours.'
+          readOnly: true
+        can_edit:
+          type: boolean
+          description: 'Whether you may change the place: you own it, or you can edit
+            a collection it is in (owner, editor or guest editor). Only the owner
+            changes `is_public`.'
+          readOnly: true
+        city:
+          allOf:
+          - $ref: '#/components/schemas/City'
+          readOnly: true
+          nullable: true
+        country:
+          allOf:
+          - $ref: '#/components/schemas/Country'
+          readOnly: true
+          nullable: true
+        region:
+          allOf:
+          - $ref: '#/components/schemas/Region'
+          readOnly: true
+          nullable: true
+        trails:
+          type: array
+          items:
+            $ref: '#/components/schemas/Trail'
+          readOnly: true
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        price_currency:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PriceCurrencyEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        trip_visit:
+          allOf:
+          - $ref: '#/components/schemas/TripVisit'
+          readOnly: true
+          description: 'Only on a trip: who went here on a visit of this trip, and
+            when. Left out for a folder.'
+      required:
+      - added_by
+      - attachments
+      - can_delete
+      - can_edit
+      - city
+      - country
+      - created_at
+      - created_by_you
+      - id
+      - images
+      - is_visited
+      - name
+      - price_currency
+      - region
+      - trails
+      - trip_visit
+      - updated_at
+      - user
     CollectionMembership:
       type: object
       properties:
@@ -18342,8 +18505,16 @@ components:
           type: string
           format: date-time
           readOnly: true
+        collection_name:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The name of the trip it was marked visited from (`collection`),
+            when that trip still holds the location and you own it or belong to it;
+            else null.
       required:
       - activities
+      - collection_name
       - created_at
       - location
       - travelers
@@ -23489,6 +23660,42 @@ components:
         * `upcoming` - upcoming
         * `in_progress` - in_progress
         * `completed` - completed
+    TripVisit:
+      type: object
+      description: Whether this trip's location was visited on the trip (``travelers.trip_visit_states``).
+      properties:
+        you:
+          type: boolean
+          description: A visit of this trip here counts as visited for you.
+        others:
+          type: array
+          items:
+            $ref: '#/components/schemas/TripVisitPerson'
+          description: The other people a visit of this trip here counts for, of those
+            you may see.
+        dates:
+          type: array
+          items:
+            type: string
+            format: date
+          description: The first local date of each visit of this trip here that counts
+            for anyone, in order.
+      required:
+      - dates
+      - others
+      - you
+    TripVisitPerson:
+      type: object
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Their full name, else their username.
+      required:
+      - name
+      - uuid
     UltraSlimCollection:
       type: object
       description: Who is on a collection and where it stands in time, shared by the

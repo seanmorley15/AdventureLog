@@ -344,22 +344,27 @@ def detach_if_traveler(visit, user):
 
 def trip_visits_q(collection):
     """
-    ``Q`` over the visits that belong to a trip: the ones marked visited from it (``Visit.collection``),
-    plus, when the trip has dates, older visits with no trip to its locations that started on those
-    days (inclusive, by date). A visit another trip marked stays that trip's, and an undated trip owns
-    only what was marked from it. The plan changing (a stop removed or moved) changes none of this.
+    ``Q`` over the visits that belong to a trip, to locations still in it: the ones marked visited
+    from it (``Visit.collection``), plus, when the trip has dates, older visits with no trip that
+    started on those days (inclusive, by the visit's local date, ``visited.visit_start_day``). A
+    visit another trip marked stays that trip's, and an undated trip owns only what was marked from
+    it. The plan changing (a stop removed or moved) changes none of this; taking the location out
+    of the trip does. ``visit_access.visible_visits_q`` applies the same date rule.
     """
     from django.db.models import Q
+    from django.db.models.lookups import GreaterThanOrEqual, LessThanOrEqual
+
+    from adventures.services.visited import visit_start_day
 
     belongs = Q(collection=collection)
     if collection.start_date and collection.end_date:
-        belongs |= Q(
-            collection__isnull=True,
-            location__collections=collection,
-            start_date__date__gte=collection.start_date,
-            start_date__date__lte=collection.end_date,
+        day = visit_start_day()
+        belongs |= (
+            Q(collection__isnull=True)
+            & Q(GreaterThanOrEqual(day, collection.start_date))
+            & Q(LessThanOrEqual(day, collection.end_date))
         )
-    return belongs
+    return Q(location__collections=collection) & belongs
 
 
 def trip_visits(collection):
@@ -367,6 +372,50 @@ def trip_visits(collection):
     from adventures.models import Visit
 
     return Visit.objects.filter(trip_visits_q(collection)).distinct()
+
+
+def _person_name(user):
+    return (user.get_full_name() or '').strip() or user.username
+
+
+def trip_visit_states(collection, locations, request):
+    """
+    Per location of the trip (loaded with ``visits__travelers`` and ``collections__shared_with``),
+    ``{'you': bool, 'others': [{'uuid', 'name'}], 'dates': ['YYYY-MM-DD']}``: whether a visit of the
+    trip (``trip_visits_q``) counts for the requester (``counts_for``), the other people it counts for
+    whom they may see (``visible_travelers``), and the first local date of every visit of the trip
+    that counts for anyone. One query, whatever the number of locations.
+    """
+    from adventures.models import Visit
+    from adventures.services.day_plan.dates import visit_local_dates
+    from adventures.services.visited import counts_for, has_started
+
+    locations = list(locations)
+    ids = set(
+        Visit.objects.filter(trip_visits_q(collection), location_id__in=[loc.pk for loc in locations])
+        .values_list('pk', flat=True)
+    )
+    user = _account(request)
+    states = {}
+    for location in locations:
+        you, others, dates = False, {}, set()
+        for visit in location.visits.all():
+            if visit.pk not in ids or not has_started(visit):
+                continue
+            people = list(visit.travelers.all())
+            if not people:
+                continue
+            dates.add(visit_local_dates(visit.start_date, visit.end_date, visit.timezone)[0].isoformat())
+            you = you or (user is not None and counts_for(visit, user))
+            for person in visible_travelers(request, visit) or []:
+                if user is None or person.pk != user.pk:
+                    others[person.pk] = {'uuid': str(person.uuid), 'name': _person_name(person)}
+        states[location.pk] = {
+            'you': you,
+            'others': sorted(others.values(), key=lambda p: (p['name'].lower(), p['uuid'])),
+            'dates': sorted(dates),
+        }
+    return states
 
 
 def _trip_gains(collection, users, visit_ids=None):

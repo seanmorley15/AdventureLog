@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import datetime
 
-from django.db.models import Q
+from django.db.models import DateField, Func, Q
 from django.utils import timezone
 
 _UTC = datetime.timezone.utc
@@ -154,6 +154,51 @@ def started_q(now=None, prefix=''):
         if threshold != day1:
             groups |= Q(**{f'{start}__lt': threshold}) & Q(**{f'{zone}__in': names})
     return q | (timed & groups)
+
+
+def visit_start_day(ref=None):
+    """
+    The visit's first local date in SQL, ``visit_local_dates(start, end, timezone)[0]``: an all-day
+    visit (``is_visit_all_day``) is its UTC date, a timed one its date in its own zone. A zone that
+    is not one of ``TIMEZONES`` (or none) reads as UTC, so the database is only ever asked to
+    convert to the zones a visit may record. ``ref`` builds the column references: ``F`` (the
+    default) on a Visit queryset, ``OuterRef`` inside a subquery of one.
+    """
+    from django.db.models import F
+
+    ref = ref or F
+    return _VisitStartDay(ref('start_date'), ref('end_date'), ref('timezone'))
+
+
+class _VisitStartDay(Func):
+    """``visit_start_day``: three columns, the visit's ``start_date``, ``end_date`` and ``timezone``."""
+
+    arity = 3
+    output_field = DateField()
+
+    def as_sql(self, compiler, connection, **extra_context):
+        from core.timezones import TIMEZONES
+
+        (start, start_params), (end, end_params), (zone, zone_params) = (
+            compiler.compile(expression) for expression in self.get_source_expressions()
+        )
+        utc_start = f"({start} AT TIME ZONE 'UTC')"
+        utc_end = f"({end} AT TIME ZONE 'UTC')"
+        # ``is_visit_all_day``: a UTC midnight start, and an end missing, at UTC midnight or 23:59:59 UTC.
+        all_day = (
+            f"({utc_start}::time = '00:00:00' AND ({end} IS NULL OR {utc_end}::time = '00:00:00'"
+            f" OR {utc_end}::time >= '23:59:59'))"
+        )
+        sql = (
+            f"(CASE WHEN {zone} = ANY(%s) AND NOT {all_day}"
+            f" THEN ({start} AT TIME ZONE {zone})::date ELSE {utc_start}::date END)"
+        )
+        # In the order the placeholders appear above.
+        params = [
+            *zone_params, list(TIMEZONES), *start_params, *end_params, *end_params, *end_params,
+            *start_params, *zone_params, *start_params,
+        ]
+        return sql, params
 
 
 def counts_for(visit, user, now=None):
