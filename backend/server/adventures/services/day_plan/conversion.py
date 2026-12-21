@@ -9,7 +9,7 @@ from django.db import transaction
 
 from .errors import DayPlanError
 from .constants import TEMP_ORDER_OFFSET, TYPE_PRIORITY
-from .dates import contiguous_runs, inclusive_span, local_date, projected_date, visit_local_date
+from .dates import contiguous_runs, inclusive_span, local_date, projected_date, visit_local_dates
 from .registry import Registry, is_day_based
 from .ordering import next_order
 from .spans import sync_projection
@@ -233,8 +233,7 @@ def _build_day_plan(collection, count, reg):
             indexes = set(row_indexes)
             if has_global or not object_rows:
                 for visit in reg.Visit.objects.filter(location_id=obj.pk):
-                    start = visit_local_date(visit.start_date, visit.timezone)
-                    end = visit_local_date(visit.end_date, visit.timezone) or start
+                    start, end = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
                     covered = clamp_range(start, end)
                     if covered:
                         indexes.update(range(covered[0], covered[1] + 1))

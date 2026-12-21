@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import io
 import re
-from datetime import date, datetime
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional, Tuple, Union
@@ -320,13 +320,15 @@ def _location_visit_range(location: Location) -> str:
     visits = list(location.visits.all())
     if not visits:
         return ''
-    starts = [v.start_date for v in visits if v.start_date]
-    ends = [v.end_date for v in visits if v.end_date]
-    if not starts:
+    from adventures.services.day_plan.dates import visit_local_dates
+
+    # Each visit's own local dates, by the one visit rule (a 7 PM New York visit stays on its evening).
+    spans = [(v, visit_local_dates(v.start_date, v.end_date, v.timezone)) for v in visits if v.start_date]
+    if not spans:
         return ''
-    start = min(starts).date() if isinstance(min(starts), datetime) else min(starts)
-    end = max(ends).date() if ends and isinstance(max(ends), datetime) else (max(ends) if ends else None)
-    return _format_date_range(start, end)
+    start = min(first for _, (first, _) in spans)
+    ends = [last for v, (_, last) in spans if v.end_date]
+    return _format_date_range(start, max(ends) if ends else None)
 
 
 def build_location_share_image(location: Location, aspect: str, public_url: str) -> bytes:

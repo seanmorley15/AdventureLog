@@ -231,18 +231,22 @@ def _create(user, actor_user, actor_name, visits, collection, email=True, kind=N
     return True
 
 
-def _day(value, tz_name):
-    from adventures.services.day_plan.dates import visit_local_date
+def _days(visit):
+    """A visit's first and last local dates as ISO strings (``visit_local_dates``)."""
+    from adventures.services.day_plan.dates import visit_local_dates
 
-    day = visit_local_date(value, tz_name)
-    return day.isoformat() if day else None
+    return tuple(
+        day.isoformat() if day else None
+        for day in visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
+    )
 
 
 def _visit_data(visits, collection):
     visits = sorted(visits, key=lambda v: (v.start_date is None, v.start_date, str(v.pk)))
     locations = {v.location_id for v in visits}
-    starts = [d for d in (_day(v.start_date, v.timezone) for v in visits) if d]
-    ends = [d for d in (_day(v.end_date or v.start_date, v.timezone) for v in visits) if d]
+    spans = [_days(v) for v in visits]
+    starts = [first for first, _ in spans if first]
+    ends = [last for _, last in spans if last]
     first = visits[0]
     data = {
         'visit_ids': [str(v.pk) for v in visits],

@@ -14,7 +14,7 @@ The other way round, changing a trip visit's dates moves its stop to the matchin
 from __future__ import annotations
 
 from .changes import record_move
-from .dates import shift_visit_datetime, visit_local_date
+from .dates import shift_visit_dates, visit_local_dates
 from .errors import DayPlanError
 from .registry import item_kind
 
@@ -29,32 +29,36 @@ def follow_stop(item, old_date, new_date):
     if item_kind(item) != 'location':
         return None
     visit = item.logged_visit
-    if visit_local_date(visit.start_date, visit.timezone) != old_date:
+    if _start_day(visit) != old_date:
         return None
     days = (new_date - old_date).days
-    start = shift_visit_datetime(visit.start_date, days, visit.timezone)
-    _refuse_future(visit, start, old_date)
-    visit.start_date = start
-    visit.end_date = shift_visit_datetime(visit.end_date, days, visit.timezone)
+    start, end = shift_visit_dates(visit.start_date, visit.end_date, days, visit.timezone)
+    _refuse_future(visit, start, end, old_date)
+    visit.start_date, visit.end_date = start, end
     visit.save(update_fields=['start_date', 'end_date', 'updated_at'])
     record_move('visit', visit, old_date)
     return visit
 
 
-def _refuse_future(visit, start, old_date):
+def _start_day(visit):
+    """The local date a visit starts on, by the one visit rule."""
+    return visit_local_dates(visit.start_date, visit.end_date, visit.timezone)[0]
+
+
+def _refuse_future(visit, start, end, old_date):
     from adventures.services.travelers import TravelerError
     from adventures.services.visited import ensure_not_in_future
 
-    def in_future(moment):
+    def in_future(moment, moment_end):
         try:
-            ensure_not_in_future(moment, visit.timezone)
+            ensure_not_in_future(moment, visit.timezone, end=moment_end)
         except TravelerError:
             return True
         return False
 
-    if in_future(visit.start_date):
+    if in_future(visit.start_date, visit.end_date):
         return
-    if in_future(start):
+    if in_future(start, end):
         raise DayPlanError(
             f"{visit.location.name} was already visited on {old_date.strftime('%b %-d')}. "
             "It can't move to a day that hasn't happened yet.",
@@ -81,7 +85,7 @@ def move_stop_to_visit(visit):
         .select_related('day', 'content_type')
         .first()
     )
-    start = visit_local_date(visit.start_date, visit.timezone)
+    start = _start_day(visit)
     if item is None or start is None:
         return None
     index = (start - trip.start_date).days + 1
@@ -118,7 +122,7 @@ def link_stop(stop, visit):
 
     from adventures.models import CollectionItineraryItem
 
-    if stop is None or visit_local_date(visit.start_date, visit.timezone) != projected_date_of(stop):
+    if stop is None or _start_day(visit) != projected_date_of(stop):
         return False
     return bool(
         CollectionItineraryItem.objects.filter(pk=stop.pk, logged_visit__isnull=True)

@@ -14,7 +14,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Literal
 
-from .dates import local_date, visit_local_date
+from .dates import local_date, visit_local_dates
 
 
 @dataclass
@@ -59,7 +59,7 @@ def start_date(kind, obj):
     if kind == 'transportation':
         return local_date(obj.date, obj.start_timezone)
     if kind == 'visit':
-        return visit_local_date(obj.start_date, obj.timezone)
+        return visit_local_dates(obj.start_date, obj.end_date, obj.timezone)[0]
     return None
 
 

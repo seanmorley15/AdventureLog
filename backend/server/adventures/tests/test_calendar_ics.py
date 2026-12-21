@@ -138,6 +138,51 @@ class TripCalendarTests(APITestCase):
         self.assertEqual(starts[0], date(2027, 1, 12))
         self.assertEqual((starts[1].date(), starts[1].hour, starts[1].minute, str(starts[1].tzinfo)), (date(2027, 1, 12), 18, 30, NY))
 
+    def test_a_timed_visit_starting_at_utc_midnight_keeps_its_local_date_and_time(self):
+        # One all-day rule for a visit (the frontend's ``isVisitAllDay``): start and end both UTC
+        # midnight. A timed visit that merely starts at 00:00Z is read in its zone.
+        cases = {
+            # 4-6 PM Jan 10 in Los Angeles is 00:00-02:00Z on Jan 11.
+            'Getty': (utc(2027, 1, 11), utc(2027, 1, 11, 2), 'America/Los_Angeles', date(2027, 1, 10), 16),
+            # 7 PM Jan 11 in New York is 00:00Z on Jan 12.
+            'Met': (utc(2027, 1, 12), utc(2027, 1, 12, 1), NY, date(2027, 1, 11), 19),
+            # 9 AM Jan 12 in Tokyo is 00:00Z on Jan 12.
+            'Senso-ji': (utc(2027, 1, 12), utc(2027, 1, 12, 3), 'Asia/Tokyo', date(2027, 1, 12), 9),
+        }
+        for name, (start, end, zone, _, _) in cases.items():
+            place = Location.objects.create(user=self.owner, name=name)
+            place.collections.add(self.trip)
+            Visit.objects.create(location=place, start_date=start, end_date=end, timezone=zone).travelers.set([self.owner])
+        # A real all-day visit: both bounds UTC midnight, whatever its zone.
+        park = Location.objects.create(user=self.owner, name='Ueno Park')
+        park.collections.add(self.trip)
+        Visit.objects.create(
+            location=park, start_date=utc(2027, 1, 12), end_date=utc(2027, 1, 13), timezone='Asia/Tokyo',
+        ).travelers.set([self.owner])
+
+        events = self.events(collection=str(self.trip.id))
+        api = {
+            e['title']: e for e in
+            self.client.get('/api/calendar/events/', {'collection': str(self.trip.id)}).json()['events']
+        }
+        for name, (_, _, zone, day, hour) in cases.items():
+            with self.subTest(name=name):
+                start = events[name]['DTSTART'].dt
+                self.assertIsInstance(start, datetime)
+                self.assertEqual((start.date(), start.hour, str(start.tzinfo)), (day, hour, zone))
+                self.assertIs(api[name]['all_day'], False)
+                self.assertEqual(api[name]['timezone'], zone)
+        self.assertEqual(events['Ueno Park']['DTSTART'].dt, date(2027, 1, 12))
+        self.assertEqual(events['Ueno Park']['DTEND'].dt, date(2027, 1, 14))
+        self.assertIs(api['Ueno Park']['all_day'], True)
+
+        # The range filter reads the Los Angeles visit on its own Jan 10.
+        def titles(day):
+            response = self.client.get('/api/calendar/events/', {'start': day, 'end': day})
+            return {e['title'] for e in response.json()['events']}
+        self.assertIn('Getty', titles('2027-01-10'))
+        self.assertNotIn('Getty', titles('2027-01-11'))
+
     def test_a_planned_time_with_no_zone_is_floating(self):
         # P2-c: a stop time with no zone on the stop or the trip is the same clock for everyone,
         # so the file carries neither a TZID nor a Z.

@@ -565,7 +565,9 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
                 continue
             visit = existing.get(visit_id)
             if visit is None:
-                ensure_not_in_future(visit_data.get('start_date'), visit_data.get('timezone'))
+                ensure_not_in_future(
+                    visit_data.get('start_date'), visit_data.get('timezone'), end=visit_data.get('end_date'),
+                )
                 ensure_visit_in_trip_dates(
                     request, location, visit_data.get('start_date'), visit_data.get('end_date'),
                     visit_data.get('timezone'),
@@ -583,7 +585,8 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
             if changed.keys() & {'start_date', 'end_date', 'timezone'}:
                 ensure_can_move_trip_visit(request, visit)
                 ensure_not_in_future(
-                    visit_data.get('start_date', visit.start_date), visit_data.get('timezone', visit.timezone)
+                    visit_data.get('start_date', visit.start_date), visit_data.get('timezone', visit.timezone),
+                    end=visit_data.get('end_date', visit.end_date),
                 )
                 ensure_visit_in_trip_dates(
                     request, location, visit_data.get('start_date', visit.start_date),

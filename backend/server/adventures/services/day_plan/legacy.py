@@ -18,7 +18,7 @@ from adventures.models import (
 )
 from adventures.access.audience import can_edit
 
-from .dates import local_date, visit_local_date
+from .dates import local_date, visit_local_dates
 
 
 @transaction.atomic
@@ -192,8 +192,7 @@ def auto_generate_itinerary(collection: Collection) -> List[CollectionItineraryI
     for visit in visits:
         if visit.start_date and visit.location:
             # Convert to date using visit's timezone
-            visit_start = visit_local_date(visit.start_date, visit.timezone)
-            visit_end = visit_local_date(visit.end_date, visit.timezone) if visit.end_date else visit_start
+            visit_start, visit_end = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
             
             # Only include dates within collection range
             visit_start = max(visit_start, start_date)

@@ -19,10 +19,11 @@ from adventures.models import (
     Transportation,
     Visit,
 )
-from core.dates import is_all_day_bound
 from core.parsing import parse_iso_date
 from adventures.services.travelers import where_ive_been_q
-from adventures.services.day_plan import local_date, projected_date, span_bounds, visit_local_date
+from adventures.services.day_plan import (
+    is_visit_all_day, local_date, projected_date, span_bounds, visit_local_dates,
+)
 from adventures.services.day_plan.dates import _tzinfo, is_all_day
 
 CALENDAR_EVENT_COLORS = {
@@ -115,20 +116,19 @@ def _event_overlaps_range(
     range_end: date | None,
     start_tz: str | None = None,
     end_tz: str | None = None,
-    visit: bool = False,
 ) -> bool:
     """
-    Whether an event touches the range, by its local dates: each bound is read in its own zone
-    (a visit by the visit rule), so a 7 PM New York booking is still on its own evening.
+    Whether an event touches the range, by its local dates: each bound is read in its own zone,
+    so a 7 PM New York booking is still on its own evening. A visit passes its dates
+    (``visit_local_dates``).
     """
     if start is None:
         return False
     if range_start is None and range_end is None:
         return True
 
-    day_of = visit_local_date if visit else local_date
-    event_start = day_of(start, start_tz)
-    event_end = event_start if end is None else day_of(end, end_tz or start_tz)
+    event_start = local_date(start, start_tz)
+    event_end = event_start if end is None else local_date(end, end_tz or start_tz)
 
     if range_start and event_end < range_start:
         return False
@@ -217,14 +217,13 @@ def _visit_events(
         for visit in location.visits.all():
             if not visit.start_date:
                 continue
+            # The one visit rule reads both bounds together: a date only when both are UTC midnight.
             if not _event_overlaps_range(
-                visit.start_date, visit.end_date or visit.start_date, range_start, range_end,
-                start_tz=visit.timezone, visit=True,
+                *visit_local_dates(visit.start_date, visit.end_date, visit.timezone), range_start, range_end,
             ):
                 continue
 
-            # Visits keep their own rule: UTC midnight is a date whatever the zone (``visit_local_date``).
-            all_day = is_all_day_bound(visit.start_date)
+            all_day = is_visit_all_day(visit.start_date, visit.end_date)
             events.append(
                 _build_event(
                     event_id=f'visit-{visit.id}',
@@ -463,8 +462,7 @@ def _owner_visit_days(user, location_ids) -> set[tuple[str, date]]:
         travelers=user, location_id__in=location_ids, start_date__isnull=False
     ).select_related('location')
     for visit in visits:
-        start = visit_local_date(visit.start_date, visit.timezone)
-        end = visit_local_date(visit.end_date, visit.timezone) or start
+        start, end = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
         current = start
         while current <= end:
             covered.add((str(visit.location_id), current))

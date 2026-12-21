@@ -8,6 +8,7 @@ from unittest import mock
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
+from django.test import SimpleTestCase
 
 from adventures.access.file_permissions import check_file_permission
 from adventures.models import (
@@ -23,6 +24,32 @@ from adventures.tests.factories import PNG, ensure_geography
 from adventures.tests.travelers.helpers import TempMedia, TravelerTestBase, utc
 from jobs.testing import queued_jobs
 from worldtravel.models import VisitedRegion
+
+
+class VisitAllDayRuleTests(SimpleTestCase):
+    """The one visit all-day rule, the frontend's ``isVisitAllDay``: the start and the end together."""
+
+    def test_the_rule(self):
+        from datetime import datetime, timezone as dt_timezone
+
+        from adventures.services.day_plan.dates import is_visit_all_day
+
+        midnight = datetime(2027, 1, 11, tzinfo=dt_timezone.utc)
+        cases = [
+            (midnight, None, True),                                          # no end
+            (midnight, midnight, True),
+            (midnight, midnight + timedelta(days=2), True),
+            (midnight, midnight.replace(hour=23, minute=59, second=59), True),  # legacy end of day
+            (midnight, midnight.replace(hour=23, minute=59, second=59, microsecond=999999), True),
+            (midnight, midnight + timedelta(hours=2), False),                # 4-6 PM in Los Angeles
+            (midnight + timedelta(hours=2), None, False),
+            (midnight - timedelta(microseconds=1), midnight, False),         # only a midnight start
+            (midnight.replace(tzinfo=None), None, True),                     # naive is UTC
+            (None, None, False),
+        ]
+        for start, end, expected in cases:
+            with self.subTest(start=start, end=end):
+                self.assertIs(is_visit_all_day(start, end), expected)
 
 
 class RemovalRuleTests(TravelerTestBase):
@@ -271,6 +298,15 @@ class StartedRuleTests(TravelerTestBase):
         self.assertFalse(has_started(visit, now))
         self.assertFalse(Visit.objects.filter(started_q(now), pk=visit.pk).exists())
 
+    def test_a_timed_visit_at_utc_midnight_starts_on_its_local_date(self):
+        # 4-6 PM Nov 29 in Los Angeles is 00:00-02:00Z Nov 30; at 17:00 there it has started.
+        now = utc(2026, 11, 30, 1)
+        visit = self.visit(
+            [self.owner], utc(2026, 11, 30), end_date=utc(2026, 11, 30, 2), timezone='America/Los_Angeles',
+        )
+        self.assertTrue(has_started(visit, now))
+        self.assertTrue(Visit.objects.filter(started_q(now), pk=visit.pk).exists())
+
     def test_the_database_agrees_with_python_everywhere(self):
         zones = [None, 'UTC', 'Pacific/Auckland', 'Pacific/Kiritimati', 'America/Los_Angeles', 'Pacific/Pago_Pago',
                  'Asia/Kolkata', 'Not/A_Zone']
@@ -278,6 +314,17 @@ class StartedRuleTests(TravelerTestBase):
         starts = [base + timedelta(hours=h) for h in range(-26, 74, 5)]
         starts += [base, base + timedelta(days=1), base + timedelta(days=2) - timedelta(microseconds=1)]
         visits = [self._visit(start, zone) for start, zone in itertools.product(starts, zones)]
+        # Timed visits that start at a UTC midnight (4 PM in Los Angeles): read in their zone.
+        visits += [
+            self.visit([self.owner], start, end_date=start + timedelta(hours=2), timezone=zone)
+            for start, zone in itertools.product([base, base + timedelta(days=1)], zones)
+        ]
+        # All-day visits with the legacy 23:59:59 UTC end, and with no end.
+        visits += [
+            self.visit([self.owner], start, end_date=end, timezone=zone)
+            for start, zone in itertools.product([base, base + timedelta(days=1)], zones)
+            for end in (start + timedelta(days=1) - timedelta(microseconds=1), None)
+        ]
         for hour in (0, 5, 11, 13, 23):
             now = base + timedelta(hours=hour, minutes=30)
             with self.subTest(now=now):

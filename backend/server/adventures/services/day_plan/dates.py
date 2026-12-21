@@ -87,26 +87,44 @@ def shift_datetime(value, days, tz_name=None):
     local = value.astimezone(tz).replace(tzinfo=None) + datetime.timedelta(days=days)
     return local.replace(tzinfo=tz, fold=0).astimezone(datetime.timezone.utc)
 
-def _visit_zone(value, tz_name):
-    """The zone a visit's datetime is read in: none when it is a date (UTC midnight), else ``tz_name``."""
-    if isinstance(value, datetime.datetime):
-        if value.tzinfo is None:
-            value = value.replace(tzinfo=datetime.timezone.utc)
-        if _is_utc_bound(value):
-            return None
-    return tz_name
+def _as_utc(value):
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=datetime.timezone.utc)
+    return value.astimezone(datetime.timezone.utc)
 
-def visit_local_date(value, tz_name=None):
+def is_visit_all_day(start, end=None):
     """
-    Calendar date of a visit's start or end. Visits keep their own all-day rule: UTC midnight is a
-    date, whatever the visit's time zone (the frontend's ``isVisitAllDay``). A timed visit is read
-    in its zone.
+    The one all-day rule for a visit, the frontend's ``isVisitAllDay``: its start is exactly UTC
+    midnight and its end is missing, UTC midnight, or the legacy 23:59:59 UTC end of day. The
+    visit's zone plays no part (Mark visited records the marker's zone on a date). A visit that only
+    starts at 00:00Z (4 PM in Los Angeles, 9 AM in Tokyo) and ends at another time is timed.
     """
-    return local_date(value, _visit_zone(value, tz_name))
+    if not isinstance(start, datetime.datetime) or _as_utc(start).time() != datetime.time.min:
+        return False
+    if end is None:
+        return True
+    if not isinstance(end, datetime.datetime):
+        return False
+    end = _as_utc(end)
+    return end.time() == datetime.time.min or (end.hour, end.minute, end.second) == (23, 59, 59)
 
-def shift_visit_datetime(value, days, tz_name=None):
-    """``shift_datetime`` for a visit: an all-day visit moves as a date, a timed one keeps its clock."""
-    return shift_datetime(value, days, _visit_zone(value, tz_name))
+def visit_zone(start, end, tz_name):
+    """The zone both bounds of a visit are read in: none for an all-day visit (its UTC dates), else its own."""
+    return None if is_visit_all_day(start, end) else tz_name
+
+def visit_local_dates(start, end, tz_name=None):
+    """
+    The first and last calendar dates of a visit, both read by ``is_visit_all_day``: an all-day
+    visit is its UTC dates, a timed one is read in its zone. The last is the first when it has no end.
+    """
+    zone = visit_zone(start, end, tz_name)
+    first = local_date(start, zone)
+    return first, (local_date(end, zone) if end is not None else first)
+
+def shift_visit_dates(start, end, days, tz_name=None):
+    """``shift_datetime`` for both bounds of a visit: an all-day visit moves as dates, a timed one keeps its clock."""
+    zone = visit_zone(start, end, tz_name)
+    return shift_datetime(start, days, zone), shift_datetime(end, days, zone)
 
 def projected_date(anchor, index):
     if anchor is None or index is None:

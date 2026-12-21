@@ -12,7 +12,7 @@ from adventures.models import Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess
 from adventures.serializers import VisitSerializer
 from adventures.services import travelers
-from adventures.services.day_plan.dates import local_date, visit_local_date
+from adventures.services.day_plan.dates import is_visit_all_day, visit_local_dates
 from adventures.services.day_plan.visit_sync import link_stop, move_stop_to_visit, unlogged_stop_on
 from adventures.services.visited import ensure_not_in_future, resolve_visit_zone
 from adventures.services.visit_access import (
@@ -22,7 +22,6 @@ from adventures.services.visit_access import (
     readable_visits_q,
 )
 from adventures.services.geocoding.assignment import geocode_and_assign_location
-from core.dates import is_all_day_bound
 from core.openapi import ErrorSerializer
 from core.serializers import validated
 from core.sync import ClientIdsMixin, ConditionalWritesMixin
@@ -124,18 +123,18 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
             can_edit(self.request, trip) and trip.locations.filter(pk=location.pk).exists()
         ):
             raise PermissionDenied('You can only mark a visit from a collection you can edit that holds this location.')
-        start = data.get('start_date')
+        start, end = data.get('start_date'), data.get('end_date')
         trip_zone = trip.timezone if trip is not None else None
         # The trip's stop for this day, which the visit marks visited (as Mark visited on it would).
-        stop = unlogged_stop_on(trip, location.pk, visit_local_date(start, data.get('timezone') or trip_zone))
+        stop = unlogged_stop_on(trip, location.pk, visit_local_dates(start, end, data.get('timezone') or trip_zone)[0])
         device_zone = data.pop('device_timezone', None)
         if not data.get('timezone'):
             # No zone chosen: the stop's, the device's or the collection's, as Mark visited records.
             data['timezone'] = resolve_visit_zone(
                 stop.timezone if stop else None, device_zone, trip_zone,
-                local_date(start) if is_all_day_bound(start) else None,
+                visit_local_dates(start, end)[0] if is_visit_all_day(start, end) else None,
             )
-        ensure_not_in_future(start, data.get('timezone'))
+        ensure_not_in_future(start, data.get('timezone'), end=end)
         ensure_visit_in_trip_dates(
             self.request, location, start, data.get('end_date'), data.get('timezone'), trip
         )
@@ -178,7 +177,7 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         dates = {field: data.get(field, getattr(instance, field)) for field in ('start_date', 'end_date', 'timezone')}
         if any(dates[field] != getattr(instance, field) for field in dates):
             ensure_can_move_trip_visit(self.request, instance)
-            ensure_not_in_future(dates['start_date'], dates['timezone'])
+            ensure_not_in_future(dates['start_date'], dates['timezone'], end=dates['end_date'])
             ensure_visit_in_trip_dates(
                 self.request, instance.location, dates['start_date'], dates['end_date'], dates['timezone'],
                 instance.collection,

@@ -402,26 +402,26 @@ def add_to_trip_preview(collection, users, visit_ids=None):
     end_date, already_on}`` (dates in the visit's own time zone; ``already_on``: everyone in
     ``users`` is on it), whatever ``visit_ids`` chooses, so a client can offer them as a checklist.
     """
-    from adventures.services.day_plan.dates import visit_local_date
+    from adventures.services.day_plan.dates import visit_local_dates
 
     _, counts, every = _trip_gains(collection, users, visit_ids)
     wanted = {user.pk for user in users}
 
-    def day(value, tz_name):
-        value = visit_local_date(value, tz_name)
-        return value.isoformat() if value else None
-
-    counts['candidates'] = [
-        {
+    def candidate(visit):
+        first, last = (
+            value.isoformat() if value else None
+            for value in visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
+        )
+        return {
             'id': str(visit.pk),
             'location_id': str(visit.location_id),
             'location_name': visit.location.name,
-            'start_date': day(visit.start_date, visit.timezone),
-            'end_date': day(visit.end_date or visit.start_date, visit.timezone),
+            'start_date': first,
+            'end_date': last,
             'already_on': wanted <= {t.pk for t in visit.travelers.all()},
         }
-        for visit in every
-    ]
+
+    counts['candidates'] = [candidate(visit) for visit in every]
     return counts
 
 

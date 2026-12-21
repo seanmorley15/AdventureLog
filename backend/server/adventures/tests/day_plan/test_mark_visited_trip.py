@@ -177,6 +177,34 @@ class VisitZoneTests(TravelerTestBase):
         self.assertEqual(list(Visit.objects.filter(location=self.cabin).values_list('timezone', flat=True)),
                          ['Asia/Tokyo'])
 
+    def test_a_marked_visit_stays_all_day_on_its_local_date_whatever_its_zone(self):
+        # Mark visited and log-day write UTC midnight on both bounds with the marker's zone: by the
+        # one visit rule (``is_visit_all_day``) that is a date, on the day that was marked.
+        from adventures.services.day_plan.dates import is_visit_all_day, visit_local_dates
+
+        self.at(NOW)
+        marked = self.mark(date(2027, 1, 10), 'America/New_York')
+        hut = Location.objects.create(user=self.owner, name='Hut')
+        hut.collections.add(self.winter)
+        place_object(self.winter, ContentType.objects.get_for_model(Location), hut.id,
+                     day=get_day_by_index(self.winter, 2))
+        log_day(self.winter, get_day_by_index(self.winter, 2), actor=self.owner, timezone_name='Asia/Tokyo')
+        logged = Visit.objects.get(location=hut)
+        self.assertEqual((marked.timezone, logged.timezone), ('America/New_York', 'Asia/Tokyo'))
+
+        self.as_user(self.owner)
+        events = {
+            e['title']: e for e in
+            self.client.get('/api/calendar/events/', {'collection': str(self.winter.id)}).json()['events']
+            if e['type'] == 'visit'
+        }
+        for visit, day, name in ((marked, date(2027, 1, 10), 'Cabin'), (logged, date(2027, 1, 11), 'Hut')):
+            with self.subTest(name=name):
+                self.assertIs(is_visit_all_day(visit.start_date, visit.end_date), True)
+                self.assertEqual(visit_local_dates(visit.start_date, visit.end_date, visit.timezone), (day, day))
+                self.assertIs(events[name]['all_day'], True)
+                self.assertEqual(events[name]['start'], f'{day.isoformat()}T00:00:00Z')
+
     def test_mark_visited_and_log_day_requests_take_the_device_zone(self):
         self.at(NOW)
         self.as_user(self.editor)

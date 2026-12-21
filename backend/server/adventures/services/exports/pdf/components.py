@@ -8,7 +8,7 @@ from typing import Any, List, Optional, Sequence, Tuple
 
 from reportlab.platypus import Image, KeepTogether, Paragraph, Spacer, Table, TableStyle
 
-from adventures.services.day_plan.dates import local_date, visit_local_date
+from adventures.services.day_plan.dates import local_date, visit_local_dates
 from core.formatting import format_short_date
 
 from .fonts import escape_xml, pdf_markup, renderable_icon
@@ -114,8 +114,7 @@ def place_text(ctx: Ctx, location, *, description_max: int = PLACE_DESCRIPTION_M
             if ctx.viewer is None or any(t.pk == ctx.viewer.pk for t in v.travelers.all())
         ]
         for visit in sorted(mine, key=lambda v: v.start_date or v.created_at):
-            start = visit_local_date(visit.start_date, visit.timezone)
-            end = visit_local_date(visit.end_date, visit.timezone)
+            start, end = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
             if start and end and end != start:
                 out.append(P(f'Visited {format_short_date(start)} – {format_short_date(end)}', s['ItemMeta']))
             elif start:

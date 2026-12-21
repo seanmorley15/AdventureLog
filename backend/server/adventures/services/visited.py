@@ -5,9 +5,9 @@ A visit counts for someone when it has started and they are among its travelers.
 
 When a visit has started, by its own time zone:
 
-A visit has started when its start date (``local_date`` of ``start_date`` in the visit's
-``timezone``: an all-day value, stored as UTC midnight, is its UTC date) is on or before today in
-that time zone. A visit with no time zone, or one Python cannot load, uses UTC. So a visit logged
+A visit has started when its start date (``visit_local_dates``: an all-day visit, both bounds
+UTC midnight, is its UTC date; a timed one is read in the visit's ``timezone``) is on or before
+today in that time zone. A visit with no time zone, or one Python cannot load, uses UTC. So a visit logged
 for "today" in Auckland counts as soon as it is today in Auckland, and one dated tomorrow in UTC
 that is today in Los Angeles counts there.
 
@@ -25,7 +25,6 @@ from django.db.models import Q
 from django.utils import timezone
 
 _UTC = datetime.timezone.utc
-_EPSILON = datetime.timedelta(microseconds=1)
 
 
 def _tzinfo(name):
@@ -47,15 +46,16 @@ def today_in(tz_name, now=None):
 _FURTHEST_AHEAD = 'Pacific/Kiritimati'
 
 
-def ensure_not_in_future(start, timezone_name=None, now=None):
+def ensure_not_in_future(start, timezone_name=None, now=None, *, end):
     """
     Refuse a visit that starts after today: a visit records a day that has happened. Today is the
     visit's own time zone's, or, without one, the latest date anywhere. A 400 ``visit_in_future``.
+    ``end`` is the visit's end (or None): whether it is all-day depends on both bounds.
     """
-    from adventures.services.day_plan.dates import visit_local_date
+    from adventures.services.day_plan.dates import visit_local_dates
     from adventures.services.travelers import TravelerError
 
-    day = visit_local_date(start, timezone_name)
+    day, _ = visit_local_dates(start, end, timezone_name)
     if day is None:
         return
     if day > today_in(timezone_name or _FURTHEST_AHEAD, now):
@@ -92,9 +92,9 @@ def resolve_visit_zone(item_tz, device_tz, trip_tz, day=None, now=None):
 
 def has_started(visit, now=None):
     """Whether the visit's start date is on or before today in its own time zone."""
-    from adventures.services.day_plan.dates import visit_local_date
+    from adventures.services.day_plan.dates import visit_local_dates
 
-    start = visit_local_date(visit.start_date, visit.timezone)
+    start, _ = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
     return start is not None and start <= today_in(visit.timezone, now)
 
 
@@ -107,15 +107,19 @@ def started_q(now=None, prefix=''):
     ``Q`` over visits (``prefix`` is the path to the visit, e.g. ``'visits__'``) that have started
     by their own time zone, the same rule as ``has_started``.
     """
+    from django.db.models import F
+    from django.db.models.functions import TruncTime
+    from django.db.models.lookups import Exact, GreaterThanOrEqual
+
     from core.timezones import TIMEZONES
 
     now = now or timezone.now()
     start = f'{prefix}start_date'
+    end = f'{prefix}end_date'
     zone = f'{prefix}timezone'
     utc_today = now.astimezone(_UTC).date()
     day0 = _midnight(utc_today, _UTC)
     day1 = day0 + datetime.timedelta(days=1)
-    day2 = day1 + datetime.timedelta(days=1)
 
     behind, ahead, thresholds = [], [], {}
     for name in TIMEZONES:
@@ -128,15 +132,21 @@ def started_q(now=None, prefix=''):
         # A timed start has begun by its local date once it is before the next local midnight.
         thresholds.setdefault(_midnight(local_today + datetime.timedelta(days=1), tz), []).append(name)
 
-    # All-day values (UTC midnight, or the last microsecond of a UTC day) are their UTC date.
-    all_day_today = [day0, day1 - _EPSILON]
-    all_day_tomorrow = [day1, day2 - _EPSILON]
+    # An all-day visit (``is_visit_all_day``: a UTC midnight start, and an end that is missing, UTC
+    # midnight or 23:59:59 UTC) is its UTC date. Any other visit is timed, read in its zone.
+    end_clock = TruncTime(F(end), tzinfo=_UTC)
+    all_day_end = (
+        Q(**{f'{end}__isnull': True}) | Q(Exact(end_clock, datetime.time.min))
+        | Q(GreaterThanOrEqual(end_clock, datetime.time(23, 59, 59)))
+    )
+    all_day_today = Q(**{start: day0}) & all_day_end
+    all_day_tomorrow = Q(**{start: day1}) & all_day_end
     q = Q(**{f'{start}__lt': day0})
-    q |= Q(**{f'{start}__in': all_day_today}) & ~Q(**{f'{zone}__in': behind})
+    q |= all_day_today & ~Q(**{f'{zone}__in': behind})
     if ahead:
-        q |= Q(**{f'{start}__in': all_day_tomorrow}) & Q(**{f'{zone}__in': ahead})
+        q |= all_day_tomorrow & Q(**{f'{zone}__in': ahead})
 
-    timed = ~Q(**{f'{start}__in': all_day_today + all_day_tomorrow}) & Q(**{f'{start}__gte': day0})
+    timed = ~(all_day_today | all_day_tomorrow) & Q(**{f'{start}__gte': day0})
     # Zones whose next midnight is UTC's, and names nobody knows (or none), compare with UTC's.
     others = [name for threshold, names in thresholds.items() if threshold != day1 for name in names]
     groups = Q(**{f'{start}__lt': day1}) & ~Q(**{f'{zone}__in': others})

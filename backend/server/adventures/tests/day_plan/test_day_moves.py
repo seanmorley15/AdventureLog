@@ -92,6 +92,28 @@ class DayMovesTests(DayPlanTestBase):
             'kind': 'visit', 'id': str(visit.id), 'name': 'Hut', 'before': '2025-06-01', 'after': '2025-06-03',
         }])
 
+    def test_move_day_moves_a_timed_visit_that_starts_at_utc_midnight(self):
+        # 5-7 PM June 1 in Los Angeles is 00:00-02:00Z June 2: a timed visit on June 1, not a June 2 date.
+        trip = self.dated_trip(date(2025, 6, 1), date(2025, 6, 3))
+        hut = self.location('Hut', trip)
+        visit = Visit.objects.create(
+            location=hut, start_date=utc(2025, 6, 2), end_date=utc(2025, 6, 2, 2),
+            timezone='America/Los_Angeles', collection=trip,
+        )
+        visit.travelers.set([self.user])
+        stop = self.place(trip, hut, 'location', 1)
+        stop.logged_visit = visit
+        stop.save()
+
+        response = plan_request(self.client, trip, 'days/move', {'day': str(self.day(trip, 1).id), 'position': 3})
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['moved'], [{
+            'kind': 'visit', 'id': str(visit.id), 'name': 'Hut', 'before': '2025-06-01', 'after': '2025-06-03',
+        }])
+        visit.refresh_from_db()
+        self.assertEqual((visit.start_date, visit.end_date), (utc(2025, 6, 4), utc(2025, 6, 4, 2)))
+
     def test_delete_day_reports_what_moved(self):
         trip = self.dated_trip(date(2027, 1, 10), date(2027, 1, 14))
         inn = Lodging.objects.create(

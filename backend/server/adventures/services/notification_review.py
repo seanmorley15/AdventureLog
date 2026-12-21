@@ -31,7 +31,7 @@ def visit_rows(notes, user):
     for the whole page.
     """
     from adventures.models import Visit
-    from adventures.services.notifications import _day
+    from adventures.services.notifications import _days
     from adventures.services.visit_access import readable_visits_q
 
     wanted = {pk for note in notes for pk in note_visit_ids(note)}
@@ -57,8 +57,8 @@ def visit_rows(notes, user):
             {
                 'id': pk,
                 'location_name': shown[pk].location.name,
-                'start_date': _day(shown[pk].start_date, shown[pk].timezone),
-                'end_date': _day(shown[pk].end_date or shown[pk].start_date, shown[pk].timezone),
+                'start_date': _days(shown[pk])[0],
+                'end_date': _days(shown[pk])[1],
                 'still_on': pk in mine,
                 'only_traveler': pk in mine and counts.get(pk) == 1,
             }

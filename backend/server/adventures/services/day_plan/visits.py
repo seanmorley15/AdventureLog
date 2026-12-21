@@ -7,7 +7,7 @@ import datetime
 from django.db import transaction
 
 from .errors import DayPlanError
-from .dates import all_day, projected_date, visit_local_date
+from .dates import all_day, projected_date, visit_local_dates
 from .registry import item_kind
 from .spans import span_bounds
 
@@ -30,8 +30,7 @@ def _visit_on_dates(location_id, start, end, collection, actor=None):
     match = None
     match_start = None
     for visit in visits:
-        visit_start = visit_local_date(visit.start_date, visit.timezone)
-        visit_end = visit_local_date(visit.end_date, visit.timezone) or visit_start
+        visit_start, visit_end = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
         if visit_start is None or visit_end is None:
             continue
         if visit_start <= end and visit_end >= start and (match_start is None or visit_start < match_start):
@@ -90,7 +89,7 @@ def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name
         from adventures.services.visited import ensure_not_in_future, resolve_visit_zone
 
         timezone_name = resolve_visit_zone(item.timezone, timezone_name, item.collection.timezone, start_day)
-        ensure_not_in_future(all_day(start_day), timezone_name)
+        ensure_not_in_future(all_day(start_day), timezone_name, end=all_day(end_day or start_day))
         trip = item.collection
         if actor is not None or (trip.start_date and trip.end_date):
             ensure_visit_in_trip_dates(

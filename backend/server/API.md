@@ -314,7 +314,11 @@ Visits say who was there. A visit has `travelers` (people: `uuid`, `username`, n
 - **Visited is per person.** A location is visited for you when a visit that has started lists you as a traveler;
   otherwise it is planned. A visit has started when its start date, in the visit's own `timezone` (UTC when it has
   none; an all-day visit is its calendar date), is on or before today in that time zone, so a visit logged for
-  today in Auckland counts as soon as it is today there. _(Changed 2026-11-29: by the UTC date.)_ Each visit has
+  today in Auckland counts as soon as it is today there. _(Changed 2026-11-29: by the UTC date.)_ A visit is
+  all-day when its `start_date` is UTC midnight and its `end_date` is missing, UTC midnight or 23:59:59 UTC,
+  whatever its `timezone`; every other visit is timed and read in its `timezone`, also one that only starts at
+  00:00Z (4 PM in Los Angeles). The calendar, the `.ics` file, the PDF and the day plan all read it this way.
+  _(Changed 2026-12-21: the server read a 00:00Z start as a date on its own.)_ Each visit has
   `you_went`: whether it counts as visited for the person asking. Being put on a visit by someone else counts at
   once; whoever was not there leaves it. _(Changed 2026-12-10: someone put on a visit before it started had to
   confirm they went.)_ Lists, the map, the dashboard, the calendar and regions show locations

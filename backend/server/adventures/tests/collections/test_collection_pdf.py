@@ -408,6 +408,21 @@ class TripBookTravelersTests(BookFixtureMixin, TestCase):
         self.assertNotIn('Visited Jun 13', text)
         self.assertIn('Visited Jun 14', text)
 
+    def test_a_timed_visit_starting_at_utc_midnight_prints_its_local_day(self):
+        # 5-7 PM in Los Angeles on 12 June is 00:00-02:00 UTC on the 13th: timed, not a date.
+        evening = Visit.objects.create(
+            location=self.louvre, start_date=utc(2026, 6, 13), end_date=utc(2026, 6, 13, 2),
+            timezone='America/Los_Angeles',
+        )
+        evening.travelers.set([self.user])
+        text = pdf_text(build_collection_pdf(
+            get_collection_for_pdf(self.trip.id), options=PdfOptions(paper='a4', photos=False, journal=False),
+            viewer=self.user,
+        ))
+        self.assertIn('Visited Jun 12', text)
+        # Not "Visited Jun 13 – Jun 12": both bounds are read by the one rule.
+        self.assertNotIn('Visited Jun 13', text)
+
 
 def utc(year, month, day, hour=0, minute=0):
     return datetime(year, month, day, hour, minute, tzinfo=dt_timezone.utc)

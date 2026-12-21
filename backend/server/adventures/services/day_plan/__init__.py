@@ -22,8 +22,8 @@ models.
 
 from .conversion import apply_type_change, build_days, convert_collection, plan_by_days
 from .dates import (
-    inclusive_span, local_date, move_to_date, projected_date, shift_datetime, shift_visit_datetime,
-    visit_local_date,
+    inclusive_span, is_visit_all_day, local_date, move_to_date, projected_date, shift_datetime, shift_visit_dates,
+    visit_local_dates,
 )
 from .days import delete_day, duplicate_day, insert_day, move_day, set_anchor, set_duration, shift_anchor
 from .errors import DayPlanError
@@ -44,9 +44,9 @@ from .visits import log_day, log_visited
 __all__ = [
     'DayPlanError', 'apply_type_change', 'build_days', 'compact_bucket',
     'convert_collection', 'day_count', 'delete_day', 'duplicate_day', 'get_day', 'get_day_by_index',
-    'inclusive_span', 'indexed_days', 'insert_day', 'is_day_based', 'local_date', 'log_day',
+    'inclusive_span', 'indexed_days', 'insert_day', 'is_day_based', 'is_visit_all_day', 'local_date', 'log_day',
     'log_visited', 'move_day', 'move_placement', 'move_to_date', 'place_object', 'plan_by_days',
     'parse_clock', 'parse_day_date', 'parse_flag', 'projected_date', 'reorder_day_plan', 'set_anchor', 'set_duration', 'shift_anchor',
-    'shift_datetime', 'shift_object_dates', 'shift_visit_datetime', 'span_bounds', 'span_from_dates', 'sync_projection',
-    'validate_span', 'visit_local_date', 'write_object_dates',
+    'shift_datetime', 'shift_object_dates', 'shift_visit_dates', 'span_bounds', 'span_from_dates', 'sync_projection',
+    'validate_span', 'visit_local_dates', 'write_object_dates',
 ]
