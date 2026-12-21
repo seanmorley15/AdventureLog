@@ -552,7 +552,8 @@
 			object_id: objectId,
 			day_index: payload.day_index ?? null,
 			is_global: payload.is_global ?? false,
-			span_end_index: payload.span_end_index ?? null,
+			// Left out, a booking keeps the length of its own dates.
+			...(payload.span_end_index !== undefined && { span_end_index: payload.span_end_index }),
 			is_optional: payload.is_optional ?? false,
 			start_time: payload.start_time ?? null,
 			end_time: payload.end_time ?? null
@@ -840,13 +841,15 @@
 		const body: Record<string, unknown> = {};
 		const currentWhere = item.is_global ? 'global' : (item.day_index ?? null);
 		const nextWhere = payload.is_global ? 'global' : payload.day_index;
+		// No span_end_index means the user kept the booking's length; the server keeps it.
+		const spanChosen = payload.span_end_index !== undefined;
 		if (
 			currentWhere !== nextWhere ||
-			(payload.span_end_index ?? null) !== (item.span_end_index ?? null)
+			(spanChosen && (payload.span_end_index ?? null) !== (item.span_end_index ?? null))
 		) {
 			body.day_index = payload.day_index;
 			body.is_global = payload.is_global;
-			body.span_end_index = payload.span_end_index;
+			if (spanChosen) body.span_end_index = payload.span_end_index;
 		}
 		if (payload.is_optional !== Boolean(item.is_optional)) body.is_optional = payload.is_optional;
 		if ((payload.start_time ?? '') !== (item.start_time ?? '').slice(0, 5))
@@ -1304,7 +1307,7 @@
 		placedFromModal.add(id);
 		const span =
 			target.dayIndex && (type === 'lodging' || type === 'transportation')
-				? spanEndFromRecord(type, record, target.dayIndex, dayCount)
+				? spanEndFromRecord(type, record, target.dayIndex)
 				: null;
 		await createPlacement(type, id, {
 			day_index: target.dayIndex,

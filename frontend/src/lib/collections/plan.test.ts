@@ -21,6 +21,7 @@ import {
 	isTripVisit,
 	tripVisitOf,
 	spanEndFromRecord,
+	bookingExtraDays,
 	bookedStart,
 	type PlanObject
 } from './plan';
@@ -483,7 +484,7 @@ describe("spanEndFromRecord counts nights in the booking's own zone", () => {
 			check_out: '2027-01-12T16:00:00Z',
 			timezone: 'America/New_York'
 		} as unknown as PlanObject;
-		expect(spanEndFromRecord('lodging', inn, 1, 5)).toBe(2);
+		expect(spanEndFromRecord('lodging', inn, 1)).toBe(2);
 	});
 
 	it('keeps an all-day stay with no zone on its UTC dates', () => {
@@ -492,7 +493,7 @@ describe("spanEndFromRecord counts nights in the booking's own zone", () => {
 			check_out: '2027-01-12T00:00:00Z',
 			timezone: null
 		} as unknown as PlanObject;
-		expect(spanEndFromRecord('lodging', inn, 1, 5)).toBe(2);
+		expect(spanEndFromRecord('lodging', inn, 1)).toBe(2);
 	});
 
 	it('reads an evening departure and its arrival in their own zones', () => {
@@ -503,7 +504,31 @@ describe("spanEndFromRecord counts nights in the booking's own zone", () => {
 			start_timezone: 'America/New_York',
 			end_timezone: 'Europe/London'
 		} as unknown as PlanObject;
-		expect(spanEndFromRecord('transportation', flight, 1, 5)).toBe(2);
+		expect(spanEndFromRecord('transportation', flight, 1)).toBe(2);
+	});
+});
+
+describe('spanEndFromRecord sends the unclipped end (the server clips the plan span)', () => {
+	const inn = {
+		check_in: '2027-01-11T00:00:00Z',
+		check_out: '2027-01-13T16:00:00Z',
+		timezone: 'America/New_York'
+	} as unknown as PlanObject;
+
+	it('ends a three-night stay placed on the last day of a five-day trip past the trip', () => {
+		expect(spanEndFromRecord('lodging', inn, 5)).toBe(7);
+		expect(spanEndFromRecord('lodging', inn, 4)).toBe(6);
+	});
+
+	it('reads the length from the dates, and nothing for a booking missing one', () => {
+		expect(bookingExtraDays('lodging', inn)).toBe(2);
+		expect(
+			bookingExtraDays('lodging', { check_in: '2027-01-11T00:00:00Z' } as unknown as PlanObject)
+		).toBeNull();
+		expect(bookingExtraDays('location', inn)).toBeNull();
+		const oneNight = { ...inn, check_out: '2027-01-11T16:00:00Z' } as unknown as PlanObject;
+		expect(bookingExtraDays('lodging', oneNight)).toBe(0);
+		expect(spanEndFromRecord('lodging', oneNight, 3)).toBeNull();
 	});
 });
 

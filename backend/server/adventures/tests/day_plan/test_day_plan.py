@@ -722,6 +722,89 @@ class BookingNearTripEndTests(DayPlanTestBase):
         self.inn.refresh_from_db()
         self.assertEqual((self.inn.check_in, self.inn.check_out), placed)
 
+    def patch(self, item, payload):
+        response = self.client.patch(item_url(self.trip, item.id), payload, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.inn.refresh_from_db()
+        return CollectionItineraryItem.objects.select_related('day').get(pk=item.pk)
+
+    def test_clipped_stay_moved_back_to_day_1_keeps_its_nights(self):
+        item = self.reorder(self.place(1, span_end_index=3), 4)
+        self.assertEqual((item.span_end_index, self.nights()), (5, 3))
+
+        item = self.reorder(item, 1)
+
+        self.assertEqual((item.day.index, item.span_end_index), (1, 3))
+        self.assertEqual((self.inn.check_in, self.inn.check_out), (utc(2027, 1, 11), utc(2027, 1, 13, 16)))
+        self.assertEqual(self.nights(), 3)
+
+        # The same through the placement PATCH with no span.
+        item = self.reorder(item, 4)
+        item = self.patch(item, {'day_index': 1, 'is_global': False})
+        self.assertEqual((item.day.index, item.span_end_index), (1, 3))
+        self.assertEqual(self.nights(), 3)
+
+    def test_clipped_stay_span_grows_back_when_the_trip_is_extended(self):
+        item = self.reorder(self.place(1, span_end_index=3), 4)
+        placed = (self.inn.check_in, self.inn.check_out)
+
+        response = plan_request(self.client, self.trip, 'duration', {'day_count': 8})
+
+        self.assertEqual(response.status_code, 200, response.content)
+        item.refresh_from_db()
+        self.assertEqual(item.span_end_index, 6)
+        self.inn.refresh_from_db()
+        self.assertEqual((self.inn.check_in, self.inn.check_out), placed)
+
+    def test_explicit_shorten_from_the_start_of_a_stay_ending_on_the_last_day(self):
+        item = self.place(3, span_end_index=5)
+        self.assertEqual(self.nights(), 3)
+
+        item = self.patch(item, {'day_index': 4, 'span_end_index': 5})
+
+        self.assertEqual((item.day.index, item.span_end_index), (4, 5))
+        self.assertEqual(self.inn.check_in, utc(2027, 1, 14))  # 7 PM Jan 13 in New York
+        self.assertEqual(self.inn.check_out, utc(2027, 1, 15, 16))  # 11 AM Jan 15
+        self.assertEqual(self.nights(), 2)
+
+    def test_explicit_span_past_the_last_day_is_a_clip(self):
+        item = self.place(1, span_end_index=3)
+
+        item = self.patch(item, {'day_index': 4, 'span_end_index': 6})
+
+        self.assertEqual((item.day.index, item.span_end_index), (4, 5))
+        self.assertEqual(self.inn.check_in, utc(2027, 1, 14))
+        self.assertEqual(self.inn.check_out, utc(2027, 1, 16, 16))
+        self.assertEqual(self.nights(), 3)
+
+    def test_deleting_a_middle_day_under_a_mid_trip_stay_keeps_its_nights(self):
+        item = self.place(1, span_end_index=3)
+        self.inn.refresh_from_db()
+        placed = (self.inn.check_in, self.inn.check_out)
+
+        response = plan_request(self.client, self.trip, 'days/delete', {'day': str(self.day(self.trip, 2).id)})
+
+        self.assertEqual(response.status_code, 200, response.content)
+        item.refresh_from_db()
+        self.assertEqual(item.span_end_index, 3)
+        self.inn.refresh_from_db()
+        self.assertEqual((self.inn.check_in, self.inn.check_out), placed)
+        self.assertEqual(self.nights(), 3)
+
+    def test_deleting_a_middle_day_under_a_stay_ending_on_the_last_day_keeps_its_nights(self):
+        item = self.place(3, span_end_index=5)
+        self.inn.refresh_from_db()
+        placed = (self.inn.check_in, self.inn.check_out)
+
+        response = plan_request(self.client, self.trip, 'days/delete', {'day': str(self.day(self.trip, 4).id)})
+
+        self.assertEqual(response.status_code, 200, response.content)
+        item.refresh_from_db()
+        self.assertEqual(item.span_end_index, 4)
+        self.inn.refresh_from_db()
+        self.assertEqual((self.inn.check_in, self.inn.check_out), placed)
+        self.assertEqual(self.nights(), 3)
+
     def test_shortening_a_stay_inside_the_trip_still_shortens_it(self):
         item = self.place(1, span_end_index=3)
 
@@ -769,29 +852,32 @@ class DayActionTests(DayPlanTestBase):
         self.assertNotEqual(day_id, str(trip.id))
         self.assertTrue(CollectionItineraryDay.objects.filter(pk=day_id, collection=trip).exists())
 
-    def test_insert_inside_a_span_extends_it(self):
+    # P1-gate-b: a booking's own dates are its length; day edits never stretch or cut it.
+    def test_insert_inside_a_span_keeps_the_stay(self):
         response = self.post('days/insert', {'position': 3})
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual([d.index for d in self.days(self.trip)], [1, 2, 3, 4, 5, 6])
-        self.assertEqual(self.hotel_span(), (2, 5))
+        self.assertEqual(self.hotel_span(), (2, 4))
         self.trip.refresh_from_db()
         self.assertEqual(self.trip.end_date, date(2026, 6, 6))
         self.hotel.refresh_from_db()
-        self.assertEqual(self.hotel.check_out, utc(2026, 6, 6))
+        self.assertEqual(self.hotel.check_out, utc(2026, 6, 5))
 
-    def test_delete_inside_a_span_shrinks_it(self):
+    def test_delete_inside_a_span_keeps_the_stay(self):
         response = self.post('days/delete', {'day': str(self.day(self.trip, 3).id)})
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual([d.index for d in self.days(self.trip)], [1, 2, 3, 4])
-        self.assertEqual(self.hotel_span(), (2, 3))
+        self.assertEqual(self.hotel_span(), (2, 4))
+        self.hotel.refresh_from_db()
+        self.assertEqual((self.hotel.check_in, self.hotel.check_out), (utc(2026, 6, 2), utc(2026, 6, 5)))
 
     def test_deleting_the_span_start_moves_it_to_the_next_day(self):
         response = self.post('days/delete', {'day': str(self.day(self.trip, 2).id)})
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(self.hotel_span(), (2, 3))
+        self.assertEqual(self.hotel_span(), (2, 4))
         self.hotel.refresh_from_db()
         self.assertEqual(self.hotel.check_in, utc(2026, 6, 2))
-        self.assertEqual(self.hotel.check_out, utc(2026, 6, 4))
+        self.assertEqual(self.hotel.check_out, utc(2026, 6, 5))
 
     def test_deleting_a_day_with_stops_needs_a_destination(self):
         museum = self.location('Museum', self.trip)

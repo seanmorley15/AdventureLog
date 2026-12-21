@@ -3,6 +3,7 @@
 	import type { CollectionItineraryDay } from '#lib/types.js';
 	import { formatDisplayDate, type DateFormatPreference } from '#lib/dateFormat.js';
 	import {
+		bookingExtraDays,
 		clockValue,
 		GLOBAL_TYPES,
 		SPAN_TYPES,
@@ -37,10 +38,16 @@
 	function initialForm() {
 		const item = mode === 'edit' ? row.item : null;
 		const index = item ? item.day_index : initialDayIndex;
+		// A booking with both dates shows the end of its own length, even past the trip.
+		const dated = row.type ? bookingExtraDays(row.type, row.object) !== null : false;
+		const ownEnd =
+			dated && index && row.type && row.object
+				? spanEndFromRecord(row.type, row.object, index)
+				: null;
 		return {
 			where: item?.is_global ? 'global' : index ? `day:${index}` : 'ideas',
 			index: item?.is_global ? null : (index ?? null),
-			spanEnd: item?.span_end_index ?? null,
+			spanEnd: dated ? ownEnd : (item?.span_end_index ?? null),
 			isOptional: Boolean(item?.is_optional),
 			startTime: clockValue(item?.start_time),
 			endTime: clockValue(item?.end_time)
@@ -55,6 +62,11 @@
 	let endTime = $state(initial.endTime);
 
 	const dayIndex = $derived(where.startsWith('day:') ? Number(where.slice(4)) : null);
+	// A lodging or transport with both dates keeps its own length unless the user picks an end.
+	const datedBooking = $derived(bookingExtraDays(row.type, row.object) !== null);
+	let lengthChosen = $state(false);
+	// An end past the last day: the plan stops at the last day, the booking keeps its dates.
+	const endAfterTrip = $derived(spanEnd !== null && spanEnd > days.length ? spanEnd : null);
 	const canSpan = $derived(Boolean(row.type && SPAN_TYPES.includes(row.type)) && dayIndex !== null);
 	const canBeGlobal = $derived(Boolean(row.type && GLOBAL_TYPES.includes(row.type)));
 	const laterDays = $derived(
@@ -84,22 +96,18 @@
 
 	let previousIndex: number | null = initial.index;
 
-	// Moving a span keeps its length, clamped to the last day. A booking put on a day from
-	// Ideas still has its dates, so it takes its nights or arrival day from them.
+	// Moving keeps the length. A dated booking's end comes from its own dates and may fall past
+	// the trip (the server clips only the plan span); anything else is clamped to the last day.
 	function handleWhereChange() {
 		const next = dayIndex;
 		if (next === null) {
 			spanEnd = null;
+		} else if (datedBooking && !lengthChosen && row.type && row.object) {
+			spanEnd = spanEndFromRecord(row.type, row.object, next);
 		} else if (spanEnd !== null && previousIndex !== null) {
 			const length = spanEnd - previousIndex;
-			const shifted = Math.min(next + length, days.length);
+			const shifted = datedBooking ? next + length : Math.min(next + length, days.length);
 			spanEnd = length > 0 && shifted > next ? shifted : null;
-		} else if (
-			previousIndex === null &&
-			row.object &&
-			(row.type === 'lodging' || row.type === 'transportation')
-		) {
-			spanEnd = spanEndFromRecord(row.type, row.object, next, days.length);
 		}
 		previousIndex = next;
 	}
@@ -112,8 +120,13 @@
 			const ok = await onSave({
 				day_index: dayIndex,
 				is_global: where === 'global',
+				// Left out unless the user picked an end: the booking then keeps its own length.
 				span_end_index:
-					canSpan && spanEnd && dayIndex !== null && spanEnd > dayIndex ? spanEnd : null,
+					datedBooking && !lengthChosen
+						? undefined
+						: canSpan && spanEnd && dayIndex !== null && spanEnd > dayIndex
+							? spanEnd
+							: null,
 				is_optional: where === 'global' ? false : isOptional,
 				start_time: onDay && startTime ? startTime : null,
 				end_time: onDay && endTime ? endTime : null
@@ -251,11 +264,21 @@
 							{#if canSpan}
 								<label class="flex flex-col" for="placement-end">
 									<span class="field-label">{$t('itinerary.ends_on')}</span>
-									<select id="placement-end" class="select w-full" bind:value={spanEnd}>
+									<select
+										id="placement-end"
+										class="select w-full"
+										bind:value={spanEnd}
+										onchange={() => (lengthChosen = true)}
+									>
 										<option value={null}>{$t('itinerary.same_day')}</option>
 										{#each laterDays as day (day.id)}
 											<option value={day.index}>{dayLabel(day)}</option>
 										{/each}
+										{#if endAfterTrip}
+											<option value={endAfterTrip}>
+												{$t('itinerary.day_n_after_trip', { values: { n: endAfterTrip } })}
+											</option>
+										{/if}
 									</select>
 								</label>
 							{/if}

@@ -50,7 +50,8 @@ export type LogVisitResult = 'ok' | 'date_required' | 'error';
 export type PlacementPayload = {
 	day_index: number | null;
 	is_global: boolean;
-	span_end_index: number | null;
+	/** The end the user chose; left out (undefined), a booking keeps its own length. */
+	span_end_index?: number | null;
 	is_optional: boolean;
 	start_time: string | null;
 	end_time: string | null;
@@ -626,32 +627,45 @@ export function addDays(iso: string, days: number): string {
 }
 
 /**
- * The last day a new lodging or transport record covers when it is saved from
- * a day, so the placement span matches the nights or arrival the user entered.
+ * The days a lodging or transport covers after its start day, from its own dates: a stay's nights
+ * less one, or a journey's departure-to-arrival days, each read in its own zone (`bookingDate`).
+ * Null for other types or a booking missing a date. The server reads the same length
+ * (`booking_extra_days`): a booking keeps it unless the user picks another end.
+ */
+export function bookingExtraDays(
+	type: PlanObjectType | null | undefined,
+	record: PlanObject | null | undefined
+): number | null {
+	if (!record) return null;
+	if (type === 'lodging') {
+		const lodging = record as Lodging;
+		const start = bookingDate(lodging.check_in, lodging.timezone);
+		const end = bookingDate(lodging.check_out, lodging.timezone);
+		if (!start || !end) return null;
+		return Math.max(daysBetween(start, end) - 1, 0);
+	}
+	if (type === 'transportation') {
+		const transport = record as Transportation;
+		const start = bookingDate(transport.date, transport.start_timezone);
+		const end = bookingDate(transport.end_date, transport.end_timezone || transport.start_timezone);
+		if (!start || !end) return null;
+		return Math.max(daysBetween(start, end), 0);
+	}
+	return null;
+}
+
+/**
+ * The last day a lodging or transport covers when it starts on `startIndex`, from its own dates,
+ * or null for one day. Not clipped to the trip: an end past the last day is sent as is, and the
+ * server clips only the plan span while the booking keeps its full length.
  */
 export function spanEndFromRecord(
 	type: PlanObjectType,
 	record: PlanObject,
-	startIndex: number,
-	dayCount: number
+	startIndex: number
 ): number | null {
-	let extra = 0;
-	if (type === 'lodging') {
-		const lodging = record as Lodging;
-		extra =
-			daysBetween(
-				bookingDate(lodging.check_in, lodging.timezone),
-				bookingDate(lodging.check_out, lodging.timezone)
-			) - 1;
-	} else if (type === 'transportation') {
-		const transport = record as Transportation;
-		extra = daysBetween(
-			bookingDate(transport.date, transport.start_timezone),
-			bookingDate(transport.end_date, transport.end_timezone || transport.start_timezone)
-		);
-	}
-	if (extra <= 0) return null;
-	return Math.min(startIndex + extra, dayCount);
+	const extra = bookingExtraDays(type, record);
+	return extra ? startIndex + extra : null;
 }
 
 export function browserTimezone(): string | undefined {

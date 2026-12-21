@@ -2290,6 +2290,7 @@
 		"plan_by_days_max": "A trip can have at most {max} days. Split longer trips into separate collections.",
 		"where": "Where",
 		"ends_on": "Ends on",
+		"day_n_after_trip": "Day {n} · after the trip",
 		"same_day": "Same day",
 		"start_time": "Start time",
 		"end_time": "End time",
