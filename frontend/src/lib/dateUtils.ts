@@ -125,12 +125,15 @@ export function localTimeZone(): string {
 
 /**
  * The zone a new visit, stay or journey starts in (#653, #801): the trip's time zone when it is
- * entered inside a collection that has one, otherwise this browser's. Collections store 'UTC'
- * until a zone is chosen, so 'UTC' counts as none.
+ * entered inside a trip that has one, otherwise this browser's. A trip's 'UTC' is a zone someone
+ * chose (Q24: the placeholder older trips held is cleared on the server). A folder has no zone of
+ * its own, whatever it stores.
  */
-export function defaultTimezone(collection?: { timezone?: string | null } | null): string {
-	const tripZone = collection?.timezone;
-	return tripZone && tripZone !== 'UTC' ? tripZone : localTimeZone();
+export function defaultTimezone(
+	collection?: { timezone?: string | null; type?: string | null } | null
+): string {
+	const tripZone = collection?.type === 'folder' ? null : collection?.timezone;
+	return tripZone || localTimeZone();
 }
 
 /**

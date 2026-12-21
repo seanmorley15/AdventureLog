@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	defaultTimezone,
 	getEntitiesInDateRange,
@@ -239,7 +239,33 @@ describe('defaultTimezone', () => {
 		expect(defaultTimezone(null)).toBe(browser);
 		expect(defaultTimezone(undefined)).toBe(browser);
 		expect(defaultTimezone({ timezone: null })).toBe(browser);
-		// Collections store 'UTC' until a zone is chosen.
-		expect(defaultTimezone({ timezone: 'UTC' })).toBe(browser);
+	});
+});
+
+// Q24: the placeholder 'UTC' of trips made before trips had zones is cleared on the server, so a
+// trip's 'UTC' is a zone someone chose. A folder has no zone of its own to choose.
+describe('defaultTimezone with a device away from UTC', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	function onDevice(zone: string) {
+		const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+		vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (
+			this: Intl.DateTimeFormat
+		) {
+			return { ...real.call(this), timeZone: zone };
+		});
+	}
+
+	it("keeps a trip's chosen UTC", () => {
+		onDevice('Asia/Tokyo');
+		expect(defaultTimezone({ timezone: 'UTC' })).toBe('UTC');
+		expect(defaultTimezone({ timezone: 'UTC', type: 'trip' })).toBe('UTC');
+	});
+
+	it("uses the device's zone for a trip with no zone and for any folder", () => {
+		onDevice('Asia/Tokyo');
+		expect(defaultTimezone({ timezone: null, type: 'trip' })).toBe('Asia/Tokyo');
+		expect(defaultTimezone({ timezone: 'UTC', type: 'folder' })).toBe('Asia/Tokyo');
+		expect(defaultTimezone({ timezone: 'Europe/Paris', type: 'folder' })).toBe('Asia/Tokyo');
 	});
 });

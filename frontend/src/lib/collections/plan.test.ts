@@ -100,7 +100,6 @@ describe('tripToday', () => {
 
 	it("uses the device's own date when the trip has no time zone", () => {
 		const local = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-		expect(tripToday('UTC', now)).toBe(local);
 		expect(tripToday(null, now)).toBe(local);
 	});
 });
@@ -120,6 +119,13 @@ describe('markableToday', () => {
 		// checks New York's 10 Jan, so the device date would offer a button that fails.
 		const lateNight = new Date('2027-01-11T01:00:00Z');
 		expect(markableToday('America/New_York', lateNight, 'Atlantic/Faroe')).toBe('2027-01-10');
+	});
+
+	it("counts a trip's UTC as its zone (Q24)", () => {
+		// 23:30 UTC on 10 Jan; the device in Los Angeles is on 10 Jan too. At 00:30 UTC on 11 Jan
+		// a UTC trip is on the 11th while Los Angeles is still on the 10th.
+		const pastMidnight = new Date('2027-01-11T00:30:00Z');
+		expect(markableToday('UTC', pastMidnight, 'America/Los_Angeles')).toBe('2027-01-11');
 	});
 
 	it('uses the device alone when there is no trip zone', () => {

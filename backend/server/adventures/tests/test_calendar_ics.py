@@ -1,6 +1,6 @@
 """The .ics download: times in each record's own zone, absolute links, and one trip at a time."""
 
-from datetime import date, datetime, timezone as dt_timezone
+from datetime import date, datetime, time, timezone as dt_timezone
 from zoneinfo import ZoneInfo
 
 from django.test import override_settings
@@ -137,3 +137,26 @@ class TripCalendarTests(APITestCase):
         starts = sorted((e['DTSTART'].dt for e in visits), key=lambda value: isinstance(value, datetime))
         self.assertEqual(starts[0], date(2027, 1, 12))
         self.assertEqual((starts[1].date(), starts[1].hour, starts[1].minute, str(starts[1].tzinfo)), (date(2027, 1, 12), 18, 30, NY))
+
+    def test_a_planned_time_with_no_zone_is_floating(self):
+        # P2-c: a stop time with no zone on the stop or the trip is the same clock for everyone,
+        # so the file carries neither a TZID nor a Z.
+        trip = Collection.objects.create(
+            user=self.owner, name='Somewhere', type='trip', start_date=date(2027, 5, 3), end_date=date(2027, 5, 4),
+            timezone=None,
+        )
+        convert_collection(trip)
+        cafe = Location.objects.create(user=self.owner, name='Corner Cafe')
+        cafe.collections.add(trip)
+        place_object(trip, ct(Location), cafe.id, day=get_day_by_index(trip, 1), start_time=time(14, 0))
+
+        body = self.client.get('/api/calendar/ics/', {'collection': str(trip.id)}).content.decode()
+        self.assertIn('DTSTART:20270503T140000\r\n', body)
+        cafe_event = self.events(collection=str(trip.id))['Corner Cafe']
+        self.assertEqual(cafe_event['DTSTART'].dt, datetime(2027, 5, 3, 14, 0))
+        self.assertIsNone(cafe_event['DTSTART'].params.get('TZID'))
+
+        # The calendar API gives the same clock with no offset, so each viewer reads it as theirs.
+        events = self.client.get('/api/calendar/events/', {'collection': str(trip.id)}).json()['events']
+        stop = next(e for e in events if e['title'] == 'Corner Cafe')
+        self.assertEqual((stop['start'], stop['timezone']), ('2027-05-03T14:00:00', None))

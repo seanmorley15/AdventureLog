@@ -1621,7 +1621,7 @@
 						<span class="text-base-content/50">{$t('itinerary.dates_not_set')}</span>
 					{/if}
 				</p>
-				{#if anchored && collection.timezone && collection.timezone !== 'UTC'}
+				{#if anchored && collection.timezone}
 					<span class="hidden shrink-0 text-xs text-base-content/45 sm:inline">
 						{$t('itinerary.times_in', { values: { zone: collection.timezone } })}
 					</span>

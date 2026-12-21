@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone as dt_timezone
+from datetime import date, datetime, timedelta
 from typing import Iterable
 
 from django.conf import settings
@@ -102,7 +102,8 @@ def _to_iso(value: datetime | date | None) -> str | None:
         return None
     if isinstance(value, datetime):
         if timezone.is_naive(value):
-            value = timezone.make_aware(value, dt_timezone.utc)
+            # A floating time (``_plan_clock`` with no zone): the same clock for everyone, no offset.
+            return value.isoformat()
         return value.isoformat().replace('+00:00', 'Z')
     return value.isoformat()
 
@@ -445,7 +446,13 @@ def _checklist_events(user, range_start: date | None, range_end: date | None, co
 
 
 def _plan_clock(day, clock, tz_name):
-    """A placement's local time on a projected day, as an aware datetime."""
+    """
+    A placement's local time on a projected day: aware in its zone, or naive when neither the stop
+    nor the trip has one. A planned time with no zone floats: it is the same clock for everyone,
+    not a UTC time (P2-c).
+    """
+    if not tz_name:
+        return datetime.combine(day, clock)
     return datetime.combine(day, clock, tzinfo=_tzinfo(tz_name))
 
 
@@ -668,9 +675,13 @@ def _absolute_url(path: str) -> str:
 
 
 def _in_zone(value: datetime, tz_name: str | None) -> datetime:
-    """A timed event's instant on its record's own clock, so the file carries the zone (TZID)."""
+    """
+    A timed event's instant on its record's own clock, so the file carries the zone (TZID). A
+    floating time (naive: a planned time with no zone) stays naive, so it is written with no TZID
+    and no Z and every calendar shows the same clock.
+    """
     if value.tzinfo is None:
-        value = value.replace(tzinfo=dt_timezone.utc)
+        return value
     return value.astimezone(_tzinfo(tz_name))
 
 

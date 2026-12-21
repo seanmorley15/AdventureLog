@@ -184,3 +184,27 @@ class BackupFidelityTests(APITestCase):
         Location.objects.all().delete()
         self.restore(buffer.getvalue())
         self.assertEqual(self.restored_visit_trip(), 'Hut trip')
+
+    def test_a_trip_with_no_zone_keeps_no_zone_and_a_file_without_zones_restores_none(self):
+        # Q24: no zone is a value of its own, not 'UTC'. A file from before trips had zones has no
+        # zone key: its trips come back with none.
+        for name, zone in (('No zone', None), ('Chosen UTC', 'UTC'), ('Tokyo', 'Asia/Tokyo'), ('Old file', 'UTC')):
+            Collection.objects.create(user=self.owner, name=name, type='trip', timezone=zone)
+        data, content = self.export_data()
+        self.assertEqual({c['name']: c['timezone'] for c in data['collections']}['No zone'], None)
+        for collection in data['collections']:
+            if collection['name'] == 'Old file':
+                del collection['timezone']
+        rewritten = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(content)) as source, zipfile.ZipFile(rewritten, 'w') as target:
+            for item in source.infolist():
+                body = json.dumps(data).encode() if item.filename == 'data.json' else source.read(item)
+                target.writestr(item, body)
+        Collection.objects.all().delete()
+
+        self.restore(rewritten.getvalue())
+
+        self.assertEqual(
+            dict(Collection.objects.filter(user=self.owner).values_list('name', 'timezone')),
+            {'No zone': None, 'Chosen UTC': 'UTC', 'Tokyo': 'Asia/Tokyo', 'Old file': None},
+        )

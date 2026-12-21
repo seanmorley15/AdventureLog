@@ -37,7 +37,7 @@ from adventures.utils.collection_type import (
 )
 from core.geo import make_point
 from core.parsing import as_uuid
-from core.timezones import timezone_or_utc
+from core.timezones import timezone_or_none
 from worldtravel.models import Region
 from worldtravel.services import mark_cities_visited, mark_regions_visited, resolve_city
 
@@ -194,7 +194,8 @@ class BackupRestorer:
                 type=resolve_imported_collection_type(
                     self.schema, col_data.get('start_date'), col_data.get('end_date'), col_data.get('type'),
                 ),
-                timezone=timezone_or_utc(col_data.get('timezone')),
+                # No zone, a missing one (a file from before trips had zones) or an unknown one: none.
+                timezone=timezone_or_none(col_data.get('timezone')),
                 is_archived=col_data.get('is_archived', False),
                 link=col_data.get('link'),
             )

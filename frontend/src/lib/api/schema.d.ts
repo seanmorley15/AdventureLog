@@ -4738,7 +4738,7 @@ export interface components {
             /** Format: date */
             end_date?: string | null;
             type?: components["schemas"]["CollectionTypeEnum"];
-            timezone?: string;
+            timezone?: string | null;
             day_count?: number | null;
             readonly transportations: components["schemas"]["Transportation"][];
             readonly notes: components["schemas"]["Note"][];
@@ -4805,7 +4805,7 @@ export interface components {
             /** Format: date */
             end_date?: string | null;
             type?: components["schemas"]["CollectionTypeEnum"];
-            timezone?: string;
+            timezone?: string | null;
             day_count?: number | null;
             readonly transportations: components["schemas"]["Transportation"][];
             readonly notes: components["schemas"]["Note"][];
@@ -4873,7 +4873,7 @@ export interface components {
             /** Format: date */
             end_date?: string | null;
             type?: components["schemas"]["CollectionTypeEnum"];
-            timezone?: string;
+            timezone?: string | null;
             day_count?: number | null;
             readonly transportations: components["schemas"]["Transportation"][];
             readonly notes: components["schemas"]["Note"][];
@@ -5018,7 +5018,7 @@ export interface components {
             /** Format: date */
             end_date?: string | null;
             type?: components["schemas"]["CollectionTypeEnum"];
-            timezone?: string;
+            timezone?: string | null;
             day_count?: number | null;
             is_archived?: boolean;
             link?: string | null;
@@ -6839,7 +6839,7 @@ export interface components {
             /** Format: date */
             end_date?: string | null;
             type?: components["schemas"]["CollectionTypeEnum"];
-            timezone?: string;
+            timezone?: string | null;
             day_count?: number | null;
             is_archived?: boolean;
             link?: string | null;
@@ -8583,7 +8583,7 @@ export interface components {
             /** Format: date */
             readonly end_date: string | null;
             readonly type: components["schemas"]["CollectionTypeEnum"];
-            readonly timezone: string;
+            readonly timezone: string | null;
             readonly day_count: number | null;
             readonly is_archived: boolean;
             /** Format: uri */

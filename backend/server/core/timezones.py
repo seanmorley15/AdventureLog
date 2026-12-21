@@ -467,8 +467,9 @@ TIMEZONES = [
 _VALID_TIMEZONES = frozenset(TIMEZONES)
 
 
-def timezone_or_utc(value):
-    return value if value in _VALID_TIMEZONES else "UTC"
+def timezone_or_none(value):
+    """``value`` when it is a known zone, else None (no zone)."""
+    return value if value in _VALID_TIMEZONES else None
 
 
 def validate_timezone(value):

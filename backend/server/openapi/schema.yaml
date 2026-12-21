@@ -14847,6 +14847,7 @@ components:
           $ref: '#/components/schemas/CollectionTypeEnum'
         timezone:
           type: string
+          nullable: true
           maxLength: 50
         day_count:
           type: integer
@@ -15030,6 +15031,7 @@ components:
           $ref: '#/components/schemas/CollectionTypeEnum'
         timezone:
           type: string
+          nullable: true
           maxLength: 50
         day_count:
           type: integer
@@ -15209,6 +15211,7 @@ components:
           $ref: '#/components/schemas/CollectionTypeEnum'
         timezone:
           type: string
+          nullable: true
           maxLength: 50
         day_count:
           type: integer
@@ -15585,7 +15588,7 @@ components:
           $ref: '#/components/schemas/CollectionTypeEnum'
         timezone:
           type: string
-          minLength: 1
+          nullable: true
           maxLength: 50
         day_count:
           type: integer
@@ -19612,7 +19615,7 @@ components:
           $ref: '#/components/schemas/CollectionTypeEnum'
         timezone:
           type: string
-          minLength: 1
+          nullable: true
           maxLength: 50
         day_count:
           type: integer
@@ -23523,6 +23526,7 @@ components:
         timezone:
           type: string
           readOnly: true
+          nullable: true
         day_count:
           type: integer
           nullable: true

@@ -362,7 +362,7 @@ export type Collection = {
 	start_date: string | null;
 	end_date: string | null;
 	type: 'folder' | 'trip';
-	timezone?: string;
+	timezone?: string | null; // null: no zone (Q24)
 	day_count?: number | null; // Set only for day-based trips
 	transportations?: Transportation[];
 	notes?: Note[];
@@ -393,7 +393,7 @@ export type SlimCollection = {
 	start_date: string | null;
 	end_date: string | null;
 	type: 'folder' | 'trip';
-	timezone?: string;
+	timezone?: string | null; // null: no zone (Q24)
 	day_count?: number | null;
 	is_archived: boolean;
 	link: string | null;

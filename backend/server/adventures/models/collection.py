@@ -82,7 +82,9 @@ class Collection(models.Model):
     start_date = models.DateField(blank=True, null=True)
     end_date = models.DateField(blank=True, null=True)
     type = models.CharField(max_length=10, choices=Type.choices, default=Type.FOLDER)
-    timezone = models.CharField(max_length=50, default='UTC', validators=[validate_timezone])
+    # None is no zone: planned times are the same clock for everyone. Trips made before trips had a
+    # zone held a placeholder 'UTC', which migration 0103 cleared.
+    timezone = models.CharField(max_length=50, default='UTC', null=True, blank=True, validators=[validate_timezone])
     updated_at = models.DateTimeField(auto_now=True)
     is_archived = models.BooleanField(default=False)
     # Who can read the published story. ``is_public`` mirrors ``visibility == public`` for old clients.
