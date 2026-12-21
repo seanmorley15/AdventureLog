@@ -23,6 +23,8 @@ import {
 	spanEndFromRecord,
 	bookingExtraDays,
 	bookedStart,
+	endsAfterTrip,
+	placementMove,
 	type PlanObject
 } from './plan';
 
@@ -561,5 +563,63 @@ describe("bookedStart reads a booking's start in its own zone", () => {
 		expect(bookedStart('transportation', flight)).toEqual({ date: '2027-01-11', clock: '09:30' });
 		expect(bookedStart('transportation', { date: null } as unknown as PlanObject)).toBeNull();
 		expect(bookedStart('note', flight)).toBeNull();
+	});
+});
+
+describe('placementMove compares a chosen end with the booking, not the clipped plan', () => {
+	// A 5-day trip; a three-night stay from 7 PM on day 4 runs to day 6, past the trip.
+	const stay = {
+		type: 'lodging' as const,
+		object: {
+			check_in: '2027-01-14T00:00:00Z',
+			check_out: '2027-01-16T16:00:00Z',
+			timezone: 'America/New_York'
+		} as unknown as PlanObject
+	};
+	const clipped = { day_index: 4, is_global: false, span_end_index: 5 };
+
+	it('sends "Ends on Day 5" for a stay whose plan span already ends on day 5', () => {
+		expect(
+			placementMove(stay, clipped, { day_index: 4, is_global: false, span_end_index: 5 })
+		).toEqual({ day_index: 4, is_global: false, span_end_index: 5 });
+	});
+
+	it('sends "Same day" for a stay starting on the last day', () => {
+		const onLast = { day_index: 5, is_global: false, span_end_index: null };
+		expect(
+			placementMove(stay, onLast, { day_index: 5, is_global: false, span_end_index: null })
+		).toEqual({ day_index: 5, is_global: false, span_end_index: null });
+	});
+
+	it("is no move when the chosen end is the booking's own end, or no end was chosen", () => {
+		expect(
+			placementMove(stay, clipped, { day_index: 4, is_global: false, span_end_index: 6 })
+		).toBeNull();
+		expect(placementMove(stay, clipped, { day_index: 4, is_global: false })).toBeNull();
+		// A new day with no end chosen moves it, and the server keeps the booking's length.
+		expect(placementMove(stay, clipped, { day_index: 2, is_global: false })).toEqual({
+			day_index: 2,
+			is_global: false
+		});
+	});
+
+	it('compares an undated row with its plan span', () => {
+		const museum = { type: 'location' as const, object: {} as unknown as PlanObject };
+		const row = { day_index: 2, is_global: false, span_end_index: 3 };
+		expect(
+			placementMove(museum, row, { day_index: 2, is_global: false, span_end_index: 3 })
+		).toBeNull();
+		expect(
+			placementMove(museum, row, { day_index: 2, is_global: false, span_end_index: null })
+		).toEqual({ day_index: 2, is_global: false, span_end_index: null });
+	});
+});
+
+describe('endsAfterTrip keeps the past-trip ends on offer', () => {
+	it("lists every day past the trip up to the booking's own end, whatever end is picked", () => {
+		expect(endsAfterTrip(5, 7, 5)).toEqual([6, 7]);
+		expect(endsAfterTrip(5, 6, null)).toEqual([6]);
+		expect(endsAfterTrip(5, 4, 3)).toEqual([]);
+		expect(endsAfterTrip(5, null, null)).toEqual([]);
 	});
 });

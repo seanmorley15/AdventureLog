@@ -668,6 +668,42 @@ export function spanEndFromRecord(
 	return extra ? startIndex + extra : null;
 }
 
+/**
+ * The move a placement edit makes, or null when it leaves the row where it is. A dated booking's
+ * chosen end is compared with the end of its own dates (`spanEndFromRecord`, unclipped), not the
+ * plan span the server clipped to the trip; otherwise shortening a stay that runs past the trip
+ * to the last day would look unchanged. `span_end_index` is sent only when one was chosen.
+ */
+export function placementMove(
+	row: Pick<PlanRow, 'type' | 'object'>,
+	item: Pick<CollectionItineraryItem, 'day_index' | 'is_global' | 'span_end_index'>,
+	payload: Pick<PlacementPayload, 'day_index' | 'is_global' | 'span_end_index'>
+): { day_index: number | null; is_global: boolean; span_end_index?: number | null } | null {
+	const currentWhere = item.is_global ? 'global' : (item.day_index ?? null);
+	const nextWhere = payload.is_global ? 'global' : payload.day_index;
+	const spanChosen = payload.span_end_index !== undefined;
+	const dated = bookingExtraDays(row.type, row.object) !== null;
+	const currentEnd =
+		dated && row.type && row.object && item.day_index
+			? spanEndFromRecord(row.type, row.object, item.day_index)
+			: (item.span_end_index ?? null);
+	const spanChanged = spanChosen && (payload.span_end_index ?? null) !== currentEnd;
+	if (currentWhere === nextWhere && !spanChanged) return null;
+	return {
+		day_index: payload.day_index,
+		is_global: payload.is_global,
+		...(spanChosen && { span_end_index: payload.span_end_index ?? null })
+	};
+}
+
+/** Ends past the trip's last day the "Ends on" list offers: up to the booking's own end and the chosen one. */
+export function endsAfterTrip(dayCount: number, ...ends: (number | null | undefined)[]): number[] {
+	const last = Math.max(0, ...ends.filter((end): end is number => typeof end === 'number'));
+	const days: number[] = [];
+	for (let index = dayCount + 1; index <= last; index++) days.push(index);
+	return days;
+}
+
 export function browserTimezone(): string | undefined {
 	try {
 		return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;

@@ -2,7 +2,7 @@ import importlib
 import io
 import json
 import zipfile
-from datetime import date, time
+from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
 from django.apps import apps as global_apps
@@ -804,6 +804,54 @@ class BookingNearTripEndTests(DayPlanTestBase):
         self.inn.refresh_from_db()
         self.assertEqual((self.inn.check_in, self.inn.check_out), placed)
         self.assertEqual(self.nights(), 3)
+
+    def test_check_in_only_stay_filled_in_its_zone_keeps_its_nights_when_dragged(self):
+        # Only a check-in (3 PM Jan 11 in New York); "Ends on Day 4" from day 2 fills the check-out.
+        ny = ZoneInfo('America/New_York')
+        half = Lodging.objects.create(
+            user=self.user, name='Half', collection=self.trip,
+            check_in=datetime(2027, 1, 11, 15, tzinfo=ny), timezone='America/New_York',
+        )
+        response = self.client.post(
+            item_url(self.trip),
+            {'content_type': 'lodging', 'object_id': str(half.id), 'day_index': 2, 'span_end_index': 4},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        item = CollectionItineraryItem.objects.get(pk=response.json()['id'])
+        half.refresh_from_db()
+        # The filled check-out is on the morning-after day in New York, not the evening before.
+        self.assertEqual(half.check_out.astimezone(ny).date(), date(2027, 1, 14))
+
+        item = self.reorder(item, 1)
+
+        half.refresh_from_db()
+        self.assertEqual(item.span_end_index, 3)
+        self.assertEqual(half.check_in.astimezone(ny), datetime(2027, 1, 10, 15, tzinfo=ny))
+        self.assertEqual((half.check_out.astimezone(ny).date() - half.check_in.astimezone(ny).date()).days, 3)
+
+    def test_departure_only_train_filled_in_its_zone_keeps_its_days_when_dragged(self):
+        ny = ZoneInfo('America/New_York')
+        train = Transportation.objects.create(
+            user=self.user, name='Train', type='train', collection=self.trip,
+            date=datetime(2027, 1, 11, 9, tzinfo=ny), start_timezone='America/New_York',
+        )
+        response = self.client.post(
+            item_url(self.trip),
+            {'content_type': 'transportation', 'object_id': str(train.id), 'day_index': 2, 'span_end_index': 3},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        item = CollectionItineraryItem.objects.get(pk=response.json()['id'])
+        train.refresh_from_db()
+        self.assertEqual(train.end_date.astimezone(ny).date(), date(2027, 1, 12))
+
+        item = self.reorder(item, 4)
+
+        train.refresh_from_db()
+        self.assertEqual(item.span_end_index, 5)
+        self.assertEqual(train.date.astimezone(ny), datetime(2027, 1, 13, 9, tzinfo=ny))
+        self.assertEqual(train.end_date.astimezone(ny).date(), date(2027, 1, 14))
 
     def test_shortening_a_stay_inside_the_trip_still_shortens_it(self):
         item = self.place(1, span_end_index=3)

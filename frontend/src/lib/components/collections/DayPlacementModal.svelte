@@ -5,6 +5,7 @@
 	import {
 		bookingExtraDays,
 		clockValue,
+		endsAfterTrip,
 		GLOBAL_TYPES,
 		SPAN_TYPES,
 		spanEndFromRecord,
@@ -65,8 +66,14 @@
 	// A lodging or transport with both dates keeps its own length unless the user picks an end.
 	const datedBooking = $derived(bookingExtraDays(row.type, row.object) !== null);
 	let lengthChosen = $state(false);
-	// An end past the last day: the plan stops at the last day, the booking keeps its dates.
-	const endAfterTrip = $derived(spanEnd !== null && spanEnd > days.length ? spanEnd : null);
+	// Ends past the last day (the plan stops at the last day, the booking keeps its dates). The
+	// booking's own end stays on offer after an in-trip end is picked, so the user can go back.
+	const ownEnd = $derived(
+		datedBooking && dayIndex !== null && row.type && row.object
+			? spanEndFromRecord(row.type, row.object, dayIndex)
+			: null
+	);
+	const afterTripEnds = $derived(endsAfterTrip(days.length, ownEnd, spanEnd));
 	const canSpan = $derived(Boolean(row.type && SPAN_TYPES.includes(row.type)) && dayIndex !== null);
 	const canBeGlobal = $derived(Boolean(row.type && GLOBAL_TYPES.includes(row.type)));
 	const laterDays = $derived(
@@ -274,11 +281,11 @@
 										{#each laterDays as day (day.id)}
 											<option value={day.index}>{dayLabel(day)}</option>
 										{/each}
-										{#if endAfterTrip}
-											<option value={endAfterTrip}>
-												{$t('itinerary.day_n_after_trip', { values: { n: endAfterTrip } })}
+										{#each afterTripEnds as end (end)}
+											<option value={end}>
+												{$t('itinerary.day_n_after_trip', { values: { n: end } })}
 											</option>
-										{/if}
+										{/each}
 									</select>
 								</label>
 							{/if}

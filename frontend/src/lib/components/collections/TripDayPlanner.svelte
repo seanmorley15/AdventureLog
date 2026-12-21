@@ -50,6 +50,7 @@
 		placementType,
 		planFingerprint,
 		planRequest,
+		placementMove,
 		spanEndFromRecord,
 		type LogVisitResult,
 		type PlacementPayload,
@@ -838,19 +839,8 @@
 		}
 		const item = target.row.item;
 		if (!item) return false;
-		const body: Record<string, unknown> = {};
-		const currentWhere = item.is_global ? 'global' : (item.day_index ?? null);
-		const nextWhere = payload.is_global ? 'global' : payload.day_index;
-		// No span_end_index means the user kept the booking's length; the server keeps it.
-		const spanChosen = payload.span_end_index !== undefined;
-		if (
-			currentWhere !== nextWhere ||
-			(spanChosen && (payload.span_end_index ?? null) !== (item.span_end_index ?? null))
-		) {
-			body.day_index = payload.day_index;
-			body.is_global = payload.is_global;
-			if (spanChosen) body.span_end_index = payload.span_end_index;
-		}
+		// A dated booking's chosen end is compared with its own end, not the clipped plan span.
+		const body: Record<string, unknown> = { ...placementMove(target.row, item, payload) };
 		if (payload.is_optional !== Boolean(item.is_optional)) body.is_optional = payload.is_optional;
 		if ((payload.start_time ?? '') !== (item.start_time ?? '').slice(0, 5))
 			body.start_time = payload.start_time;
