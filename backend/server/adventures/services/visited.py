@@ -20,9 +20,13 @@ group becomes a plain comparison of ``start_date`` with an instant computed here
 from __future__ import annotations
 
 import datetime
+import logging
 
+from django.contrib.auth import get_user_model
 from django.db.models import DateField, Func, Q
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 _UTC = datetime.timezone.utc
 
@@ -248,11 +252,117 @@ def where_ive_been_q(user):
     return Q(user=user) | (Q(pk__in=travelled) & Q(pk__in=holding))
 
 
-def mark_regions_for_travelers(location):
+def explaining_visits_q(user):
     """
-    Mark the location's region and city as visited for everyone a started visit there counts for.
+    ``Q`` over visits that explain a visited region or city for ``user`` (a user or a pk): they
+    count for them (``counted_q``) and are at a location they can still open (``where_ive_been_q``),
+    so the visit the app points them to is one they can see.
+    """
+    from adventures.models import Location
+
+    return counted_q(user) & Q(location__in=Location.objects.filter(where_ive_been_q(user)).values('pk'))
+
+
+def explained_places(user):
+    """``(region_ids, city_ids)`` the user's visits explain (``explaining_visits_q``)."""
+    from adventures.models import Visit
+
+    pairs = (
+        Visit.objects.filter(explaining_visits_q(user))
+        .values_list('location__region_id', 'location__city_id').distinct()
+    )
+    region_ids, city_ids = set(), set()
+    for region_id, city_id in pairs:
+        if region_id:
+            region_ids.add(region_id)
+        if city_id:
+            city_ids.add(city_id)
+    return region_ids, city_ids
+
+
+def visits_explaining(user, region_id=None, city_id=None):
+    """
+    The user's visits that make a region or city visited, oldest first, as the World Travel unmark
+    refusal shows them (Q22): ``[{"location", "date", "url"}]``. ``date`` is the visit's first day
+    in its own time zone; ``url`` the location's page.
     """
     from adventures.models import Visit
+    from adventures.services.day_plan.dates import visit_local_dates
+
+    if not (region_id or city_id):
+        return []
+    place = {'location__region_id': region_id} if region_id else {'location__city_id': city_id}
+    visits = (
+        Visit.objects.filter(explaining_visits_q(user), **place).select_related('location')
+        .order_by('start_date', 'created_at')
+    )
+    found = []
+    for visit in visits:
+        day, _ = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
+        found.append({
+            'location': visit.location.name,
+            'date': day.isoformat() if day else None,
+            'url': f'/locations/{visit.location_id}',
+        })
+    return found
+
+
+def sync_auto_visited(user_id, dry_run=False):
+    """
+    Make the user's ``auto`` visited regions and cities follow their visits (Q6): add one for each
+    region and city a visit explains (``explained_places``) and delete the ones nothing explains.
+    Regions and cities they marked themselves (``manual``) are never touched. Returns a
+    ``worldtravel.services.SyncResult``.
+    """
+    from worldtravel.services import SyncResult, apply_auto_visited
+
+    if not get_user_model().objects.filter(pk=user_id).exists():
+        return SyncResult(added=0, removed=0)
+    region_ids, city_ids = explained_places(user_id)
+    return apply_auto_visited(user_id, region_ids, city_ids, dry_run=dry_run)
+
+
+def queue_visited_sync(user_ids):
+    """
+    Queue ``sync_auto_visited`` for each of ``user_ids`` after something may have stopped a visit
+    explaining a region or city (a visit or location deleted, a traveler off a visit, a visit's dates
+    or a location's region or city changed). Queued in the causing transaction; a person with a
+    sync still waiting shares it. A queue that cannot be written to never fails the change: the
+    nightly sync catches up.
+    """
+    from django.db import transaction
+    from procrastinate.exceptions import AlreadyEnqueued
+
+    from adventures.tasks import sync_auto_visited_task
+
+    for user_id in sorted({pk for pk in user_ids if pk is not None}):
+        lock = f'visited-sync:{user_id}'
+        try:
+            with transaction.atomic():
+                sync_auto_visited_task.configure(queueing_lock=lock, lock=lock).defer(user_id=user_id)
+        except AlreadyEnqueued:
+            pass
+        except Exception:
+            logger.exception('Could not queue the visited sync for user %s', user_id)
+
+
+def location_traveler_ids(location_id):
+    """Everyone on any visit to the location."""
+    from adventures.models import Visit
+
+    user_field = Visit.travelers.field.m2m_reverse_name()
+    return set(
+        Visit.travelers.through.objects.filter(visit__location_id=location_id).values_list(user_field, flat=True)
+    )
+
+
+def mark_regions_for_travelers(location):
+    """
+    Mark the location's region and city as visited (``auto``) for everyone a visit there explains
+    (``explaining_visits_q``). Only adds; ``sync_auto_visited`` takes away what no visit explains.
+    """
+    from adventures.models import Location, Visit
+    from worldtravel.models import VisitSource
     from worldtravel.services import mark_cities_visited, mark_regions_visited
 
     if not (location.region_id or location.city_id):
@@ -263,8 +373,10 @@ def mark_regions_for_travelers(location):
             visit__in=Visit.objects.filter(started_q(), location_id=location.pk).values('pk')
         ).values_list(user_field, flat=True)
     )
-    for user_id in user_ids:
+    for user_id in sorted(user_ids):
+        if not Location.objects.filter(where_ive_been_q(user_id), pk=location.pk).exists():
+            continue
         if location.region_id:
-            mark_regions_visited(user_id, [location.region_id])
+            mark_regions_visited(user_id, [location.region_id], source=VisitSource.AUTO)
         if location.city_id:
-            mark_cities_visited(user_id, [location.city_id])
+            mark_cities_visited(user_id, [location.city_id], source=VisitSource.AUTO)

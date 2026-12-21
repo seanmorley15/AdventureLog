@@ -5683,6 +5683,17 @@ export interface components {
          * @enum {string}
          */
         ExistingLocationsEnum: "link" | "create";
+        ExplainingVisit: {
+            /** @description The name of the location visited. */
+            location: string;
+            /**
+             * Format: date
+             * @description The visit's first day, in its own time zone.
+             */
+            date: string;
+            /** @description The location's page in the app, e.g. `/locations/<id>`. */
+            url: string;
+        };
         /**
          * @description * `gpx` - gpx
          *     * `fit` - fit
@@ -8783,6 +8794,12 @@ export interface components {
             /** @description The time zone of the device recording a new visit, used when `timezone` is not sent. The visit then records the zone of the trip's stop for that day, else this one, else the collection's (the first in which the visit's day has begun). A zone the server does not know is ignored, never refused. Ignored on updates. */
             device_timezone?: string | null;
         };
+        /**
+         * @description * `auto` - auto
+         *     * `manual` - manual
+         * @enum {string}
+         */
+        VisitSourceEnum: "auto" | "manual";
         /** @description A traveler on a visit. */
         VisitTraveler: {
             /** Format: uuid */
@@ -8806,10 +8823,22 @@ export interface components {
             /** Format: double */
             readonly latitude: number | null;
             readonly name: string;
+            readonly source: components["schemas"]["VisitSourceEnum"];
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         VisitedCityRequest: {
             city: string;
+        };
+        /** @description A `409` for unmarking a visited region or city. */
+        VisitedPlaceConflict: {
+            /** @description A message that can be shown to the user. */
+            detail: string;
+            /** @description A stable machine-readable code, e.g. `not_found`, `permission_denied`, `conflict`. */
+            code: string;
+            /** @description The country whose pages the region is marked from (`conflict`). */
+            country_code?: string;
+            /** @description Your visits that make it visited (`region_has_visits`, `city_has_visits`), oldest first. */
+            visits?: components["schemas"]["ExplainingVisit"][];
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         VisitedRegion: {
@@ -8825,6 +8854,7 @@ export interface components {
             /** Format: double */
             readonly latitude: number | null;
             readonly name: string;
+            readonly source: components["schemas"]["VisitSourceEnum"];
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         VisitedRegionRequest: {
@@ -21203,6 +21233,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description One of your visits is in this city (`city_has_visits`, with those `visits`). A city a visit explains stays marked while the visit does. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitedPlaceConflict"];
+                };
+            };
         };
     };
     visited_regions_list: {
@@ -21399,12 +21438,14 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The region is visited through the country it is also listed as. */
+            /** @description The region is visited through the country it is also listed as (`conflict`, with `country_code`), or one of your visits is there (`region_has_visits`, with those `visits`). A region a visit explains stays marked while the visit does. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["VisitedPlaceConflict"];
+                };
             };
         };
     };

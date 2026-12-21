@@ -93,11 +93,30 @@ def delete_stored_file(model_label, field_name, name):
     model._meta.get_field(field_name).storage.delete(name)
 
 
+@app.task(
+    name='adventures.sync_auto_visited',
+    queue='default',
+    priority=SMALL_TASK_PRIORITY,
+    retry=RetryStrategy(max_attempts=3, wait=30),
+)
+def sync_auto_visited_task(user_id):
+    """
+    Make one person's visit-marked regions and cities follow their visits again (Q6), after a
+    visit, traveler or location changed. Queued by ``services.visited.queue_visited_sync``.
+    """
+    from adventures.services.visited import sync_auto_visited
+
+    sync_auto_visited(user_id)
+
+
 # Replaces the nightly cron job. `lock` keeps two runs from overlapping; `queueing_lock` keeps one waiting.
 @app.periodic(cron='0 0 * * *')
 @app.task(name='adventures.sync_visited_regions', queueing_lock='adventures.sync_visited_regions', lock='adventures.sync_visited_regions')
 def sync_visited_regions_nightly(timestamp):
-    """Midnight UTC: mark the regions and cities of every user's visited places as visited."""
+    """
+    Midnight UTC: make every user's visit-marked regions and cities follow their visits. Visits
+    that started today count from now, and anything a change missed is caught up.
+    """
     call_command('sync_visited_regions')
 
 

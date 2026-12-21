@@ -2,7 +2,12 @@
 	import { normalizeBasemapType } from '#lib';
 	import CityCard from '#lib/components/cards/CityCard.svelte';
 	import { addToast } from '#lib/toasts.js';
-	import { localName, visitFailureMessage } from '#lib/worldtravel.js';
+	import {
+		explainingVisit,
+		localName,
+		toastExplainingVisit,
+		visitFailureMessage
+	} from '#lib/worldtravel.js';
 	import { invalidateAll } from '$app/navigation';
 	import type { City, VisitedCity } from '#lib/types.js';
 	import type { PageData } from './$types';
@@ -151,11 +156,15 @@
 			method: 'DELETE'
 		});
 		if (!res.ok) {
-			console.error('Failed to remove city visit');
-			addToast(
-				'error',
-				await visitFailureMessage(res, `${$t('worldtravel.failed_to_mark_visit')} ${city.name}`)
-			);
+			const because = await explainingVisit(res);
+			if (because) {
+				toastExplainingVisit(because, $t);
+			} else {
+				addToast(
+					'error',
+					await visitFailureMessage(res, `${$t('worldtravel.failed_to_mark_visit')} ${city.name}`)
+				);
+			}
 			// It was taken off the list before asking, so show what the server still has.
 			await invalidateAll();
 			return;

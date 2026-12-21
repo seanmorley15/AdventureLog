@@ -652,6 +652,8 @@
 		"visit_remove_failed": "Failed to remove visit",
 		"removed": "removed",
 		"failed_to_remove_visit": "Failed to remove visit to",
+		"marked_because_of_visit": "Marked because of your visit to {location} ({date})",
+		"open_visit": "Open visit",
 		"marked_visited": "marked as visited",
 		"regions_in": "Regions in",
 		"cities": "cities",

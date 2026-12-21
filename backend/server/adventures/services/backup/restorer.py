@@ -39,7 +39,7 @@ from core.geo import make_point
 from core.parsing import as_uuid
 from core.timezones import timezone_or_none
 from worldtravel.models import Region
-from worldtravel.services import mark_cities_visited, mark_regions_visited, resolve_city
+from worldtravel.services import mark_cities_visited, mark_regions_visited, resolve_city, source_or_manual
 
 from . import serialization as ser
 from core.visibility import shareable_profiles_q
@@ -136,7 +136,7 @@ class BackupRestorer:
             city = resolve_city(city_data['city'])
             if city is None:
                 continue
-            if mark_cities_visited(self.user.id, [city.id]):
+            if mark_cities_visited(self.user.id, [city.id], source=source_or_manual(city_data.get('source'))):
                 self.summary['visited_cities'] += 1
 
         for region_data in self.data.get('visited_regions', []):
@@ -144,7 +144,7 @@ class BackupRestorer:
                 region = Region.objects.get(id=region_data['region'])
             except Region.DoesNotExist:
                 continue
-            if mark_regions_visited(self.user.id, [region.id]):
+            if mark_regions_visited(self.user.id, [region.id], source=source_or_manual(region_data.get('source'))):
                 self.summary['visited_regions'] += 1
 
     def _categories(self):

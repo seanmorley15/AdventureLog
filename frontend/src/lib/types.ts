@@ -336,6 +336,8 @@ export type VisitedRegion = {
 	longitude: number | null;
 	latitude: number | null;
 	name: string;
+	/** `auto`: a visit marked it and it goes with the visit. `manual`: marked by hand, stays. */
+	source: 'auto' | 'manual';
 };
 
 export type VisitedCity = {
@@ -345,6 +347,8 @@ export type VisitedCity = {
 	longitude: number | null;
 	latitude: number | null;
 	name: string;
+	/** `auto`: a visit marked it and it goes with the visit. `manual`: marked by hand, stays. */
+	source: 'auto' | 'manual';
 };
 
 export type Point = {

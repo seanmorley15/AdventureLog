@@ -7,7 +7,13 @@
 	import type { ClusterOptions } from 'svelte-maplibre';
 	import type { PageData } from './$types';
 	import { addToast } from '#lib/toasts.js';
-	import { localName, matchesName, visitFailureMessage } from '#lib/worldtravel.js';
+	import {
+		explainingVisit,
+		localName,
+		matchesName,
+		toastExplainingVisit,
+		visitFailureMessage
+	} from '#lib/worldtravel.js';
 	import { invalidateAll } from '$app/navigation';
 	import { t } from 'svelte-i18n';
 
@@ -150,11 +156,15 @@
 			method: 'DELETE'
 		});
 		if (!res.ok) {
-			console.error($t('worldtravel.region_failed_visited'));
-			addToast(
-				'error',
-				await visitFailureMessage(res, `${$t('worldtravel.failed_to_mark_visit')} ${region.name}`)
-			);
+			const because = await explainingVisit(res);
+			if (because) {
+				toastExplainingVisit(because, $t);
+			} else {
+				addToast(
+					'error',
+					await visitFailureMessage(res, `${$t('worldtravel.failed_to_mark_visit')} ${region.name}`)
+				);
+			}
 			// It was taken off the list before asking, so show what the server still has.
 			await invalidateAll();
 			return;

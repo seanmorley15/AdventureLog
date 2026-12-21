@@ -1,7 +1,9 @@
 """
 Django management command to synchronize visited regions and cities based on user locations.
 
-This command processes all users' visited locations and marks their regions and cities as visited.
+This command processes all users' visited locations and marks their regions and cities as visited
+(``auto``), and removes the visit-marked ones no visit explains any more. Regions and cities a
+person marked themselves are left alone.
 It's designed to be run periodically (the background worker runs it nightly) to keep visited regions/cities up to date.
 
 Usage:
@@ -13,9 +15,7 @@ Usage:
 
 from django.core.management.base import BaseCommand, CommandError
 from django.contrib.auth import get_user_model
-from adventures.models import Location
-from adventures.services.travelers import where_ive_been_q
-from worldtravel.services import mark_cities_visited, mark_regions_visited
+from adventures.services.visited import sync_auto_visited
 import logging
 
 logger = logging.getLogger(__name__)
@@ -78,6 +78,7 @@ class Command(BaseCommand):
         # Track overall statistics
         total_new_regions = 0
         total_new_cities = 0
+        self.total_removed = 0
         users_processed = 0
         users_with_changes = 0
 
@@ -123,7 +124,8 @@ class Command(BaseCommand):
                     f'  Users processed: {users_processed}\n'
                     f'  Users with changes: {users_with_changes}\n'
                     f'  Would create {total_new_regions} new visited regions\n'
-                    f'  Would create {total_new_cities} new visited cities'
+                    f'  Would create {total_new_cities} new visited cities\n'
+                    f'  Would remove {self.total_removed} visited regions and cities no visit explains'
                 )
             )
         else:
@@ -133,67 +135,27 @@ class Command(BaseCommand):
                     f'  Users processed: {users_processed}\n'
                     f'  Users with changes: {users_with_changes}\n'
                     f'  Created {total_new_regions} new visited regions\n'
-                    f'  Created {total_new_cities} new visited cities'
+                    f'  Created {total_new_cities} new visited cities\n'
+                    f'  Removed {self.total_removed} visited regions and cities no visit explains'
                 )
             )
 
     def _process_user(self, user_id, dry_run=False, verbose=False):
         """
-        Process a single user and return counts of new regions and cities.
+        Make the user's visit-marked regions and cities follow their visits (``sync_auto_visited``).
         Returns: (new_regions_count, new_cities_count)
         """
-        # Get all visited locations with their region and city data in a single query
-        visited_locations = Location.objects.filter(
-            where_ive_been_q(user_id)
-        ).select_related('region', 'city').prefetch_related('visits__travelers')
-        
-        # Collect unique regions and cities from visited locations
-        regions_to_mark = set()
-        cities_to_mark = set()
-        
-        for location in visited_locations:
-            # Only process locations that are marked as visited
-            if not location.is_visited_status(user_id):
-                continue
-            
-            if location.region_id:
-                regions_to_mark.add(location.region_id)
-            
-            if location.city_id:
-                cities_to_mark.add(location.city_id)
-        
-        # Early exit if no regions or cities to mark
-        if not regions_to_mark and not cities_to_mark:
-            return 0, 0
-        
-        new_regions_count = 0
-        new_cities_count = 0
-        
-        # Process regions
-        if regions_to_mark:
-            new_regions_count = self._sync_visited_regions(
-                user_id, regions_to_mark, dry_run
-            )
-        
-        # Process cities
-        if cities_to_mark:
-            new_cities_count = self._sync_visited_cities(
-                user_id, cities_to_mark, dry_run
-            )
-        
-        if verbose and (new_regions_count > 0 or new_cities_count > 0):
+        result = sync_auto_visited(user_id, dry_run=dry_run)
+        new_regions_count = len(result.new_region_ids)
+        new_cities_count = len(result.new_city_ids)
+        self.total_removed += result.removed
+
+        if verbose and (result.added or result.removed):
             self.stdout.write(
                 f'User {user_id}: '
                 f'{new_regions_count} new regions, '
-                f'{new_cities_count} new cities'
+                f'{new_cities_count} new cities, '
+                f'{result.removed} no longer explained by a visit'
             )
-        
+
         return new_regions_count, new_cities_count
-
-    def _sync_visited_regions(self, user_id, region_ids, dry_run=False):
-        """Sync visited regions for a user. Returns count of new regions created."""
-        return len(mark_regions_visited(user_id, region_ids, dry_run=dry_run))
-
-    def _sync_visited_cities(self, user_id, city_ids, dry_run=False):
-        """Sync visited cities for a user. Returns count of new cities created."""
-        return len(mark_cities_visited(user_id, city_ids, dry_run=dry_run))

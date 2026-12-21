@@ -1,4 +1,5 @@
 from .models import Country, Region, VisitedRegion, City, VisitedCity
+from core.openapi import ErrorSerializer
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 from core.serializers import CustomModelSerializer, memoized_count
@@ -104,8 +105,8 @@ class VisitedRegionSerializer(CustomModelSerializer):
 
     class Meta:
         model = VisitedRegion
-        fields = ['id', 'user', 'region', 'longitude', 'latitude', 'name']
-        read_only_fields = ['user', 'id', 'longitude', 'latitude', 'name']
+        fields = ['id', 'user', 'region', 'longitude', 'latitude', 'name', 'source']
+        read_only_fields = ['user', 'id', 'longitude', 'latitude', 'name', 'source']
 
 class VisitedCitySerializer(CustomModelSerializer):
     longitude = serializers.FloatField(source='city.longitude', read_only=True, allow_null=True)
@@ -114,5 +115,23 @@ class VisitedCitySerializer(CustomModelSerializer):
 
     class Meta:
         model = VisitedCity
-        fields = ['id', 'user', 'city', 'longitude', 'latitude', 'name']
-        read_only_fields = ['user', 'id', 'longitude', 'latitude', 'name']
+        fields = ['id', 'user', 'city', 'longitude', 'latitude', 'name', 'source']
+        read_only_fields = ['user', 'id', 'longitude', 'latitude', 'name', 'source']
+
+
+class ExplainingVisitSerializer(serializers.Serializer):
+    location = serializers.CharField(help_text='The name of the location visited.')
+    date = serializers.DateField(help_text="The visit's first day, in its own time zone.")
+    url = serializers.CharField(help_text='The location\'s page in the app, e.g. `/locations/<id>`.')
+
+
+class VisitedPlaceConflictSerializer(ErrorSerializer):
+    """A `409` for unmarking a visited region or city."""
+
+    country_code = serializers.CharField(
+        required=False, help_text='The country whose pages the region is marked from (`conflict`).'
+    )
+    visits = ExplainingVisitSerializer(
+        many=True, required=False,
+        help_text='Your visits that make it visited (`region_has_visits`, `city_has_visits`), oldest first.',
+    )

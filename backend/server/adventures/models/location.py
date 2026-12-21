@@ -47,6 +47,21 @@ def _coordinate_key(point):
         return None
     return (round(point.x, 6), round(point.y, 6))
 
+def visit_counted_key(visit):
+    """The fields that decide whether and where a visit counts; None when one was not loaded."""
+    fields = ('start_date', 'end_date', 'timezone', 'location_id')
+    if any(name not in visit.__dict__ for name in fields):
+        return None
+    return tuple(visit.__dict__[name] for name in fields)
+
+
+def location_place_key(location):
+    """A location's region and city; None when one was not loaded."""
+    if 'region_id' not in location.__dict__ or 'city_id' not in location.__dict__:
+        return None
+    return (location.region_id, location.city_id)
+
+
 class Visit(models.Model):
     id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, primary_key=True)
     location = models.ForeignKey('Location', on_delete=models.CASCADE, related_name='visits')
@@ -66,6 +81,14 @@ class Visit(models.Model):
     # Generic relations for images and attachments
     images = GenericRelation('ContentImage', related_query_name='visit')
     attachments = GenericRelation('ContentAttachment', related_query_name='visit')
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        # What decides whether it counts, as loaded, so a save that changes it can re-sync the
+        # visited regions of its travelers (``signals.resync_when_a_visit_moves``).
+        instance._counted_key = visit_counted_key(instance)
+        return instance
 
     def clean(self):
         if self.start_date and self.end_date and self.start_date > self.end_date:
@@ -144,6 +167,9 @@ class Location(models.Model):
         # not been resolved, so it is left to be tried on its next save.
         if 'coordinates' in field_names and ('country_id' not in field_names or instance.country_id):
             instance._geocoded_key = _coordinate_key(instance.coordinates)
+        # The region and city as loaded, so moving the place re-syncs its travelers' visited
+        # regions (``signals.resync_when_a_location_moves``).
+        instance._place_key = location_place_key(instance)
         return instance
 
     def save(self, force_insert=False, force_update=False, using=None, update_fields=None, _skip_geocode=False, _skip_shared_validation=False):

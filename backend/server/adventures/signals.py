@@ -4,6 +4,8 @@ from django.db.models.signals import m2m_changed, post_delete, post_save, pre_de
 from django.dispatch import receiver
 from django.contrib.contenttypes.models import ContentType
 
+from worldtravel.signals import explaining_visits
+
 from adventures.models import (
     Activity,
     Checklist,
@@ -157,3 +159,70 @@ def clear_notifications_of_a_deleted_visit(sender, instance, **kwargs):
     from adventures.services.notifications import clear_visit_notifications
 
     clear_visit_notifications([instance.pk], getattr(instance, '_traveler_ids_for_cleanup', []))
+
+
+# ---------------------------------------------------------------------------
+# World Travel follows visits (Q6): whatever may stop a visit explaining a region or city queues a
+# re-sync of the visited regions of everyone it concerns. Adding is done where visits are marked.
+# ---------------------------------------------------------------------------
+
+
+@receiver(post_delete, sender=Visit)
+def resync_when_a_visit_goes(sender, instance, **kwargs):
+    """A deleted visit (also when its location goes) explains nothing for anyone who was on it."""
+    from adventures.services.visited import queue_visited_sync
+
+    queue_visited_sync(getattr(instance, '_traveler_ids_for_cleanup', []))
+
+
+@receiver(m2m_changed, sender=Visit.travelers.through)
+def resync_when_a_traveler_comes_off(sender, instance, action, reverse=False, pk_set=None, **kwargs):
+    """Someone taken off a visit (leaving, removed, detached) no longer has it explain anything."""
+    from adventures.services.visited import queue_visited_sync
+
+    if action == 'pre_clear':
+        instance._cleared_traveler_ids = [instance.pk] if reverse else list(
+            instance.travelers.values_list('pk', flat=True)
+        )
+    elif action == 'post_clear':
+        queue_visited_sync(getattr(instance, '_cleared_traveler_ids', []))
+    elif action == 'post_remove' and pk_set:
+        queue_visited_sync([instance.pk] if reverse else pk_set)
+
+
+@receiver(post_save, sender=Visit)
+def resync_when_a_visit_moves(sender, instance, created, raw=False, **kwargs):
+    """New dates (it may not have started yet) or another place: its travelers are synced again."""
+    from adventures.models.location import visit_counted_key
+    from adventures.services.visited import queue_visited_sync
+
+    key = visit_counted_key(instance)
+    if created or raw:
+        instance._counted_key = key
+        return
+    if key is not None and key == getattr(instance, '_counted_key', None):
+        return
+    instance._counted_key = key
+    queue_visited_sync(instance.travelers.values_list('pk', flat=True))
+
+
+@receiver(post_save, sender=Location)
+def resync_when_a_location_moves(sender, instance, created, raw=False, **kwargs):
+    """A place in another region or city (its pin moved): everyone who went there is synced again."""
+    from adventures.models.location import location_place_key
+    from adventures.services.visited import location_traveler_ids, queue_visited_sync
+
+    key = location_place_key(instance)
+    before = getattr(instance, '_place_key', None)
+    instance._place_key = key
+    if created or raw or key is None or before is None or key == before:
+        return
+    queue_visited_sync(location_traveler_ids(instance.pk))
+
+
+@receiver(explaining_visits)
+def visits_behind_a_visited_place(sender, user_id, region_id=None, city_id=None, **kwargs):
+    """World Travel asks which of a person's visits make a region or city visited (Q22)."""
+    from adventures.services.visited import visits_explaining
+
+    return visits_explaining(user_id, region_id=region_id, city_id=city_id)

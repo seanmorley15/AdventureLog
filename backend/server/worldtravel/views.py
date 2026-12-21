@@ -7,9 +7,13 @@ from rest_framework.views import APIView
 
 from core.exceptions import APIError
 from core.pagination import StandardResultsSetPagination
-from .models import City, Country, Region, VisitedCity, VisitedRegion
-from .serializers import CitySerializer, CountrySerializer, RegionSerializer, VisitedCitySerializer, VisitedRegionSerializer
+from .models import City, Country, Region, VisitedCity, VisitedRegion, VisitSource
+from .serializers import (
+    CitySerializer, CountrySerializer, RegionSerializer, VisitedCitySerializer, VisitedPlaceConflictSerializer,
+    VisitedRegionSerializer,
+)
 from .services import mark_regions_visited
+from .signals import visits_explaining
 from .visited import country_behind_region, territory_of_region, umbrella_regions
 
 
@@ -106,6 +110,21 @@ class _VisitedPlaceViewSet(
         """The country whose own pages a place has to be marked from, or None when it can be marked here."""
         return None
 
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        # Q22: a place one of your visits explains stays marked while that visit does.
+        visits = visits_explaining(request.user.id, **{f'{self.place_field}_id': kwargs[self.lookup_field]})
+        if visits:
+            first = visits[0]
+            raise APIError(
+                f'Marked because of your visit to {first["location"]} ({first["date"]}).',
+                code=f'{self.place_field}_has_visits',
+                status=status.HTTP_409_CONFLICT,
+                visits=visits,
+            )
+        self.perform_destroy(instance)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     def perform_create(self, serializer):
         place = serializer.validated_data[self.place_field]
         territory = self.territory_to_mark_from(place)
@@ -122,7 +141,7 @@ class _VisitedPlaceViewSet(
             raise APIError(
                 f'You have already visited this {self.place_field}.', code='conflict', status=status.HTTP_409_CONFLICT
             )
-        serializer.save(user=self.request.user)
+        serializer.save(user=self.request.user, source=VisitSource.MANUAL)
 
 
 @extend_schema_view(
@@ -154,7 +173,14 @@ class _VisitedPlaceViewSet(
         parameters=[OpenApiParameter('region', str, OpenApiParameter.PATH, description='The region id, e.g. `US-CA`.')],
         responses={
             204: None,
-            409: OpenApiResponse(description='The region is visited through the country it is also listed as.'),
+            409: OpenApiResponse(
+                response=VisitedPlaceConflictSerializer,
+                description=(
+                    'The region is visited through the country it is also listed as (`conflict`, with '
+                    '`country_code`), or one of your visits is there (`region_has_visits`, with those '
+                    '`visits`). A region a visit explains stays marked while the visit does.'
+                ),
+            ),
         },
     ),
 )
@@ -218,6 +244,16 @@ class VisitedRegionViewSet(_VisitedPlaceViewSet):
     destroy=extend_schema(
         summary='Unmark a visited city',
         parameters=[OpenApiParameter('city', str, OpenApiParameter.PATH, description='The city id.')],
+        responses={
+            204: None,
+            409: OpenApiResponse(
+                response=VisitedPlaceConflictSerializer,
+                description=(
+                    'One of your visits is in this city (`city_has_visits`, with those `visits`). A city a '
+                    'visit explains stays marked while the visit does.'
+                ),
+            ),
+        },
     ),
 )
 class VisitedCityViewSet(_VisitedPlaceViewSet):
@@ -239,7 +275,7 @@ class VisitedCityViewSet(_VisitedPlaceViewSet):
 
     def perform_create(self, serializer):
         super().perform_create(serializer)
-        mark_regions_visited(self.request.user.id, [serializer.instance.city.region_id])
+        mark_regions_visited(self.request.user.id, [serializer.instance.city.region_id], source=VisitSource.MANUAL)
 
 
 class GlobeSpinView(APIView):

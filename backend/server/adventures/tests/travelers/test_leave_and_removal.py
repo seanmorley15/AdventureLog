@@ -73,6 +73,8 @@ class LeaveKeepsHistoryTests(TravelerTestBase):
         self.assertEqual(self.names(self.shared), ['owner'])
         self.assertEqual(_count(self.editor), 1)
         self.assertEqual(_count(self.owner), 1)
+        # Their copy's visit still explains the region after the re-sync.
+        run_pending_jobs()
         self.assertTrue(VisitedRegion.objects.filter(user=self.editor, region=self.region).exists())
 
     def test_leave_without_copies_detaches(self):
@@ -82,8 +84,10 @@ class LeaveKeepsHistoryTests(TravelerTestBase):
         self.assertFalse(self._copies().exists())
         self.assertEqual(self.names(self.shared), ['owner'])
         self.assertEqual(_count(self.editor), 0)
-        # Region credit is kept per person.
-        self.assertTrue(VisitedRegion.objects.filter(user=self.editor, region=self.region).exists())
+        # Q6: the region only their visit marked goes with it; the owner's stays.
+        run_pending_jobs()
+        self.assertFalse(VisitedRegion.objects.filter(user=self.editor, region=self.region).exists())
+        self.assertTrue(VisitedRegion.objects.filter(user=self.owner, region=self.region).exists())
 
     def test_leave_with_no_body_at_all_keeps_copies(self):
         self.as_user(self.editor)

@@ -642,8 +642,9 @@ def release_member(collection, user, keep_copies, take_uploads=False):
     otherwise they are only removed from its visits. Either way they end
     up on none of the location's visits, whichever trip a visit was part of. A visit left with
     nobody is deleted. Places they still reach through another collection, and places they own,
-    are untouched. Region and city credit already marked for them stays. All or nothing. Returns
-    the number of locations copied.
+    are untouched. Regions and cities only those visits marked for them are taken away by the
+    re-sync this queues (``visited.queue_visited_sync``); a copy keeps them, and ones they marked
+    themselves stay. All or nothing. Returns the number of locations copied.
     """
     return release_member_all([collection], user, keep_copies, take_uploads)
 

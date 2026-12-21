@@ -12315,6 +12315,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: The resource does not exist, or you cannot see it (`not_found`).
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitedPlaceConflict'
+          description: One of your visits is in this city (`city_has_visits`, with
+            those `visits`). A city a visit explains stays marked while the visit
+            does.
   /api/visited-regions/:
     get:
       operationId: visited_regions_list
@@ -12500,8 +12508,14 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: The resource does not exist, or you cannot see it (`not_found`).
         '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitedPlaceConflict'
           description: The region is visited through the country it is also listed
-            as.
+            as (`conflict`, with `country_code`), or one of your visits is there (`region_has_visits`,
+            with those `visits`). A region a visit explains stays marked while the
+            visit does.
   /api/visited-regions/sync/:
     post:
       operationId: visited_regions_sync_create
@@ -17051,6 +17065,23 @@ components:
       description: |-
         * `link` - link
         * `create` - create
+    ExplainingVisit:
+      type: object
+      properties:
+        location:
+          type: string
+          description: The name of the location visited.
+        date:
+          type: string
+          format: date
+          description: The visit's first day, in its own time zone.
+        url:
+          type: string
+          description: The location's page in the app, e.g. `/locations/<id>`.
+      required:
+      - date
+      - location
+      - url
     FormatEnum:
       enum:
       - gpx
@@ -24089,6 +24120,14 @@ components:
           maxLength: 64
       required:
       - location
+    VisitSourceEnum:
+      enum:
+      - auto
+      - manual
+      type: string
+      description: |-
+        * `auto` - auto
+        * `manual` - manual
     VisitTraveler:
       type: object
       description: A traveler on a visit.
@@ -24139,12 +24178,17 @@ components:
         name:
           type: string
           readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/VisitSourceEnum'
+          readOnly: true
       required:
       - city
       - id
       - latitude
       - longitude
       - name
+      - source
       - user
     VisitedCityRequest:
       type: object
@@ -24155,6 +24199,29 @@ components:
           minLength: 1
       required:
       - city
+    VisitedPlaceConflict:
+      type: object
+      description: A `409` for unmarking a visited region or city.
+      properties:
+        detail:
+          type: string
+          description: A message that can be shown to the user.
+        code:
+          type: string
+          description: A stable machine-readable code, e.g. `not_found`, `permission_denied`,
+            `conflict`.
+        country_code:
+          type: string
+          description: The country whose pages the region is marked from (`conflict`).
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExplainingVisit'
+          description: Your visits that make it visited (`region_has_visits`, `city_has_visits`),
+            oldest first.
+      required:
+      - code
+      - detail
     VisitedRegion:
       type: object
       description: A model serializer that shows the owning ``user`` by uuid.
@@ -24182,12 +24249,17 @@ components:
         name:
           type: string
           readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/VisitSourceEnum'
+          readOnly: true
       required:
       - id
       - latitude
       - longitude
       - name
       - region
+      - source
       - user
     VisitedRegionRequest:
       type: object

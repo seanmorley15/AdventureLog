@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { addToast } from '#lib/toasts.js';
-	import { localName, visitFailureMessage } from '#lib/worldtravel.js';
+	import {
+		explainingVisit,
+		localName,
+		toastExplainingVisit,
+		visitFailureMessage
+	} from '#lib/worldtravel.js';
 	import type { Region } from '#lib/types.js';
 	import { createEventDispatcher } from 'svelte';
 	import { t } from 'svelte-i18n';
@@ -62,10 +67,13 @@
 			headers: { 'Content-Type': 'application/json' },
 			method: 'DELETE'
 		});
+		const because = res.ok ? null : await explainingVisit(res);
 		if (res.ok) {
 			optimisticVisited = false;
 			addToast('info', `${$t('worldtravel.visit_to')} ${region.name} ${$t('worldtravel.removed')}`);
 			dispatch('remove', region);
+		} else if (because) {
+			toastExplainingVisit(because, $t);
 		} else {
 			addToast(
 				'error',

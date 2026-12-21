@@ -36,7 +36,8 @@ class BackupExporter:
         self.whole_account = collection is None
 
         if self.whole_account:
-            self.collections = list(user.collection_set.all())
+            # Oldest first: without an order the database returns them in whatever order it stores them.
+            self.collections = list(user.collection_set.order_by('created_at', 'pk'))
             self.locations = list(user.location_set.all()) + list(
                 Location.objects.filter(visits__travelers=user).exclude(user=user).distinct()
                 .select_related('city', 'region', 'country', 'category').order_by('name', 'pk')
@@ -115,8 +116,12 @@ class BackupExporter:
         })
 
         if self.whole_account:
-            data['visited_cities'] = [{'city': v.city.id} for v in self.user.visitedcity_set.all()]
-            data['visited_regions'] = [{'region': v.region.id} for v in self.user.visitedregion_set.all()]
+            data['visited_cities'] = [
+                {'city': v.city_id, 'source': v.source} for v in self.user.visitedcity_set.order_by('id')
+            ]
+            data['visited_regions'] = [
+                {'region': v.region_id, 'source': v.source} for v in self.user.visitedregion_set.order_by('id')
+            ]
         data['categories'] = self._categories()
 
         data['locations'] = [self._location(i, location) for i, location in enumerate(self.locations)]

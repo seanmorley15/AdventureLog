@@ -1,3 +1,6 @@
+import { goto } from '$app/navigation';
+import { addToast } from '#lib/toasts.js';
+
 /**
  * The message for a visit that could not be saved or removed.
  *
@@ -8,6 +11,52 @@ export async function visitFailureMessage(res: Response, fallback: string): Prom
 	if (res.status !== 409) return fallback;
 	const body = await res.json().catch(() => null);
 	return typeof body?.detail === 'string' ? body.detail : fallback;
+}
+
+/** One of your visits that keeps a region or city marked visited. */
+export type ExplainingVisit = { location: string; date: string | null; url: string };
+
+/**
+ * The visit that keeps a region or city marked, when that is why unmarking it was refused (a 409
+ * `region_has_visits` or `city_has_visits`). It stays marked while the visit does. Reads a copy of
+ * the body, so `visitFailureMessage` can still read it.
+ */
+export async function explainingVisit(res: Response): Promise<ExplainingVisit | null> {
+	if (res.status !== 409) return null;
+	const body = await res
+		.clone()
+		.json()
+		.catch(() => null);
+	if (body?.code !== 'region_has_visits' && body?.code !== 'city_has_visits') return null;
+	const visit = Array.isArray(body.visits) ? body.visits[0] : null;
+	return visit && typeof visit.url === 'string' && typeof visit.location === 'string'
+		? visit
+		: null;
+}
+
+/** A visit's first day (`YYYY-MM-DD`) as the reader writes dates; the day itself, never shifted by a zone. */
+export function visitDayLabel(date: string | null): string {
+	if (!date) return '';
+	const day = new Date(`${date}T00:00:00Z`);
+	if (Number.isNaN(day.getTime())) return date;
+	return day.toLocaleDateString(undefined, { timeZone: 'UTC', dateStyle: 'medium' });
+}
+
+type Translate = (id: string, options?: { values?: Record<string, string> }) => string;
+
+/**
+ * Tell the person a region or city stays marked because of their visit (Q22), with a button that
+ * opens the visit's location.
+ */
+export function toastExplainingVisit(visit: ExplainingVisit, translate: Translate) {
+	addToast(
+		'info',
+		translate('worldtravel.marked_because_of_visit', {
+			values: { location: visit.location, date: visitDayLabel(visit.date) }
+		}),
+		undefined,
+		{ label: translate('worldtravel.open_visit'), run: () => goto(visit.url) }
+	);
 }
 
 /** A name reduced to its letters and digits, without accents or case, to tell whether two spellings are one. */
