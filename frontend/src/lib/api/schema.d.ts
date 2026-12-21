@@ -1240,7 +1240,9 @@ export interface paths {
         /**
          * Preview deleting a collection
          * @description What `DELETE /api/collections/{id}/` would do, changing nothing: who would get their own
-         *     copy of which places, and what would go with the original places. Owner only.
+         *     copy of which places, what would go with the original places, and the bookings, notes,
+         *     checklists, day files and comments that are deleted with the collection. Locations are not
+         *     deleted: they stay in their owners' libraries. Owner only.
          */
         get: operations["collections_deletion_preview"];
         put?: never;
@@ -4767,6 +4769,18 @@ export interface components {
             others_uploads: number;
             /** @description Places in the collection that someone would get a copy of. */
             places: number;
+            /** @description Lodging bookings that go with the collection. */
+            lodging: number;
+            /** @description Transportation bookings that go with the collection. */
+            transportation: number;
+            /** @description Notes that go with the collection. */
+            notes: number;
+            /** @description Checklists that go with the collection. */
+            checklists: number;
+            /** @description Activities, trails and photos attached to the trip days or to Ideas that go with it. */
+            day_files: number;
+            /** @description Comments on the collection, including replies, that go with it. */
+            comments: number;
         };
         /** @description A collection with its day plan, for members. */
         CollectionDetail: {

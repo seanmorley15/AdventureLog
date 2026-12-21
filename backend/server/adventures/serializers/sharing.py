@@ -113,6 +113,14 @@ class LocationDeletePreviewSerializer(ReleasePreviewSerializer):
 
 class CollectionDeletePreviewSerializer(ReleasePreviewSerializer):
     places = serializers.IntegerField(help_text='Places in the collection that someone would get a copy of.')
+    lodging = serializers.IntegerField(help_text='Lodging bookings that go with the collection.')
+    transportation = serializers.IntegerField(help_text='Transportation bookings that go with the collection.')
+    notes = serializers.IntegerField(help_text='Notes that go with the collection.')
+    checklists = serializers.IntegerField(help_text='Checklists that go with the collection.')
+    day_files = serializers.IntegerField(
+        help_text='Activities, trails and photos attached to the trip days or to Ideas that go with it.'
+    )
+    comments = serializers.IntegerField(help_text='Comments on the collection, including replies, that go with it.')
 
 
 class AddTravelersSerializer(serializers.Serializer):

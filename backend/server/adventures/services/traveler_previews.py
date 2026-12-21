@@ -156,3 +156,26 @@ def release_summary(plan, viewer):
         'others_uploads': preview['others_uploads'],
         'places': preview['places'],
     }
+
+
+def collection_deletion_counts(collection):
+    """
+    What deleting ``collection`` removes besides locations (which are unlinked, not deleted): its
+    bookings, notes, checklists, day files (activities, trails and photos on its days or in Ideas)
+    and comments. One ``count()`` per kind.
+    """
+    from adventures.models import Checklist, Lodging, Note, Transportation
+    from adventures.services.day_plan.files import day_file_activities, day_file_images, day_file_trails
+
+    return {
+        'lodging': Lodging.objects.filter(collection=collection).count(),
+        'transportation': Transportation.objects.filter(collection=collection).count(),
+        'notes': Note.objects.filter(collection=collection).count(),
+        'checklists': Checklist.objects.filter(collection=collection).count(),
+        'day_files': (
+            day_file_activities(collection).count()
+            + day_file_trails(collection).count()
+            + day_file_images(collection).count()
+        ),
+        'comments': collection.comments.count(),
+    }

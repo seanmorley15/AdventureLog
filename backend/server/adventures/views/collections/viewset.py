@@ -114,11 +114,14 @@ class CollectionViewSet(
         Preview deleting a collection
 
         What `DELETE /api/collections/{id}/` would do, changing nothing: who would get their own
-        copy of which places, and what would go with the original places. Owner only.
+        copy of which places, what would go with the original places, and the bookings, notes,
+        checklists, day files and comments that are deleted with the collection. Locations are not
+        deleted: they stay in their owners' libraries. Owner only.
         """
         refuse_anonymous_preview(request)
         collection = self.get_object()
         summary = traveler_previews.release_summary(travelers.collections_release_plan([collection]), request.user)
+        summary.update(traveler_previews.collection_deletion_counts(collection))
         return preview_response(CollectionDeletePreviewSerializer(summary, context={'request': request}).data)
 
     @extend_schema(

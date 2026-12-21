@@ -60,6 +60,8 @@
 	import ArchiveArrowDown from '~icons/mdi/archive-arrow-down';
 	import ArchiveArrowUp from '~icons/mdi/archive-arrow-up';
 	import ExitRun from '~icons/mdi/exit-run';
+	import DeleteCollectionDialog from '#lib/components/collections/DeleteCollectionDialog.svelte';
+	import TrashCan from '~icons/mdi/trash-can-outline';
 	import LeaveCollectionDialog from '#lib/components/collections/LeaveCollectionDialog.svelte';
 	import TripWrapUpBanner from '#lib/components/collections/TripWrapUpBanner.svelte';
 	import MergeCopiesBanner from '#lib/components/collections/MergeCopiesBanner.svelte';
@@ -302,6 +304,7 @@
 
 	let isPdfDialogOpen = $state(false);
 	let isLeaveDialogOpen = $state(false);
+	let isDeleteDialogOpen = $state(false);
 	let isSocialShareModalOpen = $state(false);
 
 	const preferredCurrency = $derived(
@@ -1091,6 +1094,14 @@
 		on:save={handleCollectionSaved}
 	/>
 {/if}
+{#if isDeleteDialogOpen && collection && isOwner}
+	<DeleteCollectionDialog
+		collectionId={collection.id}
+		meUuid={data.user?.uuid ?? null}
+		onclose={() => (isDeleteDialogOpen = false)}
+		ondeleted={() => goto('/collections')}
+	/>
+{/if}
 {#if isLeaveDialogOpen && collection && canLeave}
 	<LeaveCollectionDialog
 		collectionId={collection.id}
@@ -1504,6 +1515,22 @@
 												<ArchiveArrowDown class="h-4 w-4 opacity-70" />
 												{$t('adventures.archive')}
 											{/if}
+										</button>
+									</li>
+								{/if}
+								{#if isOwner}
+									<li>
+										<button
+											type="button"
+											class="text-error"
+											data-umami-event="Delete Collection"
+											onclick={() => {
+												closeAddMenu();
+												isDeleteDialogOpen = true;
+											}}
+										>
+											<TrashCan class="h-4 w-4" />
+											{$t('adventures.delete')}
 										</button>
 									</li>
 								{/if}

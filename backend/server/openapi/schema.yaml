@@ -4578,7 +4578,9 @@ paths:
       operationId: collections_deletion_preview
       description: |-
         What `DELETE /api/collections/{id}/` would do, changing nothing: who would get their own
-        copy of which places, and what would go with the original places. Owner only.
+        copy of which places, what would go with the original places, and the bookings, notes,
+        checklists, day files and comments that are deleted with the collection. Locations are not
+        deleted: they stay in their owners' libraries. Owner only.
       summary: Preview deleting a collection
       parameters:
       - in: path
@@ -14949,11 +14951,37 @@ components:
         places:
           type: integer
           description: Places in the collection that someone would get a copy of.
+        lodging:
+          type: integer
+          description: Lodging bookings that go with the collection.
+        transportation:
+          type: integer
+          description: Transportation bookings that go with the collection.
+        notes:
+          type: integer
+          description: Notes that go with the collection.
+        checklists:
+          type: integer
+          description: Checklists that go with the collection.
+        day_files:
+          type: integer
+          description: Activities, trails and photos attached to the trip days or
+            to Ideas that go with it.
+        comments:
+          type: integer
+          description: Comments on the collection, including replies, that go with
+            it.
       required:
+      - checklists
+      - comments
+      - day_files
       - includes_you
+      - lodging
+      - notes
       - others_uploads
       - people_released
       - places
+      - transportation
       - visits_deleted
     CollectionDetail:
       type: object

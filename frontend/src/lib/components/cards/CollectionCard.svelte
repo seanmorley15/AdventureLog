@@ -5,7 +5,6 @@
 	import type { Location, Collection, User, SlimCollection, ContentImage } from '#lib/types.js';
 	import { addToast } from '#lib/toasts.js';
 	import { setArchived } from '#lib/collection-membership.js';
-	import { apiErrorMessage } from '#lib/api/index.js';
 	import { t } from 'svelte-i18n';
 	import { jobErrorMessage, runExport } from '#lib/jobs.js';
 	import { copyToClipboard } from '#lib/index.js';
@@ -36,8 +35,7 @@
 	import ImageOutline from '~icons/mdi/image-outline';
 	import ImageMultipleOutline from '~icons/mdi/image-multiple-outline';
 
-	import ImpactDialog from '../collections/ImpactDialog.svelte';
-	import { fetchCollectionDeletePreview } from '#lib/traveler-impact.js';
+	import DeleteCollectionDialog from '../collections/DeleteCollectionDialog.svelte';
 	import CollectionShareSheet from '../collections/CollectionShareSheet.svelte';
 	import SocialShareModal from '../SocialShareModal.svelte';
 	import CollectionPdfDialog from '../collections/CollectionPdfDialog.svelte';
@@ -172,18 +170,6 @@
 		'location_count' in collection ? collection.location_count : collection.locations.length
 	);
 
-	async function deleteCollection(): Promise<boolean> {
-		const res = await fetch(`/api/collections/${collection.id}/`, { method: 'DELETE' });
-		if (!res.ok) {
-			const data = await res.json().catch(() => null);
-			addToast('error', apiErrorMessage(data, $t('adventures.delete_collection_error')));
-			return false;
-		}
-		addToast('info', $t('adventures.delete_collection_success'));
-		dispatch('delete', collection.id);
-		return true;
-	}
-
 	let isWarningModalOpen: boolean = $state(false);
 
 	const dateFormat = $derived(dateFormatFromUser(user));
@@ -232,15 +218,11 @@
 </script>
 
 {#if isWarningModalOpen}
-	<ImpactDialog
-		title={$t('adventures.delete_collection')}
-		description={$t('adventures.delete_collection_warning')}
-		confirmLabel={$t('adventures.delete')}
+	<DeleteCollectionDialog
+		collectionId={collection.id}
 		meUuid={user?.uuid ?? null}
-		danger
-		load={() => fetchCollectionDeletePreview(collection.id)}
-		onconfirm={deleteCollection}
 		onclose={() => (isWarningModalOpen = false)}
+		ondeleted={() => dispatch('delete', collection.id)}
 	/>
 {/if}
 
