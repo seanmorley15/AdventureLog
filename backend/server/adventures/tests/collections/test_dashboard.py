@@ -1,4 +1,5 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone as dt_timezone
+from unittest import mock
 
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -96,3 +97,18 @@ class DashboardAPITestCase(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn('activities_by_category', response.json())
+
+
+class DashboardTripZoneTestCase(DashboardAPITestCase):
+    def test_active_trip_uses_trip_zone(self):
+        # 16:00Z on Jan 10 is already Jan 11 in Tokyo, where the trip has started.
+        trip = Collection.objects.create(
+            user=self.user, name='Tokyo', type='trip', timezone='Asia/Tokyo',
+            start_date=date(2027, 1, 11), end_date=date(2027, 1, 13),
+        )
+        now = datetime(2027, 1, 10, 16, 0, tzinfo=dt_timezone.utc)
+        self.client.force_authenticate(user=self.user)
+        with mock.patch('adventures.services.visited.timezone.now', return_value=now):
+            data = self.client.get('/api/dashboard/').json()
+        self.assertEqual(data['active_trip']['id'], str(trip.id))
+        self.assertEqual(data['upcoming_trips'], [])

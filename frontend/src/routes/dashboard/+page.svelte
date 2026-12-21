@@ -8,7 +8,7 @@
 	import type { CalendarApiEvent } from '#lib/calendar/types.js';
 	import { apiEventsToDisplayEvents } from '#lib/calendar/events.js';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
-	import { getDistance, getElevation } from '#lib/index.js';
+	import { getDistance, getElevation, getLocalDateString } from '#lib/index.js';
 	import { t } from 'svelte-i18n';
 	import { onMount } from 'svelte';
 
@@ -73,7 +73,7 @@
 
 	let agendaEvents = $derived(
 		displayEvents
-			.filter((event) => event.start.split('T')[0] >= new Date().toISOString().split('T')[0])
+			.filter((event) => event.start.split('T')[0] >= getLocalDateString(new Date()))
 			.slice(0, 5)
 	);
 

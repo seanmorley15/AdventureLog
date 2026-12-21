@@ -5,6 +5,7 @@
 	import { t } from 'svelte-i18n';
 	import { onMount } from 'svelte';
 	import { addToast } from '#lib/toasts.js';
+	import { getLocalDateString } from '#lib/index.js';
 	import CalendarIcon from '~icons/mdi/calendar';
 	import FilterIcon from '~icons/mdi/filter-variant';
 	import SearchIcon from '~icons/mdi/magnify';
@@ -92,7 +93,7 @@
 	let agendaEvents = $derived(
 		filteredEvents.filter((event) => {
 			const day = event.start.split('T')[0];
-			return day >= new Date().toISOString().split('T')[0];
+			return day >= getLocalDateString(new Date());
 		})
 	);
 

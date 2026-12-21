@@ -22,7 +22,7 @@ from adventures.models import (
 from core.dates import is_all_day_bound
 from core.parsing import parse_iso_date
 from adventures.services.travelers import where_ive_been_q
-from adventures.services.day_plan import projected_date, span_bounds, visit_local_date
+from adventures.services.day_plan import local_date, projected_date, span_bounds, visit_local_date
 from adventures.services.day_plan.dates import _tzinfo, is_all_day
 
 CALENDAR_EVENT_COLORS = {
@@ -112,23 +112,22 @@ def _event_overlaps_range(
     end: datetime | date | None,
     range_start: date | None,
     range_end: date | None,
+    start_tz: str | None = None,
+    end_tz: str | None = None,
+    visit: bool = False,
 ) -> bool:
+    """
+    Whether an event touches the range, by its local dates: each bound is read in its own zone
+    (a visit by the visit rule), so a 7 PM New York booking is still on its own evening.
+    """
     if start is None:
         return False
     if range_start is None and range_end is None:
         return True
 
-    if isinstance(start, datetime):
-        event_start = start.date()
-    else:
-        event_start = start
-
-    if end is None:
-        event_end = event_start
-    elif isinstance(end, datetime):
-        event_end = end.date()
-    else:
-        event_end = end
+    day_of = visit_local_date if visit else local_date
+    event_start = day_of(start, start_tz)
+    event_end = event_start if end is None else day_of(end, end_tz or start_tz)
 
     if range_start and event_end < range_start:
         return False
@@ -218,7 +217,8 @@ def _visit_events(
             if not visit.start_date:
                 continue
             if not _event_overlaps_range(
-                visit.start_date, visit.end_date or visit.start_date, range_start, range_end
+                visit.start_date, visit.end_date or visit.start_date, range_start, range_end,
+                start_tz=visit.timezone, visit=True,
             ):
                 continue
 
@@ -253,7 +253,11 @@ def _transportation_events(user, range_start: date | None, range_end: date | Non
     for item in transportations:
         if not item.date:
             continue
-        if not _event_overlaps_range(item.date, item.end_date or item.date, range_start, range_end):
+        if not _event_overlaps_range(
+            item.date, item.end_date or item.date, range_start, range_end,
+            start_tz=item.start_timezone or item.end_timezone,
+            end_tz=item.end_timezone or item.start_timezone,
+        ):
             continue
 
         route = ' → '.join(filter(None, [item.from_location, item.to_location]))
@@ -320,7 +324,7 @@ def _lodging_events(user, range_start: date | None, range_end: date | None, coll
         start, end, all_day = _lodging_span(stay)
         if not start:
             continue
-        if not _event_overlaps_range(start, end, range_start, range_end):
+        if not _event_overlaps_range(start, end, range_start, range_end, start_tz=stay.timezone):
             continue
 
         collection_id = str(stay.collection_id) if stay.collection_id else None
@@ -516,7 +520,7 @@ def _plan_events(user, range_start: date | None, range_end: date | None, collect
 
         if model == 'lodging':
             start, end, all_day = _lodging_span(obj, first_day, last_day)
-            if not _event_overlaps_range(start, end, range_start, range_end):
+            if not _event_overlaps_range(start, end, range_start, range_end, start_tz=obj.timezone):
                 continue
             events.append(_build_event(
                 event_id=f'lodging-{obj.id}', event_type='lodging', title=obj.name,
@@ -530,7 +534,11 @@ def _plan_events(user, range_start: date | None, range_end: date | None, collect
         if model == 'transportation':
             start = obj.date or first_day
             end = obj.end_date or (obj.date if obj.date else last_day)
-            if not _event_overlaps_range(start, end, range_start, range_end):
+            if not _event_overlaps_range(
+                start, end, range_start, range_end,
+                start_tz=obj.start_timezone or obj.end_timezone,
+                end_tz=obj.end_timezone or obj.start_timezone,
+            ):
                 continue
             all_day = not isinstance(start, datetime) or is_all_day(start, obj.start_timezone)
             route = ' → '.join(filter(None, [obj.from_location, obj.to_location]))
