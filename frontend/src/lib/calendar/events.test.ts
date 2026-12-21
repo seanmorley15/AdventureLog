@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Collection, CollectionItineraryItem } from '#lib/types.js';
-import { buildCollectionCalendarEvents } from './events';
+import {
+	buildCollectionCalendarEvents,
+	collectionTimezoneModes,
+	resolveCollectionTimezoneMode
+} from './events';
 
 const labels = { eventTimezone: 'Event', localTimezone: 'Local' };
 const t = (key: string) => key;
@@ -246,5 +250,56 @@ describe('buildCollectionCalendarEvents: planned times and stays in their zone',
 		expect(stay.extendedProps.isAllDay).toBe(true);
 		expect(stay.start).toBe('2027-03-01');
 		expect(stay.end).toBe('2027-03-03');
+	});
+});
+
+describe('collection calendar: trip timezone (#1458)', () => {
+	const flight = {
+		id: 'fl-1',
+		type: 'plane',
+		name: 'LAX to NRT',
+		// 11:00 in Los Angeles; lands 16:00 the next day in Tokyo.
+		date: '2027-01-10T19:00:00Z',
+		end_date: '2027-01-11T07:00:00Z',
+		start_timezone: 'America/Los_Angeles',
+		end_timezone: 'Asia/Tokyo'
+	};
+	const flying = (timezone: string | null) =>
+		trip([], { timezone, transportations: [flight] } as unknown as Partial<Collection>);
+	const draw = (collection: Collection, mode: 'event' | 'local' | 'trip', userTimezone = 'UTC') =>
+		buildCollectionCalendarEvents(
+			collection,
+			mode,
+			userTimezone,
+			{ ...labels, tripTimezone: 'Trip' },
+			t
+		).find((event) => event.id === 'transport-fl-1')!;
+
+	it('draws a flight in the trip zone: LAX 11:00 to NRT 16:00 the next day', () => {
+		const event = draw(flying('Asia/Tokyo'), 'trip');
+		expect(event.start).toBe('2027-01-11T04:00:00.000+09:00');
+		expect(event.end).toBe('2027-01-11T16:00:00.000+09:00');
+		expect(event.extendedProps.timezoneLabel).toBe('Trip (Asia/Tokyo)');
+		expect(event.extendedProps.timezoneMode).toBe('trip');
+	});
+
+	it('treats an event-timezone choice as the trip zone', () => {
+		expect(draw(flying('Asia/Tokyo'), 'event').end).toBe('2027-01-11T16:00:00.000+09:00');
+	});
+
+	it('draws in my zone when asked, and when the trip has no zone', () => {
+		expect(draw(flying('Asia/Tokyo'), 'local', 'America/New_York').end).toBe(
+			'2027-01-11T02:00:00.000-05:00'
+		);
+		expect(draw(flying(null), 'trip', 'America/New_York').end).toBe(
+			'2027-01-11T02:00:00.000-05:00'
+		);
+	});
+
+	it('offers the trip option only when the trip has a zone', () => {
+		expect(collectionTimezoneModes({ timezone: 'Asia/Tokyo' })).toEqual(['trip', 'local']);
+		expect(collectionTimezoneModes({ timezone: undefined })).toEqual(['local']);
+		expect(resolveCollectionTimezoneMode('trip', { timezone: undefined })).toBe('local');
+		expect(resolveCollectionTimezoneMode('event', { timezone: 'Asia/Tokyo' })).toBe('trip');
 	});
 });

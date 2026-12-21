@@ -298,7 +298,50 @@ export function groupEventsByDay(events: CalendarDisplayEvent[]): Array<{
 		}));
 }
 
+/**
+ * The zone choices a collection calendar offers (#1458): the trip's zone when it has one, and the
+ * viewer's. "Event timezone" belongs to the main calendar.
+ */
+export function collectionTimezoneModes(collection: Pick<Collection, 'timezone'>) {
+	return (collection.timezone ? ['trip', 'local'] : ['local']) as CalendarTimezoneMode[];
+}
+
+/**
+ * The mode a collection calendar draws in. A choice made elsewhere ('event') becomes the trip's
+ * zone, and a trip without a zone falls back to the viewer's.
+ */
+export function resolveCollectionTimezoneMode(
+	mode: CalendarTimezoneMode,
+	collection: Pick<Collection, 'timezone'>
+): CalendarTimezoneMode {
+	if (mode === 'local' || !collection.timezone) return 'local';
+	return 'trip';
+}
+
 export function buildCollectionCalendarEvents(
+	collection: Collection,
+	mode: CalendarTimezoneMode,
+	userTimezone: string,
+	labels: { eventTimezone: string; localTimezone: string; tripTimezone?: string },
+	translate: (key: string) => string,
+	dateFormat?: DateFormatPreference
+): CalendarDisplayEvent[] {
+	const drawMode = resolveCollectionTimezoneMode(mode, collection);
+	if (drawMode !== 'trip') {
+		return collectionEvents(collection, 'local', userTimezone, labels, translate, dateFormat);
+	}
+	// Drawing in the trip's zone is drawing in "my" zone with the trip's zone standing in for mine.
+	const tripTimezone = collection.timezone as string;
+	const tripLabels = { ...labels, localTimezone: labels.tripTimezone || labels.eventTimezone };
+	return collectionEvents(collection, 'local', tripTimezone, tripLabels, translate, dateFormat).map(
+		(event) => ({
+			...event,
+			extendedProps: { ...event.extendedProps, timezoneMode: 'trip' as const }
+		})
+	);
+}
+
+function collectionEvents(
 	collection: Collection,
 	mode: CalendarTimezoneMode,
 	userTimezone: string,

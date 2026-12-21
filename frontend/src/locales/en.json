@@ -2014,6 +2014,8 @@
 		"export_success": "Calendar exported successfully.",
 		"export_error": "Could not export calendar.",
 		"download_trip_ics": "Download calendar (.ics)",
+		"trip_timezone": "Trip timezone",
+		"trip_timezone_desc": "Every event is shown in the trip's time zone ({timezone}).",
 		"more_events": "+{count} more"
 	},
 	"traveler_impact": {

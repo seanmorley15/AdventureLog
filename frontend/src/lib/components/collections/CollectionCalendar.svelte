@@ -5,7 +5,11 @@
 	import type { DateFormatPreference } from '#lib/dateFormat.js';
 	import CalendarComponent from '#lib/components/calendar/Calendar.svelte';
 	import EventDetailsModal from '#lib/components/calendar/EventDetailsModal.svelte';
-	import { buildCollectionCalendarEvents } from '#lib/calendar/events.js';
+	import {
+		buildCollectionCalendarEvents,
+		collectionTimezoneModes,
+		resolveCollectionTimezoneMode
+	} from '#lib/calendar/events.js';
 	import type { CalendarDisplayEvent, CalendarTimezoneMode } from '#lib/calendar/types.js';
 	import CalendarIcon from '~icons/mdi/calendar';
 
@@ -17,13 +21,17 @@
 	let { collection, dateFormat }: Props = $props();
 
 	const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-	let timezoneMode = $state<CalendarTimezoneMode>('event');
+	// "Trip timezone" draws every event in the trip's zone; a trip without one has only "My timezone".
+	let chosenMode = $state<CalendarTimezoneMode>('trip');
+	const timezoneMode = $derived(resolveCollectionTimezoneMode(chosenMode, collection));
+	const timezoneModes = $derived(collectionTimezoneModes(collection));
 	let selectedEvent = $state<CalendarDisplayEvent | null>(null);
 	let showEvent = $state(false);
 
 	const labels = $derived({
 		eventTimezone: $t('collections.event_timezone'),
-		localTimezone: $t('collections.local_timezone')
+		localTimezone: $t('collections.local_timezone'),
+		tripTimezone: $t('calendar.trip_timezone')
 	});
 	const events = $derived(
 		buildCollectionCalendarEvents(
@@ -77,19 +85,25 @@
 					</span>
 				</div>
 				<div class="join">
-					<button
-						type="button"
-						class="btn join-item btn-xs sm:btn-sm"
-						class:btn-active={timezoneMode === 'event'}
-						onclick={() => (timezoneMode = 'event')}
-					>
-						{$t('collections.event_timezone')}
-					</button>
+					{#if timezoneModes.includes('trip')}
+						<button
+							type="button"
+							class="btn join-item btn-xs sm:btn-sm"
+							class:btn-active={timezoneMode === 'trip'}
+							title={$t('calendar.trip_timezone_desc', {
+								values: { timezone: collection.timezone }
+							})}
+							onclick={() => (chosenMode = 'trip')}
+						>
+							{$t('calendar.trip_timezone')}
+						</button>
+					{/if}
 					<button
 						type="button"
 						class="btn join-item btn-xs sm:btn-sm"
 						class:btn-active={timezoneMode === 'local'}
-						onclick={() => (timezoneMode = 'local')}
+						title={userTimezone}
+						onclick={() => (chosenMode = 'local')}
 					>
 						{$t('collections.local_timezone')}
 					</button>

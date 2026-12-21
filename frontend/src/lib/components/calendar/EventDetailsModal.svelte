@@ -12,7 +12,7 @@
 		show?: boolean;
 		event?: CalendarDisplayEvent | null;
 		onClose: () => void;
-		timezoneMode?: 'event' | 'local';
+		timezoneMode?: 'event' | 'local' | 'trip';
 		userTimezone?: string;
 	}
 

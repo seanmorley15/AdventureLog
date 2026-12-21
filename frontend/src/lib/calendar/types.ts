@@ -9,7 +9,8 @@ export type CalendarEventType =
 	| 'activity'
 	| 'location';
 
-export type CalendarTimezoneMode = 'event' | 'local';
+// 'trip' is a collection calendar's: every event drawn in the trip's zone (#1458).
+export type CalendarTimezoneMode = 'event' | 'local' | 'trip';
 
 export type CalendarApiEvent = {
 	id: string;
