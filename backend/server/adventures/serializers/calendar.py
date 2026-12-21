@@ -18,6 +18,13 @@ class CalendarQuerySerializer(serializers.Serializer):
     )
 
 
+class CalendarIcsQuerySerializer(serializers.Serializer):
+    collection = serializers.UUIDField(
+        required=False,
+        help_text='Only this collection\'s events (one you can open). Your whole calendar by default.',
+    )
+
+
 class CalendarEventSerializer(serializers.Serializer):
     id = serializers.CharField()
     type = serializers.ChoiceField(choices=EVENT_TYPES)
@@ -25,7 +32,10 @@ class CalendarEventSerializer(serializers.Serializer):
     start = serializers.CharField(help_text='ISO 8601 date or date-time.')
     end = serializers.CharField(help_text='ISO 8601 date or date-time.')
     all_day = serializers.BooleanField()
-    timezone = serializers.CharField(allow_null=True)
+    timezone = serializers.CharField(allow_null=True, help_text='The zone the event starts in.')
+    end_timezone = serializers.CharField(
+        allow_null=True, help_text='The zone the event ends in: a journey\'s arrival zone, else `timezone`.'
+    )
     color = serializers.CharField(help_text='A hex color for the event type.')
     icon = serializers.CharField(allow_null=True)
     category = serializers.CharField(allow_null=True)

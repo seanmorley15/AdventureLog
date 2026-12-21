@@ -75,6 +75,8 @@ def resolve_item(
 
 
 def _overnight_lodging_for_date(collection: Collection, day: date, scheduled_lodging_ids: set) -> List[Lodging]:
+    from adventures.services.day_plan.dates import local_date
+
     result = []
     target = day
     for lodging in collection.lodging_set.all():
@@ -82,8 +84,8 @@ def _overnight_lodging_for_date(collection: Collection, day: date, scheduled_lod
             continue
         if not lodging.check_in or not lodging.check_out:
             continue
-        check_in = lodging.check_in.date()
-        check_out = lodging.check_out.date()
+        check_in = local_date(lodging.check_in, lodging.timezone)
+        check_out = local_date(lodging.check_out, lodging.timezone)
         if check_in <= target < check_out:
             result.append(lodging)
     return result

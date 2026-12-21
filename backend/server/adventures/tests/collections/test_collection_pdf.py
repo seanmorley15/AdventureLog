@@ -178,12 +178,12 @@ class CollectionPdfTests(TestCase):
 
 import io
 import logging
-from datetime import datetime
+from datetime import datetime, timezone as dt_timezone
 from decimal import Decimal
 from unittest import mock
 
 from django.contrib.gis.geos import Point
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 from PIL import Image as PILImage
 from pypdf import PdfReader
@@ -194,7 +194,9 @@ from adventures.services.exports.pdf import PdfOptions, get_collection_for_pdf
 from adventures.services.exports.pdf import maps
 from adventures.services.exports.pdf.data import cost_summary
 from adventures.services.exports.pdf.folder import group_places
+from adventures.services.exports.pdf.components import entry_time
 from adventures.services.exports.pdf.media import MediaCache
+from adventures.services.exports.pdf.text import format_datetime
 
 A4_SIZE = (595, 842)
 LETTER_SIZE = (612, 792)
@@ -384,6 +386,71 @@ class TripBookTravelersTests(BookFixtureMixin, TestCase):
         ))
         self.assertIn('Visited Jun 13', text)
         self.assertNotIn('Visited Jun 12', text)
+
+    def test_a_visit_prints_on_its_local_day(self):
+        # 8:30 PM in New York on 12 June is 00:30 UTC on the 13th.
+        evening = Visit.objects.create(
+            location=self.louvre, start_date=utc(2026, 6, 13, 0, 30), end_date=utc(2026, 6, 13, 1, 30),
+            timezone='America/New_York',
+        )
+        evening.travelers.set([self.user])
+        # An all-day visit is a date (UTC midnight), whatever its zone.
+        all_day = Visit.objects.create(
+            location=self.eiffel, start_date=utc(2026, 6, 14), end_date=utc(2026, 6, 14),
+            timezone='America/New_York',
+        )
+        all_day.travelers.set([self.user])
+        text = pdf_text(build_collection_pdf(
+            get_collection_for_pdf(self.trip.id), options=PdfOptions(paper='a4', photos=False, journal=False),
+            viewer=self.user,
+        ))
+        self.assertIn('Visited Jun 12', text)
+        self.assertNotIn('Visited Jun 13', text)
+        self.assertIn('Visited Jun 14', text)
+
+
+def utc(year, month, day, hour=0, minute=0):
+    return datetime(year, month, day, hour, minute, tzinfo=dt_timezone.utc)
+
+
+class LocalTimeTests(SimpleTestCase):
+    """A booking prints in its own time zone; only UTC midnight with no zone is a date (NEW-1)."""
+
+    def test_a_timed_booking_prints_its_local_clock(self):
+        self.assertEqual(
+            format_datetime(datetime(2027, 1, 10, 19, 0, tzinfo=dt_timezone.utc), 'America/New_York'),
+            'Jan 10, 2027 2:00 PM (America/New_York)',
+        )
+
+    def test_seven_pm_in_new_york_is_not_a_date(self):
+        # 7 PM in New York is exactly 00:00 UTC the next day.
+        self.assertEqual(
+            format_datetime(datetime(2027, 1, 11, 0, 0, tzinfo=dt_timezone.utc), 'America/New_York'),
+            'Jan 10, 2027 7:00 PM (America/New_York)',
+        )
+
+    def test_utc_midnight_without_a_zone_is_a_date(self):
+        self.assertEqual(format_datetime(datetime(2027, 1, 11, 0, 0, tzinfo=dt_timezone.utc), None), 'Jan 11, 2027')
+
+    def test_the_timeline_clock_reads_the_booking_zone(self):
+        flight = Transportation(
+            date=utc(2027, 1, 10, 19), end_date=utc(2027, 1, 11, 7),
+            start_timezone='America/New_York', end_timezone='Europe/Paris',
+        )
+        self.assertEqual(entry_time('transportation', flight), ('2:00 PM', 'arrives 8:00 AM'))
+        stay = Lodging(check_in=utc(2027, 1, 11), check_out=utc(2027, 1, 13, 16), timezone='America/New_York')
+        self.assertEqual(entry_time('lodging', stay), ('7:00 PM', 'check-in'))
+        # A date-only stay has no clock.
+        self.assertEqual(entry_time('lodging', Lodging(check_in=utc(2027, 1, 11))), ('', ''))
+
+    def test_nights_count_local_dates(self):
+        from adventures.services.exports.pdf.components import stay_nights
+
+        # 7 PM on the 10th to 11 AM on the 13th in New York is three nights, not two.
+        stay = Lodging(
+            name='Chelsea', check_in=utc(2027, 1, 11), check_out=utc(2027, 1, 13, 16), timezone='America/New_York',
+        )
+        self.assertEqual(stay_nights(stay), 3)
 
 
 class FieldGuideTests(BookFixtureMixin, TestCase):

@@ -56,6 +56,7 @@
 	import Plus from '~icons/mdi/plus';
 	import DotsHorizontal from '~icons/mdi/dots-horizontal';
 	import FilePdfBox from '~icons/mdi/file-pdf-box';
+	import CalendarExport from '~icons/mdi/calendar-export';
 	import ArchiveArrowDown from '~icons/mdi/archive-arrow-down';
 	import ArchiveArrowUp from '~icons/mdi/archive-arrow-up';
 	import ExitRun from '~icons/mdi/exit-run';
@@ -708,6 +709,34 @@
 	let canSelectItems = $derived(canBulkSelect(canModifyCollection, collection?.audience));
 	// Anyone who can open the collection can export it. A story reader's PDF follows the story groups.
 	let canExportCollection = $derived(!!collection?.audience || canModifyCollection);
+	// The calendar file is the signed-in member's own calendar for this trip, so it needs dated days.
+	let canDownloadCalendar = $derived(
+		canMergeCopies && collection?.type === 'trip' && !!collection.start_date
+	);
+	let isDownloadingIcs = $state(false);
+
+	async function downloadTripCalendar() {
+		if (!collection || isDownloadingIcs) return;
+		isDownloadingIcs = true;
+		try {
+			const response = await fetch(
+				`/api/calendar/ics/?collection=${encodeURIComponent(collection.id)}`
+			);
+			if (!response.ok) throw new Error('Unable to generate calendar');
+			const match = /filename="?([^";]+)"?/.exec(response.headers.get('Content-Disposition') || '');
+			const url = URL.createObjectURL(await response.blob());
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = match?.[1] || 'trip.ics';
+			link.click();
+			URL.revokeObjectURL(url);
+			addToast('success', $t('calendar.export_success'));
+		} catch {
+			addToast('error', $t('calendar.export_error'));
+		} finally {
+			isDownloadingIcs = false;
+		}
+	}
 	let visibility = $derived(
 		collection?.visibility ?? (collection?.is_public ? 'public' : 'private')
 	);
@@ -1444,6 +1473,21 @@
 										{$t('adventures.export_pdf')}
 									</button>
 								</li>
+								{#if canDownloadCalendar}
+									<li>
+										<button
+											type="button"
+											disabled={isDownloadingIcs}
+											onclick={() => {
+												closeAddMenu();
+												downloadTripCalendar();
+											}}
+										>
+											<CalendarExport class="h-4 w-4 opacity-70" />
+											{$t('calendar.download_trip_ics')}
+										</button>
+									</li>
+								{/if}
 								{#if isOwner}
 									<li>
 										<button

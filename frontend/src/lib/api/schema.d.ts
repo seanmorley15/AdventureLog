@@ -585,7 +585,9 @@ export interface paths {
         };
         /**
          * Download as iCalendar
-         * @description Every event as an `.ics` file to import into a calendar app.
+         * @description Every event as an `.ics` file to import into a calendar app, or with `collection` only
+         *     that trip's or folder's. Times are written in each record's own time zone, and each
+         *     event links to its page in the app.
          */
         get: operations["calendar_ics"];
         put?: never;
@@ -4592,7 +4594,10 @@ export interface components {
             /** @description ISO 8601 date or date-time. */
             end: string;
             all_day: boolean;
+            /** @description The zone the event starts in. */
             timezone: string | null;
+            /** @description The zone the event ends in: a journey's arrival zone, else `timezone`. */
+            end_timezone: string | null;
             /** @description A hex color for the event type. */
             color: string;
             icon: string | null;
@@ -10625,7 +10630,10 @@ export interface operations {
     };
     calendar_ics: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only this collection's events (one you can open). Your whole calendar by default. */
+                collection?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10639,6 +10647,15 @@ export interface operations {
                 };
                 content: {
                     "text/calendar": string;
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
                 };
             };
             /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */

@@ -2013,6 +2013,7 @@
 		"load_error": "Could not load calendar events. Try again.",
 		"export_success": "Calendar exported successfully.",
 		"export_error": "Could not export calendar.",
+		"download_trip_ics": "Download calendar (.ics)",
 		"more_events": "+{count} more"
 	},
 	"traveler_impact": {

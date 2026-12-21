@@ -1708,8 +1708,19 @@ paths:
   /api/calendar/ics/:
     get:
       operationId: calendar_ics
-      description: Every event as an `.ics` file to import into a calendar app.
+      description: |-
+        Every event as an `.ics` file to import into a calendar app, or with `collection` only
+        that trip's or folder's. Times are written in each record's own time zone, and each
+        event links to its page in the app.
       summary: Download as iCalendar
+      parameters:
+      - in: query
+        name: collection
+        schema:
+          type: string
+          format: uuid
+        description: Only this collection's events (one you can open). Your whole
+          calendar by default.
       tags:
       - Calendar
       security:
@@ -1725,6 +1736,13 @@ paths:
                 type: string
                 format: binary
           description: An iCalendar file.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
         '401':
           content:
             application/json:
@@ -14498,6 +14516,12 @@ components:
         timezone:
           type: string
           nullable: true
+          description: The zone the event starts in.
+        end_timezone:
+          type: string
+          nullable: true
+          description: 'The zone the event ends in: a journey''s arrival zone, else
+            `timezone`.'
         color:
           type: string
           description: A hex color for the event type.
@@ -14530,6 +14554,7 @@ components:
       - color
       - description
       - end
+      - end_timezone
       - icon
       - id
       - location_label

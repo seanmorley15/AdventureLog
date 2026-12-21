@@ -8,12 +8,13 @@ from typing import Any, List, Optional, Sequence, Tuple
 
 from reportlab.platypus import Image, KeepTogether, Paragraph, Spacer, Table, TableStyle
 
+from adventures.services.day_plan.dates import local_date, visit_local_date
 from core.formatting import format_short_date
 
 from .fonts import escape_xml, pdf_markup, renderable_icon
 from .layout import Ctx
 from .maps import MapLeg, MapPoint
-from .text import NOTE_PDF_MAX_LENGTH, body_paragraphs, format_datetime, format_money
+from .text import NOTE_PDF_MAX_LENGTH, body_paragraphs, booking_local, format_datetime, format_money
 from .theme import (
     COLOR_BORDER,
     COLOR_LIGHT_BG,
@@ -113,8 +114,8 @@ def place_text(ctx: Ctx, location, *, description_max: int = PLACE_DESCRIPTION_M
             if ctx.viewer is None or any(t.pk == ctx.viewer.pk for t in v.travelers.all())
         ]
         for visit in sorted(mine, key=lambda v: v.start_date or v.created_at):
-            start = visit.start_date.date() if visit.start_date else None
-            end = visit.end_date.date() if visit.end_date else None
+            start = visit_local_date(visit.start_date, visit.timezone)
+            end = visit_local_date(visit.end_date, visit.timezone)
             if start and end and end != start:
                 out.append(P(f'Visited {format_short_date(start)} – {format_short_date(end)}', s['ItemMeta']))
             elif start:
@@ -170,6 +171,14 @@ def transport_text(ctx: Ctx, transport) -> List:
     return out
 
 
+def stay_nights(lodging) -> int:
+    """Nights between check-in and check-out, counted on the stay's own calendar dates."""
+    if not lodging.check_in or not lodging.check_out:
+        return 0
+    count = (local_date(lodging.check_out, lodging.timezone) - local_date(lodging.check_in, lodging.timezone)).days
+    return max(count, 0)
+
+
 def lodging_text(ctx: Ctx, lodging) -> List:
     s = ctx.styles
     out: List = [P(lodging.name or 'Stay', s['ItemTitle'])]
@@ -184,11 +193,8 @@ def lodging_text(ctx: Ctx, lodging) -> List:
     if lodging.check_in or lodging.check_out:
         check_in = format_datetime(lodging.check_in, lodging.timezone) if lodging.check_in else '—'
         check_out = format_datetime(lodging.check_out, lodging.timezone) if lodging.check_out else '—'
-        nights = ''
-        if lodging.check_in and lodging.check_out:
-            count = (lodging.check_out.date() - lodging.check_in.date()).days
-            if count > 0:
-                nights = f' · {count} night{"s" if count != 1 else ""}'
+        count = stay_nights(lodging)
+        nights = f' · {count} night{"s" if count != 1 else ""}' if count else ''
         out.append(P(f'Check-in {check_in}', s['ItemMeta']))
         out.append(P(f'Check-out {check_out}{nights}', s['ItemMeta']))
     if lodging.reservation_number:
@@ -335,19 +341,22 @@ def entry_table(
 # --- time of an entry on the timeline ---------------------------------------------------------
 
 
+def booking_clock(value, tz_name) -> str:
+    """A booking's time of day on its own clock; nothing for a date-only booking."""
+    local = booking_local(value, tz_name) if value else None
+    return clock(local.time()) if local else ''
+
+
 def entry_time(model: str, obj: Any, item=None) -> Tuple[str, str]:
     """The time shown to the left of an entry, and a word under it."""
     start = clock(getattr(item, 'start_time', None)) if item else ''
     end = clock(getattr(item, 'end_time', None)) if item else ''
     if model == 'transportation':
-        if not start and obj.date and (obj.date.hour or obj.date.minute):
-            start = clock(obj.date.time())
-        if not end and obj.end_date and (obj.end_date.hour or obj.end_date.minute):
-            end = clock(obj.end_date.time())
+        start = start or booking_clock(obj.date, obj.start_timezone)
+        end = end or booking_clock(obj.end_date, obj.end_timezone or obj.start_timezone)
         return start, (f'arrives {end}' if end else '')
     if model == 'lodging':
-        if not start and obj.check_in and (obj.check_in.hour or obj.check_in.minute):
-            start = clock(obj.check_in.time())
+        start = start or booking_clock(obj.check_in, obj.timezone)
         return start, 'check-in' if start else ''
     return start, (f'until {end}' if end else '')
 

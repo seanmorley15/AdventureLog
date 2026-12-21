@@ -1,0 +1,139 @@
+"""The .ics download: times in each record's own zone, absolute links, and one trip at a time."""
+
+from datetime import date, datetime, timezone as dt_timezone
+from zoneinfo import ZoneInfo
+
+from django.test import override_settings
+from icalendar import Calendar
+from rest_framework.test import APITestCase
+
+from adventures.models import Collection, Location, Lodging, Transportation, Visit
+from adventures.services.day_plan import convert_collection, get_day_by_index, place_object
+from adventures.tests.base import make_user
+from adventures.tests.day_plan.base import ct
+
+NY = 'America/New_York'
+
+
+def utc(year, month, day, hour=0, minute=0):
+    return datetime(year, month, day, hour, minute, tzinfo=dt_timezone.utc)
+
+
+@override_settings(FRONTEND_URL='https://trips.example.com')
+class TripCalendarTests(APITestCase):
+    def setUp(self):
+        self.owner = make_user('icsowner')
+        self.stranger = make_user('icsstranger')
+        self.trip = Collection.objects.create(
+            user=self.owner, name='New York', type='trip', start_date=date(2027, 1, 10), end_date=date(2027, 1, 13),
+        )
+        self.other = Collection.objects.create(
+            user=self.owner, name='Lisbon', type='trip', start_date=date(2027, 3, 1), end_date=date(2027, 3, 3),
+        )
+        # 7 PM in New York on the 10th is 00:00 UTC on the 11th.
+        self.hotel = Lodging.objects.create(
+            user=self.owner, collection=self.trip, name='Hotel Chelsea',
+            check_in=utc(2027, 1, 11), check_out=utc(2027, 1, 13, 16), timezone=NY,
+        )
+        self.flight = Transportation.objects.create(
+            user=self.owner, collection=self.trip, type='plane', name='LAX to NRT',
+            date=utc(2027, 1, 10, 19), end_date=utc(2027, 1, 12, 7),
+            start_timezone='America/Los_Angeles', end_timezone='Asia/Tokyo',
+        )
+        # A date-only stay: UTC midnight with no zone.
+        self.inn = Lodging.objects.create(
+            user=self.owner, collection=self.other, name='Lisbon Inn',
+            check_in=utc(2027, 3, 1), check_out=utc(2027, 3, 3),
+        )
+        self.client.force_authenticate(self.owner)
+
+    def ics(self, **params):
+        response = self.client.get('/api/calendar/ics/', params)
+        self.assertEqual(response.status_code, 200, response.content)
+        return Calendar.from_ical(response.content)
+
+    def events(self, **params):
+        return {str(e['SUMMARY']).split(' ', 1)[-1]: e for e in self.ics(**params).walk('VEVENT')}
+
+    def test_ics_collection_filter_and_absolute_urls(self):
+        events = self.events(collection=str(self.trip.id))
+        self.assertIn('Hotel Chelsea', events)
+        self.assertIn('LAX to NRT', events)
+        self.assertIn('New York', events)
+        self.assertNotIn('Lisbon Inn', events)
+        self.assertNotIn('Lisbon', events)
+        for event in events.values():
+            self.assertTrue(str(event['URL']).startswith('http'), event['URL'])
+        self.assertEqual(str(events['Hotel Chelsea']['URL']), f'https://trips.example.com/lodging/{self.hotel.id}')
+
+        everything = self.events()
+        self.assertIn('Lisbon Inn', everything)
+        for event in everything.values():
+            self.assertTrue(str(event['URL']).startswith('http'), event['URL'])
+
+    def test_a_trip_calendar_needs_read_access(self):
+        self.client.force_authenticate(self.stranger)
+        response = self.client.get('/api/calendar/ics/', {'collection': str(self.trip.id)})
+        self.assertEqual(response.status_code, 404)
+        self.assertNotIn(b'Hotel Chelsea', response.content)
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.get('/api/calendar/ics/', {'collection': 'not-a-uuid'}).status_code, 400)
+
+    def test_a_shared_trip_member_gets_the_trip_calendar(self):
+        self.trip.shared_with.add(self.stranger)
+        self.client.force_authenticate(self.stranger)
+        self.assertIn('Hotel Chelsea', self.events(collection=str(self.trip.id)))
+
+    def test_seven_pm_new_york_check_in_is_a_timed_event(self):
+        for planned in (False, True):
+            with self.subTest(planned=planned):
+                if planned:
+                    convert_collection(self.trip)
+                    place_object(self.trip, ct(Lodging), self.hotel.id, day=get_day_by_index(self.trip, 1))
+                    self.hotel.refresh_from_db()
+                    self.assertEqual(self.hotel.check_in, utc(2027, 1, 11))
+                hotel = self.events(collection=str(self.trip.id))['Hotel Chelsea']
+                start, end = hotel['DTSTART'].dt, hotel['DTEND'].dt
+                self.assertIsInstance(start, datetime)
+                self.assertEqual(start, datetime(2027, 1, 10, 19, tzinfo=ZoneInfo(NY)))
+                self.assertEqual((start.hour, str(start.tzinfo)), (19, NY))
+                self.assertEqual(end, datetime(2027, 1, 13, 11, tzinfo=ZoneInfo(NY)))
+                self.assertEqual(hotel['DTSTART'].params.get('TZID'), NY)
+
+    def test_the_file_names_its_zones(self):
+        body = self.client.get('/api/calendar/ics/', {'collection': str(self.trip.id)}).content.decode()
+        self.assertIn('DTSTART;TZID=America/New_York:20270110T190000', body)
+        self.assertIn('BEGIN:VTIMEZONE', body)
+        self.assertIn('TZID:Asia/Tokyo', body)
+
+    def test_an_archived_trip_still_downloads(self):
+        self.trip.is_archived = True
+        self.trip.save()
+        self.assertIn('Hotel Chelsea', self.events(collection=str(self.trip.id)))
+        self.assertNotIn('Hotel Chelsea', self.events())
+
+    def test_a_flight_departs_and_lands_in_its_own_zones(self):
+        flight = self.events(collection=str(self.trip.id))['LAX to NRT']
+        start, end = flight['DTSTART'].dt, flight['DTEND'].dt
+        self.assertEqual((start.date(), start.hour, str(start.tzinfo)), (date(2027, 1, 10), 11, 'America/Los_Angeles'))
+        self.assertEqual((end.date(), end.hour, str(end.tzinfo)), (date(2027, 1, 12), 16, 'Asia/Tokyo'))
+
+    def test_a_date_only_stay_keeps_its_dates(self):
+        inn = self.events(collection=str(self.other.id))['Lisbon Inn']
+        self.assertEqual(inn['DTSTART'].dt, date(2027, 3, 1))
+        self.assertEqual(inn['DTEND'].dt, date(2027, 3, 3))
+
+    def test_visits_follow_the_visit_all_day_rule(self):
+        museum = Location.objects.create(user=self.owner, name='The Met')
+        museum.collections.add(self.trip)
+        # UTC midnight is a date even with a zone; a timed visit is read in its zone.
+        all_day = Visit.objects.create(location=museum, start_date=utc(2027, 1, 12), end_date=utc(2027, 1, 12), timezone=NY)
+        timed = Visit.objects.create(
+            location=museum, start_date=utc(2027, 1, 12, 23, 30), end_date=utc(2027, 1, 13, 1), timezone=NY,
+        )
+        for visit in (all_day, timed):
+            visit.travelers.set([self.owner])
+        visits = [e for e in self.ics(collection=str(self.trip.id)).walk('VEVENT') if 'The Met' in str(e['SUMMARY'])]
+        starts = sorted((e['DTSTART'].dt for e in visits), key=lambda value: isinstance(value, datetime))
+        self.assertEqual(starts[0], date(2027, 1, 12))
+        self.assertEqual((starts[1].date(), starts[1].hour, starts[1].minute, str(starts[1].tzinfo)), (date(2027, 1, 12), 18, 30, NY))

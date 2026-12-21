@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone as dt_timezone
 from typing import Iterable
 
+from django.conf import settings
 from django.db.models import Exists, OuterRef, Prefetch, Q, prefetch_related_objects
 from icalendar import Calendar, Event, vCalAddress, vText
 from django.utils import timezone
@@ -18,10 +19,11 @@ from adventures.models import (
     Transportation,
     Visit,
 )
-from core.dates import is_midnight_utc
+from core.dates import is_all_day_bound
 from core.parsing import parse_iso_date
 from adventures.services.travelers import where_ive_been_q
 from adventures.services.day_plan import projected_date, span_bounds, visit_local_date
+from adventures.services.day_plan.dates import _tzinfo, is_all_day
 
 CALENDAR_EVENT_COLORS = {
     'visit': '#3b82f6',
@@ -60,18 +62,20 @@ def _member_collections(user):
     return Collection.objects.filter(Q(user=user.id) | Q(shared_with=user.id)).distinct()
 
 
-def _calendar_collections(user):
+def _calendar_collections(user, collection=None):
     """
     Collections whose events reach this user's calendar.
 
     Archived collections are left out, and so are trips with no anchor: their
-    days have no calendar date yet. That holds for the owner too.
+    days have no calendar date yet. That holds for the owner too. Asked for one
+    collection, only that one, archived or not.
     """
-    return (
-        _member_collections(user)
-        .exclude(is_archived=True)
-        .exclude(type=Collection.Type.TRIP, start_date__isnull=True)
-    )
+    collections = _member_collections(user)
+    if collection is not None:
+        collections = collections.filter(pk=collection.pk)
+    else:
+        collections = collections.exclude(is_archived=True)
+    return collections.exclude(type=Collection.Type.TRIP, start_date__isnull=True)
 
 
 def _is_day_plan_q():
@@ -79,21 +83,18 @@ def _is_day_plan_q():
     return Q(type=Collection.Type.TRIP, itinerary_days__index__isnull=False)
 
 
-def _child_queryset(model, user):
+def _child_queryset(model, user, collection=None):
     """
     Lodging, transport, notes, and checklists the user sees outside a day plan.
 
     Children of a day-based trip are emitted from their placements instead, and
-    children of hidden collections are dropped.
+    children of hidden collections are dropped. For one collection, only its own.
     """
-    visible = _calendar_collections(user).exclude(_is_day_plan_q()).values('id')
-    return (
-        model.objects.filter(
-            Q(user=user.id, collection__isnull=True) | Q(collection__in=visible)
-        )
-        .select_related('collection')
-        .distinct()
-    )
+    visible = _calendar_collections(user, collection).exclude(_is_day_plan_q()).values('id')
+    in_visible = Q(collection__in=visible)
+    if collection is None:
+        in_visible |= Q(user=user.id, collection__isnull=True)
+    return model.objects.filter(in_visible).select_related('collection').distinct()
 
 
 def _to_iso(value: datetime | date | None) -> str | None:
@@ -153,6 +154,7 @@ def _build_event(
     resource_id: str = '',
     collection_id: str | None = None,
     collection_name: str | None = None,
+    end_timezone_name: str | None = None,
 ) -> dict:
     return {
         'id': event_id,
@@ -162,6 +164,7 @@ def _build_event(
         'end': _to_iso(end or start),
         'all_day': all_day,
         'timezone': timezone_name,
+        'end_timezone': end_timezone_name or timezone_name,
         'color': CALENDAR_EVENT_COLORS.get(event_type, '#64748b'),
         'icon': icon,
         'category': category,
@@ -178,11 +181,16 @@ def _visit_events(
     user,
     range_start: date | None,
     range_end: date | None,
+    collection=None,
 ) -> list[dict]:
     events: list[dict] = []
     # A person sees the visits they travelled on, for places they own or share through a collection.
+    locations = Location.objects.filter(where_ive_been_q(user))
+    if collection is not None:
+        # One collection's calendar: the visits to its places, as the collection calendar shows them.
+        locations = locations.filter(collections__in=_calendar_collections(user, collection).values('pk'))
     locations = (
-        Location.objects.filter(where_ive_been_q(user))
+        locations
         .filter(Exists(Visit.objects.filter(location_id=OuterRef('pk'), travelers=user)))
         .select_related('category')
         .prefetch_related(
@@ -200,9 +208,9 @@ def _visit_events(
 
     for location in locations:
         # .first() would bypass the prefetch and query once per place; pick by pk in memory.
-        collection = min(location.collections.all(), key=lambda c: c.pk, default=None)
-        collection_id = str(collection.id) if collection else None
-        collection_name = collection.name if collection else None
+        shown_in = collection or min(location.collections.all(), key=lambda c: c.pk, default=None)
+        collection_id = str(shown_in.id) if shown_in else None
+        collection_name = shown_in.name if shown_in else None
         category_name = location.category.name if location.category else 'Adventure'
         category_icon = location.category.icon if location.category else '📍'
 
@@ -214,7 +222,8 @@ def _visit_events(
             ):
                 continue
 
-            all_day = is_midnight_utc(visit.start_date)
+            # Visits keep their own rule: UTC midnight is a date whatever the zone (``visit_local_date``).
+            all_day = is_all_day_bound(visit.start_date)
             events.append(
                 _build_event(
                     event_id=f'visit-{visit.id}',
@@ -237,9 +246,9 @@ def _visit_events(
     return events
 
 
-def _transportation_events(user, range_start: date | None, range_end: date | None) -> list[dict]:
+def _transportation_events(user, range_start: date | None, range_end: date | None, collection=None) -> list[dict]:
     events: list[dict] = []
-    transportations = _child_queryset(Transportation, user)
+    transportations = _child_queryset(Transportation, user, collection)
 
     for item in transportations:
         if not item.date:
@@ -259,8 +268,9 @@ def _transportation_events(user, range_start: date | None, range_end: date | Non
                 start=item.date,
                 end=item.end_date or item.date,
                 # All-day journeys are saved without a time zone; a timed one at 00:00 UTC keeps its zone.
-                all_day=is_midnight_utc(item.date) and not item.start_timezone,
+                all_day=is_all_day(item.date, item.start_timezone),
                 timezone_name=item.start_timezone or item.end_timezone,
+                end_timezone_name=item.end_timezone or item.start_timezone,
                 icon=icon,
                 category=item.type or 'Transportation',
                 location_label=route,
@@ -287,15 +297,29 @@ def _lodging_calendar_end(check_in: datetime | None, check_out: datetime | None)
     return check_out_date - timedelta(days=1)
 
 
-def _lodging_events(user, range_start: date | None, range_end: date | None) -> list[dict]:
+def _lodging_span(stay, first_day=None, last_day=None):
+    """
+    (start, end, all_day) of a stay on the calendar. A date-only stay covers its nights; a timed
+    one (a time zone, or a time other than UTC midnight) runs from check-in to check-out.
+    ``first_day``/``last_day`` stand in for a stay with no dates on a day plan.
+    """
+    start = stay.check_in or stay.check_out
+    if start is None:
+        return first_day, last_day or first_day, True
+    if is_all_day(start, stay.timezone):
+        return start, _lodging_calendar_end(stay.check_in, stay.check_out) or last_day or start, True
+    end = stay.check_out or start
+    return start, max(end, start), False
+
+
+def _lodging_events(user, range_start: date | None, range_end: date | None, collection=None) -> list[dict]:
     events: list[dict] = []
-    stays = _child_queryset(Lodging, user)
+    stays = _child_queryset(Lodging, user, collection)
 
     for stay in stays:
-        start = stay.check_in or stay.check_out
+        start, end, all_day = _lodging_span(stay)
         if not start:
             continue
-        end = _lodging_calendar_end(stay.check_in, stay.check_out) or start
         if not _event_overlaps_range(start, end, range_start, range_end):
             continue
 
@@ -307,7 +331,7 @@ def _lodging_events(user, range_start: date | None, range_end: date | None) -> l
                 title=stay.name,
                 start=start,
                 end=end,
-                all_day=True,
+                all_day=all_day,
                 timezone_name=stay.timezone,
                 icon='🏨',
                 category=stay.type or 'Lodging',
@@ -322,42 +346,42 @@ def _lodging_events(user, range_start: date | None, range_end: date | None) -> l
     return events
 
 
-def _collection_events(user, range_start: date | None, range_end: date | None) -> list[dict]:
+def _collection_events(user, range_start: date | None, range_end: date | None, collection=None) -> list[dict]:
     events: list[dict] = []
-    collections = _calendar_collections(user)
+    collections = _calendar_collections(user, collection)
 
-    for collection in collections:
-        if not collection.start_date:
+    for trip in collections:
+        if not trip.start_date:
             continue
-        end = collection.end_date or collection.start_date
-        if not _event_overlaps_range(collection.start_date, end, range_start, range_end):
+        end = trip.end_date or trip.start_date
+        if not _event_overlaps_range(trip.start_date, end, range_start, range_end):
             continue
 
         events.append(
             _build_event(
-                event_id=f'collection-{collection.id}',
+                event_id=f'collection-{trip.id}',
                 event_type='collection',
-                title=collection.name,
-                start=collection.start_date,
+                title=trip.name,
+                start=trip.start_date,
                 end=end,
                 all_day=True,
                 timezone_name=None,
                 icon='🗺️',
                 category='Trip',
                 location_label='',
-                description=collection.description or '',
-                url=f'/collections/{collection.id}',
-                resource_id=str(collection.id),
-                collection_id=str(collection.id),
-                collection_name=collection.name,
+                description=trip.description or '',
+                url=f'/collections/{trip.id}',
+                resource_id=str(trip.id),
+                collection_id=str(trip.id),
+                collection_name=trip.name,
             )
         )
     return events
 
 
-def _note_events(user, range_start: date | None, range_end: date | None) -> list[dict]:
+def _note_events(user, range_start: date | None, range_end: date | None, collection=None) -> list[dict]:
     events: list[dict] = []
-    notes = _child_queryset(Note, user).filter(date__isnull=False)
+    notes = _child_queryset(Note, user, collection).filter(date__isnull=False)
 
     for note in notes:
         if not _event_overlaps_range(note.date, note.date, range_start, range_end):
@@ -386,9 +410,9 @@ def _note_events(user, range_start: date | None, range_end: date | None) -> list
     return events
 
 
-def _checklist_events(user, range_start: date | None, range_end: date | None) -> list[dict]:
+def _checklist_events(user, range_start: date | None, range_end: date | None, collection=None) -> list[dict]:
     events: list[dict] = []
-    checklists = _child_queryset(Checklist, user).filter(date__isnull=False)
+    checklists = _child_queryset(Checklist, user, collection).filter(date__isnull=False)
 
     for checklist in checklists:
         if not _event_overlaps_range(checklist.date, checklist.date, range_start, range_end):
@@ -418,13 +442,7 @@ def _checklist_events(user, range_start: date | None, range_end: date | None) ->
 
 def _plan_clock(day, clock, tz_name):
     """A placement's local time on a projected day, as an aware datetime."""
-    from zoneinfo import ZoneInfo
-
-    try:
-        tz = ZoneInfo(tz_name) if tz_name else dt_timezone.utc
-    except Exception:
-        tz = dt_timezone.utc
-    return datetime.combine(day, clock, tzinfo=tz)
+    return datetime.combine(day, clock, tzinfo=_tzinfo(tz_name))
 
 
 def _owner_visit_days(user, location_ids) -> set[tuple[str, date]]:
@@ -443,7 +461,7 @@ def _owner_visit_days(user, location_ids) -> set[tuple[str, date]]:
     return covered
 
 
-def _plan_events(user, range_start: date | None, range_end: date | None) -> list[dict]:
+def _plan_events(user, range_start: date | None, range_end: date | None, collection=None) -> list[dict]:
     """
     One event per non-optional placement on an anchored, unarchived day plan.
 
@@ -452,7 +470,7 @@ def _plan_events(user, range_start: date | None, range_end: date | None) -> list
     """
     events: list[dict] = []
     collections = (
-        _calendar_collections(user)
+        _calendar_collections(user, collection)
         .filter(_is_day_plan_q(), start_date__isnull=False)
         .distinct()
     )
@@ -482,28 +500,27 @@ def _plan_events(user, range_start: date | None, range_end: date | None) -> list
     visit_days = _owner_visit_days(user, location_ids) if location_ids else set()
 
     for item in items:
-        collection = by_id[item.collection_id]
+        trip = by_id[item.collection_id]
         model = item.content_type.model
         obj = item.item
         if obj is None:
             continue
         start_index, end_index = span_bounds(item)
-        first_day = projected_date(collection.start_date, start_index)
-        last_day = projected_date(collection.start_date, end_index)
-        tz_name = item.timezone or collection.timezone
+        first_day = projected_date(trip.start_date, start_index)
+        last_day = projected_date(trip.start_date, end_index)
+        tz_name = item.timezone or trip.timezone
         common = {
-            'collection_id': str(collection.id),
-            'collection_name': collection.name,
+            'collection_id': str(trip.id),
+            'collection_name': trip.name,
         }
 
         if model == 'lodging':
-            start = obj.check_in or obj.check_out or first_day
-            end = _lodging_calendar_end(obj.check_in, obj.check_out) or last_day
+            start, end, all_day = _lodging_span(obj, first_day, last_day)
             if not _event_overlaps_range(start, end, range_start, range_end):
                 continue
             events.append(_build_event(
                 event_id=f'lodging-{obj.id}', event_type='lodging', title=obj.name,
-                start=start, end=end, all_day=True, timezone_name=obj.timezone, icon='🏨',
+                start=start, end=end, all_day=all_day, timezone_name=obj.timezone, icon='🏨',
                 category=obj.type or 'Lodging', location_label=obj.location or '',
                 description=obj.description or '', url=f'/lodging/{obj.id}',
                 resource_id=str(obj.id), **common,
@@ -515,12 +532,13 @@ def _plan_events(user, range_start: date | None, range_end: date | None) -> list
             end = obj.end_date or (obj.date if obj.date else last_day)
             if not _event_overlaps_range(start, end, range_start, range_end):
                 continue
-            all_day = not isinstance(start, datetime) or (is_midnight_utc(start) and not obj.start_timezone)
+            all_day = not isinstance(start, datetime) or is_all_day(start, obj.start_timezone)
             route = ' → '.join(filter(None, [obj.from_location, obj.to_location]))
             events.append(_build_event(
                 event_id=f'transportation-{obj.id}', event_type='transportation',
                 title=obj.name or obj.type or 'Transportation', start=start, end=end,
                 all_day=all_day, timezone_name=obj.start_timezone or obj.end_timezone,
+                end_timezone_name=obj.end_timezone or obj.start_timezone,
                 icon=TRANSPORT_ICONS.get((obj.type or '').lower(), '🛣️'),
                 category=obj.type or 'Transportation', location_label=route,
                 description=obj.description or '', url=f'/transportations/{obj.id}',
@@ -550,20 +568,20 @@ def _plan_events(user, range_start: date | None, range_end: date | None) -> list
                 icon=category.icon if category else '📍',
                 category=category.name if category else 'Stop',
                 location_label=obj.location or '', description=obj.description or '',
-                url=f'/collections/{collection.id}', resource_id=str(obj.id), **common,
+                url=f'/collections/{trip.id}', resource_id=str(obj.id), **common,
             ))
         elif model == 'note':
             events.append(_build_event(
                 event_id=f'note-{obj.id}', event_type='note', title=obj.name,
                 start=start, end=end, all_day=all_day, timezone_name=None, icon='📝',
                 category='Note', description=obj.content or '',
-                url=f'/collections/{collection.id}', resource_id=str(obj.id), **common,
+                url=f'/collections/{trip.id}', resource_id=str(obj.id), **common,
             ))
         elif model == 'checklist':
             events.append(_build_event(
                 event_id=f'checklist-{obj.id}', event_type='checklist', title=obj.name,
                 start=start, end=end, all_day=all_day, timezone_name=None, icon='✅',
-                category='Checklist', url=f'/collections/{collection.id}',
+                category='Checklist', url=f'/collections/{trip.id}',
                 resource_id=str(obj.id), **common,
             ))
 
@@ -571,16 +589,16 @@ def _plan_events(user, range_start: date | None, range_end: date | None) -> list
         day__collection_id__in=by_id.keys(), day__index__isnull=False
     ).select_related('day')
     for activity in activities:
-        collection = by_id[activity.day.collection_id]
-        day = projected_date(collection.start_date, activity.day.index)
+        trip = by_id[activity.day.collection_id]
+        day = projected_date(trip.start_date, activity.day.index)
         if not _event_overlaps_range(day, day, range_start, range_end):
             continue
         events.append(_build_event(
             event_id=f'activity-{activity.id}', event_type='activity', title=activity.name,
             start=day, end=day, all_day=True, timezone_name=None, icon='🥾',
-            category=activity.sport_type or 'Activity', url=f'/collections/{collection.id}',
-            resource_id=str(activity.id), collection_id=str(collection.id),
-            collection_name=collection.name,
+            category=activity.sport_type or 'Activity', url=f'/collections/{trip.id}',
+            resource_id=str(activity.id), collection_id=str(trip.id),
+            collection_name=trip.name,
         ))
     return events
 
@@ -601,7 +619,9 @@ def get_calendar_events_for_user(
     start: str | None = None,
     end: str | None = None,
     types: str | None = None,
+    collection=None,
 ) -> list[dict]:
+    """The user's calendar, or with ``collection`` only that collection's events (archived or not)."""
     range_start = parse_iso_date(start)
     range_end = parse_iso_date(end)
     selected_types = _parse_types_param(types)
@@ -609,9 +629,9 @@ def get_calendar_events_for_user(
     events: list[dict] = []
     for event_type, builder in _EVENT_BUILDERS.items():
         if event_type in selected_types:
-            events.extend(builder(user, range_start, range_end))
+            events.extend(builder(user, range_start, range_end, collection=collection))
     events.extend(
-        event for event in _plan_events(user, range_start, range_end)
+        event for event in _plan_events(user, range_start, range_end, collection=collection)
         if event['type'] in selected_types
     )
 
@@ -619,8 +639,8 @@ def get_calendar_events_for_user(
     return events
 
 
-def iter_calendar_events_for_ics(user) -> Iterable[dict]:
-    return get_calendar_events_for_user(user)
+def iter_calendar_events_for_ics(user, collection=None) -> Iterable[dict]:
+    return get_calendar_events_for_user(user, collection=collection)
 
 
 def _parse_event_datetime(value: str | None):
@@ -632,17 +652,36 @@ def _parse_event_datetime(value: str | None):
         return None
 
 
-def build_ics_calendar(user) -> bytes:
-    """Every calendar event of the user as an iCalendar (RFC 5545) file."""
+def _absolute_url(path: str) -> str:
+    """An event's app page as a full link: calendar apps cannot resolve a path."""
+    if not path or path.startswith(('http://', 'https://')):
+        return path
+    return settings.FRONTEND_URL.rstrip('/') + '/' + path.lstrip('/')
+
+
+def _in_zone(value: datetime, tz_name: str | None) -> datetime:
+    """A timed event's instant on its record's own clock, so the file carries the zone (TZID)."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=dt_timezone.utc)
+    return value.astimezone(_tzinfo(tz_name))
+
+
+def build_ics_calendar(user, collection=None) -> bytes:
+    """
+    The user's calendar events, or one collection's, as an iCalendar (RFC 5545) file.
+
+    A timed event is written in its record's zone (an arrival in its landing zone); an all-day
+    one (only a UTC midnight with no zone, or a visit's date) as its dates.
+    """
     name = f'{user.first_name} {user.last_name}'.strip() or user.username
     cal = Calendar()
     cal.add('prodid', '-//AdventureLog Calendar//adventurelog.app//')
     cal.add('version', '2.0')
     cal.add('calscale', 'GREGORIAN')
     cal.add('method', 'PUBLISH')
-    cal.add('x-wr-calname', 'AdventureLog')
+    cal.add('x-wr-calname', collection.name if collection is not None else 'AdventureLog')
 
-    for item in iter_calendar_events_for_ics(user):
+    for item in iter_calendar_events_for_ics(user, collection):
         start_dt = _parse_event_datetime(item.get('start'))
         if not start_dt:
             continue
@@ -661,7 +700,7 @@ def build_ics_calendar(user) -> bytes:
         if item.get('location_label'):
             event.add('location', item['location_label'])
         if item.get('url'):
-            event.add('url', item['url'])
+            event.add('url', _absolute_url(item['url']))
         categories = [item.get('category', 'Adventure')]
         if item.get('collection_name'):
             categories.append(item['collection_name'])
@@ -671,13 +710,17 @@ def build_ics_calendar(user) -> bytes:
             event.add('dtstart', start_dt.date())
             event.add('dtend', end_dt.date() + timedelta(days=1))
         else:
-            event.add('dtstart', start_dt)
-            event.add('dtend', end_dt if end_dt >= start_dt else start_dt)
+            start_local = _in_zone(start_dt, item.get('timezone'))
+            end_local = _in_zone(max(end_dt, start_dt), item.get('end_timezone') or item.get('timezone'))
+            event.add('dtstart', start_local)
+            event.add('dtend', end_local)
 
         organizer = vCalAddress(f'MAILTO:{user.email}')
         organizer.params['cn'] = vText(name)
         event.add('organizer', organizer)
         cal.add_component(event)
 
+    # A VTIMEZONE for every TZID the events use.
+    cal.add_missing_timezones()
     return cal.to_ical()
 

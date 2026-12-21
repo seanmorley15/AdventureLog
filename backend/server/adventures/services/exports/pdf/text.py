@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timezone as dt_timezone
 from decimal import Decimal
 from typing import List, Optional
 from reportlab.platypus import Paragraph
+
+from adventures.services.day_plan.dates import _tzinfo as zone_info, is_all_day, local_date
+
 from .fonts import pdf_markup
 
 
@@ -81,15 +84,28 @@ def clock_text(dt: datetime) -> str:
     return f'{dt.hour % 12 or 12}:{dt.minute:02d} {"AM" if dt.hour < 12 else "PM"}'
 
 
+def booking_local(dt: datetime, tz_name: Optional[str] = None) -> Optional[datetime]:
+    """
+    A booking's stored datetime on its own clock in ``tz_name`` (UTC without a zone), or None when
+    it is a date: UTC midnight with no zone, as the frontend's ``isAllDayEntry`` reads it.
+    """
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=dt_timezone.utc)
+    if is_all_day(dt, tz_name):
+        return None
+    return dt.astimezone(zone_info(tz_name))
+
+
 def format_datetime(dt: Optional[datetime], tz_name: Optional[str] = None) -> str:
-    """"Jun 5, 2026" at midnight, else "Jun 5, 2026 3:00 PM (Europe/Paris)"."""
+    """"Jun 5, 2026" for a date, else "Jun 5, 2026 3:00 PM (Europe/Paris)" on the booking's own clock."""
     if not dt:
         return ''
-    day = f'{dt:%b} {dt.day}, {dt.year}'
-    if dt.hour == 0 and dt.minute == 0 and dt.second == 0:
-        return day
+    local = booking_local(dt, tz_name)
+    if local is None:
+        day = local_date(dt, tz_name)
+        return f'{day:%b} {day.day}, {day.year}'
     suffix = f' ({tz_name})' if tz_name else ''
-    return f'{day} {clock_text(dt)}{suffix}'
+    return f'{local:%b} {local.day}, {local.year} {clock_text(local)}{suffix}'
 
 
 def money_parts(value, currency=None):
