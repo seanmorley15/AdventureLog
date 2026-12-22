@@ -46,7 +46,7 @@ test.describe('signup', () => {
 		await signUp(page, creds);
 		await expect(page).toHaveURL(/\/dashboard/);
 		await expect(
-			page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })
+			page.getByRole('heading', { name: /Good (morning|afternoon|evening|night)/ })
 		).toContainText(creds.firstName);
 	});
 
