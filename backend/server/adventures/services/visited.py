@@ -329,6 +329,10 @@ def queue_visited_sync(user_ids):
     or a location's region or city changed). Queued in the causing transaction; a person with a
     sync still waiting shares it. A queue that cannot be written to never fails the change: the
     nightly sync catches up.
+
+    Sharing has a gap: when a job is already waiting, this request queues nothing, and if the
+    worker starts that job before this request commits, the job reads the state from before this
+    change. What this change took away then stays marked until the nightly sync.
     """
     from django.db import transaction
     from procrastinate.exceptions import AlreadyEnqueued

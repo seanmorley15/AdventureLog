@@ -78,7 +78,7 @@ class Command(BaseCommand):
         # Track overall statistics
         total_new_regions = 0
         total_new_cities = 0
-        self.total_removed = 0
+        total_removed = 0
         users_processed = 0
         users_with_changes = 0
 
@@ -90,15 +90,16 @@ class Command(BaseCommand):
             
             for user_id in batch_user_ids:
                 try:
-                    new_regions, new_cities = self._process_user(
+                    new_regions, new_cities, removed = self._process_user(
                         user_id, dry_run, verbose
                     )
                     
                     total_new_regions += new_regions
                     total_new_cities += new_cities
+                    total_removed += removed
                     users_processed += 1
                     
-                    if new_regions > 0 or new_cities > 0:
+                    if new_regions > 0 or new_cities > 0 or removed > 0:
                         users_with_changes += 1
                     
                     # Progress indicator for large batches
@@ -125,7 +126,7 @@ class Command(BaseCommand):
                     f'  Users with changes: {users_with_changes}\n'
                     f'  Would create {total_new_regions} new visited regions\n'
                     f'  Would create {total_new_cities} new visited cities\n'
-                    f'  Would remove {self.total_removed} visited regions and cities no visit explains'
+                    f'  Would remove {total_removed} visited regions and cities no visit explains'
                 )
             )
         else:
@@ -136,19 +137,18 @@ class Command(BaseCommand):
                     f'  Users with changes: {users_with_changes}\n'
                     f'  Created {total_new_regions} new visited regions\n'
                     f'  Created {total_new_cities} new visited cities\n'
-                    f'  Removed {self.total_removed} visited regions and cities no visit explains'
+                    f'  Removed {total_removed} visited regions and cities no visit explains'
                 )
             )
 
     def _process_user(self, user_id, dry_run=False, verbose=False):
         """
         Make the user's visit-marked regions and cities follow their visits (``sync_auto_visited``).
-        Returns: (new_regions_count, new_cities_count)
+        Returns: (new_regions_count, new_cities_count, removed_count)
         """
         result = sync_auto_visited(user_id, dry_run=dry_run)
         new_regions_count = len(result.new_region_ids)
         new_cities_count = len(result.new_city_ids)
-        self.total_removed += result.removed
 
         if verbose and (result.added or result.removed):
             self.stdout.write(
@@ -158,4 +158,4 @@ class Command(BaseCommand):
                 f'{result.removed} no longer explained by a visit'
             )
 
-        return new_regions_count, new_cities_count
+        return new_regions_count, new_cities_count, result.removed

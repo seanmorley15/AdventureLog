@@ -38,8 +38,13 @@ def _mark_visited(model, fk_name, user_id, ids, dry_run, source):
     if not ids:
         return set()
 
-    # Only places with no row yet: one the person marked keeps its ``manual``, and one a visit
-    # marked is not relabelled. The unique constraint backs this up when two writers race.
+    # A hand mark wins (Q6): a place a visit marked becomes ``manual``, so it stays when the visit
+    # goes. A visit never relabels a hand mark. Otherwise only places with no row yet get one; the
+    # unique constraint backs this up when two writers race.
+    if source == VisitSource.MANUAL and not dry_run:
+        model.objects.filter(
+            user_id=user_id, source=VisitSource.AUTO, **{f'{fk_name}_id__in': ids}
+        ).update(source=VisitSource.MANUAL)
     existing = set(
         model.objects.filter(user_id=user_id, **{f'{fk_name}_id__in': ids})
         .values_list(f'{fk_name}_id', flat=True)
@@ -58,7 +63,7 @@ def mark_regions_visited(user_id, region_ids, dry_run=False, source=VisitSource.
     Mark regions visited for a user. Returns the ids that were not already visited.
 
     ``source`` is ``auto`` when a visit is the reason (``apply_auto_visited`` may remove it later),
-    ``manual`` when the person marked it.
+    ``manual`` when the person marked it; a ``manual`` mark also turns an ``auto`` row into ``manual``.
     """
     return _mark_visited(VisitedRegion, 'region', user_id, region_ids, dry_run, source)
 

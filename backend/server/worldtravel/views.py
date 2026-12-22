@@ -116,8 +116,9 @@ class _VisitedPlaceViewSet(
         visits = visits_explaining(request.user.id, **{f'{self.place_field}_id': kwargs[self.lookup_field]})
         if visits:
             first = visits[0]
+            when = f' ({first["date"]})' if first['date'] else ''
             raise APIError(
-                f'Marked because of your visit to {first["location"]} ({first["date"]}).',
+                f'Marked because of your visit to {first["location"]}{when}.',
                 code=f'{self.place_field}_has_visits',
                 status=status.HTTP_409_CONFLICT,
                 visits=visits,
@@ -137,7 +138,14 @@ class _VisitedPlaceViewSet(
                 status=status.HTTP_409_CONFLICT,
                 country_code=territory.country_code,
             )
-        if self.model.objects.filter(user=self.request.user, **{self.place_field: place}).exists():
+        existing = self.model.objects.filter(user=self.request.user, **{self.place_field: place}).first()
+        if existing is not None and existing.source == VisitSource.AUTO:
+            # A visit marked it; marking it by hand makes it stay when the visit goes (Q6).
+            existing.source = VisitSource.MANUAL
+            existing.save(update_fields=['source'])
+            serializer.instance = existing
+            return
+        if existing is not None:
             raise APIError(
                 f'You have already visited this {self.place_field}.', code='conflict', status=status.HTTP_409_CONFLICT
             )

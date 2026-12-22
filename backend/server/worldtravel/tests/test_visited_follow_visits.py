@@ -69,6 +69,51 @@ class FollowVisitsTests(TravelerTestBase):
 
         self.assertEqual(self.rows(self.owner), {'NO-18': 'manual'})
 
+    def test_hand_marked_city_keeps_the_region_a_visit_marked(self):
+        visit = self.visit([self.owner], june(1))
+        travelers.mark_regions_for_travelers(self.hut)
+        self.assertEqual(self.rows(self.owner), {'NO-18': 'auto'})
+        City.objects.create(id='NO-18-2', name='Bodø', region=self.nordland)
+
+        self.as_user(self.owner)
+        response = self.client.post('/api/visited-cities/', {'city': 'NO-18-2'}, format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(self.client.delete(f'/api/visits/{visit.id}/').status_code, 204)
+        run_pending_jobs()
+
+        self.assertEqual(self.rows(self.owner), {'NO-18': 'manual'})
+        self.assertEqual(self.rows(self.owner, VisitedCity), {'NO-18-2': 'manual'})
+
+    def test_marking_a_visit_marked_region_by_hand_keeps_it(self):
+        visit = self.visit([self.owner], june(1))
+        travelers.mark_regions_for_travelers(self.hut)
+
+        self.as_user(self.owner)
+        response = self.client.post('/api/visited-regions/', {'region': 'NO-18'}, format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()['source'], 'manual')
+        self.assertEqual(self.client.post('/api/visited-regions/', {'region': 'NO-18'}, format='json').status_code, 409)
+        self.assertEqual(self.client.delete(f'/api/visits/{visit.id}/').status_code, 204)
+        run_pending_jobs()
+
+        self.assertEqual(self.rows(self.owner), {'NO-18': 'manual'})
+
+    def test_nightly_summary_counts_a_user_whose_only_change_is_a_removal(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        visit = self.visit([self.owner], june(1))
+        travelers.mark_regions_for_travelers(self.hut)
+        visit.delete()  # the sync it queues is left unrun: the nightly command does the removing
+        out = StringIO()
+
+        call_command('sync_visited_regions', stdout=out)
+
+        self.assertIn('Users with changes: 1', out.getvalue())
+        self.assertIn('Removed 2 visited regions and cities', out.getvalue())
+        self.assertEqual(self.rows(self.owner), {})
+
     def test_cotraveler_leaving_drops_their_auto_country(self):
         self.visit([self.owner, self.editor], june(1))
         travelers.mark_regions_for_travelers(self.hut)
