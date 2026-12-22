@@ -8384,7 +8384,7 @@ paths:
           default: -updated_at
           minLength: 1
         description: |-
-          `date` sorts by the latest visit you travelled on and `rating` by rating; places without one come last.
+          `date` sorts by the latest visit you travelled on and `rating` by the average of its visit ratings, else the location's own rating (`rating_summary`); places without one come last.
 
           * `name` - name
           * `-name` - -name
@@ -15678,6 +15678,10 @@ components:
           type: number
           format: double
           nullable: true
+        rating_summary:
+          allOf:
+          - $ref: '#/components/schemas/RatingSummary'
+          readOnly: true
         tags:
           type: array
           items:
@@ -15817,6 +15821,7 @@ components:
       - is_visited
       - name
       - price_currency
+      - rating_summary
       - region
       - trails
       - updated_at
@@ -18011,6 +18016,10 @@ components:
           type: number
           format: double
           nullable: true
+        rating_summary:
+          allOf:
+          - $ref: '#/components/schemas/RatingSummary'
+          readOnly: true
         tags:
           type: array
           items:
@@ -18145,6 +18154,7 @@ components:
       - is_visited
       - name
       - price_currency
+      - rating_summary
       - region
       - trails
       - updated_at
@@ -18266,6 +18276,10 @@ components:
           format: double
           readOnly: true
           nullable: true
+        rating_summary:
+          allOf:
+          - $ref: '#/components/schemas/RatingSummary'
+          readOnly: true
         tags:
           type: array
           items:
@@ -18375,6 +18389,7 @@ components:
       - price
       - price_currency
       - rating
+      - rating_summary
       - tags
       - updated_at
       - user
@@ -18397,6 +18412,10 @@ components:
           type: number
           format: double
           nullable: true
+        rating_summary:
+          allOf:
+          - $ref: '#/components/schemas/RatingSummary'
+          readOnly: true
         tags:
           type: array
           items:
@@ -18539,6 +18558,7 @@ components:
       - is_visited
       - name
       - price_currency
+      - rating_summary
       - region
       - trails
       - updated_at
@@ -18650,6 +18670,12 @@ components:
         notes:
           type: string
           nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
+          nullable: true
         activities:
           type: array
           items:
@@ -18730,6 +18756,12 @@ components:
           - $ref: '#/components/schemas/NullEnum'
         notes:
           type: string
+          nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
           nullable: true
         collection:
           type: string
@@ -19315,6 +19347,12 @@ components:
           - $ref: '#/components/schemas/NullEnum'
         notes:
           type: string
+          nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
           nullable: true
         activities:
           type: array
@@ -20626,6 +20664,12 @@ components:
         notes:
           type: string
           nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
+          nullable: true
         location:
           type: string
           format: uuid
@@ -21855,6 +21899,39 @@ components:
       - latitude
       - longitude
       - name
+    RatingSummary:
+      type: object
+      properties:
+        average:
+          type: number
+          format: double
+          nullable: true
+          description: Out of 5, to one decimal place.
+        count:
+          type: integer
+          description: How many visits the average is of; 0 when it is not of visits.
+        source:
+          nullable: true
+          description: |-
+            `visits`: the average of the rated visits you may see. `location`: none is rated, so it is the location's own rating. Null: neither is rated.
+
+            * `visits` - visits
+            * `location` - location
+          oneOf:
+          - $ref: '#/components/schemas/RatingSummarySourceEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - average
+      - count
+      - source
+    RatingSummarySourceEnum:
+      enum:
+      - visits
+      - location
+      type: string
+      description: |-
+        * `visits` - visits
+        * `location` - location
     ReasonEnum:
       enum:
       - not_found
@@ -21862,6 +21939,7 @@ components:
       - hidden_visits
       - other_travelers
       - changed_notes
+      - changed_rating
       - own_files
       - in_collections
       type: string
@@ -21871,6 +21949,7 @@ components:
         * `hidden_visits` - hidden_visits
         * `other_travelers` - other_travelers
         * `changed_notes` - changed_notes
+        * `changed_rating` - changed_rating
         * `own_files` - own_files
         * `in_collections` - in_collections
     Recommendation:
@@ -24400,6 +24479,12 @@ components:
         notes:
           type: string
           nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
+          nullable: true
         activities:
           type: array
           items:
@@ -24470,6 +24555,12 @@ components:
           - $ref: '#/components/schemas/NullEnum'
         notes:
           type: string
+          nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
           nullable: true
         activities:
           type: array
@@ -24568,6 +24659,12 @@ components:
           - $ref: '#/components/schemas/NullEnum'
         notes:
           type: string
+          nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
           nullable: true
         location:
           type: string
@@ -24988,13 +25085,14 @@ components:
           allOf:
           - $ref: '#/components/schemas/ReasonEnum'
           description: |-
-            `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
+            `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `changed_rating`: one of its visits has a rating the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
 
             * `not_found` - not_found
             * `unmatched_visits` - unmatched_visits
             * `hidden_visits` - hidden_visits
             * `other_travelers` - other_travelers
             * `changed_notes` - changed_notes
+            * `changed_rating` - changed_rating
             * `own_files` - own_files
             * `in_collections` - in_collections
       required:

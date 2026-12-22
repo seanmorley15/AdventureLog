@@ -13,6 +13,7 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import BaseDocTemplate, Flowable, Frame, PageTemplate
 
 from adventures.models import Collection
+from adventures.services.visit_ratings import rating_summary
 
 from .fonts import bold_font_name, ensure_pdf_fonts
 from .maps import MapRenderer
@@ -47,6 +48,12 @@ class Ctx:
     def show_visits(self) -> bool:
         # Visits are the place's own log and are not part of a published story.
         return not self.story
+
+    def rating_of(self, location) -> Optional[float]:
+        """The rating the location's page shows this reader (``visit_ratings``); a story's reader is the public."""
+        if not hasattr(location, '_shown_rating'):
+            location._shown_rating = rating_summary(None if self.story else self.viewer, location)['average']
+        return location._shown_rating
 
     def page_of(self, key: str) -> str:
         page = self.refs.get(key)

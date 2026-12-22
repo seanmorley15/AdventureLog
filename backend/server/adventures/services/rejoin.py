@@ -11,7 +11,8 @@ and the copy goes. Nobody is notified.
 Nothing is lost: a copy is skipped, untouched, when any of its visits has no visit to go back to
 (``unmatched_visits``), or only one you can no longer see (``hidden_visits``: the original has a
 visit on those dates, but it is not yours to see, so the copy cannot go back to it), when someone else is on one of its visits (``other_travelers``), when one
-of its visits has notes the original's does not (``changed_notes``), when it holds photos, files
+of its visits has notes the original's does not (``changed_notes``) or a rating it does not
+(``changed_rating``), when it holds photos, files
 or trails of its own that are not the original's (``own_files``), or when it is in a collection
 (``in_collections``). Only your own copies of places in the collection are merged; any other id is
 ``not_found``.
@@ -76,6 +77,8 @@ def _blocker(copy, user, matches, hidden=0):
         return 'other_travelers'
     if any(visit.notes and visit.notes != original.notes for visit, original in matches):
         return 'changed_notes'
+    if any(visit.rating is not None and visit.rating != original.rating for visit, original in matches):
+        return 'changed_rating'
     theirs = set(copy.copied_from.images.values_list('image', flat=True))
     if (
         copy.attachments.exists() or copy.trails.exists()

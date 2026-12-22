@@ -229,7 +229,10 @@ export type Location = {
 	location?: string | null;
 	tags?: string[] | null;
 	description?: string | null;
+	/** The location's own rating, shown while none of its visits is rated. */
 	rating?: number | null;
+	/** What to show as its rating: the average of the visit ratings you may see, else ``rating``. */
+	rating_summary?: RatingSummary;
 	price?: number | null;
 	price_currency?: string | null;
 	link?: string | null;
@@ -819,11 +822,21 @@ export type TravelerLike = Pick<TravelerSummary, 'uuid' | 'username'> & {
 	profile_pic?: string | null;
 };
 
+export type RatingSummary = {
+	/** Out of 5, to one decimal place; null when nothing is rated. */
+	average: number | null;
+	/** How many rated visits the average is of; 0 when it is the location's own rating. */
+	count: number;
+	source: 'visits' | 'location' | null;
+};
+
 export type Visit = {
 	id: string;
 	start_date: string;
 	end_date: string;
 	notes: string;
+	/** 0–5, shared by its travelers; null when not rated. */
+	rating?: number | null;
 	timezone: string | null;
 	activities: Activity[];
 	/** Left out when the viewer may not see who was there. */

@@ -11,7 +11,7 @@ from adventures.serializers.geo_fields import CoordinateSerializerMixin
 from adventures.services import travelers
 from adventures.services.place_creator import creator_deletable_ids
 from adventures.services.travelers import perspective_user
-from .activity import LocationVisitSerializer, TrailSerializer
+from .activity import LocationVisitSerializer, RatingSummarySerializer, TrailSerializer, rating_summary
 from .common import _build_profile_pic_url
 from .media import AttachmentSerializer, MediaFieldsMixin
 
@@ -189,11 +189,12 @@ class LocationListSerializer(MediaFieldsMixin, CoordinateSerializerMixin, serial
     can_delete = serializers.SerializerMethodField()
     can_edit = serializers.SerializerMethodField()
     collections = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    rating_summary = serializers.SerializerMethodField()
 
     class Meta:
         model = Location
         fields = [
-            'id', 'name', 'rating', 'tags', 'location', 'is_public', 'collections',
+            'id', 'name', 'rating', 'rating_summary', 'tags', 'location', 'is_public', 'collections',
             'created_at', 'updated_at', 'images', 'link', 'longitude', 'latitude',
             'is_visited', 'category', 'user', 'created_by_you', 'added_by', 'can_delete', 'can_edit', 'price',
             'price_currency',
@@ -221,6 +222,10 @@ class LocationListSerializer(MediaFieldsMixin, CoordinateSerializerMixin, serial
     @extend_schema_field(serializers.BooleanField(help_text='Whether you added the place.'))
     def get_created_by_you(self, obj):
         return is_created_by_viewer(self, obj)
+
+    @extend_schema_field(RatingSummarySerializer)
+    def get_rating_summary(self, obj):
+        return rating_summary(self, obj)
 
     @extend_schema_field(serializers.JSONField(allow_null=True, help_text=ADDED_BY_HELP))
     def get_added_by(self, obj):
@@ -282,11 +287,12 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
     added_by = serializers.SerializerMethodField()
     can_delete = serializers.SerializerMethodField()
     can_edit = serializers.SerializerMethodField()
+    rating_summary = serializers.SerializerMethodField()
 
     class Meta:
         model = Location
         fields = [
-            'id', 'name', 'description', 'rating', 'tags', 'location', 
+            'id', 'name', 'description', 'rating', 'rating_summary', 'tags', 'location', 
             'is_public', 'collections', 'created_at', 'updated_at', 'images', 'link', 'longitude', 
             'latitude', 'visits', 'is_visited', 'category', 'attachments', 'user', 'created_by_you', 'added_by', 'can_delete', 'can_edit', 'city', 'country', 'region', 'trails',
             'price', 'price_currency'
@@ -298,6 +304,10 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
     @extend_schema_field(serializers.BooleanField())
     def get_created_by_you(self, instance):
         return is_created_by_viewer(self, instance)
+
+    @extend_schema_field(RatingSummarySerializer)
+    def get_rating_summary(self, instance):
+        return rating_summary(self, instance)
 
     @extend_schema_field(serializers.JSONField(allow_null=True, help_text=ADDED_BY_HELP))
     def get_added_by(self, instance):
@@ -655,8 +665,8 @@ class LocationListQuerySerializer(serializers.Serializer):
     )
     ordering = serializers.ChoiceField(
         choices=LOCATION_ORDERING, default='-updated_at',
-        help_text='`date` sorts by the latest visit you travelled on and `rating` by rating; places without one '
-        'come last.',
+        help_text='`date` sorts by the latest visit you travelled on and `rating` by the average of its visit '
+        "ratings, else the location's own rating (`rating_summary`); places without one come last.",
     )
 
 

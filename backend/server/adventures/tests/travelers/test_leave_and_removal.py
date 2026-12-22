@@ -432,6 +432,10 @@ class RejoinMergeTests(TempMedia, TravelerTestBase):
         copy_visit.save()
         self.assertEqual(self._merge([self.copy.pk]).json()['skipped'][0]['reason'], 'changed_notes')
         copy_visit.notes = ''
+        copy_visit.rating = 4
+        copy_visit.save()
+        self.assertEqual(self._merge([self.copy.pk]).json()['skipped'][0]['reason'], 'changed_rating')
+        copy_visit.rating = None
         copy_visit.save()
         ContentImage.objects.create(user=self.editor, image=ContentFile(PNG, name='new.png'), content_object=self.copy)
         self.assertEqual(self._merge([self.copy.pk]).json()['skipped'][0]['reason'], 'own_files')

@@ -6,6 +6,7 @@ from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.gis.db import models as gis_models
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from djmoney.models.fields import MoneyField
 
@@ -69,6 +70,8 @@ class Visit(models.Model):
     end_date = models.DateTimeField(null=True, blank=True)
     timezone = models.CharField(max_length=50, choices=[(tz, tz) for tz in TIMEZONES], null=True, blank=True)
     notes = models.TextField(blank=True, null=True)
+    # One rating for the visit, shared by its travelers. A location shows the average of these.
+    rating = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0), MaxValueValidator(5)])
     travelers = models.ManyToManyField(User, related_name='visits_traveled', blank=True)
     # The trip it was marked visited from. Its members see it whatever happens to the plan later.
     # None for a visit added outside any trip (and for older visits never logged from a plan).

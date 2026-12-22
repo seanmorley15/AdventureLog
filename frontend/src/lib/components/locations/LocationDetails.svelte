@@ -87,6 +87,11 @@
 	let user = $derived(currentUser);
 	let locationToEdit = $derived(editingLocation);
 
+	// Once a visit is rated, the location shows their average: its own rating is kept but not set here.
+	const ratingFromVisits = $derived(
+		editingLocation?.rating_summary?.source === 'visits' ? editingLocation.rating_summary : null
+	);
+
 	$effect(() => {
 		defaultCurrency = (user && user.default_currency) || DEFAULT_CURRENCY;
 	});
@@ -359,6 +364,7 @@
 										id="rating"
 										class="rating-hidden"
 										checked={Number.isNaN(location.rating)}
+										disabled={!!ratingFromVisits}
 									/>
 									{#each [1, 2, 3, 4, 5] as star}
 										<input
@@ -367,10 +373,11 @@
 											class="mask mask-star-2 bg-warning"
 											onclick={() => (location.rating = star)}
 											checked={location.rating === star}
+											disabled={!!ratingFromVisits}
 										/>
 									{/each}
 								</div>
-								{#if !Number.isNaN(location.rating)}
+								{#if !Number.isNaN(location.rating) && !ratingFromVisits}
 									<button
 										type="button"
 										class="btn btn-sm btn-error btn-outline gap-2"
@@ -381,6 +388,13 @@
 									</button>
 								{/if}
 							</div>
+							{#if ratingFromVisits}
+								<p class="mt-1 text-xs text-base-content/60">
+									{$t('adventures.location_rating_from_visits', {
+										values: { average: ratingFromVisits.average }
+									})}
+								</p>
+							{/if}
 						</div>
 					</div>
 

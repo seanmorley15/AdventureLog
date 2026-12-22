@@ -204,7 +204,8 @@ def _write_strip(ctx: Ctx, loc: Any, visited: bool, last_visit) -> Table:
     """"Visited on ____ Rating ○○○○○" and a few lines for notes."""
     s = ctx.styles
     prefill = format_short_date(last_visit) if visited and last_visit else ''
-    rating = FilledRating(loc.rating, size=9, gap=4) if loc.rating is not None else RatingCircles(5, size=9, gap=4)
+    shown = ctx.rating_of(loc)
+    rating = FilledRating(shown, size=9, gap=4) if shown is not None else RatingCircles(5, size=9, gap=4)
     inner_w = ctx.width - 34 - SIDE_WIDTH - 12
     row = Table([[Paragraph('VISITED ON', s['WriteLabel']), FillIn(110, prefill), Paragraph('RATING', s['WriteLabel']), rating]],
                 colWidths=[56, 118, 42, None])

@@ -473,6 +473,7 @@
           "export_id": 0,
           "images": [],
           "notes": "Earlier visit",
+          "rating": null,
           "start_date": "2025-08-01T00:00:00+00:00",
           "timezone": null
         },
@@ -540,6 +541,7 @@
             }
           ],
           "notes": "Clear skies",
+          "rating": 4.5,
           "start_date": "2026-06-02T09:00:00+00:00",
           "timezone": "Europe/Paris"
         }

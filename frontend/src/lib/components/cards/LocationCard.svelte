@@ -750,7 +750,12 @@
 						· {lastVisitDate}{/if}
 				</span>
 			{/if}
-			<CardRating rating={adventure.rating} />
+			<CardRating
+				rating={adventure.rating_summary ? adventure.rating_summary.average : adventure.rating}
+				visitCount={adventure.rating_summary?.source === 'visits'
+					? adventure.rating_summary.count
+					: 0}
+			/>
 			{#if adventurePriceLabel}
 				<span class="inline-flex items-center gap-1 text-base-content/70">
 					<Cash class="h-4 w-4" />

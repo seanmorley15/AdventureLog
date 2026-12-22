@@ -207,6 +207,7 @@
 		"date_constrain": "Constrain to collection dates",
 		"date_constrain_locked": "Visits you add here fall within the trip dates. The location's owner can log other dates.",
 		"rating": "Rating",
+		"location_rating_from_visits": "Shown: average of your visit ratings ({average}). Remove visit ratings to set this directly.",
 		"distance": "Distance",
 		"share_collection": "Share this Collection!",
 		"copy_link": "Copy Link",
@@ -2130,7 +2131,9 @@
 		"last_traveler_warning": "Nobody else is on this visit, so removing yourself deletes it, with any photos or activities on it.",
 		"companions_hint": "Traveling with someone who doesn't have an account? Mention them in the visit notes.",
 		"selected_count": "{count} of {total} selected",
-		"from_trip": "From {trip}"
+		"from_trip": "From {trip}",
+		"rated_visits": "{count, plural, one {# visit} other {# visits}}",
+		"visit_rating": "Your rating of this visit"
 	},
 	"locations": {
 		"name_required": "A name is required",
@@ -2612,6 +2615,7 @@
 		"reason_unmatched_visits": "One of its visits has no visit on the same dates here.",
 		"reason_other_travelers": "Someone else is on one of its visits.",
 		"reason_changed_notes": "You changed the notes on one of its visits.",
+		"reason_changed_rating": "You rated one of its visits differently.",
 		"reason_own_files": "It has photos, files or trails of its own.",
 		"reason_in_collections": "It is in one of your collections."
 	}

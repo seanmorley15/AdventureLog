@@ -121,7 +121,7 @@ def place_text(ctx: Ctx, location, *, description_max: int = PLACE_DESCRIPTION_M
                 out.append(P(f'Visited {format_short_date(start)}', s['ItemMeta']))
     out.extend(body_paragraphs(location.description, s['ItemBody'], max_length=description_max))
     price = format_money(location.price)
-    extras = _extras(ctx, location.rating, price, location.link)
+    extras = _extras(ctx, ctx.rating_of(location), price, location.link)
     if extras:
         out.append(extras)
     if location.tags:

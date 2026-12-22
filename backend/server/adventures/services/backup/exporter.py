@@ -347,6 +347,7 @@ class BackupExporter:
                 'end_date': ser.iso(visit.end_date),
                 'timezone': visit.timezone,
                 'notes': visit.notes,
+                'rating': visit.rating,
                 # The trip it was marked from; null when that trip is not in this file.
                 'collection_export_id': self._collection_ref(visit),
                 # Who marked it, as comment authors are kept: a restore keeps it only when that was the importer.

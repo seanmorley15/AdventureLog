@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-SKIP_REASONS = ['not_found', 'unmatched_visits', 'hidden_visits', 'other_travelers', 'changed_notes', 'own_files', 'in_collections']
+SKIP_REASONS = ['not_found', 'unmatched_visits', 'hidden_visits', 'other_travelers', 'changed_notes', 'changed_rating', 'own_files', 'in_collections']
 
 
 class MyDuplicateSerializer(serializers.Serializer):
@@ -48,7 +48,8 @@ class _SkippedSerializer(serializers.Serializer):
         'its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates '
         "that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on "
         'one of its visits. '
-        "`changed_notes`: one of its visits has notes the original's does not. `own_files`: it has photos, "
+        "`changed_notes`: one of its visits has notes the original's does not. `changed_rating`: one of its "
+        "visits has a rating the original's does not. `own_files`: it has photos, "
         "files or trails that are not the original's. `in_collections`: it is in a collection.",
     )
 

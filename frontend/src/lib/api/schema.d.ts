@@ -5029,6 +5029,7 @@ export interface components {
             description?: string | null;
             /** Format: double */
             rating?: number | null;
+            readonly rating_summary: components["schemas"]["RatingSummary"];
             tags?: string[] | null;
             location?: string | null;
             is_public?: boolean;
@@ -6133,6 +6134,7 @@ export interface components {
             description?: string | null;
             /** Format: double */
             rating?: number | null;
+            readonly rating_summary: components["schemas"]["RatingSummary"];
             tags?: string[] | null;
             location?: string | null;
             is_public?: boolean;
@@ -6228,6 +6230,7 @@ export interface components {
             readonly name: string;
             /** Format: double */
             readonly rating: number | null;
+            readonly rating_summary: components["schemas"]["RatingSummary"];
             readonly tags: string[] | null;
             readonly location: string | null;
             readonly is_public: boolean;
@@ -6268,6 +6271,7 @@ export interface components {
             description?: string | null;
             /** Format: double */
             rating?: number | null;
+            readonly rating_summary: components["schemas"]["RatingSummary"];
             tags?: string[] | null;
             location?: string | null;
             is_public?: boolean;
@@ -6349,6 +6353,8 @@ export interface components {
             end_date?: string | null;
             timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
             readonly activities: components["schemas"]["Activity"][];
             /** Format: uuid */
             readonly location: string;
@@ -6383,6 +6389,8 @@ export interface components {
             end_date?: string | null;
             timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
             /**
              * Format: uuid
              * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
@@ -6614,6 +6622,8 @@ export interface components {
             end_date?: string | null;
             timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
             readonly activities: components["schemas"]["Activity"][];
             /** Format: uuid */
             location: string;
@@ -7209,6 +7219,8 @@ export interface components {
             end_date?: string | null;
             timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
             /** Format: uuid */
             location?: string;
             /**
@@ -7772,17 +7784,40 @@ export interface components {
              */
             itinerary_date?: string;
         };
+        RatingSummary: {
+            /**
+             * Format: double
+             * @description Out of 5, to one decimal place.
+             */
+            average: number | null;
+            /** @description How many visits the average is of; 0 when it is not of visits. */
+            count: number;
+            /**
+             * @description `visits`: the average of the rated visits you may see. `location`: none is rated, so it is the location's own rating. Null: neither is rated.
+             *
+             *     * `visits` - visits
+             *     * `location` - location
+             */
+            source: (components["schemas"]["RatingSummarySourceEnum"] | components["schemas"]["NullEnum"]) | null;
+        };
+        /**
+         * @description * `visits` - visits
+         *     * `location` - location
+         * @enum {string}
+         */
+        RatingSummarySourceEnum: "visits" | "location";
         /**
          * @description * `not_found` - not_found
          *     * `unmatched_visits` - unmatched_visits
          *     * `hidden_visits` - hidden_visits
          *     * `other_travelers` - other_travelers
          *     * `changed_notes` - changed_notes
+         *     * `changed_rating` - changed_rating
          *     * `own_files` - own_files
          *     * `in_collections` - in_collections
          * @enum {string}
          */
-        ReasonEnum: "not_found" | "unmatched_visits" | "hidden_visits" | "other_travelers" | "changed_notes" | "own_files" | "in_collections";
+        ReasonEnum: "not_found" | "unmatched_visits" | "hidden_visits" | "other_travelers" | "changed_notes" | "changed_rating" | "own_files" | "in_collections";
         Recommendation: {
             id: string;
             external_id: string;
@@ -8898,6 +8933,8 @@ export interface components {
             end_date?: string | null;
             timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
             readonly activities: components["schemas"]["Activity"][];
             /** Format: uuid */
             location: string;
@@ -8925,6 +8962,8 @@ export interface components {
             end_date?: string | null;
             timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
             readonly activities: components["schemas"]["Activity"][];
             /** Format: uuid */
             location: string;
@@ -8966,6 +9005,8 @@ export interface components {
             end_date?: string | null;
             timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
             /** Format: uuid */
             location: string;
             /**
@@ -9146,13 +9187,14 @@ export interface components {
             /** Format: uuid */
             copy_id: string;
             /**
-             * @description `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
+             * @description `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `changed_rating`: one of its visits has a rating the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
              *
              *     * `not_found` - not_found
              *     * `unmatched_visits` - unmatched_visits
              *     * `hidden_visits` - hidden_visits
              *     * `other_travelers` - other_travelers
              *     * `changed_notes` - changed_notes
+             *     * `changed_rating` - changed_rating
              *     * `own_files` - own_files
              *     * `in_collections` - in_collections
              */
@@ -17673,7 +17715,7 @@ export interface operations {
                 /** @description `true`: only places with a started visit you travelled on. `false`: only places without one. */
                 is_visited?: boolean | null;
                 /**
-                 * @description `date` sorts by the latest visit you travelled on and `rating` by rating; places without one come last.
+                 * @description `date` sorts by the latest visit you travelled on and `rating` by the average of its visit ratings, else the location's own rating (`rating_summary`); places without one come last.
                  *
                  *     * `name` - name
                  *     * `-name` - -name

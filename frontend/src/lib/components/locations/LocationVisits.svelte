@@ -47,6 +47,7 @@
 	import CloseIcon from '~icons/mdi/close';
 	import ActivityComposer from '../activities/ActivityComposer.svelte';
 	import ActivityCard from '../cards/ActivityCard.svelte';
+	import CardRating from '../cards/parts/CardRating.svelte';
 	import DateInput from '../shared/DateInput.svelte';
 	import { addToast } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
@@ -174,6 +175,8 @@
 	}
 	let isEditing = $state(false);
 	let visitIdEditing: string | null = $state(null);
+	// The visit's rating, 1–5; null when not rated.
+	let visitRating: number | null = $state(null);
 	// An existing visit none of whose travelers you can see (they are all on another trip) saves
 	// without any, and the server leaves its travelers alone; only a new visit needs one picked.
 	const editingUnseenTravelers = $derived(
@@ -396,6 +399,7 @@
 						start_date: utcStartDate,
 						end_date: utcEndDate,
 						notes: note,
+						rating: visitRating,
 						timezone: selectedStartTimezone,
 						// Only sent when the picker is shown and the visit already lists people.
 						...(showTravelerPicker && selectedTravelers.length
@@ -433,6 +437,7 @@
 						start_date: utcStartDate,
 						end_date: utcEndDate,
 						notes: note,
+						rating: visitRating,
 						...(visitZone ? { timezone: visitZone } : {}),
 						device_timezone: localTimeZone(),
 						location: objectId,
@@ -455,6 +460,7 @@
 			}
 
 			note = '';
+			visitRating = null;
 			localStartDate = '';
 			localEndDate = '';
 			utcStartDate = null;
@@ -474,6 +480,7 @@
 		localStartDate = today;
 		localEndDate = today;
 		note = '';
+		visitRating = null;
 
 		utcStartDate = updateUTCDate({
 			localDate: localStartDate,
@@ -567,6 +574,7 @@
 
 		selectedTravelers = visit.travelers?.map((person) => person.uuid) ?? [];
 		note = visit.notes;
+		visitRating = visit.rating ?? null;
 		constrainDates = tripHasDates;
 		utcStartDate = visit.start_date;
 		utcEndDate = visit.end_date;
@@ -580,6 +588,7 @@
 		visitIdEditing = null;
 		resetTravelers();
 		note = '';
+		visitRating = null;
 		localStartDate = '';
 		localEndDate = '';
 		utcStartDate = null;
@@ -821,6 +830,39 @@
 						></textarea>
 					</div>
 
+					<div>
+						<span class="field-label" id="visit-rating-label">{$t('visits.visit_rating')}</span>
+						<div class="mt-1 flex items-center gap-3">
+							<div class="rating" role="radiogroup" aria-labelledby="visit-rating-label">
+								<input
+									type="radio"
+									name="visit-rating"
+									class="rating-hidden"
+									checked={visitRating === null}
+								/>
+								{#each [1, 2, 3, 4, 5] as star}
+									<input
+										type="radio"
+										name="visit-rating"
+										class="mask mask-star-2 bg-warning"
+										aria-label={`${star}/5`}
+										checked={visitRating === star}
+										onclick={() => (visitRating = star)}
+									/>
+								{/each}
+							</div>
+							{#if visitRating !== null}
+								<button
+									type="button"
+									class="btn btn-ghost btn-xs"
+									onclick={() => (visitRating = null)}
+								>
+									{$t('adventures.remove')}
+								</button>
+							{/if}
+						</div>
+					</div>
+
 					<div class="flex flex-wrap justify-end gap-2">
 						{#if visitIdEditing}
 							<button
@@ -1000,6 +1042,10 @@
 														– {formatDateInTimezone(visit.end_date, null, dateFormat)}
 													{/if}
 												</div>
+
+												{#if visit.rating}
+													<CardRating rating={visit.rating} />
+												{/if}
 
 												{#if visit.notes}
 													<p

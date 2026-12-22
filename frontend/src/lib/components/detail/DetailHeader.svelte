@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { ContentImage } from '#lib/types.js';
 	import DetailBanner from './DetailBanner.svelte';
+	import { t } from 'svelte-i18n';
 	import Star from '~icons/mdi/star';
 	import StarOutline from '~icons/mdi/star-outline';
 
@@ -11,6 +12,8 @@
 		emoji?: string | null;
 		/** 0–5. Omit to hide. */
 		rating?: number | null;
+		/** When the rating is an average of rated visits, how many: shown as "4.3 · 3 visits". */
+		visitCount?: number;
 		images?: ContentImage[];
 		onOpenImage?: (index: number) => void;
 		/** Badges under the title. */
@@ -25,6 +28,7 @@
 		title,
 		emoji = null,
 		rating = null,
+		visitCount = 0,
 		images = [],
 		onOpenImage,
 		chips,
@@ -57,7 +61,13 @@
 								<StarOutline class="h-4 w-4 opacity-50" />
 							{/if}
 						{/each}
-						<span class="ml-1 text-xs text-base-content/60">{rating}/5</span>
+						<span class="ml-1 text-xs text-base-content/60">
+							{#if visitCount > 0}
+								{rating} · {$t('visits.rated_visits', { values: { count: visitCount } })}
+							{:else}
+								{rating}/5
+							{/if}
+						</span>
 					</div>
 				{/if}
 				{#if chips}

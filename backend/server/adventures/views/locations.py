@@ -3,8 +3,8 @@ import logging
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis.db.models.functions import Distance
 from django.db import transaction
-from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, Subquery, prefetch_related_objects
-from django.db.models.functions import Lower
+from django.db.models import Avg, Count, Exists, F, OuterRef, Prefetch, Q, Subquery, prefetch_related_objects
+from django.db.models.functions import Coalesce, Lower
 from django.http import Http404, HttpResponse
 from django.utils import timezone
 from drf_spectacular.utils import (
@@ -235,7 +235,10 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
 
     @staticmethod
     def _order(queryset, ordering, user):
-        """``date`` is the latest start of a visit ``user`` travelled on; places they have none at come last."""
+        """
+        ``date`` is the latest start of a visit ``user`` travelled on, ``rating`` the ``rating_summary`` average;
+        places without one come last.
+        """
         descending = ordering.startswith('-')
         field = ordering.lstrip('-')
         if field == 'name':
@@ -244,6 +247,14 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
             latest = Visit.objects.filter(location_id=OuterRef('pk'), travelers=user).order_by('-start_date')
             queryset = queryset.annotate(latest_visit=Subquery(latest.values('start_date')[:1]))
             expression = F('latest_visit')
+        elif field == 'rating':
+            # ``rating_summary``: the mean of the visit ratings, else the location's own. Over all its visits.
+            mean = (
+                Visit.objects.filter(location_id=OuterRef('pk'), rating__isnull=False)
+                .values('location_id').annotate(mean=Avg('rating')).values('mean')
+            )
+            queryset = queryset.annotate(summary_rating=Coalesce(Subquery(mean), F('rating')))
+            expression = F('summary_rating')
         else:
             expression = F(field)
         ordered = expression.desc(nulls_last=True) if descending else expression.asc(nulls_last=True)
@@ -464,7 +475,9 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         location = self.get_object()
         try:
             location = get_location_for_share(location.id)
-            png_bytes = build_share_image(location, aspect, resolve_share_page_url(request, f'/locations/{location.id}'))
+            png_bytes = build_share_image(
+                location, aspect, resolve_share_page_url(request, f'/locations/{location.id}'), requester=request,
+            )
         except Exception:
             logger.exception('Failed to generate share image for location %s', location.id)
             raise APIError('The share image could not be made. Please try again later.', code='server_error', status=500)

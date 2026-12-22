@@ -206,6 +206,7 @@
 			description: locationToEdit?.description || null,
 			tags: locationToEdit?.tags || [],
 			rating: locationToEdit?.rating ?? NaN,
+			rating_summary: locationToEdit?.rating_summary,
 			price: locationToEdit?.price ?? null,
 			price_currency: locationToEdit?.price_currency ?? null,
 			is_public: locationToEdit?.is_public ?? false,
@@ -272,6 +273,14 @@
 
 		void loadIntegrations();
 	});
+
+	// A visit's rating changes the location's average, which the server works out.
+	async function refreshRatingSummary() {
+		const id = location.id;
+		const res = await fetch(`/api/locations/${id}/`).catch(() => null);
+		const full = res?.ok ? await res.json().catch(() => null) : null;
+		if (full && location.id === id) location.rating_summary = full.rating_summary;
+	}
 
 	// Escape can reach close() twice (the box's keydown, then the dialog's own cancel): tell the parent once.
 	let closed = false;
@@ -515,9 +524,11 @@
 					on:close={() => close()}
 					on:visitAdded={() => {
 						didSave = true;
+						void refreshRatingSummary();
 					}}
 					on:visitRemoved={() => {
 						didSave = true;
+						void refreshRatingSummary();
 					}}
 					measurementSystem={user?.measurement_system || 'metric'}
 					{collection}

@@ -3,6 +3,7 @@
 import logging
 from adventures.serializers.common import _build_profile_pic_url
 from adventures.services.travelers import visible_travelers
+from adventures.services.visit_ratings import summarize
 from adventures.models import Activity, Collection, Trail, Visit
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
@@ -548,7 +549,7 @@ class VisitSerializer(serializers.ModelSerializer):
     class Meta:
         model = Visit
         fields = [
-            'id', 'start_date', 'end_date', 'timezone', 'notes', 'activities', 'location', 'collection',
+            'id', 'start_date', 'end_date', 'timezone', 'notes', 'rating', 'activities', 'location', 'collection',
             'travelers', 'traveler_uuids', 'device_timezone', 'place_on_day', 'you_went', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
@@ -620,15 +621,20 @@ class VisitSerializer(serializers.ModelSerializer):
 
 
 def _location_rows(serializer, location):
-    """The locations of the list ``location`` is serialized in (already loaded), or just it."""
+    """
+    The locations of the list ``location`` is serialized in (already loaded), or just it. Called from
+    a location's own serializer or from one nested in it (its visits).
+    """
     from django.db.models import QuerySet
 
-    place_serializer = getattr(serializer, 'parent', None)
-    rows = getattr(getattr(place_serializer, 'parent', None), 'instance', None)
-    if isinstance(rows, QuerySet):
-        rows = rows._result_cache
-    if isinstance(rows, (list, tuple)) and any(getattr(row, 'pk', None) == location.pk for row in rows):
-        return rows
+    node = getattr(serializer, 'parent', None)
+    while node is not None:
+        rows = getattr(node, 'instance', None)
+        if isinstance(rows, QuerySet):
+            rows = rows._result_cache
+        if isinstance(rows, (list, tuple)) and any(getattr(row, 'pk', None) == location.pk for row in rows):
+            return rows
+        node = getattr(node, 'parent', None)
     return [location]
 
 
@@ -654,6 +660,34 @@ def shown_visit_ids(serializer, location):
         memo['visits'] |= visit_access.shown_visit_ids(request, rows)
         memo['locations'].update(rows)
     return memo['visits']
+
+
+class RatingSummarySerializer(serializers.Serializer):
+    average = serializers.FloatField(allow_null=True, help_text='Out of 5, to one decimal place.')
+    count = serializers.IntegerField(help_text='How many visits the average is of; 0 when it is not of visits.')
+    source = serializers.ChoiceField(
+        choices=['visits', 'location'], allow_null=True,
+        help_text='`visits`: the average of the rated visits you may see. `location`: none is rated, so it is '
+        "the location's own rating. Null: neither is rated.",
+    )
+
+
+def rating_summary(serializer, location):
+    """
+    ``visit_ratings.summarize`` over the ratings of ``location``'s visits the viewer may see
+    (``shown_visit_ids``). One query answers every row of the list.
+    """
+    shown = shown_visit_ids(serializer, location)
+    context = serializer.context if isinstance(serializer.context, dict) else {}
+    memo = context.setdefault('_visit_ratings', {})
+    if location.pk not in memo:
+        rows = [row.pk for row in _location_rows(serializer, location) if row.pk not in memo]
+        for pk in rows:
+            memo[pk] = []
+        rated = Visit.objects.filter(location_id__in=rows, rating__isnull=False)
+        for location_id, visit_id, rating in rated.values_list('location_id', 'pk', 'rating'):
+            memo[location_id].append((visit_id, rating))
+    return summarize(location, [rating for visit_id, rating in memo[location.pk] if shown is None or visit_id in shown])
 
 
 class VisibleVisitListSerializer(serializers.ListSerializer):

@@ -321,10 +321,11 @@
 				country: adventure.country,
 				created_at: adventure.created_at,
 				updated_at: adventure.updated_at,
+				// The draft starts from this rating, so a non-finite one means it was removed (or never set).
 				rating:
 					typeof locationDraft.rating === 'number' && Number.isFinite(locationDraft.rating)
 						? locationDraft.rating
-						: adventure.rating,
+						: null,
 				latitude: Number.isFinite(locationDraft.latitude)
 					? locationDraft.latitude
 					: adventure.latitude,
@@ -480,7 +481,8 @@
 	<DetailHeader
 		title={adventure.name}
 		emoji={adventure.category?.icon}
-		rating={adventure.rating}
+		rating={adventure.rating_summary ? adventure.rating_summary.average : adventure.rating}
+		visitCount={adventure.rating_summary?.source === 'visits' ? adventure.rating_summary.count : 0}
 		images={adventure.images ?? []}
 		onOpenImage={openImageModal}
 	>
