@@ -381,6 +381,7 @@ class BackupRestorer(DayPlanRestore):
         self.summary['trails'] += 1
 
     def _visit(self, location, location_export_id, visit_data):
+        cost, cost_currency = ser.parse_money(visit_data.get('cost'), visit_data.get('cost_currency'))  # absent in older files
         visit = Visit.objects.create(
             location=location,
             start_date=visit_data.get('start_date'),
@@ -388,6 +389,8 @@ class BackupRestorer(DayPlanRestore):
             timezone=timezone_or_none(visit_data.get('timezone')),
             notes=visit_data.get('notes'),
             rating=visit_data.get('rating'),  # absent in older files
+            cost=cost,
+            cost_currency=cost_currency,
             collection=self._collection_of(visit_data),
             # Kept only when the importer marked it (as a comment keeps its author); absent in older files.
             created_by=self.user if str(visit_data.get('created_by_user_uuid') or '') == str(self.user.uuid) else None,

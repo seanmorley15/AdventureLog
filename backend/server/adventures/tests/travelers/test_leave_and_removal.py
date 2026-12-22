@@ -8,6 +8,7 @@ from unittest import mock
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from djmoney.money import Money
 
 from adventures.models import (
     Activity, Collection, CollectionActivity, CollectionMember, ContentImage, Location, Notification, Visit,
@@ -436,6 +437,10 @@ class RejoinMergeTests(TempMedia, TravelerTestBase):
         copy_visit.save()
         self.assertEqual(self._merge([self.copy.pk]).json()['skipped'][0]['reason'], 'changed_rating')
         copy_visit.rating = None
+        copy_visit.cost = Money(12, 'EUR')
+        copy_visit.save()
+        self.assertEqual(self._merge([self.copy.pk]).json()['skipped'][0]['reason'], 'changed_cost')
+        copy_visit.cost = None
         copy_visit.save()
         ContentImage.objects.create(user=self.editor, image=ContentFile(PNG, name='new.png'), content_object=self.copy)
         self.assertEqual(self._merge([self.copy.pk]).json()['skipped'][0]['reason'], 'own_files')

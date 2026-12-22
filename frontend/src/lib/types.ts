@@ -837,6 +837,9 @@ export type Visit = {
 	notes: string;
 	/** 0–5, shared by its travelers; null when not rated. */
 	rating?: number | null;
+	/** What it cost (a decimal string), in ``cost_currency``; null when not recorded. */
+	cost?: string | number | null;
+	cost_currency?: string | null;
 	timezone: string | null;
 	activities: Activity[];
 	/** Left out when the viewer may not see who was there. */

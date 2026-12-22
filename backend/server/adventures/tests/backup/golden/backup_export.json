@@ -468,6 +468,8 @@
           "activities": [],
           "attachments": [],
           "collection_export_id": null,
+          "cost": null,
+          "cost_currency": null,
           "created_by_user_uuid": null,
           "end_date": null,
           "export_id": 0,
@@ -526,6 +528,8 @@
             }
           ],
           "collection_export_id": null,
+          "cost": "42.00",
+          "cost_currency": "EUR",
           "created_by_user_uuid": "<user-owner>",
           "end_date": "2026-06-02T17:00:00+00:00",
           "export_id": 1,

@@ -6355,6 +6355,9 @@ export interface components {
             notes?: string | null;
             /** Format: double */
             rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
+            readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
             /** Format: uuid */
             readonly location: string;
@@ -6391,6 +6394,8 @@ export interface components {
             notes?: string | null;
             /** Format: double */
             rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
             /**
              * Format: uuid
              * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
@@ -6643,6 +6648,9 @@ export interface components {
             notes?: string | null;
             /** Format: double */
             rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
+            readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
             /** Format: uuid */
             location: string;
@@ -7240,6 +7248,8 @@ export interface components {
             notes?: string | null;
             /** Format: double */
             rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
             /** Format: uuid */
             location?: string;
             /**
@@ -7832,11 +7842,12 @@ export interface components {
          *     * `other_travelers` - other_travelers
          *     * `changed_notes` - changed_notes
          *     * `changed_rating` - changed_rating
+         *     * `changed_cost` - changed_cost
          *     * `own_files` - own_files
          *     * `in_collections` - in_collections
          * @enum {string}
          */
-        ReasonEnum: "not_found" | "unmatched_visits" | "hidden_visits" | "other_travelers" | "changed_notes" | "changed_rating" | "own_files" | "in_collections";
+        ReasonEnum: "not_found" | "unmatched_visits" | "hidden_visits" | "other_travelers" | "changed_notes" | "changed_rating" | "changed_cost" | "own_files" | "in_collections";
         Recommendation: {
             id: string;
             external_id: string;
@@ -8954,6 +8965,9 @@ export interface components {
             notes?: string | null;
             /** Format: double */
             rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
+            readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
             /** Format: uuid */
             location: string;
@@ -8983,6 +8997,9 @@ export interface components {
             notes?: string | null;
             /** Format: double */
             rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
+            readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
             /** Format: uuid */
             location: string;
@@ -9026,6 +9043,8 @@ export interface components {
             notes?: string | null;
             /** Format: double */
             rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
             /** Format: uuid */
             location: string;
             /**
@@ -9206,7 +9225,7 @@ export interface components {
             /** Format: uuid */
             copy_id: string;
             /**
-             * @description `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `changed_rating`: one of its visits has a rating the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
+             * @description `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `changed_rating`: one of its visits has a rating the original's does not. `changed_cost`: one of its visits has a cost the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
              *
              *     * `not_found` - not_found
              *     * `unmatched_visits` - unmatched_visits
@@ -9214,6 +9233,7 @@ export interface components {
              *     * `other_travelers` - other_travelers
              *     * `changed_notes` - changed_notes
              *     * `changed_rating` - changed_rating
+             *     * `changed_cost` - changed_cost
              *     * `own_files` - own_files
              *     * `in_collections` - in_collections
              */

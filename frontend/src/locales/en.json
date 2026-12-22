@@ -383,6 +383,7 @@
 		"attachment_update_error": "Error updating attachment",
 		"activities": {},
 		"price": "Price",
+		"expected_price": "Expected price",
 		"filters_and_stats": "Filters & Stats",
 		"travel_progress": "Travel Progress",
 		"left_collection_message": "Successfully left collection",
@@ -2134,6 +2135,7 @@
 		"from_trip": "From {trip}",
 		"rated_visits": "{count, plural, one {# visit} other {# visits}}",
 		"visit_rating": "Your rating of this visit",
+		"visit_cost": "What it cost",
 		"rate_stars": "{count, plural, one {# star} other {# stars}}",
 		"rate_or_note": "Rate or add a note"
 	},
@@ -2391,6 +2393,8 @@
 		"currency": "Currency",
 		"currencies": "Currencies",
 		"no_priced_items": "Add prices to locations, lodging, or transportation to see trip totals by currency.",
+		"cost_actual": "Spent",
+		"cost_expected": "Expected",
 		"statistics": "Statistics"
 	},
 	"currencies": {
@@ -2619,6 +2623,7 @@
 		"reason_other_travelers": "Someone else is on one of its visits.",
 		"reason_changed_notes": "You changed the notes on one of its visits.",
 		"reason_changed_rating": "You rated one of its visits differently.",
+		"reason_changed_cost": "You recorded a different cost for one of its visits.",
 		"reason_own_files": "It has photos, files or trails of its own.",
 		"reason_in_collections": "It is in one of your collections."
 	}

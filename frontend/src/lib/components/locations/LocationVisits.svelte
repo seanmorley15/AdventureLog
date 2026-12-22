@@ -7,9 +7,12 @@
 		Activity,
 		Visit,
 		TransportationVisit,
-		TravelerSummary
+		TravelerSummary,
+		MoneyValue
 	} from '#lib/types.js';
 	import { travelerName } from '#lib/travelers.js';
+	import { DEFAULT_CURRENCY, formatMoney, toMoneyValue } from '#lib/money.js';
+	import MoneyInput from '../shared/MoneyInput.svelte';
 	import { visitFormZone } from '#lib/collections/plan.js';
 	import TravelerPicker from './TravelerPicker.svelte';
 	import VisitTravelers from './VisitTravelers.svelte';
@@ -178,6 +181,10 @@
 	let visitIdEditing: string | null = $state(null);
 	// The visit's rating, 1–5; null when not rated.
 	let visitRating: number | null = $state(null);
+	// What the visit cost; its currency starts as the user's preferred one.
+	const defaultCurrency: string = page.data?.user?.default_currency || DEFAULT_CURRENCY;
+	const noCost = (): MoneyValue => ({ amount: null, currency: defaultCurrency });
+	let visitCost: MoneyValue = $state(noCost());
 	// An existing visit none of whose travelers you can see (they are all on another trip) saves
 	// without any, and the server leaves its travelers alone; only a new visit needs one picked.
 	const editingUnseenTravelers = $derived(
@@ -401,6 +408,8 @@
 						end_date: utcEndDate,
 						notes: note,
 						rating: visitRating,
+						cost: visitCost.amount,
+						cost_currency: visitCost.currency || defaultCurrency,
 						timezone: selectedStartTimezone,
 						// Only sent when the picker is shown and the visit already lists people.
 						...(showTravelerPicker && selectedTravelers.length
@@ -439,6 +448,8 @@
 						end_date: utcEndDate,
 						notes: note,
 						rating: visitRating,
+						cost: visitCost.amount,
+						cost_currency: visitCost.currency || defaultCurrency,
 						...(visitZone ? { timezone: visitZone } : {}),
 						device_timezone: localTimeZone(),
 						location: objectId,
@@ -462,6 +473,7 @@
 
 			note = '';
 			visitRating = null;
+			visitCost = noCost();
 			localStartDate = '';
 			localEndDate = '';
 			utcStartDate = null;
@@ -482,6 +494,7 @@
 		localEndDate = today;
 		note = '';
 		visitRating = null;
+		visitCost = noCost();
 
 		utcStartDate = updateUTCDate({
 			localDate: localStartDate,
@@ -576,6 +589,7 @@
 		selectedTravelers = visit.travelers?.map((person) => person.uuid) ?? [];
 		note = visit.notes;
 		visitRating = visit.rating ?? null;
+		visitCost = toMoneyValue(visit.cost ?? null, visit.cost_currency, defaultCurrency);
 		constrainDates = tripHasDates;
 		utcStartDate = visit.start_date;
 		utcEndDate = visit.end_date;
@@ -590,6 +604,7 @@
 		resetTravelers();
 		note = '';
 		visitRating = null;
+		visitCost = noCost();
 		localStartDate = '';
 		localEndDate = '';
 		utcStartDate = null;
@@ -842,6 +857,13 @@
 						</div>
 					</div>
 
+					<MoneyInput
+						label={$t('visits.visit_cost')}
+						value={visitCost}
+						{defaultCurrency}
+						on:change={(event) => (visitCost = event.detail)}
+					/>
+
 					<div class="flex flex-wrap justify-end gap-2">
 						{#if visitIdEditing}
 							<button
@@ -1022,8 +1044,20 @@
 													{/if}
 												</div>
 
-												{#if visit.rating}
-													<CardRating rating={visit.rating} />
+												{#if visit.rating || visit.cost != null}
+													<div class="flex flex-wrap items-center gap-2">
+														{#if visit.rating}
+															<CardRating rating={visit.rating} />
+														{/if}
+														{#if visit.cost != null}
+															<span
+																class="badge badge-ghost badge-sm"
+																title={$t('visits.visit_cost')}
+															>
+																{formatMoney(toMoneyValue(visit.cost, visit.cost_currency))}
+															</span>
+														{/if}
+													</div>
 												{/if}
 
 												{#if visit.notes}

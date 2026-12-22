@@ -342,7 +342,7 @@
 						</div>
 
 						<MoneyInput
-							label={$t('adventures.price')}
+							label={$t('adventures.expected_price')}
 							value={moneyValue}
 							{defaultCurrency}
 							on:change={(event) => {

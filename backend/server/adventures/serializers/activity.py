@@ -5,6 +5,7 @@ from adventures.serializers.common import _build_profile_pic_url
 from adventures.services.travelers import visible_travelers
 from adventures.services.visit_ratings import summarize
 from adventures.models import Activity, Collection, Trail, Visit
+from djmoney.money import Money
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 from core.serializers import CustomModelSerializer, reject_end_before_start
@@ -549,10 +550,17 @@ class VisitSerializer(serializers.ModelSerializer):
     class Meta:
         model = Visit
         fields = [
-            'id', 'start_date', 'end_date', 'timezone', 'notes', 'rating', 'activities', 'location', 'collection',
-            'travelers', 'traveler_uuids', 'device_timezone', 'place_on_day', 'you_went', 'created_at', 'updated_at',
+            'id', 'start_date', 'end_date', 'timezone', 'notes', 'rating', 'cost', 'cost_currency', 'activities',
+            'location', 'collection', 'travelers', 'traveler_uuids', 'device_timezone', 'place_on_day', 'you_went',
+            'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate_cost(self, value):
+        """A cost comes with its currency (``cost_currency``); the money field leaves it a bare number without."""
+        if value is not None and not isinstance(value, Money):
+            raise serializers.ValidationError('Send cost_currency with a cost.')
+        return value
 
     def validate_traveler_uuids(self, value):
         """Turn the uuids into users. One that names nobody is refused like someone who may not be named."""

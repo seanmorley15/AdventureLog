@@ -18676,6 +18676,17 @@ components:
           maximum: 5
           minimum: 0
           nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        cost_currency:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PriceCurrencyEnum'
+          - $ref: '#/components/schemas/NullEnum'
         activities:
           type: array
           items:
@@ -18724,6 +18735,7 @@ components:
       required:
       - activities
       - collection_name
+      - cost_currency
       - created_at
       - location
       - travelers
@@ -18762,6 +18774,11 @@ components:
           format: double
           maximum: 5
           minimum: 0
+          nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
           nullable: true
         collection:
           type: string
@@ -19395,6 +19412,17 @@ components:
           maximum: 5
           minimum: 0
           nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        cost_currency:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PriceCurrencyEnum'
+          - $ref: '#/components/schemas/NullEnum'
         activities:
           type: array
           items:
@@ -19442,6 +19470,7 @@ components:
             as sent when marking); null without one.
       required:
       - activities
+      - cost_currency
       - created_at
       - id
       - location
@@ -20710,6 +20739,11 @@ components:
           format: double
           maximum: 5
           minimum: 0
+          nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
           nullable: true
         location:
           type: string
@@ -21981,6 +22015,7 @@ components:
       - other_travelers
       - changed_notes
       - changed_rating
+      - changed_cost
       - own_files
       - in_collections
       type: string
@@ -21991,6 +22026,7 @@ components:
         * `other_travelers` - other_travelers
         * `changed_notes` - changed_notes
         * `changed_rating` - changed_rating
+        * `changed_cost` - changed_cost
         * `own_files` - own_files
         * `in_collections` - in_collections
     Recommendation:
@@ -24526,6 +24562,17 @@ components:
           maximum: 5
           minimum: 0
           nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        cost_currency:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PriceCurrencyEnum'
+          - $ref: '#/components/schemas/NullEnum'
         activities:
           type: array
           items:
@@ -24566,6 +24613,7 @@ components:
           readOnly: true
       required:
       - activities
+      - cost_currency
       - created_at
       - id
       - location
@@ -24603,6 +24651,17 @@ components:
           maximum: 5
           minimum: 0
           nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        cost_currency:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PriceCurrencyEnum'
+          - $ref: '#/components/schemas/NullEnum'
         activities:
           type: array
           items:
@@ -24656,6 +24715,7 @@ components:
           description: The stop `place_on_day` placed, or null.
       required:
       - activities
+      - cost_currency
       - created_at
       - id
       - location
@@ -24706,6 +24766,11 @@ components:
           format: double
           maximum: 5
           minimum: 0
+          nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
           nullable: true
         location:
           type: string
@@ -25126,7 +25191,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/ReasonEnum'
           description: |-
-            `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `changed_rating`: one of its visits has a rating the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
+            `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `changed_rating`: one of its visits has a rating the original's does not. `changed_cost`: one of its visits has a cost the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
 
             * `not_found` - not_found
             * `unmatched_visits` - unmatched_visits
@@ -25134,6 +25199,7 @@ components:
             * `other_travelers` - other_travelers
             * `changed_notes` - changed_notes
             * `changed_rating` - changed_rating
+            * `changed_cost` - changed_cost
             * `own_files` - own_files
             * `in_collections` - in_collections
       required:

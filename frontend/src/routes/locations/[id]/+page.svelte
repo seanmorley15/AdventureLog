@@ -704,8 +704,20 @@
 															{$t('visits.from_trip', { values: { trip: visit.collection_name } })}
 														</a>
 													{/if}
-													{#if visit.rating != null}
-														<div class="mt-2"><CardRating rating={visit.rating} /></div>
+													{#if visit.rating != null || visit.cost != null}
+														<div class="mt-2 flex flex-wrap items-center gap-2">
+															{#if visit.rating != null}
+																<CardRating rating={visit.rating} />
+															{/if}
+															{#if visit.cost != null}
+																<span
+																	class="badge badge-ghost badge-sm"
+																	title={$t('visits.visit_cost')}
+																>
+																	{formatMoney(toMoneyValue(visit.cost, visit.cost_currency))}
+																</span>
+															{/if}
+														</div>
 													{/if}
 													{#if visit.notes}
 														<div class="mt-3 rounded-lg bg-base-200 p-3">
@@ -1036,7 +1048,7 @@
 							</DetailFact>
 						{/if}
 						{#if adventurePriceLabel}
-							<DetailFact label={$t('adventures.price')} icon={CashMultiple}>
+							<DetailFact label={$t('adventures.expected_price')} icon={CashMultiple}>
 								<span class="font-semibold">{adventurePriceLabel}</span>
 							</DetailFact>
 						{/if}

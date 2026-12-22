@@ -583,6 +583,20 @@ export function isTripVisit(
 	return Boolean(start && from && to && from <= start && start <= to);
 }
 
+/** The visits of this trip among a trip location's ``visits``, the ones its ``trip_visit`` counts. */
+export function tripVisitsAt(
+	collection: Pick<Collection, 'id' | 'start_date' | 'end_date'>,
+	location: Pick<Location, 'visits' | 'trip_visit'> | null | undefined
+): Visit[] {
+	// The server's state names the trip's visits here. Another trip's visit reads with no trip to
+	// someone not on it, so the client's own rule (``isTripVisit``) is only for a payload without one.
+	const state = tripVisitState(location);
+	const counted = state ? new Set(state.visitIds) : null;
+	return (location?.visits ?? []).filter((visit) =>
+		counted ? counted.has(String(visit.id)) : isTripVisit(collection, visit)
+	);
+}
+
 /**
  * The latest visit of this trip to a location that is not on the plan (marked from "Not on plan",
  * or kept when its stop was removed), so its row shows it was visited instead of Mark visited.
@@ -591,13 +605,7 @@ export function tripVisitOf(collection: Collection, locationId: string): Visit |
 	const location = (collection.locations ?? []).find(
 		(entry) => String(entry.id) === String(locationId)
 	);
-	// The server's state names the trip's visits here. Another trip's visit reads with no trip to
-	// someone not on it, so the client's own rule (``isTripVisit``) is only for a payload without one.
-	const state = tripVisitState(location);
-	const counted = state ? new Set(state.visitIds) : null;
-	const visits = (location?.visits ?? []).filter((visit) =>
-		counted ? counted.has(String(visit.id)) : isTripVisit(collection, visit)
-	);
+	const visits = tripVisitsAt(collection, location);
 	visits.sort((a, b) => String(b.start_date ?? '').localeCompare(String(a.start_date ?? '')));
 	return visits[0] ?? null;
 }

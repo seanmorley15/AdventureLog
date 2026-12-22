@@ -34,9 +34,18 @@
 						<span class="badge badge-outline badge-sm">{group.currency}</span>
 						<span class="text-lg font-bold">{group.formattedTotal}</span>
 					</div>
-					{#each group.categories as category (`${group.currency}-${category.category}`)}
+					{#each group.categories as category (`${group.currency}-${category.category}-${category.kind ?? ''}`)}
 						<div class="flex items-center justify-between text-sm">
-							<span class="opacity-70">{category.label} ({category.count})</span>
+							<span class="opacity-70">
+								{category.label} ({category.count})
+								{#if category.kind}
+									<span class="badge badge-ghost badge-xs ml-1">
+										{category.kind === 'actual'
+											? $t('collections.cost_actual')
+											: $t('collections.cost_expected')}
+									</span>
+								{/if}
+							</span>
 							<span class="font-semibold">{category.formattedTotal}</span>
 						</div>
 					{/each}

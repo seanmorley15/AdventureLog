@@ -559,7 +559,7 @@ def take_my_visits(original, user, collection=None, take_uploads=False):
     Give ``user`` their own copy of a location they travelled to but don't own.
 
     The copy keeps the original's name and gets a copy of each visit they travelled on (dates,
-    timezone, notes and rating), with them as its only traveler; one they had yet to confirm still waits. They are then removed from the original
+    timezone, notes, rating and cost), with them as its only traveler; one they had yet to confirm still waits. They are then removed from the original
     visits (see ``detach_if_traveler``), so nothing is counted twice. The photos, attachments and
     activities they added to those visits are copied too (``copy_visit_uploads``), sharing the
     stored files, so deleting either side never removes the other's; other people's stay behind.
@@ -592,7 +592,7 @@ def take_my_visits(original, user, collection=None, take_uploads=False):
         for visit in mine:
             moved = Visit.objects.create(
                 location=copy, start_date=visit.start_date, end_date=visit.end_date,
-                timezone=visit.timezone, notes=visit.notes, rating=visit.rating,
+                timezone=visit.timezone, notes=visit.notes, rating=visit.rating, cost=visit.cost,
             )
             moved.travelers.set([user])
             copying.copy_visit_uploads(visit, moved, user)

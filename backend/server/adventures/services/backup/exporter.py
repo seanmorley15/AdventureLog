@@ -341,6 +341,7 @@ class BackupExporter:
         for visit_index, visit in enumerate(self._visits(location)):
             self.visit_refs[visit.id] = [index, visit_index]
             images = self._mine(location, visit.images)
+            cost, cost_currency = ser.money_fields(visit.cost)
             data['visits'].append({
                 'export_id': visit_index,
                 'start_date': ser.iso(visit.start_date),
@@ -348,6 +349,8 @@ class BackupExporter:
                 'timezone': visit.timezone,
                 'notes': visit.notes,
                 'rating': visit.rating,
+                'cost': cost,
+                'cost_currency': cost_currency,
                 # The trip it was marked from; null when that trip is not in this file.
                 'collection_export_id': self._collection_ref(visit),
                 # Who marked it, as comment authors are kept: a restore keeps it only when that was the importer.

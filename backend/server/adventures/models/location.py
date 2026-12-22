@@ -72,6 +72,8 @@ class Visit(models.Model):
     notes = models.TextField(blank=True, null=True)
     # One rating for the visit, shared by its travelers. A location shows the average of these.
     rating = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0), MaxValueValidator(5)])
+    # What the visit cost, in its own currency; the location's price is what was expected.
+    cost = MoneyField(max_digits=12, decimal_places=2, null=True, blank=True)
     travelers = models.ManyToManyField(User, related_name='visits_traveled', blank=True)
     # The trip it was marked visited from. Its members see it whatever happens to the plan later.
     # None for a visit added outside any trip (and for older visits never logged from a plan).
