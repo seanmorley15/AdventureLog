@@ -19,7 +19,7 @@ turns it on:
 A note or checklist item marked ``is_private`` stays hidden even when its group
 is on. Categories, tags, visits, and members are not part of the story, except
 that a place's photos include the photos of this trip's visits there, each
-naming its visit (``LocationSerializer.get_images``).
+naming its visit (``services.gallery``, shared with the story PDF).
 """
 from __future__ import annotations
 from adventures.services.visit_ratings import rating_summaries

@@ -12,7 +12,8 @@
 	let { title, subtitle = '', onClose, children }: Props = $props();
 
 	// Escape closes this dialog only: not an editor or modal it is opened from, which would hear the
-	// key or the browser's close request and close too.
+	// key or the browser's close request and close too. Heard in the box, and at the window for when
+	// focus has dropped to the page (a removed photo, a button that went disabled).
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key !== 'Escape') return;
 		event.preventDefault();
@@ -25,6 +26,8 @@
 		if (!box.contains(document.activeElement)) box.focus();
 	}
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 <dialog class="modal modal-open modal-bottom md:modal-middle backdrop-blur-xs" open>
 	<div

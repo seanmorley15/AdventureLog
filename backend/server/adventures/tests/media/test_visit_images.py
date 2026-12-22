@@ -64,6 +64,14 @@ class VisitImagesTests(TempMedia, TravelerTestBase):
         self.as_user(self.viewer)
         self.assertEqual(self.upload(editors).status_code, 403)
 
+    def photos_outside_the_trip(self):
+        """Not part of the trip: a visit marked from another trip holding the hut, and one before the trip."""
+        other_trip = Collection.objects.create(user=self.owner, name='Other', type='trip')
+        self.hut.collections.add(other_trip)
+        elsewhere = self.photo(self.owner, self.visit([self.owner], june(2), collection=other_trip), 'other.png')
+        earlier = self.photo(self.owner, self.visit([self.owner], utc(2026, 5, 1)), 'earlier.png')
+        return elsewhere, earlier
+
     @override_settings(ALLOW_PUBLIC_ACCESS=True)
     def test_a_published_story_shows_this_trips_visit_photos(self):
         own = self.photo(self.owner, self.hut, 'hut.png')
@@ -71,11 +79,7 @@ class VisitImagesTests(TempMedia, TravelerTestBase):
         editors_visit = self.visit([self.editor], june(2), collection=self.trip)
         editors = self.photo(self.editor, editors_visit, 'editor.png')
         owners = self.photo(self.owner, self.visit([self.owner], june(3)), 'owner.png')
-        # Not part of it: a visit marked from another trip holding the hut, and one before the trip.
-        other_trip = Collection.objects.create(user=self.owner, name='Other', type='trip')
-        self.hut.collections.add(other_trip)
-        elsewhere = self.photo(self.owner, self.visit([self.owner], june(2), collection=other_trip), 'other.png')
-        earlier = self.photo(self.owner, self.visit([self.owner], utc(2026, 5, 1)), 'earlier.png')
+        elsewhere, earlier = self.photos_outside_the_trip()
         self.publish('public')
         link = CollectionGuestLink.objects.create(collection=self.trip, role='viewer', label='Family')
 
@@ -105,6 +109,35 @@ class VisitImagesTests(TempMedia, TravelerTestBase):
                 self.as_anonymous()
                 for photo, status in ((editors, 200), (owners, 200), (elsewhere, 403), (earlier, 403)):
                     self.assertEqual(self.client.get(f'/media/{photo.image.name}', **headers).status_code, status)
+
+    @override_settings(ALLOW_PUBLIC_ACCESS=True)
+    def test_the_story_pdf_picks_the_same_photos_as_the_web_story(self):
+        from adventures.services.exports.pdf.data import apply_story_groups, get_collection_for_pdf
+        from adventures.services.exports.pdf.media import MediaCache
+
+        # The hut is private and the trip shares no place details: its photos are in the story anyway.
+        self.photos_outside_the_trip()
+        trips = self.photo(self.editor, self.visit([self.editor], june(2), collection=self.trip), 'editor.png')
+        self.publish('public')
+        self.as_anonymous()
+        [web] = self.client.get(f'/api/collections/{self.trip.id}/').json()['locations']
+        self.assertEqual([image['id'] for image in web['images']], [str(trips.id)])
+
+        collection = get_collection_for_pdf(self.trip.id)
+        apply_story_groups(collection)
+        [hut] = collection.locations.all()
+        self.assertEqual([str(photo.pk) for photo in hut.images.all()], [str(trips.id)])
+        # With no photo of its own, the place's picture is the trip's visit photo.
+        self.assertEqual(MediaCache()._stored_image(hut), trips)
+
+        # Its own photo comes first, and is the picture, in both.
+        own = self.photo(self.owner, self.hut, 'hut.png')
+        [web] = self.client.get(f'/api/collections/{self.trip.id}/').json()['locations']
+        collection = get_collection_for_pdf(self.trip.id)
+        apply_story_groups(collection)
+        [hut] = collection.locations.all()
+        self.assertEqual([str(photo.pk) for photo in hut.images.all()], [image['id'] for image in web['images']])
+        self.assertEqual(MediaCache()._stored_image(hut), own)
 
     def test_location_gallery_includes_visit_photos_with_visit_ref(self):
         own = self.photo(self.owner, self.hut, 'hut.png')

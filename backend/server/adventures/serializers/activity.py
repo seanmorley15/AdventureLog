@@ -684,9 +684,9 @@ def story_trip_visit_ids(context):
     (``travelers.trip_visits_q``); not its places' visits from other trips. One query per story.
     """
     if '_story_trip_visit_ids' not in context:
-        from adventures.services.travelers import trip_visits
+        from adventures.services.gallery import story_visit_ids
 
-        context['_story_trip_visit_ids'] = set(trip_visits(context['story_trip']).values_list('pk', flat=True))
+        context['_story_trip_visit_ids'] = story_visit_ids(context['story_trip'])
     return context['_story_trip_visit_ids']
 
 

@@ -23,7 +23,7 @@ def get_collection_for_pdf(collection_id) -> Collection:
                 'locations',
                 queryset=Location.objects.select_related(
                     'category', 'country', 'region', 'city'
-                ).prefetch_related('visits__travelers', 'images', 'trails'),
+                ).prefetch_related('visits__travelers', 'visits__images', 'images', 'trails'),
             ),
             'transportation_set',
             'note_set',
@@ -234,16 +234,21 @@ def apply_story_groups(collection: Collection) -> None:
 
     Uses the same groups as the story payload: costs, reservations, lodging
     address, coordinates, note text, and checklist text, all off until the
-    owner turns them on. Private notes and checklist items stay hidden.
+    owner turns them on. Private notes and checklist items stay hidden. A
+    place's photos are the web story's: its own, then this trip's visits'
+    (``gallery``), whatever the groups.
     """
+    from adventures.services.gallery import gallery_photos, story_visit_ids
+
     def on(name):
         return collection.story_group(name)
 
+    trip_visit_ids = story_visit_ids(collection)
     for location in collection.locations.all():
+        _replace_prefetched(location, 'images', gallery_photos(location, trip_visit_ids))
         location._story_hide_visits = True
         location.category = None
         if not location.is_public and not on('place_details'):
-            location._story_hide_photos = True
             location._story_hide_rating = True
             location.description = None
             location.link = None

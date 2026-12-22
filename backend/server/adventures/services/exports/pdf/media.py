@@ -48,11 +48,14 @@ class MediaCache:
 
     @staticmethod
     def _stored_image(obj):
-        """The best uploaded image of a record: its primary one, else the first with a file."""
+        """
+        The best uploaded image of a record: its primary one, else the first with a file. A story's
+        place also holds its visits' photos (``gallery``), which are never its primary.
+        """
         images = [i for i in obj.images.all() if i.image]
         if not images:
             return None
-        return next((i for i in images if i.is_primary), images[0])
+        return next((i for i in images if i.is_primary and getattr(i, 'gallery_visit', None) is None), images[0])
 
     def _load(self, content_image, key: Any, size: int, crop: Optional[tuple[float, float]] = None) -> Optional[Photo]:
         if key in self._cache:

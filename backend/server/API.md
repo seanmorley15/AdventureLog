@@ -324,7 +324,8 @@ Visits say who was there. A visit has `travelers` (people: `uuid`, `username`, n
   a location; anyone else gets `403`. A location's `images` is its gallery: its own photos, then the photos of the
   visits you see there, each with `visit: {id, start_date, timezone}` (null on the location's own photos, and a visit's
   photo is never `is_primary` there). A published story shows a location's own photos and the photos of that trip's
-  visits there, whoever went (each with `visit`), and its readers load those files. A reader who sees a
+  visits there, whoever went (each with `visit`), and its readers load those files; the story PDF picks the same
+  photos. A reader who sees a
   public location only because it is public sees only its owner's visits, so only their photos. Deleting a visit
   deletes its photos with it. _(Added 2026-12-22.)_
 - **"I was there too."** `join`, and Log visit linking a stop to an existing visit, reach only visits you can see:

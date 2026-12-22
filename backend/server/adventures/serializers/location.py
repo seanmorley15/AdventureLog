@@ -312,18 +312,13 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
         photos of that trip's visits instead, everyone's (``story_trip_visit_ids``). Reads what
         ``optimize_locations`` loaded, so a list costs no query per photo.
         """
-        photos = list(instance.images.all())
+        from adventures.services.gallery import gallery_photos
+
         if self.context.get('story_trip') is not None:
             shown = story_trip_visit_ids(self.context)
         else:
             shown = shown_visit_ids(self, instance)
-        visits = [visit for visit in instance.visits.all() if shown is None or visit.pk in shown]
-        visits.sort(key=lambda visit: (visit.start_date is None, visit.start_date or visit.created_at))
-        for visit in visits:
-            for photo in visit.images.all():
-                photo.gallery_visit = visit
-                photos.append(photo)
-        data = LocationImageSerializer(photos, many=True, context=self.context).data
+        data = LocationImageSerializer(gallery_photos(instance, shown), many=True, context=self.context).data
         return [photo for photo in data if photo is not None]
 
     @extend_schema_field(serializers.BooleanField())
