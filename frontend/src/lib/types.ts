@@ -158,7 +158,8 @@ export type StoryGroup =
 	| 'coordinates'
 	| 'gpx'
 	| 'note_text'
-	| 'checklist_text';
+	| 'checklist_text'
+	| 'visit_notes';
 
 /** Who is looking at a collection. `public` readers get the story payload only. */
 export type CollectionAudience = {
@@ -271,6 +272,8 @@ export type Location = {
 	trails: Trail[];
 	/** On a trip's locations only: who went here on a visit of this trip, and when (``tripVisitState``). */
 	trip_visit?: TripVisit;
+	/** In a published story only: the visit notes its `visit_notes` group shows, oldest first. */
+	visit_notes?: (GalleryVisit & { notes: string })[];
 };
 
 /** A trip location's visit state, as the server works it out from the trip's visits. */
@@ -436,6 +439,8 @@ export type SlimCollection = {
 	primary_image?: ContentImage | null;
 	status: 'upcoming' | 'in_progress' | 'completed' | null;
 	days_until_start: number | null;
+	/** The unlisted link's secret; sent only to the owner. */
+	share_secret?: string | null;
 };
 
 export type GeocodeSearchResult = {

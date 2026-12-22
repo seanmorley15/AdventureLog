@@ -11,6 +11,7 @@
 		type DateFormatPreference
 	} from '#lib/dateFormat.js';
 	import { getTransportIcon } from '#lib/calendar/events.js';
+	import { visitLocalDates } from '#lib/visit-dates.js';
 	import { LODGING_TYPES_ICONS } from '#lib';
 	import OpenInNew from '~icons/mdi/open-in-new';
 	import MapMarker from '~icons/mdi/map-marker-outline';
@@ -315,6 +316,22 @@
 					{expanded ? $t('story.show_less') : $t('story.read_more')}
 				</button>
 			{/if}
+		{/if}
+
+		{#if entry.kind === 'location' && entry.object.visit_notes?.length}
+			<ul class="space-y-2">
+				{#each entry.object.visit_notes as note (note.id)}
+					{@const day = visitLocalDates(note).start}
+					<li class="rounded-lg bg-base-200/60 p-3 text-sm">
+						{#if day}
+							<p class="text-xs font-medium text-base-content/60">
+								{$t('story.visit_on', { values: { date: formatDisplayDate(day, dateFormat) } })}
+							</p>
+						{/if}
+						<p class="whitespace-pre-line">{note.notes}</p>
+					</li>
+				{/each}
+			</ul>
 		{/if}
 
 		{#if entry.kind === 'note' && entry.object.links?.length}

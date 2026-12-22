@@ -15,13 +15,18 @@ turns it on:
 - ``gpx``: day activity tracks.
 - ``note_text``: note bodies and links, lodging and transport descriptions.
 - ``checklist_text``: checklist item text.
+- ``visit_notes``: the notes of this trip's visits the owner went on, only while
+  the story names the owner (``story_visit_notes``, shared with the story PDF).
 
 A note or checklist item marked ``is_private`` stays hidden even when its group
 is on. Categories, tags, visits, and members are not part of the story, except
 that a place's photos include the photos of this trip's visits there, each
-naming its visit (``services.gallery``, shared with the story PDF).
+naming its visit (``services.gallery``, shared with the story PDF), and the
+``visit_notes`` group.
 """
 from __future__ import annotations
+from django.db.models import Q
+
 from adventures.services.visit_ratings import rating_summaries
 from core.visibility import can_see_profile_level
 
@@ -38,6 +43,45 @@ ITEM_FIELDS = (
     'start_datetime', 'end_datetime', 'object_name',
 )
 DAY_FIELDS = ('id', 'collection', 'index', 'date', 'name', 'description')
+
+
+def names_owner(collection, viewer):
+    """Whether the story names its owner: only when ``viewer`` may see the owner's profile."""
+    return can_see_profile_level(viewer, collection.user.profile_visibility)
+
+
+def story_visit_notes(collection, viewer=None):
+    """
+    Per location id, the visits whose notes the ``visit_notes`` group shows, oldest first: this
+    trip's visits (``gallery.story_visit_ids``) that someone the story names went on. The story names
+    only its owner (``names_owner``); a visit with no travelers is its place owner's. Empty while the
+    group is off. The web story and the story PDF both read it.
+    """
+    from adventures.services.travelers import trip_visits
+
+    if not collection.story_group('visit_notes') or not names_owner(collection, viewer):
+        return {}
+    owner = collection.user
+    visits = (
+        trip_visits(collection)
+        .filter(Q(travelers=owner) | Q(travelers__isnull=True, location__user=owner))
+        .exclude(notes__isnull=True).exclude(notes='')
+        .order_by('start_date', 'created_at')
+    )
+    notes = {}
+    for visit in visits:
+        notes.setdefault(visit.location_id, []).append(visit)
+    return notes
+
+
+def _visit_note(visit):
+    return {
+        'id': str(visit.pk),
+        'start_date': visit.start_date.isoformat() if visit.start_date else None,
+        'end_date': visit.end_date.isoformat() if visit.end_date else None,
+        'timezone': visit.timezone,
+        'notes': visit.notes,
+    }
 
 
 def _pick(data, fields):
@@ -62,10 +106,11 @@ def _attachments(attachments, groups):
     return [_pick(a, ('id', 'file', 'extension', 'name')) for a in attachments or [] if a]
 
 
-def _location(data, groups, location_public, rating):
+def _location(data, groups, location_public, rating, visit_notes):
     picked = _pick(data, ('id', 'name', 'is_visited'))
     # Its own photos and this trip's visits' photos there (built for the story's trip).
     picked['images'] = _images(data.get('images'), groups)
+    picked['visit_notes'] = [_visit_note(visit) for visit in visit_notes]
     if location_public or groups.get('place_details'):
         # A place its owner published keeps its own description and link. The
         # place_details group copies them into this story without publishing the place.
@@ -165,15 +210,19 @@ def build_story_payload(data, collection, viewer=None):
     owner = next((c for c in data.get('collaborators') or [] if c.get('is_owner')), None)
     story['collaborators'] = [
         _pick(owner, ('uuid', 'username', 'first_name', 'last_name', 'profile_pic', 'public_profile', 'is_owner'))
-    ] if owner and can_see_profile_level(viewer, owner.get('profile_visibility')) else []
+    ] if owner and names_owner(collection, viewer) else []
 
     places = list(collection.locations.all())
     public_location_ids = {str(place.pk) for place in places if place.is_public}
     # The rating the trip's owner sees, everyone's visit ratings counted (``visit_ratings``), as in the
     # story PDF. Shown only where the place's details are (``_location``).
     ratings = {str(pk): summary['average'] for pk, summary in rating_summaries(collection.user, places).items()}
+    visit_notes = {str(pk): visits for pk, visits in story_visit_notes(collection, viewer).items()}
     story['locations'] = [
-        _location(loc, groups, str(loc.get('id')) in public_location_ids, ratings.get(str(loc.get('id'))))
+        _location(
+            loc, groups, str(loc.get('id')) in public_location_ids, ratings.get(str(loc.get('id'))),
+            visit_notes.get(str(loc.get('id')), []),
+        )
         for loc in data.get('locations') or []
     ]
     story['lodging'] = [_lodging(item, groups) for item in data.get('lodging') or []]

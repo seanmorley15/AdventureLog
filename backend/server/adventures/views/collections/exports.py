@@ -22,7 +22,8 @@ from jobs.responses import accepted, wants_async
 from jobs.serializers import BackgroundJobSerializer
 from rest_framework.exceptions import NotAuthenticated
 from core.serializers import validated
-from adventures.access.audience import audience_for_request
+from adventures.access.audience import audience_for_request, story_secret_from_request
+from adventures.models import Collection
 from django.contrib.auth import get_user_model
 from adventures.services.exports.pdf import (
     PdfOptions,
@@ -120,12 +121,20 @@ class ExportActionsMixin:
         Get a share card
 
         A branded PNG for social media with the cover photo, name, dates and a link. Public
-        collections can be fetched without signing in.
+        collections can be fetched without signing in. For an unlisted collection the QR code
+        carries the `?s=` secret when the owner, or a reader who has the secret, asks for it.
         """
         collection = self.get_object()
+        audience = audience_for_request(request, collection)
+        path = f'/collections/{collection.id}'
+        # An unlisted story opens only with its secret. The owner, and anyone who sent the secret,
+        # get it in the QR code; members, who are never shown it, get the plain page.
+        has_secret = audience.is_owner or story_secret_from_request(request) == collection.share_secret
+        if collection.visibility == Collection.Visibility.UNLISTED and has_secret:
+            path += f'?s={collection.share_secret}'
         try:
             collection = get_collection_for_share(collection.id)
-            page_url = resolve_share_page_url(request, f'/collections/{collection.id}')
+            page_url = resolve_share_page_url(request, path)
             png_bytes = build_share_image(collection, aspect, page_url)
         except Exception:
             logger.exception('Failed to generate share image for collection %s', collection.id)

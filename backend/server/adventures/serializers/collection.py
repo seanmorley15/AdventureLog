@@ -497,10 +497,18 @@ class UltraSlimCollectionSerializer(CollectionSummaryMixin, serializers.ModelSer
     day_count = serializers.SerializerMethodField()
     user = UserUUIDField(help_text='The owner.')
     shared_with = UserUUIDField(many=True, help_text='Members, by uuid.')
+    share_secret = serializers.SerializerMethodField(
+        help_text='The `?s=` secret of the unlisted link; sent only to the owner.',
+    )
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_day_count(self, obj):
         return day_plan.day_count(obj) or None
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_share_secret(self, obj):
+        request = self.context.get('request')
+        return obj.share_secret if request is not None and request.user.id == obj.user_id else None
     
     class Meta:
         model = Collection
@@ -508,7 +516,8 @@ class UltraSlimCollectionSerializer(CollectionSummaryMixin, serializers.ModelSer
             'id', 'user', 'name', 'description', 'is_public', 'visibility', 'start_date', 'end_date', 'type',
             'timezone', 'day_count',
             'is_archived', 'link', 'created_at', 'updated_at', 'location_images', 
-            'location_count', 'shared_with', 'collaborators', 'status', 'days_until_start', 'primary_image'
+            'location_count', 'shared_with', 'collaborators', 'status', 'days_until_start', 'primary_image',
+            'share_secret',
         ]
         read_only_fields = fields  # All fields are read-only for listing
 

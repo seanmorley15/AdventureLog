@@ -44,6 +44,7 @@
 	import Check from '~icons/mdi/check';
 	import CommentMultiple from '~icons/mdi/comment-multiple-outline';
 	import BookOpenPageVariant from '~icons/mdi/book-open-page-variant-outline';
+	import LinkVariantRemove from '~icons/mdi/link-variant-remove';
 
 	/** Works with the full collection page payload and with list cards. */
 	type ShareTarget = Pick<
@@ -53,6 +54,7 @@
 		visibility?: CollectionVisibility;
 		story_groups?: Collection['story_groups'];
 		comment_access?: CommentAccess;
+		share_secret?: string | null;
 	};
 
 	interface Props {
@@ -76,7 +78,10 @@
 	const GROUP_SECTIONS: { title: string; groups: StoryGroup[] }[] = [
 		{ title: 'share.groups_places', groups: ['place_details', 'coordinates'] },
 		{ title: 'share.groups_bookings', groups: ['costs', 'reservations', 'lodging_address'] },
-		{ title: 'share.groups_notes', groups: ['note_text', 'checklist_text', 'attachments', 'gpx'] }
+		{
+			title: 'share.groups_notes',
+			groups: ['note_text', 'visit_notes', 'checklist_text', 'attachments', 'gpx']
+		}
 	];
 
 	// Opens on the requested tab; switching tabs afterwards is the reader's choice.
@@ -360,6 +365,19 @@
 			await removeMember(action.person);
 		} finally {
 			confirming = false;
+		}
+	}
+
+	// Resetting the unlisted link asks first: anyone holding the current link loses access.
+	let askingReset = $state(false);
+
+	async function resetLink() {
+		if (!sharing || busy) return;
+		const data = await request(`/api/collections/${collection.id}/share-link/reset/`, 'POST');
+		if (data) {
+			sharing = data as CollectionSharing;
+			collection.share_secret = sharing.share_secret;
+			addToast('success', $t('share.link_reset_done'));
 		}
 	}
 
@@ -943,6 +961,17 @@
 								<EyeOutline class="h-4 w-4" />
 								{$t('share.preview')}
 							</a>
+							{#if visibility === 'unlisted'}
+								<button
+									type="button"
+									class="btn btn-sm gap-1"
+									disabled={busy}
+									onclick={() => (askingReset = true)}
+								>
+									<LinkVariantRemove class="h-4 w-4" />
+									{$t('share.reset_link')}
+								</button>
+							{/if}
 						</div>
 					</div>
 				{/if}
@@ -1021,6 +1050,10 @@
 								})}
 							</span>
 						</div>
+						<p class="field-hint flex items-start gap-2">
+							<InformationOutline class="mt-0.5 h-4 w-4 shrink-0" />
+							{$t('share.story_always_included')}
+						</p>
 						{#each GROUP_SECTIONS as section (section.title)}
 							<div class="space-y-2">
 								<p class="text-xs font-semibold uppercase tracking-wide text-base-content/50">
@@ -1128,6 +1161,17 @@
 		is_warning={true}
 		on:close={() => (pendingAction = null)}
 		on:confirm={confirmPending}
+	/>
+{/if}
+
+{#if askingReset}
+	<DeleteWarning
+		title={$t('share.reset_link_title')}
+		button_text={$t('share.reset_link')}
+		description={$t('share.reset_link_warning')}
+		is_warning={true}
+		on:close={() => (askingReset = false)}
+		on:confirm={resetLink}
 	/>
 {/if}
 

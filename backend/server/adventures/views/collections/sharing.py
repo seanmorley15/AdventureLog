@@ -14,7 +14,7 @@ from adventures.services import notifications, traveler_previews, travelers
 import logging
 from adventures.models import CollectionActivity, CollectionGuestLink, CollectionMember
 from adventures.services.activity_log import record_activity
-from adventures.models import Collection, CollectionInvite, Location
+from adventures.models import Collection, CollectionInvite, Location, generate_share_secret
 from adventures.serializers import _build_profile_pic_url
 from adventures.views.mixins import preview_response, refuse_anonymous_preview
 from adventures.serializers import CollectionInviteSerializer, UltraSlimCollectionSerializer
@@ -167,6 +167,20 @@ class SharingActionsMixin:
         if ids:
             Location.objects.filter(id__in=ids).update(is_public=False, updated_at=timezone.now())
         return Response({'updated': len(ids), 'location_ids': [str(i) for i in ids]})
+
+    @extend_schema(tags=['Sharing'], request=None, responses=SharingStateSerializer)
+    @action(detail=True, methods=['post'], url_path='share-link/reset')
+    def reset_share_link(self, request, pk=None):
+        """
+        Reset the unlisted link
+
+        Owner only. Gives the story a new `?s=` secret, so the old unlisted link stops working
+        at once. Returns the updated sharing settings with the new `share_secret`.
+        """
+        collection = self._owned_collection(request, pk)
+        collection.share_secret = generate_share_secret()
+        collection.save(update_fields=['share_secret'])
+        return self._sharing_response(collection, request)
 
     # -- Invites -------------------------------------------------------------------------
 

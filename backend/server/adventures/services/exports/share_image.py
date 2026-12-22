@@ -224,7 +224,8 @@ def _draw_footer(
     user_font = _load_font(22)
     footer_y = height - padding - qr_size
 
-    draw.text((padding, footer_y + 8), 'AdventureLog', font=brand_font, fill=COLOR_PRIMARY)
+    # White, like the rest of the text: teal would vanish on the teal background of a card with no photo.
+    draw.text((padding, footer_y + 8), 'AdventureLog', font=brand_font, fill=COLOR_WHITE)
     if username:
         draw.text((padding, footer_y + 40), f'@{username}', font=user_font, fill=COLOR_WHITE)
 

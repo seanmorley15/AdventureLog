@@ -5897,7 +5897,8 @@ paths:
       operationId: collections_share_image
       description: |-
         A branded PNG for social media with the cover photo, name, dates and a link. Public
-        collections can be fetched without signing in.
+        collections can be fetched without signing in. For an unlisted collection the QR code
+        carries the `?s=` secret when the owner, or a reader who has the secret, asks for it.
       summary: Get a share card
       parameters:
       - in: path
@@ -5937,6 +5938,61 @@ paths:
                 type: string
                 format: binary
           description: A PNG image.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+  /api/collections/{id}/share-link/reset/:
+    post:
+      operationId: collections_reset_share_link
+      description: |-
+        Owner only. Gives the story a new `?s=` secret, so the old unlisted link stops working
+        at once. Returns the updated sharing settings with the new `share_secret`.
+      summary: Reset the unlisted link
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - Sharing
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SharingState'
+          description: ''
         '400':
           content:
             application/json:
@@ -24401,6 +24457,11 @@ components:
           - $ref: '#/components/schemas/ContentImage'
           readOnly: true
           nullable: true
+        share_secret:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The `?s=` secret of the unlisted link; sent only to the owner.
       required:
       - collaborators
       - created_at
@@ -24416,6 +24477,7 @@ components:
       - location_images
       - name
       - primary_image
+      - share_secret
       - shared_with
       - start_date
       - status

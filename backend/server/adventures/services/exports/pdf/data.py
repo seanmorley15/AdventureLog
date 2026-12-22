@@ -230,7 +230,7 @@ def _replace_prefetched(obj, name, items) -> None:
         cache[name]._result_cache = list(items)
 
 
-def apply_story_groups(collection: Collection) -> None:
+def apply_story_groups(collection: Collection, viewer=None) -> None:
     """
     Redact the loaded records in memory for a public reader. Nothing is saved.
 
@@ -238,17 +238,21 @@ def apply_story_groups(collection: Collection) -> None:
     address, coordinates, note text, and checklist text, all off until the
     owner turns them on. Private notes and checklist items stay hidden. A
     place's photos are the web story's: its own, then this trip's visits'
-    (``gallery``), whatever the groups; a stay shows its photos too.
+    (``gallery``), whatever the groups; a stay shows its photos too. Its visit
+    notes are the web story's for ``viewer`` (``story.story_visit_notes``).
     """
     from adventures.services.gallery import gallery_photos, story_visit_ids
+    from adventures.services.story import story_visit_notes
 
     def on(name):
         return collection.story_group(name)
 
     trip_visit_ids = story_visit_ids(collection)
+    visit_notes = story_visit_notes(collection, viewer)
     for location in collection.locations.all():
         _replace_prefetched(location, 'images', gallery_photos(location, trip_visit_ids))
         location._story_hide_visits = True
+        location._story_visit_notes = visit_notes.get(location.pk, [])
         location.category = None
         if not location.is_public and not on('place_details'):
             location._story_hide_rating = True

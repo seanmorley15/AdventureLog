@@ -94,6 +94,14 @@ def _extras(ctx: Ctx, rating, price_text: str, url: Optional[str]) -> Optional[P
     return Paragraph(' · '.join(p if '<' in p else pdf_markup(p) for p in parts), ctx.styles['ItemMeta'])
 
 
+def _visited_line(visit) -> str:
+    """"Visited <date>" or "Visited <start> – <end>" on the visit's local days; empty without a date."""
+    start, end = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
+    if start and end and end != start:
+        return f'Visited {format_short_date(start)} – {format_short_date(end)}'
+    return f'Visited {format_short_date(start)}' if start else ''
+
+
 def place_text(ctx: Ctx, location, *, description_max: int = PLACE_DESCRIPTION_MAX, category: bool = True, visits: Optional[bool] = None) -> List:
     s = ctx.styles
     out: List = [P(location.name or 'Place', s['ItemTitle'])]
@@ -114,13 +122,15 @@ def place_text(ctx: Ctx, location, *, description_max: int = PLACE_DESCRIPTION_M
             if ctx.viewer is None or any(t.pk == ctx.viewer.pk for t in v.travelers.all())
         ]
         for visit in sorted(mine, key=lambda v: v.start_date or v.created_at):
-            start, end = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
             rated = f'  ·  Rated {visit.rating:g}/5' if visit.rating is not None else ''
-            if start and end and end != start:
-                out.append(P(f'Visited {format_short_date(start)} – {format_short_date(end)}{rated}', s['ItemMeta']))
-            elif start:
-                out.append(P(f'Visited {format_short_date(start)}{rated}', s['ItemMeta']))
+            line = _visited_line(visit)
+            if line:
+                out.append(P(line + rated, s['ItemMeta']))
     out.extend(body_paragraphs(location.description, s['ItemBody'], max_length=description_max))
+    # A story's ``visit_notes`` group (``story.story_visit_notes``), set by ``apply_story_groups``.
+    for visit in getattr(location, '_story_visit_notes', ()):
+        out.append(P(_visited_line(visit) or 'Visit', s['ItemMeta']))
+        out.extend(body_paragraphs(visit.notes, s['ItemBody'], max_length=description_max))
     price = format_money(location.price)
     extras = _extras(ctx, ctx.rating_of(location), price, location.link)
     if extras:

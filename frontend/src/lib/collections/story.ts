@@ -31,7 +31,8 @@ export const STORY_GROUP_NAMES: StoryGroup[] = [
 	'coordinates',
 	'gpx',
 	'note_text',
-	'checklist_text'
+	'checklist_text',
+	'visit_notes'
 ];
 
 export type StoryEntry =

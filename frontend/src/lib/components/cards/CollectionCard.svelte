@@ -245,6 +245,8 @@
 		id={collection.id}
 		name={collection.name}
 		isPublic={!!collection.is_public}
+		{visibility}
+		secret={collection.share_secret}
 		on:close={() => (isSocialShareModalOpen = false)}
 	/>
 {/if}

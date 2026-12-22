@@ -1656,11 +1656,33 @@ export interface paths {
         /**
          * Get a share card
          * @description A branded PNG for social media with the cover photo, name, dates and a link. Public
-         *     collections can be fetched without signing in.
+         *     collections can be fetched without signing in. For an unlisted collection the QR code
+         *     carries the `?s=` secret when the owner, or a reader who has the secret, asks for it.
          */
         get: operations["collections_share_image"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{id}/share-link/reset/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset the unlisted link
+         * @description Owner only. Gives the story a new `?s=` secret, so the old unlisted link stops working
+         *     at once. Returns the updated sharing settings with the new `share_secret`.
+         */
+        post: operations["collections_reset_share_link"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8889,6 +8911,8 @@ export interface components {
             readonly status: (components["schemas"]["TripStatusEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly days_until_start: number | null;
             readonly primary_image: components["schemas"]["ContentImage"] | null;
+            /** @description The `?s=` secret of the unlisted link; sent only to the owner. */
+            readonly share_secret: string | null;
         };
         UndoMarkRequest: {
             /**
@@ -15079,6 +15103,64 @@ export interface operations {
                 };
                 content: {
                     "image/png": string;
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    collections_reset_share_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this collection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharingState"];
                 };
             };
             /** @description The request was not valid. `fields` lists the problems for each input. */

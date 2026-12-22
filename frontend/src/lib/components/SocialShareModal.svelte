@@ -11,6 +11,7 @@
 	import LinkIcon from '~icons/mdi/link';
 	import Check from '~icons/mdi/check';
 	import ImageOutline from '~icons/mdi/image-outline';
+	import type { CollectionVisibility } from '#lib/types.js';
 
 	const dispatch = createEventDispatcher();
 
@@ -19,9 +20,17 @@
 		id: string;
 		name: string;
 		isPublic?: boolean;
+		/** A collection's story audience. An unlisted story's link needs `secret`. */
+		visibility?: CollectionVisibility;
+		/** The unlisted story's `?s=` secret, when this reader has it (the owner, or a reader who came with it). */
+		secret?: string | null;
 	}
 
-	let { type, id, name, isPublic = false }: Props = $props();
+	let { type, id, name, isPublic = false, visibility, secret = null }: Props = $props();
+
+	let unlisted = $derived(visibility === 'unlisted' && !!secret);
+	// A signed-in story opens at the plain address for everyone signed in to this server.
+	let signedIn = $derived(visibility === 'signed_in');
 
 	type Aspect = 'square' | 'story' | 'landscape';
 
@@ -34,13 +43,17 @@
 	let copiedLink = $state(false);
 	let canNativeShare = $state(false);
 
+	// The link to hand out: the public page, the unlisted story with its secret, or the signed-in story.
+	let shareable = $derived(isPublic || unlisted || signedIn);
+	let secretQuery = $derived(unlisted ? `?s=${encodeURIComponent(secret ?? '')}` : '');
 	let publicUrl = $derived(
 		typeof window !== 'undefined'
-			? `${window.location.origin}/${type === 'collection' ? 'collections' : 'locations'}/${id}`
+			? `${window.location.origin}/${type === 'collection' ? 'collections' : 'locations'}/${id}${secretQuery}`
 			: ''
 	);
+	// With the secret, a reader of an unlisted story can fetch the card, and its QR code carries the link.
 	let imageUrl = $derived(
-		`/api/${type === 'collection' ? 'collections' : 'locations'}/${id}/share-image/${selectedAspect}/`
+		`/api/${type === 'collection' ? 'collections' : 'locations'}/${id}/share-image/${selectedAspect}/${secretQuery}`
 	);
 	let previewUrl = $derived(`${imageUrl}${imageUrl.includes('?') ? '&' : '?'}t=${selectedAspect}`);
 
@@ -83,7 +96,7 @@
 
 	async function fetchImageBlob(): Promise<Blob | null> {
 		try {
-			const res = await fetch(`${imageUrl}?download=1`);
+			const res = await fetch(`${imageUrl}${imageUrl.includes('?') ? '&' : '?'}download=1`);
 			if (!res.ok) {
 				addToast('error', $t('social_share.share_image_failed'));
 				return null;
@@ -147,7 +160,7 @@
 			await navigator.share({
 				title: name,
 				text: name,
-				url: isPublic ? publicUrl : undefined,
+				url: shareable ? publicUrl : undefined,
 				files: [file]
 			});
 		} catch (err) {
@@ -188,7 +201,15 @@
 			</button>
 		</div>
 
-		{#if !isPublic}
+		{#if unlisted}
+			<div class="alert alert-info text-sm py-3">
+				<span>{$t('social_share.unlisted_notice_collection')}</span>
+			</div>
+		{:else if signedIn}
+			<div class="alert alert-info text-sm py-3">
+				<span>{$t('share.story_is_live_signed_in')}</span>
+			</div>
+		{:else if !isPublic}
 			<div class="alert alert-info text-sm py-3">
 				<span>
 					{$t(
@@ -249,7 +270,7 @@
 				<ContentCopy class="w-4 h-4" />
 				{$t('social_share.copy_image')}
 			</button>
-			{#if isPublic}
+			{#if shareable}
 				<button class="btn btn-neutral gap-2" onclick={copyLink}>
 					{#if copiedLink}
 						<Check class="w-4 h-4 text-success" />

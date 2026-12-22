@@ -23,7 +23,7 @@ def build_collection_pdf(collection: Collection, story: bool = False, options: O
     """
     options = options or PdfOptions.from_params(None, collection=collection)
     if story:
-        apply_story_groups(collection)
+        apply_story_groups(collection, viewer)
     if collection.type == Collection.Type.TRIP:
         return build_trip_book(collection, options, story, viewer)
     return build_field_guide(collection, options, story, viewer)

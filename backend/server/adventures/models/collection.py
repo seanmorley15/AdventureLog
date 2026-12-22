@@ -69,6 +69,7 @@ class Collection(models.Model):
         'gpx',
         'note_text',
         'checklist_text',
+        'visit_notes',
     )
 
     #id = models.AutoField(primary_key=True)
