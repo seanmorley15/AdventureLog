@@ -142,9 +142,19 @@ params = validated(LocationListQuerySerializer, request.query_params)   # core.s
   or the session cookie with `X-CSRFToken` on unsafe methods. Requests with a header credential skip CSRF
   (`users.middleware.DisableCSRFForHeaderCredentialsMiddleware`).
 - Who may read or change a record is decided in `adventures/access/` and `adventures/permissions.py`.
+- A location's `collections` (its detail, the location lists, a collection's `locations`, public profiles) names
+  only the collections holding it that the reader may know about: the ones they own or are a member of, the one
+  their guest link opens, and public ones. That holds for every reader, the owner included (an owner who left a
+  shared trip is not told it still holds their place): an unlisted trip opens by its id. `GET
+  /api/locations/{id}/collections/` lists the same linked collections, to any signed-in reader of the place, with
+  the ones they could add it to. _(Changed 2026-12-21: `collections` named every collection holding the place,
+  and the list was only for the owner and members.)_
 - Taking a place out of a collection (`DELETE /api/locations/{id}/collections/{collection_id}/`, or a `PATCH`
   `collections` list that drops it) is for the collection owner, the place owner, or the person who added the
-  place while they are still an editor of that collection; anyone else gets 403. Who added a place is stored
+  place while they are still an editor of that collection; anyone else gets 403. A `PATCH` of `collections` only
+  changes the ones the requester is told about: links to the others are kept, so a list read back and sent
+  unchanged drops nothing. `DELETE …/collections/{collection_id}/` can still remove one of those, under the same
+  rule. Who added a place is stored
   as `Location.created_by` (set on create, never writable, not exported in backups). The location serializers
   expose `created_by_you` (true for the signed-in creator) and `added_by` (the creator's name and picture), the
   latter only to the creator, the place owner, and someone who shares a collection holding the place with the
@@ -313,17 +323,20 @@ Visits say who was there. A visit has `travelers` (people: `uuid`, `username`, n
   the ones of trips you are on, never a visit that exists only in the owner's other trips (that is a `404`, and Log
   visit makes a new visit). The location owner still links their own. _(Changed 2026-11-29.)_
 - **Undo.** For a minute after marking a visit (Log visit, `POST /api/visits/`, or a location's visits), whoever
-  marked it may take it back with `POST /api/visits/{id}/undo/` `{return_to_ideas?}`. In one transaction the visit
-  is deleted for everyone, a stop the mark placed on the plan (`place_on_day`) is removed, and `return_to_ideas`,
-  the stop the mark moved out of Ideas onto its day (it must log this visit, else `400` `invalid`), goes back to
-  Ideas; a stop that was on its day before stays there, no longer visited. It answers with `removed_items` (stop
+  marked it may take it back with `POST /api/visits/{id}/undo/` `{placed_item?, return_to_ideas?}`. In one
+  transaction the visit is deleted for everyone, `placed_item` (the stop the mark placed on the plan, the create
+  response's `placed_item`) is removed, and `return_to_ideas`, the stop the mark moved out of Ideas onto its day,
+  goes back to Ideas. Each must be a stop of the trip that logs this visit, else `400` `invalid`; one already
+  gone is skipped. Every other stop logging the visit (one on its day before, or one someone linked since) stays
+  where it is, no longer visited. It answers with `removed_items` (stop
   ids), `items` (the stop moved back), `location` and that location's `trip_visit` now, so the planner needs no
   re-read. From anyone else, or after that minute, it is a `403` `permission_denied`, since others may have added
   photos or activities. The e-mails to the people they put on it wait that minute, so an undone visit leaves no
   visit, no notification and no e-mail. Deleting a visit for everyone (`DELETE …?for_everyone=1`) is the location
   owner's alone. _(Added 2026-12-21: marking could not be undone, and only the location owner could take the people
   it named off it. Changed 2026-12-21: Undo was `DELETE …?for_everyone=1` from whoever marked it, and the planner
-  removed and moved the stops itself.)_
+  removed and moved the stops itself. Changed 2026-12-21: Undo removed every stop logging the visit made since the
+  mark, someone else's linked stop too.)_
 - **Marking answers with the trip's state.** Log visit, Log day, `POST /api/activities/{id}/log-visit/`, `join`
   and `POST /api/visits/` (with a `collection`) answer with the location's `trip_visit` as the trip's `locations`
   carry it (`trip_visits`, by location id, for Log day and `log-visits`; null or empty off a trip), and

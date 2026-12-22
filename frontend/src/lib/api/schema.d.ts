@@ -2610,8 +2610,9 @@ export interface paths {
         };
         /**
          * List the location's collections
-         * @description The collections the place is in, then the ones you could add it to, with what you are
-         *     allowed to do in each.
+         * @description The collections the place is in that you may know about (as its `collections` names them),
+         *     then the ones you could add it to, with what you are allowed to do in each. Any signed-in
+         *     reader of the place may ask.
          */
         get: operations["locations_collection_memberships"];
         put?: never;
@@ -3826,8 +3827,9 @@ export interface paths {
         /**
          * Undo marking a visit
          * @description Whoever marked a visit takes it back within a minute of marking it: the visit is deleted for
-         *     everyone, with the stop the mark placed on the plan (`place_on_day`), and `return_to_ideas`,
-         *     the stop the mark moved out of Ideas, goes back there. All of it happens or none does. The
+         *     everyone, with `placed_item`, the stop the mark placed on the plan (`place_on_day`), and
+         *     `return_to_ideas`, the stop the mark moved out of Ideas, goes back there. Other stops logging
+         *     the visit stay; a stop already gone is skipped. All of it happens or none does. The
          *     e-mails to the people on the visit wait that minute, so none is sent. Answers with what
          *     changed on the plan and the location's `trip_visit` now.
          */
@@ -8800,12 +8802,17 @@ export interface components {
         UndoMarkRequest: {
             /**
              * Format: uuid
+             * @description The stop this mark placed on the plan (the create response's `placed_item`): it is removed.
+             */
+            placed_item?: string | null;
+            /**
+             * Format: uuid
              * @description The stop this mark moved out of Ideas onto its day (it logs this visit): it goes back to Ideas.
              */
             return_to_ideas?: string | null;
         };
         UndoMarkResult: {
-            /** @description The stops the mark placed on the plan, now removed. */
+            /** @description `placed_item`, now removed (empty when none was sent or it was gone). */
             removed_items: string[];
             /** @description The stop moved back to Ideas, if any. */
             items: components["schemas"]["CollectionItineraryItem"][];
@@ -22249,7 +22256,7 @@ export interface operations {
                     "application/json": components["schemas"]["UndoMarkResult"];
                 };
             };
-            /** @description `invalid`: `return_to_ideas` is not a stop this visit marked. */
+            /** @description `invalid`: `placed_item` or `return_to_ideas` is a stop this visit does not log. */
             400: {
                 headers: {
                     [name: string]: unknown;

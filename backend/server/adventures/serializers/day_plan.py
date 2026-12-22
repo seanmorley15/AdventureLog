@@ -159,6 +159,10 @@ class VisitCreateResultSerializer(MarkedVisitSerializer):
 
 
 class UndoMarkSerializer(serializers.Serializer):
+    placed_item = serializers.UUIDField(
+        required=False, allow_null=True,
+        help_text="The stop this mark placed on the plan (the create response's `placed_item`): it is removed.",
+    )
     return_to_ideas = serializers.UUIDField(
         required=False, allow_null=True,
         help_text='The stop this mark moved out of Ideas onto its day (it logs this visit): it goes back to Ideas.',
@@ -167,7 +171,7 @@ class UndoMarkSerializer(serializers.Serializer):
 
 class UndoMarkResultSerializer(serializers.Serializer):
     removed_items = serializers.ListField(
-        child=serializers.UUIDField(), help_text='The stops the mark placed on the plan, now removed.'
+        child=serializers.UUIDField(), help_text='`placed_item`, now removed (empty when none was sent or it was gone).'
     )
     items = CollectionItineraryItemSerializer(many=True, help_text='The stop moved back to Ideas, if any.')
     location = serializers.UUIDField(help_text="The visit's location.")

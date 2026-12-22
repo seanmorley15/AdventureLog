@@ -199,7 +199,7 @@
 					items: CollectionItineraryItem[];
 					visits: Visit[];
 					trip_visits: Record<string, TripVisit>;
-				}>(`/api/collections/${collectionId}/itinerary-items/log-visits/`, 'POST', {
+				}>(`/api/collections/${collectionId}/itinerary-items/log-visits`, 'POST', {
 					items: marks.map((mark) => mark.itemId),
 					timezone: localTimeZone(),
 					...(who ? { traveler_uuids: who } : {})

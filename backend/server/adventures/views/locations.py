@@ -3,7 +3,7 @@ import logging
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis.db.models.functions import Distance
 from django.db import transaction
-from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, Subquery, prefetch_related_objects
 from django.db.models.functions import Lower
 from django.http import Http404, HttpResponse
 from django.utils import timezone
@@ -137,6 +137,8 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
     # Copying reads the original and writes only to the requester's account, so it needs an
     # account and read access to the place (checked in the action), not write access to it.
     COPY_ACTIONS = {'duplicate'}
+    # Reads a signed-in reader of a public location may make: they list only what its `collections` names.
+    SIGNED_IN_READ_ACTIONS = {'collection_memberships'}
 
     def get_permissions(self):
         if self.action in self.OWN_PLACES_ACTIONS or self.action in self.COPY_ACTIONS:
@@ -148,7 +150,7 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
             return Location.objects.none()
         user = self.request.user
         include_public = self.action in self.PUBLIC_ACTIONS or (
-            user.is_authenticated and self.action in self.COPY_ACTIONS
+            user.is_authenticated and self.action in self.COPY_ACTIONS | self.SIGNED_IN_READ_ACTIONS
         )
         if not user.is_authenticated:
             if include_public and can_read_published(user):
@@ -571,16 +573,17 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         """
         List the location's collections
 
-        The collections the place is in, then the ones you could add it to, with what you are
-        allowed to do in each.
+        The collections the place is in that you may know about (as its `collections` names them),
+        then the ones you could add it to, with what you are allowed to do in each. Any signed-in
+        reader of the place may ask.
         """
         location = self.get_object()
         query = validated(CollectionMembershipQuerySerializer, request.query_params)['q'].strip()
 
-        linked_ids = set(location.collections.values_list('pk', flat=True))
+        prefetch_related_objects([location], 'collections__shared_with')
+        linked_ids = set(known_collection_ids(request, location))
         candidates = Collection.objects.filter(
-            Q(pk__in=linked_ids) & readable_collections_q(request)
-            | member_collections_q(request, editable=True)
+            Q(pk__in=linked_ids) | member_collections_q(request, editable=True)
         ).distinct().select_related('user')
         if query:
             candidates = candidates.filter(name__icontains=query)

@@ -269,7 +269,8 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         responses={
             200: UndoMarkResultSerializer,
             400: OpenApiResponse(
-                response=ErrorSerializer, description='`invalid`: `return_to_ideas` is not a stop this visit marked.'
+                response=ErrorSerializer,
+                description='`invalid`: `placed_item` or `return_to_ideas` is a stop this visit does not log.',
             ),
             403: OpenApiResponse(
                 response=ErrorSerializer,
@@ -283,8 +284,9 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         Undo marking a visit
 
         Whoever marked a visit takes it back within a minute of marking it: the visit is deleted for
-        everyone, with the stop the mark placed on the plan (`place_on_day`), and `return_to_ideas`,
-        the stop the mark moved out of Ideas, goes back there. All of it happens or none does. The
+        everyone, with `placed_item`, the stop the mark placed on the plan (`place_on_day`), and
+        `return_to_ideas`, the stop the mark moved out of Ideas, goes back there. Other stops logging
+        the visit stay; a stop already gone is skipped. All of it happens or none does. The
         e-mails to the people on the visit wait that minute, so none is sent. Answers with what
         changed on the plan and the location's `trip_visit` now.
         """
@@ -293,7 +295,7 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
             raise PermissionDenied('You do not have permission to delete this visit.')
         data = validated(UndoMarkSerializer, request.data)
         trip, location_id = visit.collection, visit.location_id
-        removed, moved = undo_mark(visit, request.user, data.get('return_to_ideas'))
+        removed, moved = undo_mark(visit, request.user, data.get('placed_item'), data.get('return_to_ideas'))
         context = self.get_serializer_context()
         return Response({
             'removed_items': removed,

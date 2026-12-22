@@ -86,25 +86,66 @@ class MarkVisitedUndoTests(TravelerTestBase):
         run_pending_jobs()
         self.assertEqual(mail.outbox, [])
 
-    def test_undo_removes_the_stop_the_mark_placed(self):
-        cabin, _ = self._trip_location('Cabin')
+    def _mark_unplaced(self, place):
+        """The editor marks ``place`` (no stop yet) visited on day 2; the server places a stop there."""
         self.as_user(self.editor)
         response = self.client.post('/api/visits/', {
-            'location': str(cabin.id), 'collection': str(self.trip.id), 'place_on_day': True,
+            'location': str(place.id), 'collection': str(self.trip.id), 'place_on_day': True,
             'start_date': '2026-06-02T00:00:00Z', 'end_date': '2026-06-02T00:00:00Z',
         }, format='json')
         self.assertEqual(response.status_code, 201, response.data)
-        visit = Visit.objects.get(pk=response.data['id'])
-        placed = CollectionItineraryItem.objects.get(object_id=cabin.id)
+        return Visit.objects.get(pk=response.data['id']), response.data['placed_item']['id']
 
-        response = self._undo(self.editor, visit)
+    def test_undo_removes_the_stop_the_mark_placed(self):
+        cabin, _ = self._trip_location('Cabin')
+        visit, placed = self._mark_unplaced(cabin)
+
+        response = self._undo(self.editor, visit, placed_item=placed)
 
         self.assertEqual(response.status_code, 200, response.data)
         self.assertFalse(Visit.objects.filter(pk=visit.pk).exists())
         self.assertFalse(CollectionItineraryItem.objects.filter(object_id=cabin.id).exists())
-        self.assertEqual(response.data['removed_items'], [str(placed.id)])
+        self.assertEqual(response.data['removed_items'], [placed])
         self.assertEqual(response.data['items'], [])
         self.assertEqual(response.data['trip_visit']['visit_ids'], [])
+
+    def test_undo_keeps_another_stop_linked_to_the_same_visit(self):
+        # A co-traveler linked their own stop of the cabin (day 3) to the visit just after the mark.
+        cabin, _ = self._trip_location('Cabin')
+        visit, placed = self._mark_unplaced(cabin)
+        theirs, _ = place_object(
+            self.trip, ContentType.objects.get_for_model(Location), cabin.id, day=get_day_by_index(self.trip, 3)
+        )
+        CollectionItineraryItem.objects.filter(pk=theirs.pk).update(logged_visit=visit)
+
+        response = self._undo(self.editor, visit, placed_item=placed)
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['removed_items'], [placed])
+        theirs.refresh_from_db()
+        self.assertEqual((theirs.day_id, theirs.logged_visit_id), (get_day_by_index(self.trip, 3).id, None))
+
+    def test_placed_item_must_be_a_stop_this_visit_logs(self):
+        visit = self._mark(self.editor, [self.editor])
+        _, other = self._trip_location('Pier', day=2)
+
+        response = self._undo(self.editor, visit, placed_item=str(other.id))
+
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertTrue(Visit.objects.filter(pk=visit.pk).exists())
+        self.assertTrue(CollectionItineraryItem.objects.filter(pk=other.pk).exists())
+
+    def test_a_return_to_ideas_stop_that_is_gone_is_ignored(self):
+        _, idea = self._trip_location('Pier', day=0)
+        visit = self._mark(self.editor, [self.editor], stop=idea, date='2026-06-02')
+        gone = str(idea.id)
+        idea.delete()
+
+        response = self._undo(self.editor, visit, return_to_ideas=gone)
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(Visit.objects.filter(pk=visit.pk).exists())
+        self.assertEqual(response.data['items'], [])
 
     def test_undo_puts_an_ideas_stop_back_in_ideas(self):
         _, idea = self._trip_location('Pier', day=0)

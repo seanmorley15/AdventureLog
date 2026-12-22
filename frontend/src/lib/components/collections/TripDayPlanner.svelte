@@ -692,7 +692,7 @@
 				undoMark(
 					res.data.visit.id,
 					res.data.created,
-					fromIdeas && res.data.item.day ? String(res.data.item.id) : undefined
+					fromIdeas && res.data.item.day ? { return_to_ideas: String(res.data.item.id) } : {}
 				)
 			);
 			return 'ok';
@@ -733,7 +733,12 @@
 			const { trip_visit, placed_item, ...visit } = res.data;
 			if (placed_item) upsertItems([placed_item]);
 			addVisits([visit], { [String(visit.location)]: trip_visit });
-			addToast('success', $t('itinerary.visit_logged'), undefined, undoMark(visit.id, true));
+			addToast(
+				'success',
+				$t('itinerary.visit_logged'),
+				undefined,
+				undoMark(visit.id, true, placed_item ? { placed_item: String(placed_item.id) } : {})
+			);
 			return 'ok';
 		}
 		addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
@@ -744,13 +749,13 @@
 	 * Undo on the "Marked visited" toast. Whoever marked a visit may undo it for a minute (the toast
 	 * is gone well before), and the e-mails to the people on it wait that long. None for joining a
 	 * visit already there, or for a guest link, which the server records as nobody. The server
-	 * removes the stop the mark placed, and puts ``backToIdeas``, a stop the mark moved out of
-	 * Ideas, back there, all at once.
+	 * removes ``placed_item``, the stop the mark placed, and puts ``return_to_ideas``, a stop the
+	 * mark moved out of Ideas, back there, all at once.
 	 */
 	function undoMark(
 		visitId: string,
 		created: boolean,
-		backToIdeas?: string
+		stops: { placed_item?: string; return_to_ideas?: string }
 	): ToastAction | undefined {
 		if (!created || !currentUserUuid) return undefined;
 		return {
@@ -760,12 +765,7 @@
 					removed_items: string[];
 					items: CollectionItineraryItem[];
 					trip_visit: TripVisit | null;
-				}>(
-					`/api/visits/${visitId}/undo/`,
-					'POST',
-					backToIdeas ? { return_to_ideas: backToIdeas } : {},
-					true
-				);
+				}>(`/api/visits/${visitId}/undo`, 'POST', stops, true);
 				if (res.ok) {
 					res.data.removed_items.forEach(removeItem);
 					upsertItems(res.data.items);
@@ -794,7 +794,7 @@
 	/** "I was there too": add the current user to a stop that is already logged. */
 	async function joinVisit(visitId: string): Promise<boolean> {
 		const res = await send<Visit & { trip_visit: TripVisit | null }>(
-			`/api/visits/${visitId}/join/`,
+			`/api/visits/${visitId}/join`,
 			'POST',
 			undefined,
 			true
