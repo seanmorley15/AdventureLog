@@ -4,6 +4,7 @@
 	import { createEventDispatcher } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { renderMarkdown } from '#lib/markdown.js';
+	import { shownRating } from '#lib/rating.js';
 	import type {
 		Location,
 		PlaceSearchResult,
@@ -195,7 +196,9 @@
 	);
 	let rating = $derived(
 		selectionKind === 'pin'
-			? location?.rating
+			? location
+				? shownRating(location)
+				: null
 			: selectionKind === 'place'
 				? place?.rating
 				: recommendation?.rating

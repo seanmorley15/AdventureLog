@@ -48,6 +48,7 @@
 	import CardCarousel from '../CardCarousel.svelte';
 	import CardActionsMenu from './parts/CardActionsMenu.svelte';
 	import CardRating from './parts/CardRating.svelte';
+	import { shownRating } from '#lib/rating.js';
 	import CardVisibility from './parts/CardVisibility.svelte';
 	import CountryFlag from '../shared/CountryFlag.svelte';
 	import SocialShareModal from '../SocialShareModal.svelte';
@@ -751,7 +752,7 @@
 				</span>
 			{/if}
 			<CardRating
-				rating={adventure.rating_summary ? adventure.rating_summary.average : adventure.rating}
+				rating={shownRating(adventure)}
 				visitCount={adventure.rating_summary?.source === 'visits'
 					? adventure.rating_summary.count
 					: 0}

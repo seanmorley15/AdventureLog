@@ -27,6 +27,7 @@
 	import ActivityCard from '#lib/components/cards/ActivityCard.svelte';
 	import TrailCard from '#lib/components/cards/TrailCard.svelte';
 	import NewLocationModal from '#lib/components/locations/LocationModal.svelte';
+	import { shownRating } from '#lib/rating.js';
 	import CashMultiple from '~icons/mdi/cash-multiple';
 	import { DEFAULT_CURRENCY, formatMoney, toMoneyValue } from '#lib/money.js';
 	import ExternalMapLinks from '#lib/components/shared/ExternalMapLinks.svelte';
@@ -481,7 +482,7 @@
 	<DetailHeader
 		title={adventure.name}
 		emoji={adventure.category?.icon}
-		rating={adventure.rating_summary ? adventure.rating_summary.average : adventure.rating}
+		rating={shownRating(adventure)}
 		visitCount={adventure.rating_summary?.source === 'visits' ? adventure.rating_summary.count : 0}
 		images={adventure.images ?? []}
 		onOpenImage={openImageModal}

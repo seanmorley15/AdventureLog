@@ -1,4 +1,5 @@
 import { stripMarkdown } from './markdown.js';
+import { shownRating } from './rating.js';
 
 export { stripMarkdown };
 
@@ -87,7 +88,7 @@ export function buildLocationShareMeta(
 			'';
 		if (place) parts.push(place);
 		// The number the page shows this reader (a link preview's reader is the public).
-		const rating = location.rating_summary ? location.rating_summary.average : location.rating;
+		const rating = shownRating(location);
 		if (rating != null) parts.push(`Rated ${rating}`);
 		if (location.tags?.length) parts.push(location.tags.slice(0, 3).join(', '));
 		description = parts.join(' · ') || location.name;

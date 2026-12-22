@@ -2,6 +2,8 @@
 A visit carries one rating, shared by its travelers; a location shows the average of the visit
 ratings the reader may see, and its own rating until any visit is rated (decision Q25).
 """
+from django.test import override_settings
+
 from adventures.models import Location
 from adventures.services import travelers
 from adventures.services.visit_ratings import rating_summary
@@ -86,3 +88,37 @@ class VisitRatingTests(TravelerTestBase):
         self.visit([self.editor], june(2), collection=self.trip, rating=4.5)
         copy = travelers.take_my_visits(self.hut, self.editor)
         self.assertEqual(list(copy.visits.values_list('rating', flat=True)), [4.5])
+
+    def test_ordering_uses_only_the_visits_the_reader_sees(self):
+        # The editor sees their own trip visit (2), not the owner's solo May visit (5).
+        self.visit([self.editor], june(2), collection=self.trip, rating=2)
+        self.visit([self.owner], utc(2026, 5, 1), rating=5)
+        Location.objects.create(user=self.editor, name='Mid', rating=3)
+        self.as_user(self.editor)
+        rows = self.client.get('/api/locations/', {'ordering': '-rating'}).json()['results']
+        self.assertEqual([row['name'] for row in rows], ['Mid', 'Hut'])
+        self.assertEqual(rows[1]['rating_summary']['average'], 2)
+
+    @override_settings(ALLOW_PUBLIC_ACCESS=True)
+    def test_story_shows_the_public_readers_rating(self):
+        # Same number as the story PDF (``rating_summary(None, ...)``): the owner's visit only.
+        Location.objects.filter(pk=self.hut.pk).update(is_public=True, rating=1)
+        self.hut.refresh_from_db()
+        self.visit([self.owner], utc(2026, 5, 1), rating=4)
+        self.visit([self.editor], june(2), collection=self.trip, rating=2)
+        self.publish('public')
+        self.as_anonymous()
+        place = self.client.get(f'/api/collections/{self.trip.id}/').json()['locations'][0]
+        self.assertEqual(place['rating'], 4)
+        self.assertEqual(place['rating'], rating_summary(None, self.hut)['average'])
+
+    def test_profile_sorts_by_the_rating_shown(self):
+        # A public profile's "rating" order follows the cards: the hut's owner visit (5) beats a 4.
+        type(self.owner).objects.filter(pk=self.owner.pk).update(public_profile=True)
+        Location.objects.filter(pk=self.hut.pk).update(is_public=True, rating=1)
+        self.visit([self.owner], utc(2026, 5, 1), rating=5)
+        Location.objects.create(user=self.owner, name='Four', rating=4, is_public=True)
+        Location.objects.create(user=self.owner, name='Unrated', is_public=True)
+        self.as_user(self.stranger)
+        rows = self.client.get(f'/api/users/{self.owner.username}/locations/', {'ordering': 'rating'}).json()['results']
+        self.assertEqual([row['name'] for row in rows], ['Hut', 'Four', 'Unrated'])

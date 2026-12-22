@@ -1,5 +1,6 @@
 <script lang="ts">
 	import FilterChip from '#lib/components/shared/FilterChip.svelte';
+	import { shownRating } from '#lib/rating.js';
 	import type { Snippet } from 'svelte';
 	import { untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
@@ -65,7 +66,7 @@
 	const lodgingTypes = $derived(uniqueLodgingTypes(collection));
 	const transportTypes = $derived(uniqueTransportTypes(collection));
 	const RATINGS = [1, 2, 3, 4, 5];
-	const hasRatings = $derived((collection.locations ?? []).some((loc) => loc.rating != null));
+	const hasRatings = $derived((collection.locations ?? []).some((loc) => shownRating(loc) != null));
 	const pristine = $derived(filters.isPristine());
 	const collectionStart = $derived(collection.start_date?.slice(0, 10) || undefined);
 	const collectionEnd = $derived(collection.end_date?.slice(0, 10) || undefined);

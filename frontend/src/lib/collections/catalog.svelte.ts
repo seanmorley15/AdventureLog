@@ -1,4 +1,5 @@
 import { tripVisitState } from '#lib/collections/plan.js';
+import { shownRating } from '#lib/rating.js';
 import type { Checklist, Collection, Location, Lodging, Note, Transportation } from '#lib/types.js';
 
 export type CatalogSort = 'name-asc' | 'name-desc' | 'date-asc' | 'date-desc' | 'visited';
@@ -174,7 +175,8 @@ export function locationMatches(loc: Location, filters: CatalogFilters): boolean
 		const name = loc.category?.display_name;
 		if (!name || !filters.categories.has(name)) return false;
 	}
-	if (filters.minRating !== null && (loc.rating == null || loc.rating < filters.minRating)) {
+	const rating = shownRating(loc);
+	if (filters.minRating !== null && (rating == null || rating < filters.minRating)) {
 		return false;
 	}
 	const query = filters.search.trim().toLowerCase();

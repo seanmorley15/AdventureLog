@@ -20,6 +20,7 @@ A note or checklist item marked ``is_private`` stays hidden even when its group
 is on. Categories, tags, visits, and members are not part of the story.
 """
 from __future__ import annotations
+from adventures.services.visit_ratings import rating_summaries
 from core.visibility import can_see_profile_level
 
 COLLECTION_FIELDS = (
@@ -59,13 +60,14 @@ def _attachments(attachments, groups):
     return [_pick(a, ('id', 'file', 'extension', 'name')) for a in attachments or [] if a]
 
 
-def _location(data, groups, location_public):
+def _location(data, groups, location_public, rating):
     picked = _pick(data, ('id', 'name', 'is_visited'))
     picked['images'] = _images(data.get('images'), groups)
     if location_public or groups.get('place_details'):
         # A place its owner published keeps its own description and link. The
         # place_details group copies them into this story without publishing the place.
-        picked.update(_pick(data, ('description', 'link', 'rating')))
+        picked.update(_pick(data, ('description', 'link')))
+        picked['rating'] = rating
     if groups.get('coordinates'):
         picked.update(_pick(data, ('latitude', 'longitude', 'location', 'city', 'region', 'country')))
     if groups.get('costs'):
@@ -162,11 +164,13 @@ def build_story_payload(data, collection, viewer=None):
         _pick(owner, ('uuid', 'username', 'first_name', 'last_name', 'profile_pic', 'public_profile', 'is_owner'))
     ] if owner and can_see_profile_level(viewer, owner.get('profile_visibility')) else []
 
-    public_location_ids = set(
-        str(pk) for pk in collection.locations.filter(is_public=True).values_list('id', flat=True)
-    )
+    places = list(collection.locations.all())
+    public_location_ids = {str(place.pk) for place in places if place.is_public}
+    # The rating a public reader is shown (``visit_ratings``), as in the story PDF.
+    ratings = {str(pk): summary['average'] for pk, summary in rating_summaries(None, places).items()}
     story['locations'] = [
-        _location(loc, groups, str(loc.get('id')) in public_location_ids) for loc in data.get('locations') or []
+        _location(loc, groups, str(loc.get('id')) in public_location_ids, ratings.get(str(loc.get('id'))))
+        for loc in data.get('locations') or []
     ]
     story['lodging'] = [_lodging(item, groups) for item in data.get('lodging') or []]
     story['transportations'] = [_transportation(item, groups) for item in data.get('transportations') or []]

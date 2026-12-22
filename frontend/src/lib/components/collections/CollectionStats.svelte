@@ -11,6 +11,7 @@
 	} from '#lib/types.js';
 	// @ts-ignore
 	import { DateTime } from 'luxon';
+	import { shownRating } from '#lib/rating.js';
 	import { t } from 'svelte-i18n';
 	import { BarChart, PieChart } from 'layerchart';
 	// lodging icons and helpers
@@ -449,11 +450,12 @@
 
 	let averageLocationRating = $derived(
 		(() => {
-			const rated = visitedLocations.filter(
-				(loc) => loc.rating !== null && loc.rating !== undefined
-			);
+			// Across locations, each counted by the rating it shows (``shownRating``).
+			const rated = visitedLocations
+				.map(shownRating)
+				.filter((rating): rating is number => rating !== null);
 			if (rated.length === 0) return 0;
-			return rated.reduce((sum, loc) => sum + (loc.rating || 0), 0) / rated.length;
+			return rated.reduce((sum, rating) => sum + rating, 0) / rated.length;
 		})()
 	);
 

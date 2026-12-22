@@ -3,8 +3,8 @@ import logging
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis.db.models.functions import Distance
 from django.db import transaction
-from django.db.models import Avg, Count, Exists, F, OuterRef, Prefetch, Q, Subquery, prefetch_related_objects
-from django.db.models.functions import Coalesce, Lower
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, Subquery, prefetch_related_objects
+from django.db.models.functions import Lower
 from django.http import Http404, HttpResponse
 from django.utils import timezone
 from drf_spectacular.utils import (
@@ -38,6 +38,7 @@ from adventures.serializers.location import (
     TravelerCandidatesQuerySerializer,
 )
 from adventures.serializers.sharing import LocationDeletePreviewSerializer, UnlinkPreviewSerializer
+from adventures.services.visit_ratings import shown_rating
 from adventures.serializers.quick_add import LocationQuickAddResultSerializer, QuickAddSerializer
 from adventures.services.exports.share_image import (
     build_share_image,
@@ -226,7 +227,7 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
             visited=Count('pk', distinct=True, filter=Q(annotated_is_visited=True)),
             total=Count('pk', distinct=True),
         )
-        queryset = self._order(queryset, params['ordering'], request.user)
+        queryset = self._order(queryset, params['ordering'], request)
         response = self.paginate_and_respond(queryset, request, serializer_class=LocationListSerializer)
         if isinstance(response.data, dict):
             response.data['visited_count'] = totals['visited']
@@ -234,27 +235,21 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         return response
 
     @staticmethod
-    def _order(queryset, ordering, user):
+    def _order(queryset, ordering, request):
         """
-        ``date`` is the latest start of a visit ``user`` travelled on, ``rating`` the ``rating_summary`` average;
-        places without one come last.
+        ``date`` is the latest start of a visit the requester travelled on, ``rating`` the ``rating_summary``
+        average they are shown; places without one come last.
         """
         descending = ordering.startswith('-')
         field = ordering.lstrip('-')
         if field == 'name':
             queryset, expression = queryset.annotate(lower_name=Lower('name')), F('lower_name')
         elif field == 'date':
-            latest = Visit.objects.filter(location_id=OuterRef('pk'), travelers=user).order_by('-start_date')
+            latest = Visit.objects.filter(location_id=OuterRef('pk'), travelers=request.user).order_by('-start_date')
             queryset = queryset.annotate(latest_visit=Subquery(latest.values('start_date')[:1]))
             expression = F('latest_visit')
         elif field == 'rating':
-            # ``rating_summary``: the mean of the visit ratings, else the location's own. Over all its visits.
-            mean = (
-                Visit.objects.filter(location_id=OuterRef('pk'), rating__isnull=False)
-                .values('location_id').annotate(mean=Avg('rating')).values('mean')
-            )
-            queryset = queryset.annotate(summary_rating=Coalesce(Subquery(mean), F('rating')))
-            expression = F('summary_rating')
+            queryset, expression = queryset.annotate(summary_rating=shown_rating(request)), F('summary_rating')
         else:
             expression = F(field)
         ordered = expression.desc(nulls_last=True) if descending else expression.asc(nulls_last=True)

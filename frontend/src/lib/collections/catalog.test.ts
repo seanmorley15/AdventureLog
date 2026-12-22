@@ -21,6 +21,17 @@ describe('minimum rating filter', () => {
 		expect(locationMatches(place('three', 3), filters)).toBe(false);
 	});
 
+	it("filters by the rating shown: the visit average, not the location's own", () => {
+		const filters = new CatalogFilters();
+		filters.minRating = 4;
+		const averaged = (rating: number | null, average: number | null) => ({
+			...place('averaged', rating),
+			rating_summary: { average, count: 2, source: 'visits' as const }
+		});
+		expect(locationMatches(averaged(2, 4.5), filters)).toBe(true);
+		expect(locationMatches(averaged(5, 3), filters)).toBe(false);
+	});
+
 	it('hides unrated places while a minimum is set', () => {
 		const filters = new CatalogFilters();
 		filters.minRating = 1;

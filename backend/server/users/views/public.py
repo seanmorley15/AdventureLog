@@ -1,7 +1,7 @@
 """Public profiles: who can be found, and what is shown about them."""
 
 from django.contrib.auth import get_user_model
-from django.db.models import Prefetch
+from django.db.models import F, Prefetch
 from django.http import Http404
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
@@ -16,6 +16,7 @@ from adventures.serializers import LocationListSerializer, LocationSerializer, U
 from adventures.views.mixins import PaginatedResponseMixin
 from adventures.services.travelers import visited_by
 from adventures.services.user_stats import UserStatsService
+from adventures.services.visit_ratings import shown_rating
 from adventures.utils.query_optimization import optimize_locations
 from core.pagination import StandardResultsSetPagination
 from core.visibility import can_see_profile, visible_profiles_q
@@ -153,6 +154,10 @@ class PublicUserLocationsView(APIView, PaginatedResponseMixin):
         if category:
             queryset = queryset.filter(category__name=category)
         ordering = self.ORDERINGS.get(request.query_params.get('ordering'), self.ORDERINGS['recent'])
+        if ordering == '-rating':
+            # The rating each card shows this reader (``visit_ratings``), unrated ones last.
+            queryset = queryset.annotate(summary_rating=shown_rating(request))
+            ordering = F('summary_rating').desc(nulls_last=True)
         # `id` keeps pages stable when the ordering key ties.
         return self.paginate_and_respond(
             queryset.order_by(ordering, 'id'), request, serializer_class=LocationListSerializer
