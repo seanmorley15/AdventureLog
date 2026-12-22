@@ -13,7 +13,6 @@ from adventures.services.place_creator import creator_deletable_ids
 from adventures.services.travelers import perspective_user
 from .activity import (
     LocationVisitSerializer, RatingSummarySerializer, TrailSerializer, rating_summary, shown_visit_ids,
-    story_trip_visit_ids,
 )
 from .common import _build_profile_pic_url
 from .media import AttachmentSerializer, LocationImageSerializer, MediaFieldsMixin
@@ -309,13 +308,15 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
         """
         The gallery: the location's own photos, then the photos of the visits the reader sees there
         (``shown_visit_ids``), oldest visit first, each naming its visit. In a published story, the
-        photos of that trip's visits instead, everyone's (``story_trip_visit_ids``). Reads what
-        ``optimize_locations`` loaded, so a list costs no query per photo.
+        photos of that trip's visits instead, everyone's (``gallery.story_visit_ids``, once per story).
+        Reads what ``optimize_locations`` loaded, so a list costs no query per photo.
         """
-        from adventures.services.gallery import gallery_photos
+        from adventures.services.gallery import gallery_photos, story_visit_ids
 
         if self.context.get('story_trip') is not None:
-            shown = story_trip_visit_ids(self.context)
+            if '_story_visit_ids' not in self.context:
+                self.context['_story_visit_ids'] = story_visit_ids(self.context['story_trip'])
+            shown = self.context['_story_visit_ids']
         else:
             shown = shown_visit_ids(self, instance)
         data = LocationImageSerializer(gallery_photos(instance, shown), many=True, context=self.context).data

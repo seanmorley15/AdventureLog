@@ -17,7 +17,7 @@ from datetime import datetime
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 
 from adventures.models import (
     Collection, CollectionItineraryDay, ContentImage, Location, Lodging, Note, Checklist, Transportation, Visit,
@@ -96,6 +96,12 @@ class BackupExporter:
 
     def _visit_activities(self, location, visit):
         return self._mine(location, visit.activities).order_by(*ACTIVITY_ORDER)
+
+    def _visit_images(self, location, visit):
+        """A visit's photos (``_mine``), without other people's Immich ones: only their account shows them."""
+        return self._mine(location, visit.images).exclude(
+            ~Q(user=self.user) & (Q(image__isnull=True) | Q(image=''))
+        )
 
     def _place_images(self, location):
         """The place's photos; on a travelled place without the owner's Immich ones (only their account shows them)."""
@@ -340,7 +346,7 @@ class BackupExporter:
 
         for visit_index, visit in enumerate(self._visits(location)):
             self.visit_refs[visit.id] = [index, visit_index]
-            images = self._mine(location, visit.images)
+            images = self._visit_images(location, visit)
             cost, cost_currency = ser.money_fields(visit.cost)
             data['visits'].append({
                 'export_id': visit_index,
@@ -544,7 +550,7 @@ class BackupExporter:
             for attachment in self._place_attachments(location).order_by(*ser.ATTACHMENT_ORDER):
                 media.add_attachment(attachment)
             for visit in self._visits(location):
-                for image in self._mine(location, visit.images).order_by(*ser.IMAGE_ORDER):
+                for image in self._visit_images(location, visit).order_by(*ser.IMAGE_ORDER):
                     media.add_image(image)
                 for attachment in self._mine(location, visit.attachments).order_by(*ser.ATTACHMENT_ORDER):
                     media.add_attachment(attachment)

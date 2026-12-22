@@ -4,7 +4,7 @@
 	import { tick, untrack } from 'svelte';
 
 	import { createEmptyLocation } from '#lib/location-draft.js';
-	import type { ContentImage, Location, Visit } from '#lib/types.js';
+	import type { Location } from '#lib/types.js';
 	import { fetchSunriseSunset, visitDateKey, type SunriseSunset } from '#lib/sunriseSunset.js';
 	import type { PageData } from './$types';
 	import { goto } from '$app/navigation';
@@ -20,15 +20,14 @@
 
 	import WeatherSunset from '~icons/mdi/weather-sunset';
 	import ImageDisplayModal from '#lib/components/ImageDisplayModal.svelte';
-	import { googleContentImage, withVisitPhotos } from '#lib/images.js';
+	import { googleContentImage } from '#lib/images.js';
 	import AttachmentCard from '#lib/components/cards/AttachmentCard.svelte';
 	import { addToast } from '#lib/toasts.js';
 	import { getActivityColor, normalizeBasemapType, isVisitAllDay, copyToClipboard } from '#lib';
 	import ActivityCard from '#lib/components/cards/ActivityCard.svelte';
 	import TrailCard from '#lib/components/cards/TrailCard.svelte';
 	import NewLocationModal from '#lib/components/locations/LocationModal.svelte';
-	import { shownRating } from '#lib/rating.js';
-	import CardRating from '#lib/components/cards/parts/CardRating.svelte';
+	import { ratedVisitCount, shownRating } from '#lib/rating.js';
 	import CashMultiple from '~icons/mdi/cash-multiple';
 	import { DEFAULT_CURRENCY, formatMoney, toMoneyValue } from '#lib/money.js';
 	import ExternalMapLinks from '#lib/components/shared/ExternalMapLinks.svelte';
@@ -75,6 +74,7 @@
 	import DetailLoading from '#lib/components/detail/DetailLoading.svelte';
 	import VisitTravelers from '#lib/components/locations/VisitTravelers.svelte';
 	import VisitPhotos from '#lib/components/locations/VisitPhotos.svelte';
+	import VisitMeta from '#lib/components/locations/VisitMeta.svelte';
 	import LocationPageHead from '#lib/components/locations/LocationPageHead.svelte';
 	import { addedByCollaborator } from '#lib/collection-membership.js';
 
@@ -390,11 +390,13 @@
 	// Whoever can edit the place edits its visits, so their photos (the server has the last word).
 	let canEditVisitPhotos = $derived(isOwnPlace || Boolean(adventure?.can_edit));
 
-	/** A visit's photos changed: show them on the visit and, labelled with it, in the gallery. */
-	function setVisitPhotos(visit: Visit, images: ContentImage[]) {
-		if (!adventure) return;
-		adventure.visits = adventure.visits.map((v) => (v.id === visit.id ? { ...v, images } : v));
-		adventure.images = withVisitPhotos(adventure.images, visit, images);
+	/** A visit's photos changed: read the location again for its visits and gallery, which holds them. */
+	async function reread() {
+		const id = adventure?.id;
+		if (!id) return;
+		const res = await fetch(`/api/locations/${id}/`).catch(() => null);
+		const full: Location | null = res?.ok ? await res.json().catch(() => null) : null;
+		if (full && adventure?.id === id) applyLocationPageData(full);
 	}
 	// Owner, or an editor of a collection holding it (the server decides: `can_edit`).
 	let canEditPlace = $derived(!embedded && Boolean(adventure?.can_edit));
@@ -495,7 +497,7 @@
 		title={adventure.name}
 		emoji={adventure.category?.icon}
 		rating={shownRating(adventure)}
-		visitCount={adventure.rating_summary?.source === 'visits' ? adventure.rating_summary.count : 0}
+		visitCount={ratedVisitCount(adventure)}
 		images={adventure.images ?? []}
 		onOpenImage={openImageModal}
 	>
@@ -715,21 +717,7 @@
 															{$t('visits.from_trip', { values: { trip: visit.collection_name } })}
 														</a>
 													{/if}
-													{#if visit.rating != null || visit.cost != null}
-														<div class="mt-2 flex flex-wrap items-center gap-2">
-															{#if visit.rating != null}
-																<CardRating rating={visit.rating} />
-															{/if}
-															{#if visit.cost != null}
-																<span
-																	class="badge badge-ghost badge-sm"
-																	title={$t('visits.visit_cost')}
-																>
-																	{formatMoney(toMoneyValue(visit.cost, visit.cost_currency))}
-																</span>
-															{/if}
-														</div>
-													{/if}
+													<VisitMeta {visit} class="mt-2" />
 													{#if visit.notes}
 														<div class="mt-3 rounded-lg bg-base-200 p-3">
 															<p class="text-sm italic">"{visit.notes}"</p>
@@ -740,7 +728,7 @@
 														{visit}
 														name={adventure.name}
 														canAdd={canEditVisitPhotos}
-														onchange={(images) => setVisitPhotos(visit, images)}
+														onchange={() => void reread()}
 													/>
 
 													<VisitTravelers

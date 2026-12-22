@@ -4,6 +4,7 @@
 	import CategoryDropdown from '../CategoryDropdown.svelte';
 	import LocationSearchMap from '../shared/LocationSearchMap.svelte';
 	import MoneyInput from '../shared/MoneyInput.svelte';
+	import StarInput from '../shared/StarInput.svelte';
 	import MarkdownEditor from '../MarkdownEditor.svelte';
 	import TagComplete from '../TagComplete.svelte';
 	import { DEFAULT_CURRENCY, toMoneyValue } from '#lib/money.js';
@@ -89,7 +90,7 @@
 
 	// Once a visit is rated, the location shows their average: its own rating is kept but not set here.
 	const ratingFromVisits = $derived(
-		editingLocation?.rating_summary?.source === 'visits' ? editingLocation.rating_summary : null
+		editingLocation?.rating_summary?.count ? editingLocation.rating_summary : null
 	);
 
 	$effect(() => {
@@ -353,30 +354,16 @@
 
 						<!-- Rating Field -->
 						<div class="flex flex-col">
-							<label class="field-label" for="rating">{$t('adventures.rating')}</label>
+							<span class="field-label">{$t('adventures.rating')}</span>
 							<div
 								class="flex items-center gap-4 p-3 bg-base-200/40 border border-base-300 rounded-lg"
 							>
-								<div class="rating">
-									<input
-										type="radio"
-										name="rating"
-										id="rating"
-										class="rating-hidden"
-										checked={Number.isNaN(location.rating)}
-										disabled={!!ratingFromVisits}
-									/>
-									{#each [1, 2, 3, 4, 5] as star}
-										<input
-											type="radio"
-											name="rating"
-											class="mask mask-star-2 bg-warning"
-											onclick={() => (location.rating = star)}
-											checked={location.rating === star}
-											disabled={!!ratingFromVisits}
-										/>
-									{/each}
-								</div>
+								<StarInput
+									value={Number.isNaN(location.rating) ? null : location.rating}
+									onchange={(value) => (location.rating = value ?? NaN)}
+									label={$t('adventures.rating')}
+									disabled={!!ratingFromVisits}
+								/>
 								{#if !Number.isNaN(location.rating) && !ratingFromVisits}
 									<button
 										type="button"

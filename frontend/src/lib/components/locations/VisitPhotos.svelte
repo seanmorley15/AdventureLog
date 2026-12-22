@@ -6,7 +6,7 @@
 	import ImagePlus from '~icons/mdi/image-plus';
 
 	interface Props {
-		visit: Pick<Visit, 'id' | 'start_date' | 'timezone' | 'images'>;
+		visit: Pick<Visit, 'id' | 'start_date' | 'end_date' | 'timezone' | 'images'>;
 		/** The location's name, for the photo dialog. */
 		name?: string;
 		/** Whether the viewer may edit the visit, so add and remove its photos. */

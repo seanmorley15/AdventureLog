@@ -26,7 +26,7 @@
 		type PlanRow,
 		type VisitDetails
 	} from '#lib/collections/plan.js';
-	import type { Collection, ContentImage } from '#lib/types.js';
+	import type { Collection } from '#lib/types.js';
 	import VisitPhotoDialog from '#lib/components/locations/VisitPhotoDialog.svelte';
 	import ImagePlus from '~icons/mdi/image-plus';
 	import { rememberedPicks, rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
@@ -50,11 +50,9 @@
 	import TravelerPicker from '#lib/components/locations/TravelerPicker.svelte';
 	import LastTravelerConfirm from '#lib/components/locations/LastTravelerConfirm.svelte';
 	import { travelerName, travelerPerson } from '#lib/travelers.js';
-	import StarInput from '#lib/components/shared/StarInput.svelte';
-	import MoneyInput from '#lib/components/shared/MoneyInput.svelte';
-	import { DEFAULT_CURRENCY, toMoneyValue } from '#lib/money.js';
-	import type { MoneyValue } from '#lib/types.js';
-	import { page } from '$app/state';
+	import VisitDetailsFields, {
+		visitCostValue
+	} from '#lib/components/locations/VisitDetailsFields.svelte';
 
 	interface Props {
 		row: PlanRow;
@@ -69,18 +67,11 @@
 		collection?: Collection;
 		/** The signed-in user, who is pre-checked when logging a visit but may uncheck themselves. */
 		currentUserUuid?: string | null;
-		onLogVisit?: (
-			row: PlanRow,
-			date?: string,
-			travelerUuids?: string[],
-			details?: VisitDetails,
-			/** Photos to add to the visit once it is logged. */
-			photos?: File[]
-		) => Promise<LogVisitResult>;
-		/** Change the rating or note of the stop's visit (``PATCH /api/visits/<id>/``); false when it failed. */
+		onLogVisit?: (row: PlanRow, date?: string, travelerUuids?: string[]) => Promise<LogVisitResult>;
+		/** Change the stop's visit's rating, note or cost (``PATCH /api/visits/<id>/``); false when it failed. */
 		onUpdateVisit?: (visitId: string, fields: VisitDetails) => Promise<boolean>;
 		/** The stop's visit's photos changed in its photo dialog. */
-		onVisitPhotos?: (visitId: string, images: ContentImage[]) => void;
+		onVisitPhotos?: () => void;
 		/** "I was there too": add the current user to the stop's visit. */
 		onJoinVisit?: (visitId: string) => Promise<boolean>;
 		/** "I wasn't there": take the current user off the stop's visit. */
@@ -164,14 +155,6 @@
 	/** The server wanted a date even though the trip seemed to have one. */
 	let dateRequired = $state(false);
 	let picked = $state<string[]>([]);
-	// The optional rating, note and cost in the Mark visited prompt; a cost starts in your currency.
-	const defaultCurrency: string = page.data?.user?.default_currency || DEFAULT_CURRENCY;
-	const noCost = (): MoneyValue => ({ amount: null, currency: defaultCurrency });
-	let markRating = $state<number | null>(null);
-	let markNote = $state('');
-	let markCost = $state<MoneyValue>(noCost());
-	// Photos picked in the prompt, uploaded once the visit is logged.
-	let markPhotos = $state<File[]>([]);
 
 	const item = $derived(row.item);
 	const name = $derived(
@@ -380,15 +363,13 @@
 	/** Log with exactly ``people`` (the current user may be off); nothing sent means just you. */
 	async function logVisit(
 		date?: string,
-		people: string[] | undefined = hasCompany ? picked : undefined,
-		details?: VisitDetails,
-		photos: File[] = []
+		people: string[] | undefined = hasCompany ? picked : undefined
 	) {
 		if (!onLogVisit || logging) return;
 		logging = true;
 		try {
 			if (askingDate && noTravelers) return;
-			const result = await onLogVisit(row, date, people, details, photos);
+			const result = await onLogVisit(row, date, people);
 			if (result === 'date_required') {
 				// Ask for the date, keeping who they just checked.
 				openPrompt(true, people);
@@ -408,13 +389,6 @@
 		// Keep the picked date on a day that has happened, within the trip.
 		if (visitDate > maxVisitDate) visitDate = maxVisitDate;
 		if (tripStart && visitDate < tripStart) visitDate = tripStart;
-		// Reopened for the date the server asked for, the rating, note and cost typed stay.
-		if (!required) {
-			markRating = null;
-			markNote = '';
-			markCost = noCost();
-			markPhotos = [];
-		}
 		picked = collection
 			? initialTravelers(
 					collection.id,
@@ -439,21 +413,8 @@
 
 	function confirmDate(event: SubmitEvent) {
 		event.preventDefault();
-		// Only what was entered in the prompt: nothing when the rating, note and cost are left blank.
-		const note = askingDate && hasCompany ? markNote.trim() : '';
-		const rating = askingDate && hasCompany ? markRating : null;
-		const cost = askingDate && hasCompany ? markCost : noCost();
-		const details =
-			rating !== null || note || cost.amount !== null
-				? {
-						...(rating !== null ? { rating } : {}),
-						...(note ? { notes: note } : {}),
-						...(cost.amount !== null ? { cost: cost.amount, cost_currency: cost.currency } : {})
-					}
-				: undefined;
-		const photos = askingDate && hasCompany ? markPhotos : [];
-		if (hasProjectedDate && !dateRequired) void logVisit(undefined, undefined, details, photos);
-		else if (visitDate) void logVisit(visitDate, undefined, details, photos);
+		if (hasProjectedDate && !dateRequired) void logVisit();
+		else if (visitDate) void logVisit(visitDate);
 	}
 
 	// The visit's rating, note and cost on a visited row, changed from the ⋯ menu's dialog, which stays open
@@ -465,7 +426,7 @@
 	let editingVisit = $state(false);
 	let draftRating = $state<number | null>(null);
 	let draftNotes = $state('');
-	let draftCost = $state<MoneyValue>(noCost());
+	let draftCost = $state(visitCostValue());
 	let managingPhotos = $state(false);
 	const visitRating = $derived(visit?.rating ?? null);
 	const visitNotes = $derived(visit?.notes ?? '');
@@ -484,7 +445,7 @@
 	function openVisitEditor() {
 		draftRating = visitRating;
 		draftNotes = visitNotes;
-		draftCost = toMoneyValue(visit?.cost ?? null, visit?.cost_currency, defaultCurrency);
+		draftCost = visitCostValue(visit);
 		managingPhotos = false;
 		editingVisit = true;
 	}
@@ -738,35 +699,6 @@
 									{currentUserUuid}
 									hideLegend
 								/>
-								<StarInput
-									value={markRating}
-									onchange={(value) => (markRating = value)}
-									label={$t('visits.visit_rating')}
-								/>
-								<input
-									type="text"
-									class="input input-sm w-full"
-									bind:value={markNote}
-									placeholder={$t('adventures.note')}
-									aria-label={$t('adventures.note')}
-								/>
-								<MoneyInput
-									label={$t('visits.visit_cost')}
-									value={markCost}
-									{defaultCurrency}
-									on:change={(event) => (markCost = event.detail)}
-								/>
-								<!-- Uploaded once the visit is logged: it does not exist yet. -->
-								<label class="flex flex-col gap-1 text-sm">
-									<span class="text-base-content/70">{$t('visits.add_photos')}</span>
-									<input
-										type="file"
-										accept="image/*"
-										multiple
-										class="file-input file-input-sm w-full"
-										onchange={(event) => (markPhotos = Array.from(event.currentTarget.files ?? []))}
-									/>
-								</label>
 								{#if !hasProjectedDate || dateRequired}
 									<input
 										type="date"
@@ -935,7 +867,7 @@
 						rating: draftRating,
 						notes: draftNotes.trim(),
 						cost: draftCost.amount,
-						cost_currency: draftCost.currency || defaultCurrency
+						cost_currency: draftCost.currency
 					});
 				}}
 			>
@@ -943,25 +875,11 @@
 					<h3 id="{popoverId}-visit" class="text-lg font-bold">{$t('visits.add_visit_details')}</h3>
 					<p class="text-sm opacity-70">{name}</p>
 				</div>
-				<StarInput
-					value={draftRating}
-					onchange={(value) => (draftRating = value)}
-					label={$t('visits.visit_rating')}
+				<VisitDetailsFields
+					bind:notes={draftNotes}
+					bind:rating={draftRating}
+					bind:cost={draftCost}
 					disabled={savingVisit}
-				/>
-				<textarea
-					class="textarea w-full"
-					rows="3"
-					bind:value={draftNotes}
-					placeholder={$t('adventures.note')}
-					aria-label={$t('adventures.note')}
-					disabled={savingVisit}
-				></textarea>
-				<MoneyInput
-					label={$t('visits.visit_cost')}
-					value={draftCost}
-					{defaultCurrency}
-					on:change={(event) => (draftCost = event.detail)}
 				/>
 				<button
 					type="button"
@@ -994,7 +912,7 @@
 				<VisitPhotoDialog
 					{visit}
 					{name}
-					onchange={(images) => onVisitPhotos?.(visit.id, images)}
+					onchange={() => onVisitPhotos?.()}
 					onClose={() => (managingPhotos = false)}
 				/>
 			{/if}

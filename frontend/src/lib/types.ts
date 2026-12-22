@@ -223,6 +223,7 @@ export type ContentImage = {
 export type GalleryVisit = {
 	id: string;
 	start_date: string | null;
+	end_date: string | null;
 	timezone: string | null;
 };
 

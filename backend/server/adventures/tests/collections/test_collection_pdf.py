@@ -567,6 +567,28 @@ class CostSummaryTests(BookFixtureMixin, TestCase):
     def test_nothing_priced_means_nothing_to_show(self):
         self.assertEqual(cost_summary(get_collection_for_pdf(self.make_folder().id)), [])
 
+    def test_a_place_costs_what_its_trip_visits_cost_else_its_price(self):
+        # Decision Q26, as web Trip Costs: the Eiffel Tower is priced 31 USD, and the trip's visit cost 12 EUR.
+        trip = self.make_trip()
+        visit = Visit.objects.create(
+            location=self.eiffel, collection=trip, cost=Decimal('12'), cost_currency='EUR',
+            start_date=timezone.make_aware(datetime(2026, 6, 12, 18)), end_date=timezone.make_aware(datetime(2026, 6, 12, 19)),
+        )
+        visit.travelers.set([self.friend])
+        for viewer in (self.user, self.friend):
+            with self.subTest(viewer=viewer.username):
+                summary = {b['currency']: b for b in cost_summary(get_collection_for_pdf(trip.id), viewer)}
+                self.assertEqual(summary['EUR']['total'], Decimal('552'))
+                self.assertEqual([(l['key'], l['count']) for l in summary['EUR']['lines']], [('lodging', 1), ('location', 1)])
+                self.assertEqual(summary['USD']['total'], Decimal('780'))
+        # Someone who may not see the visit (nor what it cost) gets the price; so does a story.
+        stranger = User.objects.create_user(username='stranger-pdf', password='pw-12345678')
+        for summary in (
+            cost_summary(get_collection_for_pdf(trip.id), stranger),
+            cost_summary(get_collection_for_pdf(trip.id), self.user, story=True),
+        ):
+            self.assertEqual({b['currency']: b['total'] for b in summary}, {'EUR': Decimal('540'), 'USD': Decimal('811')})
+
 
 class MapTests(TestCase):
     POINTS = [maps.MapPoint(48.8584, 2.2945, '1'), maps.MapPoint(48.8867, 2.3431, '2', '#2563eb')]

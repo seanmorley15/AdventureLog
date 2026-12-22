@@ -23,7 +23,9 @@ def get_collection_for_pdf(collection_id) -> Collection:
                 'locations',
                 queryset=Location.objects.select_related(
                     'category', 'country', 'region', 'city'
-                ).prefetch_related('visits__travelers', 'visits__images', 'images', 'trails'),
+                ).prefetch_related(
+                    'visits__travelers', 'visits__images', 'images', 'trails', 'collections__shared_with'
+                ),
             ),
             'transportation_set',
             'note_set',
@@ -236,7 +238,7 @@ def apply_story_groups(collection: Collection) -> None:
     address, coordinates, note text, and checklist text, all off until the
     owner turns them on. Private notes and checklist items stay hidden. A
     place's photos are the web story's: its own, then this trip's visits'
-    (``gallery``), whatever the groups.
+    (``gallery``), whatever the groups; a stay shows its photos too.
     """
     from adventures.services.gallery import gallery_photos, story_visit_ids
 
@@ -273,8 +275,6 @@ def apply_story_groups(collection: Collection) -> None:
         if not on('note_text'):
             transport.description = None
     for lodging in collection.lodging_set.all():
-        if not on('place_details'):
-            lodging._story_hide_photos = True
         if not on('reservations'):
             lodging.reservation_number = None
             lodging.link = None
@@ -348,10 +348,35 @@ def visit_info(location: Location, user=None) -> Tuple[bool, Optional[date]]:
 COST_LABELS = OrderedDict([('lodging', 'Stays'), ('transportation', 'Transport'), ('location', 'Places')])
 
 
-def cost_summary(collection: Collection) -> List[Dict[str, Any]]:
+def _trip_visit_costs(collection: Collection, locations, viewer) -> Dict[Any, List[Any]]:
+    """
+    Per location id, what this trip's visits there (``trip_visit_states``) that ``viewer`` may see
+    cost, one total per currency (the ``cost_visible`` rule; every visit with no viewer), as web
+    Trip Costs reads them.
+    """
+    from adventures.services.travelers import trip_visit_states
+    from adventures.services.visit_access import visible_visit_ids
+
+    states = trip_visit_states(collection, locations, viewer)
+    visible = None if viewer is None else visible_visit_ids(viewer, [location.pk for location in locations])
+    costs: Dict[Any, List[Any]] = {}
+    for location in locations:
+        counted = set(states[location.pk]['visit_ids'])
+        totals: Dict[str, Any] = {}
+        for visit in location.visits.all():
+            if str(visit.pk) in counted and (visible is None or visit.pk in visible) and visit.cost is not None:
+                currency = str(visit.cost.currency)
+                totals[currency] = totals[currency] + visit.cost if currency in totals else visit.cost
+        costs[location.pk] = list(totals.values())
+    return costs
+
+
+def cost_summary(collection: Collection, viewer=None, story: bool = False) -> List[Dict[str, Any]]:
     """
     What the trip costs: one entry per currency with its total and the share of each kind of
-    item. The same sums as the web app's cost tab. Empty when nothing has a price.
+    item. A place counts what this trip's visits there cost, in each currency, else its price
+    (decision Q26), the same sums as web Trip Costs for ``viewer``. A story carries no visits, so
+    its places count their price. Empty when nothing has a price.
     """
     buckets: Dict[str, Dict[str, Any]] = {}
 
@@ -369,8 +394,11 @@ def cost_summary(collection: Collection) -> List[Dict[str, Any]]:
         add('lodging', lodging.price, lodging.price_currency)
     for transport in collection.transportation_set.all():
         add('transportation', transport.price, transport.price_currency)
-    for location in collection.locations.all():
-        add('location', location.price)
+    locations = list(collection.locations.all())
+    spent = {} if story else _trip_visit_costs(collection, locations, viewer)
+    for location in locations:
+        for cost in spent.get(location.pk) or [location.price]:
+            add('location', cost)
 
     result = []
     for bucket in sorted(buckets.values(), key=lambda b: b['currency']):

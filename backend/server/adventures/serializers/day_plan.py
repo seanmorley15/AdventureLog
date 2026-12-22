@@ -1,6 +1,5 @@
 """Requests and responses of the day plan: days, itinerary items, and plan-wide changes."""
 
-from djmoney.settings import CURRENCY_CHOICES
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -125,28 +124,6 @@ class LogVisitSerializer(serializers.Serializer):
 
         # One that names nobody is refused like someone who may not be named.
         return users_for_uuids(value)
-
-
-class LogStopVisitSerializer(LogVisitSerializer):
-    """Mark one stop visited, optionally with the visit's rating, a note and what it cost."""
-
-    rating = serializers.FloatField(
-        required=False, allow_null=True, min_value=0, max_value=5,
-        help_text="The visit's rating, 0-5. On a visit that is already there, it is set only when it has none.",
-    )
-    notes = serializers.CharField(
-        required=False, allow_blank=True, allow_null=True,
-        help_text="A note on the visit. On a visit that is already there, it is set only when it has none.",
-    )
-    cost = serializers.DecimalField(
-        max_digits=12, decimal_places=2, required=False, allow_null=True,
-        help_text="What the visit cost, in `cost_currency`. On a visit that is already there, it is set only when "
-        'it has none.',
-    )
-    cost_currency = serializers.ChoiceField(
-        choices=CURRENCY_CHOICES, required=False, allow_null=True,
-        help_text="The cost's currency; your preferred currency when left out.",
-    )
 
 
 TRIP_VISIT_HELP = "The location's `trip_visit` now, as the trip's `locations` carry it; null off a trip."

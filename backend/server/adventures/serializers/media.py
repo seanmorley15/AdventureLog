@@ -65,15 +65,18 @@ class ContentImageSerializer(CoordinateSerializerMixin, CustomModelSerializer):
 class GalleryVisitSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     start_date = serializers.DateTimeField(allow_null=True)
+    end_date = serializers.DateTimeField(
+        allow_null=True, help_text='With the start, it tells an all-day visit (read as its UTC date) from a timed one.',
+    )
     timezone = serializers.CharField(
-        allow_null=True, help_text="The visit's zone, so its start reads as its own local date.",
+        allow_null=True, help_text="The visit's zone, so a timed visit's start reads as its own local date.",
     )
 
 
 class LocationImageSerializer(ContentImageSerializer):
     """A photo in a location's gallery: one of its own, or one of its visits' photos (`visit`)."""
 
-    # ``LocationSerializer.get_images`` marks a visit's photo by setting ``gallery_visit`` on it.
+    # ``services.gallery.gallery_photos`` marks a visit's photo by setting ``gallery_visit`` on it.
     visit = serializers.SerializerMethodField(
         help_text='The visit the photo is from; null for the location\'s own photos.',
     )

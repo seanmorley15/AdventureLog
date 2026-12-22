@@ -6,19 +6,16 @@
 		Trail,
 		Activity,
 		Visit,
-		ContentImage,
 		TransportationVisit,
-		TravelerSummary,
-		MoneyValue
+		TravelerSummary
 	} from '#lib/types.js';
 	import { travelerName } from '#lib/travelers.js';
-	import { DEFAULT_CURRENCY, formatMoney, toMoneyValue } from '#lib/money.js';
-	import MoneyInput from '../shared/MoneyInput.svelte';
 	import { visitFormZone } from '#lib/collections/plan.js';
 	import TravelerPicker from './TravelerPicker.svelte';
 	import VisitTravelers from './VisitTravelers.svelte';
 	import VisitPhotos from './VisitPhotos.svelte';
-	import { withVisitPhotos } from '#lib/images.js';
+	import VisitMeta from './VisitMeta.svelte';
+	import VisitDetailsFields, { visitCostValue } from './VisitDetailsFields.svelte';
 	import TimezoneSelector from '../TimezoneSelector.svelte';
 	import { defaultTimezone, localTimeZone } from '#lib/dateUtils.js';
 	import { t } from 'svelte-i18n';
@@ -53,8 +50,6 @@
 	import CloseIcon from '~icons/mdi/close';
 	import ActivityComposer from '../activities/ActivityComposer.svelte';
 	import ActivityCard from '../cards/ActivityCard.svelte';
-	import CardRating from '../cards/parts/CardRating.svelte';
-	import StarInput from '../shared/StarInput.svelte';
 	import DateInput from '../shared/DateInput.svelte';
 	import { addToast } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
@@ -73,8 +68,6 @@
 		measurementSystem?: 'metric' | 'imperial';
 		/** The uuid of the location's owner; only they may delete a visit for everyone. */
 		ownerUuid?: string | null;
-		/** The location's gallery, which holds its visits' photos too. */
-		images?: ContentImage[];
 	}
 
 	let {
@@ -87,8 +80,7 @@
 		objectId,
 		trails = $bindable([]),
 		measurementSystem = 'metric',
-		ownerUuid = null,
-		images = $bindable([])
+		ownerUuid = null
 	}: Props = $props();
 
 	const dateFormat = $derived(dateFormatFromUser(page.data?.user));
@@ -188,9 +180,7 @@
 	// The visit's rating, 1–5; null when not rated.
 	let visitRating: number | null = $state(null);
 	// What the visit cost; its currency starts as the user's preferred one.
-	const defaultCurrency: string = page.data?.user?.default_currency || DEFAULT_CURRENCY;
-	const noCost = (): MoneyValue => ({ amount: null, currency: defaultCurrency });
-	let visitCost: MoneyValue = $state(noCost());
+	let visitCost = $state(visitCostValue());
 	// An existing visit none of whose travelers you can see (they are all on another trip) saves
 	// without any, and the server leaves its travelers alone; only a new visit needs one picked.
 	const editingUnseenTravelers = $derived(
@@ -415,7 +405,7 @@
 						notes: note,
 						rating: visitRating,
 						cost: visitCost.amount,
-						cost_currency: visitCost.currency || defaultCurrency,
+						cost_currency: visitCost.currency,
 						timezone: selectedStartTimezone,
 						// Only sent when the picker is shown and the visit already lists people.
 						...(showTravelerPicker && selectedTravelers.length
@@ -455,7 +445,7 @@
 						notes: note,
 						rating: visitRating,
 						cost: visitCost.amount,
-						cost_currency: visitCost.currency || defaultCurrency,
+						cost_currency: visitCost.currency,
 						...(visitZone ? { timezone: visitZone } : {}),
 						device_timezone: localTimeZone(),
 						location: objectId,
@@ -479,7 +469,7 @@
 
 			note = '';
 			visitRating = null;
-			visitCost = noCost();
+			visitCost = visitCostValue();
 			localStartDate = '';
 			localEndDate = '';
 			utcStartDate = null;
@@ -500,7 +490,7 @@
 		localEndDate = today;
 		note = '';
 		visitRating = null;
-		visitCost = noCost();
+		visitCost = visitCostValue();
 
 		utcStartDate = updateUTCDate({
 			localDate: localStartDate,
@@ -595,7 +585,7 @@
 		selectedTravelers = visit.travelers?.map((person) => person.uuid) ?? [];
 		note = visit.notes;
 		visitRating = visit.rating ?? null;
-		visitCost = toMoneyValue(visit.cost ?? null, visit.cost_currency, defaultCurrency);
+		visitCost = visitCostValue(visit);
 		constrainDates = tripHasDates;
 		utcStartDate = visit.start_date;
 		utcEndDate = visit.end_date;
@@ -610,7 +600,7 @@
 		resetTravelers();
 		note = '';
 		visitRating = null;
-		visitCost = noCost();
+		visitCost = visitCostValue();
 		localStartDate = '';
 		localEndDate = '';
 		utcStartDate = null;
@@ -841,34 +831,7 @@
 						/>
 					{/if}
 
-					<div>
-						<label class="field-label" for="visit-notes">{$t('adventures.notes')}</label>
-						<textarea
-							id="visit-notes"
-							class="textarea textarea-bordered w-full mt-1 bg-base-100/80 focus:bg-base-100"
-							rows="3"
-							placeholder={$t('adventures.notes_placeholder') + '...'}
-							bind:value={note}
-						></textarea>
-					</div>
-
-					<div>
-						<span class="field-label">{$t('visits.visit_rating')}</span>
-						<div class="mt-1">
-							<StarInput
-								value={visitRating}
-								onchange={(value) => (visitRating = value)}
-								label={$t('visits.visit_rating')}
-							/>
-						</div>
-					</div>
-
-					<MoneyInput
-						label={$t('visits.visit_cost')}
-						value={visitCost}
-						{defaultCurrency}
-						on:change={(event) => (visitCost = event.detail)}
-					/>
+					<VisitDetailsFields bind:notes={note} bind:rating={visitRating} bind:cost={visitCost} />
 
 					<div class="flex flex-wrap justify-end gap-2">
 						{#if visitIdEditing}
@@ -1050,21 +1013,7 @@
 													{/if}
 												</div>
 
-												{#if visit.rating || visit.cost != null}
-													<div class="flex flex-wrap items-center gap-2">
-														{#if visit.rating}
-															<CardRating rating={visit.rating} />
-														{/if}
-														{#if visit.cost != null}
-															<span
-																class="badge badge-ghost badge-sm"
-																title={$t('visits.visit_cost')}
-															>
-																{formatMoney(toMoneyValue(visit.cost, visit.cost_currency))}
-															</span>
-														{/if}
-													</div>
-												{/if}
+												<VisitMeta {visit} />
 
 												{#if visit.notes}
 													<p
@@ -1075,16 +1024,7 @@
 												{/if}
 
 												<!-- The editor is open to whoever can edit the place, so its visits. -->
-												<VisitPhotos
-													{visit}
-													canAdd
-													onchange={(photos) => {
-														visits = (visits ?? []).map((v) =>
-															v.id === visit.id ? { ...v, images: photos } : v
-														);
-														images = withVisitPhotos(images, visit, photos);
-													}}
-												/>
+												<VisitPhotos {visit} canAdd onchange={() => dispatch('photosChanged')} />
 
 												<VisitTravelers
 													{visit}

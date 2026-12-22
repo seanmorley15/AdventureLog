@@ -358,7 +358,7 @@ class CollectionViewSet(
         if story_mode:
             # The story whitelist drops most of the member payload. Skip building the
             # expensive parts (Wanderer lookups, GeoJSON) rather than build and discard.
-            # Its places show the photos of this trip's visits (``story_trip_visit_ids``).
+            # Its places show the photos of this trip's visits (``gallery.story_visit_ids``).
             context = {**context, 'story': True, 'story_gpx': collection.story_group('gpx'), 'story_trip': collection}
         serializer = CollectionSerializer(collection, context=context)
         data = serializer.data

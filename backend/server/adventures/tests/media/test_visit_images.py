@@ -13,7 +13,7 @@ from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 
-from adventures.models import Collection, CollectionGuestLink, ContentImage, Location
+from adventures.models import Collection, CollectionGuestLink, ContentImage, Location, Lodging
 from adventures.tests.factories import PNG
 from adventures.tests.travelers.helpers import TempMedia, TravelerTestBase, june, utc
 
@@ -139,6 +139,19 @@ class VisitImagesTests(TempMedia, TravelerTestBase):
         self.assertEqual([str(photo.pk) for photo in hut.images.all()], [image['id'] for image in web['images']])
         self.assertEqual(MediaCache()._stored_image(hut), own)
 
+        # A stay's photos are in the story too, place details or not, on the web and in the PDF.
+        inn = Lodging.objects.create(
+            user=self.owner, name='Inn', collection=self.trip,
+            check_in=june(1, 15), check_out=june(2, 11), timezone='UTC',
+        )
+        inns = self.photo(self.owner, inn, 'inn.png')
+        [web_inn] = self.client.get(f'/api/collections/{self.trip.id}/').json()['lodging']
+        self.assertEqual([image['id'] for image in web_inn['images']], [str(inns.id)])
+        collection = get_collection_for_pdf(self.trip.id)
+        apply_story_groups(collection)
+        [pdf_inn] = collection.lodging_set.all()
+        self.assertIsNotNone(MediaCache().thumbnail(pdf_inn))
+
     def test_location_gallery_includes_visit_photos_with_visit_ref(self):
         own = self.photo(self.owner, self.hut, 'hut.png')
         visit = self.visit([self.owner], june(2, 9))
@@ -152,7 +165,10 @@ class VisitImagesTests(TempMedia, TravelerTestBase):
         [shown_visit] = place['visits']
         self.assertEqual(
             by_id[str(taken.id)]['visit'],
-            {'id': str(visit.id), 'start_date': shown_visit['start_date'], 'timezone': None},
+            {
+                'id': str(visit.id), 'start_date': shown_visit['start_date'], 'end_date': shown_visit['end_date'],
+                'timezone': None,
+            },
         )
         # The visit itself lists its photo as well.
         self.assertEqual([image['id'] for image in shown_visit['images']], [str(taken.id)])
@@ -190,6 +206,24 @@ class VisitImagesTests(TempMedia, TravelerTestBase):
         self.as_user(self.viewer)
         ids = {image['id'] for image in self.gallery()['images']}
         self.assertEqual(ids, {str(owner_photo.id), str(editor_photo.id)})
+
+    def test_an_owners_backup_leaves_out_a_co_travelers_immich_photos(self):
+        # Only the person whose Immich holds a photo can show it; restored under the owner it would be a
+        # link under the wrong name. Files are kept, whoever added them.
+        visit = self.visit([self.owner, self.editor], june(1))
+        ContentImage.objects.bulk_create([
+            ContentImage(user=self.editor, content_object=visit, immich_id='editors-asset'),
+            ContentImage(user=self.owner, content_object=visit, immich_id='owners-asset'),
+        ])
+        self.photo(self.editor, visit, 'editor.png')
+        self.as_user(self.owner)
+        response = self.client.get('/api/backup/export/')
+        self.assertEqual(response.status_code, 200)
+        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+            data = json.loads(archive.read('data.json'))
+        [hut] = [place for place in data['locations'] if place['name'] == 'Hut']
+        images = hut['visits'][0]['images']
+        self.assertEqual(sorted(image.get('immich_id') or '' for image in images), ['', 'owners-asset'])
 
     def test_backup_roundtrip_keeps_visit_photos(self):
         visit = self.visit([self.owner], june(1))

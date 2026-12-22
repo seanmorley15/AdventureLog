@@ -10,7 +10,6 @@ The rules live in ``adventures.services.day_plan``; these views only translate H
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import IntegrityError, models, transaction
-from djmoney.money import Money
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -51,7 +50,6 @@ from adventures.serializers.day_plan import (
     ItineraryItemUpdateSerializer,
     LogDayResultSerializer,
     LogItemResultSerializer,
-    LogStopVisitSerializer,
     LogVisitSerializer,
     MarkStopsResultSerializer,
     MarkStopsSerializer,
@@ -373,7 +371,7 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
-        request=LogStopVisitSerializer,
+        request=LogVisitSerializer,
         responses={
             201: OpenApiResponse(LogItemResultSerializer, description='A visit was created.'),
             200: OpenApiResponse(
@@ -397,13 +395,9 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
         """
         item = self.get_object()
         self.get_editable_collection()
-        data = validated(LogStopVisitSerializer, request.data)
-        details = {field: data.get(field) for field in ('rating', 'notes')}
-        if data.get('cost') is not None:
-            currency = data.get('cost_currency') or getattr(request.user, 'default_currency', None) or 'USD'
-            details['cost'] = Money(data['cost'], currency)
+        data = validated(LogVisitSerializer, request.data)
         visit, created = day_plan.log_visited(
-            item, data.get('date'), data.get('traveler_uuids'), request, data.get('timezone'), details=details,
+            item, data.get('date'), data.get('traveler_uuids'), request, data.get('timezone'),
         )
         item.refresh_from_db()
         states = travelers.trip_visit_of(item.collection, [visit.location_id], request)

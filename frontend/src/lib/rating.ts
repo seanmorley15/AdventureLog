@@ -10,3 +10,10 @@ export function shownRating(location: {
 }): number | null {
 	return location.rating_summary ? location.rating_summary.average : (location.rating ?? null);
 }
+
+/** How many rated visits the shown rating averages; 0 when it is the location's own rating. */
+export function ratedVisitCount(location: {
+	rating_summary?: Pick<RatingSummary, 'count'> | null;
+}): number {
+	return location.rating_summary?.count ?? 0;
+}

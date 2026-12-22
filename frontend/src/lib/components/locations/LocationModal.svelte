@@ -274,12 +274,16 @@
 		void loadIntegrations();
 	});
 
-	// A visit's rating changes the location's average, which the server works out.
-	async function refreshRatingSummary() {
+	// A visit added, changed or removed, or its photos: the server works out the location's average
+	// rating and its gallery (which holds the visits' photos), so read them again with the visits.
+	async function reread() {
 		const id = location.id;
 		const res = await fetch(`/api/locations/${id}/`).catch(() => null);
 		const full = res?.ok ? await res.json().catch(() => null) : null;
-		if (full && location.id === id) location.rating_summary = full.rating_summary;
+		if (!full || location.id !== id) return;
+		location.rating_summary = full.rating_summary;
+		location.images = full.images;
+		location.visits = full.visits;
 	}
 
 	// Escape can reach close() twice (the box's keydown, then the dialog's own cancel): tell the parent once.
@@ -518,19 +522,19 @@
 				<LocationVisits
 					bind:visits={location.visits}
 					bind:trails={location.trails}
-					bind:images={location.images}
 					objectId={location.id}
 					ownerUuid={location.user?.uuid ?? user?.uuid ?? null}
 					on:back={() => setStep(2)}
 					on:close={() => close()}
 					on:visitAdded={() => {
 						didSave = true;
-						void refreshRatingSummary();
+						void reread();
 					}}
 					on:visitRemoved={() => {
 						didSave = true;
-						void refreshRatingSummary();
+						void reread();
 					}}
+					on:photosChanged={() => void reread()}
 					measurementSystem={user?.measurement_system || 'metric'}
 					{collection}
 				/>

@@ -3,7 +3,7 @@
 import logging
 from adventures.serializers.common import _build_profile_pic_url
 from adventures.services.travelers import visible_travelers
-from adventures.services.visit_ratings import summarize
+from adventures.services.visit_ratings import rating_summaries
 from adventures.models import Activity, Collection, Trail, Visit
 from djmoney.money import Money
 from rest_framework import serializers
@@ -678,18 +678,6 @@ def shown_visit_ids(serializer, location):
     return _memo_visit_ids(serializer, location, '_shown_visit_ids', visit_access.shown_visit_ids)
 
 
-def story_trip_visit_ids(context):
-    """
-    The ids of the visits of the trip a story is built for (``context['story_trip']``), whoever went
-    (``travelers.trip_visits_q``); not its places' visits from other trips. One query per story.
-    """
-    if '_story_trip_visit_ids' not in context:
-        from adventures.services.gallery import story_visit_ids
-
-        context['_story_trip_visit_ids'] = story_visit_ids(context['story_trip'])
-    return context['_story_trip_visit_ids']
-
-
 def cost_visible(serializer, visit):
     """
     Whether the viewer may see what ``visit`` cost: they may see the visit itself
@@ -728,20 +716,19 @@ class RatingSummarySerializer(serializers.Serializer):
 
 def rating_summary(serializer, location):
     """
-    ``visit_ratings.summarize`` over the ratings of ``location``'s visits the viewer may see
-    (``shown_visit_ids``). One query answers every row of the list.
+    ``visit_ratings.rating_summaries`` for ``location`` as the viewer sees it. One query answers every
+    row of the list. With no request (an internal serialization) it is as the place's owner sees it:
+    every visit counts.
     """
-    shown = shown_visit_ids(serializer, location)
     context = serializer.context if isinstance(serializer.context, dict) else {}
-    memo = context.setdefault('_visit_ratings', {})
+    memo = context.setdefault('_rating_summaries', {})
     if location.pk not in memo:
-        rows = [row.pk for row in _location_rows(serializer, location) if row.pk not in memo]
-        for pk in rows:
-            memo[pk] = []
-        rated = Visit.objects.filter(location_id__in=rows, rating__isnull=False)
-        for location_id, visit_id, rating in rated.values_list('location_id', 'pk', 'rating'):
-            memo[location_id].append((visit_id, rating))
-    return summarize(location, [rating for visit_id, rating in memo[location.pk] if shown is None or visit_id in shown])
+        request = serializer.context.get('request')
+        if request is None:
+            memo.update(rating_summaries(location.user, [location]))
+        else:
+            memo.update(rating_summaries(request, [row for row in _location_rows(serializer, location) if row.pk not in memo]))
+    return memo[location.pk]
 
 
 class VisibleVisitListSerializer(serializers.ListSerializer):

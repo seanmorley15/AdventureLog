@@ -43,13 +43,18 @@ function place() {
 
 describe('LocationModal on Escape', () => {
 	it('closes like the Close button, once, telling the parent about a removed visit', async () => {
+		let removed = false;
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (url: string, init?: RequestInit) => {
 				if (url.includes('/traveler-candidates/')) return Response.json([me]);
-				if (url === '/api/visits/v1/' && init?.method === 'DELETE')
+				if (url === '/api/visits/v1/' && init?.method === 'DELETE') {
+					removed = true;
 					return new Response(null, { status: 204 });
-				if (url === '/api/locations/L1/') return Response.json(place());
+				}
+				// The modal reads the location again after a visit changes.
+				if (url === '/api/locations/L1/')
+					return Response.json({ ...place(), visits: removed ? [] : [visit] });
 				return Response.json({});
 			})
 		);

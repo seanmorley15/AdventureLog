@@ -247,7 +247,7 @@ def _essentials(ctx: Ctx) -> List:
     c, s = ctx.collection, ctx.styles
     transport = sorted(c.transportation_set.all(), key=lambda t: (t.date is None, t.date))
     stays = sorted(c.lodging_set.all(), key=lambda l: (l.check_in is None, l.check_in))
-    costs = cost_summary(c)
+    costs = cost_summary(c, ctx.viewer, ctx.story)
     if not (transport or stays or costs):
         return []
 

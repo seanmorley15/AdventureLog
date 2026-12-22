@@ -14,7 +14,6 @@
 		Collection,
 		CollectionItineraryDay,
 		CollectionItineraryItem,
-		ContentImage,
 		DayPlanState,
 		Location,
 		Lodging,
@@ -25,7 +24,6 @@
 		Visit
 	} from '#lib/types.js';
 	import { addToast, type ToastAction } from '#lib/toasts.js';
-	import { uploadVisitPhotos } from '#lib/images.js';
 	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
 	import RemoveStopConfirm from './RemoveStopConfirm.svelte';
 	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
@@ -659,24 +657,15 @@
 
 	// ---------------------------------------------------------------- rows
 
-	/** Add the photos picked with Mark visited; a failed one keeps the visit. */
-	async function addVisitPhotos(visitId: string, photos: File[]) {
-		if (!photos.length) return;
-		const { failed } = await uploadVisitPhotos(visitId, photos);
-		if (failed) addToast('error', $t('adventures.image_upload_error'));
-	}
-
 	async function logVisit(
 		row: PlanRow,
 		date?: string,
-		travelerUuids?: string[],
-		details: VisitDetails = {},
-		photos: File[] = []
+		travelerUuids?: string[]
 	): Promise<LogVisitResult> {
 		// A visit needs someone on it; an empty pick is never "just me".
 		if (travelerUuids && !travelerUuids.length) return 'error';
 		const who = travelersToSend(travelerUuids, currentUserUuid);
-		if (!row.item) return markUnplacedVisited(row, date, who, details, photos);
+		if (!row.item) return markUnplacedVisited(row, date, who);
 		const fromIdeas = !row.item.day && !row.item.is_global;
 		const res = await send<{
 			item: CollectionItineraryItem;
@@ -689,7 +678,6 @@
 			{
 				...(date ? { date } : {}),
 				...(who ? { traveler_uuids: who } : {}),
-				...details,
 				timezone: localTimeZone()
 			},
 			true
@@ -708,7 +696,6 @@
 					fromIdeas && res.data.item.day ? { return_to_ideas: String(res.data.item.id) } : {}
 				)
 			);
-			await addVisitPhotos(res.data.visit.id, photos);
 			return 'ok';
 		}
 		if (res.data?.code === 'date_required') return 'date_required';
@@ -723,9 +710,7 @@
 	async function markUnplacedVisited(
 		row: PlanRow,
 		date: string | undefined,
-		who: string[] | undefined,
-		details: VisitDetails,
-		photos: File[]
+		who: string[] | undefined
 	): Promise<LogVisitResult> {
 		if (!date) return 'date_required';
 		const res = await send<
@@ -741,8 +726,7 @@
 				// The server records the trip's zone, or this device's when the day has begun only here.
 				device_timezone: localTimeZone(),
 				place_on_day: true,
-				...(who ? { traveler_uuids: who } : {}),
-				...details
+				...(who ? { traveler_uuids: who } : {})
 			},
 			true
 		);
@@ -756,7 +740,6 @@
 				undefined,
 				undoMark(visit.id, true, placed_item ? { placed_item: String(placed_item.id) } : {})
 			);
-			await addVisitPhotos(visit.id, photos);
 			return 'ok';
 		}
 		addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
@@ -810,23 +793,9 @@
 	}
 
 	/**
-	 * A visited row's rating or note. The visit is swapped in from the answer and the trip is read
-	 * again (``replaceVisit``), since the location's average rating changes with it.
+	 * A visited row's rating, note or cost. The visit is swapped in from the answer and the trip is
+	 * read again (``replaceVisit``), since the location's average rating changes with it.
 	 */
-	/** A visit's photos changed in its photo dialog. */
-	function setVisitPhotos(visitId: string, images: ContentImage[]) {
-		collection.locations = (collection.locations ?? []).map((location) =>
-			(location.visits ?? []).some((visit) => visit.id === visitId)
-				? {
-						...location,
-						visits: (location.visits ?? []).map((visit) =>
-							visit.id === visitId ? { ...visit, images } : visit
-						)
-					}
-				: location
-		);
-	}
-
 	async function updateVisit(visitId: string, fields: VisitDetails): Promise<boolean> {
 		const res = await send<Visit>(`/api/visits/${visitId}/`, 'PATCH', fields, true);
 		if (res.ok) {
@@ -1681,7 +1650,7 @@
 		{collection}
 		onLogVisit={logVisit}
 		onUpdateVisit={updateVisit}
-		onVisitPhotos={setVisitPhotos}
+		onVisitPhotos={() => void refetch(false)}
 		onJoinVisit={joinVisit}
 		onLeaveVisit={leaveVisit}
 		{currentUserUuid}

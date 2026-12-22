@@ -81,7 +81,7 @@ class MediaCache:
 
     def thumbnail(self, obj) -> Optional[Photo]:
         """A small photo of a place or stay, or None."""
-        if not self.enabled or getattr(obj, '_story_hide_photos', False):
+        if not self.enabled:
             return None
         image = self._stored_image(obj)
         return self._load(image, ('thumb', image.pk), THUMB_PX) if image else None

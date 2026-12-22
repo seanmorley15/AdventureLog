@@ -75,12 +75,13 @@ def _blocker(copy, user, matches, hidden=0):
         return 'unmatched_visits' if missing > hidden else 'hidden_visits'
     if any(t.pk != user.pk for visit, _ in matches for t in visit.travelers.all()):
         return 'other_travelers'
-    if any(visit.notes and visit.notes != original.notes for visit, original in matches):
-        return 'changed_notes'
-    if any(visit.rating is not None and visit.rating != original.rating for visit, original in matches):
-        return 'changed_rating'
-    if any(visit.cost is not None and visit.cost != original.cost for visit, original in matches):
-        return 'changed_cost'
+    for field in ('notes', 'rating', 'cost'):
+        # Something the copy holds that the original does not: merging would lose it.
+        if any(
+            getattr(visit, field) not in (None, '') and getattr(visit, field) != getattr(original, field)
+            for visit, original in matches
+        ):
+            return f'changed_{field}'
     theirs = set(copy.copied_from.images.values_list('image', flat=True))
     if (
         copy.attachments.exists() or copy.trails.exists()

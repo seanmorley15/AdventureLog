@@ -3,12 +3,12 @@
 	import { t } from 'svelte-i18n';
 	import type { ContentImage, Visit } from '#lib/types.js';
 	import { parseImmichIntegration } from '#lib/integrations.js';
-	import { visitLocalDay } from '#lib/images.js';
+	import { visitLocalDates } from '#lib/visit-dates.js';
 	import EditorDialog from '#lib/components/shared/EditorDialog.svelte';
 	import ImageManagement from '#lib/components/ImageManagement.svelte';
 
 	interface Props {
-		visit: Pick<Visit, 'id' | 'start_date' | 'timezone' | 'images'>;
+		visit: Pick<Visit, 'id' | 'start_date' | 'end_date' | 'timezone' | 'images'>;
 		/** Shown under the title and searched for on Wikipedia, e.g. the location's name. */
 		name?: string;
 		onchange: (images: ContentImage[]) => void;
@@ -22,7 +22,7 @@
 	let photos = $state<ContentImage[]>(visit.images ?? []);
 	let immichIntegration = $state(false);
 	let copyImmichLocally = $state(false);
-	const day = $derived(visitLocalDay(visit.start_date, visit.timezone) ?? '');
+	const day = $derived(visitLocalDates(visit).start ?? '');
 
 	onMount(async () => {
 		try {
