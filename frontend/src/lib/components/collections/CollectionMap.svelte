@@ -36,7 +36,6 @@
 		pinCoversDay,
 		keepTripVisit,
 		planRequest,
-		tripLocations,
 		tripVisitState,
 		type PlanPin
 	} from '#lib/collections/plan.js';
@@ -75,6 +74,8 @@
 		numberedPins?: boolean;
 		/** Show a map overlay to switch icon pins vs day numbers. */
 		pinStyleToggle?: boolean;
+		/** A saved location's ``trip_visit`` may be out of date: the page reads the trip again. */
+		onstale?: () => void;
 		/** Fit the viewport to the visible pins on load and whenever the filters change. */
 		autoFit?: boolean;
 		/** Let editors add a pin to a day straight from its hover card. */
@@ -98,7 +99,8 @@
 		numberedPins = true,
 		pinStyleToggle = false,
 		autoFit = false,
-		dayPicker = false
+		dayPicker = false,
+		onstale
 	}: Props = $props();
 
 	let basemapType = $state('default');
@@ -288,18 +290,19 @@
 		const lat = parseNumber(loc?.latitude);
 		const lon = parseNumber(loc?.longitude);
 		if (lat === null || lon === null) return null;
+		// On a trip, visited on it by anyone on it, on the trip's dates (``tripVisitState``).
+		const trip = tripVisitState(loc);
 		return {
 			type: 'Feature',
 			geometry: { type: 'Point', coordinates: [lon, lat] },
 			properties: {
 				id: String(loc.id),
 				name: loc.name,
-				// On a trip, visited on it by anyone on it (``tripVisitState``).
-				visitStatus: (tripVisitState(loc)?.anyone ?? loc.is_visited) ? 'visited' : 'planned',
+				visitStatus: (trip?.anyone ?? loc.is_visited) ? 'visited' : 'planned',
 				categoryIcon: loc.category?.icon || '📍',
 				categoryName: loc.category?.display_name || null,
 				type: 'location',
-				date: getLocationPrimaryDate(loc)
+				date: trip ? (trip.dates[0] ?? null) : getLocationPrimaryDate(loc)
 			}
 		};
 	}
@@ -645,12 +648,7 @@
 				: existingLocations.map((loc, i) => (i === idx ? kept.location : loc));
 
 		collection = { ...collection, locations: nextLocations };
-		if (kept.stale) {
-			const id = collection.id;
-			void tripLocations(id).then((locations) => {
-				if (locations && collection?.id === id) collection = { ...collection, locations };
-			});
-		}
+		if (kept.stale) onstale?.();
 	}
 
 	function handleLocationCreated(event: CustomEvent<Location>) {

@@ -54,6 +54,7 @@ from adventures.services.media_quota import ensure_room_for_names
 from adventures.services.quick_add import finish_quick_add, prepare_location_quick_add
 from adventures.services.place_creator import creator_may_delete
 from adventures.services.traveler_previews import release_summary
+from adventures.services.visit_access import known_collection_ids
 from adventures.services.travelers import (
     candidates, lost_access_plan, place_release_plan, release_place_travelers, take_my_visits, visited_by,
     where_ive_been_q,
@@ -280,12 +281,10 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         removed_collections = []
         if 'collections' in serializer.validated_data:
             requested = list(serializer.validated_data['collections'])
-            # A PATCH only changes collections the requester can open; links to
-            # others stay, so a stale or partial list cannot drop them.
-            visible = Collection.objects.filter(
-                pk__in=instance.collections.values_list('pk', flat=True)
-            ).filter(readable_collections_q(request))
-            hidden = list(instance.collections.exclude(pk__in=visible.values_list('pk', flat=True)))
+            # A PATCH only changes the collections the requester is told about; links to
+            # others stay, so a masked or partial list cannot drop them.
+            known = set(known_collection_ids(request, instance))
+            hidden = [c for c in instance.collections.all() if c.pk not in known]
             serializer.validated_data['collections'] = requested + [c for c in hidden if c not in requested]
             removed_collections = self._validate_collection_update_permissions(
                 instance, serializer.validated_data['collections']

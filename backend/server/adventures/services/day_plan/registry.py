@@ -88,3 +88,10 @@ def get_day_by_index(collection, index):
         return CollectionItineraryDay.objects.get(collection=collection, index=int(index))
     except (CollectionItineraryDay.DoesNotExist, ValueError, TypeError):
         raise DayPlanError('Day not found.', code='not_found')
+
+def trip_day_on(trip, day):
+    """The day of the dated ``trip`` that ``day`` (a date) falls on, or None (undated, or not one of its days)."""
+    if trip is None or trip.start_date is None or day is None:
+        return None
+    index = (day - trip.start_date).days + 1
+    return get_day_by_index(trip, index) if 1 <= index <= day_count(trip) else None

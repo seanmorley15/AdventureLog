@@ -385,7 +385,7 @@ class BackupRestorer(DayPlanRestore):
             location=location,
             start_date=visit_data.get('start_date'),
             end_date=visit_data.get('end_date'),
-            timezone=visit_data.get('timezone'),
+            timezone=timezone_or_none(visit_data.get('timezone')),
             notes=visit_data.get('notes'),
             collection=self._collection_of(visit_data),
             # Kept only when the importer marked it (as a comment keeps its author); absent in older files.

@@ -17,6 +17,8 @@
 		/** Folders show the catalog beside a clustered, auto-framed map. */
 		folder?: boolean;
 		onOpenLink?: (scope: LinkScope) => void;
+		/** The map saved a location whose ``trip_visit`` may be out of date. */
+		onstale?: () => void;
 		children?: Snippet<[CatalogFilters]>;
 	}
 
@@ -27,6 +29,7 @@
 		readMode = false,
 		folder = false,
 		onOpenLink,
+		onstale,
 		children
 	}: Props = $props();
 
@@ -128,6 +131,7 @@
 			clusterOptions={{ radius: 300, maxZoom: 8, minPoints: 2 }}
 			autoFit={folder}
 			dayPicker={!children}
+			{onstale}
 		/>
 	</div>
 

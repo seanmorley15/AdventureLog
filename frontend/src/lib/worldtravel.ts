@@ -1,37 +1,27 @@
 import { goto } from '$app/navigation';
 import { addToast } from '#lib/toasts.js';
 
-/**
- * The message for a visit that could not be saved or removed.
- *
- * A 409 carries the reason from the server, such as a place that is marked visited from another
- * country's page. Any other failure gets the generic message.
- */
-export async function visitFailureMessage(res: Response, fallback: string): Promise<string> {
-	if (res.status !== 409) return fallback;
-	const body = await res.json().catch(() => null);
-	return typeof body?.detail === 'string' ? body.detail : fallback;
-}
-
 /** One of your visits that keeps a region or city marked visited. */
 export type ExplainingVisit = { location: string; date: string | null; url: string };
 
 /**
- * The visit that keeps a region or city marked, when that is why unmarking it was refused (a 409
- * `region_has_visits` or `city_has_visits`). It stays marked while the visit does. Reads a copy of
- * the body, so `visitFailureMessage` can still read it.
+ * Tell the person why marking or unmarking a region or city failed. A 409 carries the reason: a
+ * visit of theirs keeps it marked (`region_has_visits` or `city_has_visits`, Q22), shown with a
+ * link to that visit, or another reason in words, such as a place marked from another country's
+ * page. Any other failure gets ``fallback``.
  */
-export async function explainingVisit(res: Response): Promise<ExplainingVisit | null> {
-	if (res.status !== 409) return null;
-	const body = await res
-		.clone()
-		.json()
-		.catch(() => null);
-	if (body?.code !== 'region_has_visits' && body?.code !== 'city_has_visits') return null;
-	const visit = Array.isArray(body.visits) ? body.visits[0] : null;
-	return visit && typeof visit.url === 'string' && typeof visit.location === 'string'
-		? visit
-		: null;
+export async function toastVisitFailure(res: Response, fallback: string, translate: Translate) {
+	const body = res.status === 409 ? await res.json().catch(() => null) : null;
+	const visit = Array.isArray(body?.visits) ? body.visits[0] : null;
+	if (
+		(body?.code === 'region_has_visits' || body?.code === 'city_has_visits') &&
+		typeof visit?.url === 'string' &&
+		typeof visit?.location === 'string'
+	) {
+		toastExplainingVisit(visit, translate);
+		return;
+	}
+	addToast('error', typeof body?.detail === 'string' ? body.detail : fallback);
 }
 
 /** A visit's first day (`YYYY-MM-DD`) as the reader writes dates; the day itself, never shifted by a zone. */
@@ -48,7 +38,7 @@ type Translate = (id: string, options?: { values?: Record<string, string> }) => 
  * Tell the person a region or city stays marked because of their visit (Q22), with a button that
  * opens the visit's location.
  */
-export function toastExplainingVisit(visit: ExplainingVisit, translate: Translate) {
+function toastExplainingVisit(visit: ExplainingVisit, translate: Translate) {
 	addToast(
 		'info',
 		translate('worldtravel.marked_because_of_visit', {

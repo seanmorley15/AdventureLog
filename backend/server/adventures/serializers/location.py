@@ -163,6 +163,17 @@ def can_edit_for_viewer(serializer, obj):
     return any(can_edit(request, collection) for collection in obj.collections.all())
 
 
+def known_collections(serializer, instance, representation):
+    """Name only the collections the reader may know about (``visit_access.known_collection_ids``)."""
+    from adventures.services.visit_access import known_collection_ids
+
+    if 'collections' in representation:
+        representation['collections'] = [
+            str(pk) for pk in known_collection_ids(serializer.context.get('request'), instance)
+        ]
+    return representation
+
+
 class LocationListSerializer(MediaFieldsMixin, CoordinateSerializerMixin, serializers.ModelSerializer):
     """
     Lightweight serializer for location list endpoints (e.g. /filtered/).
@@ -236,6 +247,9 @@ class LocationListSerializer(MediaFieldsMixin, CoordinateSerializerMixin, serial
             'public_profile': bool(getattr(obj.user, 'public_profile', False)),
             'profile_visibility': getattr(obj.user, 'profile_visibility', 'private'),
         }
+
+    def to_representation(self, instance):
+        return known_collections(self, instance, super().to_representation(instance))
 
 
 class LocationCategorySerializer(CategorySerializer):
@@ -332,7 +346,7 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
                 if field not in allowed_nested_fields:
                     representation.pop(field, None)
 
-        return representation
+        return known_collections(self, instance, representation)
 
 
     def validate_collections(self, collections):
@@ -391,14 +405,11 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
                             "Location cannot be added to collection unless the location owner has shared access to the collection."
                         )
         
-        # Links to collections the requester cannot open are kept by the view, not removed.
+        # Links to collections the requester is not told about are kept by the view, not removed.
         if collections_to_remove:
-            from adventures.access.audience import readable_collections_q
-            openable = set(
-                Collection.objects.filter(pk__in=[c.pk for c in collections_to_remove])
-                .filter(readable_collections_q(self.context['request']))
-            )
-            collections_to_remove = collections_to_remove & openable
+            from adventures.services.visit_access import known_collection_ids
+            known = set(known_collection_ids(self.context['request'], self.instance))
+            collections_to_remove = {c for c in collections_to_remove if c.pk in known}
 
         # Validate collections being removed - allow if user owns the collection OR owns the location
         for collection in collections_to_remove:

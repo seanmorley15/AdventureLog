@@ -75,23 +75,18 @@ def move_stop_to_visit(visit):
     from adventures.models import CollectionItineraryItem
 
     from .placement import move_placement
-    from .registry import get_day_by_index, day_count
+    from .registry import trip_day_on
 
     trip = visit.collection
-    if trip is None or trip.start_date is None:
-        return None
-    item = (
+    day = trip_day_on(trip, _start_day(visit))
+    item = day and (
         CollectionItineraryItem.objects.filter(collection=trip, logged_visit=visit, day__isnull=False)
         .select_related('day', 'content_type')
         .first()
     )
-    start = _start_day(visit)
-    if item is None or start is None:
+    if not item or item.day_id == day.pk:
         return None
-    index = (start - trip.start_date).days + 1
-    if index == item.day.index or not 1 <= index <= day_count(trip):
-        return None
-    return move_placement(trip, item, day=get_day_by_index(trip, index))
+    return move_placement(trip, item, day=day)
 
 
 def unlogged_stop_on(trip, location_id, day):
@@ -144,7 +139,7 @@ def place_stop_for_visit(trip, location_id, visit):
 
     from .ordering import lock
     from .placement import place_object
-    from .registry import day_count, get_day_by_index
+    from .registry import trip_day_on
 
     if trip is None or trip.start_date is None:
         return None
@@ -152,17 +147,12 @@ def place_stop_for_visit(trip, location_id, visit):
         # The trip's lock comes before the check, as every plan change takes it: a second mark of the
         # same location waits here and then finds the first one's stop.
         trip = lock(trip)
-        if CollectionItineraryItem.objects.filter(
+        day = trip_day_on(trip, _start_day(visit))
+        if day is None or CollectionItineraryItem.objects.filter(
             collection=trip, content_type__model='location', object_id=location_id,
         ).exists():
             return None
-        start = _start_day(visit)
-        index = (start - trip.start_date).days + 1 if start else 0
-        if not 1 <= index <= day_count(trip):
-            return None
-        stop, _ = place_object(
-            trip, ContentType.objects.get_for_model(Location), location_id, day=get_day_by_index(trip, index),
-        )
+        stop, _ = place_object(trip, ContentType.objects.get_for_model(Location), location_id, day=day)
         stop.logged_visit = visit
         stop.save(update_fields=['logged_visit', 'updated_at'])
         return stop

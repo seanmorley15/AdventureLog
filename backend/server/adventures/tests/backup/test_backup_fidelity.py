@@ -208,3 +208,24 @@ class BackupFidelityTests(APITestCase):
             dict(Collection.objects.filter(user=self.owner).values_list('name', 'timezone')),
             {'No zone': None, 'Chosen UTC': 'UTC', 'Tokyo': 'Asia/Tokyo', 'Old file': None},
         )
+
+    def test_a_visit_zone_that_is_not_a_known_zone_restores_as_none(self):
+        from adventures.models import Visit
+
+        place = Location.objects.create(user=self.owner, name='Zoned hut')
+        for day in (1, 2):
+            Visit.objects.create(location=place, start_date=f'2026-01-0{day}T10:00:00Z', timezone='Asia/Tokyo')
+        data, content = self.export_data()
+        [hut] = [entry for entry in data['locations'] if entry['name'] == 'Zoned hut']
+        [bad] = [v for v in hut['visits'] if v['start_date'].startswith('2026-01-02')]
+        bad['timezone'] = 'Mars/Olympus_Mons'
+        rewritten = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(content)) as source, zipfile.ZipFile(rewritten, 'w') as target:
+            for item in source.infolist():
+                target.writestr(item, json.dumps(data).encode() if item.filename == 'data.json' else source.read(item))
+        Location.objects.all().delete()
+
+        self.restore(rewritten.getvalue())
+
+        zones = Visit.objects.filter(location__name='Zoned hut').order_by('start_date').values_list('timezone', flat=True)
+        self.assertEqual(list(zones), ['Asia/Tokyo', None])

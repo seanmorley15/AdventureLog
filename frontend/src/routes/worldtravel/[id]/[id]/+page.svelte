@@ -2,12 +2,7 @@
 	import { normalizeBasemapType } from '#lib';
 	import CityCard from '#lib/components/cards/CityCard.svelte';
 	import { addToast } from '#lib/toasts.js';
-	import {
-		explainingVisit,
-		localName,
-		toastExplainingVisit,
-		visitFailureMessage
-	} from '#lib/worldtravel.js';
+	import { localName, toastVisitFailure } from '#lib/worldtravel.js';
 	import { invalidateAll } from '$app/navigation';
 	import type { City, VisitedCity } from '#lib/types.js';
 	import type { PageData } from './$types';
@@ -136,10 +131,7 @@
 		});
 		if (!res.ok) {
 			console.error('Failed to mark city as visited');
-			addToast(
-				'error',
-				await visitFailureMessage(res, `${$t('worldtravel.failed_to_mark_visit')} ${city.name}`)
-			);
+			await toastVisitFailure(res, `${$t('worldtravel.failed_to_mark_visit')} ${city.name}`, $t);
 			return;
 		} else {
 			visitedCities = [...visitedCities, await res.json()];
@@ -156,15 +148,7 @@
 			method: 'DELETE'
 		});
 		if (!res.ok) {
-			const because = await explainingVisit(res);
-			if (because) {
-				toastExplainingVisit(because, $t);
-			} else {
-				addToast(
-					'error',
-					await visitFailureMessage(res, `${$t('worldtravel.failed_to_mark_visit')} ${city.name}`)
-				);
-			}
+			await toastVisitFailure(res, `${$t('worldtravel.failed_to_mark_visit')} ${city.name}`, $t);
 			// It was taken off the list before asking, so show what the server still has.
 			await invalidateAll();
 			return;

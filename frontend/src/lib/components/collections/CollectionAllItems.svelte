@@ -69,6 +69,8 @@
 		preselect?: { ids: string[]; nonce: number };
 		/** Called once the preselect has been applied, so the owner can drop it and not re-apply it on remount. */
 		onpreselectconsumed?: () => void;
+		/** A saved location's ``trip_visit`` may be out of date: the page reads the trip again. */
+		onstale?: () => void;
 	}
 
 	let {
@@ -80,7 +82,8 @@
 		onAdd,
 		canSelect = false,
 		preselect,
-		onpreselectconsumed
+		onpreselectconsumed,
+		onstale
 	}: Props = $props();
 
 	// Generic handlers for editing and deleting items in the collection.
@@ -296,14 +299,13 @@
 		const arr = (collection as any)[type];
 		if (!arr || !Array.isArray(arr)) return;
 
-		// A location from its card may come without ``trip_visit``: keep the trip's, or ask the
-		// page to read the trip again.
+		// A location from its card may come without ``trip_visit``: keep the trip's, or read the trip again.
 		let row = updated;
 		if (type === 'locations') {
 			const previous = arr.find((item: any) => String(item.id) === String(updated.id));
 			const kept = keepTripVisit(previous, updated, collection.type === 'trip');
 			row = kept.location;
-			if (kept.stale) dispatch('tripVisitStale');
+			if (kept.stale) onstale?.();
 		}
 
 		(collection as any) = {

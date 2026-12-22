@@ -30,13 +30,8 @@ except that a visit marked from a dated trip stays within that trip's dates, for
 """
 from django.db.models import Exists, OuterRef, Q
 
-from adventures.services.travelers import TravelerError
+from adventures.services.travelers import TravelerError, account_of
 from adventures.services.visited import visit_start_day
-
-
-def _account(requester):
-    user = getattr(requester, 'user', requester)
-    return user if user is not None and getattr(user, 'is_authenticated', False) else None
 
 
 def _trips(requester):
@@ -54,7 +49,7 @@ def reachable_q(requester):
     holding = Location.collections.through.objects.filter(
         collection__in=_trips(requester)
     ).values('location_id')
-    user = _account(requester)
+    user = account_of(requester)
     q = Q(location_id__in=holding)
     if user is not None:
         q |= Q(location__user=user)
@@ -81,7 +76,7 @@ def visible_visits_q(requester):
         end_date__gte=started_on,
     )
     q = Q(collection__in=trips) | (Q(collection__isnull=True) & Exists(on_trip_dates))
-    user = _account(requester)
+    user = account_of(requester)
     if user is not None:
         user_field = Visit.travelers.field.m2m_reverse_name()
         travelled = Visit.travelers.through.objects.filter(**{user_field: user.pk}).values('visit_id')
@@ -107,7 +102,7 @@ def public_visits_q(requester):
     from adventures.models import Visit
     from core.visibility import can_read_published
 
-    user = _account(requester)
+    user = account_of(requester)
     if not can_read_published(user):
         return Q(pk__in=[])
     through = Visit.travelers.through
@@ -147,7 +142,7 @@ def visit_visible(requester, visit):
     """Whether ``requester`` may see this visit (``visible_visits_q``). The owner and travelers cost no query."""
     from adventures.models import Visit
 
-    user = _account(requester)
+    user = account_of(requester)
     if user is not None:
         if user.pk == visit.location.user_id or any(t.pk == user.pk for t in visit.travelers.all()):
             return True
@@ -189,12 +184,24 @@ def visit_trip_for(requester, visit):
     trip = next((c for c in visit.location.collections.all() if c.pk == visit.collection_id), None)
     if trip is None:
         return None
-    user = _account(requester)
-    if user is not None and (trip.user_id == user.pk or any(m.pk == user.pk for m in trip.shared_with.all())):
-        return trip
-    if _guest_trip_id(requester) == trip.pk:
-        return trip
-    return None
+    return trip if _knows(requester, trip, account_of(requester)) else None
+
+
+def known_collection_ids(requester, location):
+    """
+    The ids of the collections holding ``location`` that ``requester`` may know about: the ones they
+    own or belong to, the one their guest link opens, and public ones. An unlisted trip opens by its
+    id, so no one else is told it holds the place. Reads the loaded ``collections__shared_with``.
+    """
+    user = account_of(requester)
+    return [c.pk for c in location.collections.all() if c.is_public or _knows(requester, c, user)]
+
+
+def _knows(requester, collection, user):
+    """Whether ``user`` (``requester``'s account) owns or belongs to ``collection``, or the request's guest link opens it."""
+    if user is not None and (collection.user_id == user.pk or any(m.pk == user.pk for m in collection.shared_with.all())):
+        return True
+    return _guest_trip_id(requester) == collection.pk
 
 
 def visit_shown_publicly(requester, visit):
@@ -235,7 +242,7 @@ def can_change_visit(requester, visit):
     """
     from adventures.models import Collection
 
-    user = _account(requester)
+    user = account_of(requester)
     if user is not None and user.pk == visit.location.user_id:
         return True
     people = {t.pk for t in visit.travelers.all()}
@@ -267,7 +274,7 @@ def trip_date_ranges(requester, location):
     from adventures.access.audience import can_edit
     from adventures.models import Collection
 
-    user = _account(requester)
+    user = account_of(requester)
     if user is not None and user.pk == location.user_id:
         return None
     editable = [c for c in Collection.objects.filter(locations=location.pk) if can_edit(requester, c)]

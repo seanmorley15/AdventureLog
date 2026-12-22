@@ -344,3 +344,16 @@ class StartedRuleTests(TravelerTestBase):
             mark_regions_for_travelers(place)
         self.assertTrue(VisitedRegion.objects.filter(user=self.owner, region=region).exists())
 
+
+
+class VisitStartDayTests(TravelerTestBase):
+    """``visit_start_day``: a timed visit's first date in its own zone; a zone the database lacks reads as UTC."""
+
+    def test_a_zone_the_database_does_not_know_falls_back_to_the_utc_date(self):
+        from adventures.services.visited import visit_start_day
+
+        visit = self.visit([self.owner], utc(2026, 6, 1, 23), end_date=utc(2026, 6, 2, 1), timezone='Asia/Tokyo')
+        day = lambda: Visit.objects.annotate(day=visit_start_day()).get(pk=visit.pk).day  # noqa: E731
+        self.assertEqual(day(), date(2026, 6, 2))
+        with mock.patch('adventures.services.visited._known_zones', ['UTC']):
+            self.assertEqual(day(), date(2026, 6, 1))

@@ -31,12 +31,7 @@
 	import { addToast } from '#lib/toasts.js';
 	import { getMapViewportCenter } from '#lib/map/viewportCenter.js';
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
-	import {
-		indexedDays,
-		keepTripVisit,
-		showsDayPlanner,
-		tripLocations
-	} from '#lib/collections/plan.js';
+	import { indexedDays, keepTripVisit, showsDayPlanner } from '#lib/collections/plan.js';
 	import {
 		fetchRecommendations,
 		nearbyRadiusOptions,
@@ -61,9 +56,11 @@
 	interface Props {
 		collection: Collection;
 		user: User | null;
+		/** A new location's ``trip_visit`` may be out of date: the page reads the trip again. */
+		onstale?: () => void;
 	}
 
-	let { collection = $bindable(), user }: Props = $props();
+	let { collection = $bindable(), user, onstale }: Props = $props();
 
 	let category = $state<RecommendationCategory>('attractions');
 	let radius = $state<number>(0);
@@ -356,12 +353,7 @@
 			// trip is read again.
 			const kept = keepTripVisit(null, created, collection.type === 'trip');
 			collection.locations = [...(collection.locations ?? []), kept.location];
-			if (kept.stale) {
-				const id = collection.id;
-				void tripLocations(id).then((locations) => {
-					if (locations && collection.id === id) collection.locations = locations;
-				});
-			}
+			if (kept.stale) onstale?.();
 		}
 	}
 

@@ -1,11 +1,6 @@
 <script lang="ts">
 	import { addToast } from '#lib/toasts.js';
-	import {
-		explainingVisit,
-		localName,
-		toastExplainingVisit,
-		visitFailureMessage
-	} from '#lib/worldtravel.js';
+	import { localName, toastVisitFailure } from '#lib/worldtravel.js';
 	import type { Region } from '#lib/types.js';
 	import { createEventDispatcher } from 'svelte';
 	import { t } from 'svelte-i18n';
@@ -53,10 +48,7 @@
 			);
 			dispatch('visit', data);
 		} else {
-			addToast(
-				'error',
-				await visitFailureMessage(res, `${$t('worldtravel.failed_to_mark_visit')} ${region.name}`)
-			);
+			await toastVisitFailure(res, `${$t('worldtravel.failed_to_mark_visit')} ${region.name}`, $t);
 		}
 	}
 
@@ -67,17 +59,15 @@
 			headers: { 'Content-Type': 'application/json' },
 			method: 'DELETE'
 		});
-		const because = res.ok ? null : await explainingVisit(res);
 		if (res.ok) {
 			optimisticVisited = false;
 			addToast('info', `${$t('worldtravel.visit_to')} ${region.name} ${$t('worldtravel.removed')}`);
 			dispatch('remove', region);
-		} else if (because) {
-			toastExplainingVisit(because, $t);
 		} else {
-			addToast(
-				'error',
-				await visitFailureMessage(res, `${$t('worldtravel.failed_to_remove_visit')} ${region.name}`)
+			await toastVisitFailure(
+				res,
+				`${$t('worldtravel.failed_to_remove_visit')} ${region.name}`,
+				$t
 			);
 		}
 	}

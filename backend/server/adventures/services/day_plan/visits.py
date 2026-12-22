@@ -45,14 +45,11 @@ def _place_idea_on_visit_day(item, visit_day):
     trip, or a date that is none of the trip's days, leaves it in Ideas.
     """
     from .placement import move_placement
-    from .registry import day_count, get_day_by_index
+    from .registry import trip_day_on
 
-    trip = item.collection
-    if item.day_id is not None or item.is_global or trip.start_date is None:
-        return
-    index = (visit_day - trip.start_date).days + 1
-    if 1 <= index <= day_count(trip):
-        move_placement(trip, item, day=get_day_by_index(trip, index))
+    day = None if item.day_id is not None or item.is_global else trip_day_on(item.collection, visit_day)
+    if day is not None:
+        move_placement(item.collection, item, day=day)
 
 def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name=None):
     """

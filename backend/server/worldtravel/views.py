@@ -12,7 +12,7 @@ from .serializers import (
     CitySerializer, CountrySerializer, RegionSerializer, VisitedCitySerializer, VisitedPlaceConflictSerializer,
     VisitedRegionSerializer,
 )
-from .services import mark_regions_visited
+from .services import _mark_visited, mark_regions_visited
 from .signals import visits_explaining
 from .visited import country_behind_region, territory_of_region, umbrella_regions
 
@@ -138,18 +138,14 @@ class _VisitedPlaceViewSet(
                 status=status.HTTP_409_CONFLICT,
                 country_code=territory.country_code,
             )
-        existing = self.model.objects.filter(user=self.request.user, **{self.place_field: place}).first()
-        if existing is not None and existing.source == VisitSource.AUTO:
-            # A visit marked it; marking it by hand makes it stay when the visit goes (Q6).
-            existing.source = VisitSource.MANUAL
-            existing.save(update_fields=['source'])
-            serializer.instance = existing
-            return
-        if existing is not None:
+        mine = self.model.objects.filter(user=self.request.user, **{self.place_field: place})
+        if mine.filter(source=VisitSource.MANUAL).exists():
             raise APIError(
                 f'You have already visited this {self.place_field}.', code='conflict', status=status.HTTP_409_CONFLICT
             )
-        serializer.save(user=self.request.user, source=VisitSource.MANUAL)
+        # A hand mark: one a visit made becomes manual, so it stays when the visit goes (Q6).
+        _mark_visited(self.model, self.place_field, self.request.user.id, [place.pk], False, VisitSource.MANUAL)
+        serializer.instance = mine.get()
 
 
 @extend_schema_view(

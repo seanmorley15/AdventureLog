@@ -25,7 +25,12 @@
 	import { copyToClipboard } from '#lib/index.js';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import CollectionPicker from '../collections/CollectionPicker.svelte';
-	import { canUnlinkPlace, initialTravelers, markableToday } from '#lib/collections/plan.js';
+	import {
+		canUnlinkPlace,
+		initialTravelers,
+		markableToday,
+		tripVisitState
+	} from '#lib/collections/plan.js';
 	import { rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
 	import { localTimeZone } from '#lib/dateUtils.js';
 	import TravelerPicker from '../locations/TravelerPicker.svelte';
@@ -727,7 +732,8 @@
 
 		<!-- Status first, then the facts that vary place to place. -->
 		<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
-			{#if adventure.is_visited}
+			<!-- On a trip, visited on it by anyone on it (``tripVisitState``); elsewhere, by you. -->
+			{#if tripVisitState(adventure)?.anyone ?? adventure.is_visited}
 				<span class="inline-flex items-center gap-1.5 font-medium text-success">
 					<CheckCircle class="h-4 w-4" />
 					{$t('adventures.visited')}

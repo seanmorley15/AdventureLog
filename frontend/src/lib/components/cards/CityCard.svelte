@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { addToast } from '#lib/toasts.js';
-	import { explainingVisit, toastExplainingVisit } from '#lib/worldtravel.js';
+	import { toastVisitFailure } from '#lib/worldtravel.js';
 	import type { City } from '#lib/types.js';
 	import { createEventDispatcher } from 'svelte';
 	import { t } from 'svelte-i18n';
@@ -44,15 +44,12 @@
 		const res = await fetch(`/api/visited-cities/${city.id}/`, {
 			method: 'DELETE'
 		});
-		const because = res.ok ? null : await explainingVisit(res);
 		if (res.ok) {
 			optimisticVisited = false;
 			addToast('info', `${$t('worldtravel.visit_to')} ${city.name} ${$t('worldtravel.removed')}`);
 			dispatch('remove', city);
-		} else if (because) {
-			toastExplainingVisit(because, $t);
 		} else {
-			addToast('error', `${$t('worldtravel.failed_to_remove_visit')} ${city.name}`);
+			await toastVisitFailure(res, `${$t('worldtravel.failed_to_remove_visit')} ${city.name}`, $t);
 		}
 	}
 </script>

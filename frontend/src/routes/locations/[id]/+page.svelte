@@ -1012,7 +1012,8 @@
 						{:else if adventure.user}
 							{@render person($t('detail.added_by'), adventure.user)}
 						{/if}
-						{#if !membershipUnavailable && (isOwner || (adventure.collections && adventure.collections.length > 0))}
+						<!-- `collections` names only those the reader may know about; signed out, there is nothing to manage. -->
+						{#if !membershipUnavailable && (isOwner || (data.user && adventure.collections && adventure.collections.length > 0))}
 							<DetailFact label={$t('navbar.collections')} icon={Folder}>
 								<LocationCollectionChips
 									locationId={adventure.id}

@@ -1,5 +1,5 @@
 """A visited stop always sits on the day of its visit: moving one moves the other."""
-from datetime import datetime, timezone as dt_timezone
+from datetime import date, datetime, timezone as dt_timezone
 from unittest import mock
 
 from adventures.models import Visit
@@ -129,3 +129,24 @@ class VisitSyncTests(TravelerTestBase):
         }, format='json')
         self.assertEqual((response.status_code, response.data.get('code')), (403, 'visit_not_editable'))
         self.assertEqual((self.stop_day(), self.visit_day(visit)), (1, '2026-06-01'))
+
+
+class TripDayOnTests(TravelerTestBase):
+    """``trip_day_on``: the day of a dated trip a date falls on, or None."""
+
+    def test_a_date_of_the_trip_is_its_day(self):
+        from adventures.services.day_plan.registry import trip_day_on
+
+        self.assertEqual(trip_day_on(self.trip, date(2026, 6, 2)), get_day_by_index(self.trip, 2))
+
+    def test_no_day_outside_the_trip_an_undated_trip_or_no_date(self):
+        from adventures.models import Collection
+        from adventures.services.day_plan import plan_by_days
+        from adventures.services.day_plan.registry import trip_day_on
+
+        someday = Collection.objects.create(user=self.owner, name='Someday', type='trip')
+        plan_by_days(someday, count=3)
+        self.assertIsNone(trip_day_on(self.trip, date(2026, 5, 31)))
+        self.assertIsNone(trip_day_on(self.trip, date(2026, 6, 4)))
+        self.assertIsNone(trip_day_on(self.trip, None))
+        self.assertIsNone(trip_day_on(someday, date(2026, 6, 2)))

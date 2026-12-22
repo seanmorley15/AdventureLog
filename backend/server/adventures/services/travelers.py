@@ -99,8 +99,6 @@ def account_of(requester):
     return user if user is not None and getattr(user, 'is_authenticated', False) else None
 
 
-_account = account_of
-
 
 def marked_by(visit, user):
     """Whether ``user`` (an account, or None) marked ``visit`` (``Visit.created_by``)."""
@@ -139,7 +137,7 @@ def candidates(location, requester=None, collection=None):
     else:
         holding = Collection.objects.filter(locations=location)
         if requester is not None:
-            user = _account(requester)
+            user = account_of(requester)
             if user is None:
                 holding = holding.none()
             else:
@@ -163,7 +161,7 @@ def visible_travelers(request, visit):
     Reads the loaded ``travelers`` and ``location.collections`` (with ``shared_with``), so a list
     of rows does not query per row.
     """
-    user = _account(request)
+    user = account_of(request)
     if user is None:
         return None
     location = visit.location
@@ -213,7 +211,7 @@ def set_travelers(visit, users, actor, fresh=False, collection=None):
     final = [*wanted.values(), *keep.values()]
     if not final:
         raise TravelerError('A visit needs at least one traveler.', code='traveler_required')
-    me = _account(actor)
+    me = account_of(actor)
     removed = [] if fresh else [user for pk, user in existing.items() if pk in allowed and pk not in wanted]
     owner = me is not None and me.pk == visit.location.user_id
     if not (owner or marked_by(visit, me)) and any(me is None or user.pk != me.pk for user in removed):
@@ -416,7 +414,7 @@ def trip_visit_states(collection, locations, request):
         Visit.objects.filter(trip_visits_q(collection), location_id__in=[loc.pk for loc in locations])
         .values_list('pk', flat=True)
     )
-    user = _account(request)
+    user = account_of(request)
     states = {}
     for location in locations:
         you, others, dates, visit_ids = False, {}, set(), []

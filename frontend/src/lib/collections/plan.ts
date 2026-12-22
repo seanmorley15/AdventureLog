@@ -1053,12 +1053,6 @@ export async function planRequest<T = any>(
 	return { ok: res.ok, status: res.status, data };
 }
 
-/** A trip's locations as the server has them now, each with its ``trip_visit``; null on failure. */
-export async function tripLocations(collectionId: string): Promise<Location[] | null> {
-	const res = await planRequest<Collection>(`/api/collections/${collectionId}/`, 'GET');
-	return res.ok && Array.isArray(res.data?.locations) ? res.data.locations : null;
-}
-
 /** The message to show for a failed plan request. */
 export const errorMessage = apiErrorMessage;
 

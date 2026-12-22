@@ -164,14 +164,30 @@ def visit_start_day(ref=None):
     """
     The visit's first local date in SQL, ``visit_local_dates(start, end, timezone)[0]``: an all-day
     visit (``is_visit_all_day``) is its UTC date, a timed one its date in its own zone. A zone that
-    is not one of ``TIMEZONES`` (or none) reads as UTC, so the database is only ever asked to
-    convert to the zones a visit may record. ``ref`` builds the column references: ``F`` (the
+    is not one of ``TIMEZONES`` the database knows (or none) reads as UTC, so the database is only
+    ever asked to convert to zones it has. ``ref`` builds the column references: ``F`` (the
     default) on a Visit queryset, ``OuterRef`` inside a subquery of one.
     """
     from django.db.models import F
 
     ref = ref or F
     return _VisitStartDay(ref('start_date'), ref('end_date'), ref('timezone'))
+
+
+_known_zones = None  # ``TIMEZONES`` that are in the database's ``pg_timezone_names``: read once, on first use.
+
+
+def _database_zones(connection):
+    global _known_zones
+    if _known_zones is None:
+        from core.timezones import TIMEZONES
+
+        connection.ensure_connection()
+        # The driver's own cursor: a one-off per process, kept out of Django's query log and counts.
+        with connection.connection.cursor() as cursor:
+            cursor.execute('SELECT name FROM pg_timezone_names WHERE name = ANY(%s)', [list(TIMEZONES)])
+            _known_zones = sorted(name for (name,) in cursor.fetchall())
+    return _known_zones
 
 
 class _VisitStartDay(Func):
@@ -181,8 +197,6 @@ class _VisitStartDay(Func):
     output_field = DateField()
 
     def as_sql(self, compiler, connection, **extra_context):
-        from core.timezones import TIMEZONES
-
         (start, start_params), (end, end_params), (zone, zone_params) = (
             compiler.compile(expression) for expression in self.get_source_expressions()
         )
@@ -199,7 +213,7 @@ class _VisitStartDay(Func):
         )
         # In the order the placeholders appear above.
         params = [
-            *zone_params, list(TIMEZONES), *start_params, *end_params, *end_params, *end_params,
+            *zone_params, _database_zones(connection), *start_params, *end_params, *end_params, *end_params,
             *start_params, *zone_params, *start_params,
         ]
         return sql, params

@@ -1712,6 +1712,7 @@
 								user={data.user}
 								canModify={canModifyCollection}
 								folder={isFolderView}
+								onstale={refreshCollection}
 							>
 								{#snippet children(filters)}
 									{#if isOwner && publicLinkedPlaces.length > 0}
@@ -1821,7 +1822,7 @@
 										onpreselectconsumed={() => (preselect = undefined)}
 										onAdd={showComposer ? openCreate : undefined}
 										on:openEdit={handleOpenEdit}
-										on:tripVisitStale={refreshCollection}
+										onstale={refreshCollection}
 									/>
 								{/snippet}
 							</TripWorkspace>
@@ -1838,6 +1839,7 @@
 								canModify={canModifyCollection}
 								readMode={currentView === 'read'}
 								onOpenLink={(scope) => (linkScope = scope)}
+								onstale={refreshCollection}
 							/>
 						</div>
 					{/if}
@@ -1880,6 +1882,7 @@
 										canModify={canModifyCollection}
 										embedded
 										mapClass="h-full w-full"
+										onstale={refreshCollection}
 									/>
 								</div>
 							</div>
@@ -1895,7 +1898,11 @@
 					<!-- Recommendations View -->
 					{#if currentView === 'recommendations' && canModifyCollection}
 						<div class="h-full min-h-0">
-							<CollectionRecommendationView bind:collection user={data.user} />
+							<CollectionRecommendationView
+								bind:collection
+								user={data.user}
+								onstale={refreshCollection}
+							/>
 						</div>
 					{/if}
 				</div>
