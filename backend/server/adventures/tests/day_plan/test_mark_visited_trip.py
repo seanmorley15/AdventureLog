@@ -130,6 +130,23 @@ class MarkVisitedTripTests(TravelerTestBase):
         self.assertEqual((response.status_code, response.data.get('code')), (400, 'visit_outside_trip'))
         self.assertFalse(Visit.objects.filter(location=self.hut).exists())
 
+    def test_a_second_stop_on_a_later_day_is_a_second_visit(self):
+        """Pins the server side of "visited twice on one trip": each placement logs its own visit."""
+        first = self.log_stop(self.editor)
+        later, _ = place_object(
+            self.trip, ContentType.objects.get_for_model(Location), self.hut.id, day=get_day_by_index(self.trip, 3)
+        )
+
+        self.as_user(self.editor)
+        second = self.client.post(
+            f'/api/collections/{self.trip.id}/itinerary-items/{later.id}/log-visit/', {}, format='json'
+        )
+
+        self.assertEqual(second.status_code, 201, second.data)
+        self.assertNotEqual(second.data['visit']['id'], first.data['visit']['id'])
+        self.assertEqual(Visit.objects.filter(location=self.hut, collection=self.trip).count(), 2)
+        self.assertTrue(Visit.objects.filter(pk=first.data['visit']['id']).exists())
+
     def test_marking_ideas_item_places_it_on_that_day(self):
         day_two = get_day_by_index(self.trip, 2)
 

@@ -619,9 +619,10 @@ export function tripVisitOf(collection: Collection, locationId: string): Visit |
 }
 
 /**
- * The visit a location row shows: its own stop's, else the trip's visit to the location
- * (``tripVisitOf``), for a location off the plan and for a second stop of one visited elsewhere on
- * the trip. ``visit`` is null when the collection does not carry the stop's visit.
+ * The visit a location row shows. A stop on a dated day shows its own visit, else a visit of the
+ * trip whose local dates cover its day(s) (the server's overlap rule), so a second stop on a later
+ * day is marked on its own. An Ideas stop or a location off the plan shows the trip's visit
+ * (``tripVisitOf``). ``visit`` is null when the collection does not carry the stop's visit.
  */
 export function rowVisit(
 	collection: Collection,
@@ -630,8 +631,23 @@ export function rowVisit(
 ): { id: string; visit: Visit | null } | null {
 	const own = recordedVisitId(collection, item);
 	if (own) return { id: own, visit: recordedVisit(collection, item) };
-	const trip = tripVisitOf(collection, locationId);
-	return trip ? { id: String(trip.id), visit: trip } : null;
+	const range = item ? placementRange(item) : null;
+	if (!range) {
+		const trip = tripVisitOf(collection, locationId);
+		return trip ? { id: String(trip.id), visit: trip } : null;
+	}
+	const location = (collection.locations ?? []).find(
+		(entry) => String(entry.id) === String(locationId)
+	);
+	const covering = tripVisitsAt(collection, location)
+		.map((visit) => ({ visit, dates: visitLocalDates(visit) }))
+		.filter(
+			({ dates }) =>
+				dates.start && dates.end && dates.start <= range.end && dates.end >= range.start
+		)
+		.sort((a, b) => String(a.dates.start).localeCompare(String(b.dates.start)));
+	const match = covering[0]?.visit;
+	return match ? { id: String(match.id), visit: match } : null;
 }
 
 /**

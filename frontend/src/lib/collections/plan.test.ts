@@ -706,6 +706,70 @@ describe('rowVisit', () => {
 		expect(rowVisit(trip, null, 'hut')?.id).toBe('v2');
 	});
 
+	describe('a stop on a dated day', () => {
+		const dated = (visitList: any[]) =>
+			({
+				id: 't1',
+				start_date: '2026-06-01',
+				end_date: '2026-06-05',
+				locations: [
+					{
+						id: 'hut',
+						visits: visitList,
+						trip_visit: {
+							you: true,
+							others: [],
+							dates: [],
+							visit_ids: visitList.map((v) => v.id)
+						}
+					}
+				]
+			}) as any;
+		const stop = (day_index: number, extra: any = {}) =>
+			({
+				object_id: 'hut',
+				logged_visit: null,
+				day_index,
+				date: `2026-06-0${day_index}`,
+				...extra
+			}) as any;
+
+		it('gets no visit on a later day when only the first day was visited', () => {
+			const trip = dated([{ id: 'a', collection: 't1', start_date: '2026-06-01T00:00:00Z' }]);
+			expect(rowVisit(trip, stop(1), 'hut')?.id).toBe('a');
+			expect(rowVisit(trip, stop(3), 'hut')).toBeNull();
+		});
+
+		it('shows a multi-day visit on every day it covers', () => {
+			const trip = dated([
+				{
+					id: 'a',
+					collection: 't1',
+					start_date: '2026-06-01T00:00:00Z',
+					end_date: '2026-06-03T00:00:00Z'
+				}
+			]);
+			expect(rowVisit(trip, stop(1), 'hut')?.id).toBe('a');
+			expect(rowVisit(trip, stop(3), 'hut')?.id).toBe('a');
+			expect(rowVisit(trip, stop(4), 'hut')).toBeNull();
+		});
+
+		it('prefers its own recorded visit', () => {
+			const trip = dated([
+				{ id: 'a', collection: 't1', start_date: '2026-06-01T00:00:00Z' },
+				{ id: 'b', collection: 't1', start_date: '2026-06-03T00:00:00Z' }
+			]);
+			expect(rowVisit(trip, stop(3, { logged_visit: 'b' }), 'hut')?.id).toBe('b');
+			expect(rowVisit(trip, stop(3), 'hut')?.id).toBe('b');
+		});
+
+		it('keeps the trip fallback for an Ideas stop', () => {
+			const trip = dated([{ id: 'a', collection: 't1', start_date: '2026-06-01T00:00:00Z' }]);
+			const idea = { object_id: 'hut', logged_visit: null, day_index: null, date: null } as any;
+			expect(rowVisit(trip, idea, 'hut')?.id).toBe('a');
+		});
+	});
+
 	it('is nothing for a location nobody visited on the trip', () => {
 		expect(rowVisit(trip, { object_id: 'cabin' } as any, 'cabin')).toBeNull();
 		expect(rowVisit(trip, null, 'cabin')).toBeNull();
