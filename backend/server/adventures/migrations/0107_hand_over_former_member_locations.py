@@ -8,11 +8,16 @@ such a location (``hand_over.fix_former_member_locations``).
 It only checks, with the historical models, whether there is anything to fix; an empty or clean
 database stops there. When there is, it queues a background job (``fix_former_member_locations_task``)
 that runs the move with the current code once the worker starts, so the move never runs against a
-schema that later migrations have yet to bring up to date. The job queue must be fully migrated
-first (``__latest__``). An admin can run the move again with ``manage.py fix_former_member_locations``.
+schema that later migrations have yet to bring up to date. The job queue's tables must exist first.
+If queueing fails, the migration still succeeds and logs a warning: an admin runs the move with
+``manage.py fix_former_member_locations`` (safe to repeat).
 """
-from django.db import migrations
+import logging
+
+from django.db import migrations, transaction
 from django.db.models import Exists, F, OuterRef
+
+logger = logging.getLogger(__name__)
 
 
 def hand_over(apps, schema_editor):
@@ -26,16 +31,25 @@ def hand_over(apps, schema_editor):
     )
     if not broken.exists():
         return
-    from adventures.tasks import fix_former_member_locations_task
+    try:
+        from adventures.tasks import fix_former_member_locations_task
 
-    fix_former_member_locations_task.defer()
+        # A savepoint: a failed insert must not abort the migration's transaction.
+        with transaction.atomic():
+            fix_former_member_locations_task.defer()
+    except Exception:
+        logger.warning(
+            'Could not queue the one-time fix for locations of former collection members; '
+            'run `manage.py fix_former_member_locations`.',
+            exc_info=True,
+        )
 
 
 class Migration(migrations.Migration):
 
     dependencies = [
         ('adventures', '0106_visit_cost'),
-        ('procrastinate', '__latest__'),
+        ('procrastinate', '0041_post_retry_failed_job'),
     ]
 
     operations = [

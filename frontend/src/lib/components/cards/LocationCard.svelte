@@ -354,7 +354,6 @@
 	let hasMenuItems = $derived(
 		canMarkVisited ||
 			canEdit ||
-			isOwnLocation ||
 			canUnlink ||
 			Boolean(adventure.is_public) ||
 			Boolean(itineraryItem?.id) ||

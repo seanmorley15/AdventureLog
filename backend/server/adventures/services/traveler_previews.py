@@ -1,7 +1,8 @@
 """
 What taking people off visits would do, changing nothing: the counts and names the leave, removal,
 unlink, delete and account previews answer with (see "Previews" in API.md). The rules themselves,
-and carrying them out, are in ``services/travelers.py``.
+and carrying them out, are in ``services/travelers.py``, and for a leaver's own locations in
+``services/hand_over.py``.
 """
 from adventures.services import hand_over, travelers
 
