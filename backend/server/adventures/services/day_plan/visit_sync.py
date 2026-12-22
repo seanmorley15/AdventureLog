@@ -168,6 +168,58 @@ def place_stop_for_visit(trip, location_id, visit):
         return stop
 
 
+def undo_mark(visit, user, return_to_ideas=None):
+    """
+    Undo Mark visited (Q8): ``user`` marked ``visit`` (``created_by``) within
+    ``MARK_VISITED_UNDO_SECONDS``, else 403 ``permission_denied``. All at once, under the trip's lock:
+    the stops of the trip the mark placed (``place_stop_for_visit``: they log the visit and are no
+    older than it) are removed, the stop ``return_to_ideas`` (an id; one the mark moved out of Ideas,
+    Q16) goes back to Ideas, and the visit is deleted. ``return_to_ideas`` must be a stop of the
+    visit's trip that logs it, else 400 ``invalid``. Its e-mails wait out the window, so none is sent.
+
+    Returns ``(removed_ids, moved)``: the ids of the stops removed, and the stop moved back (or None).
+    """
+    from django.db import transaction
+
+    from adventures.models import CollectionItineraryItem
+    from adventures.services import travelers
+
+    from .ordering import compact_bucket, lock
+    from .placement import move_placement
+
+    if not (travelers.marked_by(visit, travelers.account_of(user)) and travelers.in_undo_window(visit)):
+        raise travelers.TravelerError(
+            'Only whoever marked a visit can undo it, within a minute of marking it.',
+            code='permission_denied', status=403,
+        )
+    with transaction.atomic():
+        trip = lock(visit.collection) if visit.collection_id else None
+        stops = CollectionItineraryItem.objects.none()
+        if trip is not None:
+            stops = CollectionItineraryItem.objects.filter(collection=trip, logged_visit=visit).select_related(
+                'day', 'content_type', 'collection', 'logged_visit'
+            )
+        moved = None
+        if return_to_ideas is not None:
+            moved = next((stop for stop in stops if str(stop.pk) == str(return_to_ideas)), None)
+            if moved is None:
+                raise DayPlanError('Choose a stop of this trip that this visit marked.', code='invalid')
+        placed = [
+            stop for stop in stops
+            if stop.created_at >= visit.created_at and (moved is None or stop.pk != moved.pk)
+        ]
+        removed = [str(stop.pk) for stop in placed]
+        for stop in placed:
+            stop.delete()
+            compact_bucket(trip, stop.day_id, stop.is_global)
+        if moved is not None and moved.day_id is not None:
+            moved = move_placement(trip, moved, day=None)
+        visit.delete()
+    if moved is not None:
+        moved.refresh_from_db()
+    return removed, moved
+
+
 def projected_date_of(stop):
     """The date ``stop`` starts on in its dated trip, or None."""
     from .dates import projected_date

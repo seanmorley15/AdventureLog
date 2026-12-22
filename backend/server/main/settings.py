@@ -597,6 +597,7 @@ SPECTACULAR_SETTINGS = {
         'PlaceableContentTypeEnum': ['location', 'lodging', 'transportation', 'note', 'checklist', 'visit'],
         'NotificationKindEnum': 'adventures.models.notification.Notification.Kind',
         'VisitSourceEnum': 'worldtravel.models.VisitSource',
+        'MarkStopResultEnum': ['marked', 'skipped', 'failed'],
         'ImageContentTypeEnum': [
             'location', 'transportation', 'note', 'lodging', 'visit', 'collectionitineraryday', 'activity', 'trail',
         ],

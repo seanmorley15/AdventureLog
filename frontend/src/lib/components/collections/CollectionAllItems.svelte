@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Collection, Visit } from '#lib/types.js';
+	import type { Collection, CollectionItineraryItem, TripVisit, Visit } from '#lib/types.js';
 	import { createEventDispatcher } from 'svelte';
 	import LocationCard from '#lib/components/cards/LocationCard.svelte';
 	import TransportationCard from '#lib/components/cards/TransportationCard.svelte';
@@ -36,14 +36,13 @@
 	import {
 		errorMessage,
 		initialTravelers,
-		isTripVisit,
 		keepTripVisit,
 		markableToday,
 		planRequest,
 		reviewMarks,
 		reviewTravelers,
 		travelersToSend,
-		withTripVisit
+		withMarkedVisits
 	} from '#lib/collections/plan.js';
 	import { rememberedPicks, rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
 	import ReviewTravelersDialog from './ReviewTravelersDialog.svelte';
@@ -168,10 +167,10 @@
 	}
 
 	/**
-	 * Mark each picked location visited on its first day stop, one by one through the planner's
-	 * Mark visited, with ``picks`` as the travelers (you, when nobody was asked). A location with no
-	 * day is skipped. Then the trip is read again for its visit state; what was marked leaves the
-	 * selection, so the rest can still be removed.
+	 * Mark each picked location visited on its first day stop, in one request (each person on them
+	 * is told once), with ``picks`` as the travelers (you, when nobody was asked). A location with no
+	 * day is skipped. What was marked, or someone marked meanwhile, leaves the selection, so the rest
+	 * can still be removed.
 	 */
 	async function markReviewedVisited(picks?: string[]) {
 		if (marking || !collection.id) return;
@@ -179,8 +178,9 @@
 		const collectionId = collection.id;
 		const names = new Map((collection.locations ?? []).map((loc) => [String(loc.id), loc.name]));
 		const { marks, skipped } = reviewMarksNow();
-		const who = travelersToSend(picks, meUuid);
+		const locationOf = new Map(marks.map((mark) => [mark.itemId, mark.locationId]));
 		let marked = 0;
+		let noDay = skipped.length;
 		const failed = (locationId: string, error: string) =>
 			addToast(
 				'error',
@@ -189,38 +189,58 @@
 				})
 			);
 		try {
-			for (const mark of marks) {
-				try {
-					const res = await planRequest(
-						`/api/collections/${collectionId}/itinerary-items/${mark.itemId}/log-visit/`,
-						'POST',
-						{ timezone: localTimeZone(), ...(who ? { traveler_uuids: who } : {}) }
-					);
-					if (res.ok) {
-						marked += 1;
-						selected.delete(mark.locationId);
-					} else {
-						failed(mark.locationId, errorMessage(res.data, $t('itinerary.save_failed')));
-					}
-				} catch {
-					// No answer (offline): this one failed, the others still go.
-					failed(mark.locationId, $t('itinerary.save_failed'));
+			if (marks.length) {
+				const who = travelersToSend(picks, meUuid);
+				const res = await planRequest<{
+					results: { item: string; result: string; code?: string; detail?: string }[];
+					items: CollectionItineraryItem[];
+					visits: Visit[];
+					trip_visits: Record<string, TripVisit>;
+				}>(`/api/collections/${collectionId}/itinerary-items/log-visits/`, 'POST', {
+					items: marks.map((mark) => mark.itemId),
+					timezone: localTimeZone(),
+					...(who ? { traveler_uuids: who } : {})
+				});
+				if (!res.ok) {
+					addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
+					return;
 				}
+				for (const row of res.data.results) {
+					const locationId = locationOf.get(row.item) ?? '';
+					if (row.result === 'failed') {
+						failed(locationId, errorMessage(row, $t('itinerary.save_failed')));
+						continue;
+					}
+					if (row.result === 'marked') marked += 1;
+					else if (row.code === 'no_day') noDay += 1;
+					selected.delete(locationId);
+				}
+				const done = new Map(res.data.items.map((item) => [String(item.id), item]));
+				collection = {
+					...collection,
+					locations: withMarkedVisits(
+						collection.locations ?? [],
+						res.data.visits,
+						res.data.trip_visits
+					),
+					itinerary: (collection.itinerary ?? []).map((item) => done.get(String(item.id)) ?? item)
+				};
 			}
+		} catch {
+			// No answer (offline): nothing was marked.
+			addToast('error', $t('itinerary.save_failed'));
+			return;
 		} finally {
 			marking = false;
 		}
 		if (marked && picks) rememberPicks(collectionId, meUuid, picks);
 		const summary = [
 			marked ? $t('collection.review_marked', { values: { count: marked } }) : '',
-			skipped.length
-				? $t('collection.review_skipped_no_day', { values: { count: skipped.length } })
-				: ''
+			noDay ? $t('collection.review_skipped_no_day', { values: { count: noDay } }) : ''
 		]
 			.filter(Boolean)
 			.join(' ');
 		if (summary) addToast(marked ? 'success' : 'info', summary);
-		if (marked) dispatch('tripVisitStale');
 		if (selected.size === 0) stopSelecting();
 	}
 
@@ -295,24 +315,18 @@
 		dispatch('openEdit', { type, item: row, initialStep });
 	}
 
-	// A visit marked from a folder card: the location shows it, and counts as visited when you went.
-	// On a trip, a visit of the trip also joins its visit state (``tripVisitState``).
-	function handleLocationVisitAdded(detail: { locationId: string; visit: Visit }) {
-		const { locationId, visit } = detail;
+	// A visit marked from a card: the location shows it, and counts as visited when you went. On a
+	// trip the server answers with the location's visit state (``tripVisitState``).
+	function handleLocationVisitAdded(detail: {
+		locationId: string;
+		visit: Visit & { trip_visit?: TripVisit | null; placed_item?: unknown };
+	}) {
+		const { trip_visit, placed_item: _placed, ...visit } = detail.visit;
 		collection = {
 			...collection,
-			locations: (collection.locations ?? []).map((loc) =>
-				String(loc.id) === String(locationId)
-					? {
-							...loc,
-							visits: [...(loc.visits ?? []), visit],
-							is_visited: Boolean(loc.is_visited || visit.you_went),
-							...(loc.trip_visit && isTripVisit(collection, visit)
-								? { trip_visit: withTripVisit(loc.trip_visit, visit, user?.uuid) }
-								: {})
-						}
-					: loc
-			)
+			locations: withMarkedVisits(collection.locations ?? [], [visit], {
+				[String(detail.locationId)]: trip_visit
+			})
 		};
 	}
 

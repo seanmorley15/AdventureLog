@@ -180,3 +180,42 @@ def log_day(collection, day, visit_date=None, travelers=None, actor=None, timezo
             logged.append(item)
         promote_ready_activities(day, visit_date, travelers, actor, timezone_name)
     return logged
+
+
+def mark_stops(collection, item_ids, travelers=None, actor=None, timezone_name=None):
+    """
+    The wrap-up review's Mark visited: each stop of ``item_ids`` marked visited on its own day
+    (``log_visited``), all with the same travelers, and each person told once for the lot, as
+    ``log_day`` does. Each stop is marked or not on its own. One result per id, in order:
+    ``{'item', 'result': 'marked', 'visit'}``; ``skipped`` with ``code`` ``already_logged`` or
+    ``no_day`` (in Ideas or trip-wide); or ``failed`` with the refusal's ``code`` and ``detail``
+    (``not_found`` for a stop not in this trip).
+    """
+    from adventures.models import CollectionItineraryItem
+    from adventures.services import notifications
+    from core.errors import ServiceError
+
+    stops = {
+        str(stop.pk): stop
+        for stop in CollectionItineraryItem.objects.filter(collection=collection, pk__in=item_ids)
+        .select_related('day', 'content_type', 'collection')
+    }
+    results = []
+    with transaction.atomic(), notifications.batch(actor, collection):
+        for item_id in map(str, item_ids):
+            stop = stops.get(item_id)
+            if stop is None:
+                results.append({'item': item_id, 'result': 'failed', 'code': 'not_found',
+                                'detail': 'This stop is not in the trip.'})
+            elif stop.logged_visit_id or stop.day_id is None:
+                results.append({'item': item_id, 'result': 'skipped',
+                                'code': 'already_logged' if stop.logged_visit_id else 'no_day'})
+            else:
+                try:
+                    with transaction.atomic():
+                        visit, _ = log_visited(stop, None, travelers, actor, timezone_name)
+                except ServiceError as error:
+                    results.append({'item': item_id, 'result': 'failed', 'code': error.code, 'detail': error.message})
+                else:
+                    results.append({'item': item_id, 'result': 'marked', 'visit': visit})
+    return results

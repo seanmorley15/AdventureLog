@@ -2,7 +2,6 @@ import { DateTime } from 'luxon';
 import { apiErrorMessage } from '#lib/api/index.js';
 import { isAllDayEntry } from '#lib';
 import { defaultTimezone, isKnownTimezone, localTimeZone } from '#lib/dateUtils.js';
-import { travelerName } from '#lib/travelers.js';
 import { visitHasStarted, visitLocalDates } from '#lib/visit-dates.js';
 import type {
 	Checklist,
@@ -360,33 +359,29 @@ export function visitBadgeDate(
 }
 
 /**
- * ``trip_visit`` once ``visit`` was marked visited from the trip (or joined) here, until the next
- * read of the trip, by the server's rule: a visit counts once it has started (``visitHasStarted``)
- * and someone is on it. Then you went when it counts for you, the people on it went, on its local
- * date.
+ * The trip's locations after visits were marked or joined: each visit joins its location's
+ * ``visits`` (replacing the one with its id), the location is visited when you went, and its
+ * ``trip_visit`` is the one the server answered with (``tripVisits``, by location id), else kept.
  */
-export function withTripVisit(
-	state: TripVisit,
-	visit: Pick<Visit, 'id' | 'you_went' | 'travelers' | 'start_date' | 'end_date' | 'timezone'>,
-	currentUserUuid: string | null | undefined,
-	now: Date = new Date()
-): TripVisit {
-	const people = visit.travelers ?? [];
-	if (!visitHasStarted(visit, now) || (!visit.you_went && !people.length)) return state;
-	const others = new Map(state.others.map((person) => [person.uuid, person]));
-	for (const person of people) {
-		if (person.uuid === currentUserUuid) continue;
-		others.set(person.uuid, { uuid: person.uuid, name: travelerName(person) });
-	}
-	const day = visitLocalDates(visit).start;
-	const dates = day ? [...new Set([...state.dates, day])].sort() : state.dates;
-	const visitIds = [...new Set([...(state.visit_ids ?? []), String(visit.id)])].sort();
-	return {
-		you: state.you || Boolean(visit.you_went),
-		others: [...others.values()],
-		dates,
-		visit_ids: visitIds
-	};
+export function withMarkedVisits(
+	locations: Location[],
+	visits: Visit[],
+	tripVisits: Record<string, TripVisit | null | undefined> = {}
+): Location[] {
+	return locations.map((location) => {
+		const added = visits.filter((visit) => String(visit.location) === String(location.id));
+		const state = tripVisits[String(location.id)];
+		if (!added.length && !state) return location;
+		const byId = new Map((location.visits ?? []).map((visit) => [visit.id, visit]));
+		for (const visit of added) byId.set(visit.id, visit);
+		return {
+			...location,
+			visits: [...byId.values()],
+			// Visited means you went: someone else's visit does not count.
+			is_visited: location.is_visited || added.some((visit) => visit.you_went),
+			...(state ? { trip_visit: state } : {})
+		};
+	});
 }
 
 const EMPTY_TRIP_VISIT: TripVisit = { you: false, others: [], dates: [], visit_ids: [] };

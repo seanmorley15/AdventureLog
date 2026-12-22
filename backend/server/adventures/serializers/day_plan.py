@@ -7,6 +7,7 @@ from rest_framework import serializers
 from adventures.services.day_plan import DayPlanError, parse_day_date
 
 from .activity import ActivitySerializer, TrailSerializer, VisitSerializer
+from .collection import TripVisitSerializer
 from .itinerary import CollectionItineraryDaySerializer, CollectionItineraryItemSerializer
 from .logistics import LodgingSerializer, TransportationSerializer
 
@@ -125,15 +126,82 @@ class LogVisitSerializer(serializers.Serializer):
         return users_for_uuids(value)
 
 
+TRIP_VISIT_HELP = "The location's `trip_visit` now, as the trip's `locations` carry it; null off a trip."
+TRIP_VISITS_HELP = 'The `trip_visit` now of each location marked, by location id; empty off a trip.'
+
+
 class LogItemResultSerializer(serializers.Serializer):
     item = CollectionItineraryItemSerializer()
     visit = VisitSerializer()
     created = serializers.BooleanField(help_text='False when the stop had already logged this visit.')
+    trip_visit = TripVisitSerializer(allow_null=True, help_text=TRIP_VISIT_HELP)
+
+
+class MarkedVisitSerializer(VisitSerializer):
+    """A visit just marked or joined, with what the trip page shows next."""
+
+    trip_visit = TripVisitSerializer(
+        allow_null=True, read_only=True, help_text="The `trip_visit` now of the visit's location on its trip "
+        '(`collection`, as sent when marking); null without one.'
+    )
+
+    class Meta(VisitSerializer.Meta):
+        fields = [*VisitSerializer.Meta.fields, 'trip_visit']
+
+
+class VisitCreateResultSerializer(MarkedVisitSerializer):
+    placed_item = CollectionItineraryItemSerializer(
+        allow_null=True, read_only=True, help_text='The stop `place_on_day` placed, or null.'
+    )
+
+    class Meta(MarkedVisitSerializer.Meta):
+        fields = [*MarkedVisitSerializer.Meta.fields, 'placed_item']
+
+
+class UndoMarkSerializer(serializers.Serializer):
+    return_to_ideas = serializers.UUIDField(
+        required=False, allow_null=True,
+        help_text='The stop this mark moved out of Ideas onto its day (it logs this visit): it goes back to Ideas.',
+    )
+
+
+class UndoMarkResultSerializer(serializers.Serializer):
+    removed_items = serializers.ListField(
+        child=serializers.UUIDField(), help_text='The stops the mark placed on the plan, now removed.'
+    )
+    items = CollectionItineraryItemSerializer(many=True, help_text='The stop moved back to Ideas, if any.')
+    location = serializers.UUIDField(help_text="The visit's location.")
+    trip_visit = TripVisitSerializer(allow_null=True, help_text=TRIP_VISIT_HELP)
+
+
+class MarkStopsSerializer(LogVisitSerializer):
+    date = None
+    items = serializers.ListField(
+        child=serializers.UUIDField(), min_length=1, max_length=500,
+        help_text='The stops to mark visited, each on its own day.',
+    )
+
+
+class MarkStopResultSerializer(serializers.Serializer):
+    item = serializers.UUIDField()
+    result = serializers.ChoiceField(choices=['marked', 'skipped', 'failed'])
+    code = serializers.CharField(
+        required=False, help_text='Why it was skipped (`already_logged`, `no_day`) or failed (an error code).'
+    )
+    detail = serializers.CharField(required=False, help_text='Why it failed, in words.')
+
+
+class MarkStopsResultSerializer(serializers.Serializer):
+    results = MarkStopResultSerializer(many=True, help_text='One per stop sent, in order.')
+    items = CollectionItineraryItemSerializer(many=True, help_text='The stops that were marked.')
+    visits = VisitSerializer(many=True)
+    trip_visits = serializers.DictField(child=TripVisitSerializer(), help_text=TRIP_VISITS_HELP)
 
 
 class LogDayResultSerializer(serializers.Serializer):
     items = CollectionItineraryItemSerializer(many=True, help_text='The stops that were logged.')
     visits = VisitSerializer(many=True)
+    trip_visits = serializers.DictField(child=TripVisitSerializer(), help_text=TRIP_VISITS_HELP)
     activities_need_stop = serializers.ListField(
         child=serializers.UUIDField(), help_text='Day activities to log by hand: the day has several stops.'
     )

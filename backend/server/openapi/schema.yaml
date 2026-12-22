@@ -3699,6 +3699,74 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: The resource does not exist, or you cannot see it (`not_found`).
+  /api/collections/{collection_id}/itinerary-items/log-visits/:
+    post:
+      operationId: itinerary_items_log_visits
+      description: |-
+        Marks each stop visited on its own day, as Log a stop as visited does, with the same people
+        on every visit, and tells each of them once for all of it (as Log a day does). Each stop is
+        marked or not on its own: one already logged, or not on a day, is skipped, and one that cannot
+        be marked fails with its error code; the others are still marked.
+      summary: Log several stops as visited
+      parameters:
+      - in: path
+        name: collection_id
+        schema:
+          type: string
+          format: uuid
+        description: The collection id.
+        required: true
+      tags:
+      - Day plan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkStopsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MarkStopsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MarkStopsRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkStopsResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: Invalid input (with `fields`).
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
   /api/collections/{collection_id}/itinerary/auto-generate/:
     post:
       operationId: itinerary_auto_generate
@@ -12598,9 +12666,10 @@ paths:
         to it, and a stop of that trip on the visit's day with no visit yet is marked
         visited by it. With `place_on_day`, a trip location with no stop on the plan
         gets one on the visit's day, marked visited by it, when the trip has dates
-        and that is one of its days. Without `timezone`, the zone comes from `device_timezone`
-        as described there.
-      summary: Create a visit
+        and that is one of its days (`placed_item`). Without `timezone`, the zone
+        comes from `device_timezone` as described there.
+      summary: The new visit, with its trip's ``trip_visit`` and the stop ``place_on_day``
+        placed.
       tags:
       - Visits
       requestBody:
@@ -12625,7 +12694,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Visit'
+                $ref: '#/components/schemas/VisitCreateResult'
           description: ''
         '400':
           content:
@@ -12858,13 +12927,11 @@ paths:
       operationId: visits_destroy
       description: 'A traveler is removed from the visit, which is deleted when they
         were its last traveler. The location owner deletes it for everyone with `for_everyone`,
-        and without it deletes a visit nobody travelled on. Whoever marked the visit
-        may also use `for_everyone` within a minute of marking it, to undo it; the
-        e-mails to the people they put on it wait that long, so none is sent. 204
-        when the visit was deleted; 200 `{"result": "detached"}` when you came off
-        it and it stays for its other travelers. The location owner not on a visit
-        others travelled on gets 409 `visit_has_travelers`; anyone else not on it
-        gets 403 `not_a_traveler`.'
+        and without it deletes a visit nobody travelled on (whoever marked the visit
+        takes it back with `undo`). 204 when the visit was deleted; 200 `{"result":
+        "detached"}` when you came off it and it stays for its other travelers. The
+        location owner not on a visit others travelled on gets 409 `visit_has_travelers`;
+        anyone else not on it gets 403 `not_a_traveler`.'
       summary: Delete a visit
       parameters:
       - in: header
@@ -12880,8 +12947,8 @@ paths:
           type: boolean
           default: false
         description: Delete the visit for every traveler. Only the location owner
-          may, and whoever marked the visit within a minute of marking it (Undo).
-          Otherwise only you are removed from it.
+          may (whoever marked it uses `undo` instead). Otherwise only you are removed
+          from it.
       - in: path
         name: id
         schema:
@@ -12919,7 +12986,7 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: '`not_a_traveler`: you are neither on the visit nor the location
             owner; `permission_denied`: `for_everyone` from someone other than the
-            location owner (or, within a minute, whoever marked the visit), or a viewer.'
+            location owner, or a viewer.'
         '404':
           content:
             application/json:
@@ -12967,7 +13034,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Visit'
+                $ref: '#/components/schemas/MarkedVisit'
           description: ''
         '400':
           content:
@@ -13048,6 +13115,75 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+  /api/visits/{id}/undo/:
+    post:
+      operationId: visits_undo
+      description: |-
+        Whoever marked a visit takes it back within a minute of marking it: the visit is deleted for
+        everyone, with the stop the mark placed on the plan (`place_on_day`), and `return_to_ideas`,
+        the stop the mark moved out of Ideas, goes back there. All of it happens or none does. The
+        e-mails to the people on the visit wait that minute, so none is sent. Answers with what
+        changed on the plan and the location's `trip_visit` now.
+      summary: Undo marking a visit
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this visit.
+        required: true
+      tags:
+      - Visits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UndoMarkRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UndoMarkRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UndoMarkRequest'
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UndoMarkResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: '`invalid`: `return_to_ideas` is not a stop this visit marked.'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: '`permission_denied`: you did not mark this visit, or marked
+            it over a minute ago.'
         '404':
           content:
             application/json:
@@ -14001,9 +14137,16 @@ components:
           allOf:
           - $ref: '#/components/schemas/CollectionItineraryItem'
           description: The stop it was logged on.
+        trip_visit:
+          allOf:
+          - $ref: '#/components/schemas/TripVisit'
+          nullable: true
+          description: The location's `trip_visit` now, as the trip's `locations`
+            carry it; null off a trip.
       required:
       - activity
       - created
+      - trip_visit
       - visit
     ActivityRequest:
       type: object
@@ -18920,6 +19063,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Visit'
+        trip_visits:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/TripVisit'
+          description: The `trip_visit` now of each location marked, by location id;
+            empty off a trip.
         activities_need_stop:
           type: array
           items:
@@ -18945,6 +19094,7 @@ components:
       - day_images
       - day_trails
       - items
+      - trip_visits
       - visits
     LogItemResult:
       type: object
@@ -18956,9 +19106,16 @@ components:
         created:
           type: boolean
           description: False when the stop had already logged this visit.
+        trip_visit:
+          allOf:
+          - $ref: '#/components/schemas/TripVisit'
+          nullable: true
+          description: The location's `trip_visit` now, as the trip's `locations`
+            carry it; null off a trip.
       required:
       - created
       - item
+      - trip_visit
       - visit
     LogVisitRequest:
       type: object
@@ -19044,6 +19201,172 @@ components:
             format: uuid
           description: Only these. Leave it out to mark every notification read.
           maxItems: 1000
+    MarkStopResult:
+      type: object
+      properties:
+        item:
+          type: string
+          format: uuid
+        result:
+          $ref: '#/components/schemas/MarkStopResultEnum'
+        code:
+          type: string
+          description: Why it was skipped (`already_logged`, `no_day`) or failed (an
+            error code).
+        detail:
+          type: string
+          description: Why it failed, in words.
+      required:
+      - item
+      - result
+    MarkStopResultEnum:
+      enum:
+      - marked
+      - skipped
+      - failed
+      type: string
+      description: |-
+        * `marked` - marked
+        * `skipped` - skipped
+        * `failed` - failed
+    MarkStopsRequest:
+      type: object
+      properties:
+        traveler_uuids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Who was there. Leave it out to log the visit for yourself only.
+            You may leave yourself off to log it for someone else, but at least one
+            person is needed. Each must be the location owner, or the owner or a member
+            of this trip (`traveler-candidates?collection=`).
+          maxItems: 100
+        timezone:
+          type: string
+          nullable: true
+          description: 'The marker''s device time zone (IANA name). A new visit records
+            the stop''s zone, else this one, else the trip''s: the first in which
+            the day has begun, so "today" on the device counts at once. A name the
+            server does not know is ignored.'
+          maxLength: 64
+        items:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: The stops to mark visited, each on its own day.
+          maxItems: 500
+          minItems: 1
+      required:
+      - items
+    MarkStopsResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MarkStopResult'
+          description: One per stop sent, in order.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionItineraryItem'
+          description: The stops that were marked.
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/Visit'
+        trip_visits:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/TripVisit'
+          description: The `trip_visit` now of each location marked, by location id;
+            empty off a trip.
+      required:
+      - items
+      - results
+      - trip_visits
+      - visits
+    MarkedVisit:
+      type: object
+      description: A visit just marked or joined, with what the trip page shows next.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        start_date:
+          type: string
+          format: date-time
+          nullable: true
+        end_date:
+          type: string
+          format: date-time
+          nullable: true
+        timezone:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/TimezoneEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        notes:
+          type: string
+          nullable: true
+        activities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
+          readOnly: true
+        location:
+          type: string
+          format: uuid
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
+        travelers:
+          type: array
+          items:
+            $ref: '#/components/schemas/VisitTraveler'
+          readOnly: true
+          description: Who travelled. Left out unless you own the location, belong
+            to a collection holding it, or travelled. Except for the location owner,
+            it lists only the owner, you, and people you share a collection holding
+            the location with.
+        you_went:
+          type: boolean
+          readOnly: true
+          description: 'Whether this visit counts as visited for you: it has started
+            and you were on it.'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        trip_visit:
+          allOf:
+          - $ref: '#/components/schemas/TripVisit'
+          readOnly: true
+          nullable: true
+          description: The `trip_visit` now of the visit's location on its trip (`collection`,
+            as sent when marking); null without one.
+      required:
+      - activities
+      - created_at
+      - id
+      - location
+      - travelers
+      - trip_visit
+      - updated_at
+      - you_went
     MeasurementSystemEnum:
       enum:
       - metric
@@ -21867,11 +22190,6 @@ components:
       - transportation
       - visited_cities
       - visited_regions
-    ResultEnum:
-      enum:
-      - detached
-      type: string
-      description: '* `detached` - detached'
     ReverseGeocode:
       type: object
       properties:
@@ -23875,6 +24193,44 @@ components:
       - updated_at
       - user
       - visibility
+    UndoMarkRequest:
+      type: object
+      properties:
+        return_to_ideas:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'The stop this mark moved out of Ideas onto its day (it logs
+            this visit): it goes back to Ideas.'
+    UndoMarkResult:
+      type: object
+      properties:
+        removed_items:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: The stops the mark placed on the plan, now removed.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionItineraryItem'
+          description: The stop moved back to Ideas, if any.
+        location:
+          type: string
+          format: uuid
+          description: The visit's location.
+        trip_visit:
+          allOf:
+          - $ref: '#/components/schemas/TripVisit'
+          nullable: true
+          description: The location's `trip_visit` now, as the trip's `locations`
+            carry it; null off a trip.
+      required:
+      - items
+      - location
+      - removed_items
+      - trip_visit
     UnlinkPreview:
       type: object
       description: What taking a place away from the people who travelled there would
@@ -24080,18 +24436,109 @@ components:
       - travelers
       - updated_at
       - you_went
+    VisitCreateResult:
+      type: object
+      description: A visit just marked or joined, with what the trip page shows next.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        start_date:
+          type: string
+          format: date-time
+          nullable: true
+        end_date:
+          type: string
+          format: date-time
+          nullable: true
+        timezone:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/TimezoneEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        notes:
+          type: string
+          nullable: true
+        activities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
+          readOnly: true
+        location:
+          type: string
+          format: uuid
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
+        travelers:
+          type: array
+          items:
+            $ref: '#/components/schemas/VisitTraveler'
+          readOnly: true
+          description: Who travelled. Left out unless you own the location, belong
+            to a collection holding it, or travelled. Except for the location owner,
+            it lists only the owner, you, and people you share a collection holding
+            the location with.
+        you_went:
+          type: boolean
+          readOnly: true
+          description: 'Whether this visit counts as visited for you: it has started
+            and you were on it.'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        trip_visit:
+          allOf:
+          - $ref: '#/components/schemas/TripVisit'
+          readOnly: true
+          nullable: true
+          description: The `trip_visit` now of the visit's location on its trip (`collection`,
+            as sent when marking); null without one.
+        placed_item:
+          allOf:
+          - $ref: '#/components/schemas/CollectionItineraryItem'
+          readOnly: true
+          nullable: true
+          description: The stop `place_on_day` placed, or null.
+      required:
+      - activities
+      - created_at
+      - id
+      - location
+      - placed_item
+      - travelers
+      - trip_visit
+      - updated_at
+      - you_went
     VisitDetached:
       type: object
       properties:
         result:
           allOf:
-          - $ref: '#/components/schemas/ResultEnum'
+          - $ref: '#/components/schemas/VisitDetachedResultEnum'
           description: |-
             Always `detached`.
 
             * `detached` - detached
       required:
       - result
+    VisitDetachedResultEnum:
+      enum:
+      - detached
+      type: string
+      description: '* `detached` - detached'
     VisitRequest:
       type: object
       properties:

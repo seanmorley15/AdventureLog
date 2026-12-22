@@ -17,11 +17,12 @@ removing someone, or adding them to visit after visit, cannot flood their inbox,
 trip is still e-mailed. A guest link is the same actor whichever page it writes from. The in-app notification is still written: a
 single-visit one went when they were removed (``clear_visit_notifications``), so there is only ever
 one of those per visit; summary ones are not removed, so repeating Log day or add-travelers adds
-another. That memory lives in the cache, so a server without a shared cache only forgets sooner. Writing never breaks the change it describes, and the e-mail
-(only when the server has SMTP) is queued in the same transaction, after the notification, so a queue
-error loses the e-mail and not the notification. The e-mail waits ``MARK_VISITED_UNDO_SECONDS``, so
-undoing a mark (``travelers.remove_or_delete``) cancels it, and is sent only to someone still on one of
-its visits.
+another. Writing never breaks the change it describes, and the e-mail (only when the server has SMTP)
+is queued in the same transaction, after the notification, so a queue error loses the e-mail and not
+the notification. The e-mail waits ``MARK_VISITED_UNDO_SECONDS``, so undoing a mark cancels it, and is
+sent only to someone still on one of its visits. The hourly limit is applied then, when it is sent
+(``first_in_the_hour``): an undone mark's e-mail never counts, and a later one still goes. That memory
+lives in the cache, so a server without a shared cache only forgets sooner.
 """
 from __future__ import annotations
 
@@ -153,9 +154,8 @@ def _flush(current):
         if actor_user is not None and user.pk == actor_user.pk:
             continue
         visits = list(visits.values())
-        email, keys = _not_repeats(actor_key, user, _about(current.collection, visits))
-        if _create(user, actor_user, actor_name, visits, current.collection, email=email):
-            _remember(keys)
+        repeat_key = _pair_key(actor_key, user, _about(current.collection, visits)) if actor_key else None
+        _create(user, actor_user, actor_name, visits, current.collection, repeat_key=repeat_key)
     from adventures.models import Notification
 
     for user, visits in current.removed.values():
@@ -178,39 +178,31 @@ def _pair_key(actor_key, user, about):
     return f'traveler-added-email:{actor_key}:{user.pk}:{about}'
 
 
-def _not_repeats(actor_key, user, about):
+def first_in_the_hour(repeat_key):
     """
-    Whether to e-mail ``user`` about this actor's additions to ``about`` (``_about``): not when this
-    actor's last e-mail to them about it was within ``REPEAT_SECONDS``, and the cache keys to remember
-    it by, written only once the change commits (``_remember``). Without a known actor, or when the
-    cache fails, they are e-mailed.
+    Whether to send an e-mail now: not when one with the same ``repeat_key`` (``_pair_key``: this actor
+    to this person about this trip or place) was sent within ``REPEAT_SECONDS``. Remembers this one.
+    No key (no known actor), or a cache error, means send.
     """
-    if actor_key is None:
-        return True, {}
-    key = _pair_key(actor_key, user, about)
+    if not repeat_key:
+        return True
     try:
-        told = cache.get(key) is not None
+        return cache.add(repeat_key, True, REPEAT_SECONDS)
     except Exception:  # pragma: no cover - a cache outage must not silence anyone
-        logger.exception('Could not read the notification repeat cache')
-        told = False
-    return (False, {}) if told else (True, {key: True})
+        logger.exception('Could not use the notification repeat cache')
+        return True
 
 
-def _remember(keys):
-    """Remember who was e-mailed once the change is committed (a rolled-back change told nobody)."""
-    if not keys:
-        return
-
-    def store():
+def forget_sent(repeat_key):
+    """An e-mail ``first_in_the_hour`` let through could not be sent: its retry is not a repeat."""
+    if repeat_key:
         try:
-            cache.set_many(keys, REPEAT_SECONDS)
+            cache.delete(repeat_key)
         except Exception:  # pragma: no cover
-            logger.exception('Could not write the notification repeat cache')
-
-    transaction.on_commit(store)
+            logger.exception('Could not use the notification repeat cache')
 
 
-def _create(user, actor_user, actor_name, visits, collection, email=True, kind=None):
+def _create(user, actor_user, actor_name, visits, collection, email=True, kind=None, repeat_key=None):
     from adventures.models import Notification
 
     try:
@@ -231,7 +223,7 @@ def _create(user, actor_user, actor_name, visits, collection, email=True, kind=N
     # Its own savepoint, after the row exists: a queue error loses the e-mail, not the notification.
     try:
         with transaction.atomic():
-            _queue_email(note, user)
+            _queue_email(note, user, repeat_key)
     except Exception:
         logger.exception('Could not queue the e-mail for notification %s', note.pk)
     return True
@@ -290,10 +282,11 @@ def opt_out_footer():
     return ['', 'You can turn these emails off in Settings' + (f': {base}/settings' if base else '.')]
 
 
-def _queue_email(note, user):
+def _queue_email(note, user, repeat_key=None):
     """
     One e-mail job per notification, only when the server has SMTP, the person has an address and
-    has not turned these e-mails off (``wants_trip_emails``).
+    has not turned these e-mails off (``wants_trip_emails``). The job applies the hourly limit
+    (``first_in_the_hour`` with ``repeat_key``) when it sends.
     """
     if not smtp_configured() or not wants_trip_emails(user):
         return
@@ -301,40 +294,8 @@ def _queue_email(note, user):
 
     # Held back while the visit can still be undone; the task checks again then (see ``tasks``).
     send_traveler_added_email_task.configure(schedule_in={'seconds': MARK_VISITED_UNDO_SECONDS}).defer(
-        notification_id=str(note.pk), page_url=page_url_for(note)
+        notification_id=str(note.pk), page_url=page_url_for(note), repeat_key=repeat_key
     )
-
-
-def forget_cancelled_emails(visit, actor):
-    """
-    ``actor`` undid marking ``visit``: forget, once that commits, that they e-mailed its other
-    travelers about it (``_not_repeats``), since the e-mail was cancelled with it. Marking it again,
-    on the right day or with the right people, is then e-mailed. Call before deleting the visit.
-    Never raises: it must not break the undo.
-    """
-    try:
-        actor_key = f'user:{actor.pk}'
-        abouts = [f'place:{visit.location_id}']
-        if visit.collection_id:
-            abouts.append(f'collection:{visit.collection_id}')
-        keys = [
-            _pair_key(actor_key, user, about)
-            for user in visit.travelers.exclude(pk=actor.pk)
-            for about in abouts
-        ]
-    except Exception:  # pragma: no cover
-        logger.exception('Could not read who visit %s e-mailed', getattr(visit, 'pk', None))
-        return
-    if not keys:
-        return
-
-    def forget():
-        try:
-            cache.delete_many(keys)
-        except Exception:  # pragma: no cover
-            logger.exception('Could not clear the notification repeat cache')
-
-    transaction.on_commit(forget)
 
 
 def page_url_for(note):

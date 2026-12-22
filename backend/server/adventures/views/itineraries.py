@@ -51,6 +51,8 @@ from adventures.serializers.day_plan import (
     LogDayResultSerializer,
     LogItemResultSerializer,
     LogVisitSerializer,
+    MarkStopsResultSerializer,
+    MarkStopsSerializer,
     PlanByDaysSerializer,
     PlanStateSerializer,
     PlanStateWithDaySerializer,
@@ -394,11 +396,45 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
             item, data.get('date'), data.get('traveler_uuids'), request, data.get('timezone'),
         )
         item.refresh_from_db()
+        states = travelers.trip_visit_of(item.collection, [visit.location_id], request)
         return Response({
             'item': self.get_serializer(item).data,
             'visit': VisitSerializer(visit, context=self.get_serializer_context()).data,
             'created': created,
+            'trip_visit': states.get(str(visit.location_id)),
         }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    @extend_schema(
+        request=MarkStopsSerializer,
+        responses={
+            200: MarkStopsResultSerializer,
+            400: OpenApiResponse(response=ValidationErrorSerializer, description='Invalid input (with `fields`).'),
+        },
+    )
+    @action(detail=False, methods=['post'], url_path='log-visits')
+    def log_visits(self, request, *args, **kwargs):
+        """
+        Log several stops as visited
+
+        Marks each stop visited on its own day, as Log a stop as visited does, with the same people
+        on every visit, and tells each of them once for all of it (as Log a day does). Each stop is
+        marked or not on its own: one already logged, or not on a day, is skipped, and one that cannot
+        be marked fails with its error code; the others are still marked.
+        """
+        collection = self.get_editable_collection()
+        data = validated(MarkStopsSerializer, request.data)
+        results = day_plan.mark_stops(
+            collection, data['items'], data.get('traveler_uuids'), request, data.get('timezone'),
+        )
+        marked = {row['item']: row.pop('visit') for row in results if row['result'] == 'marked'}
+        items = CollectionItineraryItem.objects.filter(pk__in=list(marked)).select_related('day', 'content_type')
+        context = self.get_serializer_context()
+        return Response({
+            'results': results,
+            'items': CollectionItineraryItemSerializer(items, many=True, context=context).data,
+            'visits': VisitSerializer(list(marked.values()), many=True, context=context).data,
+            'trip_visits': travelers.trip_visit_of(collection, {v.location_id for v in marked.values()}, request),
+        })
 
 
 @extend_schema(parameters=[COLLECTION_ID_PARAMETER])
@@ -544,6 +580,7 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
             'items': CollectionItineraryItemSerializer(refreshed, many=True, context=context).data,
             'visits': VisitSerializer([i.logged_visit for i in refreshed], many=True, context=context).data,
             'activities_need_stop': needs_stop,
+            'trip_visits': travelers.trip_visit_of(collection, {i.object_id for i in refreshed}, request),
         }
         body.update(serialize_day_files(collection, context))
         return Response(body)

@@ -302,10 +302,8 @@ def remove_or_delete(visit, user, for_everyone=False):
     - A traveler is taken off the visit, and the visit goes with them when they were the last
       traveler (``'deleted'``), else it stays for the others (``'detached'``). Activities and
       photos stay with a visit that is only detached from.
-    - ``for_everyone``: the location's owner deletes it for everyone, and so does whoever marked it
-      within ``MARK_VISITED_UNDO_SECONDS`` of marking it (Undo; after that others may have added
-      photos or activities to it). Anyone else gets a 403 ``permission_denied``. Undo also forgets
-      the e-mail it cancelled (``notifications.forget_cancelled_emails``), so marking it again is e-mailed.
+    - ``for_everyone``: the location's owner deletes it for everyone. Anyone else gets a 403
+      ``permission_denied`` (whoever marked it undoes it with ``day_plan.undo_mark`` instead).
     - The location's owner who is not on it deletes a visit nobody travelled on; one that others
       travelled on is a 409 ``visit_has_travelers`` (use ``for_everyone``).
     - Anyone else who is not on it gets a 403 ``not_a_traveler``: a visit others travelled on is
@@ -321,14 +319,10 @@ def _remove_or_delete_locked(visit, user, for_everyone=False):
     """``remove_or_delete`` on a visit row this transaction has already locked."""
     is_owner = user.pk == visit.location.user_id
     if for_everyone:
-        undo = marked_by(visit, user) and in_undo_window(visit)
-        if not (is_owner or undo):
+        if not is_owner:
             raise TravelerError(
-                'Only the location owner can delete a visit for everyone (whoever marked it can undo it for '
-                'a minute).', code='permission_denied', status=403
+                'Only the location owner can delete a visit for everyone.', code='permission_denied', status=403
             )
-        if undo:
-            notifications.forget_cancelled_emails(visit, user)
         visit.delete()
         return 'deleted'
     if visit.travelers.filter(pk=user.pk).exists():
@@ -445,6 +439,21 @@ def trip_visit_states(collection, locations, request):
             'visit_ids': sorted(visit_ids),
         }
     return states
+
+
+def trip_visit_of(collection, location_ids, request):
+    """
+    ``trip_visit_states`` for a few locations of ``collection``, read fresh after a change to their
+    visits, keyed by the location id as a string; ``{}`` unless ``collection`` is a trip.
+    """
+    from adventures.models import Location
+
+    if collection is None or collection.type != 'trip':
+        return {}
+    locations = Location.objects.filter(pk__in=location_ids).prefetch_related(
+        'visits__travelers', 'collections__shared_with'
+    )
+    return {str(pk): state for pk, state in trip_visit_states(collection, locations, request).items()}
 
 
 def _trip_gains(collection, users, visit_ids=None):

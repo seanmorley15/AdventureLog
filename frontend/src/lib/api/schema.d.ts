@@ -1013,6 +1013,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/collections/{collection_id}/itinerary-items/log-visits/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log several stops as visited
+         * @description Marks each stop visited on its own day, as Log a stop as visited does, with the same people
+         *     on every visit, and tells each of them once for all of it (as Log a day does). Each stop is
+         *     marked or not on its own: one already logged, or not on a day, is skipped, and one that cannot
+         *     be marked fails with its error code; the others are still marked.
+         */
+        post: operations["itinerary_items_log_visits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/collections/{collection_id}/itinerary/auto-generate/": {
         parameters: {
             query?: never;
@@ -3701,8 +3724,8 @@ export interface paths {
         get: operations["visits_list"];
         put?: never;
         /**
-         * Create a visit
-         * @description Send `location`. A visit in the past makes the location visited, which also marks its region and city visited. With `collection` (a folder or trip you can edit that holds the location; otherwise 403) the visit belongs to it, and a stop of that trip on the visit's day with no visit yet is marked visited by it. With `place_on_day`, a trip location with no stop on the plan gets one on the visit's day, marked visited by it, when the trip has dates and that is one of its days. Without `timezone`, the zone comes from `device_timezone` as described there.
+         * The new visit, with its trip's ``trip_visit`` and the stop ``place_on_day`` placed.
+         * @description Send `location`. A visit in the past makes the location visited, which also marks its region and city visited. With `collection` (a folder or trip you can edit that holds the location; otherwise 403) the visit belongs to it, and a stop of that trip on the visit's day with no visit yet is marked visited by it. With `place_on_day`, a trip location with no stop on the plan gets one on the visit's day, marked visited by it, when the trip has dates and that is one of its days (`placed_item`). Without `timezone`, the zone comes from `device_timezone` as described there.
          */
         post: operations["visits_create"];
         delete?: never;
@@ -3735,7 +3758,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a visit
-         * @description A traveler is removed from the visit, which is deleted when they were its last traveler. The location owner deletes it for everyone with `for_everyone`, and without it deletes a visit nobody travelled on. Whoever marked the visit may also use `for_everyone` within a minute of marking it, to undo it; the e-mails to the people they put on it wait that long, so none is sent. 204 when the visit was deleted; 200 `{"result": "detached"}` when you came off it and it stays for its other travelers. The location owner not on a visit others travelled on gets 409 `visit_has_travelers`; anyone else not on it gets 403 `not_a_traveler`.
+         * @description A traveler is removed from the visit, which is deleted when they were its last traveler. The location owner deletes it for everyone with `for_everyone`, and without it deletes a visit nobody travelled on (whoever marked the visit takes it back with `undo`). 204 when the visit was deleted; 200 `{"result": "detached"}` when you came off it and it stays for its other travelers. The location owner not on a visit others travelled on gets 409 `visit_has_travelers`; anyone else not on it gets 403 `not_a_traveler`.
          */
         delete: operations["visits_destroy"];
         options?: never;
@@ -3785,6 +3808,30 @@ export interface paths {
          *     who has left the trip can still leave, but not read the visit).
          */
         post: operations["visits_leave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/visits/{id}/undo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo marking a visit
+         * @description Whoever marked a visit takes it back within a minute of marking it: the visit is deleted for
+         *     everyone, with the stop the mark placed on the plan (`place_on_day`), and `return_to_ideas`,
+         *     the stop the mark moved out of Ideas, goes back there. All of it happens or none does. The
+         *     e-mails to the people on the visit wait that minute, so none is sent. Answers with what
+         *     changed on the plan and the location's `trip_visit` now.
+         */
+        post: operations["visits_undo"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4337,6 +4384,8 @@ export interface components {
             created: boolean;
             /** @description The stop it was logged on. */
             item?: components["schemas"]["CollectionItineraryItem"];
+            /** @description The location's `trip_visit` now, as the trip's `locations` carry it; null off a trip. */
+            trip_visit: components["schemas"]["TripVisit"] | null;
         };
         /** @description Maps start/end lat-lng API fields to PointFields on Activity. */
         ActivityRequest: {
@@ -6462,6 +6511,10 @@ export interface components {
             /** @description The stops that were logged. */
             items: components["schemas"]["CollectionItineraryItem"][];
             visits: components["schemas"]["Visit"][];
+            /** @description The `trip_visit` now of each location marked, by location id; empty off a trip. */
+            trip_visits: {
+                [key: string]: components["schemas"]["TripVisit"];
+            };
             /** @description Day activities to log by hand: the day has several stops. */
             activities_need_stop: string[];
             day_activities: components["schemas"]["Activity"][];
@@ -6475,6 +6528,8 @@ export interface components {
             visit: components["schemas"]["Visit"];
             /** @description False when the stop had already logged this visit. */
             created: boolean;
+            /** @description The location's `trip_visit` now, as the trip's `locations` carry it; null off a trip. */
+            trip_visit: components["schemas"]["TripVisit"] | null;
         };
         LogVisitRequest: {
             /**
@@ -6511,6 +6566,70 @@ export interface components {
         MarkNotificationsReadRequest: {
             /** @description Only these. Leave it out to mark every notification read. */
             ids?: string[];
+        };
+        MarkStopResult: {
+            /** Format: uuid */
+            item: string;
+            result: components["schemas"]["MarkStopResultEnum"];
+            /** @description Why it was skipped (`already_logged`, `no_day`) or failed (an error code). */
+            code?: string;
+            /** @description Why it failed, in words. */
+            detail?: string;
+        };
+        /**
+         * @description * `marked` - marked
+         *     * `skipped` - skipped
+         *     * `failed` - failed
+         * @enum {string}
+         */
+        MarkStopResultEnum: "marked" | "skipped" | "failed";
+        MarkStopsRequest: {
+            /** @description Who was there. Leave it out to log the visit for yourself only. You may leave yourself off to log it for someone else, but at least one person is needed. Each must be the location owner, or the owner or a member of this trip (`traveler-candidates?collection=`). */
+            traveler_uuids?: string[];
+            /** @description The marker's device time zone (IANA name). A new visit records the stop's zone, else this one, else the trip's: the first in which the day has begun, so "today" on the device counts at once. A name the server does not know is ignored. */
+            timezone?: string | null;
+            /** @description The stops to mark visited, each on its own day. */
+            items: string[];
+        };
+        MarkStopsResult: {
+            /** @description One per stop sent, in order. */
+            results: components["schemas"]["MarkStopResult"][];
+            /** @description The stops that were marked. */
+            items: components["schemas"]["CollectionItineraryItem"][];
+            visits: components["schemas"]["Visit"][];
+            /** @description The `trip_visit` now of each location marked, by location id; empty off a trip. */
+            trip_visits: {
+                [key: string]: components["schemas"]["TripVisit"];
+            };
+        };
+        /** @description A visit just marked or joined, with what the trip page shows next. */
+        MarkedVisit: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            start_date?: string | null;
+            /** Format: date-time */
+            end_date?: string | null;
+            timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            notes?: string | null;
+            readonly activities: components["schemas"]["Activity"][];
+            /** Format: uuid */
+            location: string;
+            /**
+             * Format: uuid
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             */
+            collection?: string | null;
+            /** @description Who travelled. Left out unless you own the location, belong to a collection holding it, or travelled. Except for the location owner, it lists only the owner, you, and people you share a collection holding the location with. */
+            readonly travelers: components["schemas"]["VisitTraveler"][];
+            /** @description Whether this visit counts as visited for you: it has started and you were on it. */
+            readonly you_went: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            /** @description The `trip_visit` now of the visit's location on its trip (`collection`, as sent when marking); null without one. */
+            readonly trip_visit: components["schemas"]["TripVisit"] | null;
         };
         /**
          * @description * `metric` - Metric
@@ -7776,11 +7895,6 @@ export interface components {
             gpx_files: number;
             itinerary_items: number;
         };
-        /**
-         * @description * `detached` - detached
-         * @enum {string}
-         */
-        ResultEnum: "detached";
         ReverseGeocode: {
             /** @description e.g. `Boulder, Colorado, US`. */
             display_name: string;
@@ -8683,6 +8797,26 @@ export interface components {
             readonly days_until_start: number | null;
             readonly primary_image: components["schemas"]["ContentImage"] | null;
         };
+        UndoMarkRequest: {
+            /**
+             * Format: uuid
+             * @description The stop this mark moved out of Ideas onto its day (it logs this visit): it goes back to Ideas.
+             */
+            return_to_ideas?: string | null;
+        };
+        UndoMarkResult: {
+            /** @description The stops the mark placed on the plan, now removed. */
+            removed_items: string[];
+            /** @description The stop moved back to Ideas, if any. */
+            items: components["schemas"]["CollectionItineraryItem"][];
+            /**
+             * Format: uuid
+             * @description The visit's location.
+             */
+            location: string;
+            /** @description The location's `trip_visit` now, as the trip's `locations` carry it; null off a trip. */
+            trip_visit: components["schemas"]["TripVisit"] | null;
+        };
         /** @description What taking a place away from the people who travelled there would do. */
         UnlinkPreview: {
             /** @description People who travelled to the place, do not own it and could no longer reach it. Each would get their own copy of it with their visits, and come off the original visits. */
@@ -8774,14 +8908,50 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /** @description A visit just marked or joined, with what the trip page shows next. */
+        VisitCreateResult: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            start_date?: string | null;
+            /** Format: date-time */
+            end_date?: string | null;
+            timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            notes?: string | null;
+            readonly activities: components["schemas"]["Activity"][];
+            /** Format: uuid */
+            location: string;
+            /**
+             * Format: uuid
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             */
+            collection?: string | null;
+            /** @description Who travelled. Left out unless you own the location, belong to a collection holding it, or travelled. Except for the location owner, it lists only the owner, you, and people you share a collection holding the location with. */
+            readonly travelers: components["schemas"]["VisitTraveler"][];
+            /** @description Whether this visit counts as visited for you: it has started and you were on it. */
+            readonly you_went: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            /** @description The `trip_visit` now of the visit's location on its trip (`collection`, as sent when marking); null without one. */
+            readonly trip_visit: components["schemas"]["TripVisit"] | null;
+            /** @description The stop `place_on_day` placed, or null. */
+            readonly placed_item: components["schemas"]["CollectionItineraryItem"] | null;
+        };
         VisitDetached: {
             /**
              * @description Always `detached`.
              *
              *     * `detached` - detached
              */
-            result: components["schemas"]["ResultEnum"];
+            result: components["schemas"]["VisitDetachedResultEnum"];
         };
+        /**
+         * @description * `detached` - detached
+         * @enum {string}
+         */
+        VisitDetachedResultEnum: "detached";
         VisitRequest: {
             /** Format: date-time */
             start_date?: string | null;
@@ -12607,6 +12777,70 @@ export interface operations {
                 };
             };
             /** @description `date_required` when the trip has no dates; `traveler_not_allowed` or `traveler_required` for the people named; or invalid input (with `fields`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    itinerary_items_log_visits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The collection id. */
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkStopsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MarkStopsRequest"];
+                "multipart/form-data": components["schemas"]["MarkStopsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkStopsResult"];
+                };
+            };
+            /** @description Invalid input (with `fields`). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -21552,7 +21786,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Visit"];
+                    "application/json": components["schemas"]["VisitCreateResult"];
                 };
             };
             /** @description The request was not valid. `fields` lists the problems for each input. */
@@ -21712,7 +21946,7 @@ export interface operations {
     visits_destroy: {
         parameters: {
             query?: {
-                /** @description Delete the visit for every traveler. Only the location owner may, and whoever marked the visit within a minute of marking it (Undo). Otherwise only you are removed from it. */
+                /** @description Delete the visit for every traveler. Only the location owner may (whoever marked it uses `undo` instead). Otherwise only you are removed from it. */
                 for_everyone?: boolean;
             };
             header?: {
@@ -21752,7 +21986,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `not_a_traveler`: you are neither on the visit nor the location owner; `permission_denied`: `for_everyone` from someone other than the location owner (or, within a minute, whoever marked the visit), or a viewer. */
+            /** @description `not_a_traveler`: you are neither on the visit nor the location owner; `permission_denied`: `for_everyone` from someone other than the location owner, or a viewer. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -21883,7 +22117,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Visit"];
+                    "application/json": components["schemas"]["MarkedVisit"];
                 };
             };
             /** @description The request was not valid. `fields` lists the problems for each input. */
@@ -21970,6 +22204,70 @@ export interface operations {
                 };
             };
             /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    visits_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this visit. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UndoMarkRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["UndoMarkRequest"];
+                "multipart/form-data": components["schemas"]["UndoMarkRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndoMarkResult"];
+                };
+            };
+            /** @description `invalid`: `return_to_ideas` is not a stop this visit marked. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `permission_denied`: you did not mark this visit, or marked it over a minute ago. */
             403: {
                 headers: {
                     [name: string]: unknown;

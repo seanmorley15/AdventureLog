@@ -20,6 +20,7 @@
 		MovedRecord,
 		Note,
 		Transportation,
+		TripVisit,
 		Visit
 	} from '#lib/types.js';
 	import { addToast, type ToastAction } from '#lib/toasts.js';
@@ -42,9 +43,8 @@
 		initialPlanDay,
 		recordedVisitId,
 		recordedVisit,
-		isTripVisit,
 		keepTripVisit,
-		withTripVisit,
+		withMarkedVisits,
 		initialTravelers,
 		travelersToSend,
 		tripToday,
@@ -456,37 +456,30 @@
 		if (updated_object) mergeUpdatedObjects([updated_object]);
 	}
 
-	function addVisits(visits: Visit[]) {
-		if (!visits.length) return;
-		collection.locations = (collection.locations ?? []).map((location) => {
-			const added = visits.filter((visit) => String(visit.location) === String(location.id));
-			if (!added.length) return location;
-			const byId = new Map((location.visits ?? []).map((visit) => [visit.id, visit]));
-			for (const visit of added) byId.set(visit.id, visit);
-			// The trip's visit state takes in the visits of this trip, until the next read.
-			let tripVisit = location.trip_visit;
-			for (const visit of added) {
-				if (tripVisit && isTripVisit(collection, visit))
-					tripVisit = withTripVisit(tripVisit, visit, currentUserUuid);
-			}
-			return {
-				...location,
-				visits: [...byId.values()],
-				// Visited means you went: someone else's visit does not count.
-				is_visited: location.is_visited || added.some((visit) => visit.you_went),
-				...(tripVisit ? { trip_visit: tripVisit } : {})
-			};
-		});
+	/** Visits just marked or joined, with the trip's visit state the server answered with. */
+	function addVisits(
+		visits: Visit[],
+		tripVisits: Record<string, TripVisit | null | undefined> = {}
+	) {
+		collection.locations = withMarkedVisits(collection.locations ?? [], visits, tripVisits);
 	}
 
-	/** Swap in a visit as it is now, or drop it (null) when leaving it deleted it. */
-	function replaceVisit(visitId: string, next: Visit | null) {
+	/**
+	 * Swap in a visit as it is now, or drop it (null) when leaving it deleted it. With the location's
+	 * ``tripVisit`` from the server it is applied; without, the trip is read again for it.
+	 */
+	function replaceVisit(visitId: string, next: Visit | null, tripVisit?: TripVisit | null) {
 		collection.locations = (collection.locations ?? []).map((location) => {
 			if (!(location.visits ?? []).some((visit) => visit.id === visitId)) return location;
 			const visits = (location.visits ?? []).flatMap((visit) =>
 				visit.id !== visitId ? [visit] : next ? [next] : []
 			);
-			return { ...location, visits, is_visited: visits.some((visit) => visit.you_went) };
+			return {
+				...location,
+				visits,
+				is_visited: visits.some((visit) => visit.you_went),
+				...(tripVisit ? { trip_visit: tripVisit } : {})
+			};
 		});
 		if (!next) {
 			collection.itinerary = (collection.itinerary ?? []).map((item) =>
@@ -494,7 +487,7 @@
 			);
 		}
 		// Someone left or the visit went: who still went on the trip is the server's to say.
-		void refetch(false);
+		if (tripVisit === undefined) void refetch(false);
 	}
 
 	function applyState(state: DayPlanState) {
@@ -673,7 +666,12 @@
 		const who = travelersToSend(travelerUuids, currentUserUuid);
 		if (!row.item) return markUnplacedVisited(row, date, who);
 		const fromIdeas = !row.item.day && !row.item.is_global;
-		const res = await send<{ item: CollectionItineraryItem; visit: Visit; created: boolean }>(
+		const res = await send<{
+			item: CollectionItineraryItem;
+			visit: Visit;
+			created: boolean;
+			trip_visit: TripVisit | null;
+		}>(
 			`/api/collections/${collection.id}/itinerary-items/${row.id}/log-visit/`,
 			'POST',
 			{
@@ -685,15 +683,17 @@
 		);
 		if (res.ok) {
 			upsertItems([res.data.item]);
-			addVisits([res.data.visit]);
+			addVisits([res.data.visit], { [String(res.data.visit.location)]: res.data.trip_visit });
 			addToast(
 				'success',
 				$t('itinerary.visit_logged'),
 				undefined,
 				// Marked from Ideas, the stop moved to its day; Undo puts it back.
-				undoMark(res.data.visit.id, res.data.created, {
-					backToIdeas: fromIdeas && res.data.item.day ? String(res.data.item.id) : undefined
-				})
+				undoMark(
+					res.data.visit.id,
+					res.data.created,
+					fromIdeas && res.data.item.day ? String(res.data.item.id) : undefined
+				)
 			);
 			return 'ok';
 		}
@@ -704,7 +704,7 @@
 
 	/**
 	 * Mark a trip location that is not in the plan visited: a visit of this trip on ``date``. In a
-	 * dated trip the server also gives it a stop on that day, read back with the trip.
+	 * dated trip the server also gives it a stop on that day (``placed_item``).
 	 */
 	async function markUnplacedVisited(
 		row: PlanRow,
@@ -712,7 +712,9 @@
 		who: string[] | undefined
 	): Promise<LogVisitResult> {
 		if (!date) return 'date_required';
-		const res = await send<Visit>(
+		const res = await send<
+			Visit & { trip_visit: TripVisit | null; placed_item: CollectionItineraryItem | null }
+		>(
 			'/api/visits/',
 			'POST',
 			{
@@ -728,15 +730,10 @@
 			true
 		);
 		if (res.ok) {
-			addVisits([res.data]);
-			addToast(
-				'success',
-				$t('itinerary.visit_logged'),
-				undefined,
-				undoMark(res.data.id, true, { placedFor: row.objectId })
-			);
-			// The new stop, and the trip's visit state with it, come from the server.
-			if (collection.start_date) await refetch(false);
+			const { trip_visit, placed_item, ...visit } = res.data;
+			if (placed_item) upsertItems([placed_item]);
+			addVisits([visit], { [String(visit.location)]: trip_visit });
+			addToast('success', $t('itinerary.visit_logged'), undefined, undoMark(visit.id, true));
 			return 'ok';
 		}
 		addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
@@ -744,63 +741,35 @@
 	}
 
 	/**
-	 * Undo on the "Marked visited" toast. Whoever marked a visit may delete it for everyone for a
-	 * minute (the toast is gone well before), and the e-mails to the people on it wait that long.
-	 * None for joining a visit already there, or for a guest link, which the server records as nobody.
-	 * ``placedFor`` is a location the mark gave a stop (it was off the plan): Undo takes that stop off
-	 * first, so a failure leaves a visited stop, never an empty one. ``backToIdeas`` is a stop the mark
-	 * moved out of Ideas: once the visit is gone, Undo puts it back there.
+	 * Undo on the "Marked visited" toast. Whoever marked a visit may undo it for a minute (the toast
+	 * is gone well before), and the e-mails to the people on it wait that long. None for joining a
+	 * visit already there, or for a guest link, which the server records as nobody. The server
+	 * removes the stop the mark placed, and puts ``backToIdeas``, a stop the mark moved out of
+	 * Ideas, back there, all at once.
 	 */
 	function undoMark(
 		visitId: string,
 		created: boolean,
-		{ placedFor, backToIdeas }: { placedFor?: string; backToIdeas?: string } = {}
+		backToIdeas?: string
 	): ToastAction | undefined {
 		if (!created || !currentUserUuid) return undefined;
-		const placedStop = () =>
-			(collection.itinerary ?? []).find(
-				(item) => item.logged_visit === visitId && String(item.object_id) === String(placedFor)
-			)?.id;
 		return {
 			label: $t('collection.undo'),
 			run: async () => {
-				let stopId = placedFor ? placedStop() : undefined;
-				if (placedFor && !stopId) {
-					// The read that brings the new stop may not have landed yet.
-					await refetch(false);
-					stopId = placedStop();
-				}
-				if (stopId) {
-					const removed = await send(
-						`/api/collections/${collection.id}/itinerary-items/${stopId}/`,
-						'DELETE',
-						undefined,
-						true
-					);
-					if (!removed.ok) {
-						addToast('error', errorMessage(removed.data, $t('itinerary.save_failed')));
-						return;
-					}
-					removeItem(stopId);
-				}
-				const res = await send(
-					`/api/visits/${visitId}/?for_everyone=true`,
-					'DELETE',
-					undefined,
+				const res = await send<{
+					removed_items: string[];
+					items: CollectionItineraryItem[];
+					trip_visit: TripVisit | null;
+				}>(
+					`/api/visits/${visitId}/undo/`,
+					'POST',
+					backToIdeas ? { return_to_ideas: backToIdeas } : {},
 					true
 				);
 				if (res.ok) {
-					if (backToIdeas) {
-						const moved = await send(
-							`/api/collections/${collection.id}/itinerary-items/${backToIdeas}/`,
-							'PATCH',
-							{ day_index: null },
-							true
-						);
-						if (moved.ok) applyItemResponse(moved.data);
-						else addToast('error', errorMessage(moved.data, $t('itinerary.save_failed')));
-					}
-					replaceVisit(visitId, null);
+					res.data.removed_items.forEach(removeItem);
+					upsertItems(res.data.items);
+					replaceVisit(visitId, null, res.data.trip_visit);
 					return;
 				}
 				if (res.status === 409) return;
@@ -824,9 +793,17 @@
 
 	/** "I was there too": add the current user to a stop that is already logged. */
 	async function joinVisit(visitId: string): Promise<boolean> {
-		const res = await send<Visit>(`/api/visits/${visitId}/join/`, 'POST', undefined, true);
+		const res = await send<Visit & { trip_visit: TripVisit | null }>(
+			`/api/visits/${visitId}/join/`,
+			'POST',
+			undefined,
+			true
+		);
 		if (res.ok) {
-			addVisits([res.data]);
+			const { trip_visit, ...visit } = res.data;
+			addVisits([visit], { [String(visit.location)]: trip_visit });
+			// A visit with no trip of its own counts here by its dates: the trip says who went.
+			if (!trip_visit) void refetch(false);
 			return true;
 		}
 		addToast('error', errorMessage(res.data, $t('visits.join_failed')));
@@ -1335,6 +1312,7 @@
 			const res = await send<{
 				items: CollectionItineraryItem[];
 				visits: Visit[];
+				trip_visits: Record<string, TripVisit>;
 				day_activities?: Collection['day_activities'];
 				activities_need_stop?: string[];
 			}>(
@@ -1350,7 +1328,7 @@
 			if (res.ok) {
 				if (travelerUuids) rememberPicks(collection.id, currentUserUuid, travelerUuids);
 				upsertItems(res.data.items);
-				addVisits(res.data.visits);
+				addVisits(res.data.visits, res.data.trip_visits);
 				if (res.data.day_activities) collection.day_activities = res.data.day_activities;
 				logDayPromptFor = null;
 				logDayDateRequired = false;
@@ -2232,7 +2210,8 @@
 						{currentUserUuid}
 						onLogged={(result) => {
 							if (result.item) upsertItems([result.item]);
-							if (result.visit) addVisits([result.visit]);
+							if (result.visit)
+								addVisits([result.visit], { [String(result.visit.location)]: result.tripVisit });
 						}}
 						onEditActivity={(activity) => (fileDialog = { kind: 'activity', day, activity })}
 					/>

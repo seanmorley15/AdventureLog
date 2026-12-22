@@ -7,6 +7,7 @@
 		CollectionItineraryDay,
 		CollectionItineraryItem,
 		Trail,
+		TripVisit,
 		Visit
 	} from '#lib/types.js';
 	import { addToast } from '#lib/toasts.js';
@@ -31,7 +32,11 @@
 		anchored?: boolean;
 		/** The signed-in user, pre-ticked in "Who was there?" when logging an activity. */
 		currentUserUuid?: string | null;
-		onLogged?: (result: { item?: CollectionItineraryItem; visit?: Visit }) => void;
+		onLogged?: (result: {
+			item?: CollectionItineraryItem;
+			visit?: Visit;
+			tripVisit?: TripVisit | null;
+		}) => void;
 		onEditActivity?: (activity: Activity) => void;
 	}
 
@@ -168,7 +173,7 @@
 				replaceActivity(data.activity);
 				stopFor = null;
 				dateFor = null;
-				onLogged?.({ item: data.item, visit: data.visit });
+				onLogged?.({ item: data.item, visit: data.visit, tripVisit: data.trip_visit });
 				if (data.created) addToast('success', $t('itinerary.activity_copied'));
 				return;
 			}

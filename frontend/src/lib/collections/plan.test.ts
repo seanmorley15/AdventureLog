@@ -28,7 +28,7 @@ import {
 	tripVisitState,
 	tripVisitStatus,
 	visitBadgeDate,
-	withTripVisit,
+	withMarkedVisits,
 	keepTripVisit,
 	spanEndFromRecord,
 	bookingExtraDays,
@@ -525,49 +525,35 @@ describe('tripVisitState', () => {
 		expect(tripVisitStatus(theirs as any, { you_went: true })).toBe('visited_by_others');
 		expect(tripVisitStatus({} as any, { you_went: true })).toBe('visited');
 	});
+});
 
-	it('takes in a visit just marked from the trip, on its local date', () => {
-		const state = {
-			you: false,
-			others: [{ uuid: 'u2', name: 'Jo' }],
-			dates: ['2026-06-02'],
-			visit_ids: ['v1']
-		};
-		const visit = {
-			id: 'v2',
-			you_went: true,
-			travelers: [
-				{ uuid: 'me', username: 'me' },
-				{ uuid: 'u3', username: 'sam', first_name: 'Sam', last_name: '' }
-			],
-			// 7 PM in New York on June 3.
-			start_date: '2026-06-04T00:00:00Z',
-			end_date: '2026-06-04T01:00:00Z',
-			timezone: 'America/New_York'
-		} as any;
-		expect(withTripVisit(state, visit, 'me', new Date('2026-06-10T12:00:00Z'))).toEqual({
-			you: true,
-			others: [
-				{ uuid: 'u2', name: 'Jo' },
-				{ uuid: 'u3', name: 'Sam' }
-			],
-			dates: ['2026-06-02', '2026-06-03'],
-			visit_ids: ['v1', 'v2']
-		});
+describe('withMarkedVisits', () => {
+	const state = { you: true, others: [], dates: ['2026-06-02'], visit_ids: ['v2'] };
+	const hut = { id: 'hut', name: 'Hut', is_visited: false, visits: [{ id: 'v1' }] } as any;
+	const pier = { id: 'pier', name: 'Pier', is_visited: false, visits: [] } as any;
+
+	it("adds each visit to its location, with the server's trip state", () => {
+		const visit = { id: 'v2', location: 'hut', you_went: true } as any;
+		const [nextHut, nextPier] = withMarkedVisits([hut, pier], [visit], { hut: state });
+		expect(nextHut.visits.map((v: any) => v.id)).toEqual(['v1', 'v2']);
+		expect(nextHut.is_visited).toBe(true);
+		expect(nextHut.trip_visit).toEqual(state);
+		expect(nextPier).toBe(pier);
 	});
 
-	it("leaves out a visit that has not started in its zone, as the server's count does", () => {
-		const state = { you: false, others: [], dates: [], visit_ids: [] };
-		const visit = {
-			id: 'v3',
-			you_went: false,
-			travelers: [{ uuid: 'u2', username: 'jo' }],
-			start_date: '2026-06-04T00:00:00Z',
-			end_date: '2026-06-04T01:00:00Z',
-			timezone: 'America/New_York'
-		} as any;
-		// 11 PM on June 2 in New York: the visit's June 3 has not begun there.
-		expect(withTripVisit(state, visit, 'me', new Date('2026-06-03T03:00:00Z'))).toBe(state);
+	it('replaces a visit it already has, and keeps the trip state when the server sent none', () => {
+		const kept = { ...hut, trip_visit: state };
+		const visit = { id: 'v1', location: 'hut', you_went: false, notes: 'joined' } as any;
+		const [next] = withMarkedVisits([kept], [visit]);
+		expect(next.visits).toEqual([visit]);
+		expect(next.is_visited).toBe(false);
+		expect(next.trip_visit).toBe(state);
+	});
+
+	it('takes a trip state for a location with no new visit in the list', () => {
+		const [, next] = withMarkedVisits([hut, pier], [], { pier: state });
+		expect(next.trip_visit).toEqual(state);
+		expect(next.visits).toEqual([]);
 	});
 });
 
