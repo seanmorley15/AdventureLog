@@ -6390,7 +6390,7 @@ export interface components {
             cost?: string | null;
             readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
-            /** @description The visit's photos. Its travelers and anyone who may change the visit add them. */
+            /** @description The visit's photos. Whoever may change the visit adds and removes them. */
             readonly images: components["schemas"]["ContentImage"][];
             /** @description The visit's files. */
             readonly attachments: components["schemas"]["Attachment"][];
@@ -7004,7 +7004,7 @@ export interface components {
             cost?: string | null;
             readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
-            /** @description The visit's photos. Its travelers and anyone who may change the visit add them. */
+            /** @description The visit's photos. Whoever may change the visit adds and removes them. */
             readonly images: components["schemas"]["ContentImage"][];
             /** @description The visit's files. */
             readonly attachments: components["schemas"]["Attachment"][];
@@ -9327,7 +9327,7 @@ export interface components {
             cost?: string | null;
             readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
-            /** @description The visit's photos. Its travelers and anyone who may change the visit add them. */
+            /** @description The visit's photos. Whoever may change the visit adds and removes them. */
             readonly images: components["schemas"]["ContentImage"][];
             /** @description The visit's files. */
             readonly attachments: components["schemas"]["Attachment"][];
@@ -9363,7 +9363,7 @@ export interface components {
             cost?: string | null;
             readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
-            /** @description The visit's photos. Its travelers and anyone who may change the visit add them. */
+            /** @description The visit's photos. Whoever may change the visit adds and removes them. */
             readonly images: components["schemas"]["ContentImage"][];
             /** @description The visit's files. */
             readonly attachments: components["schemas"]["Attachment"][];

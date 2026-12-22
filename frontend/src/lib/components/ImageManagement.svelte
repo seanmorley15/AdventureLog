@@ -19,7 +19,6 @@
 	import { startJob, waitForJob } from '#lib/jobs.js';
 	import ImmichSelect from './ImmichSelect.svelte';
 	import ImageFrame from './ImageFrame.svelte';
-	import VisitPhotoLabel from './VisitPhotoLabel.svelte';
 
 	// Component state
 	let fileInput: HTMLInputElement | undefined = $state();
@@ -132,6 +131,8 @@
 		pendingGooglePhotoUrls?: string[];
 		// Import temporary recommendation images (id starting with 'rec-') once objectId is available
 		importInProgress?: boolean;
+		/** Offer "Make primary" (not on a visit's photos, which are never a cover). */
+		allowPrimary?: boolean;
 	}
 
 	let {
@@ -144,8 +145,12 @@
 		defaultDate = '',
 		timezone = null,
 		pendingGooglePhotoUrls = $bindable([]),
-		importInProgress = $bindable(false)
+		importInProgress = $bindable(false),
+		allowPrimary = true
 	}: Props = $props();
+
+	// A location's gallery also holds its visits' photos; those are managed on their visit.
+	let shownImages = $derived(images.filter((image) => !image.visit));
 
 	$effect.pre(() => {
 		if (defaultSearchTerm && !imageSearch) {
@@ -758,10 +763,10 @@
 		{/if}
 
 		<!-- Image Gallery -->
-		{#if images.length > 0}
+		{#if shownImages.length > 0}
 			<div class="divider">Current Images</div>
 			<div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-				{#each images as image, i (image.id ?? image.image ?? `img-${i}`)}
+				{#each shownImages as image, i (image.id ?? image.image ?? `img-${i}`)}
 					<div class="relative group">
 						<ImageFrame
 							source={image.source}
@@ -783,7 +788,6 @@
 											<Crown class="h-4 w-4" />
 										</div>
 									{/if}
-									<VisitPhotoLabel {image} />
 								</div>
 							{/snippet}
 						</ImageFrame>
@@ -791,8 +795,7 @@
 						<div
 							class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-all duration-200 rounded-lg flex items-center justify-center gap-2"
 						>
-							<!-- A visit's photo is that visit's, so it cannot be this record's cover. -->
-							{#if !image.is_primary && !image.visit}
+							{#if allowPrimary && !image.is_primary}
 								<button
 									type="button"
 									class="btn btn-success btn-sm tooltip tooltip-top"

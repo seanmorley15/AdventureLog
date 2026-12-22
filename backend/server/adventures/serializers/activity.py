@@ -514,7 +514,7 @@ class VisitSerializer(MediaFieldsMixin, serializers.ModelSerializer):
 
     activities = ActivitySerializer(many=True, read_only=True, required=False)
     images = serializers.SerializerMethodField(
-        help_text="The visit's photos. Its travelers and anyone who may change the visit add them.",
+        help_text="The visit's photos. Whoever may change the visit adds and removes them.",
     )
     attachments = serializers.SerializerMethodField(help_text="The visit's files.")
     travelers = serializers.SerializerMethodField(

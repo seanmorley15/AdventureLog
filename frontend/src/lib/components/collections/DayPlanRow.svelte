@@ -26,7 +26,9 @@
 		type PlanRow,
 		type VisitDetails
 	} from '#lib/collections/plan.js';
-	import type { Collection } from '#lib/types.js';
+	import type { Collection, ContentImage } from '#lib/types.js';
+	import VisitPhotoDialog from '#lib/components/locations/VisitPhotoDialog.svelte';
+	import ImagePlus from '~icons/mdi/image-plus';
 	import { rememberedPicks, rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
 	import MapMarker from '~icons/mdi/map-marker';
 	import Bed from '~icons/mdi/bed';
@@ -75,11 +77,10 @@
 			/** Photos to add to the visit once it is logged. */
 			photos?: File[]
 		) => Promise<LogVisitResult>;
-		/**
-		 * Change the rating or note of the stop's visit (``PATCH /api/visits/<id>/``) and add
-		 * ``photos`` to it; false when the change failed.
-		 */
-		onUpdateVisit?: (visitId: string, fields: VisitDetails, photos?: File[]) => Promise<boolean>;
+		/** Change the rating or note of the stop's visit (``PATCH /api/visits/<id>/``); false when it failed. */
+		onUpdateVisit?: (visitId: string, fields: VisitDetails) => Promise<boolean>;
+		/** The stop's visit's photos changed in its photo dialog. */
+		onVisitPhotos?: (visitId: string, images: ContentImage[]) => void;
 		/** "I was there too": add the current user to the stop's visit. */
 		onJoinVisit?: (visitId: string) => Promise<boolean>;
 		/** "I wasn't there": take the current user off the stop's visit. */
@@ -112,6 +113,7 @@
 		currentUserUuid = null,
 		onLogVisit,
 		onUpdateVisit,
+		onVisitPhotos,
 		onJoinVisit,
 		onLeaveVisit,
 		onEditObject,
@@ -464,7 +466,7 @@
 	let draftRating = $state<number | null>(null);
 	let draftNotes = $state('');
 	let draftCost = $state<MoneyValue>(noCost());
-	let draftPhotos = $state<File[]>([]);
+	let managingPhotos = $state(false);
 	const visitRating = $derived(visit?.rating ?? null);
 	const visitNotes = $derived(visit?.notes ?? '');
 	const showVisitMeta = $derived(isLogged && !planned && !continuation);
@@ -473,7 +475,7 @@
 		if (!onUpdateVisit || !recordedVisit || savingVisit) return;
 		savingVisit = true;
 		try {
-			if (await onUpdateVisit(recordedVisit, fields, draftPhotos)) editingVisit = false;
+			if (await onUpdateVisit(recordedVisit, fields)) editingVisit = false;
 		} finally {
 			savingVisit = false;
 		}
@@ -483,27 +485,12 @@
 		draftRating = visitRating;
 		draftNotes = visitNotes;
 		draftCost = toMoneyValue(visit?.cost ?? null, visit?.cost_currency, defaultCurrency);
-		draftPhotos = [];
+		managingPhotos = false;
 		editingVisit = true;
 	}
 </script>
 
 <svelte:window onpointerdown={dismissOutside} onkeydown={dismissOnEscape} />
-
-<!-- Optional photos for the visit, uploaded once it is saved. -->
-{#snippet photoPicker(onpick: (files: File[]) => void, disabled = false)}
-	<label class="flex flex-col gap-1 text-sm">
-		<span class="text-base-content/70">{$t('visits.add_photos')}</span>
-		<input
-			type="file"
-			accept="image/*"
-			multiple
-			class="file-input file-input-sm w-full"
-			{disabled}
-			onchange={(event) => onpick(Array.from(event.currentTarget.files ?? []))}
-		/>
-	</label>
-{/snippet}
 
 <div
 	id={!continuation && row.type
@@ -769,7 +756,17 @@
 									{defaultCurrency}
 									on:change={(event) => (markCost = event.detail)}
 								/>
-								{@render photoPicker((files) => (markPhotos = files))}
+								<!-- Uploaded once the visit is logged: it does not exist yet. -->
+								<label class="flex flex-col gap-1 text-sm">
+									<span class="text-base-content/70">{$t('visits.add_photos')}</span>
+									<input
+										type="file"
+										accept="image/*"
+										multiple
+										class="file-input file-input-sm w-full"
+										onchange={(event) => (markPhotos = Array.from(event.currentTarget.files ?? []))}
+									/>
+								</label>
 								{#if !hasProjectedDate || dateRequired}
 									<input
 										type="date"
@@ -928,6 +925,10 @@
 			class="modal"
 			aria-labelledby="{popoverId}-visit"
 			{@attach (node: HTMLDialogElement) => node.showModal()}
+			oncancel={(event) => {
+				// Escape in the photo dialog closes only that.
+				if (managingPhotos) event.preventDefault();
+			}}
 			onclose={() => (editingVisit = false)}
 		>
 			<form
@@ -966,7 +967,15 @@
 					{defaultCurrency}
 					on:change={(event) => (draftCost = event.detail)}
 				/>
-				{@render photoPicker((files) => (draftPhotos = files), savingVisit)}
+				<button
+					type="button"
+					class="btn btn-sm btn-outline gap-2 self-start"
+					disabled={savingVisit}
+					onclick={() => (managingPhotos = true)}
+				>
+					<ImagePlus class="h-4 w-4" aria-hidden="true" />
+					{$t('visits.add_photos')}
+				</button>
 				<div class="modal-action mt-0">
 					<button
 						type="button"
@@ -984,6 +993,15 @@
 					</button>
 				</div>
 			</form>
+			<!-- Inside the details dialog, which is in the top layer, so it shows above it. -->
+			{#if managingPhotos && visit}
+				<VisitPhotoDialog
+					{visit}
+					{name}
+					onchange={(images) => onVisitPhotos?.(visit.id, images)}
+					onClose={() => (managingPhotos = false)}
+				/>
+			{/if}
 		</dialog>
 	{/if}
 	{#if confirmingLeave}

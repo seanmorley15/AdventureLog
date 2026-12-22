@@ -14,6 +14,7 @@
 		Collection,
 		CollectionItineraryDay,
 		CollectionItineraryItem,
+		ContentImage,
 		DayPlanState,
 		Location,
 		Lodging,
@@ -658,7 +659,7 @@
 
 	// ---------------------------------------------------------------- rows
 
-	/** Add the photos picked with Mark visited or a visit's details; a failed one keeps the visit. */
+	/** Add the photos picked with Mark visited; a failed one keeps the visit. */
 	async function addVisitPhotos(visitId: string, photos: File[]) {
 		if (!photos.length) return;
 		const { failed } = await uploadVisitPhotos(visitId, photos);
@@ -812,15 +813,24 @@
 	 * A visited row's rating or note. The visit is swapped in from the answer and the trip is read
 	 * again (``replaceVisit``), since the location's average rating changes with it.
 	 */
-	async function updateVisit(
-		visitId: string,
-		fields: VisitDetails,
-		photos: File[] = []
-	): Promise<boolean> {
+	/** A visit's photos changed in its photo dialog. */
+	function setVisitPhotos(visitId: string, images: ContentImage[]) {
+		collection.locations = (collection.locations ?? []).map((location) =>
+			(location.visits ?? []).some((visit) => visit.id === visitId)
+				? {
+						...location,
+						visits: (location.visits ?? []).map((visit) =>
+							visit.id === visitId ? { ...visit, images } : visit
+						)
+					}
+				: location
+		);
+	}
+
+	async function updateVisit(visitId: string, fields: VisitDetails): Promise<boolean> {
 		const res = await send<Visit>(`/api/visits/${visitId}/`, 'PATCH', fields, true);
 		if (res.ok) {
 			replaceVisit(visitId, res.data);
-			await addVisitPhotos(visitId, photos);
 			return true;
 		}
 		if (res.status !== 409) {
@@ -1671,6 +1681,7 @@
 		{collection}
 		onLogVisit={logVisit}
 		onUpdateVisit={updateVisit}
+		onVisitPhotos={setVisitPhotos}
 		onJoinVisit={joinVisit}
 		onLeaveVisit={leaveVisit}
 		{currentUserUuid}

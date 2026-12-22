@@ -100,7 +100,8 @@
 		const pooled: ContentImage[] = [];
 		if ('locations' in source && source.locations?.length) {
 			for (const loc of source.locations) {
-				if (loc.images?.length) pooled.push(...loc.images);
+				// Only a location's own photos: a visit's photo is not the trip's to publish as its cover.
+				if (loc.images?.length) pooled.push(...loc.images.filter((img) => !img.visit));
 			}
 		}
 		if (pooled.length === 0 && 'location_images' in source && source.location_images?.length) {
@@ -184,7 +185,9 @@
 			created_at: col.created_at ?? '',
 			updated_at: col.updated_at ?? '',
 			location_images: (() => {
-				const fromLocations = (col.locations || []).flatMap((loc) => loc.images || []);
+				const fromLocations = (col.locations || []).flatMap((loc) =>
+					(loc.images || []).filter((img) => !img.visit)
+				);
 				return fromLocations.length > 0 ? fromLocations : availableImages;
 			})(),
 			location_count: (col.locations || []).length,

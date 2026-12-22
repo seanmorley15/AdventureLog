@@ -18770,8 +18770,8 @@ components:
           items:
             $ref: '#/components/schemas/ContentImage'
           readOnly: true
-          description: The visit's photos. Its travelers and anyone who may change
-            the visit add them.
+          description: The visit's photos. Whoever may change the visit adds and removes
+            them.
         attachments:
           type: array
           items:
@@ -19843,8 +19843,8 @@ components:
           items:
             $ref: '#/components/schemas/ContentImage'
           readOnly: true
-          description: The visit's photos. Its travelers and anyone who may change
-            the visit add them.
+          description: The visit's photos. Whoever may change the visit adds and removes
+            them.
         attachments:
           type: array
           items:
@@ -25012,8 +25012,8 @@ components:
           items:
             $ref: '#/components/schemas/ContentImage'
           readOnly: true
-          description: The visit's photos. Its travelers and anyone who may change
-            the visit add them.
+          description: The visit's photos. Whoever may change the visit adds and removes
+            them.
         attachments:
           type: array
           items:
@@ -25116,8 +25116,8 @@ components:
           items:
             $ref: '#/components/schemas/ContentImage'
           readOnly: true
-          description: The visit's photos. Its travelers and anyone who may change
-            the visit add them.
+          description: The visit's photos. Whoever may change the visit adds and removes
+            them.
         attachments:
           type: array
           items:

@@ -1,7 +1,7 @@
 """
-Photos on visits (decision Q27). A visit's travelers and the location owner add photos to it, and
-the location's gallery shows its own photos plus the photos of the visits the reader may see, each
-naming its visit.
+Photos on visits (decision Q27). Whoever can edit a visit adds and removes its photos, as on a
+location, and the location's gallery shows its own photos plus the photos of the visits the reader
+may see, each naming its visit. A published story shows only the location's own photos.
 """
 import io
 import json
@@ -33,27 +33,54 @@ class VisitImagesTests(TempMedia, TravelerTestBase):
         return response.data
 
     def test_traveler_uploads_photo_to_visit(self):
-        # The viewer only views the trip, but it is their visit.
-        visit = self.visit([self.viewer], june(1), collection=self.trip)
-        self.as_user(self.viewer)
+        visit = self.visit([self.editor, self.viewer], june(1), collection=self.trip)
+        self.as_user(self.editor)
         response = self.upload(visit)
         self.assertEqual(response.status_code, 201, response.content)
         photo = ContentImage.objects.get(pk=response.data['id'])
-        self.assertEqual((photo.content_object, photo.user), (visit, self.viewer))
+        self.assertEqual(photo.content_object, visit)
 
         shown = self.client.get(f'/api/visits/{visit.id}/')
         self.assertEqual([image['id'] for image in shown.data['images']], [str(photo.id)])
         self.assertEqual(shown.data['attachments'], [])
 
-        # The location owner adds one too; someone who did not travel and cannot edit may not.
+        # The location owner adds one too. A traveler who only views the trip cannot edit the visit,
+        # so adds none, and neither does a stranger.
         self.as_user(self.owner)
         self.assertEqual(self.upload(visit).status_code, 201)
-        self.as_user(self.stranger)
-        self.assertIn(self.upload(visit).status_code, (403, 404))
+        for who in (self.viewer, self.stranger):
+            with self.subTest(who=who.username):
+                self.as_user(who)
+                self.assertEqual(self.upload(visit).status_code, 403)
 
-        # Their own photo is theirs to take off again.
-        self.as_user(self.viewer)
+        # Whoever can edit the visit removes its photos, as on a location.
+        self.as_user(self.owner)
         self.assertEqual(self.client.delete(f'/api/images/{photo.id}/').status_code, 204)
+
+    def test_a_trip_viewer_who_did_not_travel_may_not_add(self):
+        editors = self.visit([self.editor], june(1), collection=self.trip)
+        self.as_user(self.viewer)
+        self.assertEqual(self.upload(editors).status_code, 403)
+
+    def test_a_published_story_shows_only_the_locations_own_photos(self):
+        Location.objects.filter(pk=self.hut.pk).update(is_public=True)
+        own = self.photo(self.owner, self.hut, 'hut.png')
+        owners = self.photo(self.owner, self.visit([self.owner], utc(2026, 5, 1)), 'owner.png')
+        editors = self.photo(self.editor, self.visit([self.editor], june(2), collection=self.trip), 'editor.png')
+        self.publish('public')
+        # A public reader, and a member previewing the story, who sees every visit in the plan.
+        for reader, params in ((None, {}), (self.viewer, {'as': 'story'})):
+            with self.subTest(reader=getattr(reader, 'username', 'public')):
+                if reader is None:
+                    self.as_anonymous()
+                else:
+                    self.as_user(reader)
+                story = self.client.get(f'/api/collections/{self.trip.id}/', params)
+                self.assertEqual(story.status_code, 200, story.content)
+                [hut] = story.json()['locations']
+                self.assertEqual([image['id'] for image in hut['images']], [str(own.id)])
+                self.assertNotIn(owners.image.name.split('/', 1)[1], str(story.json()))
+                self.assertNotIn(editors.image.name.split('/', 1)[1], str(story.json()))
 
     def test_location_gallery_includes_visit_photos_with_visit_ref(self):
         own = self.photo(self.owner, self.hut, 'hut.png')

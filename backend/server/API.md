@@ -319,13 +319,13 @@ Visits say who was there. A visit has `travelers` (people: `uuid`, `username`, n
   change a visit (dates, notes, travelers, photos, files, activities) when they can see none of its travelers
   (they see it only because it is on their trip's dates): `403` `visit_not_editable`. Saving the location with that
   visit sent back unchanged is fine. _(Changed 2026-11-29: any editor could drop anyone and change any visit.)_
-- **Visit photos.** A visit's `images` (and `attachments`) come with it. Its travelers and the location owner add
-  photos and files to it (`POST /api/images/` or `/api/attachments/` with `content_type: visit`) and change or remove them, whatever their role in a
-  trip holding the place; anyone else who may change the visit can too. A location's `images` is its gallery: its own
-  photos, then the photos of the visits you see there, each with `visit: {id, start_date, timezone}` (null on the
-  location's own photos, and a visit's photo is never `is_primary` there). A reader who sees a public location only
-  because it is public sees only its owner's visits, so only their photos. Deleting a visit deletes its photos with
-  it. _(Added 2026-12-22.)_
+- **Visit photos.** A visit's `images` (and `attachments`) come with it. Whoever may change the visit adds photos and
+  files to it (`POST /api/images/` or `/api/attachments/` with `content_type: visit`) and changes or removes them, as on
+  a location; anyone else gets `403`. A location's `images` is its gallery: its own photos, then the photos of the
+  visits you see there, each with `visit: {id, start_date, timezone}` (null on the location's own photos, and a visit's
+  photo is never `is_primary` there). A published story shows only the location's own photos. A reader who sees a
+  public location only because it is public sees only its owner's visits, so only their photos. Deleting a visit
+  deletes its photos with it. _(Added 2026-12-22.)_
 - **"I was there too."** `join`, and Log visit linking a stop to an existing visit, reach only visits you can see:
   the ones of trips you are on, never a visit that exists only in the owner's other trips (that is a `404`, and Log
   visit makes a new visit). The location owner still links their own. _(Changed 2026-11-29.)_

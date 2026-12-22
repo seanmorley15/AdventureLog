@@ -62,7 +62,9 @@ def _attachments(attachments, groups):
 
 def _location(data, groups, location_public, rating):
     picked = _pick(data, ('id', 'name', 'is_visited'))
-    picked['images'] = _images(data.get('images'), groups)
+    # Only the place's own photos: its gallery also holds its visits' photos, and visits are not
+    # part of the story.
+    picked['images'] = _images([i for i in data.get('images') or [] if i and not i.get('visit')], groups)
     if location_public or groups.get('place_details'):
         # A place its owner published keeps its own description and link. The
         # place_details group copies them into this story without publishing the place.

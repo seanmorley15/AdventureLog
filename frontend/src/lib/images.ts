@@ -61,11 +61,15 @@ export async function uploadVisitPhotos(
 }
 
 /**
- * The day (`YYYY-MM-DD`) a gallery photo's visit started, in the visit's own zone; an all-day
- * visit has none and reads as its UTC date. Null for the location's own photos.
+ * The day (`YYYY-MM-DD`) a visit started, in its own zone; an all-day visit has none and reads
+ * as its UTC date. Null without a start.
  */
-export function visitPhotoDay(image: ContentImage): string | null {
-	const start = image.visit?.start_date;
+export function visitLocalDay(start?: string | null, timezone?: string | null): string | null {
 	if (!start) return null;
-	return DateTime.fromISO(start, { zone: image.visit?.timezone || 'UTC' }).toISODate();
+	return DateTime.fromISO(start, { zone: timezone || 'UTC' }).toISODate();
+}
+
+/** The day a gallery photo's visit started (`visitLocalDay`). Null for the location's own photos. */
+export function visitPhotoDay(image: ContentImage): string | null {
+	return visitLocalDay(image.visit?.start_date, image.visit?.timezone);
 }

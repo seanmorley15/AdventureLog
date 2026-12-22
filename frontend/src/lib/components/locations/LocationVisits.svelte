@@ -1069,10 +1069,10 @@
 													</p>
 												{/if}
 
+												<!-- The editor is open to whoever can edit the place, so its visits. -->
 												<VisitPhotos
-													visitId={visit.id}
-													images={visit.images ?? []}
-													canAdd={canAdd || onVisit(visit)}
+													{visit}
+													canAdd
 													onchange={(images) =>
 														(visits = (visits ?? []).map((v) =>
 															v.id === visit.id ? { ...v, images } : v

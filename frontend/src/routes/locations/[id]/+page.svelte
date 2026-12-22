@@ -387,24 +387,17 @@
 	let membershipUnavailable = $state(false);
 	let isOwner = $derived(!embedded && isOwnPlace);
 
-	/** The owner, an editor and the visit's travelers add photos to it (the server decides). */
-	function canAddVisitPhotos(visit: Visit): boolean {
-		return (
-			isOwnPlace ||
-			Boolean(adventure?.can_edit) ||
-			Boolean(visit.travelers?.some((traveler) => traveler.uuid === data.user?.uuid))
-		);
-	}
+	// Whoever can edit the place edits its visits, so their photos (the server has the last word).
+	let canEditVisitPhotos = $derived(isOwnPlace || Boolean(adventure?.can_edit));
 
 	/** A visit's photos changed: show them on the visit and, labelled with it, in the gallery. */
 	function setVisitPhotos(visit: Visit, images: ContentImage[]) {
 		if (!adventure) return;
-		const known = new Set((visit.images ?? []).map((image) => image.id));
 		const ref = { id: visit.id, start_date: visit.start_date, timezone: visit.timezone };
 		adventure.visits = adventure.visits.map((v) => (v.id === visit.id ? { ...v, images } : v));
 		adventure.images = [
-			...adventure.images,
-			...images.filter((image) => !known.has(image.id)).map((image) => ({ ...image, visit: ref }))
+			...adventure.images.filter((image) => image.visit?.id !== visit.id),
+			...images.map((image) => ({ ...image, visit: ref }))
 		];
 	}
 	// Owner, or an editor of a collection holding it (the server decides: `can_edit`).
@@ -748,9 +741,9 @@
 													{/if}
 
 													<VisitPhotos
-														visitId={visit.id}
-														images={visit.images ?? []}
-														canAdd={canAddVisitPhotos(visit)}
+														{visit}
+														name={adventure.name}
+														canAdd={canEditVisitPhotos}
 														onchange={(images) => setVisitPhotos(visit, images)}
 													/>
 
