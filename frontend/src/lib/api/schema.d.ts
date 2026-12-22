@@ -6056,6 +6056,8 @@ export interface components {
             immich: {
                 [key: string]: unknown;
             };
+            /** @description Whether Photon handles place search and reverse geocoding. */
+            photon: boolean;
             /** @description Whether the server has a Google Maps key. */
             google_maps: boolean;
             /** @description `{global, user}`: the server can use Strava; you connected it. */

@@ -727,6 +727,7 @@
 						{user}
 						bind:immichIntegration
 						bind:googleMapsEnabled
+						photonEnabled={data.props.photonEnabled}
 						bind:stravaGlobalEnabled
 						bind:stravaUserEnabled
 						bind:wandererEnabled

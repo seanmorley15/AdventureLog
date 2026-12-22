@@ -3,6 +3,7 @@ from typing import Any, Dict, Optional
 
 from django.conf import settings
 
+from adventures.providers import photon
 from adventures.providers.geocoding.google import (
     reverse_geocode as google_reverse,
     search_nearby_place_names as google_nearby_place_names,
@@ -73,6 +74,17 @@ def reverse_geocode(
     user,
     language: Optional[str] = None,
 ) -> ReverseGeocodeResult:
+    if settings.PHOTON_URL:
+        payload = photon.reverse_geocode(lat, lon, language)
+        if not payload.data:
+            error = UNAVAILABLE_MESSAGE if payload.error else "No location found for the given coordinates."
+            return ReverseGeocodeResult(data={"error": error}, provider_used=None)
+        result = extract_iso_code(user, payload.data[0], lat=lat, lon=lon)
+        if result.get("error"):
+            return ReverseGeocodeResult(data=result, provider_used=None)
+        result.update(provider="photon", provider_used="photon")
+        return ReverseGeocodeResult(data=result, provider_used="photon")
+
     google_result = None
 
     api_key = getattr(settings, "GOOGLE_MAPS_API_KEY", None)

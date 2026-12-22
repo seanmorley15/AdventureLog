@@ -11,6 +11,7 @@
 	import {
 		coordinatePlaceholderName,
 		fetchFormattedLocation,
+		formatProviderLabel,
 		isPlaceholderName,
 		nameAfterEnrichment
 	} from '#lib/map/places.js';
@@ -104,17 +105,6 @@
 	const placeDetailsCache = new Map<string, any>();
 	let searchProvider: string | null = $state(null);
 	const duplicates = new LocationDuplicateChecker();
-
-	function formatProviderLabel(provider?: string | null): string | null {
-		const normalized = (provider || '').trim().toLowerCase();
-		if (!normalized) return null;
-		if (normalized === 'google') return 'Google Maps';
-		if (normalized === 'osm' || normalized === 'nominatim') return 'OpenStreetMap';
-		if (normalized === 'mixed') return 'Google Maps + OpenStreetMap';
-		if (normalized === 'google+wikipedia') return 'Google Maps + Wikipedia';
-		if (normalized === 'wikipedia') return 'Wikipedia';
-		return provider || null;
-	}
 
 	function toPlaceResult(result: any): SelectedPlace {
 		return {

@@ -82,7 +82,7 @@ See [Caching](caching.md) for what is cached and how to use Redis.
 | `REDIS_URL`                  | With Redis | Redis connection URL when `CACHE_BACKEND=redis`.                                                                                                                                                                                                                                                                                | `redis://127.0.0.1:6379/0`                       |
 | `CACHE_KEY_PREFIX`           | No         | Prefix for cache keys. Set it if several apps share one cache server.                                                                                                                                                                                                                                                           | empty                                            |
 | `EXTERNAL_API_CACHE_TIMEOUT` | No         | Seconds that geocoding, places and similar lookups are cached.                                                                                                                                                                                                                                                                  | `86400`                                          |
-| `OSM_CACHE_TIMEOUT`          | No         | Seconds that OpenStreetMap lookups (Nominatim search and reverse geocoding, Overpass recommendations) are cached. Google Maps results are never cached, as Google's terms require.                                                                                                                                              | `86400`                                          |
+| `OSM_CACHE_TIMEOUT`          | No         | Seconds that OpenStreetMap lookups (Nominatim or Photon search and reverse geocoding, Overpass recommendations) are cached. Google Maps results are never cached, as Google's terms require.                                                                                                                                              | `86400`                                          |
 | `PDF_MAP_TILES`              | No         | Draw map tiles into exported PDFs (the Trip Book and Field Guide). Set to `false` to never contact a tile server; the maps are then drawn without a basemap.                                                                                                                                                                    | `true`                                           |
 | `PDF_MAP_TILE_URL`           | No         | The tile server for PDF maps, with `{z}`, `{x}` and `{y}`. An `@2x` in the URL is read as retina tiles. The default is the OpenStreetMap tile server, whose [usage policy](https://operations.osmfoundation.org/policies/tiles/) is for light use: point this at your own or a paid tile server if you export many large trips. | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` |
 | `PDF_MAP_ATTRIBUTION`        | No         | The credit printed in the corner of each PDF map. Match it to your tile server.                                                                                                                                                                                                                                                 | `© OpenStreetMap contributors`                   |
@@ -166,12 +166,37 @@ See [S3 Media Storage](s3_storage.md).
 | Variable                              | Required                | Description                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GOOGLE_MAPS_API_KEY`                 | If enabled              | Google Maps tiles and place search.                                                                                                                                                                                                                                                                                                                                                |
+| `PHOTON_URL`                          | No                      | Base URL of the [Photon server](#photon-geocoding) for place search and reverse geocoding. |
+| `PHOTON_API_KEY`                      | No                      | Server-side `X-Api-Key` header for Photon. Requires an HTTPS base URL. |
 | `PUBLIC_CARTO_BASEMAP_API_KEY`        | If using CARTO basemaps | Free domain-restricted CARTO key sent by the browser with map tile requests. Enables Light, Dark, Positron, Positron + Labels, Voyager, and 3D Terrain, and makes the default basemap CARTO Positron in light mode and CARTO Dark Matter in dark mode. Without it, those styles stay hidden and the default is OpenFreeMap Bright in light mode and OpenFreeMap Dark in dark mode. |
 | `INTEGRATIONS_ALLOW_PRIVATE_NETWORKS` | No                      | Let Immich, Wanderer and Endurain live on a LAN or loopback address. Turn off on an instance strangers can sign up to, so no user can reach the server's own network through an integration. Cloud-metadata addresses are always refused. Default `True`.                                                                                                                                          |
 | `STRAVA_CLIENT_ID`                    | If enabled              | Strava OAuth client ID.                                                                                                                                                                                                                                                                                                                                                            |
 | `STRAVA_CLIENT_SECRET`                | If enabled              | Strava OAuth client secret.                                                                                                                                                                                                                                                                                                                                                        |
 | `PUBLIC_UMAMI_SRC`                    | If enabled              | Umami analytics script URL.                                                                                                                                                                                                                                                                                                                                                        |
 | `PUBLIC_UMAMI_WEBSITE_ID`             | If enabled              | Umami website ID.                                                                                                                                                                                                                                                                                                                                                                  |
+
+### Photon geocoding
+
+To use [Photon](https://github.com/komoot/photon) for everyone on your instance, set the base URL in `.env` (Advanced Deployment uses `.env.advanced`). AdventureLog adds `/api` for searches and `/reverse` for coordinates.
+
+For example, if you run your own Photon service named `photon` on the same Docker network, set:
+
+```env
+PHOTON_URL=http://photon:2322
+```
+
+For a hosted server that accepts an `X-Api-Key` header, such as [ChibiGeo](https://chibigeo.com/), use its HTTPS base URL and keep the key in the backend environment:
+
+```env
+PHOTON_URL=https://app.chibigeo.com/v1/photon
+PHOTON_API_KEY=your_api_key
+```
+
+Recreate the application container to apply the change. Search for a place and select a point on the map. Both should show **Photon (OpenStreetMap)** as the source.
+
+The configured server receives search text and coordinates, including lookups for saved places. Choose a server you trust and use its final URL, as redirects are disabled. Results are [cached](./caching.md#openstreetmap) for a day by default.
+
+When `PHOTON_URL` is set, these lookups go only to Photon, even if a Google Maps key is set or Photon is unavailable. Map tiles, place details and nearby recommendations keep their own providers. Remove both Photon settings and recreate the container to restore the default behavior.
 
 ## Traefik compose
 

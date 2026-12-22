@@ -27,6 +27,7 @@
 		user: User;
 		immichIntegration?: ImmichIntegration | null;
 		googleMapsEnabled?: boolean;
+		photonEnabled?: boolean;
 		stravaGlobalEnabled?: boolean;
 		stravaUserEnabled?: boolean;
 		wandererEnabled?: boolean;
@@ -39,6 +40,7 @@
 		user,
 		immichIntegration = $bindable(null),
 		googleMapsEnabled = $bindable(false),
+		photonEnabled = false,
 		stravaGlobalEnabled = $bindable(false),
 		stravaUserEnabled = $bindable(false),
 		wandererEnabled = $bindable(false),
@@ -966,18 +968,27 @@
 		<ul class="divide-y divide-base-300 rounded-xl border border-base-300 bg-base-200/60">
 			{#each BUILTIN_INTEGRATIONS as integration (integration.id)}
 				{@const Icon = builtinIcons[integration.icon]}
+				{@const usePhoton = photonEnabled && integration.id === 'nominatim'}
 				<li class="flex items-start gap-3 p-4">
 					<div class="p-1.5 text-primary shrink-0">
 						<Icon class="w-5 h-5" />
 					</div>
 					<div class="min-w-0 flex-1">
 						<div class="flex items-start justify-between gap-3">
-							<p class="font-medium">{$t(integration.nameKey)}</p>
+							<p class="font-medium">
+								{usePhoton ? 'Photon (OpenStreetMap)' : $t(integration.nameKey)}
+							</p>
 							<span class="badge badge-success badge-sm shrink-0">
 								{$t('settings.integrations_hub.included')}
 							</span>
 						</div>
-						<p class="text-sm text-base-content/80 mt-0.5">{$t(integration.descriptionKey)}</p>
+						<p class="text-sm text-base-content/80 mt-0.5">
+							{$t(
+								usePhoton
+									? 'settings.integrations_hub.builtin.nominatim_features'
+									: integration.descriptionKey
+							)}
+						</p>
 					</div>
 				</li>
 			{/each}

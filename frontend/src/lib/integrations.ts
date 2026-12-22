@@ -11,6 +11,7 @@ export type ImmichIntegrationStatus =
 export type IntegrationsResponse = {
 	immich?: ImmichIntegrationStatus;
 	google_maps?: boolean;
+	photon?: boolean;
 	strava?: { global?: boolean; user?: boolean };
 	wanderer?: { exists?: boolean };
 	endurain?: { exists?: boolean };
