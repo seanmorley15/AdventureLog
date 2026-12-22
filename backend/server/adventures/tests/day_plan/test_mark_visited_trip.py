@@ -87,6 +87,42 @@ class MarkVisitedTripTests(TravelerTestBase):
         self.assertEqual((response.status_code, response.data.get('code')), (400, 'visit_outside_trip'))
         self.assertFalse(Visit.objects.filter(location=self.hut).exists())
 
+    def test_marking_ideas_item_places_it_on_that_day(self):
+        day_two = get_day_by_index(self.trip, 2)
+
+        response = self.mark_ideas_stop(self.editor, '2026-06-02')
+
+        self.assertEqual(response.status_code, 201, response.data)
+        self.stop.refresh_from_db()
+        self.assertEqual(self.stop.day_id, day_two.id)
+        self.assertEqual(self.stop.date, date(2026, 6, 2))
+        self.assertEqual(str(response.data['item']['day']), str(day_two.id))
+        self.assertEqual(str(self.stop.logged_visit_id), response.data['visit']['id'])
+
+    def test_marking_ideas_item_with_an_older_visit_places_it_on_that_day(self):
+        older = self.visit([self.owner], start='2026-06-03T00:00:00Z', end_date='2026-06-03T00:00:00Z')
+
+        response = self.mark_ideas_stop(self.owner, '2026-06-03')
+
+        self.assertEqual(response.data['visit']['id'], str(older.id))
+        self.stop.refresh_from_db()
+        self.assertEqual(self.stop.day_id, get_day_by_index(self.trip, 3).id)
+
+    def test_marking_ideas_item_on_an_undated_trip_keeps_it_in_ideas(self):
+        from adventures.services.day_plan import plan_by_days
+
+        someday = Collection.objects.create(user=self.owner, name='Someday', type='trip')
+        plan_by_days(someday, count=3)
+        self.hut.collections.add(someday)
+        idea, _ = place_object(someday, ContentType.objects.get_for_model(Location), self.hut.id, day=None)
+
+        visit, created = log_visited(idea, visit_date=date(2026, 6, 2), actor=self.owner)
+
+        self.assertTrue(created)
+        idea.refresh_from_db()
+        self.assertIsNone(idea.day_id)
+        self.assertEqual(idea.logged_visit_id, visit.id)
+
     def test_an_older_visit_outside_the_trip_dates_is_not_claimed(self):
         older = self.visit([self.owner], start='2026-05-15T00:00:00Z', end_date='2026-05-15T00:00:00Z')
         response = self.mark_ideas_stop(self.owner, '2026-05-15')

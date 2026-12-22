@@ -38,6 +38,22 @@ def _visit_on_dates(location_id, start, end, collection, actor=None):
             match_start = visit_start
     return match
 
+
+def _place_idea_on_visit_day(item, visit_day):
+    """
+    Put an Ideas stop just marked visited on the trip's day for ``visit_day`` (Q16). An undated
+    trip, or a date that is none of the trip's days, leaves it in Ideas.
+    """
+    from .placement import move_placement
+    from .registry import day_count, get_day_by_index
+
+    trip = item.collection
+    if item.day_id is not None or item.is_global or trip.start_date is None:
+        return
+    index = (visit_day - trip.start_date).days + 1
+    if 1 <= index <= day_count(trip):
+        move_placement(trip, item, day=get_day_by_index(trip, index))
+
 def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name=None):
     """
     Create one visit for a location placement, or return one that already covers it.
@@ -45,7 +61,8 @@ def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name
     A visit of this trip, or of no trip, already on these dates is linked instead of copied (and then
     belongs to this trip); one another trip marked stays that trip's. The visit records the trip. Uses the
     projected date; ``visit_date`` is required when the trip has no anchor or the
-    placement is in Ideas. Both visit bounds are always set.
+    placement is in Ideas. Both visit bounds are always set. An Ideas placement in a dated trip
+    moves to the day of ``visit_date``.
 
     The people who travelled are exactly ``travelers`` when a list is given (the actor may
     leave themselves off), else just ``actor``. A new visit lists exactly them; a visit that
@@ -105,6 +122,7 @@ def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name
                 existing.save(update_fields=['collection', 'updated_at'])
             item.logged_visit = existing
             item.save(update_fields=['logged_visit', 'updated_at'])
+            _place_idea_on_visit_day(item, start_day)
             traveler_rules.add_travelers(existing, people, actor, item.collection)
             return existing, False
 
@@ -123,6 +141,7 @@ def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name
             traveler_rules.tell_owner_of_guest_visit(visit, actor, item.collection)
         item.logged_visit = visit
         item.save(update_fields=['logged_visit', 'updated_at'])
+        _place_idea_on_visit_day(item, start_day)
         return visit, True
 
 def log_day(collection, day, visit_date=None, travelers=None, actor=None, timezone_name=None):
