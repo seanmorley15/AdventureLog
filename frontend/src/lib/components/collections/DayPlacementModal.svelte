@@ -337,7 +337,7 @@
 								{#if startTime || endTime}
 									<button
 										type="button"
-										class="btn btn-ghost btn-xs"
+										class="btn btn-neutral btn-xs"
 										onclick={() => {
 											startTime = '';
 											endTime = '';

@@ -4,6 +4,7 @@ visits, so Trip Costs can use it over the location's expected price (decision Q2
 """
 from decimal import Decimal
 
+from adventures.models import Location
 from adventures.services import travelers
 from adventures.tests.travelers.helpers import TravelerTestBase, june
 
@@ -34,13 +35,32 @@ class VisitCostTests(TravelerTestBase):
         self.assertEqual(response.status_code, 201, response.content)
         self.assertIsNone(response.json()['cost'])
 
-    def test_a_cost_needs_its_currency(self):
+    def test_a_cost_without_a_currency_takes_the_visits_else_the_users(self):
+        self.owner.default_currency = 'GBP'
+        self.owner.save()
         self.as_user(self.owner)
         response = self.client.post(
             '/api/visits/', {'location': str(self.hut.id), 'start_date': '2026-05-01T00:00:00Z', 'cost': 5}, format='json'
         )
-        self.assertEqual(response.status_code, 400, response.content)
-        self.assertIn('cost', response.json()['fields'])
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual((response.json()['cost'], response.json()['cost_currency']), ('5.00', 'GBP'))
+        visit = self.visit([self.owner], '2026-05-08T00:00:00Z', cost=Decimal('12'), cost_currency='EUR')
+        response = self.client.patch(f'/api/visits/{visit.id}/', {'cost': 8}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual((response.json()['cost'], response.json()['cost_currency']), ('8.00', 'EUR'))
+
+    def test_a_public_reader_does_not_see_the_cost(self):
+        Location.objects.filter(pk=self.hut.pk).update(is_public=True)
+        visit = self.visit([self.owner], '2026-05-01T00:00:00Z', cost=Decimal('12'), cost_currency='EUR')
+
+        def shown():
+            visits = self.client.get(f'/api/locations/{self.hut.id}/').json()['visits']
+            return [(v['id'], v['cost'], v['cost_currency']) for v in visits]
+
+        self.as_anonymous()
+        self.assertEqual(shown(), [(str(visit.id), None, None)])
+        self.as_user(self.owner)
+        self.assertEqual(shown(), [(str(visit.id), '12.00', 'EUR')])
 
     def test_the_trip_payload_carries_its_visit_costs(self):
         visit = self.visit([self.editor], june(2), collection=self.trip, cost=Decimal('12'), cost_currency='EUR')

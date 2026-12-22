@@ -557,10 +557,15 @@ class VisitSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at', 'updated_at']
 
     def validate_cost(self, value):
-        """A cost comes with its currency (``cost_currency``); the money field leaves it a bare number without."""
-        if value is not None and not isinstance(value, Money):
-            raise serializers.ValidationError('Send cost_currency with a cost.')
-        return value
+        """
+        A cost sent without ``cost_currency`` (the money field leaves it a bare number) takes the visit's
+        own currency, else the requester's preferred one.
+        """
+        if value is None or isinstance(value, Money):
+            return value
+        user = getattr(self.context.get('request'), 'user', None)
+        currency = getattr(self.instance, 'cost_currency', None) or getattr(user, 'default_currency', None) or 'USD'
+        return Money(value, currency)
 
     def validate_traveler_uuids(self, value):
         """Turn the uuids into users. One that names nobody is refused like someone who may not be named."""
@@ -589,6 +594,9 @@ class VisitSerializer(serializers.ModelSerializer):
         # The trip is named only to its people (``visit_trip_for``): an unlisted trip opens by its id.
         if 'collection' in data and data['collection'] is not None and visit_trip_for(request, instance) is None:
             data['collection'] = None
+        # What it cost is private: not for someone who sees it only because its place is public.
+        if data.get('cost') is not None and not cost_visible(self, instance):
+            data['cost'] = data['cost_currency'] = None
         return data
 
     def validate(self, attrs):
@@ -661,11 +669,31 @@ def shown_visit_ids(serializer, location):
         return None
     if request is None:
         return None
+    return _memo_visit_ids(serializer, location, '_shown_visit_ids', visit_access.shown_visit_ids)
+
+
+def cost_visible(serializer, visit):
+    """
+    Whether the viewer may see what ``visit`` cost: they may see the visit itself
+    (``visit_access.visible_visits_q``), not only because its place is public. One query answers
+    every row of the list being serialized.
+    """
+    from adventures.services import visit_access
+
+    request = serializer.context.get('request')
+    user = getattr(request, 'user', None)
+    if request is None or (user and user.is_authenticated and user.pk == visit.location.user_id):
+        return True
+    return visit.pk in _memo_visit_ids(serializer, visit.location, '_visible_visit_ids', visit_access.visible_visit_ids)
+
+
+def _memo_visit_ids(serializer, location, key, fetch):
+    """``fetch(request, location_ids)`` for every row of the list ``location`` is in, once, kept in the context."""
     context = serializer.context if isinstance(serializer.context, dict) else {}
-    memo = context.setdefault('_shown_visit_ids', {'locations': set(), 'visits': set()})
+    memo = context.setdefault(key, {'locations': set(), 'visits': set()})
     if location.pk not in memo['locations']:
         rows = [row.pk for row in _location_rows(serializer, location) if row.pk not in memo['locations']]
-        memo['visits'] |= visit_access.shown_visit_ids(request, rows)
+        memo['visits'] |= fetch(serializer.context.get('request'), rows)
         memo['locations'].update(rows)
     return memo['visits']
 
