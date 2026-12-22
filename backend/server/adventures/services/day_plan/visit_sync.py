@@ -66,8 +66,8 @@ def follow_stop_times(item, old_times):
     """
     After a visited stop's times change from ``old_times`` (``(start_time, end_time, timezone)``),
     its visit takes the new ones (``stop_visit_dates``), when it still had the old ones or is all-day
-    on the stop's day. Cleared times make it all-day. Times that have not come yet leave it as it is.
-    Returns the changed visit, or None.
+    on exactly the stop's days. Cleared times make it all-day. Times that have not come yet leave it
+    as it is. Returns the changed visit, or None.
     """
     from django.utils import timezone
 
@@ -84,8 +84,7 @@ def follow_stop_times(item, old_times):
     end_day = projected_date(item.collection.start_date, end_index)
     visit = item.logged_visit
     old_start, old_end, _ = stop_visit_dates(item, start_day, end_day, old_times)
-    all_day_on_stop = is_visit_all_day(visit.start_date, visit.end_date) and _start_day(visit) == start_day
-    if (visit.start_date, visit.end_date) != (old_start, old_end) and not all_day_on_stop:
+    if (visit.start_date, visit.end_date) not in ((old_start, old_end), (all_day(start_day), all_day(end_day))):
         return None
     start, end, zone = stop_visit_dates(item, start_day, end_day)
     if zone and start > timezone.now():

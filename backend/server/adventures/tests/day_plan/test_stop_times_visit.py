@@ -77,6 +77,14 @@ class StopTimesVisitTests(TravelerTestBase):
         self.edit(start_time='14:00', end_time='15:00')
         self.assertEqual(self.dates(visit), (utc(1, 7), utc(1, 11)))
 
+    def test_edit_stop_times_leaves_a_longer_all_day_visit(self, _now):
+        # A June 1-3 all-day visit entered separately, linked to the one-day stop, keeps its days.
+        visit = self.visit([self.owner], start=utc(1), end_date=utc(3), collection=self.trip)
+        self.stop.logged_visit = visit
+        self.stop.save()
+        self.edit(start_time='10:00', end_time='12:00', timezone='Europe/Paris')
+        self.assertEqual(self.dates(visit), (utc(1), utc(3)))
+
     def test_edit_stop_times_into_the_future_leaves_the_visit(self, _now):
         self.move_stop(2)
         self.stop.refresh_from_db()
