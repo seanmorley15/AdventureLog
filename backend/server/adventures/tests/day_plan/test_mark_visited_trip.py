@@ -33,6 +33,23 @@ class MarkVisitedTripTests(TravelerTestBase):
             collection=collection or self.trip, content_type__model='location', object_id=location.id,
         )
 
+    def test_planner_mark_accepts_rating_and_note(self):
+        url = f'/api/collections/{self.trip.id}/itinerary-items/{self.stop.id}/log-visit/'
+        self.as_user(self.editor)
+        response = self.client.post(url, {'rating': 6}, format='json')
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertFalse(Visit.objects.filter(location=self.hut).exists())
+        response = self.client.post(url, {'rating': 4.5, 'notes': 'Windy at the top'}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        visit = Visit.objects.get(pk=response.data['visit']['id'])
+        self.assertEqual((visit.rating, visit.notes), (4.5, 'Windy at the top'))
+        # Marked again by someone else: they join it, and what is there is never replaced.
+        self.as_user(self.owner)
+        response = self.client.post(url, {'rating': 1, 'notes': 'Other words'}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        visit.refresh_from_db()
+        self.assertEqual((visit.rating, visit.notes), (4.5, 'Windy at the top'))
+
     def test_mark_visited_on_a_stop_sets_the_trip(self):
         response = self.log_stop(self.editor)
         self.assertEqual(response.status_code, 201, response.data)

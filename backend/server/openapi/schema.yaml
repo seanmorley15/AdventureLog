@@ -3647,13 +3647,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LogVisitRequest'
+              $ref: '#/components/schemas/LogStopVisitRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/LogVisitRequest'
+              $ref: '#/components/schemas/LogStopVisitRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/LogVisitRequest'
+              $ref: '#/components/schemas/LogStopVisitRequest'
       security:
       - ApiKeyAuth: []
       - ApiKeyAuthorization: []
@@ -19152,6 +19152,47 @@ components:
       - item
       - trip_visit
       - visit
+    LogStopVisitRequest:
+      type: object
+      description: Mark one stop visited, optionally with the visit's rating and a
+        note.
+      properties:
+        date:
+          type: string
+          format: date
+          nullable: true
+          description: Needed when the trip has no dates.
+        traveler_uuids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Who was there. Leave it out to log the visit for yourself only.
+            You may leave yourself off to log it for someone else, but at least one
+            person is needed. Each must be the location owner, or the owner or a member
+            of this trip (`traveler-candidates?collection=`).
+          maxItems: 100
+        timezone:
+          type: string
+          nullable: true
+          description: 'The marker''s device time zone (IANA name). A new visit records
+            the stop''s zone, else this one, else the trip''s: the first in which
+            the day has begun, so "today" on the device counts at once. A name the
+            server does not know is ignored.'
+          maxLength: 64
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
+          nullable: true
+          description: The visit's rating, 0-5. On a visit that is already there,
+            it is set only when it has none.
+        notes:
+          type: string
+          nullable: true
+          description: A note on the visit. On a visit that is already there, it is
+            set only when it has none.
     LogVisitRequest:
       type: object
       properties:

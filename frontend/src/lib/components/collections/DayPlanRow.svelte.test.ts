@@ -65,7 +65,7 @@ describe('DayPlanRow Log visit', () => {
 		await expect.element(sam).toBeChecked();
 		await mia.click();
 		await page.getByRole('button', { name: en.itinerary.log, exact: true }).click();
-		expect(onLogVisit).toHaveBeenCalledWith(expect.anything(), undefined, ['sam']);
+		expect(onLogVisit).toHaveBeenCalledWith(expect.anything(), undefined, ['sam'], undefined);
 	});
 
 	it('pre-checks only you on a trip of five or more', async () => {
@@ -91,13 +91,13 @@ describe('DayPlanRow Log visit', () => {
 		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
 		await page.getByRole('checkbox').first().click();
 		await page.getByRole('button', { name: en.itinerary.log, exact: true }).click();
-		expect(onLogVisit).toHaveBeenCalledWith(expect.anything(), undefined, ['sam']);
+		expect(onLogVisit).toHaveBeenCalledWith(expect.anything(), undefined, ['sam'], undefined);
 		document.body.innerHTML = '';
 
 		const again = setup();
 		await expectWith('With Sam Roe');
 		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
-		expect(again).toHaveBeenCalledWith(expect.anything(), undefined, ['sam']);
+		expect(again).toHaveBeenCalledWith(expect.anything(), undefined, ['sam'], undefined);
 		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 	});
 
@@ -111,7 +111,7 @@ describe('DayPlanRow Log visit', () => {
 		await expect.element(sam).not.toBeChecked();
 		await sam.click();
 		await page.getByRole('button', { name: en.itinerary.log, exact: true }).click();
-		expect(onLogVisit).toHaveBeenCalledWith(expect.anything(), undefined, ['me', 'sam']);
+		expect(onLogVisit).toHaveBeenCalledWith(expect.anything(), undefined, ['me', 'sam'], undefined);
 	});
 
 	it('still asks for the people when it must ask for a date', async () => {
@@ -290,7 +290,12 @@ describe('DayPlanRow Log visit when the server asks for a date', () => {
 		await expect.element(mia).not.toBeChecked();
 		await expect.element(sam).toBeChecked();
 		await page.getByRole('button', { name: en.itinerary.log, exact: true }).click();
-		expect(onLogVisit).toHaveBeenLastCalledWith(expect.anything(), expect.any(String), ['sam']);
+		expect(onLogVisit).toHaveBeenLastCalledWith(
+			expect.anything(),
+			expect.any(String),
+			['sam'],
+			undefined
+		);
 	});
 });
 

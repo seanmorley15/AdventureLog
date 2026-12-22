@@ -126,6 +126,19 @@ class LogVisitSerializer(serializers.Serializer):
         return users_for_uuids(value)
 
 
+class LogStopVisitSerializer(LogVisitSerializer):
+    """Mark one stop visited, optionally with the visit's rating and a note."""
+
+    rating = serializers.FloatField(
+        required=False, allow_null=True, min_value=0, max_value=5,
+        help_text="The visit's rating, 0-5. On a visit that is already there, it is set only when it has none.",
+    )
+    notes = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True,
+        help_text="A note on the visit. On a visit that is already there, it is set only when it has none.",
+    )
+
+
 TRIP_VISIT_HELP = "The location's `trip_visit` now, as the trip's `locations` carry it; null off a trip."
 TRIP_VISITS_HELP = 'The `trip_visit` now of each location marked, by location id; empty off a trip.'
 

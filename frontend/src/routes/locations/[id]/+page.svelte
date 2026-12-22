@@ -28,6 +28,7 @@
 	import TrailCard from '#lib/components/cards/TrailCard.svelte';
 	import NewLocationModal from '#lib/components/locations/LocationModal.svelte';
 	import { shownRating } from '#lib/rating.js';
+	import CardRating from '#lib/components/cards/parts/CardRating.svelte';
 	import CashMultiple from '~icons/mdi/cash-multiple';
 	import { DEFAULT_CURRENCY, formatMoney, toMoneyValue } from '#lib/money.js';
 	import ExternalMapLinks from '#lib/components/shared/ExternalMapLinks.svelte';
@@ -702,6 +703,9 @@
 														>
 															{$t('visits.from_trip', { values: { trip: visit.collection_name } })}
 														</a>
+													{/if}
+													{#if visit.rating != null}
+														<div class="mt-2"><CardRating rating={visit.rating} /></div>
 													{/if}
 													{#if visit.notes}
 														<div class="mt-3 rounded-lg bg-base-200 p-3">

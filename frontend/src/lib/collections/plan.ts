@@ -49,6 +49,9 @@ export function canUnlinkPlace(
 
 export type LogVisitResult = 'ok' | 'date_required' | 'error';
 
+/** A visit's rating (0–5, null to clear) and note, as Mark visited and a visited row send them. */
+export type VisitDetails = { rating?: number | null; notes?: string };
+
 export type PlacementPayload = {
 	day_index: number | null;
 	is_global: boolean;

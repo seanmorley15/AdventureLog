@@ -115,10 +115,11 @@ def place_text(ctx: Ctx, location, *, description_max: int = PLACE_DESCRIPTION_M
         ]
         for visit in sorted(mine, key=lambda v: v.start_date or v.created_at):
             start, end = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
+            rated = f'  ·  Rated {visit.rating:g}/5' if visit.rating is not None else ''
             if start and end and end != start:
-                out.append(P(f'Visited {format_short_date(start)} – {format_short_date(end)}', s['ItemMeta']))
+                out.append(P(f'Visited {format_short_date(start)} – {format_short_date(end)}{rated}', s['ItemMeta']))
             elif start:
-                out.append(P(f'Visited {format_short_date(start)}', s['ItemMeta']))
+                out.append(P(f'Visited {format_short_date(start)}{rated}', s['ItemMeta']))
     out.extend(body_paragraphs(location.description, s['ItemBody'], max_length=description_max))
     price = format_money(location.price)
     extras = _extras(ctx, ctx.rating_of(location), price, location.link)

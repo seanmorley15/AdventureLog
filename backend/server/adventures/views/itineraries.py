@@ -50,6 +50,7 @@ from adventures.serializers.day_plan import (
     ItineraryItemUpdateSerializer,
     LogDayResultSerializer,
     LogItemResultSerializer,
+    LogStopVisitSerializer,
     LogVisitSerializer,
     MarkStopsResultSerializer,
     MarkStopsSerializer,
@@ -367,7 +368,7 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
-        request=LogVisitSerializer,
+        request=LogStopVisitSerializer,
         responses={
             201: OpenApiResponse(LogItemResultSerializer, description='A visit was created.'),
             200: OpenApiResponse(
@@ -391,9 +392,10 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
         """
         item = self.get_object()
         self.get_editable_collection()
-        data = validated(LogVisitSerializer, request.data)
+        data = validated(LogStopVisitSerializer, request.data)
         visit, created = day_plan.log_visited(
             item, data.get('date'), data.get('traveler_uuids'), request, data.get('timezone'),
+            details={field: data.get(field) for field in ('rating', 'notes')},
         )
         item.refresh_from_db()
         states = travelers.trip_visit_of(item.collection, [visit.location_id], request)

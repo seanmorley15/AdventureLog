@@ -57,6 +57,7 @@
 		placementMove,
 		spanEndFromRecord,
 		type LogVisitResult,
+		type VisitDetails,
 		type PlacementPayload,
 		type PlanObject,
 		type PlanObjectType,
@@ -659,12 +660,13 @@
 	async function logVisit(
 		row: PlanRow,
 		date?: string,
-		travelerUuids?: string[]
+		travelerUuids?: string[],
+		details: VisitDetails = {}
 	): Promise<LogVisitResult> {
 		// A visit needs someone on it; an empty pick is never "just me".
 		if (travelerUuids && !travelerUuids.length) return 'error';
 		const who = travelersToSend(travelerUuids, currentUserUuid);
-		if (!row.item) return markUnplacedVisited(row, date, who);
+		if (!row.item) return markUnplacedVisited(row, date, who, details);
 		const fromIdeas = !row.item.day && !row.item.is_global;
 		const res = await send<{
 			item: CollectionItineraryItem;
@@ -677,6 +679,7 @@
 			{
 				...(date ? { date } : {}),
 				...(who ? { traveler_uuids: who } : {}),
+				...details,
 				timezone: localTimeZone()
 			},
 			true
@@ -709,7 +712,8 @@
 	async function markUnplacedVisited(
 		row: PlanRow,
 		date: string | undefined,
-		who: string[] | undefined
+		who: string[] | undefined,
+		details: VisitDetails
 	): Promise<LogVisitResult> {
 		if (!date) return 'date_required';
 		const res = await send<
@@ -725,7 +729,8 @@
 				// The server records the trip's zone, or this device's when the day has begun only here.
 				device_timezone: localTimeZone(),
 				place_on_day: true,
-				...(who ? { traveler_uuids: who } : {})
+				...(who ? { traveler_uuids: who } : {}),
+				...details
 			},
 			true
 		);
@@ -789,6 +794,22 @@
 	 */
 	function followVisits() {
 		if ((collection.itinerary ?? []).some((item) => item.logged_visit)) void refetch(false);
+	}
+
+	/**
+	 * A visited row's rating or note. The visit is swapped in from the answer and the trip is read
+	 * again (``replaceVisit``), since the location's average rating changes with it.
+	 */
+	async function updateVisit(visitId: string, fields: VisitDetails): Promise<boolean> {
+		const res = await send<Visit>(`/api/visits/${visitId}/`, 'PATCH', fields, true);
+		if (res.ok) {
+			replaceVisit(visitId, res.data);
+			return true;
+		}
+		if (res.status !== 409) {
+			addToast('error', errorMessage(res.data, $t('adventures.visit_update_failed')));
+		}
+		return false;
 	}
 
 	/** "I was there too": add the current user to a stop that is already logged. */
@@ -1632,6 +1653,7 @@
 		{readMode}
 		{collection}
 		onLogVisit={logVisit}
+		onUpdateVisit={updateVisit}
 		onJoinVisit={joinVisit}
 		onLeaveVisit={leaveVisit}
 		{currentUserUuid}

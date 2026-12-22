@@ -51,7 +51,16 @@ def _place_idea_on_visit_day(item, visit_day):
     if day is not None:
         move_placement(item.collection, item, day=day)
 
-def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name=None):
+def _add_details(visit, details):
+    """Give ``visit`` the rating and note the marker entered, where it has none: never replace one."""
+    blank = [field for field in details if getattr(visit, field) in (None, '')]
+    for field in blank:
+        setattr(visit, field, details[field])
+    if blank:
+        visit.save(update_fields=[*blank, 'updated_at'])
+
+
+def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name=None, details=None):
     """
     Create one visit for a location placement, or return one that already covers it.
 
@@ -71,8 +80,13 @@ def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name
     ``resolve_visit_zone`` picks (the stop's, the device's or the trip's, the first in which the day
     has begun), so "today" on the marker's device is accepted and counts at once; a day that has
     begun in none of them is refused.
+
+    ``details`` is the ``rating`` and ``notes`` the marker entered: a new visit gets them, and a visit
+    already there gets each only where it has none (``_add_details``).
     """
     from adventures.models import Visit
+
+    details = {field: value for field, value in (details or {}).items() if value not in (None, '')}
     from adventures.services import travelers as traveler_rules
 
     named = [getattr(actor, 'user', actor)] if travelers is None else travelers
@@ -82,6 +96,7 @@ def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name
         raise DayPlanError('Only location stops can be logged as visited.')
     if item.logged_visit_id:
         traveler_rules.add_travelers(item.logged_visit, people, actor, item.collection)
+        _add_details(item.logged_visit, details)
         return item.logged_visit, False
 
     with transaction.atomic():
@@ -121,6 +136,7 @@ def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name
             item.save(update_fields=['logged_visit', 'updated_at'])
             _place_idea_on_visit_day(item, start_day)
             traveler_rules.add_travelers(existing, people, actor, item.collection)
+            _add_details(existing, details)
             return existing, False
 
         visit = Visit.objects.create(
@@ -130,6 +146,7 @@ def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name
             timezone=timezone_name,
             collection=item.collection,
             created_by=traveler_rules.account_of(actor),
+            **details,
         )
         if people:
             # Replaces the owner default: someone logging alone is the only traveler.

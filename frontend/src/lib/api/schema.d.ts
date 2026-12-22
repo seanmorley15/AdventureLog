@@ -6541,6 +6541,25 @@ export interface components {
             /** @description The location's `trip_visit` now, as the trip's `locations` carry it; null off a trip. */
             trip_visit: components["schemas"]["TripVisit"] | null;
         };
+        /** @description Mark one stop visited, optionally with the visit's rating and a note. */
+        LogStopVisitRequest: {
+            /**
+             * Format: date
+             * @description Needed when the trip has no dates.
+             */
+            date?: string | null;
+            /** @description Who was there. Leave it out to log the visit for yourself only. You may leave yourself off to log it for someone else, but at least one person is needed. Each must be the location owner, or the owner or a member of this trip (`traveler-candidates?collection=`). */
+            traveler_uuids?: string[];
+            /** @description The marker's device time zone (IANA name). A new visit records the stop's zone, else this one, else the trip's: the first in which the day has begun, so "today" on the device counts at once. A name the server does not know is ignored. */
+            timezone?: string | null;
+            /**
+             * Format: double
+             * @description The visit's rating, 0-5. On a visit that is already there, it is set only when it has none.
+             */
+            rating?: number | null;
+            /** @description A note on the visit. On a visit that is already there, it is set only when it has none. */
+            notes?: string | null;
+        };
         LogVisitRequest: {
             /**
              * Format: date
@@ -12801,9 +12820,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["LogVisitRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["LogVisitRequest"];
-                "multipart/form-data": components["schemas"]["LogVisitRequest"];
+                "application/json": components["schemas"]["LogStopVisitRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LogStopVisitRequest"];
+                "multipart/form-data": components["schemas"]["LogStopVisitRequest"];
             };
         };
         responses: {

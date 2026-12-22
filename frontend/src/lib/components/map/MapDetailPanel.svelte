@@ -5,6 +5,7 @@
 	import { t } from 'svelte-i18n';
 	import { renderMarkdown } from '#lib/markdown.js';
 	import { shownRating } from '#lib/rating.js';
+	import CardRating from '#lib/components/cards/parts/CardRating.svelte';
 	import type {
 		Location,
 		PlaceSearchResult,
@@ -477,14 +478,21 @@
 						<h3 class="text-sm font-semibold mb-2">{$t('adventures.visits')}</h3>
 						<ul class="space-y-2">
 							{#each location.visits.slice(0, 5) as visit}
-								<li class="text-xs text-base-content/80 bg-base-200/60 rounded-lg px-3 py-2">
-									{#if visit.start_date}
-										{formatDate(visit.start_date)}
-										{#if visit.end_date && visit.end_date !== visit.start_date}
-											– {formatDate(visit.end_date)}
+								<li
+									class="flex items-center justify-between gap-2 text-xs text-base-content/80 bg-base-200/60 rounded-lg px-3 py-2"
+								>
+									<span>
+										{#if visit.start_date}
+											{formatDate(visit.start_date)}
+											{#if visit.end_date && visit.end_date !== visit.start_date}
+												– {formatDate(visit.end_date)}
+											{/if}
+										{:else}
+											{$t('adventures.visit')}
 										{/if}
-									{:else}
-										{$t('adventures.visit')}
+									</span>
+									{#if visit.rating != null}
+										<CardRating rating={visit.rating} />
 									{/if}
 								</li>
 							{/each}

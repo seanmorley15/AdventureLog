@@ -23,7 +23,8 @@
 		initialTravelers,
 		markableToday,
 		type LogVisitResult,
-		type PlanRow
+		type PlanRow,
+		type VisitDetails
 	} from '#lib/collections/plan.js';
 	import type { Collection } from '#lib/types.js';
 	import { rememberedPicks, rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
@@ -47,6 +48,7 @@
 	import TravelerPicker from '#lib/components/locations/TravelerPicker.svelte';
 	import LastTravelerConfirm from '#lib/components/locations/LastTravelerConfirm.svelte';
 	import { travelerName, travelerPerson } from '#lib/travelers.js';
+	import StarInput from '#lib/components/shared/StarInput.svelte';
 
 	interface Props {
 		row: PlanRow;
@@ -61,7 +63,14 @@
 		collection?: Collection;
 		/** The signed-in user, who is pre-checked when logging a visit but may uncheck themselves. */
 		currentUserUuid?: string | null;
-		onLogVisit?: (row: PlanRow, date?: string, travelerUuids?: string[]) => Promise<LogVisitResult>;
+		onLogVisit?: (
+			row: PlanRow,
+			date?: string,
+			travelerUuids?: string[],
+			details?: VisitDetails
+		) => Promise<LogVisitResult>;
+		/** Change the rating or note of the stop's visit (``PATCH /api/visits/<id>/``); false when it failed. */
+		onUpdateVisit?: (visitId: string, fields: VisitDetails) => Promise<boolean>;
 		/** "I was there too": add the current user to the stop's visit. */
 		onJoinVisit?: (visitId: string) => Promise<boolean>;
 		/** "I wasn't there": take the current user off the stop's visit. */
@@ -93,6 +102,7 @@
 		collection,
 		currentUserUuid = null,
 		onLogVisit,
+		onUpdateVisit,
 		onJoinVisit,
 		onLeaveVisit,
 		onEditObject,
@@ -143,6 +153,9 @@
 	/** The server wanted a date even though the trip seemed to have one. */
 	let dateRequired = $state(false);
 	let picked = $state<string[]>([]);
+	// The optional rating and note in the Mark visited prompt.
+	let markRating = $state<number | null>(null);
+	let markNote = $state('');
 
 	const item = $derived(row.item);
 	const name = $derived(
@@ -351,13 +364,14 @@
 	/** Log with exactly ``people`` (the current user may be off); nothing sent means just you. */
 	async function logVisit(
 		date?: string,
-		people: string[] | undefined = hasCompany ? picked : undefined
+		people: string[] | undefined = hasCompany ? picked : undefined,
+		details?: VisitDetails
 	) {
 		if (!onLogVisit || logging) return;
 		logging = true;
 		try {
 			if (askingDate && noTravelers) return;
-			const result = await onLogVisit(row, date, people);
+			const result = await onLogVisit(row, date, people, details);
 			if (result === 'date_required') {
 				// Ask for the date, keeping who they just checked.
 				openPrompt(true, people);
@@ -377,6 +391,8 @@
 		// Keep the picked date on a day that has happened, within the trip.
 		if (visitDate > maxVisitDate) visitDate = maxVisitDate;
 		if (tripStart && visitDate < tripStart) visitDate = tripStart;
+		markRating = null;
+		markNote = '';
 		picked = collection
 			? initialTravelers(
 					collection.id,
@@ -401,8 +417,52 @@
 
 	function confirmDate(event: SubmitEvent) {
 		event.preventDefault();
-		if (hasProjectedDate && !dateRequired) void logVisit();
-		else if (visitDate) void logVisit(visitDate);
+		// Only what was entered in the prompt: nothing when the rating and note are left blank.
+		const note = askingDate && hasCompany ? markNote.trim() : '';
+		const rating = askingDate && hasCompany ? markRating : null;
+		const details =
+			rating !== null || note
+				? { ...(rating !== null ? { rating } : {}), ...(note ? { notes: note } : {}) }
+				: undefined;
+		if (hasProjectedDate && !dateRequired) void logVisit(undefined, undefined, details);
+		else if (visitDate) void logVisit(visitDate, undefined, details);
+	}
+
+	// The visit's rating and note on a visited row. A save shows at once from ``pending*`` and goes
+	// back to the visit's own value when it lands (or fails: the planner says why).
+	const canEditVisit = $derived(
+		Boolean(onUpdateVisit && canModify && !readMode && currentUserUuid && recordedVisit && visit)
+	);
+	let savingVisit = $state(false);
+	let pendingRating = $state<number | null | undefined>(undefined);
+	let pendingNotes = $state<string | undefined>(undefined);
+	let editingVisit = $state(false);
+	let draftRating = $state<number | null>(null);
+	let draftNotes = $state('');
+	const visitRating = $derived(
+		pendingRating !== undefined ? pendingRating : (visit?.rating ?? null)
+	);
+	const visitNotes = $derived(pendingNotes ?? visit?.notes ?? '');
+	const showVisitMeta = $derived(isLogged && !planned && !continuation);
+
+	async function saveVisit(fields: VisitDetails) {
+		if (!onUpdateVisit || !recordedVisit || savingVisit) return;
+		savingVisit = true;
+		if ('rating' in fields) pendingRating = fields.rating ?? null;
+		if ('notes' in fields) pendingNotes = fields.notes ?? '';
+		try {
+			if (await onUpdateVisit(recordedVisit, fields)) editingVisit = false;
+		} finally {
+			pendingRating = undefined;
+			pendingNotes = undefined;
+			savingVisit = false;
+		}
+	}
+
+	function openVisitEditor() {
+		draftRating = visitRating;
+		draftNotes = visitNotes;
+		editingVisit = true;
 	}
 </script>
 
@@ -501,7 +561,15 @@
 						: $t('itinerary.continues_from', { values: { n: item.day_index } })}
 				</p>
 			{:else if secondary}
-				<p class="truncate text-xs opacity-60">{secondary}</p>
+				<!-- The visit's rating and a note mark ride on this line only, never adding one of their own;
+				     "Rate or add a note" in the menu changes them. -->
+				<p class="truncate text-xs opacity-60">
+					{secondary}{#if showVisitMeta && visitRating}
+						· ★ {visitRating}{/if}{#if showVisitMeta && visitNotes}
+						<span title={visitNotes} aria-label={$t('adventures.note')} role="img"
+							><NoteText class="ml-1 inline h-3 w-3 align-[-2px]" /></span
+						>{/if}
+				</p>
 			{/if}
 			{#if bookedLabel}
 				<p class="truncate text-xs opacity-60">{bookedLabel}</p>
@@ -644,6 +712,18 @@
 									{currentUserUuid}
 									hideLegend
 								/>
+								<StarInput
+									value={markRating}
+									onchange={(value) => (markRating = value)}
+									label={$t('visits.visit_rating')}
+								/>
+								<input
+									type="text"
+									class="input input-sm w-full"
+									bind:value={markNote}
+									placeholder={$t('adventures.note')}
+									aria-label={$t('adventures.note')}
+								/>
 								{#if !hasProjectedDate || dateRequired}
 									<input
 										type="date"
@@ -719,6 +799,13 @@
 							</button>
 						</li>
 					{/if}
+					{#if canEditVisit && !planned && !continuation}
+						<li>
+							<button type="button" role="menuitem" onclick={openVisitEditor}>
+								{$t('visits.rate_or_note')}
+							</button>
+						</li>
+					{/if}
 					{#if item}
 						<li>
 							<button type="button" role="menuitem" onclick={() => onEditPlacement?.(row)}>
@@ -790,6 +877,54 @@
 	</div>
 
 	<!-- Inside the row, so a drag-and-drop list still sees one element per row. -->
+	{#if editingVisit}
+		<dialog
+			class="modal"
+			aria-labelledby="{popoverId}-visit"
+			{@attach (node: HTMLDialogElement) => node.showModal()}
+			onclose={() => (editingVisit = false)}
+		>
+			<form
+				class="modal-box flex max-w-sm flex-col gap-3"
+				onsubmit={(event) => {
+					event.preventDefault();
+					void saveVisit({ rating: draftRating, notes: draftNotes.trim() });
+				}}
+			>
+				<h3 id="{popoverId}-visit" class="text-lg font-bold">{name}</h3>
+				<StarInput
+					value={draftRating}
+					onchange={(value) => (draftRating = value)}
+					label={$t('visits.visit_rating')}
+					disabled={savingVisit}
+				/>
+				<textarea
+					class="textarea w-full"
+					rows="3"
+					bind:value={draftNotes}
+					placeholder={$t('adventures.note')}
+					aria-label={$t('adventures.note')}
+					disabled={savingVisit}
+				></textarea>
+				<div class="modal-action mt-0">
+					<button
+						type="button"
+						class="btn btn-sm btn-ghost"
+						disabled={savingVisit}
+						onclick={() => (editingVisit = false)}
+					>
+						{$t('adventures.cancel')}
+					</button>
+					<button type="submit" class="btn btn-sm btn-primary" disabled={savingVisit}>
+						{#if savingVisit}
+							<span class="loading loading-spinner loading-xs"></span>
+						{/if}
+						{$t('notes.save')}
+					</button>
+				</div>
+			</form>
+		</dialog>
+	{/if}
 	{#if confirmingLeave}
 		<LastTravelerConfirm
 			onconfirm={() => {

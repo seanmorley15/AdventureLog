@@ -48,6 +48,7 @@
 	import ActivityComposer from '../activities/ActivityComposer.svelte';
 	import ActivityCard from '../cards/ActivityCard.svelte';
 	import CardRating from '../cards/parts/CardRating.svelte';
+	import StarInput from '../shared/StarInput.svelte';
 	import DateInput from '../shared/DateInput.svelte';
 	import { addToast } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
@@ -831,35 +832,13 @@
 					</div>
 
 					<div>
-						<span class="field-label" id="visit-rating-label">{$t('visits.visit_rating')}</span>
-						<div class="mt-1 flex items-center gap-3">
-							<div class="rating" role="radiogroup" aria-labelledby="visit-rating-label">
-								<input
-									type="radio"
-									name="visit-rating"
-									class="rating-hidden"
-									checked={visitRating === null}
-								/>
-								{#each [1, 2, 3, 4, 5] as star}
-									<input
-										type="radio"
-										name="visit-rating"
-										class="mask mask-star-2 bg-warning"
-										aria-label={`${star}/5`}
-										checked={visitRating === star}
-										onclick={() => (visitRating = star)}
-									/>
-								{/each}
-							</div>
-							{#if visitRating !== null}
-								<button
-									type="button"
-									class="btn btn-ghost btn-xs"
-									onclick={() => (visitRating = null)}
-								>
-									{$t('adventures.remove')}
-								</button>
-							{/if}
+						<span class="field-label">{$t('visits.visit_rating')}</span>
+						<div class="mt-1">
+							<StarInput
+								value={visitRating}
+								onchange={(value) => (visitRating = value)}
+								label={$t('visits.visit_rating')}
+							/>
 						</div>
 					</div>
 
