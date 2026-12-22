@@ -5,11 +5,13 @@ from __future__ import annotations
 import datetime
 
 from django.db import transaction
+from django.utils import timezone
 
 from .errors import DayPlanError
 from .dates import all_day, projected_date, visit_local_dates
 from .registry import item_kind
 from .spans import span_bounds
+from .visit_sync import stop_visit_dates
 
 
 def _visit_on_dates(location_id, start, end, collection, actor=None):
@@ -139,10 +141,16 @@ def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name
             _add_details(existing, details)
             return existing, False
 
+        # A stop with times that have come records them (in the stop's zone); else the visit is all-day.
+        start, end, stop_zone = stop_visit_dates(item, start_day, end_day)
+        if stop_zone and start <= timezone.now():
+            timezone_name = stop_zone
+        else:
+            start, end = all_day(start_day), all_day(end_day or start_day)
         visit = Visit.objects.create(
             location_id=item.object_id,
-            start_date=all_day(start_day),
-            end_date=all_day(end_day or start_day),
+            start_date=start,
+            end_date=end,
             timezone=timezone_name,
             collection=item.collection,
             created_by=traveler_rules.account_of(actor),

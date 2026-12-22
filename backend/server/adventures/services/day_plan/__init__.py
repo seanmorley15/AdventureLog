@@ -39,11 +39,12 @@ from .spans import (
     validate_span,
     write_object_dates,
 )
+from .visit_sync import follow_stop_times
 from .visits import log_day, log_visited, mark_stops
 
 __all__ = [
     'DayPlanError', 'apply_type_change', 'build_days', 'compact_bucket',
-    'convert_collection', 'day_count', 'delete_day', 'duplicate_day', 'get_day', 'get_day_by_index',
+    'convert_collection', 'day_count', 'delete_day', 'duplicate_day', 'follow_stop_times', 'get_day', 'get_day_by_index',
     'inclusive_span', 'indexed_days', 'insert_day', 'is_day_based', 'is_visit_all_day', 'local_date', 'log_day',
     'log_visited', 'mark_stops', 'move_day', 'move_placement', 'move_to_date', 'place_object', 'plan_by_days',
     'parse_clock', 'parse_day_date', 'parse_flag', 'projected_date', 'reorder_day_plan', 'set_anchor', 'set_duration', 'shift_anchor',

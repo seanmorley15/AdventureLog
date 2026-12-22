@@ -334,6 +334,16 @@
 										/>
 									</label>
 								</div>
+								{#if startTime || endTime}
+									<button
+										type="button"
+										class="btn btn-ghost btn-xs"
+										onclick={() => {
+											startTime = '';
+											endTime = '';
+										}}>{$t('itinerary.all_day')}</button
+									>
+								{/if}
 							{/if}
 
 							<label class="field-toggle" for="placement-optional">

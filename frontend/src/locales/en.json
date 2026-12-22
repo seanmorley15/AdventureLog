@@ -2324,6 +2324,7 @@
 		"same_day": "Same day",
 		"start_time": "Start time",
 		"end_time": "End time",
+		"all_day": "All day",
 		"mark_optional": "Mark optional",
 		"time_and_options": "Time & options",
 		"mark_required": "Mark required",

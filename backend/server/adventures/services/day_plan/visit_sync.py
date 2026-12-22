@@ -14,7 +14,7 @@ The other way round, changing a trip visit's dates moves its stop to the matchin
 from __future__ import annotations
 
 from .changes import record_move
-from .dates import shift_visit_dates, visit_local_dates
+from .dates import all_day, is_visit_all_day, move_to_date, shift_visit_dates, visit_local_dates
 from .errors import DayPlanError
 from .registry import item_kind
 
@@ -37,6 +37,62 @@ def follow_stop(item, old_date, new_date):
     visit.start_date, visit.end_date = start, end
     visit.save(update_fields=['start_date', 'end_date', 'updated_at'])
     record_move('visit', visit, old_date)
+    return visit
+
+
+def stop_visit_dates(item, start_day, end_day=None, times=None):
+    """
+    The visit dates ``item``'s times give on ``start_day`` (to ``end_day``): ``(start, end, zone)``.
+
+    ``times`` is ``(start_time, end_time, timezone)``, the stop's own by default: local clock times in
+    the stop's zone, else the trip's (one of ``TIMEZONES``). With no end time it ends at the start.
+    With no start time or no such zone it is all-day on its dates (zone None), and so is a time that
+    would read as all-day on another date (7 PM in New York with no end is 00:00Z to 00:00Z).
+    """
+    from core.timezones import TIMEZONES
+
+    start_time, end_time, stop_zone = times or (item.start_time, item.end_time, item.timezone)
+    end_day = end_day or start_day
+    zone = next((name for name in (stop_zone, item.collection.timezone) if name in TIMEZONES), None)
+    if start_time is not None and zone:
+        start = move_to_date(None, start_day, zone, start_time)
+        end = max(start, move_to_date(None, end_day, zone, end_time or start_time))
+        if not is_visit_all_day(start, end):
+            return start, end, zone
+    return all_day(start_day), all_day(end_day), None
+
+
+def follow_stop_times(item, old_times):
+    """
+    After a visited stop's times change from ``old_times`` (``(start_time, end_time, timezone)``),
+    its visit takes the new ones (``stop_visit_dates``), when it still had the old ones or is all-day
+    on the stop's day. Cleared times make it all-day. Times that have not come yet leave it as it is.
+    Returns the changed visit, or None.
+    """
+    from django.utils import timezone
+
+    from .dates import projected_date
+    from .spans import span_bounds
+
+    new_times = (item.start_time, item.end_time, item.timezone)
+    if not item.logged_visit_id or new_times == tuple(old_times) or item_kind(item) != 'location':
+        return None
+    start_index, end_index = span_bounds(item)
+    start_day = projected_date(item.collection.start_date, start_index)
+    if start_day is None:
+        return None
+    end_day = projected_date(item.collection.start_date, end_index)
+    visit = item.logged_visit
+    old_start, old_end, _ = stop_visit_dates(item, start_day, end_day, old_times)
+    all_day_on_stop = is_visit_all_day(visit.start_date, visit.end_date) and _start_day(visit) == start_day
+    if (visit.start_date, visit.end_date) != (old_start, old_end) and not all_day_on_stop:
+        return None
+    start, end, zone = stop_visit_dates(item, start_day, end_day)
+    if zone and start > timezone.now():
+        return None
+    visit.start_date, visit.end_date = start, end
+    visit.timezone = zone or visit.timezone
+    visit.save(update_fields=['start_date', 'end_date', 'timezone', 'updated_at'])
     return visit
 
 

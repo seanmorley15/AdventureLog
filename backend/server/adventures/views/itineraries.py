@@ -331,12 +331,16 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
         if 'timezone' in changes:
             changes['timezone'] = changes['timezone'] or None
         if changes:
+            old_times = (instance.start_time, instance.end_time, instance.timezone)
             serializer = self.get_serializer(instance, data=changes, partial=True)
             serializer.is_valid(raise_exception=True)
             serializer.save()
             instance.refresh_from_db()
             if instance.day_id and ('start_time' in changes or 'end_time' in changes):
                 day_plan.write_object_dates(instance, instance.collection.start_date)
+            if instance.day_id:
+                # A visited stop's visit takes its new times.
+                day_plan.follow_stop_times(instance, old_times)
 
         instance = CollectionItineraryItem.objects.select_related('day', 'content_type').get(pk=instance.pk)
         response_data = dict(self.get_serializer(instance).data)
