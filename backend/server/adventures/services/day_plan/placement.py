@@ -12,7 +12,7 @@ from .ordering import compact_bucket, lock, next_order, reorder_bucket
 from .spans import (
     booking_extra_days, has_fixed_length, clip_span, span_bounds, span_from_dates, validate_span, write_object_dates,
 )
-from .visit_sync import follow_stop
+from .visit_sync import follow_stop, follow_stop_times, stop_days
 
 
 def _placement_span(item, day, count, *, given, requested=None, dated=True, fresh=False):
@@ -169,6 +169,7 @@ def move_placement(collection, item, *, day=None, is_global=False, order=None, s
 
         old_bucket = (item.day_id, item.is_global)
         old_date = item.date
+        old_days = stop_days(item, collection.start_date)
         item.order = TEMP_ORDER_OFFSET * 3
         CollectionItineraryItem.objects.filter(pk=item.pk).update(order=item.order)
 
@@ -186,6 +187,7 @@ def move_placement(collection, item, *, day=None, is_global=False, order=None, s
         if day is not None:
             write_object_dates(item, collection.start_date, explicit_end=explicit_end)
         follow_stop(item, old_date, item.date)
+        follow_stop_times(item, old_days=old_days)
         return item
 
 def reorder_day_plan(collection, entries):
@@ -212,6 +214,7 @@ def reorder_day_plan(collection, entries):
 
         before = {pk: (item.day_id, item.is_global, span_bounds(item)) for pk, item in items.items()}
         old_dates = {pk: item.date for pk, item in items.items()}
+        old_days = {pk: stop_days(item, collection.start_date) for pk, item in items.items()}
 
         ordered = list(items.values())
         for offset, item in enumerate(ordered):
@@ -258,6 +261,7 @@ def reorder_day_plan(collection, entries):
 
         for pk, item in items.items():
             follow_stop(item, old_dates[pk], item.date)
+            follow_stop_times(item, old_days=old_days[pk])
 
         touched = {(b[0], b[1]) for b in before.values()} | {(i.day_id, i.is_global) for i in ordered}
         for day_id, is_global in touched:

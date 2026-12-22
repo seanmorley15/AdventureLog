@@ -62,37 +62,60 @@ def stop_visit_dates(item, start_day, end_day=None, times=None):
     return all_day(start_day), all_day(end_day), None
 
 
-def follow_stop_times(item, old_times):
-    """
-    After a visited stop's times change from ``old_times`` (``(start_time, end_time, timezone)``),
-    its visit takes the new ones (``stop_visit_dates``), when it still had the old ones or is all-day
-    on exactly the stop's days. Cleared times make it all-day. Times that have not come yet leave it
-    as it is. Returns the changed visit, or None.
-    """
-    from django.utils import timezone
-
+def stop_days(item, anchor):
+    """The first and last dates of ``item``'s span in a trip starting on ``anchor``; (None, None) off a day."""
     from .dates import projected_date
     from .spans import span_bounds
 
-    new_times = (item.start_time, item.end_time, item.timezone)
-    if not item.logged_visit_id or new_times == tuple(old_times) or item_kind(item) != 'location':
-        return None
     start_index, end_index = span_bounds(item)
-    start_day = projected_date(item.collection.start_date, start_index)
+    return projected_date(anchor, start_index), projected_date(anchor, end_index)
+
+
+def follow_stop_times(item, old_times=None, old_days=None):
+    """
+    After a visited stop's times change from ``old_times`` (``(start_time, end_time, timezone)``), or
+    its span from ``old_days`` (its first and last dates, ``stop_days``), its visit takes the new
+    ones (``stop_visit_dates``), when it still had what the old ones gave (timed, or all-day on
+    exactly the old days). Cleared times make it all-day. A start-day move is ``follow_stop``'s (it
+    runs first), so only the change in length counts here. A visit whose new times have not come,
+    or whose new last day has not begun, stays as it is. Returns the changed visit, or None.
+    """
+    from django.utils import timezone
+
+    if not item.logged_visit_id or not item.day_id or item_kind(item) != 'location':
+        return None
+    new_times = (item.start_time, item.end_time, item.timezone)
+    old_times = tuple(old_times) if old_times else new_times
+    start_day, end_day = stop_days(item, item.collection.start_date)
     if start_day is None:
         return None
-    end_day = projected_date(item.collection.start_date, end_index)
+    old_start_day, old_end_day = old_days if old_days and old_days[0] else (start_day, end_day)
+    old_days = (start_day, old_end_day + (start_day - old_start_day))
+    if (old_times, old_days) == (new_times, (start_day, end_day)):
+        return None
     visit = item.logged_visit
-    old_start, old_end, _ = stop_visit_dates(item, start_day, end_day, old_times)
-    if (visit.start_date, visit.end_date) not in ((old_start, old_end), (all_day(start_day), all_day(end_day))):
+    old_start, old_end, _ = stop_visit_dates(item, *old_days, old_times)
+    if (visit.start_date, visit.end_date) not in ((old_start, old_end), tuple(map(all_day, old_days))):
         return None
     start, end, zone = stop_visit_dates(item, start_day, end_day)
-    if zone and start > timezone.now():
+    if (zone and start > timezone.now()) or _day_ahead(end_day, zone or visit.timezone):
         return None
     visit.start_date, visit.end_date = start, end
     visit.timezone = zone or visit.timezone
     visit.save(update_fields=['start_date', 'end_date', 'timezone', 'updated_at'])
     return visit
+
+
+def _day_ahead(day, zone):
+    """Whether ``day`` has not begun yet in ``zone`` (by the visit rule, ``ensure_not_in_future``)."""
+    from adventures.services.travelers import TravelerError
+    from adventures.services.visited import ensure_not_in_future
+
+    try:
+        ensure_not_in_future(all_day(day), zone, end=all_day(day))
+    except TravelerError:
+        return True
+    return False
 
 
 def _start_day(visit):

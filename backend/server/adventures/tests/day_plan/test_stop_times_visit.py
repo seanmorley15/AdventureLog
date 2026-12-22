@@ -112,3 +112,48 @@ class StopTimesVisitTests(TravelerTestBase):
         # With no end it would be 00:00Z to 00:00Z, which reads as all-day June 2: it is all-day June 1.
         self.edit(end_time=None)
         self.assertEqual(self.dates(visit), (utc(1), utc(1)))
+
+    # Task 4.1d: a visited stop's "Ends on" (its span) is its visit's last day.
+
+    def test_extend_stop_end_extends_matching_visit(self, now):
+        now.return_value = utc(4, 5)  # the whole trip has begun
+        visit = self.mark()
+        self.edit(span_end_index=3)
+        self.assertEqual(self.dates(visit), (utc(1), utc(3)))
+
+    def test_extend_timed_stop_end_keeps_its_times(self, now):
+        now.return_value = utc(4, 5)
+        self.set_times(time(10), time(12), 'Europe/Paris')
+        visit = self.mark()
+        self.edit(span_end_index=2)
+        self.assertEqual(self.dates(visit), (utc(1, 8), utc(2, 10)))
+
+    def test_shorten_stop_end_shortens_matching_visit(self, now):
+        now.return_value = utc(4, 5)
+        self.edit(span_end_index=3)
+        visit = self.mark()
+        self.assertEqual(self.dates(visit), (utc(1), utc(3)))
+        self.edit(span_end_index=None)
+        self.assertEqual(self.dates(visit), (utc(1), utc(1)))
+
+    def test_span_change_leaves_hand_set_visit(self, now):
+        now.return_value = utc(4, 5)
+        visit = self.mark()
+        Visit.objects.filter(pk=visit.pk).update(end_date=utc(2))  # June 1-2, set by hand
+        self.edit(span_end_index=3)
+        self.assertEqual(self.dates(visit), (utc(1), utc(2)))
+
+    def test_extend_stop_end_to_a_day_ahead_leaves_the_visit(self, _now):
+        # June 3 has not begun at 05:00Z on June 2: the stop's span saves, the visit stays June 1.
+        visit = self.mark()
+        self.edit(span_end_index=3)
+        self.stop.refresh_from_db()
+        self.assertEqual(self.stop.span_end_index, 3)
+        self.assertEqual(self.dates(visit), (utc(1), utc(1)))
+
+    def test_moving_a_stop_keeps_its_visit_length(self, now):
+        now.return_value = utc(4, 5)
+        self.edit(span_end_index=2)
+        visit = self.mark()
+        self.edit(day_index=2)
+        self.assertEqual(self.dates(visit), (utc(2), utc(3)))
