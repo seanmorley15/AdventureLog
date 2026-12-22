@@ -102,6 +102,12 @@
 		}
 	});
 
+	// The panel is fixed, so it would drift from its button when the dialog body scrolls or the
+	// window resizes: close it then (scrolling inside the list itself is fine).
+	function closeOnMove(event: Event) {
+		if (open && !(event.target instanceof Node && panel?.contains(event.target))) closeDropdown();
+	}
+
 	function toggleDropdown() {
 		open ? closeDropdown() : openDropdown();
 	}
@@ -115,6 +121,7 @@
 	function selectCurrency(code: string | null) {
 		dispatch('change', code);
 		closeDropdown();
+		trigger?.focus();
 	}
 
 	function handleButtonKeydown(event: KeyboardEvent) {
@@ -122,11 +129,12 @@
 			event.preventDefault();
 			openDropdown();
 		}
-		if (event.key === 'Escape' && open) closeFromEscape(event);
 	}
 
-	// Escape closes only the list: not the dialog around it, which would lose what was typed.
-	function closeFromEscape(event: KeyboardEvent) {
+	// One handler on the container, so Escape from the button, search, an option or the panel all
+	// land here. Escape closes only the list: not the dialog around it, which would lose what was typed.
+	function handleContainerKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || !open) return;
 		event.preventDefault();
 		event.stopPropagation();
 		closeDropdown();
@@ -138,11 +146,19 @@
 			event.preventDefault();
 			selectCurrency(filteredOptions[0].code);
 		}
-		if (event.key === 'Escape') closeFromEscape(event);
 	}
 </script>
 
-<div class="flex shrink-0" bind:this={container} onfocusout={handleFocusOut}>
+<svelte:window onresize={closeOnMove} />
+<svelte:document onscrollcapture={closeOnMove} />
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+	class="flex shrink-0"
+	bind:this={container}
+	onfocusout={handleFocusOut}
+	onkeydown={handleContainerKeydown}
+>
 	<button
 		type="button"
 		bind:this={trigger}
