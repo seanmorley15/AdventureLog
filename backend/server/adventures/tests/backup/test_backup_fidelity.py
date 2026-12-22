@@ -229,3 +229,21 @@ class BackupFidelityTests(APITestCase):
 
         zones = Visit.objects.filter(location__name='Zoned hut').order_by('start_date').values_list('timezone', flat=True)
         self.assertEqual(list(zones), ['Asia/Tokyo', None])
+
+    def test_a_visit_cost_restores_with_its_currency_and_none_without_one(self):
+        from djmoney.money import Money
+
+        from adventures.models import Visit
+
+        place = Location.objects.create(user=self.owner, name='Priced hut')
+        Visit.objects.create(location=place, start_date='2026-01-01T10:00:00Z', cost=Money(12, 'EUR'))
+        Visit.objects.create(location=place, start_date='2026-01-02T10:00:00Z')
+        _, content = self.export_data()
+        Location.objects.all().delete()
+
+        self.restore(content)
+
+        costs = Visit.objects.filter(location__name='Priced hut').order_by('start_date').values_list(
+            'cost', 'cost_currency'
+        )
+        self.assertEqual([(str(a) if a is not None else None, c) for a, c in costs], [('12.00', 'EUR'), (None, None)])

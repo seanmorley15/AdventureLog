@@ -390,7 +390,7 @@ class BackupRestorer(DayPlanRestore):
             notes=visit_data.get('notes'),
             rating=visit_data.get('rating'),  # absent in older files
             cost=cost,
-            cost_currency=cost_currency,
+            cost_currency=cost_currency if cost is not None else None,  # no currency without a cost
             collection=self._collection_of(visit_data),
             # Kept only when the importer marked it (as a comment keeps its author); absent in older files.
             created_by=self.user if str(visit_data.get('created_by_user_uuid') or '') == str(self.user.uuid) else None,
