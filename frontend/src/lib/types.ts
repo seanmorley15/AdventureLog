@@ -216,6 +216,14 @@ export type ContentImage = {
 	longitude?: number | null;
 	content_type?: string;
 	object_id?: string;
+	/** In a location's gallery: the visit the photo is from; null for the location's own photos. */
+	visit?: GalleryVisit | null;
+};
+
+export type GalleryVisit = {
+	id: string;
+	start_date: string | null;
+	timezone: string | null;
 };
 
 export type DayImage = ContentImage & {
@@ -842,6 +850,9 @@ export type Visit = {
 	cost_currency?: string | null;
 	timezone: string | null;
 	activities: Activity[];
+	/** Its photos; its travelers and the location owner add them. */
+	images?: ContentImage[];
+	attachments?: Attachment[];
 	/** Left out when the viewer may not see who was there. */
 	travelers?: TravelerSummary[];
 	/** It has started and you were on it: whether it counts as visited for you. */

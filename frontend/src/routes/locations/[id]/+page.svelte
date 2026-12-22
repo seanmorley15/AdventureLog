@@ -4,7 +4,7 @@
 	import { tick, untrack } from 'svelte';
 
 	import { createEmptyLocation } from '#lib/location-draft.js';
-	import type { Location } from '#lib/types.js';
+	import type { ContentImage, Location, Visit } from '#lib/types.js';
 	import { fetchSunriseSunset, visitDateKey, type SunriseSunset } from '#lib/sunriseSunset.js';
 	import type { PageData } from './$types';
 	import { goto } from '$app/navigation';
@@ -74,6 +74,7 @@
 	import DetailNotFound from '#lib/components/detail/DetailNotFound.svelte';
 	import DetailLoading from '#lib/components/detail/DetailLoading.svelte';
 	import VisitTravelers from '#lib/components/locations/VisitTravelers.svelte';
+	import VisitPhotos from '#lib/components/locations/VisitPhotos.svelte';
 	import LocationPageHead from '#lib/components/locations/LocationPageHead.svelte';
 	import { addedByCollaborator } from '#lib/collection-membership.js';
 
@@ -385,6 +386,27 @@
 	// A guest link has no account for the membership request: hide the row rather than show it empty.
 	let membershipUnavailable = $state(false);
 	let isOwner = $derived(!embedded && isOwnPlace);
+
+	/** The owner, an editor and the visit's travelers add photos to it (the server decides). */
+	function canAddVisitPhotos(visit: Visit): boolean {
+		return (
+			isOwnPlace ||
+			Boolean(adventure?.can_edit) ||
+			Boolean(visit.travelers?.some((traveler) => traveler.uuid === data.user?.uuid))
+		);
+	}
+
+	/** A visit's photos changed: show them on the visit and, labelled with it, in the gallery. */
+	function setVisitPhotos(visit: Visit, images: ContentImage[]) {
+		if (!adventure) return;
+		const known = new Set((visit.images ?? []).map((image) => image.id));
+		const ref = { id: visit.id, start_date: visit.start_date, timezone: visit.timezone };
+		adventure.visits = adventure.visits.map((v) => (v.id === visit.id ? { ...v, images } : v));
+		adventure.images = [
+			...adventure.images,
+			...images.filter((image) => !known.has(image.id)).map((image) => ({ ...image, visit: ref }))
+		];
+	}
 	// Owner, or an editor of a collection holding it (the server decides: `can_edit`).
 	let canEditPlace = $derived(!embedded && Boolean(adventure?.can_edit));
 	let hasMapContent = $derived(
@@ -724,6 +746,13 @@
 															<p class="text-sm italic">"{visit.notes}"</p>
 														</div>
 													{/if}
+
+													<VisitPhotos
+														visitId={visit.id}
+														images={visit.images ?? []}
+														canAdd={canAddVisitPhotos(visit)}
+														onchange={(images) => setVisitPhotos(visit, images)}
+													/>
 
 													<VisitTravelers
 														{visit}

@@ -26,6 +26,9 @@ def location_prefetches():
         Prefetch('attachments', queryset=ContentAttachment.objects.select_related('user')),
         Prefetch('trails', queryset=Trail.objects.select_related('user')),
         Prefetch('visits__activities', queryset=Activity.objects.select_related('user', 'day', 'promoted_activity__visit')),
+        # The visits' own photos and files, which the location's gallery also shows.
+        Prefetch('visits__images', queryset=ContentImage.objects.select_related('user')),
+        Prefetch('visits__attachments', queryset=ContentAttachment.objects.select_related('user')),
         'visits__travelers',
         'collections__shared_with',
     ]

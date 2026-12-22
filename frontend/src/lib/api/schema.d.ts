@@ -5038,7 +5038,7 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
-            readonly images: components["schemas"]["ContentImage"][];
+            readonly images: components["schemas"]["LocationImage"][];
             link?: (string) | null;
             /** Format: double */
             longitude?: number | null;
@@ -5756,6 +5756,14 @@ export interface components {
          * @enum {string}
          */
         FormatEnum: "gpx" | "fit" | "tcx" | "kml";
+        GalleryVisit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            start_date: string | null;
+            /** @description The visit's zone, so its start reads as its own local date. */
+            timezone: string | null;
+        };
         GlobeSpin: {
             country: components["schemas"]["Country"];
             /** @description Absent when the country has no regions. */
@@ -6143,7 +6151,7 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
-            readonly images: components["schemas"]["ContentImage"][];
+            readonly images: components["schemas"]["LocationImage"][];
             link?: (string) | null;
             /** Format: double */
             longitude?: number | null;
@@ -6219,6 +6227,29 @@ export interface components {
              */
             take_my_visits: boolean;
         };
+        /** @description A photo in a location's gallery: one of its own, or one of its visits' photos (`visit`). */
+        LocationImage: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uri */
+            readonly image: string | null;
+            is_primary?: boolean;
+            /**
+             * Format: uuid
+             * @description The owner.
+             */
+            readonly user: string;
+            readonly immich_id: string | null;
+            readonly source: components["schemas"]["ImageSourceEnum"];
+            /** Format: uri */
+            readonly source_url: string;
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
+            /** @description The visit the photo is from; null for the location's own photos. */
+            readonly visit: components["schemas"]["GalleryVisit"] | null;
+        };
         /**
          * @description Lightweight serializer for location list endpoints (e.g. /filtered/).
          *     Omits visits/activities/geojson, attachments, trails, and geo objects that
@@ -6280,7 +6311,7 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
-            readonly images: components["schemas"]["ContentImage"][];
+            readonly images: components["schemas"]["LocationImage"][];
             link?: (string) | null;
             /** Format: double */
             longitude?: number | null;
@@ -6359,6 +6390,10 @@ export interface components {
             cost?: string | null;
             readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
+            /** @description The visit's photos. Its travelers and anyone who may change the visit add them. */
+            readonly images: components["schemas"]["ContentImage"][];
+            /** @description The visit's files. */
+            readonly attachments: components["schemas"]["Attachment"][];
             /** Format: uuid */
             readonly location: string;
             /**
@@ -6969,6 +7004,10 @@ export interface components {
             cost?: string | null;
             readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
+            /** @description The visit's photos. Its travelers and anyone who may change the visit add them. */
+            readonly images: components["schemas"]["ContentImage"][];
+            /** @description The visit's files. */
+            readonly attachments: components["schemas"]["Attachment"][];
             /** Format: uuid */
             location: string;
             /**
@@ -7556,6 +7595,7 @@ export interface components {
             start_code?: string | null;
             end_code?: string | null;
         };
+        /** @description A visit to a location: when, who went, its rating, cost and notes, and its photos, files and activities. */
         PatchedVisitRequest: {
             /** Format: date-time */
             start_date?: string | null;
@@ -9271,6 +9311,7 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        /** @description A visit to a location: when, who went, its rating, cost and notes, and its photos, files and activities. */
         Visit: {
             /** Format: uuid */
             readonly id: string;
@@ -9286,6 +9327,10 @@ export interface components {
             cost?: string | null;
             readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
+            /** @description The visit's photos. Its travelers and anyone who may change the visit add them. */
+            readonly images: components["schemas"]["ContentImage"][];
+            /** @description The visit's files. */
+            readonly attachments: components["schemas"]["Attachment"][];
             /** Format: uuid */
             location: string;
             /**
@@ -9318,6 +9363,10 @@ export interface components {
             cost?: string | null;
             readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
+            /** @description The visit's photos. Its travelers and anyone who may change the visit add them. */
+            readonly images: components["schemas"]["ContentImage"][];
+            /** @description The visit's files. */
+            readonly attachments: components["schemas"]["Attachment"][];
             /** Format: uuid */
             location: string;
             /**
@@ -9351,6 +9400,7 @@ export interface components {
          * @enum {string}
          */
         VisitDetachedResultEnum: "detached";
+        /** @description A visit to a location: when, who went, its rating, cost and notes, and its photos, files and activities. */
         VisitRequest: {
             /** Format: date-time */
             start_date?: string | null;

@@ -16,6 +16,7 @@
 	import { visitFormZone } from '#lib/collections/plan.js';
 	import TravelerPicker from './TravelerPicker.svelte';
 	import VisitTravelers from './VisitTravelers.svelte';
+	import VisitPhotos from './VisitPhotos.svelte';
 	import TimezoneSelector from '../TimezoneSelector.svelte';
 	import { defaultTimezone, localTimeZone } from '#lib/dateUtils.js';
 	import { t } from 'svelte-i18n';
@@ -1067,6 +1068,16 @@
 														{visit.notes}
 													</p>
 												{/if}
+
+												<VisitPhotos
+													visitId={visit.id}
+													images={visit.images ?? []}
+													canAdd={canAdd || onVisit(visit)}
+													onchange={(images) =>
+														(visits = (visits ?? []).map((v) =>
+															v.id === visit.id ? { ...v, images } : v
+														))}
+												/>
 
 												<VisitTravelers
 													{visit}

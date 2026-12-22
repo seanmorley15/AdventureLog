@@ -1,4 +1,5 @@
 import type { ContentImage, ImageSource } from '#lib/types.js';
+import { DateTime } from 'luxon';
 
 export function normalizeContentImage(
 	partial: Partial<ContentImage> & Pick<ContentImage, 'id' | 'image'>
@@ -21,4 +22,50 @@ export function googleContentImage(id: string, image: string, isPrimary = false)
 
 export function defaultImageSource(source?: ImageSource | null): ImageSource {
 	return source ?? 'upload';
+}
+
+/**
+ * Add a photo file to a record (`POST /api/images/`), e.g. a visit. Throws when it fails; callers
+ * show their own message.
+ */
+export async function uploadContentImage(
+	file: File,
+	contentType: string,
+	objectId: string
+): Promise<ContentImage> {
+	const body = new FormData();
+	body.append('image', file);
+	body.append('content_type', contentType);
+	body.append('object_id', objectId);
+	const response = await fetch('/api/images/', { method: 'POST', body });
+	if (!response.ok) throw new Error(`Image upload failed (${response.status})`);
+	return normalizeContentImage(await response.json());
+}
+
+/** Upload photo files to a visit one by one: the photos added, and how many failed. */
+export async function uploadVisitPhotos(
+	visitId: string,
+	files: File[]
+): Promise<{ added: ContentImage[]; failed: number }> {
+	const added: ContentImage[] = [];
+	let failed = 0;
+	for (const file of files) {
+		try {
+			added.push(await uploadContentImage(file, 'visit', visitId));
+		} catch (error) {
+			console.error('Visit photo upload failed:', error);
+			failed += 1;
+		}
+	}
+	return { added, failed };
+}
+
+/**
+ * The day (`YYYY-MM-DD`) a gallery photo's visit started, in the visit's own zone; an all-day
+ * visit has none and reads as its UTC date. Null for the location's own photos.
+ */
+export function visitPhotoDay(image: ContentImage): string | null {
+	const start = image.visit?.start_date;
+	if (!start) return null;
+	return DateTime.fromISO(start, { zone: image.visit?.timezone || 'UTC' }).toISODate();
 }

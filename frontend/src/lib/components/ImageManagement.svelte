@@ -19,6 +19,7 @@
 	import { startJob, waitForJob } from '#lib/jobs.js';
 	import ImmichSelect from './ImmichSelect.svelte';
 	import ImageFrame from './ImageFrame.svelte';
+	import VisitPhotoLabel from './VisitPhotoLabel.svelte';
 
 	// Component state
 	let fileInput: HTMLInputElement | undefined = $state();
@@ -782,6 +783,7 @@
 											<Crown class="h-4 w-4" />
 										</div>
 									{/if}
+									<VisitPhotoLabel {image} />
 								</div>
 							{/snippet}
 						</ImageFrame>
@@ -789,7 +791,8 @@
 						<div
 							class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-all duration-200 rounded-lg flex items-center justify-center gap-2"
 						>
-							{#if !image.is_primary}
+							<!-- A visit's photo is that visit's, so it cannot be this record's cover. -->
+							{#if !image.is_primary && !image.visit}
 								<button
 									type="button"
 									class="btn btn-success btn-sm tooltip tooltip-top"

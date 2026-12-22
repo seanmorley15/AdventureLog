@@ -21,7 +21,8 @@ either (``access.file_permissions``), except a visit photo chosen as the collect
 
 An editor who is not the place owner may change a visit (dates, notes, travelers, photos, files,
 activities) only when they can see at least one of its travelers (``can_change_visit``); otherwise
-it is a 403 ``visit_not_editable``.
+it is a 403 ``visit_not_editable``. Its travelers add photos and files to it even when they only view
+the trip (``adds_visit_media``).
 
 Someone who reaches a place only through trips adds or moves its visits within the dates of a trip
 they can edit that holds it (``ensure_visit_in_trip_dates``); otherwise it is a 400
@@ -255,6 +256,17 @@ def can_change_visit(requester, visit):
         seen.add(collection.user_id)
         seen.update(m.pk for m in collection.shared_with.all())
     return bool(people & seen)
+
+
+def adds_visit_media(requester, visit):
+    """
+    Whether ``requester`` is the place owner or one of the visit's travelers: they add photos and
+    files to it, and change their photos there, whatever their role in a trip holding the place.
+    """
+    user = account_of(requester)
+    if user is None:
+        return False
+    return user.pk == visit.location.user_id or any(t.pk == user.pk for t in visit.travelers.all())
 
 
 def ensure_can_change_visit(requester, visit):

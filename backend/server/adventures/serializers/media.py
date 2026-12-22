@@ -62,6 +62,39 @@ class ContentImageSerializer(CoordinateSerializerMixin, CustomModelSerializer):
         return representation
 
 
+class GalleryVisitSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    start_date = serializers.DateTimeField(allow_null=True)
+    timezone = serializers.CharField(
+        allow_null=True, help_text="The visit's zone, so its start reads as its own local date.",
+    )
+
+
+class LocationImageSerializer(ContentImageSerializer):
+    """A photo in a location's gallery: one of its own, or one of its visits' photos (`visit`)."""
+
+    # ``LocationSerializer.get_images`` marks a visit's photo by setting ``gallery_visit`` on it.
+    visit = serializers.SerializerMethodField(
+        help_text='The visit the photo is from; null for the location\'s own photos.',
+    )
+
+    class Meta(ContentImageSerializer.Meta):
+        fields = [*ContentImageSerializer.Meta.fields, 'visit']
+        read_only_fields = [*ContentImageSerializer.Meta.read_only_fields, 'visit']
+
+    @extend_schema_field(GalleryVisitSerializer(allow_null=True))
+    def get_visit(self, obj):
+        visit = getattr(obj, 'gallery_visit', None)
+        return GalleryVisitSerializer(visit).data if visit is not None else None
+
+    def to_representation(self, instance):
+        representation = super().to_representation(instance)
+        # The location's cover is one of its own photos: a visit photo is never primary here.
+        if representation is not None and getattr(instance, 'gallery_visit', None) is not None:
+            representation['is_primary'] = False
+        return representation
+
+
 class ImageMapPinSerializer(serializers.ModelSerializer):
     latitude = serializers.SerializerMethodField()
     longitude = serializers.SerializerMethodField()

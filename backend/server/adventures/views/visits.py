@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
@@ -8,7 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from adventures.access.audience import can_edit
-from adventures.models import Visit
+from adventures.models import ContentAttachment, ContentImage, Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess
 from adventures.serializers import CollectionItineraryItemSerializer, VisitSerializer
 from adventures.serializers.day_plan import (
@@ -122,7 +122,9 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
             reach |= Q(pk__in=Visit.objects.filter(travelers=user).values('pk'))
         # What the serializer reads (travelers and who may see them), loaded once for the whole page.
         return Visit.objects.filter(reach).select_related('location').prefetch_related(
-            'travelers', 'location__collections__shared_with', 'activities'
+            'travelers', 'location__collections__shared_with', 'activities',
+            Prefetch('images', queryset=ContentImage.objects.select_related('user')),
+            Prefetch('attachments', queryset=ContentAttachment.objects.select_related('user')),
         )
 
     def perform_create(self, serializer):

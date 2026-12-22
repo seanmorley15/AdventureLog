@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { ContentImage } from '#lib/types.js';
 	import ImageFrame from '#lib/components/ImageFrame.svelte';
+	import VisitPhotoLabel from '#lib/components/VisitPhotoLabel.svelte';
 
 	interface Props {
 		images: ContentImage[];
@@ -34,6 +35,9 @@
 					loading="lazy"
 					class="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
 				/>
+				{#snippet overlays()}
+					<VisitPhotoLabel {image} />
+				{/snippet}
 			</ImageFrame>
 		</button>
 	{/each}

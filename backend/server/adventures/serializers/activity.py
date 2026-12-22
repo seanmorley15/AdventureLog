@@ -14,6 +14,7 @@ from adventures.utils.geojson import cached_gpx_geojson
 from adventures.utils.sports_types import SPORT_TYPE_CHOICES
 from core.dates import ensure_aware_utc, normalize_all_day_visit_dates
 from adventures.serializers.geo_fields import ActivityCoordinateMixin
+from adventures.serializers.media import MediaFieldsMixin
 from integrations.facade import (
     build_wanderer_trail_view_url,
     extract_wanderer_author_from_trail,
@@ -508,9 +509,14 @@ class VisitTravelerSerializer(TravelerSerializer):
     """A traveler on a visit."""
 
 
-class VisitSerializer(serializers.ModelSerializer):
+class VisitSerializer(MediaFieldsMixin, serializers.ModelSerializer):
+    """A visit to a location: when, who went, its rating, cost and notes, and its photos, files and activities."""
 
     activities = ActivitySerializer(many=True, read_only=True, required=False)
+    images = serializers.SerializerMethodField(
+        help_text="The visit's photos. Its travelers and anyone who may change the visit add them.",
+    )
+    attachments = serializers.SerializerMethodField(help_text="The visit's files.")
     travelers = serializers.SerializerMethodField(
         help_text='Who travelled. Left out unless you own the location, belong to a collection holding it, or '
         'travelled. Except for the location owner, it lists only the owner, you, and people you share a '
@@ -551,8 +557,8 @@ class VisitSerializer(serializers.ModelSerializer):
         model = Visit
         fields = [
             'id', 'start_date', 'end_date', 'timezone', 'notes', 'rating', 'cost', 'cost_currency', 'activities',
-            'location', 'collection', 'travelers', 'traveler_uuids', 'device_timezone', 'place_on_day', 'you_went',
-            'created_at', 'updated_at',
+            'images', 'attachments', 'location', 'collection', 'travelers', 'traveler_uuids', 'device_timezone',
+            'place_on_day', 'you_went', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 

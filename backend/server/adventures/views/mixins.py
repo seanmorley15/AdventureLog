@@ -196,11 +196,16 @@ class ContentObjectMixin:
         except (ValueError, model.DoesNotExist):
             raise NotFound(f'{content_type_name} not found.')
 
+        is_visit = content_object.__class__.__name__ == 'Visit'
+        if is_visit:
+            from adventures.services.visit_access import adds_visit_media, ensure_can_change_visit
+
+            # Its travelers and the place owner, whatever their role in the trip.
+            if adds_visit_media(self.request, content_object):
+                return content_object
         if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, content_object):
             raise PermissionDenied('You do not have permission to change this record.')
-        if content_object.__class__.__name__ == 'Visit':
-            from adventures.services.visit_access import ensure_can_change_visit
-
+        if is_visit:
             ensure_can_change_visit(self.request, content_object)
 
         return content_object

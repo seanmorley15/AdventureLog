@@ -2137,7 +2137,10 @@
 		"visit_rating": "Your rating of this visit",
 		"visit_cost": "What it cost",
 		"rate_stars": "{count, plural, one {# star} other {# stars}}",
-		"add_visit_details": "Add visit details"
+		"add_visit_details": "Add visit details",
+		"add_photos": "Add photos",
+		"visit_photo": "Visit photo {number}",
+		"photo_from_visit": "From the visit on {date}"
 	},
 	"locations": {
 		"name_required": "A name is required",

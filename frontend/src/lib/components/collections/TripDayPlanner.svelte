@@ -24,6 +24,7 @@
 		Visit
 	} from '#lib/types.js';
 	import { addToast, type ToastAction } from '#lib/toasts.js';
+	import { uploadVisitPhotos } from '#lib/images.js';
 	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
 	import RemoveStopConfirm from './RemoveStopConfirm.svelte';
 	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
@@ -657,16 +658,24 @@
 
 	// ---------------------------------------------------------------- rows
 
+	/** Add the photos picked with Mark visited or a visit's details; a failed one keeps the visit. */
+	async function addVisitPhotos(visitId: string, photos: File[]) {
+		if (!photos.length) return;
+		const { failed } = await uploadVisitPhotos(visitId, photos);
+		if (failed) addToast('error', $t('adventures.image_upload_error'));
+	}
+
 	async function logVisit(
 		row: PlanRow,
 		date?: string,
 		travelerUuids?: string[],
-		details: VisitDetails = {}
+		details: VisitDetails = {},
+		photos: File[] = []
 	): Promise<LogVisitResult> {
 		// A visit needs someone on it; an empty pick is never "just me".
 		if (travelerUuids && !travelerUuids.length) return 'error';
 		const who = travelersToSend(travelerUuids, currentUserUuid);
-		if (!row.item) return markUnplacedVisited(row, date, who, details);
+		if (!row.item) return markUnplacedVisited(row, date, who, details, photos);
 		const fromIdeas = !row.item.day && !row.item.is_global;
 		const res = await send<{
 			item: CollectionItineraryItem;
@@ -698,6 +707,7 @@
 					fromIdeas && res.data.item.day ? { return_to_ideas: String(res.data.item.id) } : {}
 				)
 			);
+			await addVisitPhotos(res.data.visit.id, photos);
 			return 'ok';
 		}
 		if (res.data?.code === 'date_required') return 'date_required';
@@ -713,7 +723,8 @@
 		row: PlanRow,
 		date: string | undefined,
 		who: string[] | undefined,
-		details: VisitDetails
+		details: VisitDetails,
+		photos: File[]
 	): Promise<LogVisitResult> {
 		if (!date) return 'date_required';
 		const res = await send<
@@ -744,6 +755,7 @@
 				undefined,
 				undoMark(visit.id, true, placed_item ? { placed_item: String(placed_item.id) } : {})
 			);
+			await addVisitPhotos(visit.id, photos);
 			return 'ok';
 		}
 		addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
@@ -800,10 +812,15 @@
 	 * A visited row's rating or note. The visit is swapped in from the answer and the trip is read
 	 * again (``replaceVisit``), since the location's average rating changes with it.
 	 */
-	async function updateVisit(visitId: string, fields: VisitDetails): Promise<boolean> {
+	async function updateVisit(
+		visitId: string,
+		fields: VisitDetails,
+		photos: File[] = []
+	): Promise<boolean> {
 		const res = await send<Visit>(`/api/visits/${visitId}/`, 'PATCH', fields, true);
 		if (res.ok) {
 			replaceVisit(visitId, res.data);
+			await addVisitPhotos(visitId, photos);
 			return true;
 		}
 		if (res.status !== 409) {

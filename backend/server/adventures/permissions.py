@@ -177,7 +177,14 @@ class ContentImagePermission(IsOwnerOrSharedWithFullAccess):
         content_object = obj.content_object
         if not content_object:
             return False
-        
+
+        if type(content_object).__name__ == 'Visit':
+            from adventures.services.visit_access import adds_visit_media
+
+            # A visit's travelers and the place owner change its photos, whatever their trip role.
+            if adds_visit_media(request, content_object):
+                return True
+
         # Use the parent permission class to check access to the content object
         if not super().has_object_permission(request, view, content_object):
             return False

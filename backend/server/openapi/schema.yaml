@@ -15710,7 +15710,7 @@ components:
         images:
           type: array
           items:
-            $ref: '#/components/schemas/ContentImage'
+            $ref: '#/components/schemas/LocationImage'
           readOnly: true
         link:
           nullable: true
@@ -17253,6 +17253,24 @@ components:
         * `fit` - fit
         * `tcx` - tcx
         * `kml` - kml
+    GalleryVisit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        start_date:
+          type: string
+          format: date-time
+          nullable: true
+        timezone:
+          type: string
+          nullable: true
+          description: The visit's zone, so its start reads as its own local date.
+      required:
+      - id
+      - start_date
+      - timezone
     GlobeSpin:
       type: object
       properties:
@@ -18048,7 +18066,7 @@ components:
         images:
           type: array
           items:
-            $ref: '#/components/schemas/ContentImage'
+            $ref: '#/components/schemas/LocationImage'
           readOnly: true
         link:
           nullable: true
@@ -18257,6 +18275,61 @@ components:
           default: false
           description: Move your visits to the copy, which keeps the original name,
             and take you off the original's visits. Not for a location you own.
+    LocationImage:
+      type: object
+      description: 'A photo in a location''s gallery: one of its own, or one of its
+        visits'' photos (`visit`).'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        image:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        is_primary:
+          type: boolean
+        user:
+          type: string
+          format: uuid
+          readOnly: true
+          description: The owner.
+        immich_id:
+          type: string
+          readOnly: true
+          nullable: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/ImageSourceEnum'
+          readOnly: true
+        source_url:
+          type: string
+          format: uri
+          readOnly: true
+        latitude:
+          type: number
+          format: double
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          nullable: true
+        visit:
+          allOf:
+          - $ref: '#/components/schemas/GalleryVisit'
+          nullable: true
+          readOnly: true
+          description: The visit the photo is from; null for the location's own photos.
+      required:
+      - id
+      - image
+      - immich_id
+      - source
+      - source_url
+      - user
+      - visit
     LocationList:
       type: object
       description: |-
@@ -18444,7 +18517,7 @@ components:
         images:
           type: array
           items:
-            $ref: '#/components/schemas/ContentImage'
+            $ref: '#/components/schemas/LocationImage'
           readOnly: true
         link:
           nullable: true
@@ -18692,6 +18765,19 @@ components:
           items:
             $ref: '#/components/schemas/Activity'
           readOnly: true
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentImage'
+          readOnly: true
+          description: The visit's photos. Its travelers and anyone who may change
+            the visit add them.
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+          readOnly: true
+          description: The visit's files.
         location:
           type: string
           format: uuid
@@ -18734,9 +18820,11 @@ components:
             shown when `collection` is.
       required:
       - activities
+      - attachments
       - collection_name
       - cost_currency
       - created_at
+      - images
       - location
       - travelers
       - updated_at
@@ -19750,6 +19838,19 @@ components:
           items:
             $ref: '#/components/schemas/Activity'
           readOnly: true
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentImage'
+          readOnly: true
+          description: The visit's photos. Its travelers and anyone who may change
+            the visit add them.
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+          readOnly: true
+          description: The visit's files.
         location:
           type: string
           format: uuid
@@ -19792,9 +19893,11 @@ components:
             as sent when marking); null without one.
       required:
       - activities
+      - attachments
       - cost_currency
       - created_at
       - id
+      - images
       - location
       - travelers
       - trip_visit
@@ -21038,6 +21141,8 @@ components:
           maxLength: 100
     PatchedVisitRequest:
       type: object
+      description: 'A visit to a location: when, who went, its rating, cost and notes,
+        and its photos, files and activities.'
       properties:
         start_date:
           type: string
@@ -24856,6 +24961,8 @@ components:
       - fields
     Visit:
       type: object
+      description: 'A visit to a location: when, who went, its rating, cost and notes,
+        and its photos, files and activities.'
       properties:
         id:
           type: string
@@ -24900,6 +25007,19 @@ components:
           items:
             $ref: '#/components/schemas/Activity'
           readOnly: true
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentImage'
+          readOnly: true
+          description: The visit's photos. Its travelers and anyone who may change
+            the visit add them.
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+          readOnly: true
+          description: The visit's files.
         location:
           type: string
           format: uuid
@@ -24935,9 +25055,11 @@ components:
           readOnly: true
       required:
       - activities
+      - attachments
       - cost_currency
       - created_at
       - id
+      - images
       - location
       - travelers
       - updated_at
@@ -24989,6 +25111,19 @@ components:
           items:
             $ref: '#/components/schemas/Activity'
           readOnly: true
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentImage'
+          readOnly: true
+          description: The visit's photos. Its travelers and anyone who may change
+            the visit add them.
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+          readOnly: true
+          description: The visit's files.
         location:
           type: string
           format: uuid
@@ -25037,9 +25172,11 @@ components:
           description: The stop `place_on_day` placed, or null.
       required:
       - activities
+      - attachments
       - cost_currency
       - created_at
       - id
+      - images
       - location
       - placed_item
       - travelers
@@ -25065,6 +25202,8 @@ components:
       description: '* `detached` - detached'
     VisitRequest:
       type: object
+      description: 'A visit to a location: when, who went, its rating, cost and notes,
+        and its photos, files and activities.'
       properties:
         start_date:
           type: string

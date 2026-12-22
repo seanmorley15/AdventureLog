@@ -71,10 +71,15 @@
 			row: PlanRow,
 			date?: string,
 			travelerUuids?: string[],
-			details?: VisitDetails
+			details?: VisitDetails,
+			/** Photos to add to the visit once it is logged. */
+			photos?: File[]
 		) => Promise<LogVisitResult>;
-		/** Change the rating or note of the stop's visit (``PATCH /api/visits/<id>/``); false when it failed. */
-		onUpdateVisit?: (visitId: string, fields: VisitDetails) => Promise<boolean>;
+		/**
+		 * Change the rating or note of the stop's visit (``PATCH /api/visits/<id>/``) and add
+		 * ``photos`` to it; false when the change failed.
+		 */
+		onUpdateVisit?: (visitId: string, fields: VisitDetails, photos?: File[]) => Promise<boolean>;
 		/** "I was there too": add the current user to the stop's visit. */
 		onJoinVisit?: (visitId: string) => Promise<boolean>;
 		/** "I wasn't there": take the current user off the stop's visit. */
@@ -163,6 +168,8 @@
 	let markRating = $state<number | null>(null);
 	let markNote = $state('');
 	let markCost = $state<MoneyValue>(noCost());
+	// Photos picked in the prompt, uploaded once the visit is logged.
+	let markPhotos = $state<File[]>([]);
 
 	const item = $derived(row.item);
 	const name = $derived(
@@ -372,13 +379,14 @@
 	async function logVisit(
 		date?: string,
 		people: string[] | undefined = hasCompany ? picked : undefined,
-		details?: VisitDetails
+		details?: VisitDetails,
+		photos: File[] = []
 	) {
 		if (!onLogVisit || logging) return;
 		logging = true;
 		try {
 			if (askingDate && noTravelers) return;
-			const result = await onLogVisit(row, date, people, details);
+			const result = await onLogVisit(row, date, people, details, photos);
 			if (result === 'date_required') {
 				// Ask for the date, keeping who they just checked.
 				openPrompt(true, people);
@@ -403,6 +411,7 @@
 			markRating = null;
 			markNote = '';
 			markCost = noCost();
+			markPhotos = [];
 		}
 		picked = collection
 			? initialTravelers(
@@ -440,8 +449,9 @@
 						...(cost.amount !== null ? { cost: cost.amount, cost_currency: cost.currency } : {})
 					}
 				: undefined;
-		if (hasProjectedDate && !dateRequired) void logVisit(undefined, undefined, details);
-		else if (visitDate) void logVisit(visitDate, undefined, details);
+		const photos = askingDate && hasCompany ? markPhotos : [];
+		if (hasProjectedDate && !dateRequired) void logVisit(undefined, undefined, details, photos);
+		else if (visitDate) void logVisit(visitDate, undefined, details, photos);
 	}
 
 	// The visit's rating, note and cost on a visited row, changed from the ⋯ menu's dialog, which stays open
@@ -454,6 +464,7 @@
 	let draftRating = $state<number | null>(null);
 	let draftNotes = $state('');
 	let draftCost = $state<MoneyValue>(noCost());
+	let draftPhotos = $state<File[]>([]);
 	const visitRating = $derived(visit?.rating ?? null);
 	const visitNotes = $derived(visit?.notes ?? '');
 	const showVisitMeta = $derived(isLogged && !planned && !continuation);
@@ -462,7 +473,7 @@
 		if (!onUpdateVisit || !recordedVisit || savingVisit) return;
 		savingVisit = true;
 		try {
-			if (await onUpdateVisit(recordedVisit, fields)) editingVisit = false;
+			if (await onUpdateVisit(recordedVisit, fields, draftPhotos)) editingVisit = false;
 		} finally {
 			savingVisit = false;
 		}
@@ -472,11 +483,27 @@
 		draftRating = visitRating;
 		draftNotes = visitNotes;
 		draftCost = toMoneyValue(visit?.cost ?? null, visit?.cost_currency, defaultCurrency);
+		draftPhotos = [];
 		editingVisit = true;
 	}
 </script>
 
 <svelte:window onpointerdown={dismissOutside} onkeydown={dismissOnEscape} />
+
+<!-- Optional photos for the visit, uploaded once it is saved. -->
+{#snippet photoPicker(onpick: (files: File[]) => void, disabled = false)}
+	<label class="flex flex-col gap-1 text-sm">
+		<span class="text-base-content/70">{$t('visits.add_photos')}</span>
+		<input
+			type="file"
+			accept="image/*"
+			multiple
+			class="file-input file-input-sm w-full"
+			{disabled}
+			onchange={(event) => onpick(Array.from(event.currentTarget.files ?? []))}
+		/>
+	</label>
+{/snippet}
 
 <div
 	id={!continuation && row.type
@@ -742,6 +769,7 @@
 									{defaultCurrency}
 									on:change={(event) => (markCost = event.detail)}
 								/>
+								{@render photoPicker((files) => (markPhotos = files))}
 								{#if !hasProjectedDate || dateRequired}
 									<input
 										type="date"
@@ -938,6 +966,7 @@
 					{defaultCurrency}
 					on:change={(event) => (draftCost = event.detail)}
 				/>
+				{@render photoPicker((files) => (draftPhotos = files), savingVisit)}
 				<div class="modal-action mt-0">
 					<button
 						type="button"
