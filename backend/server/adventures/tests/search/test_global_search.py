@@ -1,6 +1,6 @@
 from rest_framework.test import APITestCase
 
-from adventures.models import Checklist, Collection, Location, Lodging, Note
+from adventures.models import Activity, Checklist, Collection, Location, Lodging, Note
 from users.models import CustomUser
 from worldtravel.models import City, Country, Region, VisitedCity
 
@@ -174,3 +174,60 @@ class GlobalSearchAPITestCase(APITestCase):
             first_non_location = next(i for i, t in enumerate(types) if t != 'location')
             self.assertEqual(types[0], 'location')
             self.assertTrue(all(t == 'location' for t in types[:first_non_location]))
+
+
+class MemberSearchTests(APITestCase):
+    """A member finds what anyone added to a trip they are on; someone outside it finds none of it."""
+
+    def setUp(self):
+        from datetime import date
+
+        from adventures.services.day_plan import get_day_by_index
+        from adventures.services.day_plan.conversion import convert_collection
+
+        self.owner = CustomUser.objects.create_user(username='kyoto-owner', password='pw-123456789')
+        self.member = CustomUser.objects.create_user(username='kyoto-member', password='pw-123456789')
+        self.outsider = CustomUser.objects.create_user(username='kyoto-outsider', password='pw-123456789')
+        self.trip = Collection.objects.create(
+            user=self.owner, name='Kyoto', type='trip', start_date=date(2026, 4, 1), end_date=date(2026, 4, 3)
+        )
+        convert_collection(self.trip)
+        self.trip.shared_with.add(self.member)
+        self.lodging = Lodging.objects.create(user=self.owner, name='Gion Ryokan', collection=self.trip)
+        self.shrine = Location.objects.create(user=self.owner, name='Fushimi Inari Shrine', is_public=False)
+        self.shrine.collections.add(self.trip)
+        self.day = get_day_by_index(self.trip, 2)
+        self.hike = Activity.objects.create(user=self.owner, day=self.day, name='Mount Inari hike')
+
+    def _hits(self, user, query):
+        self.client.force_authenticate(user=user)
+        response = self.client.get(f'/api/search/?q={query}')
+        self.assertEqual(response.status_code, 200)
+        return {(hit['type'], hit['id']): hit for hit in response.json()['results']}
+
+    def test_member_finds_lodging_added_by_owner(self):
+        hits = self._hits(self.member, 'ryokan')
+        hit = hits[('lodging', str(self.lodging.id))]
+        self.assertEqual(hit['url'], f'/collections/{self.trip.id}')
+        self.assertEqual(hit['meta']['collection_name'], 'Kyoto')
+
+    def test_member_finds_a_location_in_the_trip_they_never_visited(self):
+        hits = self._hits(self.member, 'fushimi')
+        self.assertEqual(hits[('location', str(self.shrine.id))]['url'], f'/locations/{self.shrine.id}')
+
+    def test_non_member_does_not_find_what_is_in_the_trip(self):
+        for query in ('ryokan', 'fushimi', 'inari hike'):
+            self.assertEqual(self._hits(self.outsider, query), {}, query)
+
+    def test_day_activity_links_to_its_day(self):
+        for user in (self.owner, self.member):
+            hit = self._hits(user, 'inari hike')[('activity', str(self.hike.id))]
+            self.assertEqual(hit['url'], f'/collections/{self.trip.id}?view=itinerary&day={self.day.index}')
+            self.assertEqual(hit['subtitle'], 'Kyoto')
+
+    def test_ideas_activity_links_to_its_trip(self):
+        self.hike.day = None
+        self.hike.collection = self.trip
+        self.hike.save()
+        hit = self._hits(self.member, 'inari hike')[('activity', str(self.hike.id))]
+        self.assertEqual(hit['url'], f'/collections/{self.trip.id}')

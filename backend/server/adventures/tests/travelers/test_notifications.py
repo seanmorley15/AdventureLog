@@ -612,3 +612,63 @@ class InviteNoticeTests(NotificationTestBase):
         self.as_user(self.stranger)
         row = self.client.get('/api/notifications/').json()['results'][0]
         self.assertEqual(row['collection_name'], '')
+
+
+class TripNoticeTests(NotificationTestBase):
+    """
+    Members are told when the owner deletes the trip, and the owner when an invitation is answered or
+    a member leaves. In the app only; each keeps the trip's name.
+    """
+
+    def _invite(self):
+        self.as_user(self.owner)
+        response = self.client.post(
+            f'/api/collections/{self.trip.id}/invites/', {'user': str(self.stranger.uuid), 'role': 'editor'}, format='json'
+        )
+        self.assertEqual(response.status_code, 201)
+
+    def _row(self, user):
+        self.as_user(user)
+        return self.client.get('/api/notifications/').json()['results'][0]
+
+    def test_members_notified_when_trip_deleted(self):
+        self.as_user(self.owner)
+        self.assertEqual(self.client.delete(f'/api/collections/{self.trip.id}/').status_code, 204)
+        for member in (self.editor, self.viewer):
+            note = Notification.objects.get(user=member)
+            self.assertEqual((note.kind, note.actor_user), ('collection_deleted', self.owner))
+        self.assertFalse(Notification.objects.filter(user=self.owner).exists())
+        self.assertEqual(queued_jobs('adventures.send_traveler_added_email').count(), 0)
+        # The trip is gone: the row still names it, with no link.
+        row = self._row(self.editor)
+        self.assertEqual((row['kind'], row['collection_name'], row['collection_id']), ('collection_deleted', 'Lofoten', None))
+        self.assertEqual(row['actor']['name'], 'owner')
+
+    def test_owner_notified_on_accept(self):
+        self._invite()
+        self.as_user(self.stranger)
+        self.assertEqual(self.client.post(f'/api/collections/{self.trip.id}/invitation/accept/').status_code, 200)
+        note = Notification.objects.get(user=self.owner)
+        self.assertEqual((note.kind, note.actor_user), ('invite_accepted', self.stranger))
+        row = self._row(self.owner)
+        self.assertEqual((row['collection_name'], row['collection_id']), ('Lofoten', str(self.trip.id)))
+        self.assertEqual(row['actor']['name'], 'stranger')
+
+    def test_owner_notified_on_decline(self):
+        self._invite()
+        self.as_user(self.stranger)
+        self.assertEqual(self.client.post(f'/api/collections/{self.trip.id}/invitation/decline/').status_code, 204)
+        note = Notification.objects.get(user=self.owner)
+        self.assertEqual((note.kind, note.actor_user, note.data['collection_name']), ('invite_declined', self.stranger, 'Lofoten'))
+
+    def test_owner_notified_when_a_member_leaves(self):
+        self.as_user(self.editor)
+        self.assertEqual(self.client.post(f'/api/collections/{self.trip.id}/leave/', {}, format='json').status_code, 204)
+        note = Notification.objects.get(user=self.owner)
+        self.assertEqual((note.kind, note.actor_user, note.data['collection_name']), ('member_left', self.editor, 'Lofoten'))
+        self.assertFalse(Notification.objects.filter(user=self.editor).exists())
+
+    def test_removing_a_member_tells_only_them(self):
+        self.as_user(self.owner)
+        self.assertEqual(self.client.delete(f'/api/collections/{self.trip.id}/members/{self.editor.uuid}/').status_code, 204)
+        self.assertEqual(list(Notification.objects.values_list('user__username', 'kind')), [('editor', 'collection_member_removed')])

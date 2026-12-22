@@ -22,6 +22,14 @@
 
 	let { item, onnavigate, onremoved }: Props = $props();
 
+	// About the trip itself: these keep its name even once it is gone.
+	const TRIP_NOTICES: Partial<Record<NotificationItem['kind'], string>> = {
+		collection_deleted: 'notifications.deleted_trip',
+		invite_accepted: 'notifications.accepted_invite',
+		invite_declined: 'notifications.declined_invite',
+		member_left: 'notifications.left_trip'
+	};
+
 	let busy = $state(false);
 	let removed = $state(false);
 	// You are the only one on the visit, so leaving deletes it: asked first.
@@ -70,6 +78,10 @@
 			return item.collection_name
 				? $t('notifications.removed_you_from', { values })
 				: $t('notifications.removed_you_from_unnamed', { values });
+		}
+		const tripNotice = TRIP_NOTICES[item.kind];
+		if (tripNotice) {
+			return $t(tripNotice, { values: { name, trip: item.collection_name } });
 		}
 		if (item.kind === 'visit_traveler_removed') {
 			if (summary) {

@@ -154,7 +154,11 @@ class RoleTests(AudienceTestBase):
         self.assertFalse(CollectionMember.objects.filter(collection=self.trip, user=self.editor).exists())
         self.hut.refresh_from_db()
         self.assertEqual(self.hut.user, self.owner)
-        self.assertTrue(own.collections.filter(pk=self.trip.pk).exists())
+        # The editor keeps their own place, out of the trip; the trip keeps its own copy, owned by its owner.
+        own.refresh_from_db()
+        self.assertEqual(own.user, self.editor)
+        self.assertFalse(own.collections.filter(pk=self.trip.pk).exists())
+        self.assertTrue(self.trip.locations.filter(name='Editor cafe', user=self.owner).exists())
 
 
 class StoryTests(AudienceTestBase):

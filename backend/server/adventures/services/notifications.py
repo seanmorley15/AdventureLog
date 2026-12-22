@@ -1,14 +1,19 @@
 """
 The notification inbox: things that happened to a person that they did not do themselves.
 
-There are two kinds. ``visit_traveler_added``: someone put you on a visit. It is written by the
+The visit kinds. ``visit_traveler_added``: someone put you on a visit. It is written by the
 rules in ``services/travelers.py`` with an explicit ``actor``; no actor means no notification, so
 copies made when someone leaves, joining yourself, the owner default, restores and imports stay silent.
 The one exception is a guest link (no account) logging a visit that names nobody: the owner default
-then puts the location owner on it, and they are told. ``collection_member_removed``: the owner took
-you out of a collection (``member_removed``), with how many locations were copied to your account; it
-sends no e-mail. ``visit_traveler_removed``: the location owner took you off visits
-(``travelers_removed``, batched like additions, no e-mail). The visit kinds store ``visit_ids``, every visit they are about (``notification_review``).
+then puts the location owner on it, and they are told. ``visit_traveler_removed``: the location owner
+took you off visits (``travelers_removed``, batched like additions, no e-mail). The visit kinds store
+``visit_ids``, every visit they are about (``notification_review``).
+
+The collection kinds (``_collection_notice``), in the app only, each keeping the collection's name:
+the owner removed you (``collection_member_removed``, with how many locations were copied to your
+account), invited you (``collection_invite``) or deleted a collection you were in
+(``collection_deleted``); and, for the owner, someone accepted or declined an invitation
+(``invite_accepted``, ``invite_declined``) or left (``member_left``).
 
 Wrap a request that adds people to many visits in ``batch()`` and each person gets one notification
 with a count instead of one per visit. Each person gets at most one e-mail from the same actor about
@@ -356,10 +361,11 @@ def send_traveler_added_email(note, page_url=None, fail_silently=True):
     )
 
 
-def member_removed(collection, user, actor, copied):
+def _collection_notice(user, kind, actor, collection, **extra):
     """
-    Tell ``user`` that ``actor`` removed them from ``collection`` and ``copied`` locations were
-    copied to their account. In the app only. Never raises: it must not break the removal.
+    One in-app notice to ``user`` about ``collection``, by ``actor`` (a user or a request). It keeps
+    the collection's name, so it still reads right once ``user`` is out of it or it is deleted. No
+    e-mail. Never raises: it must not break the change it describes.
     """
     from adventures.models import Notification
     from adventures.services.activity_log import actor_for
@@ -369,36 +375,52 @@ def member_removed(collection, user, actor, copied):
         with transaction.atomic():
             Notification.objects.create(
                 user=user,
-                kind=Notification.Kind.COLLECTION_MEMBER_REMOVED,
+                kind=kind,
                 actor_user=actor_user,
                 actor_name=actor_name[:150],
-                data={'collection_id': str(collection.pk), 'collection_name': collection.name, 'copied': copied},
+                data={'collection_id': str(collection.pk), 'collection_name': collection.name, **extra},
             )
     except Exception:
-        logger.exception('Could not tell user %s they were removed', getattr(user, 'pk', None))
+        logger.exception('Could not send a %s notice to user %s', kind, getattr(user, 'pk', None))
+
+
+def member_removed(collection, user, actor, copied):
+    """Tell ``user`` that ``actor`` removed them from ``collection`` and ``copied`` locations were copied to them."""
+    from adventures.models import Notification
+
+    _collection_notice(user, Notification.Kind.COLLECTION_MEMBER_REMOVED, actor, collection, copied=copied)
 
 
 def collection_invited(invite):
-    """
-    Tell the invitee that the owner invited them to a collection. In the app only. Never raises:
-    it must not break the invitation.
-    """
+    """Tell the invitee that the owner invited them to a collection."""
     from adventures.models import Notification
-    from adventures.services.activity_log import actor_for
 
-    collection = invite.collection
-    try:
-        actor_user, actor_name = actor_for(collection.user)
-        with transaction.atomic():
-            Notification.objects.create(
-                user=invite.invited_user,
-                kind=Notification.Kind.COLLECTION_INVITE,
-                actor_user=actor_user,
-                actor_name=actor_name[:150],
-                data={'collection_id': str(collection.pk), 'collection_name': collection.name},
-            )
-    except Exception:
-        logger.exception('Could not tell user %s about an invitation', getattr(invite.invited_user, 'pk', None))
+    _collection_notice(
+        invite.invited_user, Notification.Kind.COLLECTION_INVITE, invite.collection.user, invite.collection
+    )
+
+
+def collection_deleted(collection, actor):
+    """Before ``collection`` is deleted by ``actor`` (its owner, who is never a member): tell each member."""
+    from adventures.models import Notification
+
+    for member in collection.shared_with.all():
+        _collection_notice(member, Notification.Kind.COLLECTION_DELETED, actor, collection)
+
+
+def invite_answered(collection, actor, accepted):
+    """Tell the owner that ``actor`` accepted (or declined) the invitation to ``collection``."""
+    from adventures.models import Notification
+
+    kind = Notification.Kind.INVITE_ACCEPTED if accepted else Notification.Kind.INVITE_DECLINED
+    _collection_notice(collection.user, kind, actor, collection)
+
+
+def member_left(collection, actor):
+    """Tell the owner that ``actor`` left ``collection``."""
+    from adventures.models import Notification
+
+    _collection_notice(collection.user, Notification.Kind.MEMBER_LEFT, actor, collection)
 
 
 def clear_invite_notification(collection_id, user_id):
@@ -444,12 +466,20 @@ def _added_visit_ids(note):
     return {str(pk) for pk in ids if pk}
 
 
+# Kinds about the collection itself, which show the name it had then once the recipient is out of
+# it or it is gone. An invitee is not a member yet, but was invited on purpose: they may see it.
+KEEPS_COLLECTION_NAME = frozenset({
+    'collection_member_removed', 'collection_invite', 'collection_deleted',
+    'invite_accepted', 'invite_declined', 'member_left',
+})
+
+
 def serialize_notifications(notes, user):
     """
     Notifications as their recipient sees them. The place and trip names are read again now:
     when the recipient can no longer read the place (public, theirs, or in a collection they own
-    or belong to) or is no longer a member of the trip, they are left out. A removal from a trip
-    keeps the trip's name as it was then (they are, by then, no longer a member), but not its id.
+    or belong to) or is no longer a member of the trip, they are left out. The kinds about the trip
+    itself (``KEEPS_COLLECTION_NAME``: a removal, a deleted trip, ...) keep its name as it was then, but not its id.
     The places and memberships are read once for the whole page, so each row costs nothing more.
     """
     from django.db.models import Q
@@ -493,12 +523,10 @@ def serialize_notifications(notes, user):
         if collection is not None and str(collection.pk) not in mine:
             collection = None
         removed = note.kind == Notification.Kind.COLLECTION_MEMBER_REMOVED
-        # An invitee is not a member yet, but was invited on purpose: they may see the name.
-        invited = note.kind == Notification.Kind.COLLECTION_INVITE
         if collection is not None:
             collection_name = collection.name
         else:
-            collection_name = data.get('collection_name', '') if removed or invited else ''
+            collection_name = data.get('collection_name', '') if note.kind in KEEPS_COLLECTION_NAME else ''
         rows.append({
             'id': str(note.pk),
             'kind': note.kind,

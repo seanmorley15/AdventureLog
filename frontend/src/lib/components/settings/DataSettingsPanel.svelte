@@ -124,7 +124,7 @@
 				{/each}
 			</div>
 			<div class="space-y-2">
-				{#each [[$t('navbar.settings')], [$t('navbar.profile')], [$t('settings.integrations_settings')]] as [label]}
+				{#each [[$t('settings.collections_shared_with_you')], [$t('navbar.settings')], [$t('navbar.profile')], [$t('settings.integrations_settings')]] as [label]}
 					<div class="flex justify-between"><span>{label}</span><span>❌</span></div>
 				{/each}
 			</div>
@@ -144,7 +144,10 @@
 			<h3 class="font-semibold mb-2">📥 {$t('settings.restore_data')}</h3>
 			<p class="text-sm text-base-content/80 mb-4">{$t('settings.restore_data_desc')}</p>
 			<div class="alert alert-warning py-2 mb-4 text-sm">
-				<span>⚠️ {$t('settings.data_override_warning')}</span>
+				<div>
+					<p class="font-semibold">⚠️ {$t('settings.data_override_warning')}</p>
+					<p>{$t('settings.data_override_warning_desc')}</p>
+				</div>
 			</div>
 			<form
 				method="post"

@@ -4315,7 +4315,8 @@ paths:
       description: Owner only. Deletes the collection; records in it that belong to
         you stay. People who travelled to a place in it and can no longer reach it
         get their own copy with their visits. `GET /api/collections/{id}/deletion-preview/`
-        says who that would be and what would go with it.
+        says who that would be and what would go with it. Each member gets a `collection_deleted`
+        notification.
       summary: Delete a collection
       parameters:
       - in: header
@@ -4888,8 +4889,9 @@ paths:
   /api/collections/{id}/invitation/accept/:
     post:
       operationId: collections_accept_invite
-      description: Joins the collection with the role you were invited with and returns
-        it as a card.
+      description: |-
+        Joins the collection with the role you were invited with and returns it as a card. The owner
+        gets an `invite_accepted` notification.
       summary: Accept an invitation
       parameters:
       - in: path
@@ -4942,6 +4944,7 @@ paths:
   /api/collections/{id}/invitation/decline/:
     post:
       operationId: collections_decline_invite
+      description: The owner gets an `invite_declined` notification.
       summary: Decline an invitation
       parameters:
       - in: path
@@ -5131,6 +5134,7 @@ paths:
         so they are only in your copies (other people's stay where they are).
         A visit you were the only traveler on is deleted, with what others added to it.
         `GET …/leave-preview/` says how many locations and such uploads that is, and `my_uploads`.
+        The owner gets a `member_left` notification.
       summary: Leave a collection
       parameters:
       - in: path
@@ -19896,6 +19900,10 @@ components:
             * `collection_member_removed` - Removed from a collection
             * `visit_traveler_removed` - Removed from a visit
             * `collection_invite` - Invited to a collection
+            * `collection_deleted` - A collection was deleted
+            * `invite_accepted` - An invitation was accepted
+            * `invite_declined` - An invitation was declined
+            * `member_left` - A member left a collection
         actor:
           allOf:
           - $ref: '#/components/schemas/NotificationActor'
@@ -19922,8 +19930,9 @@ components:
         collection_name:
           type: string
           description: Empty when you are no longer a member of the trip, except for
-            `collection_member_removed`, which keeps the name it had when you were
-            removed.
+            the kinds about the trip itself (`collection_member_removed`, `collection_invite`,
+            `collection_deleted`, `invite_accepted`, `invite_declined`, `member_left`),
+            which keep the name it had then.
         copied:
           type: integer
           nullable: true
@@ -20003,12 +20012,20 @@ components:
       - collection_member_removed
       - visit_traveler_removed
       - collection_invite
+      - collection_deleted
+      - invite_accepted
+      - invite_declined
+      - member_left
       type: string
       description: |-
         * `visit_traveler_added` - Added to a visit
         * `collection_member_removed` - Removed from a collection
         * `visit_traveler_removed` - Removed from a visit
         * `collection_invite` - Invited to a collection
+        * `collection_deleted` - A collection was deleted
+        * `invite_accepted` - An invitation was accepted
+        * `invite_declined` - An invitation was declined
+        * `member_left` - A member left a collection
     NotificationVisit:
       type: object
       properties:

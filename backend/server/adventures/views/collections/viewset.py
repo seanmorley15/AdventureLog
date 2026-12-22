@@ -51,7 +51,7 @@ from core import pagination
 from core.exceptions import APIError
 from core.sync import ClientIdsMixin, ConditionalWritesMixin
 from core.serializers import validated
-from adventures.services import day_plan, traveler_previews, travelers
+from adventures.services import day_plan, notifications, traveler_previews, travelers
 from adventures.throttling import SharingPreviewThrottle
 from adventures.serializers.sharing import (
     BulkUnlinkPreviewSerializer,
@@ -85,7 +85,8 @@ from .sharing import SharingActionsMixin
     destroy=extend_schema(
         description='Owner only. Deletes the collection; records in it that belong to you stay. People who travelled '
         'to a place in it and can no longer reach it get their own copy with their visits. '
-        '`GET /api/collections/{id}/deletion-preview/` says who that would be and what would go with it.',
+        '`GET /api/collections/{id}/deletion-preview/` says who that would be and what would go with it. '
+        'Each member gets a `collection_deleted` notification.',
         responses={204: OpenApiResponse(description='Deleted.')},
     ),
 )
@@ -106,6 +107,12 @@ class CollectionViewSet(
     serializer_class = CollectionSerializer
     permission_classes = [CollectionShared]
     pagination_class = pagination.StandardResultsSetPagination
+
+    def perform_destroy(self, instance):
+        # Told first, while the members are still on it; the notices keep its name, not a link to it.
+        with transaction.atomic():
+            notifications.collection_deleted(instance, self.request)
+            instance.delete()
 
     @extend_schema(responses=CollectionDeletePreviewSerializer)
     @action(detail=True, methods=['get'], url_path='deletion-preview', throttle_classes=[SharingPreviewThrottle])

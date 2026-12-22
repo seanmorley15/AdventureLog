@@ -1162,7 +1162,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a collection
-         * @description Owner only. Deletes the collection; records in it that belong to you stay. People who travelled to a place in it and can no longer reach it get their own copy with their visits. `GET /api/collections/{id}/deletion-preview/` says who that would be and what would go with it.
+         * @description Owner only. Deletes the collection; records in it that belong to you stay. People who travelled to a place in it and can no longer reach it get their own copy with their visits. `GET /api/collections/{id}/deletion-preview/` says who that would be and what would go with it. Each member gets a `collection_deleted` notification.
          */
         delete: operations["collections_destroy"];
         options?: never;
@@ -1352,7 +1352,8 @@ export interface paths {
         put?: never;
         /**
          * Accept an invitation
-         * @description Joins the collection with the role you were invited with and returns it as a card.
+         * @description Joins the collection with the role you were invited with and returns it as a card. The owner
+         *     gets an `invite_accepted` notification.
          */
         post: operations["collections_accept_invite"];
         delete?: never;
@@ -1370,7 +1371,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Decline an invitation */
+        /**
+         * Decline an invitation
+         * @description The owner gets an `invite_declined` notification.
+         */
         post: operations["collections_decline_invite"];
         delete?: never;
         options?: never;
@@ -1427,14 +1431,18 @@ export interface paths {
         put?: never;
         /**
          * Leave a collection
-         * @description For members. Places you own that are in it stay yours and stay linked, and so do your visits
-         *     at places you still reach through another collection. You are taken off every visit at the
+         * @description For members. Places you own that are in it stay yours, untouched, and leave it: the collection
+         *     keeps its own copy of each, owned by its owner, with its stops and the visits others were on there
+         *     (one you shared is split, and you keep your own on the original; on one only you were on, what
+         *     others added is deleted). Your visits at places you still reach through another collection stay
+         *     as they are. You are taken off every visit at the
          *     other locations in it; with `keep_copies` (the default) each of those you travelled to is
          *     first copied to your account, under its own name, with your visits, and with `take_uploads` (the
          *     default) the photos, files and activities you added to those visits are taken out of the originals,
          *     so they are only in your copies (other people's stay where they are).
          *     A visit you were the only traveler on is deleted, with what others added to it.
          *     `GET …/leave-preview/` says how many locations and such uploads that is, and `my_uploads`.
+         *     The owner gets a `member_left` notification.
          */
         post: operations["collections_leave"];
         delete?: never;
@@ -1523,7 +1531,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a member
-         * @description Owner only. Places they created in the collection belong to the owner and stay. They keep their history: each location in it they travelled to, do not own and reach through no other collection is copied to their account with their visits, and they are taken off the original visits. A visit they were the only traveler on is deleted, with what others added to it. They get a `collection_member_removed` notification saying how many locations were copied. `GET …/members/{user_uuid}/removal-preview/` says what that would be.
+         * @description Owner only. Places they created in the collection belong to the owner and stay. They keep their history: each location in it they travelled to, do not own and reach through no other collection is copied to their account with their visits, and they are taken off the original visits. A visit they were the only traveler on is deleted, with what others added to it. Locations they own stay theirs and leave the collection, which keeps its own copy of each (see `POST …/leave/`). They get a `collection_member_removed` notification saying how many locations were copied. `GET …/members/{user_uuid}/removal-preview/` says what that would be.
          */
         delete: operations["collections_member_delete"];
         options?: never;
@@ -6852,6 +6860,10 @@ export interface components {
              *     * `collection_member_removed` - Removed from a collection
              *     * `visit_traveler_removed` - Removed from a visit
              *     * `collection_invite` - Invited to a collection
+             *     * `collection_deleted` - A collection was deleted
+             *     * `invite_accepted` - An invitation was accepted
+             *     * `invite_declined` - An invitation was declined
+             *     * `member_left` - A member left a collection
              */
             kind: components["schemas"]["NotificationKindEnum"];
             /** @description Who did it. */
@@ -6873,7 +6885,7 @@ export interface components {
              * @description The trip, while you are still a member.
              */
             collection_id: string | null;
-            /** @description Empty when you are no longer a member of the trip, except for `collection_member_removed`, which keeps the name it had when you were removed. */
+            /** @description Empty when you are no longer a member of the trip, except for the kinds about the trip itself (`collection_member_removed`, `collection_invite`, `collection_deleted`, `invite_accepted`, `invite_declined`, `member_left`), which keep the name it had then. */
             collection_name: string;
             /** @description `collection_member_removed` only (null otherwise): how many locations were copied to your account. */
             copied: number | null;
@@ -6906,9 +6918,13 @@ export interface components {
          *     * `collection_member_removed` - Removed from a collection
          *     * `visit_traveler_removed` - Removed from a visit
          *     * `collection_invite` - Invited to a collection
+         *     * `collection_deleted` - A collection was deleted
+         *     * `invite_accepted` - An invitation was accepted
+         *     * `invite_declined` - An invitation was declined
+         *     * `member_left` - A member left a collection
          * @enum {string}
          */
-        NotificationKindEnum: "visit_traveler_added" | "collection_member_removed" | "visit_traveler_removed" | "collection_invite";
+        NotificationKindEnum: "visit_traveler_added" | "collection_member_removed" | "visit_traveler_removed" | "collection_invite" | "collection_deleted" | "invite_accepted" | "invite_declined" | "member_left";
         NotificationVisit: {
             /** Format: uuid */
             id: string;

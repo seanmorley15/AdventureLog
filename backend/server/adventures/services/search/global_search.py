@@ -7,6 +7,7 @@ from typing import Any
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
 from django.db.models import Q, QuerySet
 
+from adventures.access.audience import member_collections_q
 from adventures.models import (
     Activity,
     Checklist,
@@ -200,13 +201,23 @@ def _collection_url(collection_id) -> str:
     return f'/collections/{collection_id}'
 
 
+def _my_collections(user: User):
+    """The collections ``user`` owns or is a member of (``member_collections_q``), as a subquery."""
+    return Collection.objects.filter(member_collections_q(user)).values('pk')
+
+
 def _search_locations(user: User, term: str, fetch_limit: int) -> tuple[list[SearchHit], int]:
-    """Your locations: the ones you own and the ones you travelled to in a trip you are on (``where_ive_been_q``)."""
+    """
+    Your locations (``where_ive_been_q``: the ones you own and the ones you travelled to) and every
+    location in a collection you own or are a member of.
+    """
     from adventures.services.travelers import where_ive_been_q
 
     vector = _search_vector('name', 'description', 'location')
     icontains_fields = ('name', 'description', 'location')
-    base_qs = Location.objects.filter(where_ive_been_q(user)).select_related('country', 'category')
+    base_qs = Location.objects.filter(
+        where_ive_been_q(user) | Q(collections__in=_my_collections(user))
+    ).select_related('country', 'category')
     matched = _apply_text_search(base_qs, vector, term, icontains_fields)
     qs = matched.order_by('-rank', '-updated_at')[:fetch_limit]
     total = matched.count()
@@ -274,8 +285,11 @@ def _search_collection_entity(
     vector_fields: tuple[str, ...],
     fetch_limit: int,
 ) -> tuple[list[SearchHit], int]:
+    """Yours, and everyone's in a collection you own or are a member of."""
     vector = _search_vector(*vector_fields)
-    base_qs = model.objects.filter(user=user).select_related('collection')
+    base_qs = model.objects.filter(
+        Q(user=user) | Q(collection__in=_my_collections(user))
+    ).select_related('collection')
     matched = _apply_text_search(base_qs, vector, term, vector_fields)
     qs = matched.order_by('-rank', '-updated_at')[:fetch_limit]
     total = matched.count()
@@ -304,18 +318,34 @@ def _search_collection_entity(
     return hits, total
 
 
+def _activity_link(activity: Activity) -> tuple[str, str, dict[str, Any]]:
+    """Where an activity hit goes, its subtitle and meta: its place, its trip day, or its trip's Ideas."""
+    if activity.visit_id:
+        location = activity.visit.location
+        return f'/locations/{location.id}', location.name, {'location_id': str(location.id), 'location_name': location.name}
+    collection = activity.day.collection if activity.day_id else activity.collection
+    if collection is None:
+        return '/locations', activity.sport_type, {}
+    url = _collection_url(collection.id)
+    if activity.day_id and activity.day.index is not None:
+        url += f'?view=itinerary&day={activity.day.index}'
+    return url, collection.name, {'collection_id': str(collection.id), 'collection_name': collection.name}
+
+
 def _search_activities(user: User, term: str, fetch_limit: int) -> tuple[list[SearchHit], int]:
+    """Yours, and everyone's on a day or in the Ideas of a collection you own or are a member of."""
     vector = _search_vector('name')
     icontains_fields = ('name',)
-    base_qs = Activity.objects.filter(user=user).select_related('visit__location')
+    mine = _my_collections(user)
+    base_qs = Activity.objects.filter(
+        Q(user=user) | Q(day__collection__in=mine) | Q(collection__in=mine)
+    ).select_related('visit__location', 'day__collection', 'collection')
     matched = _apply_text_search(base_qs, vector, term, icontains_fields)
     qs = matched.order_by('-rank', '-start_date')[:fetch_limit]
     total = matched.count()
     hits = []
     for activity in qs:
-        location = activity.visit.location if activity.visit_id else None
-        url = f'/locations/{location.id}' if location else '/locations'
-        subtitle = location.name if location else activity.sport_type
+        url, subtitle, meta = _activity_link(activity)
         score = float(activity.rank or 0) or PARTIAL_MATCH_SCORE
         hits.append(
             SearchHit(
@@ -325,7 +355,7 @@ def _search_activities(user: User, term: str, fetch_limit: int) -> tuple[list[Se
                 subtitle=subtitle,
                 url=url,
                 score=score,
-                meta={'location_id': str(location.id), 'location_name': location.name} if location else {},
+                meta=meta,
                 sort_key=_sort_key(
                     score,
                     entity_type='activity',

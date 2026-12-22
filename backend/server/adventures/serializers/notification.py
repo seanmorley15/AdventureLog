@@ -41,8 +41,9 @@ class NotificationSerializer(serializers.Serializer):
     location_name = serializers.CharField(help_text='Empty when you can no longer read the place.')
     collection_id = serializers.UUIDField(allow_null=True, help_text='The trip, while you are still a member.')
     collection_name = serializers.CharField(
-        help_text='Empty when you are no longer a member of the trip, except for `collection_member_removed`, '
-        'which keeps the name it had when you were removed.'
+        help_text='Empty when you are no longer a member of the trip, except for the kinds about the trip itself '
+        '(`collection_member_removed`, `collection_invite`, `collection_deleted`, `invite_accepted`, '
+        '`invite_declined`, `member_left`), which keep the name it had then.'
     )
     copied = serializers.IntegerField(
         allow_null=True,

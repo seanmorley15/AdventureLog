@@ -236,7 +236,8 @@ class SharingActionsMixin:
         """
         Accept an invitation
 
-        Joins the collection with the role you were invited with and returns it as a card.
+        Joins the collection with the role you were invited with and returns it as a card. The owner
+        gets an `invite_accepted` notification.
         """
         collection = self.get_object()
         invite = CollectionInvite.objects.filter(collection=collection, invited_user=request.user).first()
@@ -251,16 +252,22 @@ class SharingActionsMixin:
             username=request.user.username, role=invite.role,
         )
         invite.delete()
+        notifications.invite_answered(collection, request, accepted=True)
         return Response(UltraSlimCollectionSerializer(collection, context={'request': request}).data)
 
     @extend_schema(tags=['Sharing'], request=None, responses={204: _DELETED})
     @action(detail=True, methods=['post'], url_path='invitation/decline')
     def decline_invite(self, request, pk=None):
-        """Decline an invitation"""
+        """
+        Decline an invitation
+
+        The owner gets an `invite_declined` notification.
+        """
         collection = self.get_object()
         deleted, _ = CollectionInvite.objects.filter(collection=collection, invited_user=request.user).delete()
         if not deleted:
             raise NotFound('You have no invitation to this collection.')
+        notifications.invite_answered(collection, request, accepted=False)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
@@ -394,6 +401,7 @@ class SharingActionsMixin:
         so they are only in your copies (other people's stay where they are).
         A visit you were the only traveler on is deleted, with what others added to it.
         `GET …/leave-preview/` says how many locations and such uploads that is, and `my_uploads`.
+        The owner gets a `member_left` notification.
         """
         collection = self._member_leaving(request, pk)
         params = validated(LeaveCollectionSerializer, request.data)
@@ -408,6 +416,7 @@ class SharingActionsMixin:
             record_activity(
                 collection, request, CollectionActivity.Verb.MEMBER_REMOVED, username=request.user.username, left=True
             )
+            notifications.member_left(collection, request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # -- Travelers -----------------------------------------------------------------------

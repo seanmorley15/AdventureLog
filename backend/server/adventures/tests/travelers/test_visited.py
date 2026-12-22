@@ -230,7 +230,10 @@ class MemberPerspectiveTests(TravelerTestBase):
     def test_search_finds_a_place_the_member_travelled_to(self):
         hits = global_search(self.editor, 'Hut', types={'location'})['results']
         self.assertEqual([hit['id'] for hit in hits], [str(self.hut.id)])
-        self.assertEqual(global_search(self.viewer, 'Hut', types={'location'})['results'], [])
+        # A member who never went still finds the trip's places (OF-F11.1); someone outside it does not.
+        self.assertEqual([hit['id'] for hit in global_search(self.viewer, 'Hut', types={'location'})['results']],
+                         [str(self.hut.id)])
+        self.assertEqual(global_search(self.stranger, 'Hut', types={'location'})['results'], [])
 
     def test_duplicate_check_finds_a_place_travelled_to_and_says_whether_the_asker_visited(self):
         def matches(user):
