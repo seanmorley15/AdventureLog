@@ -2244,6 +2244,8 @@
 		"log_visit": "Mark visited",
 		"visited_by_others": "Visited by others",
 		"visited_by": "Visited by {names}",
+		"visit_planned": "Planned",
+		"ask_editor_to_mark": "Ask an editor to mark it visited",
 		"remove_stop_title": "Remove {name} from the plan?",
 		"remove_stop_keeps_visit_with": "The visit on {date} ({who}) stays in this trip's history.",
 		"remove_stop_keeps_visit": "The visit on {date} stays in this trip's history.",

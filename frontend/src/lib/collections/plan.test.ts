@@ -20,6 +20,9 @@ import {
 	recordedVisitId,
 	isTripVisit,
 	tripVisitOf,
+	rowVisit,
+	visitIsPlanned,
+	markVisitedAction,
 	tripVisitState,
 	tripVisitStatus,
 	visitBadgeDate,
@@ -410,6 +413,24 @@ describe('planPins visited', () => {
 		const [theirs] = planPins(trip(false));
 		expect(theirs).toMatchObject({ visited: false, visitedByOthers: true, visitId: 'v1' });
 	});
+
+	it('does not colour a stop whose visit has not started, as its row reads "Planned"', () => {
+		const later = trip(true);
+		later.locations[0].visits[0].start_date = '2026-06-05T00:00:00Z';
+		const now = new Date('2026-06-02T12:00:00Z');
+		const [planned] = planPins(later, now);
+		expect(planned).toMatchObject({ visited: false, visitedByOthers: false, visitId: 'v1' });
+		expect(planPins(trip(true), now)[0]).toMatchObject({ visited: true });
+	});
+
+	it("colours a second stop of a location by the trip's visit, as its row shows", () => {
+		const twice = trip(true);
+		twice.itinerary.push({ ...twice.itinerary[0], id: 'i2', day_index: 2, logged_visit: null });
+		twice.locations[0].visits[0].collection = 't1';
+		twice.locations[0].trip_visit = { you: true, others: [], dates: [], visit_ids: ['v1'] };
+		const [, second] = planPins(twice);
+		expect(second).toMatchObject({ visited: true, visitId: 'v1' });
+	});
 });
 
 describe('canBulkSelect', () => {
@@ -628,6 +649,148 @@ describe('tripVisitOf', () => {
 	it("is nothing when the location's visits belong to other trips", () => {
 		expect(tripVisitOf(trip, 'cabin')).toBeNull();
 		expect(tripVisitOf(trip, 'missing')).toBeNull();
+	});
+});
+
+describe("tripVisitOf with the server's trip visit state (P3-g)", () => {
+	// Another trip's visit reads with no trip (``collection`` is masked for people not on it), so
+	// on its dates it looks like an older visit with no trip; the server's state leaves it out.
+	const masked = { id: 'theirs', collection: null, start_date: '2026-06-03T00:00:00Z' };
+	const ours = { id: 'ours', collection: 't1', start_date: '2026-06-02T00:00:00Z' };
+	const legacy = { id: 'legacy', collection: null, start_date: '2026-06-01T00:00:00Z' };
+	const trip = (visitIds: string[] | null) =>
+		({
+			id: 't1',
+			start_date: '2026-06-01',
+			end_date: '2026-06-05',
+			locations: [
+				{
+					id: 'hut',
+					visits: [masked, ours, legacy],
+					...(visitIds
+						? { trip_visit: { you: false, others: [], dates: [], visit_ids: visitIds } }
+						: {})
+				}
+			]
+		}) as any;
+
+	it("picks only the trip's visits the server counted", () => {
+		expect(tripVisitOf(trip(['ours', 'legacy']), 'hut')?.id).toBe('ours');
+		expect(tripVisitOf(trip(['legacy']), 'hut')?.id).toBe('legacy');
+	});
+
+	it('shows nothing when the server counted none, even for a visit on the trip dates', () => {
+		expect(tripVisitOf(trip([]), 'hut')).toBeNull();
+	});
+
+	it('falls back to the trip and its dates without a server state', () => {
+		expect(tripVisitOf(trip(null), 'hut')?.id).toBe('theirs');
+	});
+});
+
+describe('rowVisit', () => {
+	const visits = [
+		{ id: 'v1', collection: 't1', start_date: '2026-06-01T00:00:00Z' },
+		{ id: 'v2', collection: 't1', start_date: '2026-06-02T00:00:00Z' }
+	];
+	const trip = {
+		id: 't1',
+		start_date: '2026-06-01',
+		end_date: '2026-06-05',
+		locations: [
+			{
+				id: 'hut',
+				visits,
+				trip_visit: { you: true, others: [], dates: [], visit_ids: ['v1', 'v2'] }
+			},
+			{ id: 'cabin', visits: [], trip_visit: { you: false, others: [], dates: [], visit_ids: [] } }
+		]
+	} as any;
+
+	it("is the stop's own visit when it logged one", () => {
+		const item = { object_id: 'hut', logged_visit: 'v1' } as any;
+		expect(rowVisit(trip, item, 'hut')).toEqual({ id: 'v1', visit: visits[0] });
+	});
+
+	it("is the trip's visit for a second stop of a visited location, and for a location off the plan", () => {
+		const second = { object_id: 'hut', logged_visit: null } as any;
+		expect(rowVisit(trip, second, 'hut')?.id).toBe('v2');
+		expect(rowVisit(trip, null, 'hut')?.id).toBe('v2');
+	});
+
+	it('is nothing for a location nobody visited on the trip', () => {
+		expect(rowVisit(trip, { object_id: 'cabin' } as any, 'cabin')).toBeNull();
+		expect(rowVisit(trip, null, 'cabin')).toBeNull();
+	});
+});
+
+describe('visitIsPlanned', () => {
+	const now = new Date('2026-06-02T12:00:00Z');
+
+	it('is true for a visit that starts after today, which reads as planned, not visited', () => {
+		expect(visitIsPlanned({ start_date: '2026-06-03T00:00:00Z' }, now)).toBe(true);
+	});
+
+	it('is false once the visit has started, today or earlier', () => {
+		expect(visitIsPlanned({ start_date: '2026-06-02T00:00:00Z' }, now)).toBe(false);
+		expect(visitIsPlanned({ start_date: '2026-05-30T00:00:00Z' }, now)).toBe(false);
+	});
+
+	it("reads today in the visit's own zone", () => {
+		// 12:00 UTC is already midnight on 3 June in Auckland: 17:00 there on 3 June has started.
+		const auckland = { start_date: '2026-06-03T05:00:00Z', timezone: 'Pacific/Auckland' };
+		expect(visitIsPlanned(auckland, now)).toBe(false);
+		expect(visitIsPlanned({ ...auckland, start_date: '2026-06-03T13:00:00Z' }, now)).toBe(true);
+	});
+
+	it('is false with no visit or no start', () => {
+		expect(visitIsPlanned(null, now)).toBe(false);
+		expect(visitIsPlanned({ start_date: null }, now)).toBe(false);
+	});
+});
+
+describe('markVisitedAction', () => {
+	const base = {
+		canModify: true,
+		member: true,
+		continuation: false,
+		isLocation: true,
+		logged: false,
+		placed: true,
+		signedIn: true,
+		stopDate: '2026-06-02',
+		today: '2026-06-02'
+	};
+
+	it('offers Mark visited to an editor', () => {
+		expect(markVisitedAction(base)).toBe('mark');
+	});
+
+	it('tells a viewer on the trip to ask an editor, where an editor would see Mark visited', () => {
+		expect(markVisitedAction({ ...base, canModify: false })).toBe('ask_editor');
+	});
+
+	it('says nothing to someone not on the trip', () => {
+		expect(markVisitedAction({ ...base, canModify: false, member: false })).toBeNull();
+	});
+
+	it('offers nothing where an editor would not see Mark visited', () => {
+		for (const viewer of [true, false]) {
+			const who = { ...base, canModify: !viewer };
+			expect(markVisitedAction({ ...who, logged: true })).toBeNull();
+			expect(markVisitedAction({ ...who, stopDate: '2026-06-03' })).toBeNull();
+			expect(markVisitedAction({ ...who, continuation: true })).toBeNull();
+			expect(markVisitedAction({ ...who, isLocation: false })).toBeNull();
+			expect(markVisitedAction({ ...who, placed: false, signedIn: false })).toBeNull();
+		}
+	});
+
+	it('offers it for an Ideas or undated row and a location off the plan', () => {
+		expect(markVisitedAction({ ...base, stopDate: null })).toBe('mark');
+		expect(markVisitedAction({ ...base, placed: false, stopDate: null })).toBe('mark');
+		expect(markVisitedAction({ ...base, canModify: false, placed: false, stopDate: null })).toBe(
+			'ask_editor'
+		);
 	});
 });
 

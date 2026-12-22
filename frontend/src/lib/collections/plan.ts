@@ -429,22 +429,29 @@ export function keepTripVisit(
 	return { location, stale: visitsKey(previous.visits) !== visitsKey(next.visits) };
 }
 
-/** One entry per placement that can be a pin. A span is a single entry. */
-export function planPins(collection: Collection): PlanPin[] {
+/**
+ * One entry per placement that can be a pin. A span is a single entry. A stop is coloured as its
+ * row reads (``rowVisit``): by its own visit, else the trip's visit to the location, and not at all
+ * while that visit has not started ("Planned", ``visitIsPlanned``).
+ */
+export function planPins(collection: Collection, now: Date = new Date()): PlanPin[] {
 	const pins: PlanPin[] = [];
 	for (const item of collection.itinerary ?? []) {
 		const type = placementType(item);
 		if (!type || !PIN_TYPES.has(type)) continue;
 		const ideas = !item.day && !item.is_global;
-		const visitId = item.logged_visit ?? null;
+		const shown = type === 'location' ? rowVisit(collection, item, String(item.object_id)) : null;
+		const visitId = type === 'location' ? (shown?.id ?? null) : (item.logged_visit ?? null);
 		// Only a stop's visit carries its travelers; a logged lodging or transport stays "visited".
 		const status = !visitId
 			? null
 			: type === 'location'
-				? tripVisitStatus(
-						findObject(collection, 'location', String(item.object_id)) as Location | null,
-						recordedVisit(collection, item)
-					)
+				? visitIsPlanned(shown?.visit, now)
+					? null
+					: tripVisitStatus(
+							findObject(collection, 'location', String(item.object_id)) as Location | null,
+							shown?.visit ?? null
+						)
 				: 'visited';
 		pins.push({
 			type,
@@ -586,9 +593,71 @@ export function tripVisitOf(collection: Collection, locationId: string): Visit |
 	const location = (collection.locations ?? []).find(
 		(entry) => String(entry.id) === String(locationId)
 	);
-	const visits = (location?.visits ?? []).filter((visit) => isTripVisit(collection, visit));
+	// The server's state names the trip's visits here. Another trip's visit reads with no trip to
+	// someone not on it, so the client's own rule (``isTripVisit``) is only for a payload without one.
+	const state = tripVisitState(location);
+	const counted = state ? new Set(state.visitIds) : null;
+	const visits = (location?.visits ?? []).filter((visit) =>
+		counted ? counted.has(String(visit.id)) : isTripVisit(collection, visit)
+	);
 	visits.sort((a, b) => String(b.start_date ?? '').localeCompare(String(a.start_date ?? '')));
 	return visits[0] ?? null;
+}
+
+/**
+ * The visit a location row shows: its own stop's, else the trip's visit to the location
+ * (``tripVisitOf``), for a location off the plan and for a second stop of one visited elsewhere on
+ * the trip. ``visit`` is null when the collection does not carry the stop's visit.
+ */
+export function rowVisit(
+	collection: Collection,
+	item: CollectionItineraryItem | null | undefined,
+	locationId: string
+): { id: string; visit: Visit | null } | null {
+	const own = recordedVisitId(collection, item);
+	if (own) return { id: own, visit: recordedVisit(collection, item) };
+	const trip = tripVisitOf(collection, locationId);
+	return trip ? { id: String(trip.id), visit: trip } : null;
+}
+
+/**
+ * A visit that has not started (older data, saved before visits had to be in the past): its row
+ * reads "Planned", not visited (``visitHasStarted``, the server's ``has_started``).
+ */
+export function visitIsPlanned(
+	visit: Parameters<typeof visitHasStarted>[0] | null | undefined,
+	now: Date = new Date()
+): boolean {
+	return Boolean(visit?.start_date) && !visitHasStarted(visit!, now);
+}
+
+/**
+ * What a location row offers for marking it visited: ``mark`` (Mark visited) for someone who can
+ * edit the trip, ``ask_editor`` (a hint) for a viewer on the trip where an editor would see Mark
+ * visited, else nothing. Not on a span's later day, a row already visited or a day still to come;
+ * off the plan it is a new visit, which needs an account (not a guest link).
+ */
+export function markVisitedAction(row: {
+	canModify: boolean;
+	/** The signed-in person is on the trip (its owner or a member, viewers included). */
+	member: boolean;
+	continuation: boolean;
+	isLocation: boolean;
+	logged: boolean;
+	placed: boolean;
+	signedIn: boolean;
+	stopDate: string | null;
+	today: string;
+}): 'mark' | 'ask_editor' | null {
+	const markable =
+		!row.continuation &&
+		row.isLocation &&
+		!row.logged &&
+		(row.placed || row.signedIn) &&
+		!(row.stopDate && row.stopDate > row.today);
+	if (!markable) return null;
+	if (row.canModify) return 'mark';
+	return row.member && row.signedIn ? 'ask_editor' : null;
 }
 
 /** The visit behind a logged stop, when the collection carries it. */

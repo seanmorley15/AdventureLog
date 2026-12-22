@@ -14,12 +14,12 @@
 		canUnlinkPlace,
 		clockValue,
 		dateOnly,
-		recordedVisit as findRecordedVisit,
-		recordedVisitId,
-		tripVisitOf,
+		markVisitedAction,
+		rowVisit,
 		tripVisitState,
 		tripVisitStatus,
 		visitBadgeDate,
+		visitIsPlanned,
 		initialTravelers,
 		markableToday,
 		type LogVisitResult,
@@ -40,6 +40,7 @@
 	import DotsVertical from '~icons/mdi/dots-vertical';
 	import DragVertical from '~icons/mdi/drag-vertical';
 	import CheckCircle from '~icons/mdi/check-circle';
+	import CalendarClock from '~icons/mdi/calendar-clock';
 	import Close from '~icons/mdi/close';
 	import Plus from '~icons/mdi/plus';
 	import PersonAvatar from '#lib/components/collections/discussion/PersonAvatar.svelte';
@@ -207,31 +208,37 @@
 			.join(' ');
 		return $t('itinerary.booked_not_on_day', { values: { when } });
 	});
-	// A location off the plan shows the trip's visit to it, if it has one.
-	const unplacedVisit = $derived(
-		row.type === 'location' && collection && !item ? tripVisitOf(collection, row.objectId) : null
+	// The stop's own visit; a location off the plan, or a second stop of one visited elsewhere on
+	// the trip, shows the trip's visit to it.
+	const shownVisit = $derived(
+		row.type === 'location' && collection ? rowVisit(collection, item, row.objectId) : null
 	);
 	const recordedVisit = $derived(
-		unplacedVisit
-			? unplacedVisit.id
-			: row.type === 'location' && collection
-				? recordedVisitId(collection, item)
-				: (item?.logged_visit ?? null)
+		row.type === 'location' && collection ? (shownVisit?.id ?? null) : (item?.logged_visit ?? null)
 	);
 	// A visit records a day that has happened: today in the trip's zone or on this device, whichever
 	// is later (the server accepts the same days from the zone the planner sends).
 	const today = $derived(markableToday(collection?.timezone));
 	const stopDate = $derived(dateOnly(item?.date));
-	// Mark visited is for stops, Ideas and unplaced trip locations; not on a day still to come.
-	const canLog = $derived(
-		canModify &&
-			!continuation &&
-			row.type === 'location' &&
-			!recordedVisit &&
-			// Off the plan it is a new visit, which needs an account (not a guest link).
-			Boolean(item || currentUserUuid) &&
-			!(stopDate && stopDate > today)
+	// Mark visited is for stops, Ideas and unplaced trip locations; not on a day still to come. A
+	// viewer on the trip is told to ask an editor instead.
+	const markAction = $derived(
+		markVisitedAction({
+			canModify,
+			member: Boolean(
+				currentUserUuid &&
+				(collection?.collaborators ?? []).some((person) => person.uuid === currentUserUuid)
+			),
+			continuation,
+			isLocation: row.type === 'location',
+			logged: Boolean(recordedVisit),
+			placed: Boolean(item),
+			signedIn: Boolean(currentUserUuid),
+			stopDate,
+			today
+		})
 	);
+	const canLog = $derived(markAction === 'mark');
 	// The date picked for a visit: today or earlier, and within the trip when it has dates.
 	const tripStart = $derived(dateOnly(collection?.start_date));
 	const tripEnd = $derived(dateOnly(collection?.end_date));
@@ -267,10 +274,9 @@
 	);
 	const needsPrompt = $derived((hasCompany && !oneTap) || !hasProjectedDate);
 
-	const visit = $derived(
-		unplacedVisit ??
-			(row.type === 'location' && collection ? findRecordedVisit(collection, item) : null)
-	);
+	const visit = $derived(shownVisit?.visit ?? null);
+	// A visit that has not started yet (older data) reads "Planned", not visited.
+	const planned = $derived(isLogged && visitIsPlanned(visit));
 	const travelers = $derived(visit?.travelers ?? []);
 	// The trip's visits to this location (``tripVisitState``): green "Visited" when they include
 	// you, otherwise it names who went.
@@ -282,6 +288,7 @@
 	const tripState = $derived(tripVisitState(tripLocation));
 	const visitState = $derived(isLogged ? tripVisitStatus(tripLocation, visit) : null);
 	const visitLabel = $derived.by(() => {
+		if (planned) return $t('itinerary.visit_planned');
 		if (visitState === 'visited') return $t('itinerary.visited');
 		const names = (
 			tripState ? tripState.others.map((person) => person.name) : travelers.map(travelerName)
@@ -295,6 +302,7 @@
 	const visitOn = $derived(visitDay ? formatDisplayDate(visitDay, dateFormat) : null);
 	const canJoin = $derived(
 		isLogged &&
+			!planned &&
 			!continuation &&
 			Boolean(currentUserUuid && onJoinVisit) &&
 			travelers.length > 0 &&
@@ -303,6 +311,7 @@
 
 	const canLeave = $derived(
 		isLogged &&
+			!planned &&
 			!continuation &&
 			Boolean(currentUserUuid && onLeaveVisit) &&
 			travelers.some((person) => person.uuid === currentUserUuid)
@@ -501,7 +510,7 @@
 	</div>
 
 	<!-- Below sm the visit status and its actions wrap onto their own line, under the name. -->
-	{#if isLogged || canLog}
+	{#if isLogged || canLog || markAction === 'ask_editor'}
 		<div
 			class="flex shrink-0 items-center gap-1 max-sm:order-last max-sm:w-full max-sm:flex-wrap max-sm:justify-end"
 		>
@@ -510,10 +519,14 @@
 					href={`/locations/${row.objectId}#visit-${recordedVisit}`}
 					class={[
 						'badge gap-1 px-2 py-3 font-medium',
-						visitState === 'visited' ? 'badge-success' : 'badge-ghost'
+						!planned && visitState === 'visited' ? 'badge-success' : 'badge-ghost'
 					]}
 				>
-					<CheckCircle class="h-3.5 w-3.5" />
+					{#if planned}
+						<CalendarClock class="h-3.5 w-3.5" />
+					{:else}
+						<CheckCircle class="h-3.5 w-3.5" />
+					{/if}
 					{visitLabel}{#if visitOn}<span class="font-normal opacity-80">· {visitOn}</span>{/if}
 				</a>
 				{#if travelers.length}
@@ -665,6 +678,8 @@
 						</div>
 					{/if}
 				</div>
+			{:else if markAction === 'ask_editor'}
+				<span class="text-xs text-base-content/60">{$t('itinerary.ask_editor_to_mark')}</span>
 			{/if}
 		</div>
 	{/if}
