@@ -2,7 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import requests
 from django.core.cache import cache
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
 from adventures.providers.recommendations import osm
 
@@ -13,10 +13,12 @@ def ok():
     return r
 
 
+@override_settings(OVERPASS_URL='')
 class OverpassMirrorTests(SimpleTestCase):
     def setUp(self):
         cache.clear()
         osm._mirror_unavailable_until.clear()
+        self.addCleanup(osm._mirror_unavailable_until.clear)
 
     def test_failed_mirror_is_skipped_on_the_next_search(self):
         calls = []
@@ -46,3 +48,11 @@ class OverpassMirrorTests(SimpleTestCase):
         with patch.object(osm.requests, 'post') as post:
             self.assertTrue(osm.execute_overpass_query('q5', timeout=5).error)
         post.assert_not_called()
+
+    @override_settings(OVERPASS_URL='http://overpass:8080/api/interpreter')
+    def test_configured_endpoint_never_falls_back_to_public_mirrors(self):
+        with patch.object(osm.requests, 'post', side_effect=requests.exceptions.ConnectTimeout) as post:
+            result = osm.execute_overpass_query('q6')
+        self.assertTrue(result.error)
+        post.assert_called_once()
+        self.assertEqual(post.call_args.args[0], 'http://overpass:8080/api/interpreter')
