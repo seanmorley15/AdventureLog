@@ -344,6 +344,17 @@
 	let canEdit = $derived(
 		adventure.can_edit ?? Boolean(user?.uuid && adventure.user?.uuid === user.uuid)
 	);
+	// The ⋯ menu shows only when it holds something: a viewer on someone else's location can get none.
+	let isOwnLocation = $derived(Boolean(user?.uuid) && user?.uuid === adventure.user?.uuid);
+	let hasMenuItems = $derived(
+		canMarkVisited ||
+			canEdit ||
+			isOwnLocation ||
+			Boolean(collection && canUnlinkPlace(collection, { object: adventure }, user?.uuid)) ||
+			Boolean(adventure.is_public) ||
+			Boolean(itineraryItem?.id) ||
+			Boolean(adventure.can_delete)
+	);
 	// "Added by you" only tells anyone something when others are on the collection too.
 	let collectionShared = $derived(
 		(collection?.shared_with?.length ?? 0) > 0 || (collection?.collaborators?.length ?? 0) > 1
@@ -513,7 +524,7 @@
 					<Launch class="h-5 w-5" />
 				</button>
 				{#if !readOnly}
-					{#if canEdit || (collection && user && collection.shared_with?.includes(user.uuid)) || (collection && user && collection.user == user.uuid)}
+					{#if hasMenuItems}
 						<CardActionsMenu
 							label={$t('adventures.location_actions') || 'Location actions'}
 							busy={isEditLoading || isLoadingDeletePreview}

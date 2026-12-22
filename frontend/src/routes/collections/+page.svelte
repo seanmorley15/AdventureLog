@@ -303,10 +303,9 @@
 
 			if (res.ok) {
 				// The answer is the collection just joined, as a card.
-				const joined = (await res.json()) as SlimCollection;
 				invites = invites.filter((i) => i.id !== invite.id);
 				addToast('success', `${$t('invites.accepted')} "${invite.name}"`);
-				sharedCollections = [joined, ...sharedCollections];
+				await goto(`/collections/${invite.collection}`);
 			} else {
 				const error = await res.json().catch(() => null);
 				addToast('error', apiErrorMessage(error, $t('invites.accept_failed')));
@@ -530,6 +529,9 @@
 															({invite.collection_user_first_name || ''}
 															{invite.collection_user_last_name || ''})
 														</p>
+														<span class="badge badge-outline badge-sm mt-1">
+															{$t(`share.role_chip_${invite.role}`)}
+														</span>
 													</div>
 												</div>
 											</div>

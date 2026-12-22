@@ -45,14 +45,18 @@ describe('LocationCard Remove from the trip', () => {
 
 	it("is not offered for someone else's place", async () => {
 		setup('editor', 'sam');
-		await page.getByRole('button', { name: 'Location actions' }).click();
-		await expect.element(page.getByText('Remove from Alps')).not.toBeInTheDocument();
+		// Nothing to offer, so no empty menu either.
+		await expect
+			.element(page.getByRole('button', { name: 'Location actions' }))
+			.not.toBeInTheDocument();
 	});
 
 	it('is not offered once the creator is a viewer', async () => {
 		setup('viewer', 'me');
-		await page.getByRole('button', { name: 'Location actions' }).click();
-		await expect.element(page.getByText('Remove from Alps')).not.toBeInTheDocument();
+		// Nothing to offer, so no empty menu either.
+		await expect
+			.element(page.getByRole('button', { name: 'Location actions' }))
+			.not.toBeInTheDocument();
 	});
 });
 
