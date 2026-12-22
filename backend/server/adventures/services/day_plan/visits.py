@@ -54,12 +54,13 @@ def _place_idea_on_visit_day(item, visit_day):
         move_placement(item.collection, item, day=day)
 
 def _add_details(visit, details):
-    """Give ``visit`` the rating and note the marker entered, where it has none: never replace one."""
+    """Give ``visit`` the rating, note and cost the marker entered, where it has none: never replace one."""
     blank = [field for field in details if getattr(visit, field) in (None, '')]
     for field in blank:
         setattr(visit, field, details[field])
     if blank:
-        visit.save(update_fields=[*blank, 'updated_at'])
+        # A cost is stored in two columns.
+        visit.save(update_fields=[*blank, *(['cost_currency'] if 'cost' in blank else []), 'updated_at'])
 
 
 def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name=None, details=None):
@@ -83,7 +84,7 @@ def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name
     has begun), so "today" on the marker's device is accepted and counts at once; a day that has
     begun in none of them is refused.
 
-    ``details`` is the ``rating`` and ``notes`` the marker entered: a new visit gets them, and a visit
+    ``details`` is the ``rating``, ``notes`` and ``cost`` (``Money``) the marker entered: a new visit gets them, and a visit
     already there gets each only where it has none (``_add_details``).
     """
     from adventures.models import Visit

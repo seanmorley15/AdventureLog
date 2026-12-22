@@ -2137,7 +2137,7 @@
 		"visit_rating": "Your rating of this visit",
 		"visit_cost": "What it cost",
 		"rate_stars": "{count, plural, one {# star} other {# stars}}",
-		"rate_or_note": "Rate or add a note"
+		"add_visit_details": "Add visit details"
 	},
 	"locations": {
 		"name_required": "A name is required",

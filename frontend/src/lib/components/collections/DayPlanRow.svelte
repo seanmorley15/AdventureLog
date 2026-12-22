@@ -49,6 +49,10 @@
 	import LastTravelerConfirm from '#lib/components/locations/LastTravelerConfirm.svelte';
 	import { travelerName, travelerPerson } from '#lib/travelers.js';
 	import StarInput from '#lib/components/shared/StarInput.svelte';
+	import MoneyInput from '#lib/components/shared/MoneyInput.svelte';
+	import { DEFAULT_CURRENCY, toMoneyValue } from '#lib/money.js';
+	import type { MoneyValue } from '#lib/types.js';
+	import { page } from '$app/state';
 
 	interface Props {
 		row: PlanRow;
@@ -153,9 +157,12 @@
 	/** The server wanted a date even though the trip seemed to have one. */
 	let dateRequired = $state(false);
 	let picked = $state<string[]>([]);
-	// The optional rating and note in the Mark visited prompt.
+	// The optional rating, note and cost in the Mark visited prompt; a cost starts in your currency.
+	const defaultCurrency: string = page.data?.user?.default_currency || DEFAULT_CURRENCY;
+	const noCost = (): MoneyValue => ({ amount: null, currency: defaultCurrency });
 	let markRating = $state<number | null>(null);
 	let markNote = $state('');
+	let markCost = $state<MoneyValue>(noCost());
 
 	const item = $derived(row.item);
 	const name = $derived(
@@ -391,10 +398,11 @@
 		// Keep the picked date on a day that has happened, within the trip.
 		if (visitDate > maxVisitDate) visitDate = maxVisitDate;
 		if (tripStart && visitDate < tripStart) visitDate = tripStart;
-		// Reopened for the date the server asked for, the rating and note typed stay.
+		// Reopened for the date the server asked for, the rating, note and cost typed stay.
 		if (!required) {
 			markRating = null;
 			markNote = '';
+			markCost = noCost();
 		}
 		picked = collection
 			? initialTravelers(
@@ -420,18 +428,23 @@
 
 	function confirmDate(event: SubmitEvent) {
 		event.preventDefault();
-		// Only what was entered in the prompt: nothing when the rating and note are left blank.
+		// Only what was entered in the prompt: nothing when the rating, note and cost are left blank.
 		const note = askingDate && hasCompany ? markNote.trim() : '';
 		const rating = askingDate && hasCompany ? markRating : null;
+		const cost = askingDate && hasCompany ? markCost : noCost();
 		const details =
-			rating !== null || note
-				? { ...(rating !== null ? { rating } : {}), ...(note ? { notes: note } : {}) }
+			rating !== null || note || cost.amount !== null
+				? {
+						...(rating !== null ? { rating } : {}),
+						...(note ? { notes: note } : {}),
+						...(cost.amount !== null ? { cost: cost.amount, cost_currency: cost.currency } : {})
+					}
 				: undefined;
 		if (hasProjectedDate && !dateRequired) void logVisit(undefined, undefined, details);
 		else if (visitDate) void logVisit(visitDate, undefined, details);
 	}
 
-	// The visit's rating and note on a visited row, changed from the ⋯ menu's dialog, which stays open
+	// The visit's rating, note and cost on a visited row, changed from the ⋯ menu's dialog, which stays open
 	// until the save lands (or fails: the planner says why).
 	const canEditVisit = $derived(
 		Boolean(onUpdateVisit && canModify && !readMode && currentUserUuid && recordedVisit && visit)
@@ -440,6 +453,7 @@
 	let editingVisit = $state(false);
 	let draftRating = $state<number | null>(null);
 	let draftNotes = $state('');
+	let draftCost = $state<MoneyValue>(noCost());
 	const visitRating = $derived(visit?.rating ?? null);
 	const visitNotes = $derived(visit?.notes ?? '');
 	const showVisitMeta = $derived(isLogged && !planned && !continuation);
@@ -457,6 +471,7 @@
 	function openVisitEditor() {
 		draftRating = visitRating;
 		draftNotes = visitNotes;
+		draftCost = toMoneyValue(visit?.cost ?? null, visit?.cost_currency, defaultCurrency);
 		editingVisit = true;
 	}
 </script>
@@ -557,8 +572,8 @@
 				</p>
 			{:else if secondary}
 				<!-- The visit's rating and a note mark ride on this line only, never adding one of their own,
-				     and come first so a long address cut off never takes them with it. "Rate or add a note"
-				     in the menu changes them. -->
+				     and come first so a long address cut off never takes them with it. "Add visit details"
+				     in the menu changes them (and the cost, never shown here). -->
 				<p class="truncate text-xs opacity-60">
 					{#if showVisitMeta && visitRating}★ {visitRating}{/if}{#if showVisitMeta && visitNotes}
 						<span title={visitNotes} aria-label={$t('adventures.note')} role="img"
@@ -721,6 +736,12 @@
 									placeholder={$t('adventures.note')}
 									aria-label={$t('adventures.note')}
 								/>
+								<MoneyInput
+									label={$t('visits.visit_cost')}
+									value={markCost}
+									{defaultCurrency}
+									on:change={(event) => (markCost = event.detail)}
+								/>
 								{#if !hasProjectedDate || dateRequired}
 									<input
 										type="date"
@@ -799,7 +820,7 @@
 					{#if canEditVisit && !planned && !continuation}
 						<li>
 							<button type="button" role="menuitem" onclick={openVisitEditor}>
-								{$t('visits.rate_or_note')}
+								{$t('visits.add_visit_details')}
 							</button>
 						</li>
 					{/if}
@@ -885,10 +906,18 @@
 				class="modal-box flex max-w-sm flex-col gap-3"
 				onsubmit={(event) => {
 					event.preventDefault();
-					void saveVisit({ rating: draftRating, notes: draftNotes.trim() });
+					void saveVisit({
+						rating: draftRating,
+						notes: draftNotes.trim(),
+						cost: draftCost.amount,
+						cost_currency: draftCost.currency || defaultCurrency
+					});
 				}}
 			>
-				<h3 id="{popoverId}-visit" class="text-lg font-bold">{name}</h3>
+				<div>
+					<h3 id="{popoverId}-visit" class="text-lg font-bold">{$t('visits.add_visit_details')}</h3>
+					<p class="text-sm opacity-70">{name}</p>
+				</div>
 				<StarInput
 					value={draftRating}
 					onchange={(value) => (draftRating = value)}
@@ -903,6 +932,12 @@
 					aria-label={$t('adventures.note')}
 					disabled={savingVisit}
 				></textarea>
+				<MoneyInput
+					label={$t('visits.visit_cost')}
+					value={draftCost}
+					{defaultCurrency}
+					on:change={(event) => (draftCost = event.detail)}
+				/>
 				<div class="modal-action mt-0">
 					<button
 						type="button"

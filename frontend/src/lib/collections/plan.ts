@@ -49,8 +49,16 @@ export function canUnlinkPlace(
 
 export type LogVisitResult = 'ok' | 'date_required' | 'error';
 
-/** A visit's rating (0–5, null to clear) and note, as Mark visited and a visited row send them. */
-export type VisitDetails = { rating?: number | null; notes?: string };
+/**
+ * A visit's rating (0–5, null to clear), note and cost (null to clear), as Mark visited and a visited
+ * row send them.
+ */
+export type VisitDetails = {
+	rating?: number | null;
+	notes?: string;
+	cost?: number | null;
+	cost_currency?: string | null;
+};
 
 export type PlacementPayload = {
 	day_index: number | null;
