@@ -103,10 +103,25 @@
 	});
 
 	// The panel is fixed, so it would drift from its button when the dialog body scrolls or the
-	// window resizes: close it then (scrolling inside the list itself is fine).
-	function closeOnMove(event: Event) {
-		if (open && !(event.target instanceof Node && panel?.contains(event.target))) closeDropdown();
-	}
+	// window gets narrower or wider: close it then (scrolling inside the list itself is fine). A
+	// height-only resize is the phone keyboard opening for the search box: keep the list and move it.
+	$effect(() => {
+		if (!open) return;
+		const width = window.innerWidth;
+		const onScroll = (event: Event) => {
+			if (!(event.target instanceof Node && panel?.contains(event.target))) closeDropdown();
+		};
+		const onResize = () => {
+			if (window.innerWidth !== width) closeDropdown();
+			else placePanel();
+		};
+		document.addEventListener('scroll', onScroll, true);
+		window.addEventListener('resize', onResize);
+		return () => {
+			document.removeEventListener('scroll', onScroll, true);
+			window.removeEventListener('resize', onResize);
+		};
+	});
 
 	function toggleDropdown() {
 		open ? closeDropdown() : openDropdown();
@@ -148,9 +163,6 @@
 		}
 	}
 </script>
-
-<svelte:window onresize={closeOnMove} />
-<svelte:document onscrollcapture={closeOnMove} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
