@@ -103,13 +103,13 @@
 	});
 
 	// The panel is fixed, so it would drift from its button when the dialog body scrolls or the
-	// window gets narrower or wider: close it then (scrolling inside the list itself is fine). A
-	// height-only resize is the phone keyboard opening for the search box: keep the list and move it.
+	// window gets narrower or wider: close it then. A scroll (a phone scrolling the search box into
+	// view) or a height-only resize (its keyboard) keeps the list and moves it with the button.
 	$effect(() => {
 		if (!open) return;
 		const width = window.innerWidth;
 		const onScroll = (event: Event) => {
-			if (!(event.target instanceof Node && panel?.contains(event.target))) closeDropdown();
+			if (!(event.target instanceof Node && panel?.contains(event.target))) placePanel();
 		};
 		const onResize = () => {
 			if (window.innerWidth !== width) closeDropdown();
