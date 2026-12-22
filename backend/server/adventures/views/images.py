@@ -364,17 +364,14 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
 
         content_type = ContentType.objects.get_for_model(content_object.__class__)
         
-        # Handle Immich ID for shared users by downloading the image
-        if (hasattr(content_object, 'user') and 
-            request.user != content_object.user and 
-            'immich_id' in request.data and 
-            request.data.get('immich_id')):
-            
-            return self._handle_immich_image_creation(request, content_object, content_type, object_id)
-        
-        # Standard image creation
-        return self._create_standard_image(request, content_object, content_type, object_id)
-    
+        # A photo is linked to the uploader's Immich only when the uploader owns it; otherwise
+        # the server downloads it from their Immich and stores a file for the owner.
+        owner = self._content_owner(content_object, request.user)
+        if owner != request.user and request.data.get('immich_id') and not request.FILES.get('image'):
+            return self._handle_immich_image_creation(request, content_object, content_type, object_id, owner)
+
+        return self._create_standard_image(request, content_object, content_type, object_id, owner)
+
     def _content_owner(self, content_object, fallback):
         """Day photos belong to the collection owner, the same way lodging does."""
         from adventures.services.day_plan.files import activity_collection, trail_collection
@@ -391,7 +388,7 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
                 return parent.user
         return getattr(content_object, 'user', fallback)
     
-    def _handle_immich_image_creation(self, request, content_object, content_type, object_id):
+    def _handle_immich_image_creation(self, request, content_object, content_type, object_id, owner):
         """Handle creation of image from Immich for shared users"""
         immich_id = str(request.data.get('immich_id') or '')
         if not IMMICH_ASSET_ID.fullmatch(immich_id):
@@ -436,7 +433,6 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
             # Create a Django ContentFile from the downloaded image
             image_file = ContentFile(immich_response.content, name=filename)
 
-            owner = content_object.user if hasattr(content_object, 'user') else request.user
             ensure_media_storage_available(owner, get_uploaded_file_size(image_file))
 
             image = create_content_image(
@@ -453,7 +449,7 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
         except requests.exceptions.RequestException:
             raise APIError('The photo could not be fetched from Immich.', code='immich_fetch_failed', status=502)
     
-    def _create_standard_image(self, request, content_object, content_type, object_id):
+    def _create_standard_image(self, request, content_object, content_type, object_id, owner):
         """Handle standard image creation without deepcopy issues"""
 
         image_file = request.FILES.get('image')
@@ -462,7 +458,6 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
         if not image_file and not immich_id:
             raise APIError('Send an image file or an immich_id.', code='invalid')
 
-        owner = self._content_owner(content_object, request.user)
         explicit_source = request.data.get('source')
         source_url = request.data.get('source_url')
 
@@ -476,12 +471,12 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
             image_file = ContentFile(file_bytes, name=image_file.name)
 
             if immich_id:
-                immich_integration = immich_integration_for(owner)
+                immich_integration = immich_integration_for(request.user)
                 coordinates = fetch_immich_coordinates(immich_integration, immich_id)
                 immich_id = None
         else:
             file_bytes = None
-            immich_integration = immich_integration_for(owner)
+            immich_integration = immich_integration_for(request.user)
 
         image = create_content_image(
             user=owner,
