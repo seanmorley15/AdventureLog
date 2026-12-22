@@ -7,9 +7,13 @@
 		onadd: () => void;
 		onremove: () => void;
 		oncancel: () => void;
+		/** The wrap-up review: mark the picked locations visited on their days. */
+		onmarkvisited?: () => void;
+		/** Mark visited is running. */
+		marking?: boolean;
 	}
 
-	let { count, onadd, onremove, oncancel }: Props = $props();
+	let { count, onadd, onremove, oncancel, onmarkvisited, marking = false }: Props = $props();
 </script>
 
 <div
@@ -20,6 +24,19 @@
 	<span class="px-1 text-sm font-semibold" aria-live="polite">
 		{$t('collection.n_selected', { values: { count } })}
 	</span>
+	{#if onmarkvisited}
+		<button
+			type="button"
+			class="btn btn-success btn-sm"
+			disabled={count === 0 || marking}
+			onclick={onmarkvisited}
+		>
+			{#if marking}
+				<span class="loading loading-spinner loading-xs"></span>
+			{/if}
+			{$t('itinerary.log_visit')}
+		</button>
+	{/if}
 	<button type="button" class="btn btn-primary btn-sm" disabled={count === 0} onclick={onadd}>
 		{$t('collection.add_to_collection_ellipsis')}
 	</button>

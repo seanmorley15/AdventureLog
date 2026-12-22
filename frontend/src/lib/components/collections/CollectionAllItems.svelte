@@ -33,7 +33,16 @@
 		transportationDateOf,
 		transportationMatches
 	} from '#lib/collections/catalog.svelte.js';
-	import { isTripVisit, keepTripVisit, withTripVisit } from '#lib/collections/plan.js';
+	import {
+		errorMessage,
+		isTripVisit,
+		keepTripVisit,
+		markableToday,
+		planRequest,
+		reviewMarks,
+		withTripVisit
+	} from '#lib/collections/plan.js';
+	import { localTimeZone } from '#lib/dateUtils.js';
 
 	const dispatch = createEventDispatcher();
 
@@ -117,7 +126,69 @@
 
 	function stopSelecting() {
 		selecting = false;
+		reviewing = false;
 		selected.clear();
+	}
+
+	// The wrap-up review (opened with the unvisited locations ticked) can also mark them visited.
+	let reviewing = $state(false);
+	let marking = $state(false);
+	const canMarkReviewed = $derived(
+		reviewing && collection.type === 'trip' && Boolean(collection.start_date)
+	);
+
+	/**
+	 * Mark each picked location visited on its first day stop, one by one through the planner's
+	 * Mark visited. A location with no day is skipped. Then the trip is read again for its visit
+	 * state; what was marked leaves the selection, so the rest can still be removed.
+	 */
+	async function markReviewedVisited() {
+		if (marking || !collection.id) return;
+		marking = true;
+		const collectionId = collection.id;
+		const names = new Map((collection.locations ?? []).map((loc) => [String(loc.id), loc.name]));
+		const { marks, skipped } = reviewMarks(
+			collection,
+			[...selectedIds],
+			markableToday(collection.timezone)
+		);
+		let marked = 0;
+		try {
+			for (const mark of marks) {
+				const res = await planRequest(
+					`/api/collections/${collectionId}/itinerary-items/${mark.itemId}/log-visit/`,
+					'POST',
+					{ timezone: localTimeZone() }
+				);
+				if (res.ok) {
+					marked += 1;
+					selected.delete(mark.locationId);
+				} else {
+					addToast(
+						'error',
+						$t('collection.review_mark_failed', {
+							values: {
+								name: names.get(mark.locationId) ?? '',
+								error: errorMessage(res.data, $t('itinerary.save_failed'))
+							}
+						})
+					);
+				}
+			}
+		} finally {
+			marking = false;
+		}
+		const summary = [
+			marked ? $t('collection.review_marked', { values: { count: marked } }) : '',
+			skipped.length
+				? $t('collection.review_skipped_no_day', { values: { count: skipped.length } })
+				: ''
+		]
+			.filter(Boolean)
+			.join(' ');
+		if (summary) addToast(marked ? 'success' : 'info', summary);
+		if (marked) dispatch('tripVisitStale');
+		if (selected.size === 0) stopSelecting();
 	}
 
 	function toggleSelected(id: string) {
@@ -290,6 +361,7 @@
 			selected.clear();
 			for (const id of request.ids) if (visible.has(String(id))) selected.add(String(id));
 			selecting = true;
+			reviewing = true;
 			onpreselectconsumed?.();
 		});
 	});
@@ -619,6 +691,8 @@
 			onadd={() => (adding = true)}
 			onremove={openRemove}
 			oncancel={stopSelecting}
+			onmarkvisited={canMarkReviewed ? markReviewedVisited : undefined}
+			{marking}
 		/>
 	{/if}
 </div>

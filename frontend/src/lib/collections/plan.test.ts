@@ -23,6 +23,7 @@ import {
 	rowVisit,
 	visitIsPlanned,
 	markVisitedAction,
+	reviewMarks,
 	tripVisitState,
 	tripVisitStatus,
 	visitBadgeDate,
@@ -1048,5 +1049,59 @@ describe('a trip with no start date keeps the span the user chose (P2-g)', () =>
 		expect(
 			placementMove(stay, onDay1, { day_index: 1, is_global: false, span_end_index: 3 })
 		).toBeNull();
+	});
+});
+
+describe('reviewMarks (wrap-up review Mark visited)', () => {
+	const stop = (id: string, objectId: string, fields: Record<string, unknown>) => ({
+		id,
+		object_id: objectId,
+		content_type: 'location',
+		item_type: 'location',
+		order: 0,
+		logged_visit: null,
+		...fields
+	});
+	const trip = {
+		id: 't1',
+		start_date: '2026-06-01',
+		end_date: '2026-06-03',
+		itinerary: [
+			stop('hut-3', 'hut', { day: 'd3', day_index: 3, date: '2026-06-03' }),
+			stop('hut-1b', 'hut', { day: 'd1', day_index: 1, date: '2026-06-01', order: 2 }),
+			stop('hut-1a', 'hut', { day: 'd1', day_index: 1, date: '2026-06-01', order: 1 }),
+			stop('idea', 'cabin', { day: null, day_index: null, date: null }),
+			stop('done', 'tower', { day: 'd2', day_index: 2, date: '2026-06-02', logged_visit: 'v1' }),
+			stop('tower-3', 'tower', { day: 'd3', day_index: 3, date: '2026-06-03' }),
+			stop('later', 'lake', { day: 'd3', day_index: 3, date: '2026-06-03' }),
+			{
+				id: 'note',
+				object_id: 'hut',
+				content_type: 'note',
+				item_type: 'note',
+				day: 'd1',
+				day_index: 1
+			}
+		]
+	} as any;
+
+	it("marks each location's first stop on a day that has no visit yet, for that day", () => {
+		const { marks } = reviewMarks(trip, ['hut', 'tower'], '2026-06-10');
+		expect(marks).toEqual([
+			{ locationId: 'hut', itemId: 'hut-1a' },
+			{ locationId: 'tower', itemId: 'tower-3' }
+		]);
+	});
+
+	it('skips a location the review shows no day for: in Ideas or off the plan', () => {
+		const { marks, skipped } = reviewMarks(trip, ['cabin', 'meadow'], '2026-06-10');
+		expect(marks).toEqual([]);
+		expect(skipped).toEqual(['cabin', 'meadow']);
+	});
+
+	it('skips a stop on a day still to come', () => {
+		const { marks, skipped } = reviewMarks(trip, ['lake', 'hut'], '2026-06-02');
+		expect(marks).toEqual([{ locationId: 'hut', itemId: 'hut-1a' }]);
+		expect(skipped).toEqual(['lake']);
 	});
 });

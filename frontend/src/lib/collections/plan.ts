@@ -660,6 +660,39 @@ export function markVisitedAction(row: {
 	return row.member && row.signedIn ? 'ask_editor' : null;
 }
 
+/**
+ * What Mark visited in the wrap-up review marks (R6): for each location, its first stop on a day
+ * (by day, then order) with no visit yet, marked for that day as the planner's Mark visited does.
+ * A location with no such stop is ``skipped``: one in Ideas or off the plan has no day in the
+ * review, and a stop on a day after ``today`` cannot be marked yet.
+ */
+export function reviewMarks(
+	collection: Pick<Collection, 'itinerary'>,
+	locationIds: string[],
+	today: string
+): { marks: { locationId: string; itemId: string }[]; skipped: string[] } {
+	const marks: { locationId: string; itemId: string }[] = [];
+	const skipped: string[] = [];
+	for (const locationId of locationIds) {
+		const stop = (collection.itinerary ?? [])
+			.filter(
+				(item) =>
+					placementType(item) === 'location' &&
+					String(item.object_id) === String(locationId) &&
+					item.day &&
+					item.day_index &&
+					!item.logged_visit &&
+					!(dateOnly(item.date) && dateOnly(item.date)! > today)
+			)
+			.sort(
+				(a, b) => (a.day_index ?? 0) - (b.day_index ?? 0) || (a.order ?? 0) - (b.order ?? 0)
+			)[0];
+		if (stop) marks.push({ locationId: String(locationId), itemId: String(stop.id) });
+		else skipped.push(String(locationId));
+	}
+	return { marks, skipped };
+}
+
 /** The visit behind a logged stop, when the collection carries it. */
 export function recordedVisit(
 	collection: Collection,
