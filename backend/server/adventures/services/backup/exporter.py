@@ -15,7 +15,9 @@ and no attachments or trails. Restored, these become the importer's own places.
 from datetime import datetime
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.db.models import Prefetch
 
 from adventures.models import (
     Collection, CollectionItineraryDay, ContentImage, Location, Lodging, Note, Checklist, Transportation, Visit,
@@ -28,6 +30,14 @@ from .media import ArchiveMedia
 
 COLLECTION_ARCHIVE = 'collection'
 
+# Everything a backup lists comes in a fixed order (ending in pk), so the same data always gives
+# the same file. Rows a restore creates get new timestamps in file order, so ``created_at`` keeps
+# the order through a restore and a second export.
+CREATED = ('created_at', 'pk')
+VISIT_ORDER = ('start_date', 'end_date', 'created_at', 'pk')
+ACTIVITY_ORDER = ('start_date', 'name', 'pk')
+TRAIL_ORDER = ('created_at', 'name', 'pk')
+
 
 class BackupExporter:
     def __init__(self, user, collection=None):
@@ -38,23 +48,23 @@ class BackupExporter:
         if self.whole_account:
             # Oldest first: without an order the database returns them in whatever order it stores them.
             self.collections = list(user.collection_set.order_by('created_at', 'pk'))
-            self.locations = list(user.location_set.all()) + list(
+            self.locations = list(user.location_set.order_by(*CREATED)) + list(
                 Location.objects.filter(visits__travelers=user).exclude(user=user).distinct()
                 .select_related('city', 'region', 'country', 'category').order_by('name', 'pk')
             )
-            self.transportation = list(user.transportation_set.all())
-            self.notes = list(user.note_set.all())
-            self.checklists = list(user.checklist_set.all())
-            self.lodging = list(user.lodging_set.all())
+            self.transportation = list(user.transportation_set.order_by(*CREATED))
+            self.notes = list(user.note_set.order_by(*CREATED))
+            self.checklists = list(user.checklist_set.order_by(*CREATED))
+            self.lodging = list(user.lodging_set.order_by(*CREATED))
         else:
             self.collections = [collection]
             self.locations = list(
-                collection.locations.all().select_related('city', 'region', 'country', 'category')
+                collection.locations.all().select_related('city', 'region', 'country', 'category').order_by(*CREATED)
             )
-            self.transportation = list(Transportation.objects.filter(collection=collection))
-            self.notes = list(Note.objects.filter(collection=collection))
-            self.checklists = list(Checklist.objects.filter(collection=collection))
-            self.lodging = list(Lodging.objects.filter(collection=collection))
+            self.transportation = list(Transportation.objects.filter(collection=collection).order_by(*CREATED))
+            self.notes = list(Note.objects.filter(collection=collection).order_by(*CREATED))
+            self.checklists = list(Checklist.objects.filter(collection=collection).order_by(*CREATED))
+            self.lodging = list(Lodging.objects.filter(collection=collection).order_by(*CREATED))
 
         self.collection_export_ids = {c.id: i for i, c in enumerate(self.collections)}
         self.export_ids = {
@@ -75,12 +85,17 @@ class BackupExporter:
         return self.whole_account and location.user_id != self.user.pk
 
     def _visits(self, location):
-        """The visits to ``location`` the user travelled on, in the order backups always listed them."""
-        return location.visits.filter(pk__in=Visit.objects.filter(travelers=self.user).values('pk'))
+        """The visits to ``location`` the user travelled on, oldest first."""
+        return location.visits.filter(
+            pk__in=Visit.objects.filter(travelers=self.user).values('pk')
+        ).order_by(*VISIT_ORDER)
 
     def _mine(self, location, related):
         """``related`` (photos, files or activities of a visit), only the user's on a travelled place."""
         return related.filter(user=self.user) if self._travelled(location) else related.all()
+
+    def _visit_activities(self, location, visit):
+        return self._mine(location, visit.activities).order_by(*ACTIVITY_ORDER)
 
     def _place_images(self, location):
         """The place's photos; on a travelled place without the owner's Immich ones (only their account shows them)."""
@@ -93,7 +108,7 @@ class BackupExporter:
         return location.attachments.none() if self._travelled(location) else location.attachments.all()
 
     def _place_trails(self, location):
-        return location.trails.none() if self._travelled(location) else location.trails.all()
+        return location.trails.none() if self._travelled(location) else location.trails.order_by(*TRAIL_ORDER)
 
     # ---- the JSON
 
@@ -133,7 +148,7 @@ class BackupExporter:
 
         for index, collection in enumerate(self.collections):
             data['collections'].append(self._collection(index, collection))
-            for day in collection.itinerary_days.all().order_by('index', 'date'):
+            for day in collection.itinerary_days.all().order_by('index', 'date', 'pk'):
                 data['itinerary_days'].append({
                     'collection_export_id': index,
                     'index': day.index,
@@ -148,7 +163,7 @@ class BackupExporter:
 
     def _categories(self):
         if self.whole_account:
-            categories = list(self.user.category_set.all())
+            categories = list(self.user.category_set.order_by('name', 'pk'))
             # A travelled place's category is the owner's; carried by name unless the user has one.
             names = {c.name for c in categories}
             for location in self.locations:
@@ -180,7 +195,8 @@ class BackupExporter:
             'is_archived': collection.is_archived,
             'link': collection.link,
             'shared_with_user_ids': (
-                [str(uuid) for uuid in collection.shared_with.values_list('uuid', flat=True)] if sharing else []
+                [str(uuid) for uuid in collection.shared_with.order_by('pk').values_list('uuid', flat=True)]
+                if sharing else []
             ),
             'visibility': collection.visibility,
             'story_groups': {name: True for name in Collection.STORY_GROUPS if collection.story_group(name)},
@@ -189,7 +205,7 @@ class BackupExporter:
             'members': (
                 [
                     {'user_uuid': str(member.user.uuid), 'role': member.role}
-                    for member in collection.members.select_related('user')
+                    for member in collection.members.select_related('user').order_by(*CREATED)
                 ] if sharing else []
             ),
             'guest_links': (
@@ -201,7 +217,7 @@ class BackupExporter:
                         'expires_at': ser.iso(link.expires_at),
                         'revoked_at': ser.iso(link.revoked_at),
                     }
-                    for link in collection.guest_links.all()
+                    for link in collection.guest_links.order_by(*CREATED)
                 ] if sharing else []
             ),
         }
@@ -209,7 +225,9 @@ class BackupExporter:
     def _comments(self, collection):
         """Both threads, oldest first. A reply names its parent by position."""
         comments = list(
-            collection.comments.select_related('author_user', 'author_guest', 'day').prefetch_related('mentions')
+            collection.comments.select_related('author_user', 'author_guest', 'day')
+            .prefetch_related(Prefetch('mentions', queryset=get_user_model().objects.order_by('pk')))
+            .order_by(*CREATED)
         )
         position = {comment.pk: i for i, comment in enumerate(comments)}
         return [
@@ -235,7 +253,8 @@ class BackupExporter:
         ]
 
     def _remember_images(self, images, content_type, **where):
-        for image_index, image in enumerate(images.all()):
+        # The same order as ``ser.serialize_images``, so ``image_index`` names the right photo.
+        for image_index, image in enumerate(images.all().order_by(*ser.IMAGE_ORDER)):
             self.image_refs[image.id] = {
                 'content_type': content_type,
                 **where,
@@ -330,7 +349,7 @@ class BackupExporter:
                 'notes': visit.notes,
                 # The trip it was marked from; null when that trip is not in this file.
                 'collection_export_id': self._collection_ref(visit),
-                'activities': [self._visit_activity(a) for a in self._mine(location, visit.activities)],
+                'activities': [self._visit_activity(a) for a in self._visit_activities(location, visit)],
                 'images': ser.serialize_images(images),
                 'attachments': ser.serialize_attachments(self._mine(location, visit.attachments)),
             })
@@ -402,7 +421,7 @@ class BackupExporter:
             'collection_export_id': self._collection_ref(checklist),
             'items': [
                 {'name': item.name, 'is_checked': item.is_checked, 'is_private': item.is_private}
-                for item in checklist.checklistitem_set.all()
+                for item in checklist.checklistitem_set.order_by(*CREATED)
             ],
         }
 
@@ -441,7 +460,9 @@ class BackupExporter:
     def _itinerary_items(self):
         items = []
         for index, collection in enumerate(self.collections):
-            for row in collection.itinerary_items.select_related('day', 'content_type'):
+            for row in collection.itinerary_items.select_related('day', 'content_type').order_by(
+                'date', 'order', 'created_at', 'pk'
+            ):
                 kind = row.content_type.model
                 reference = self.export_ids.get(kind, {}).get(row.object_id)
                 if reference is None:
@@ -512,21 +533,21 @@ class BackupExporter:
         """Add every stored file the JSON refers to."""
         media = ArchiveMedia(archive)
         for location in self.locations:
-            for image in self._place_images(location):
+            for image in self._place_images(location).order_by(*ser.IMAGE_ORDER):
                 media.add_image(image)
-            for attachment in self._place_attachments(location):
+            for attachment in self._place_attachments(location).order_by(*ser.ATTACHMENT_ORDER):
                 media.add_attachment(attachment)
             for visit in self._visits(location):
-                for image in self._mine(location, visit.images):
+                for image in self._mine(location, visit.images).order_by(*ser.IMAGE_ORDER):
                     media.add_image(image)
-                for attachment in self._mine(location, visit.attachments):
+                for attachment in self._mine(location, visit.attachments).order_by(*ser.ATTACHMENT_ORDER):
                     media.add_attachment(attachment)
-                for activity in self._mine(location, visit.activities):
+                for activity in self._visit_activities(location, visit):
                     media.add_gpx(activity)
-                    for image in activity.images.all():
+                    for image in activity.images.order_by(*ser.IMAGE_ORDER):
                         media.add_image(image)
             for trail in self._place_trails(location):
-                for image in trail.images.all():
+                for image in trail.images.order_by(*ser.IMAGE_ORDER):
                     media.add_image(image)
 
         for collection in self.collections:
@@ -536,7 +557,7 @@ class BackupExporter:
                 media.add_image(image)
 
         for record in (*self.transportation, *self.notes, *self.lodging):
-            for image in record.images.all():
+            for image in record.images.order_by(*ser.IMAGE_ORDER):
                 media.add_image(image)
-            for attachment in record.attachments.all():
+            for attachment in record.attachments.order_by(*ser.ATTACHMENT_ORDER):
                 media.add_attachment(attachment)

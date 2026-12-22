@@ -50,10 +50,16 @@ def optional_str(value):
     return text or None
 
 
+# Backups list photos and files in these orders, so the same data always gives the same file. Only
+# fields a restore keeps come first, so restoring a file and exporting again keeps the order.
+IMAGE_ORDER = ('-is_primary', 'source', 'immich_id', 'source_url', 'pk')
+ATTACHMENT_ORDER = ('name', 'pk')
+
+
 def serialize_images(images):
-    """Describe a ContentImage queryset or related manager. The files travel in the archive."""
+    """Describe a ContentImage queryset or related manager (in ``IMAGE_ORDER``). The files travel in the archive."""
     serialized = []
-    for image in images.all():
+    for image in images.all().order_by(*IMAGE_ORDER):
         lat, lon = point_to_lat_lon(image.coordinates)
         entry = {
             'immich_id': image.immich_id,
@@ -72,7 +78,7 @@ def serialize_images(images):
 
 def serialize_attachments(attachments):
     serialized = []
-    for attachment in attachments.all():
+    for attachment in attachments.all().order_by(*ATTACHMENT_ORDER):
         entry = {'name': attachment.name, 'filename': None}
         if attachment.file:
             entry['filename'] = storage_basename(attachment.file.name)

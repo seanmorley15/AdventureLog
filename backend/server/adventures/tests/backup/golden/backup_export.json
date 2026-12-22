@@ -314,7 +314,7 @@
       "item_reference": 0,
       "logged_visit_ref": [
         0,
-        0
+        1
       ],
       "order": 0,
       "span_end_index": null,
@@ -410,21 +410,21 @@
           "source_url": null
         },
         {
-          "filename": "<file-7>",
-          "immich_id": null,
-          "is_primary": false,
-          "latitude": null,
-          "longitude": null,
-          "source": "upload",
-          "source_url": null
-        },
-        {
           "filename": null,
           "immich_id": "immich-1",
           "is_primary": false,
           "latitude": null,
           "longitude": null,
           "source": "immich",
+          "source_url": null
+        },
+        {
+          "filename": "<file-7>",
+          "immich_id": null,
+          "is_primary": false,
+          "latitude": null,
+          "longitude": null,
+          "source": "upload",
           "source_url": null
         }
       ],
@@ -464,6 +464,17 @@
         }
       ],
       "visits": [
+        {
+          "activities": [],
+          "attachments": [],
+          "collection_export_id": null,
+          "end_date": null,
+          "export_id": 0,
+          "images": [],
+          "notes": "Earlier visit",
+          "start_date": "2025-08-01T00:00:00+00:00",
+          "timezone": null
+        },
         {
           "activities": [
             {
@@ -514,7 +525,7 @@
           ],
           "collection_export_id": null,
           "end_date": "2026-06-02T17:00:00+00:00",
-          "export_id": 0,
+          "export_id": 1,
           "images": [
             {
               "filename": "<file-4>",
@@ -529,17 +540,6 @@
           "notes": "Clear skies",
           "start_date": "2026-06-02T09:00:00+00:00",
           "timezone": "Europe/Paris"
-        },
-        {
-          "activities": [],
-          "attachments": [],
-          "collection_export_id": null,
-          "end_date": null,
-          "export_id": 1,
-          "images": [],
-          "notes": "Earlier visit",
-          "start_date": "2025-08-01T00:00:00+00:00",
-          "timezone": null
         }
       ]
     },
