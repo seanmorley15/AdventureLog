@@ -123,7 +123,7 @@ class PublicLocationVisitsTests(TempMedia, TravelerTestBase):
 
 @override_settings(ALLOW_PUBLIC_ACCESS=True)
 class StoryVisitFilesTests(TempMedia, TravelerTestBase):
-    """A published story shows no visits, so its readers fetch none of their files; what it shows stays readable."""
+    """A published story shows no visits, so its readers fetch none of their files but the photos it shows; what it shows stays readable."""
 
     def setUp(self):
         super().setUp()
@@ -136,12 +136,12 @@ class StoryVisitFilesTests(TempMedia, TravelerTestBase):
         return self.client.get(f'/media/{name}').status_code
 
     def test_story_reader_cannot_fetch_visit_file(self):
-        photo = self.photo(self.owner, self.mine, name='visit.png')
+        # The story shows this trip's visit photos (test_visit_images), not their files or tracks.
         ticket = self.attachment(self.owner, self.mine, name='ticket')
         hike = Activity.objects.create(
             user=self.owner, visit=self.mine, name='Hike', gpx_file=ContentFile(make_gpx(walk(30)), name='hike.gpx'),
         )
-        for name in (photo.image.name, ticket.file.name, hike.gpx_file.name):
+        for name in (ticket.file.name, hike.gpx_file.name):
             with self.subTest(name=name):
                 self.assertEqual(self.fetch(name), 403)
 

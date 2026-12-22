@@ -925,10 +925,6 @@
 			class="modal"
 			aria-labelledby="{popoverId}-visit"
 			{@attach (node: HTMLDialogElement) => node.showModal()}
-			oncancel={(event) => {
-				// Escape in the photo dialog closes only that.
-				if (managingPhotos) event.preventDefault();
-			}}
 			onclose={() => (editingVisit = false)}
 		>
 			<form

@@ -518,6 +518,7 @@
 				<LocationVisits
 					bind:visits={location.visits}
 					bind:trails={location.trails}
+					bind:images={location.images}
 					objectId={location.id}
 					ownerUuid={location.user?.uuid ?? user?.uuid ?? null}
 					on:back={() => setStep(2)}

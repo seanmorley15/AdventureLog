@@ -64,7 +64,8 @@ def _check_content_object_permission(content_object, user, request=None, story_g
     """Check if the requester may read a file attached to ``content_object``."""
     # A visit's files follow its location, for the people who may see that visit
     # (``services.visit_access``), and at a public place for those it is shown to there
-    # (``visit_shown_publicly``). A published story shows no visits, so it opens none of their files.
+    # (``visit_shown_publicly``). A published story shows no visits, so it opens none of their files
+    # here; only the photos it shows (``can_read_content_image``).
     if isinstance(content_object, Visit):
         from adventures.services.visit_access import visit_shown_publicly, visit_visible
 
@@ -110,9 +111,23 @@ def can_read_content_image(content_image, user, request=None):
     content_object = content_image.content_object
     if content_object and _check_content_object_permission(content_object, user, request):
         return True
+    if not isinstance(content_object, Visit):
+        return False
     # A visit photo chosen as a collection's cover is shown with that collection, its story included.
-    return isinstance(content_object, Visit) and any(
+    if any(
         _collection_allows(collection, user, request) for collection in Collection.objects.filter(primary_image=content_image)
+    ):
+        return True
+    return _in_published_story(content_object, user)
+
+
+def _in_published_story(visit, user):
+    """Whether a story ``user`` may read shows ``visit``'s photos: it is a visit of that trip (``trip_visits_q``)."""
+    from adventures.services.travelers import trip_visits_q
+
+    return any(
+        _published_collection(collection, user) and Visit.objects.filter(trip_visits_q(collection), pk=visit.pk).exists()
+        for collection in Collection.objects.filter(locations=visit.location_id)
     )
 
 

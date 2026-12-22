@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
+	import VisitPhotoLabel from '#lib/components/VisitPhotoLabel.svelte';
 	import { renderMarkdown } from '#lib/markdown.js';
 	import type { ContentImage } from '#lib/types.js';
 	import type { StoryEntry } from '#lib/collections/story.js';
@@ -134,6 +135,7 @@
 						loading="lazy"
 						class="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
 					/>
+					<VisitPhotoLabel {image} />
 					{#if i === mosaic.length - 1 && images.length > mosaic.length}
 						<span
 							class="absolute inset-0 flex items-center justify-center bg-black/45 text-xl font-semibold text-white"

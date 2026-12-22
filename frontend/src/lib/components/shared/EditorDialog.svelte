@@ -11,8 +11,18 @@
 
 	let { title, subtitle = '', onClose, children }: Props = $props();
 
+	// Escape closes this dialog only: not an editor or modal it is opened from, which would hear the
+	// key or the browser's close request and close too.
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') onClose();
+		if (event.key !== 'Escape') return;
+		event.preventDefault();
+		event.stopPropagation();
+		onClose();
+	}
+
+	// Focus moves in when it opens (unless something inside took it), so Escape reaches it.
+	function focusIn(box: HTMLElement) {
+		if (!box.contains(document.activeElement)) box.focus();
 	}
 </script>
 
@@ -23,6 +33,7 @@
 		aria-labelledby="editor-dialog-title"
 		tabindex="0"
 		onkeydown={handleKeydown}
+		{@attach focusIn}
 	>
 		<div class="shrink-0 border-b border-base-300 bg-base-100 px-4 py-3 md:px-6 md:py-4">
 			<div class="flex items-center justify-between gap-3">

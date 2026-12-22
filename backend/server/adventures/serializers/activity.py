@@ -678,6 +678,18 @@ def shown_visit_ids(serializer, location):
     return _memo_visit_ids(serializer, location, '_shown_visit_ids', visit_access.shown_visit_ids)
 
 
+def story_trip_visit_ids(context):
+    """
+    The ids of the visits of the trip a story is built for (``context['story_trip']``), whoever went
+    (``travelers.trip_visits_q``); not its places' visits from other trips. One query per story.
+    """
+    if '_story_trip_visit_ids' not in context:
+        from adventures.services.travelers import trip_visits
+
+        context['_story_trip_visit_ids'] = set(trip_visits(context['story_trip']).values_list('pk', flat=True))
+    return context['_story_trip_visit_ids']
+
+
 def cost_visible(serializer, visit):
     """
     Whether the viewer may see what ``visit`` cost: they may see the visit itself

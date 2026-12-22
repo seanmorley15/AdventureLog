@@ -11,7 +11,10 @@ from adventures.serializers.geo_fields import CoordinateSerializerMixin
 from adventures.services import travelers
 from adventures.services.place_creator import creator_deletable_ids
 from adventures.services.travelers import perspective_user
-from .activity import LocationVisitSerializer, RatingSummarySerializer, TrailSerializer, rating_summary, shown_visit_ids
+from .activity import (
+    LocationVisitSerializer, RatingSummarySerializer, TrailSerializer, rating_summary, shown_visit_ids,
+    story_trip_visit_ids,
+)
 from .common import _build_profile_pic_url
 from .media import AttachmentSerializer, LocationImageSerializer, MediaFieldsMixin
 
@@ -305,11 +308,15 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
     def get_images(self, instance):
         """
         The gallery: the location's own photos, then the photos of the visits the reader sees there
-        (``shown_visit_ids``), oldest visit first, each naming its visit. Reads what
+        (``shown_visit_ids``), oldest visit first, each naming its visit. In a published story, the
+        photos of that trip's visits instead, everyone's (``story_trip_visit_ids``). Reads what
         ``optimize_locations`` loaded, so a list costs no query per photo.
         """
         photos = list(instance.images.all())
-        shown = shown_visit_ids(self, instance)
+        if self.context.get('story_trip') is not None:
+            shown = story_trip_visit_ids(self.context)
+        else:
+            shown = shown_visit_ids(self, instance)
         visits = [visit for visit in instance.visits.all() if shown is None or visit.pk in shown]
         visits.sort(key=lambda visit: (visit.start_date is None, visit.start_date or visit.created_at))
         for visit in visits:

@@ -17,7 +17,9 @@ turns it on:
 - ``checklist_text``: checklist item text.
 
 A note or checklist item marked ``is_private`` stays hidden even when its group
-is on. Categories, tags, visits, and members are not part of the story.
+is on. Categories, tags, visits, and members are not part of the story, except
+that a place's photos include the photos of this trip's visits there, each
+naming its visit (``LocationSerializer.get_images``).
 """
 from __future__ import annotations
 from adventures.services.visit_ratings import rating_summaries
@@ -29,7 +31,7 @@ COLLECTION_FIELDS = (
     'updated_at',
     'is_archived',
 )
-IMAGE_FIELDS = ('id', 'image', 'is_primary', 'source', 'content_type', 'object_id')
+IMAGE_FIELDS = ('id', 'image', 'is_primary', 'source', 'content_type', 'object_id', 'visit')
 ITEM_FIELDS = (
     'id', 'collection', 'content_type', 'object_id', 'item', 'date', 'is_global', 'order', 'day',
     'day_index', 'span_end_index', 'is_optional', 'start_time', 'end_time', 'timezone',
@@ -62,9 +64,8 @@ def _attachments(attachments, groups):
 
 def _location(data, groups, location_public, rating):
     picked = _pick(data, ('id', 'name', 'is_visited'))
-    # Only the place's own photos: its gallery also holds its visits' photos, and visits are not
-    # part of the story.
-    picked['images'] = _images([i for i in data.get('images') or [] if i and not i.get('visit')], groups)
+    # Its own photos and this trip's visits' photos there (built for the story's trip).
+    picked['images'] = _images(data.get('images'), groups)
     if location_public or groups.get('place_details'):
         # A place its owner published keeps its own description and link. The
         # place_details group copies them into this story without publishing the place.

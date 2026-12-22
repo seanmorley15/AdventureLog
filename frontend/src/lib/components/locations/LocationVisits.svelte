@@ -6,6 +6,7 @@
 		Trail,
 		Activity,
 		Visit,
+		ContentImage,
 		TransportationVisit,
 		TravelerSummary,
 		MoneyValue
@@ -17,6 +18,7 @@
 	import TravelerPicker from './TravelerPicker.svelte';
 	import VisitTravelers from './VisitTravelers.svelte';
 	import VisitPhotos from './VisitPhotos.svelte';
+	import { withVisitPhotos } from '#lib/images.js';
 	import TimezoneSelector from '../TimezoneSelector.svelte';
 	import { defaultTimezone, localTimeZone } from '#lib/dateUtils.js';
 	import { t } from 'svelte-i18n';
@@ -71,6 +73,8 @@
 		measurementSystem?: 'metric' | 'imperial';
 		/** The uuid of the location's owner; only they may delete a visit for everyone. */
 		ownerUuid?: string | null;
+		/** The location's gallery, which holds its visits' photos too. */
+		images?: ContentImage[];
 	}
 
 	let {
@@ -83,7 +87,8 @@
 		objectId,
 		trails = $bindable([]),
 		measurementSystem = 'metric',
-		ownerUuid = null
+		ownerUuid = null,
+		images = $bindable([])
 	}: Props = $props();
 
 	const dateFormat = $derived(dateFormatFromUser(page.data?.user));
@@ -1073,10 +1078,12 @@
 												<VisitPhotos
 													{visit}
 													canAdd
-													onchange={(images) =>
-														(visits = (visits ?? []).map((v) =>
-															v.id === visit.id ? { ...v, images } : v
-														))}
+													onchange={(photos) => {
+														visits = (visits ?? []).map((v) =>
+															v.id === visit.id ? { ...v, images: photos } : v
+														);
+														images = withVisitPhotos(images, visit, photos);
+													}}
 												/>
 
 												<VisitTravelers

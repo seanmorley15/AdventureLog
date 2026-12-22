@@ -1,7 +1,8 @@
 """
 Photos on visits (decision Q27). Whoever can edit a visit adds and removes its photos, as on a
 location, and the location's gallery shows its own photos plus the photos of the visits the reader
-may see, each naming its visit. A published story shows only the location's own photos.
+may see, each naming its visit. A published story shows its places' own photos and the photos of
+the trip's visits there, whoever went, and its readers load those files.
 """
 import io
 import json
@@ -9,9 +10,10 @@ import zipfile
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
+from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 
-from adventures.models import ContentImage, Location
+from adventures.models import Collection, CollectionGuestLink, ContentImage, Location
 from adventures.tests.factories import PNG
 from adventures.tests.travelers.helpers import TempMedia, TravelerTestBase, june, utc
 
@@ -62,12 +64,24 @@ class VisitImagesTests(TempMedia, TravelerTestBase):
         self.as_user(self.viewer)
         self.assertEqual(self.upload(editors).status_code, 403)
 
-    def test_a_published_story_shows_only_the_locations_own_photos(self):
-        Location.objects.filter(pk=self.hut.pk).update(is_public=True)
+    @override_settings(ALLOW_PUBLIC_ACCESS=True)
+    def test_a_published_story_shows_this_trips_visit_photos(self):
         own = self.photo(self.owner, self.hut, 'hut.png')
-        owners = self.photo(self.owner, self.visit([self.owner], utc(2026, 5, 1)), 'owner.png')
-        editors = self.photo(self.editor, self.visit([self.editor], june(2), collection=self.trip), 'editor.png')
+        # This trip's visits, whoever went: one marked from it, one with no trip on its dates.
+        editors_visit = self.visit([self.editor], june(2), collection=self.trip)
+        editors = self.photo(self.editor, editors_visit, 'editor.png')
+        owners = self.photo(self.owner, self.visit([self.owner], june(3)), 'owner.png')
+        # Not part of it: a visit marked from another trip holding the hut, and one before the trip.
+        other_trip = Collection.objects.create(user=self.owner, name='Other', type='trip')
+        self.hut.collections.add(other_trip)
+        elsewhere = self.photo(self.owner, self.visit([self.owner], june(2), collection=other_trip), 'other.png')
+        earlier = self.photo(self.owner, self.visit([self.owner], utc(2026, 5, 1)), 'earlier.png')
         self.publish('public')
+        link = CollectionGuestLink.objects.create(collection=self.trip, role='viewer', label='Family')
+
+        def file_name(photo):
+            return photo.image.name.split('/', 1)[1]
+
         # A public reader, and a member previewing the story, who sees every visit in the plan.
         for reader, params in ((None, {}), (self.viewer, {'as': 'story'})):
             with self.subTest(reader=getattr(reader, 'username', 'public')):
@@ -78,9 +92,19 @@ class VisitImagesTests(TempMedia, TravelerTestBase):
                 story = self.client.get(f'/api/collections/{self.trip.id}/', params)
                 self.assertEqual(story.status_code, 200, story.content)
                 [hut] = story.json()['locations']
-                self.assertEqual([image['id'] for image in hut['images']], [str(own.id)])
-                self.assertNotIn(owners.image.name.split('/', 1)[1], str(story.json()))
-                self.assertNotIn(editors.image.name.split('/', 1)[1], str(story.json()))
+                self.assertEqual(
+                    [(image['id'], (image['visit'] or {}).get('id')) for image in hut['images']],
+                    [(str(own.id), None), (str(editors.id), str(editors_visit.id)), (str(owners.id), str(owners.object_id))],
+                )
+                for hidden in (elsewhere, earlier):
+                    self.assertNotIn(file_name(hidden), str(story.json()))
+
+        # Its readers load the photos it shows, and not the others; so does a guest link.
+        for headers in ({}, {'HTTP_X_GUEST_TOKEN': link.token}):
+            with self.subTest(guest=bool(headers)):
+                self.as_anonymous()
+                for photo, status in ((editors, 200), (owners, 200), (elsewhere, 403), (earlier, 403)):
+                    self.assertEqual(self.client.get(f'/media/{photo.image.name}', **headers).status_code, status)
 
     def test_location_gallery_includes_visit_photos_with_visit_ref(self):
         own = self.photo(self.owner, self.hut, 'hut.png')

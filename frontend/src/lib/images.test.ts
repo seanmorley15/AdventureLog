@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeContentImage, visitPhotoDay } from './images.js';
+import { normalizeContentImage, visitPhotoDay, withVisitPhotos } from './images.js';
 
 const photo = (visit: { start_date: string | null; timezone: string | null } | null) => ({
 	...normalizeContentImage({ id: 'p1', image: '/media/p1.webp' }),
@@ -24,5 +24,25 @@ describe('visitPhotoDay', () => {
 	it("has no day for the location's own photos", () => {
 		expect(visitPhotoDay(photo(null))).toBeNull();
 		expect(visitPhotoDay(photo({ start_date: null, timezone: null }))).toBeNull();
+	});
+});
+
+describe('withVisitPhotos', () => {
+	const image = (id: string, visitId?: string) => ({
+		...normalizeContentImage({ id, image: `/media/${id}.webp` }),
+		visit: visitId ? { id: visitId, start_date: null, timezone: null } : null
+	});
+	const visit = { id: 'v1', start_date: '2026-06-01T10:00:00Z', timezone: 'Europe/Oslo' };
+
+	it("replaces only that visit's photos, tagging the new ones with it", () => {
+		const gallery = [image('own'), image('gone', 'v1'), image('theirs', 'v2')];
+		const next = withVisitPhotos(gallery, visit, [image('kept'), image('added')]);
+		expect(next.map((photo) => [photo.id, photo.visit?.id ?? null])).toEqual([
+			['own', null],
+			['theirs', 'v2'],
+			['kept', 'v1'],
+			['added', 'v1']
+		]);
+		expect(next[2].visit).toEqual(visit);
 	});
 });

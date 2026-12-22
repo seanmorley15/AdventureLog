@@ -1,4 +1,4 @@
-import type { ContentImage, ImageSource } from '#lib/types.js';
+import type { ContentImage, ImageSource, Visit } from '#lib/types.js';
 import { DateTime } from 'luxon';
 
 export function normalizeContentImage(
@@ -67,6 +67,22 @@ export async function uploadVisitPhotos(
 export function visitLocalDay(start?: string | null, timezone?: string | null): string | null {
 	if (!start) return null;
 	return DateTime.fromISO(start, { zone: timezone || 'UTC' }).toISODate();
+}
+
+/**
+ * A location's gallery with ``visit``'s photos replaced by ``photos``, each naming the visit: what
+ * the server sends after the visit's photos change.
+ */
+export function withVisitPhotos(
+	gallery: ContentImage[],
+	visit: Pick<Visit, 'id' | 'start_date' | 'timezone'>,
+	photos: ContentImage[]
+): ContentImage[] {
+	const ref = { id: visit.id, start_date: visit.start_date, timezone: visit.timezone };
+	return [
+		...gallery.filter((image) => image.visit?.id !== visit.id),
+		...photos.map((image) => ({ ...image, visit: ref }))
+	];
 }
 
 /** The day a gallery photo's visit started (`visitLocalDay`). Null for the location's own photos. */

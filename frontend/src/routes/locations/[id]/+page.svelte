@@ -20,7 +20,7 @@
 
 	import WeatherSunset from '~icons/mdi/weather-sunset';
 	import ImageDisplayModal from '#lib/components/ImageDisplayModal.svelte';
-	import { googleContentImage } from '#lib/images.js';
+	import { googleContentImage, withVisitPhotos } from '#lib/images.js';
 	import AttachmentCard from '#lib/components/cards/AttachmentCard.svelte';
 	import { addToast } from '#lib/toasts.js';
 	import { getActivityColor, normalizeBasemapType, isVisitAllDay, copyToClipboard } from '#lib';
@@ -393,12 +393,8 @@
 	/** A visit's photos changed: show them on the visit and, labelled with it, in the gallery. */
 	function setVisitPhotos(visit: Visit, images: ContentImage[]) {
 		if (!adventure) return;
-		const ref = { id: visit.id, start_date: visit.start_date, timezone: visit.timezone };
 		adventure.visits = adventure.visits.map((v) => (v.id === visit.id ? { ...v, images } : v));
-		adventure.images = [
-			...adventure.images.filter((image) => image.visit?.id !== visit.id),
-			...images.map((image) => ({ ...image, visit: ref }))
-		];
+		adventure.images = withVisitPhotos(adventure.images, visit, images);
 	}
 	// Owner, or an editor of a collection holding it (the server decides: `can_edit`).
 	let canEditPlace = $derived(!embedded && Boolean(adventure?.can_edit));

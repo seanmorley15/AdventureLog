@@ -17,7 +17,8 @@ A public place also shows everyone who reads it the visits its owner went on (``
 on top of what the rules above show them; nobody sees more than that because the place is public.
 So a member of one trip holding it, or a guest link to it, does not see someone else's visit from
 another trip there. A published story shows no visits, so its readers get none of their files
-either (``access.file_permissions``), except a visit photo chosen as the collection's cover.
+either (``access.file_permissions``), except the photos of the trip's own visits, which its places
+show, and a visit photo chosen as the collection's cover.
 
 An editor who is not the place owner may change a visit (dates, notes, travelers, photos, files,
 activities) only when they can see at least one of its travelers (``can_change_visit``); otherwise
