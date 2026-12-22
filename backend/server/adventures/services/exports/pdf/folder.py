@@ -16,6 +16,7 @@ from .components import (
     map_flowable,
     place_text,
     point_latlon,
+    SPLIT_IN_ROW,
     section_heading,
     side_column,
     stat_strip,
@@ -233,7 +234,8 @@ def _place_entry(ctx: Ctx, loc: Any, number: int, group: Group, lead: List) -> L
     if ctx.options.journal:
         rows.append(['', _write_strip(ctx, loc, visited, last_visit), ''])
         spans.append(('SPAN', (1, 1), (2, 1)))
-    table = Table(rows, colWidths=[34, ctx.width - 34 - SIDE_WIDTH, SIDE_WIDTH])
+    # A long story visit note can make the row taller than a page: it then runs over, as in the Trip Book.
+    table = Table(rows, colWidths=[34, ctx.width - 34 - SIDE_WIDTH, SIDE_WIDTH], splitByRow=1, splitInRow=SPLIT_IN_ROW)
     table.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('LINEBELOW', (0, -1), (-1, -1), 0.5, hex_color('#e2e8f0')),

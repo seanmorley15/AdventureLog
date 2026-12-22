@@ -3,11 +3,12 @@
 from datetime import datetime, timezone as dt_timezone
 from unittest import mock
 
-from adventures.models import Visit
+from adventures.models import Collection, Visit
 from adventures.services.exports.pdf import build_collection_pdf, get_collection_for_pdf
 from adventures.services.exports import share_image
 from adventures.tests.base import AudienceTestBase
 from adventures.tests.collections.test_collection_pdf import pdf_text
+from core.geo import make_point
 
 
 class ShareCardQrTests(AudienceTestBase):
@@ -105,3 +106,28 @@ class StoryVisitNotesTests(AudienceTestBase):
         self.publish('unlisted', visit_notes=True)
         self.assertEqual(self.story_notes(), [])
         self.assertNotIn('Sunset from the ridge', self.story_pdf())
+
+    def test_story_pdf_shows_the_whole_note_and_no_label_on_an_undated_visit(self):
+        # Review M5: as on the web story. A long note still lays out next to the place's QR code.
+        Visit.objects.filter(pk=self.ours.pk).update(notes='\n\n'.join(['Fjord light ' * 150] * 8) + 'THE-END')
+        self.hut.coordinates = make_point(13.08, 67.93)
+        self.hut.save()
+        undated = Visit.objects.create(location=self.hut, collection=self.trip, notes='Undated memory')
+        undated.travelers.set([self.owner])
+        self.publish('unlisted', visit_notes=True)
+        pdf = self.story_pdf()
+        self.assertIn('THE-END', pdf)
+        self.assertIn('Undated memory', pdf)
+        self.assertNotIn('Visit', [line.strip() for line in pdf.splitlines()])
+
+    def test_a_note_longer_than_a_page_runs_over_in_the_field_guide(self):
+        # A folder's story is a Field Guide, one table row per place: the row splits instead of failing.
+        Collection.objects.filter(pk=self.trip.pk).update(type='folder', start_date=None, end_date=None)
+        self.trip.refresh_from_db()
+        Visit.objects.filter(pk=self.ours.pk).update(notes='\n\n'.join(['Fjord light ' * 150] * 20) + 'THE-END')
+        self.hut.coordinates = make_point(13.08, 67.93)
+        self.hut.save()
+        self.publish('unlisted', visit_notes=True)
+        pdf = self.story_pdf()
+        self.assertIn('FIELD GUIDE', pdf.upper())
+        self.assertIn('THE-END', pdf)

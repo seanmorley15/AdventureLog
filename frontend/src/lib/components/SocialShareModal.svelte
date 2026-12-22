@@ -51,11 +51,13 @@
 			? `${window.location.origin}/${type === 'collection' ? 'collections' : 'locations'}/${id}${secretQuery}`
 			: ''
 	);
-	// With the secret, a reader of an unlisted story can fetch the card, and its QR code carries the link.
-	let imageUrl = $derived(
-		`/api/${type === 'collection' ? 'collections' : 'locations'}/${id}/share-image/${selectedAspect}/${secretQuery}`
-	);
-	let previewUrl = $derived(`${imageUrl}${imageUrl.includes('?') ? '&' : '?'}t=${selectedAspect}`);
+	// The card, with ``extra`` in its query. With the secret, a reader of an unlisted story can fetch
+	// it, and its QR code carries the link.
+	function cardUrl(extra: Record<string, string>): string {
+		const query = new URLSearchParams({ ...(unlisted ? { s: secret ?? '' } : {}), ...extra });
+		return `/api/${type === 'collection' ? 'collections' : 'locations'}/${id}/share-image/${selectedAspect}/?${query}`;
+	}
+	let previewUrl = $derived(cardUrl({ t: selectedAspect }));
 
 	onMount(() => {
 		modal = document.getElementById('social_share_modal') as HTMLDialogElement;
@@ -96,7 +98,7 @@
 
 	async function fetchImageBlob(): Promise<Blob | null> {
 		try {
-			const res = await fetch(`${imageUrl}${imageUrl.includes('?') ? '&' : '?'}download=1`);
+			const res = await fetch(cardUrl({ download: '1' }));
 			if (!res.ok) {
 				addToast('error', $t('social_share.share_image_failed'));
 				return null;

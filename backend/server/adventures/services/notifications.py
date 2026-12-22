@@ -466,20 +466,12 @@ def _added_visit_ids(note):
     return {str(pk) for pk in ids if pk}
 
 
-# Kinds about the collection itself, which show the name it had then once the recipient is out of
-# it or it is gone. An invitee is not a member yet, but was invited on purpose: they may see it.
-KEEPS_COLLECTION_NAME = frozenset({
-    'collection_member_removed', 'collection_invite', 'collection_deleted',
-    'invite_accepted', 'invite_declined', 'member_left',
-})
-
-
 def serialize_notifications(notes, user):
     """
     Notifications as their recipient sees them. The place and trip names are read again now:
     when the recipient can no longer read the place (public, theirs, or in a collection they own
     or belong to) or is no longer a member of the trip, they are left out. The kinds about the trip
-    itself (``KEEPS_COLLECTION_NAME``: a removal, a deleted trip, ...) keep its name as it was then, but not its id.
+    itself (every kind but the visit kinds: a removal, a deleted trip, ...) keep its name as it was then, but not its id.
     The places and memberships are read once for the whole page, so each row costs nothing more.
     """
     from django.db.models import Q
@@ -487,6 +479,11 @@ def serialize_notifications(notes, user):
     from adventures.models import Collection, Location, Notification
     from adventures.services.discussion import person_summary
     from core.visibility import can_read_published
+
+    # Every kind but these is about the collection itself, and shows the name it had then once the
+    # recipient is out of it or it is gone. An invitee is not a member yet, but was invited on
+    # purpose: they may see it. A visit notice's trip name is only for its members.
+    visit_kinds = {Notification.Kind.VISIT_TRAVELER_ADDED, Notification.Kind.VISIT_TRAVELER_REMOVED}
 
     notes = list(notes)
     location_ids = {n.data['location_id'] for n in notes if n.data.get('location_id')}
@@ -526,7 +523,7 @@ def serialize_notifications(notes, user):
         if collection is not None:
             collection_name = collection.name
         else:
-            collection_name = data.get('collection_name', '') if note.kind in KEEPS_COLLECTION_NAME else ''
+            collection_name = data.get('collection_name', '') if note.kind not in visit_kinds else ''
         rows.append({
             'id': str(note.pk),
             'kind': note.kind,

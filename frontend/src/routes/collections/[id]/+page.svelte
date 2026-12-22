@@ -1060,7 +1060,7 @@
 		{#if collection.is_archived}
 			<span class="badge badge-neutral badge-sm font-medium">{$t('adventures.archived')}</span>
 		{/if}
-		{#if canLeave && (collection.audience?.role === 'editor' || collection.audience?.role === 'viewer')}
+		{#if canLeave && collection.audience}
 			<span class="badge badge-outline badge-sm font-medium">
 				{$t(`share.role_chip_${collection.audience.role}`)}
 			</span>

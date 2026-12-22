@@ -131,7 +131,7 @@ def fix_former_member_locations_task():
     The one-time Q33 fix, queued by migration 0107 when a collection holds a location owned by
     someone who is neither its owner nor a member. Runs with the fully migrated schema; safe to repeat.
     """
-    from adventures.services.travelers import fix_former_member_locations
+    from adventures.services.hand_over import fix_former_member_locations
 
     fix_former_member_locations()
 

@@ -444,12 +444,16 @@ its owner, in the original's place (its day-plan stops point at the copy). The c
 from it, or with no trip and nobody on them from outside it) that others were on move to the copy; one shared with
 the member splits, the others keeping it on the copy and the member getting their own on the original (with their
 uploads, and `take_uploads` as above). One only the member was on stays theirs on the original, and what other
-people added to it is deleted, counted in `others_uploads` too. The location's attachments and trails other
-people added move to the copy; the member's own stay on the original. Anyone left on a visit at a location they
-no longer reach through any collection (the original or the copy) gets their own copy with their visits, as
-unlinking does. Removal and going private do the same, and migration 0107 queues a job that does it once for
-collections that already hold a former member's location. _(Changed 2026-12-22: those locations stayed linked to
-the collection, and nobody could save them.)_
+people added to it is deleted, counted in `others_uploads` too. The location's photos, attachments and trails
+other people added move to the copy and stay theirs; the copy gets its owner's copy of the member's photos (not
+their Immich ones), and the member's own stay on the original. A collection cover chosen from the member's photos
+becomes the copy's copy of it, or is cleared when there is none (an Immich photo). Anyone left on a visit at a
+location they no longer reach through any collection (the original or the copy) gets their own copy with their
+visits, as unlinking does. Removal and going private do the same, and going private tells each owner
+(`member_left`, and `invite_declined` for each invitation it drops). Migration 0107 queues a job that does it once
+for collections that already hold a former member's location, without deleting what others added (nobody was
+warned); an admin can run it again with `manage.py fix_former_member_locations`. _(Changed 2026-12-22: those
+locations stayed linked to the collection, and nobody could save them.)_
 
 A place can also stop being reachable without anyone leaving: taking it out of a collection (`DELETE
 /api/locations/{id}/collections/{cid}/` or `PATCH` with `collections`) or deleting the collection. Anyone who

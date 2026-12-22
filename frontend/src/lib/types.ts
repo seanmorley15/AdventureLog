@@ -662,7 +662,7 @@ export type CollectionInvite = {
 	id: string;
 	collection: string; // UUID of the collection
 	name: string; // Name of the collection
-	role: 'editor' | 'viewer'; // What the invite lets you do
+	role?: 'editor' | 'viewer'; // What the invite lets you do (the API marks it optional; it defaults to editor)
 	created_at: string; // ISO 8601 date string
 	collection_owner_username: string; // Username of the collection owner
 	collection_user_first_name: string; // First name of the collection user

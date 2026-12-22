@@ -45,7 +45,7 @@ def shared_file_names(original):
 
 
 @transaction.atomic
-def copy_location(original, user, collection=None, name=None, copied_from=None):
+def copy_location(original, user, collection=None, name=None, copied_from=None, photos_by=None):
     """
     Copy a place for ``user`` as a private place, named ``name`` or "Copy of ..." by default.
 
@@ -53,7 +53,8 @@ def copy_location(original, user, collection=None, name=None, copied_from=None):
     trails. Photos share the original's stored files (``_photo_copy``): deleting either place
     never removes a file the other still shows. Someone else's copy leaves out Immich photos,
     which only the original owner's Immich account can show (if the cover was one, another photo
-    becomes the cover). The user's own category of the same name is reused, or created from the
+    becomes the cover). With ``photos_by`` only that person's photos are copied (the caller moves
+    the rest). The user's own category of the same name is reused, or created from the
     original's. With ``collection`` the copy is linked to that collection alone, instead of
     inheriting the original's. ``copied_from`` is recorded on the copy (a traveler's copy only).
     """
@@ -86,7 +87,8 @@ def copy_location(original, user, collection=None, name=None, copied_from=None):
         )
 
     # Snapshot the photos before the copy exists, so it can never copy itself.
-    photos = list(original.images.all())
+    photos = original.images.all()
+    photos = list(photos if photos_by is None else photos.filter(user=photos_by))
     copy.save()
 
     if collection is not None:
@@ -167,6 +169,25 @@ def own_uploads(visits, user):
         ContentImage.objects.filter(content_type=visit_type, object_id__in=visits, user=user),
         ContentAttachment.objects.filter(content_type=visit_type, object_id__in=visits, user=user),
         Activity.objects.filter(visit__in=visits, user=user).exclude(pk__in=others_photos),
+    )
+
+
+def others_uploads(visits, mine):
+    """
+    What anyone not in ``mine`` (users) added to ``visits`` (a queryset of visits or their pks), as
+    querysets: ``(photos, attachments, activities, activity_photos)``, the last being their photos of
+    any activity on those visits. The leave previews count these, and handing a location over
+    deletes them (``hand_over.hand_over_locations``); delete ``activity_photos`` before
+    ``activities``.
+    """
+    visit_type = ContentType.objects.get_for_model(Visit)
+    activity_type = ContentType.objects.get_for_model(Activity)
+    on_visits = Activity.objects.filter(visit__in=visits).values('pk')
+    return (
+        ContentImage.objects.filter(content_type=visit_type, object_id__in=visits).exclude(user__in=mine),
+        ContentAttachment.objects.filter(content_type=visit_type, object_id__in=visits).exclude(user__in=mine),
+        Activity.objects.filter(visit__in=visits).exclude(user__in=mine),
+        ContentImage.objects.filter(content_type=activity_type, object_id__in=on_visits).exclude(user__in=mine),
     )
 
 

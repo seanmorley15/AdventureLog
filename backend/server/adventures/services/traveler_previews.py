@@ -3,28 +3,17 @@ What taking people off visits would do, changing nothing: the counts and names t
 unlink, delete and account previews answer with (see "Previews" in API.md). The rules themselves,
 and carrying them out, are in ``services/travelers.py``.
 """
-from adventures.services import travelers
+from adventures.services import hand_over, travelers
 
 
 def _uploads_on(visits, mine):
     """
     Photos, attachments and activities on ``visits`` (a queryset of pks) added by anyone not in
-    ``mine``, with the photos on those activities.
+    ``mine``, with the photos on those activities (``others_uploads``).
     """
-    from django.contrib.contenttypes.models import ContentType
+    from adventures.services.locations.copy import others_uploads
 
-    from adventures.models import Activity, ContentAttachment, ContentImage
-
-    activities = Activity.objects.filter(visit__in=visits)
-    visit_type = ContentType.objects.get_for_model(visits.model)
-    activity_type = ContentType.objects.get_for_model(Activity)
-    return (
-        ContentImage.objects.filter(content_type=visit_type, object_id__in=visits).exclude(user__in=mine).count()
-        + ContentAttachment.objects.filter(content_type=visit_type, object_id__in=visits).exclude(user__in=mine).count()
-        + activities.exclude(user__in=mine).count()
-        + ContentImage.objects.filter(content_type=activity_type, object_id__in=activities.values('pk'))
-        .exclude(user__in=mine).count()
-    )
+    return sum(rows.count() for rows in others_uploads(visits, mine))
 
 
 def _visits_that_would_go(locations, leaving):
@@ -83,15 +72,15 @@ def _own_upload_count(visits, user):
 def _hand_over_impact(collections, user):
     """
     ``(others_uploads, my_uploads)`` at the locations ``user`` owns in ``collections``, which the
-    collections keep copies of (``travelers.hand_over_locations``): what others added to the visits
+    collections keep copies of (``hand_over.hand_over_locations``): what others added to the visits
     of theirs only ``user`` was on (deleted), and what ``user`` added to the ones shared with
     others (moved out with ``take_uploads``).
     """
     others = mine = 0
     for collection in collections:
-        visits = travelers.handed_over_visits(collection, user)
-        others += _uploads_on(visits.exclude(travelers.someone_else_on(user)).values('pk'), [user])
-        mine += _own_upload_count(visits.filter(travelers.someone_else_on(user), travelers=user).values('pk'), user)
+        visits = hand_over.handed_over_visits(collection, user)
+        others += _uploads_on(visits.exclude(hand_over.someone_else_on(user)).values('pk'), [user])
+        mine += _own_upload_count(visits.filter(hand_over.someone_else_on(user), travelers=user).values('pk'), user)
     return others, mine
 
 

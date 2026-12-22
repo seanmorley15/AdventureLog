@@ -231,3 +231,10 @@ class MemberSearchTests(APITestCase):
         self.hike.save()
         hit = self._hits(self.member, 'inari hike')[('activity', str(self.hike.id))]
         self.assertEqual(hit['url'], f'/collections/{self.trip.id}')
+
+    def test_former_member_does_not_find_their_day_activity_in_the_trip(self):
+        # It stays in the trip when they leave; like the activity list, search only shows it to members.
+        walk = Activity.objects.create(user=self.member, day=self.day, name='Bamboo grove walk')
+        self.assertIn(('activity', str(walk.id)), self._hits(self.member, 'bamboo'))
+        self.trip.shared_with.remove(self.member)
+        self.assertEqual(self._hits(self.member, 'bamboo'), {})

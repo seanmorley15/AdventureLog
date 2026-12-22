@@ -344,16 +344,21 @@
 	let canEdit = $derived(
 		adventure.can_edit ?? Boolean(user?.uuid && adventure.user?.uuid === user.uuid)
 	);
-	// The ⋯ menu shows only when it holds something: a viewer on someone else's location can get none.
+	// Each ⋯ menu item's condition, named once: the menu and ``hasMenuItems`` both use these.
 	let isOwnLocation = $derived(Boolean(user?.uuid) && user?.uuid === adventure.user?.uuid);
+	let canUnlink = $derived(
+		Boolean(collection && canUnlinkPlace(collection, { object: adventure }, user?.uuid))
+	);
+	let canDelete = $derived(isOwnLocation || Boolean(adventure.can_delete));
+	// The ⋯ menu shows only when it holds something: a viewer on someone else's location can get none.
 	let hasMenuItems = $derived(
 		canMarkVisited ||
 			canEdit ||
 			isOwnLocation ||
-			Boolean(collection && canUnlinkPlace(collection, { object: adventure }, user?.uuid)) ||
+			canUnlink ||
 			Boolean(adventure.is_public) ||
 			Boolean(itineraryItem?.id) ||
-			Boolean(adventure.can_delete)
+			canDelete
 	);
 	// "Added by you" only tells anyone something when others are on the collection too.
 	let collectionShared = $derived(
@@ -385,7 +390,7 @@
 		name={adventure.name}
 		visit={(adventure.visits ?? []).find((visit) => visit.id === itineraryItem?.logged_visit) ??
 			null}
-		canDelete={Boolean(user?.uuid && adventure.user?.uuid === user.uuid)}
+		canDelete={isOwnLocation}
 		onconfirm={(deleteVisit) => {
 			confirmingRemoveStop = false;
 			void deleteStop(deleteVisit);
@@ -570,7 +575,7 @@
 										</button>
 									</li>
 								{/if}
-								{#if user?.uuid == adventure.user?.uuid}
+								{#if isOwnLocation}
 									<li>
 										<button
 											onclick={() => {
@@ -584,7 +589,7 @@
 										</button>
 									</li>
 								{/if}
-								{#if collection && canUnlinkPlace(collection, { object: adventure }, user?.uuid)}
+								{#if collection && canUnlink}
 									<li>
 										<button
 											onclick={() => {
@@ -599,7 +604,7 @@
 										</button>
 									</li>
 								{/if}
-								{#if user?.uuid == adventure.user?.uuid}
+								{#if isOwnLocation}
 									<li>
 										<button
 											onclick={() => {
@@ -630,7 +635,7 @@
 										</button>
 									</li>
 								{/if}
-								{#if adventure.user && adventure.user.uuid == user?.uuid}
+								{#if isOwnLocation}
 									<li>
 										<button
 											onclick={() => {
@@ -644,7 +649,7 @@
 									</li>
 								{/if}
 
-								{#if itineraryItem && itineraryItem.id}
+								{#if itineraryItem?.id}
 									<div class="divider my-1"></div>
 									{#if !itineraryItem.is_global}
 										<li>
@@ -697,7 +702,7 @@
 									{/if}
 								{/if}
 
-								{#if user?.uuid == adventure.user?.uuid || adventure.can_delete}
+								{#if canDelete}
 									<div class="divider my-1"></div>
 									<li>
 										<button

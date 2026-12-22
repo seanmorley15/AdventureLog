@@ -293,6 +293,7 @@
 
 	// Invite functions
 	async function acceptInvite(invite: CollectionInvite) {
+		let accepted = false;
 		try {
 			const res = await fetch(`/api/collections/${invite.collection}/invitation/accept/`, {
 				method: 'POST',
@@ -305,7 +306,7 @@
 				// The answer is the collection just joined, as a card.
 				invites = invites.filter((i) => i.id !== invite.id);
 				addToast('success', `${$t('invites.accepted')} "${invite.name}"`);
-				await goto(`/collections/${invite.collection}`);
+				accepted = true;
 			} else {
 				const error = await res.json().catch(() => null);
 				addToast('error', apiErrorMessage(error, $t('invites.accept_failed')));
@@ -313,6 +314,8 @@
 		} catch (error) {
 			addToast('error', $t('invites.accept_failed'));
 		}
+		// Outside the try: a failed navigation is not a failed accept.
+		if (accepted) await goto(`/collections/${invite.collection}`);
 	}
 
 	async function declineInvite(invite: CollectionInvite) {
@@ -530,7 +533,7 @@
 															{invite.collection_user_last_name || ''})
 														</p>
 														<span class="badge badge-outline badge-sm mt-1">
-															{$t(`share.role_chip_${invite.role}`)}
+															{$t(`share.role_chip_${invite.role ?? 'editor'}`)}
 														</span>
 													</div>
 												</div>

@@ -52,6 +52,14 @@
 		return value ? formatDisplayTime(value, dateFormat) : '';
 	}
 
+	/** A visit's local days, as the PDF prints them: one date, or the first and last. */
+	function visitDays(visit: Parameters<typeof visitLocalDates>[0]): string {
+		const { start, end } = visitLocalDates(visit);
+		if (!start) return '';
+		const first = formatDisplayDate(start, dateFormat);
+		return end && end !== start ? `${first} – ${formatDisplayDate(end, dateFormat)}` : first;
+	}
+
 	function duration(value: string | null | undefined): string {
 		if (!value) return '';
 		const match = /^(?:(\d+) )?(\d{1,2}):(\d{2}):(\d{2})/.exec(value);
@@ -321,11 +329,11 @@
 		{#if entry.kind === 'location' && entry.object.visit_notes?.length}
 			<ul class="space-y-2">
 				{#each entry.object.visit_notes as note (note.id)}
-					{@const day = visitLocalDates(note).start}
+					{@const days = visitDays(note)}
 					<li class="rounded-lg bg-base-200/60 p-3 text-sm">
-						{#if day}
+						{#if days}
 							<p class="text-xs font-medium text-base-content/60">
-								{$t('story.visit_on', { values: { date: formatDisplayDate(day, dateFormat) } })}
+								{$t('story.visit_on', { values: { date: days } })}
 							</p>
 						{/if}
 						<p class="whitespace-pre-line">{note.notes}</p>

@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.db import transaction
 from adventures.models import Collection, CollectionInvite
-from adventures.services import travelers
+from adventures.services import notifications, travelers
 from core.public_url import build_media_url
 from core.visibility import ProfileVisibility
 from .basemaps import BASEMAP_IDS
@@ -100,10 +100,13 @@ class UserDetailsSerializer(serializers.ModelSerializer):
                 kept_copies = travelers.release_member_all(shared_collections, instance, keep_copies=True)
                 for collection in shared_collections:
                     collection.shared_with.remove(instance)
+                    notifications.member_left(collection, instance)
 
-            pending_invites = CollectionInvite.objects.filter(invited_user=instance)
-            invite_count = pending_invites.count()
-            pending_invites.delete()
+            pending_invites = list(CollectionInvite.objects.filter(invited_user=instance).select_related('collection'))
+            invite_count = len(pending_invites)
+            for invite in pending_invites:
+                notifications.invite_answered(invite.collection, instance, accepted=False)
+                invite.delete()
 
             self._sharing_impact = {
                 'left_shared_collections': left_count,

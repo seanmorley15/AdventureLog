@@ -13,8 +13,8 @@ from django.apps import apps as django_apps
 from django.contrib.contenttypes.models import ContentType
 from djmoney.money import Money
 
-from adventures.models import Collection, CollectionItineraryItem, ContentImage, Location, Trail, Visit
-from adventures.services import travelers
+from adventures.models import Activity, Collection, CollectionItineraryItem, ContentAttachment, ContentImage, Location, Trail, Visit
+from adventures.services import hand_over, travelers
 from adventures.services.day_plan import convert_collection, get_day_by_index, place_object
 from adventures.tests.base import make_user
 from adventures.tests.travelers.helpers import TempMedia, TravelerTestBase, june
@@ -24,6 +24,7 @@ from worldtravel.models import Country, Region, VisitedRegion
 
 
 FIX_TASK = 'adventures.fix_former_member_locations'
+IMMICH_ID = '0b8e1c5e-55c1-4a5f-9a43-6f4f2d1f0a11'
 
 
 class LeaverOwnedLocationTests(TempMedia, TravelerTestBase):
@@ -72,12 +73,30 @@ class LeaverOwnedLocationTests(TempMedia, TravelerTestBase):
         their_file, my_file = self.attachment(self.viewer, self.cabin, 'tide'), self.attachment(self.editor, self.cabin)
         their_trail = Trail.objects.create(user=self.viewer, location=self.cabin, name='Ridge', link='https://e.com/r')
         my_trail = Trail.objects.create(user=self.editor, location=self.cabin, name='Path', link='https://e.com/p')
+        # Ruling P5-m: so do location photos others added, file and Immich, still theirs and not doubled.
+        # The leaver's own photo stays on the original, and the copy gets the trip owner's copy of it.
+        their_photo = self.photo(self.viewer, self.cabin, name='view.png')
+        their_immich = ContentImage.objects.create(
+            user=self.viewer, immich_id=IMMICH_ID, source='immich', content_object=self.cabin
+        )
+        my_photo = self.photo(self.editor, self.cabin, name='door.png')
+        Collection.objects.filter(pk=self.trip.pk).update(primary_image=my_photo)
         self._leave()
         copy = self._assert_handed_over()
         self.assertEqual(list(copy.attachments.values_list('pk', flat=True)), [their_file.pk])
         self.assertEqual(list(self.cabin.attachments.values_list('pk', flat=True)), [my_file.pk])
         self.assertEqual(list(copy.trails.values_list('pk', flat=True)), [their_trail.pk])
         self.assertEqual(list(self.cabin.trails.values_list('pk', flat=True)), [my_trail.pk])
+        self.assertEqual(list(self.cabin.images.values_list('pk', flat=True)), [my_photo.pk])
+        self.assertEqual(
+            sorted((p.user.username, p.image.name or p.immich_id) for p in copy.images.all()),
+            sorted([('viewer', their_photo.image.name), ('viewer', IMMICH_ID), ('owner', my_photo.image.name)]),
+        )
+        self.assertEqual(copy.images.filter(pk__in=[their_photo.pk, their_immich.pk]).count(), 2)
+        # The trip's cover, the leaver's photo, becomes the copy's copy of it.
+        self.trip.refresh_from_db()
+        self.assertEqual((self.trip.primary_image.object_id, self.trip.primary_image.image.name),
+                         (copy.pk, my_photo.image.name))
         self.assertNotEqual(copy.pk, self.cabin.pk)
         self.assertEqual(
             (copy.description, copy.rating, copy.link, copy.location, copy.tags, copy.price),
@@ -205,7 +224,7 @@ class LeaverOwnedLocationTests(TempMedia, TravelerTestBase):
         # The broken state: the editor left before this rule, and the Cabin stayed linked to the trip.
         self.trip.shared_with.remove(self.editor)
 
-        self.assertEqual(travelers.fix_former_member_locations(), 1)
+        self.assertEqual(hand_over.fix_former_member_locations(), 1)
         copy = self._assert_handed_over()
         for visit in (theirs, shared):
             visit.refresh_from_db()
@@ -218,7 +237,33 @@ class LeaverOwnedLocationTests(TempMedia, TravelerTestBase):
         response = self.client.patch(f'/api/locations/{copy.id}/', {'name': 'Cabin by the sea'}, format='json')
         self.assertEqual(response.status_code, 200, response.content)
         # Run again, it finds nothing left to fix.
-        self.assertEqual(travelers.fix_former_member_locations(), 0)
+        self.assertEqual(hand_over.fix_former_member_locations(), 0)
+
+    def test_one_time_fix_keeps_others_uploads_on_a_visit_only_the_former_member_was_on(self):
+        # Ruling P5-l: nobody was warned on this path, so what others added stays on that visit.
+        alone = self.visit([self.editor], june(2), location=self.cabin, collection=self.trip)
+        their_photo = self.photo(self.viewer, alone, name='theirs.png')
+        their_file = self.attachment(self.viewer, alone, 'tide')
+        their_run = Activity.objects.create(user=self.viewer, visit=alone, name='Swim', sport_type='Swim')
+        self.trip.shared_with.remove(self.editor)
+
+        self.assertEqual(hand_over.fix_former_member_locations(), 1)
+        self._assert_handed_over()
+        alone.refresh_from_db()
+        self.assertEqual((alone.location_id, self.names(alone)), (self.cabin.pk, ['editor']))
+        self.assertTrue(ContentImage.objects.filter(pk=their_photo.pk, object_id=alone.pk).exists())
+        self.assertTrue(ContentAttachment.objects.filter(pk=their_file.pk, object_id=alone.pk).exists())
+        self.assertTrue(Activity.objects.filter(pk=their_run.pk, visit=alone).exists())
+
+    def test_trip_cover_from_the_leavers_immich_photo_falls_back(self):
+        # Review M2: the copy leaves the leaver's Immich photo out, so the cover can't follow it.
+        cover = ContentImage.objects.create(
+            user=self.editor, immich_id=IMMICH_ID, source='immich', content_object=self.cabin, is_primary=True
+        )
+        Collection.objects.filter(pk=self.trip.pk).update(primary_image=cover)
+        self._leave()
+        self.trip.refresh_from_db()
+        self.assertIsNone(self.trip.primary_image)
 
     def test_migration_queues_the_fix_only_when_something_is_broken(self):
         # The current models stand in for the migration's own.

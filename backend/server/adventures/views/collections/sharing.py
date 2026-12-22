@@ -349,7 +349,8 @@ class SharingActionsMixin:
                 # They never chose to go, so they always keep copies of where they travelled.
                 copied = travelers.release_member(collection, user, keep_copies=True)
                 collection.shared_with.remove(user)
-                collection.save()
+                # Only the timestamp: the hand-over may have changed the cover in the database.
+                collection.save(update_fields=['updated_at'])
                 record_activity(collection, request, CollectionActivity.Verb.MEMBER_REMOVED, username=user.username)
                 notifications.member_removed(collection, user, request, copied)
             return Response(status=status.HTTP_204_NO_CONTENT)
@@ -412,7 +413,8 @@ class SharingActionsMixin:
                 return Response(status=status.HTTP_204_NO_CONTENT)
             travelers.release_member(collection, request.user, keep_copies, take_uploads=params['take_uploads'])
             collection.shared_with.remove(request.user)
-            collection.save()
+            # Only the timestamp: the hand-over may have changed the cover in the database.
+            collection.save(update_fields=['updated_at'])
             record_activity(
                 collection, request, CollectionActivity.Verb.MEMBER_REMOVED, username=request.user.username, left=True
             )

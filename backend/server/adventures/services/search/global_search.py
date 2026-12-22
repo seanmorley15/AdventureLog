@@ -16,6 +16,7 @@ from adventures.models import (
     Lodging,
     Note,
     Transportation,
+    Visit,
 )
 from django.contrib.auth import get_user_model
 from worldtravel.models import City, Country, Region, VisitedCity
@@ -333,12 +334,19 @@ def _activity_link(activity: Activity) -> tuple[str, str, dict[str, Any]]:
 
 
 def _search_activities(user: User, term: str, fetch_limit: int) -> tuple[list[SearchHit], int]:
-    """Yours, and everyone's on a day or in the Ideas of a collection you own or are a member of."""
+    """
+    Yours on visits you may read, and everyone's on a day or in the Ideas of a collection you own or
+    are a member of: what the activity endpoint gives you (a day activity of yours in a trip you
+    left is not).
+    """
+    from adventures.services.visit_access import readable_visits_q
+
     vector = _search_vector('name')
     icontains_fields = ('name',)
     mine = _my_collections(user)
+    readable = Visit.objects.filter(readable_visits_q(user)).values('pk')
     base_qs = Activity.objects.filter(
-        Q(user=user) | Q(day__collection__in=mine) | Q(collection__in=mine)
+        Q(user=user, visit__in=readable) | Q(day__collection__in=mine) | Q(collection__in=mine)
     ).select_related('visit__location', 'day__collection', 'collection')
     matched = _apply_text_search(base_qs, vector, term, icontains_fields)
     qs = matched.order_by('-rank', '-start_date')[:fetch_limit]

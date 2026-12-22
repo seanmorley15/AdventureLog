@@ -127,10 +127,13 @@ def place_text(ctx: Ctx, location, *, description_max: int = PLACE_DESCRIPTION_M
             if line:
                 out.append(P(line + rated, s['ItemMeta']))
     out.extend(body_paragraphs(location.description, s['ItemBody'], max_length=description_max))
-    # A story's ``visit_notes`` group (``story.story_visit_notes``), set by ``apply_story_groups``.
+    # A story's ``visit_notes`` group (``story.story_visit_notes``), set by ``apply_story_groups``. As on
+    # the web story: the visit's days (nothing when undated) and the whole note, as long as a note item.
     for visit in getattr(location, '_story_visit_notes', ()):
-        out.append(P(_visited_line(visit) or 'Visit', s['ItemMeta']))
-        out.extend(body_paragraphs(visit.notes, s['ItemBody'], max_length=description_max))
+        line = _visited_line(visit)
+        if line:
+            out.append(P(line, s['ItemMeta']))
+        out.extend(body_paragraphs(visit.notes, s['ItemBody'], max_length=NOTE_PDF_MAX_LENGTH))
     price = format_money(location.price)
     extras = _extras(ctx, ctx.rating_of(location), price, location.link)
     if extras:
