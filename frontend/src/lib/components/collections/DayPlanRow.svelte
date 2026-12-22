@@ -553,9 +553,7 @@
 					{#if showVisitMeta && visitRating}★ {visitRating}{/if}{#if showVisitMeta && visitNotes}
 						<span title={visitNotes} aria-label={$t('adventures.note')} role="img"
 							><NoteText class="mx-0.5 inline h-3 w-3 align-[-2px]" /></span
-						>{/if}{#if showVisitMeta && (visitRating || visitNotes)}
-						·
-					{/if}{secondary}
+						>{/if}{#if showVisitMeta && (visitRating || visitNotes)}{' · '}{/if}{secondary}
 				</p>
 			{/if}
 			{#if bookedLabel}

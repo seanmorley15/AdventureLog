@@ -4,7 +4,6 @@
 	import { createEventDispatcher } from 'svelte';
 	import { CURRENCY_OPTIONS, currencyName } from '#lib/money.js';
 	import { t, locale } from 'svelte-i18n';
-	import { shouldFlipDropdownUp } from '#lib/utils/flipDropdown.js';
 
 	type CurrencyOption = { code: string; label?: string };
 
@@ -29,7 +28,8 @@
 	const dispatch = createEventDispatcher<{ change: string | null }>();
 
 	let open = $state(false);
-	let openUpward = $state(false);
+	let panel: HTMLDivElement | null = $state(null);
+	let trigger: HTMLButtonElement | null = $state(null);
 	let search = $state('');
 	let container: HTMLDivElement | null = $state(null);
 	let normalizedOptions: CurrencyOption[] = $state([]);
@@ -69,9 +69,38 @@
 
 	function openDropdown() {
 		if (disabled) return;
-		openUpward = shouldFlipDropdownUp(container);
 		open = true;
 	}
+
+	// The list is a popover (top layer, fixed), so a dialog's box can't clip it or shift it. It sits
+	// under the button with its right edge aligned, or above it when there is more room there.
+	function placePanel() {
+		if (!panel || !trigger) return;
+		const rect = trigger.getBoundingClientRect();
+		const gap = 4;
+		const margin = 8;
+		const width = panel.offsetWidth;
+		const height = panel.offsetHeight;
+		const below = window.innerHeight - rect.bottom - margin;
+		const above = rect.top - margin;
+		const up = below < height && above > below;
+		const left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin));
+		panel.style.left = `${left}px`;
+		panel.style.top = up
+			? `${Math.max(margin, rect.top - gap - height)}px`
+			: `${rect.bottom + gap}px`;
+	}
+
+	$effect(() => {
+		if (!panel) return;
+		if (open) {
+			panel.showPopover();
+			placePanel();
+			panel.querySelector('input')?.focus();
+		} else if (panel.matches(':popover-open')) {
+			panel.hidePopover();
+		}
+	});
 
 	function toggleDropdown() {
 		open ? closeDropdown() : openDropdown();
@@ -93,7 +122,15 @@
 			event.preventDefault();
 			openDropdown();
 		}
-		if (event.key === 'Escape') closeDropdown();
+		if (event.key === 'Escape' && open) closeFromEscape(event);
+	}
+
+	// Escape closes only the list: not the dialog around it, which would lose what was typed.
+	function closeFromEscape(event: KeyboardEvent) {
+		event.preventDefault();
+		event.stopPropagation();
+		closeDropdown();
+		trigger?.focus();
 	}
 
 	function handleSearchKeydown(event: KeyboardEvent) {
@@ -101,22 +138,14 @@
 			event.preventDefault();
 			selectCurrency(filteredOptions[0].code);
 		}
-		if (event.key === 'Escape') {
-			event.preventDefault();
-			closeDropdown();
-		}
+		if (event.key === 'Escape') closeFromEscape(event);
 	}
 </script>
 
-<div
-	class={`dropdown dropdown-end flex shrink-0 ${open ? 'dropdown-open' : ''}`}
-	class:dropdown-top={openUpward}
-	class:dropdown-bottom={!openUpward}
-	bind:this={container}
-	onfocusout={handleFocusOut}
->
+<div class="flex shrink-0" bind:this={container} onfocusout={handleFocusOut}>
 	<button
 		type="button"
+		bind:this={trigger}
 		class="btn join-item h-full min-w-24 gap-1 bg-base-100 px-3 font-mono font-normal"
 		aria-haspopup="listbox"
 		aria-expanded={open}
@@ -146,7 +175,9 @@
 
 	<div
 		tabindex="-1"
-		class="dropdown-content z-50 w-80 max-w-[calc(100vw-2rem)] [--join-ss:var(--radius-field)] [--join-se:var(--radius-field)] [--join-es:var(--radius-field)] [--join-ee:var(--radius-field)]"
+		popover="manual"
+		bind:this={panel}
+		class="fixed inset-auto m-0 w-80 max-w-[calc(100vw-2rem)] overflow-visible bg-transparent p-0 text-base-content [--join-ss:var(--radius-field)] [--join-se:var(--radius-field)] [--join-es:var(--radius-field)] [--join-ee:var(--radius-field)]"
 	>
 		<div class="card rounded-box border border-base-300 bg-base-100 shadow-xl">
 			<div class="space-y-3 p-3">
