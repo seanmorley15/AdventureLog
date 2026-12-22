@@ -130,6 +130,38 @@ def link_stop(stop, visit):
     )
 
 
+def place_stop_for_visit(trip, location_id, visit):
+    """
+    Give a trip location with no stop on the plan a stop on the day of ``visit``, marked visited by
+    it (Q16: marking it visited for Day N puts it on Day N). Only in a dated ``trip`` and for one of
+    its days; an undated trip, another day, or a location already on the plan (Ideas included) is
+    left as it is. Returns the new stop, or None.
+    """
+    from django.contrib.contenttypes.models import ContentType
+
+    from adventures.models import CollectionItineraryItem, Location
+
+    from .placement import place_object
+    from .registry import day_count, get_day_by_index
+
+    if trip is None or trip.start_date is None:
+        return None
+    if CollectionItineraryItem.objects.filter(
+        collection=trip, content_type__model='location', object_id=location_id,
+    ).exists():
+        return None
+    start = _start_day(visit)
+    index = (start - trip.start_date).days + 1 if start else 0
+    if not 1 <= index <= day_count(trip):
+        return None
+    stop, _ = place_object(
+        trip, ContentType.objects.get_for_model(Location), location_id, day=get_day_by_index(trip, index),
+    )
+    stop.logged_visit = visit
+    stop.save(update_fields=['logged_visit', 'updated_at'])
+    return stop
+
+
 def projected_date_of(stop):
     """The date ``stop`` starts on in its dated trip, or None."""
     from .dates import projected_date

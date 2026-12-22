@@ -12596,8 +12596,10 @@ paths:
         which also marks its region and city visited. With `collection` (a folder
         or trip you can edit that holds the location; otherwise 403) the visit belongs
         to it, and a stop of that trip on the visit's day with no visit yet is marked
-        visited by it. Without `timezone`, the zone comes from `device_timezone` as
-        described there.
+        visited by it. With `place_on_day`, a trip location with no stop on the plan
+        gets one on the visit's day, marked visited by it, when the trip has dates
+        and that is one of its days. Without `timezone`, the zone comes from `device_timezone`
+        as described there.
       summary: Create a visit
       tags:
       - Visits
@@ -20329,6 +20331,13 @@ components:
             which the visit's day has begun). A zone the server does not know is ignored,
             never refused. Ignored on updates.
           maxLength: 64
+        place_on_day:
+          type: boolean
+          writeOnly: true
+          description: 'With `collection`: when the location has no stop on that trip''s
+            plan, put one on the visit''s day, marked visited by it. Only in a trip
+            with dates, for one of its days; otherwise nothing is placed. Ignored
+            on updates.'
     PatchedWandererIntegrationRequest:
       type: object
       properties:
@@ -24134,6 +24143,13 @@ components:
             which the visit's day has begun). A zone the server does not know is ignored,
             never refused. Ignored on updates.
           maxLength: 64
+        place_on_day:
+          type: boolean
+          writeOnly: true
+          description: 'With `collection`: when the location has no stop on that trip''s
+            plan, put one on the visit''s day, marked visited by it. Only in a trip
+            with dates, for one of its days; otherwise nothing is placed. Ignored
+            on updates.'
       required:
       - location
     VisitSourceEnum:

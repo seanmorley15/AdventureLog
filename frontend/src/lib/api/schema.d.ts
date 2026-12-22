@@ -3702,7 +3702,7 @@ export interface paths {
         put?: never;
         /**
          * Create a visit
-         * @description Send `location`. A visit in the past makes the location visited, which also marks its region and city visited. With `collection` (a folder or trip you can edit that holds the location; otherwise 403) the visit belongs to it, and a stop of that trip on the visit's day with no visit yet is marked visited by it. Without `timezone`, the zone comes from `device_timezone` as described there.
+         * @description Send `location`. A visit in the past makes the location visited, which also marks its region and city visited. With `collection` (a folder or trip you can edit that holds the location; otherwise 403) the visit belongs to it, and a stop of that trip on the visit's day with no visit yet is marked visited by it. With `place_on_day`, a trip location with no stop on the plan gets one on the visit's day, marked visited by it, when the trip has dates and that is one of its days. Without `timezone`, the zone comes from `device_timezone` as described there.
          */
         post: operations["visits_create"];
         delete?: never;
@@ -7099,6 +7099,8 @@ export interface components {
             traveler_uuids?: string[];
             /** @description The time zone of the device recording a new visit, used when `timezone` is not sent. The visit then records the zone of the trip's stop for that day, else this one, else the collection's (the first in which the visit's day has begun). A zone the server does not know is ignored, never refused. Ignored on updates. */
             device_timezone?: string | null;
+            /** @description With `collection`: when the location has no stop on that trip's plan, put one on the visit's day, marked visited by it. Only in a trip with dates, for one of its days; otherwise nothing is placed. Ignored on updates. */
+            place_on_day?: boolean;
         };
         PatchedWandererIntegrationRequest: {
             server_url?: string;
@@ -8798,6 +8800,8 @@ export interface components {
             traveler_uuids?: string[];
             /** @description The time zone of the device recording a new visit, used when `timezone` is not sent. The visit then records the zone of the trip's stop for that day, else this one, else the collection's (the first in which the visit's day has begun). A zone the server does not know is ignored, never refused. Ignored on updates. */
             device_timezone?: string | null;
+            /** @description With `collection`: when the location has no stop on that trip's plan, put one on the visit's day, marked visited by it. Only in a trip with dates, for one of its days; otherwise nothing is placed. Ignored on updates. */
+            place_on_day?: boolean;
         };
         /**
          * @description * `auto` - auto

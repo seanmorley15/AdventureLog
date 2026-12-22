@@ -13,7 +13,12 @@ from adventures.permissions import IsOwnerOrSharedWithFullAccess
 from adventures.serializers import VisitSerializer
 from adventures.services import travelers
 from adventures.services.day_plan.dates import is_visit_all_day, visit_local_dates
-from adventures.services.day_plan.visit_sync import link_stop, move_stop_to_visit, unlogged_stop_on
+from adventures.services.day_plan.visit_sync import (
+    link_stop,
+    move_stop_to_visit,
+    place_stop_for_visit,
+    unlogged_stop_on,
+)
 from adventures.services.visited import ensure_not_in_future, resolve_visit_zone
 from adventures.services.visit_access import (
     ensure_can_change_visit,
@@ -76,7 +81,9 @@ class VisitDetachedSerializer(serializers.Serializer):
         description='Send `location`. A visit in the past makes the location visited, which also marks its '
         'region and city visited. With `collection` (a folder or trip you can edit that holds the location; '
         'otherwise 403) the visit belongs to it, and a stop of that trip on the visit\'s day with no visit yet '
-        'is marked visited by it. Without `timezone`, the zone comes from `device_timezone` as described there.'
+        'is marked visited by it. With `place_on_day`, a trip location with no stop on the plan gets one on the '
+        "visit's day, marked visited by it, when the trip has dates and that is one of its days. Without "
+        '`timezone`, the zone comes from `device_timezone` as described there.'
     ),
     partial_update=extend_schema(description='The location of a visit cannot be changed.'),
 )
@@ -131,6 +138,7 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         # The trip's stop for this day, which the visit marks visited (as Mark visited on it would).
         stop = unlogged_stop_on(trip, location.pk, visit_local_dates(start, end, data.get('timezone') or trip_zone)[0])
         device_zone = data.pop('device_timezone', None)
+        place_on_day = data.pop('place_on_day', False)
         if not data.get('timezone'):
             # No zone chosen: the stop's, the device's or the collection's, as Mark visited records.
             data['timezone'] = resolve_visit_zone(
@@ -146,6 +154,8 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         with transaction.atomic():
             visit = serializer.save(created_by=travelers.account_of(self.request))
             link_stop(stop, visit)
+            if place_on_day and stop is None:
+                place_stop_for_visit(trip, location.pk, visit)
             people = serializer.validated_data.get('traveler_uuids')
             if self.request.user.is_authenticated:
                 travelers.set_travelers(

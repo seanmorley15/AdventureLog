@@ -538,12 +538,18 @@ class VisitSerializer(serializers.ModelSerializer):
         '(the first in which the visit\'s day has begun). A zone the server does not know is ignored, never '
         'refused. Ignored on updates.',
     )
+    place_on_day = serializers.BooleanField(
+        write_only=True, required=False,
+        help_text="With `collection`: when the location has no stop on that trip's plan, put one on the visit's "
+        'day, marked visited by it. Only in a trip with dates, for one of its days; otherwise nothing is placed. '
+        'Ignored on updates.',
+    )
 
     class Meta:
         model = Visit
         fields = [
             'id', 'start_date', 'end_date', 'timezone', 'notes', 'activities', 'location', 'collection',
-            'travelers', 'traveler_uuids', 'device_timezone', 'you_went', 'created_at', 'updated_at',
+            'travelers', 'traveler_uuids', 'device_timezone', 'place_on_day', 'you_went', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
@@ -601,6 +607,7 @@ class VisitSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data.pop('traveler_uuids', None)  # the view applies them after saving
         validated_data.pop('device_timezone', None)  # the view has turned it into ``timezone``
+        validated_data.pop('place_on_day', None)  # the view places the stop
         if not validated_data.get('end_date') and validated_data.get('start_date'):
             validated_data['end_date'] = validated_data['start_date']
         return super().create(validated_data)
@@ -608,6 +615,7 @@ class VisitSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         validated_data.pop('traveler_uuids', None)
         validated_data.pop('device_timezone', None)
+        validated_data.pop('place_on_day', None)
         return super().update(instance, validated_data)
 
 
@@ -679,7 +687,7 @@ class LocationVisitSerializer(VisitSerializer):
         # Travelers are not changed by saving a location, so they are read only here. Its visits carry
         # their own zone: the device's is only for ``POST /api/visits/``.
         fields = [
-            *(name for name in VisitSerializer.Meta.fields if name not in ('traveler_uuids', 'device_timezone')),
+            *(name for name in VisitSerializer.Meta.fields if name not in ('traveler_uuids', 'device_timezone', 'place_on_day')),
             'collection_name',
         ]
         # A location's own form never ties a visit to a trip: that is Mark visited's job.

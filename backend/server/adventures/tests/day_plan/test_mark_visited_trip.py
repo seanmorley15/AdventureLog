@@ -19,11 +19,19 @@ class MarkVisitedTripTests(TravelerTestBase):
             f'/api/collections/{self.trip.id}/itinerary-items/{self.stop.id}/log-visit/', {}, format='json'
         )
 
-    def add_visit(self, user, location, collection, start='2026-06-02T00:00:00Z'):
+    def add_visit(self, user, location, collection, start='2026-06-02T00:00:00Z', **extra):
         self.as_user(user)
         return self.client.post('/api/visits/', {
             'location': str(location.id), 'collection': str(collection.id), 'start_date': start, 'end_date': start,
+            **extra,
         }, format='json')
+
+    def stops_of(self, location, collection=None):
+        from adventures.models import CollectionItineraryItem
+
+        return CollectionItineraryItem.objects.filter(
+            collection=collection or self.trip, content_type__model='location', object_id=location.id,
+        )
 
     def test_mark_visited_on_a_stop_sets_the_trip(self):
         response = self.log_stop(self.editor)
@@ -66,6 +74,41 @@ class MarkVisitedTripTests(TravelerTestBase):
 
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(Visit.objects.get(pk=response.data['id']).collection_id, self.trip.id)
+        self.assertFalse(self.stops_of(cabin).exists())
+
+    def test_marking_unplaced_trip_location_places_it_on_that_day(self):
+        cabin = Location.objects.create(user=self.owner, name='Cabin')
+        cabin.collections.add(self.trip)
+
+        response = self.add_visit(self.editor, cabin, self.trip, place_on_day=True)
+
+        self.assertEqual(response.status_code, 201, response.data)
+        stop = self.stops_of(cabin).get()
+        self.assertEqual(stop.day_id, get_day_by_index(self.trip, 2).id)
+        self.assertEqual(str(stop.logged_visit_id), response.data['id'])
+
+    def test_marking_unplaced_trip_location_on_an_undated_trip_keeps_it_in_ideas(self):
+        from adventures.services.day_plan import plan_by_days
+
+        someday = Collection.objects.create(user=self.owner, name='Someday', type='trip')
+        plan_by_days(someday, count=3)
+        cabin = Location.objects.create(user=self.owner, name='Cabin')
+        cabin.collections.add(someday)
+
+        response = self.add_visit(self.owner, cabin, someday, place_on_day=True)
+
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertFalse(self.stops_of(cabin, someday).exists())
+
+    def test_placing_a_marked_location_leaves_a_location_already_on_the_plan_alone(self):
+        from adventures.services.day_plan import move_placement
+
+        move_placement(self.trip, self.stop, day=None)
+
+        response = self.add_visit(self.owner, self.hut, self.trip, place_on_day=True)
+
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(list(self.stops_of(self.hut).values_list('pk', 'day_id')), [(self.stop.pk, None)])
 
     def test_collection_must_be_editable_and_hold_the_location(self):
         self.assertEqual(self.add_visit(self.viewer, self.hut, self.trip).status_code, 403)
