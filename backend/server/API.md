@@ -444,9 +444,12 @@ its owner, in the original's place (its day-plan stops point at the copy). The c
 from it, or with no trip and nobody on them from outside it) that others were on move to the copy; one shared with
 the member splits, the others keeping it on the copy and the member getting their own on the original (with their
 uploads, and `take_uploads` as above). One only the member was on stays theirs on the original, and what other
-people added to it is deleted, counted in `others_uploads` too. Removal and going private do the same, and
-migration 0107 did it once for collections that already held a former member's location. _(Changed 2026-12-22:
-those locations stayed linked to the collection, and nobody could save them.)_
+people added to it is deleted, counted in `others_uploads` too. The location's attachments and trails other
+people added move to the copy; the member's own stay on the original. Anyone left on a visit at a location they
+no longer reach through any collection (the original or the copy) gets their own copy with their visits, as
+unlinking does. Removal and going private do the same, and migration 0107 queues a job that does it once for
+collections that already hold a former member's location. _(Changed 2026-12-22: those locations stayed linked to
+the collection, and nobody could save them.)_
 
 A place can also stop being reachable without anyone leaving: taking it out of a collection (`DELETE
 /api/locations/{id}/collections/{cid}/` or `PATCH` with `collections`) or deleting the collection. Anyone who

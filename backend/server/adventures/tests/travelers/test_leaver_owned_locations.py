@@ -13,9 +13,10 @@ from django.apps import apps as django_apps
 from django.contrib.contenttypes.models import ContentType
 from djmoney.money import Money
 
-from adventures.models import Collection, CollectionItineraryItem, ContentImage, Location, Visit
+from adventures.models import Collection, CollectionItineraryItem, ContentImage, Location, Trail, Visit
 from adventures.services import travelers
 from adventures.services.day_plan import convert_collection, get_day_by_index, place_object
+from adventures.tests.base import make_user
 from adventures.tests.travelers.helpers import TempMedia, TravelerTestBase, june
 from core.geo import make_point
 from jobs.testing import run_pending_jobs
@@ -67,8 +68,16 @@ class LeaverOwnedLocationTests(TempMedia, TravelerTestBase):
         return self._trip_copy()
 
     def test_leaving_member_location_copied_to_trip_owner(self):
+        # Ruling P5-h: location-level files and trails others added move to the copy; the leaver's stay.
+        their_file, my_file = self.attachment(self.viewer, self.cabin, 'tide'), self.attachment(self.editor, self.cabin)
+        their_trail = Trail.objects.create(user=self.viewer, location=self.cabin, name='Ridge', link='https://e.com/r')
+        my_trail = Trail.objects.create(user=self.editor, location=self.cabin, name='Path', link='https://e.com/p')
         self._leave()
         copy = self._assert_handed_over()
+        self.assertEqual(list(copy.attachments.values_list('pk', flat=True)), [their_file.pk])
+        self.assertEqual(list(self.cabin.attachments.values_list('pk', flat=True)), [my_file.pk])
+        self.assertEqual(list(copy.trails.values_list('pk', flat=True)), [their_trail.pk])
+        self.assertEqual(list(self.cabin.trails.values_list('pk', flat=True)), [my_trail.pk])
         self.assertNotEqual(copy.pk, self.cabin.pk)
         self.assertEqual(
             (copy.description, copy.rating, copy.link, copy.location, copy.tags, copy.price),
@@ -143,6 +152,27 @@ class LeaverOwnedLocationTests(TempMedia, TravelerTestBase):
         self.assertEqual(outside.location_id, self.cabin.pk)
         self.assertEqual(self.names(outside), ['stranger'])
         self.assertEqual(self.names(Location.objects.get(user=self.viewer, name='Cabin').visits.get()), ['viewer'])
+
+    def test_someone_named_from_the_leavers_own_trip_keeps_a_visit_they_can_reach(self):
+        # Fred is in the editor's own trip, not this one; the editor (who owns the Cabin) put him on a
+        # visit this trip marked. The visit stays with the trip, and Fred gets his own copy.
+        fred = make_user('fred')
+        self.mine.shared_with.add(fred)
+        marked = self.visit([self.viewer], june(2), location=self.cabin, collection=self.trip, notes='Kayaks')
+        self.as_user(self.editor)
+        response = self.client.patch(
+            f'/api/visits/{marked.id}/', {'traveler_uuids': [str(self.viewer.uuid), str(fred.uuid)]}, format='json'
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self._leave()
+        copy = self._assert_handed_over()
+
+        marked.refresh_from_db()
+        self.assertEqual((marked.location_id, self.names(marked)), (copy.pk, ['viewer']))
+        own = Location.objects.get(user=fred, name='Cabin').visits.get()
+        self.assertEqual((self.names(own), own.notes), (['fred'], 'Kayaks'))
+        self.as_user(fred)
+        self.assertEqual(self.client.get(f'/api/visits/{own.id}/').status_code, 200)
 
     def test_former_member_no_longer_sees_trip_visits(self):
         self._leave()

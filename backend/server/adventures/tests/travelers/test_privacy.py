@@ -166,6 +166,35 @@ class FormerMemberTests(TravelerTestBase):
         self.assertEqual(self.client.get(f'/api/visits/{self.cabin_visit.id}/').status_code, 404)
 
 
+class FormerMemberStillLinkedTests(TravelerTestBase):
+    """
+    A place owner who is no longer a member of a trip that still holds their place: the state migration
+    0107's job clears, and a race can leave for a moment. She learns nobody's name through the unlink
+    preview; the trip's owner does.
+    """
+
+    def test_unlink_preview_does_not_name_the_trips_people(self):
+        olga, mia, xavier = make_user('olga'), make_user('mia'), make_user('xavier')
+        xtrip = Collection.objects.create(user=xavier, name='Xavier trip', visibility='public')
+        xtrip.shared_with.add(olga, mia)
+        cabin = Location.objects.create(user=olga, name='Cabin', is_public=False)
+        cabin.collections.add(xtrip)
+        self.visit([olga, mia], location=cabin)
+        # Built directly: she is gone, and the Cabin is still linked.
+        xtrip.shared_with.remove(olga)
+
+        self.as_user(olga)
+        url = f'/api/locations/{cabin.id}/collections/{xtrip.id}/unlink-preview/'
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.data['people_released'], [])
+        self.assertIs(response.data['includes_you'], False)
+        self.assertNotIn('mia', str(response.content))
+        # Xavier, who owns the trip, is told.
+        self.as_user(xavier)
+        self.assertEqual(usernames(self.client.get(url).data['people_released']), ['mia'])
+
+
 class PublicProfileTests(TravelerTestBase):
     def test_a_profiles_locations_show_the_profile_owners_visited_status(self):
         self.owner.public_profile = True

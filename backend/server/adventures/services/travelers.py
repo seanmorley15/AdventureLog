@@ -6,9 +6,13 @@ location's owner, and the last traveler leaving deletes the visit.
 
 Refusals are ``TravelerError``s with a stable ``code`` (see API.md); this module does not import DRF.
 """
+import logging
+
 from adventures.services import notifications
 from adventures.services.visited import mark_regions_for_travelers, visited_by, where_ive_been_q  # noqa: F401
 from core.errors import ServiceError
+
+logger = logging.getLogger(__name__)
 
 
 class TravelerError(ServiceError):
@@ -710,14 +714,16 @@ def hand_over_locations(collection, user, take_uploads=False):
     (``_own_visit_copy``, with ``take_uploads`` as ``take_my_visits`` has it). One only ``user`` was on
     stays on the original, no longer this collection's, and what others added to it is deleted (the
     leave and remove previews count it). A cover chosen from the original's photos becomes the
-    copy's. Anyone left on the original's other visits who reached it only through this collection
-    gets their own copy (``release_lost_access``), as unlinking does. Locks the visits at those
+    copy's, and the location's attachments and trails that others added move to the copy (the
+    leaver's stay on the original). Anyone left on the original's other visits who reached it only
+    through this collection, or on a moved visit without reaching the copy, gets their own copy
+    (``release_lost_access``), as unlinking does. Locks the visits at those
     locations first (``_lock_visits``). Returns how many locations were copied.
     """
     from django.contrib.contenttypes.models import ContentType
     from django.db import transaction
 
-    from adventures.models import Collection, CollectionItineraryItem, Location, Visit
+    from adventures.models import Collection, CollectionItineraryItem, ContentAttachment, Location, Trail, Visit
     from adventures.services.locations import copy as copying
 
     with transaction.atomic():
@@ -742,7 +748,15 @@ def hand_over_locations(collection, user, take_uploads=False):
                     _own_visit_copy(visit, original, user, take_uploads)
                     detach_if_traveler(visit, user)
                 moving.append(visit.pk)
+            # ``update`` skips ``resync_when_a_visit_moves``: safe, as the copy has the original's region
+            # and city, and ``mark_regions_for_travelers(copy)`` runs below.
             Visit.objects.filter(pk__in=moving).update(location=copy)
+            # Location-level files and trails other people added stay theirs, on the copy; the leaver's
+            # stay on the original.
+            ContentAttachment.objects.filter(content_type=location_type, object_id=original.pk).exclude(
+                user=user
+            ).update(object_id=copy.pk)
+            Trail.objects.filter(location=original).exclude(user=user).update(location=copy)
             for visit in staying:
                 _delete_others_uploads(visit, user)
             staying = [visit.pk for visit in staying]
@@ -758,6 +772,9 @@ def hand_over_locations(collection, user, take_uploads=False):
             # Anyone left on the original's other visits who reached it only through here gets their
             # own copy, as unlinking does.
             release_lost_access(original, ignoring=[collection])
+            # Someone on a moved visit who reaches the copy through no collection (the leaver named
+            # them from another trip of theirs) gets their own copy too.
+            release_lost_access(copy)
             original.collections.remove(collection)
             mark_regions_for_travelers(copy)
         return len(originals)
@@ -768,7 +785,9 @@ def fix_former_member_locations():
     The one-time fix for collections that already hold a location owned by someone who is neither
     their owner nor a member (they left before ``hand_over_locations``): the same move, as if they
     were leaving now, without taking their uploads out. Safe to repeat: once moved, nothing is found.
-    Returns how many locations were copied.
+    Each collection is locked first, as leaving does, and skipped if the person is back in it; each
+    goes in its own transaction, and one that fails is logged without holding up the rest. Returns
+    how many locations were copied.
     """
     from django.contrib.auth import get_user_model
     from django.db import transaction
@@ -785,10 +804,17 @@ def fix_former_member_locations():
         .values_list('collection', 'location__user').distinct().order_by('collection', 'location__user')
     )
     copied = 0
-    with transaction.atomic():
-        for collection_id, user_id in pairs:
-            collection = Collection.objects.get(pk=collection_id)
-            copied += hand_over_locations(collection, get_user_model().objects.get(pk=user_id))
+    for collection_id, user_id in pairs:
+        try:
+            with transaction.atomic():
+                collection = (
+                    Collection.objects.select_for_update(no_key=True, of=('self',)).filter(pk=collection_id).first()
+                )
+                if collection is None or collection.shared_with.filter(pk=user_id).exists():
+                    continue
+                copied += hand_over_locations(collection, get_user_model().objects.get(pk=user_id))
+        except Exception:
+            logger.exception('Could not hand over the locations of user %s in collection %s', user_id, collection_id)
     return copied
 
 
