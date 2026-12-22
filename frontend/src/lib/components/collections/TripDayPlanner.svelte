@@ -672,6 +672,7 @@
 		if (travelerUuids && !travelerUuids.length) return 'error';
 		const who = travelersToSend(travelerUuids, currentUserUuid);
 		if (!row.item) return markUnplacedVisited(row, date, who);
+		const fromIdeas = !row.item.day && !row.item.is_global;
 		const res = await send<{ item: CollectionItineraryItem; visit: Visit; created: boolean }>(
 			`/api/collections/${collection.id}/itinerary-items/${row.id}/log-visit/`,
 			'POST',
@@ -689,7 +690,10 @@
 				'success',
 				$t('itinerary.visit_logged'),
 				undefined,
-				undoMark(res.data.visit.id, res.data.created)
+				// Marked from Ideas, the stop moved to its day; Undo puts it back.
+				undoMark(res.data.visit.id, res.data.created, {
+					backToIdeas: fromIdeas && res.data.item.day ? String(res.data.item.id) : undefined
+				})
 			);
 			return 'ok';
 		}
@@ -725,21 +729,14 @@
 		);
 		if (res.ok) {
 			addVisits([res.data]);
-			let placedStopId: string | undefined;
-			if (collection.start_date) {
-				// The new stop, and the trip's visit state with it, come from the server.
-				await refetch(false);
-				placedStopId = (collection.itinerary ?? []).find(
-					(item) =>
-						item.logged_visit === res.data.id && String(item.object_id) === String(row.objectId)
-				)?.id;
-			}
 			addToast(
 				'success',
 				$t('itinerary.visit_logged'),
 				undefined,
-				undoMark(res.data.id, true, placedStopId)
+				undoMark(res.data.id, true, { placedFor: row.objectId })
 			);
+			// The new stop, and the trip's visit state with it, come from the server.
+			if (collection.start_date) await refetch(false);
 			return 'ok';
 		}
 		addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
@@ -750,17 +747,42 @@
 	 * Undo on the "Marked visited" toast. Whoever marked a visit may delete it for everyone for a
 	 * minute (the toast is gone well before), and the e-mails to the people on it wait that long.
 	 * None for joining a visit already there, or for a guest link, which the server records as nobody.
-	 * ``placedStopId`` is a stop the same mark put on the plan; Undo takes it off again.
+	 * ``placedFor`` is a location the mark gave a stop (it was off the plan): Undo takes that stop off
+	 * first, so a failure leaves a visited stop, never an empty one. ``backToIdeas`` is a stop the mark
+	 * moved out of Ideas: once the visit is gone, Undo puts it back there.
 	 */
 	function undoMark(
 		visitId: string,
 		created: boolean,
-		placedStopId?: string
+		{ placedFor, backToIdeas }: { placedFor?: string; backToIdeas?: string } = {}
 	): ToastAction | undefined {
 		if (!created || !currentUserUuid) return undefined;
+		const placedStop = () =>
+			(collection.itinerary ?? []).find(
+				(item) => item.logged_visit === visitId && String(item.object_id) === String(placedFor)
+			)?.id;
 		return {
 			label: $t('collection.undo'),
 			run: async () => {
+				let stopId = placedFor ? placedStop() : undefined;
+				if (placedFor && !stopId) {
+					// The read that brings the new stop may not have landed yet.
+					await refetch(false);
+					stopId = placedStop();
+				}
+				if (stopId) {
+					const removed = await send(
+						`/api/collections/${collection.id}/itinerary-items/${stopId}/`,
+						'DELETE',
+						undefined,
+						true
+					);
+					if (!removed.ok) {
+						addToast('error', errorMessage(removed.data, $t('itinerary.save_failed')));
+						return;
+					}
+					removeItem(stopId);
+				}
 				const res = await send(
 					`/api/visits/${visitId}/?for_everyone=true`,
 					'DELETE',
@@ -768,15 +790,15 @@
 					true
 				);
 				if (res.ok) {
-					if (placedStopId) {
-						const removed = await send(
-							`/api/collections/${collection.id}/itinerary-items/${placedStopId}/`,
-							'DELETE',
-							undefined,
+					if (backToIdeas) {
+						const moved = await send(
+							`/api/collections/${collection.id}/itinerary-items/${backToIdeas}/`,
+							'PATCH',
+							{ day_index: null },
 							true
 						);
-						if (removed.ok) removeItem(placedStopId);
-						else addToast('error', errorMessage(removed.data, $t('itinerary.save_failed')));
+						if (moved.ok) applyItemResponse(moved.data);
+						else addToast('error', errorMessage(moved.data, $t('itinerary.save_failed')));
 					}
 					replaceVisit(visitId, null);
 					return;

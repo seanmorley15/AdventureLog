@@ -24,6 +24,7 @@ import {
 	visitIsPlanned,
 	markVisitedAction,
 	reviewMarks,
+	reviewTravelers,
 	tripVisitState,
 	tripVisitStatus,
 	visitBadgeDate,
@@ -1103,5 +1104,23 @@ describe('reviewMarks (wrap-up review Mark visited)', () => {
 		const { marks, skipped } = reviewMarks(trip, ['lake', 'hut'], '2026-06-02');
 		expect(marks).toEqual([{ locationId: 'hut', itemId: 'hut-1a' }]);
 		expect(skipped).toEqual(['lake']);
+	});
+});
+
+describe('reviewTravelers (who the wrap-up review marks)', () => {
+	it('asks nobody on a trip with no one else: just you', () => {
+		expect(reviewTravelers(['me'], 'me', [])).toEqual({ ask: false, picks: undefined });
+		expect(reviewTravelers([], 'me', [])).toEqual({ ask: false, picks: undefined });
+	});
+
+	it('uses the people picked last time on the trip, as one tap on a stop does', () => {
+		expect(reviewTravelers(['me', 'ana'], 'me', ['me', 'ana'])).toEqual({
+			ask: false,
+			picks: ['me', 'ana']
+		});
+	});
+
+	it('asks once with company and nobody remembered, never just you', () => {
+		expect(reviewTravelers(['me', 'ana'], 'me', [])).toEqual({ ask: true });
 	});
 });

@@ -138,28 +138,34 @@ def place_stop_for_visit(trip, location_id, visit):
     left as it is. Returns the new stop, or None.
     """
     from django.contrib.contenttypes.models import ContentType
+    from django.db import transaction
 
     from adventures.models import CollectionItineraryItem, Location
 
+    from .ordering import lock
     from .placement import place_object
     from .registry import day_count, get_day_by_index
 
     if trip is None or trip.start_date is None:
         return None
-    if CollectionItineraryItem.objects.filter(
-        collection=trip, content_type__model='location', object_id=location_id,
-    ).exists():
-        return None
-    start = _start_day(visit)
-    index = (start - trip.start_date).days + 1 if start else 0
-    if not 1 <= index <= day_count(trip):
-        return None
-    stop, _ = place_object(
-        trip, ContentType.objects.get_for_model(Location), location_id, day=get_day_by_index(trip, index),
-    )
-    stop.logged_visit = visit
-    stop.save(update_fields=['logged_visit', 'updated_at'])
-    return stop
+    with transaction.atomic():
+        # The trip's lock comes before the check, as every plan change takes it: a second mark of the
+        # same location waits here and then finds the first one's stop.
+        trip = lock(trip)
+        if CollectionItineraryItem.objects.filter(
+            collection=trip, content_type__model='location', object_id=location_id,
+        ).exists():
+            return None
+        start = _start_day(visit)
+        index = (start - trip.start_date).days + 1 if start else 0
+        if not 1 <= index <= day_count(trip):
+            return None
+        stop, _ = place_object(
+            trip, ContentType.objects.get_for_model(Location), location_id, day=get_day_by_index(trip, index),
+        )
+        stop.logged_visit = visit
+        stop.save(update_fields=['logged_visit', 'updated_at'])
+        return stop
 
 
 def projected_date_of(stop):

@@ -35,13 +35,18 @@
 	} from '#lib/collections/catalog.svelte.js';
 	import {
 		errorMessage,
+		initialTravelers,
 		isTripVisit,
 		keepTripVisit,
 		markableToday,
 		planRequest,
 		reviewMarks,
+		reviewTravelers,
+		travelersToSend,
 		withTripVisit
 	} from '#lib/collections/plan.js';
+	import { rememberedPicks, rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
+	import ReviewTravelersDialog from './ReviewTravelersDialog.svelte';
 	import { localTimeZone } from '#lib/dateUtils.js';
 
 	const dispatch = createEventDispatcher();
@@ -137,47 +142,75 @@
 		reviewing && collection.type === 'trip' && Boolean(collection.start_date)
 	);
 
+	const collaborators = $derived(collection.collaborators ?? []);
+	const meUuid = $derived<string | null>(
+		user?.uuid ?? collaborators.find((person) => person.is_current_user)?.uuid ?? null
+	);
+	// Who was there, asked once for the whole review when nobody is remembered for this trip.
+	let askingTravelers = $state<{ initial: string[]; count: number } | null>(null);
+
+	function reviewMarksNow() {
+		return reviewMarks(collection, [...selectedIds], markableToday(collection.timezone));
+	}
+
+	/**
+	 * Who goes on the visits, as Mark visited on one stop decides: just you on a trip with no one
+	 * else, else the people you picked last time on this trip, else asked once.
+	 */
+	function startReviewMark() {
+		if (marking || askingTravelers || !collection.id) return;
+		const uuids = collaborators.map((person) => person.uuid);
+		const count = reviewMarksNow().marks.length;
+		const choice = reviewTravelers(uuids, meUuid, rememberedPicks(collection.id, uuids, meUuid));
+		if (!count || !choice.ask)
+			return void markReviewedVisited(choice.ask ? undefined : choice.picks);
+		askingTravelers = { initial: initialTravelers(collection.id, uuids, meUuid), count };
+	}
+
 	/**
 	 * Mark each picked location visited on its first day stop, one by one through the planner's
-	 * Mark visited. A location with no day is skipped. Then the trip is read again for its visit
-	 * state; what was marked leaves the selection, so the rest can still be removed.
+	 * Mark visited, with ``picks`` as the travelers (you, when nobody was asked). A location with no
+	 * day is skipped. Then the trip is read again for its visit state; what was marked leaves the
+	 * selection, so the rest can still be removed.
 	 */
-	async function markReviewedVisited() {
+	async function markReviewedVisited(picks?: string[]) {
 		if (marking || !collection.id) return;
 		marking = true;
 		const collectionId = collection.id;
 		const names = new Map((collection.locations ?? []).map((loc) => [String(loc.id), loc.name]));
-		const { marks, skipped } = reviewMarks(
-			collection,
-			[...selectedIds],
-			markableToday(collection.timezone)
-		);
+		const { marks, skipped } = reviewMarksNow();
+		const who = travelersToSend(picks, meUuid);
 		let marked = 0;
+		const failed = (locationId: string, error: string) =>
+			addToast(
+				'error',
+				$t('collection.review_mark_failed', {
+					values: { name: names.get(locationId) ?? '', error }
+				})
+			);
 		try {
 			for (const mark of marks) {
-				const res = await planRequest(
-					`/api/collections/${collectionId}/itinerary-items/${mark.itemId}/log-visit/`,
-					'POST',
-					{ timezone: localTimeZone() }
-				);
-				if (res.ok) {
-					marked += 1;
-					selected.delete(mark.locationId);
-				} else {
-					addToast(
-						'error',
-						$t('collection.review_mark_failed', {
-							values: {
-								name: names.get(mark.locationId) ?? '',
-								error: errorMessage(res.data, $t('itinerary.save_failed'))
-							}
-						})
+				try {
+					const res = await planRequest(
+						`/api/collections/${collectionId}/itinerary-items/${mark.itemId}/log-visit/`,
+						'POST',
+						{ timezone: localTimeZone(), ...(who ? { traveler_uuids: who } : {}) }
 					);
+					if (res.ok) {
+						marked += 1;
+						selected.delete(mark.locationId);
+					} else {
+						failed(mark.locationId, errorMessage(res.data, $t('itinerary.save_failed')));
+					}
+				} catch {
+					// No answer (offline): this one failed, the others still go.
+					failed(mark.locationId, $t('itinerary.save_failed'));
 				}
 			}
 		} finally {
 			marking = false;
 		}
+		if (marked && picks) rememberPicks(collectionId, meUuid, picks);
 		const summary = [
 			marked ? $t('collection.review_marked', { values: { count: marked } }) : '',
 			skipped.length
@@ -691,11 +724,26 @@
 			onadd={() => (adding = true)}
 			onremove={openRemove}
 			oncancel={stopSelecting}
-			onmarkvisited={canMarkReviewed ? markReviewedVisited : undefined}
+			onmarkvisited={canMarkReviewed ? startReviewMark : undefined}
 			{marking}
 		/>
 	{/if}
 </div>
+
+{#if askingTravelers}
+	{@const ask = askingTravelers}
+	<ReviewTravelersDialog
+		candidates={collaborators}
+		currentUserUuid={meUuid}
+		initial={ask.initial}
+		count={ask.count}
+		onconfirm={(picks) => {
+			askingTravelers = null;
+			void markReviewedVisited(picks);
+		}}
+		onclose={() => (askingTravelers = null)}
+	/>
+{/if}
 
 {#if removeIds && collection.id}
 	{@const ids = removeIds}

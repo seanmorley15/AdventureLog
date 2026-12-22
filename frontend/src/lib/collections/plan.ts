@@ -693,6 +693,22 @@ export function reviewMarks(
 	return { marks, skipped };
 }
 
+/**
+ * Who the wrap-up review's Mark visited puts on its visits, as Mark visited on one stop decides:
+ * on a trip with no one else, nobody is asked (just you); with company, the people picked last time
+ * on this trip (``remembered``) in one tap; with none remembered, ``ask`` once.
+ */
+export function reviewTravelers(
+	collaboratorUuids: string[],
+	currentUserUuid: string | null,
+	remembered: string[]
+): { ask: true } | { ask: false; picks: string[] | undefined } {
+	if (!collaboratorUuids.some((uuid) => uuid !== currentUserUuid)) {
+		return { ask: false, picks: undefined };
+	}
+	return remembered.length ? { ask: false, picks: [...remembered] } : { ask: true };
+}
+
 /** The visit behind a logged stop, when the collection carries it. */
 export function recordedVisit(
 	collection: Collection,
