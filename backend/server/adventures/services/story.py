@@ -166,8 +166,9 @@ def build_story_payload(data, collection, viewer=None):
 
     places = list(collection.locations.all())
     public_location_ids = {str(place.pk) for place in places if place.is_public}
-    # The rating a public reader is shown (``visit_ratings``), as in the story PDF.
-    ratings = {str(pk): summary['average'] for pk, summary in rating_summaries(None, places).items()}
+    # The rating the trip's owner sees, everyone's visit ratings counted (``visit_ratings``), as in the
+    # story PDF. Shown only where the place's details are (``_location``).
+    ratings = {str(pk): summary['average'] for pk, summary in rating_summaries(collection.user, places).items()}
     story['locations'] = [
         _location(loc, groups, str(loc.get('id')) in public_location_ids, ratings.get(str(loc.get('id'))))
         for loc in data.get('locations') or []

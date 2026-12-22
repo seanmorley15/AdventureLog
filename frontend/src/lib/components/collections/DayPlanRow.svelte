@@ -391,8 +391,11 @@
 		// Keep the picked date on a day that has happened, within the trip.
 		if (visitDate > maxVisitDate) visitDate = maxVisitDate;
 		if (tripStart && visitDate < tripStart) visitDate = tripStart;
-		markRating = null;
-		markNote = '';
+		// Reopened for the date the server asked for, the rating and note typed stay.
+		if (!required) {
+			markRating = null;
+			markNote = '';
+		}
 		picked = collection
 			? initialTravelers(
 					collection.id,
@@ -428,33 +431,25 @@
 		else if (visitDate) void logVisit(visitDate, undefined, details);
 	}
 
-	// The visit's rating and note on a visited row. A save shows at once from ``pending*`` and goes
-	// back to the visit's own value when it lands (or fails: the planner says why).
+	// The visit's rating and note on a visited row, changed from the ⋯ menu's dialog, which stays open
+	// until the save lands (or fails: the planner says why).
 	const canEditVisit = $derived(
 		Boolean(onUpdateVisit && canModify && !readMode && currentUserUuid && recordedVisit && visit)
 	);
 	let savingVisit = $state(false);
-	let pendingRating = $state<number | null | undefined>(undefined);
-	let pendingNotes = $state<string | undefined>(undefined);
 	let editingVisit = $state(false);
 	let draftRating = $state<number | null>(null);
 	let draftNotes = $state('');
-	const visitRating = $derived(
-		pendingRating !== undefined ? pendingRating : (visit?.rating ?? null)
-	);
-	const visitNotes = $derived(pendingNotes ?? visit?.notes ?? '');
+	const visitRating = $derived(visit?.rating ?? null);
+	const visitNotes = $derived(visit?.notes ?? '');
 	const showVisitMeta = $derived(isLogged && !planned && !continuation);
 
 	async function saveVisit(fields: VisitDetails) {
 		if (!onUpdateVisit || !recordedVisit || savingVisit) return;
 		savingVisit = true;
-		if ('rating' in fields) pendingRating = fields.rating ?? null;
-		if ('notes' in fields) pendingNotes = fields.notes ?? '';
 		try {
 			if (await onUpdateVisit(recordedVisit, fields)) editingVisit = false;
 		} finally {
-			pendingRating = undefined;
-			pendingNotes = undefined;
 			savingVisit = false;
 		}
 	}
@@ -561,14 +556,16 @@
 						: $t('itinerary.continues_from', { values: { n: item.day_index } })}
 				</p>
 			{:else if secondary}
-				<!-- The visit's rating and a note mark ride on this line only, never adding one of their own;
-				     "Rate or add a note" in the menu changes them. -->
+				<!-- The visit's rating and a note mark ride on this line only, never adding one of their own,
+				     and come first so a long address cut off never takes them with it. "Rate or add a note"
+				     in the menu changes them. -->
 				<p class="truncate text-xs opacity-60">
-					{secondary}{#if showVisitMeta && visitRating}
-						· ★ {visitRating}{/if}{#if showVisitMeta && visitNotes}
+					{#if showVisitMeta && visitRating}★ {visitRating}{/if}{#if showVisitMeta && visitNotes}
 						<span title={visitNotes} aria-label={$t('adventures.note')} role="img"
-							><NoteText class="ml-1 inline h-3 w-3 align-[-2px]" /></span
-						>{/if}
+							><NoteText class="mx-0.5 inline h-3 w-3 align-[-2px]" /></span
+						>{/if}{#if showVisitMeta && (visitRating || visitNotes)}
+						·
+					{/if}{secondary}
 				</p>
 			{/if}
 			{#if bookedLabel}

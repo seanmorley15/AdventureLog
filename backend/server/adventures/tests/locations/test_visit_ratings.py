@@ -100,17 +100,28 @@ class VisitRatingTests(TravelerTestBase):
         self.assertEqual(rows[1]['rating_summary']['average'], 2)
 
     @override_settings(ALLOW_PUBLIC_ACCESS=True)
-    def test_story_shows_the_public_readers_rating(self):
-        # Same number as the story PDF (``rating_summary(None, ...)``): the owner's visit only.
-        Location.objects.filter(pk=self.hut.pk).update(is_public=True, rating=1)
-        self.hut.refresh_from_db()
+    def test_story_and_its_pdf_show_the_owners_rating(self):
+        # A story shows the number its owner sees (everyone's visit ratings), here on a place that is
+        # not public, through place_details; the story PDF prints the same. Without place_details, none.
+        from adventures.services.exports.pdf.data import apply_story_groups, get_collection_for_pdf
+        from adventures.services.exports.pdf.layout import Ctx
+
+        Location.objects.filter(pk=self.hut.pk).update(rating=1)
         self.visit([self.owner], utc(2026, 5, 1), rating=4)
         self.visit([self.editor], june(2), collection=self.trip, rating=2)
+
+        def story_and_pdf():
+            self.as_anonymous()
+            place = self.client.get(f'/api/collections/{self.trip.id}/').json()['locations'][0]
+            collection = get_collection_for_pdf(self.trip.id)
+            apply_story_groups(collection)
+            ctx = Ctx(collection=collection, options=None, story=True, styles={}, width=0, media=None, maps=None)
+            return place.get('rating'), ctx.rating_of(collection.locations.all()[0])
+
+        self.publish('public', place_details=True)
+        self.assertEqual(story_and_pdf(), (3, 3))
         self.publish('public')
-        self.as_anonymous()
-        place = self.client.get(f'/api/collections/{self.trip.id}/').json()['locations'][0]
-        self.assertEqual(place['rating'], 4)
-        self.assertEqual(place['rating'], rating_summary(None, self.hut)['average'])
+        self.assertEqual(story_and_pdf(), (None, None))
 
     def test_profile_sorts_by_the_rating_shown(self):
         # A public profile's "rating" order follows the cards: the hut's owner visit (5) beats a 4.

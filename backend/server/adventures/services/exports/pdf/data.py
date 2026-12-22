@@ -244,6 +244,7 @@ def apply_story_groups(collection: Collection) -> None:
         location.category = None
         if not location.is_public and not on('place_details'):
             location._story_hide_photos = True
+            location._story_hide_rating = True
             location.description = None
             location.link = None
             location.rating = None

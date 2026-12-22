@@ -50,9 +50,15 @@ class Ctx:
         return not self.story
 
     def rating_of(self, location) -> Optional[float]:
-        """The rating the location's page shows this reader (``visit_ratings``); a story's reader is the public."""
+        """
+        The rating the location's page shows this reader (``visit_ratings``). A story shows the number its
+        owner sees, as the web story does, unless its groups leave the place's details out.
+        """
+        if getattr(location, '_story_hide_rating', False):
+            return None
         if not hasattr(location, '_shown_rating'):
-            location._shown_rating = rating_summary(None if self.story else self.viewer, location)['average']
+            reader = self.collection.user if self.story else self.viewer
+            location._shown_rating = rating_summary(reader, location)['average']
         return location._shown_rating
 
     def page_of(self, key: str) -> str:

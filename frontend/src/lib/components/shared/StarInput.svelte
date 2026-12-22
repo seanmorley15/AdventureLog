@@ -15,7 +15,8 @@
 
 	let { value, onchange, label, disabled = false }: Props = $props();
 
-	const shown = $derived(value === null ? 0 : Math.round(value));
+	// A fractional rating (4.5) fills to the nearest star; only the exact value counts as picked.
+	const filled = $derived(value === null ? 0 : Math.round(value));
 </script>
 
 <div class="inline-flex items-center" role="group" aria-label={label}>
@@ -24,11 +25,11 @@
 			type="button"
 			class="btn btn-ghost btn-xs btn-square text-warning"
 			aria-label={$t('visits.rate_stars', { values: { count: star } })}
-			aria-pressed={shown === star}
+			aria-pressed={value === star}
 			{disabled}
-			onclick={() => onchange(shown === star ? null : star)}
+			onclick={() => onchange(value === star ? null : star)}
 		>
-			{#if star <= shown}
+			{#if star <= filled}
 				<Star class="h-4 w-4" />
 			{:else}
 				<StarOutline class="h-4 w-4 opacity-60" />
