@@ -572,7 +572,7 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
                     request, location, visit_data.get('start_date'), visit_data.get('end_date'),
                     visit_data.get('timezone'),
                 )
-                visit = Visit.objects.create(location=location, **visit_data)
+                visit = Visit.objects.create(location=location, created_by=travelers.account_of(user), **visit_data)
                 # The owner default covers a guest link, which has no account to name.
                 if getattr(user, 'is_authenticated', False) and user.pk != location.user_id:
                     travelers.set_travelers(visit, [user], user, fresh=True)

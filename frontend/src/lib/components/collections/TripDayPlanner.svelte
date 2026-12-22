@@ -672,7 +672,7 @@
 		if (travelerUuids && !travelerUuids.length) return 'error';
 		const who = travelersToSend(travelerUuids, currentUserUuid);
 		if (!row.item) return markUnplacedVisited(row, date, who);
-		const res = await send<{ item: CollectionItineraryItem; visit: Visit }>(
+		const res = await send<{ item: CollectionItineraryItem; visit: Visit; created: boolean }>(
 			`/api/collections/${collection.id}/itinerary-items/${row.id}/log-visit/`,
 			'POST',
 			{
@@ -685,7 +685,12 @@
 		if (res.ok) {
 			upsertItems([res.data.item]);
 			addVisits([res.data.visit]);
-			addToast('success', $t('itinerary.visit_logged'));
+			addToast(
+				'success',
+				$t('itinerary.visit_logged'),
+				undefined,
+				undoMark(res.data.visit.id, res.data.created)
+			);
 			return 'ok';
 		}
 		if (res.data?.code === 'date_required') return 'date_required';
@@ -716,11 +721,42 @@
 		);
 		if (res.ok) {
 			addVisits([res.data]);
-			addToast('success', $t('itinerary.visit_logged'));
+			addToast('success', $t('itinerary.visit_logged'), undefined, undoMark(res.data.id, true));
 			return 'ok';
 		}
 		addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
 		return 'error';
+	}
+
+	/**
+	 * Undo on the "Marked visited" toast. Whoever marked a visit may delete it for everyone for a
+	 * minute (the toast is gone well before), and the e-mails to the people on it wait that long.
+	 * None for joining a visit already there, or for a guest link, which the server records as nobody.
+	 */
+	function undoMark(visitId: string, created: boolean): ToastAction | undefined {
+		if (!created || !currentUserUuid) return undefined;
+		return {
+			label: $t('collection.undo'),
+			run: async () => {
+				const res = await send(
+					`/api/visits/${visitId}/?for_everyone=true`,
+					'DELETE',
+					undefined,
+					true
+				);
+				if (res.ok) {
+					replaceVisit(visitId, null);
+					return;
+				}
+				if (res.status === 409) return;
+				addToast(
+					'error',
+					res.data?.code === 'permission_denied'
+						? $t('itinerary.visit_undo_too_late')
+						: errorMessage(res.data, $t('itinerary.save_failed'))
+				);
+			}
+		};
 	}
 
 	/**

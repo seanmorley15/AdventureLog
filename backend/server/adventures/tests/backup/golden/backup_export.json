@@ -468,6 +468,7 @@
           "activities": [],
           "attachments": [],
           "collection_export_id": null,
+          "created_by_user_uuid": null,
           "end_date": null,
           "export_id": 0,
           "images": [],
@@ -524,6 +525,7 @@
             }
           ],
           "collection_export_id": null,
+          "created_by_user_uuid": "<user-owner>",
           "end_date": "2026-06-02T17:00:00+00:00",
           "export_id": 1,
           "images": [

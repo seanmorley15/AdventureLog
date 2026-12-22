@@ -37,6 +37,8 @@ class PendingRemovedMigrationTests(TransactionTestCase):
         Notification.objects.create(user=spouse, kind='visit_traveler_added', data={'visit_id': str(visit.id)})
 
         self.migrate(AFTER)
+        # The live models below have every later column (``Visit.created_by``, 0104), so read them at the latest.
+        self.migrate(executor_leaf_nodes())
 
         from adventures.models import Notification as Note, Visit as LiveVisit
         from adventures.services.visited import counts_for

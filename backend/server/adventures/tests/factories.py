@@ -89,6 +89,7 @@ def build_rich_account(owner, friend):
     visit = Visit.objects.create(
         location=hut, start_date=datetime(2026, 6, 2, 9, 0, tzinfo=timezone.utc),
         end_date=datetime(2026, 6, 2, 17, 0, tzinfo=timezone.utc), timezone='Europe/Paris', notes='Clear skies',
+        created_by=owner,
     )
     Visit.objects.create(location=hut, start_date=datetime(2025, 8, 1, tzinfo=timezone.utc), notes='Earlier visit')
     trail = Trail.objects.create(

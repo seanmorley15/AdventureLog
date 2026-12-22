@@ -66,7 +66,7 @@ class TravelerAddedEmailTests(AddEditorMixin, TravelerTestBase):
         self.assertNotIn('remove yourself from the visit on that page', body)
 
     def test_a_failure_to_queue_the_email_keeps_the_notification(self):
-        with patch('adventures.tasks.send_traveler_added_email_task.defer', side_effect=RuntimeError('queue down')):
+        with patch('adventures.tasks.send_traveler_added_email_task.configure', side_effect=RuntimeError('queue down')):
             self._add_editor()
         self.assertEqual(Notification.objects.filter(user=self.editor).count(), 1)
 

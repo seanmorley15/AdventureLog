@@ -393,6 +393,8 @@ class BackupRestorer:
             timezone=visit_data.get('timezone'),
             notes=visit_data.get('notes'),
             collection=self._collection_of(visit_data),
+            # Kept only when the importer marked it (as a comment keeps its author); absent in older files.
+            created_by=self.user if str(visit_data.get('created_by_user_uuid') or '') == str(self.user.uuid) else None,
         )
         if 'collection_export_id' not in visit_data:
             self.untripped_visits.add(visit.id)

@@ -93,10 +93,29 @@ def perspective_user(request, location):
     return location.user
 
 
-def _account(requester):
+def account_of(requester):
     """The account behind a request or a user, or None (signed out, or a guest link)."""
     user = getattr(requester, 'user', requester)
     return user if user is not None and getattr(user, 'is_authenticated', False) else None
+
+
+_account = account_of
+
+
+def marked_by(visit, user):
+    """Whether ``user`` (an account, or None) marked ``visit`` (``Visit.created_by``)."""
+    return user is not None and visit.created_by_id is not None and visit.created_by_id == user.pk
+
+
+def in_undo_window(visit):
+    """Whether ``visit`` was marked recently enough for its marker to undo it (``MARK_VISITED_UNDO_SECONDS``)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    if visit.created_at is None:
+        return False
+    return timezone.now() - visit.created_at <= timedelta(seconds=notifications.MARK_VISITED_UNDO_SECONDS)
 
 
 def candidates(location, requester=None, collection=None):
@@ -179,10 +198,10 @@ def set_travelers(visit, users, actor, fresh=False, collection=None):
     logging from a trip), or ``traveler_not_allowed``. Travelers who are not candidates for them
     (they left the trip, or are on another trip ``actor`` is not on) stay on the visit untouched:
     only they can remove themselves.
-    Anyone may add people, but only the location owner takes someone else off (they are told,
-    ``visit_traveler_removed``); everyone else may only take themselves off, and dropping another
-    traveler is a 403 ``traveler_removal_not_allowed``. The owner default on a ``fresh`` visit is
-    not anyone's to keep.
+    Anyone may add people, but only the location owner and whoever marked the visit (``created_by``)
+    take someone else off (they are told, ``visit_traveler_removed``); everyone else may only take
+    themselves off, and dropping another traveler is a 403 ``traveler_removal_not_allowed``. The
+    owner default on a ``fresh`` visit is not anyone's to keep.
     A visit always keeps at least one traveler: a result with nobody is ``traveler_required``.
     """
     wanted = {user.pk: user for user in users}
@@ -197,9 +216,10 @@ def set_travelers(visit, users, actor, fresh=False, collection=None):
     me = _account(actor)
     removed = [] if fresh else [user for pk, user in existing.items() if pk in allowed and pk not in wanted]
     owner = me is not None and me.pk == visit.location.user_id
-    if not owner and any(me is None or user.pk != me.pk for user in removed):
+    if not (owner or marked_by(visit, me)) and any(me is None or user.pk != me.pk for user in removed):
         raise TravelerError(
-            'Only the location owner can take someone else off a visit; you can take yourself off.',
+            'Only the location owner or whoever marked the visit can take someone else off it; you can take '
+            'yourself off.',
             code='traveler_removal_not_allowed', status=403,
         )
     already = set() if fresh else set(existing)
@@ -282,8 +302,10 @@ def remove_or_delete(visit, user, for_everyone=False):
     - A traveler is taken off the visit, and the visit goes with them when they were the last
       traveler (``'deleted'``), else it stays for the others (``'detached'``). Activities and
       photos stay with a visit that is only detached from.
-    - ``for_everyone``: the location's owner deletes it for everyone. Anyone else gets a 403
-      ``permission_denied``.
+    - ``for_everyone``: the location's owner deletes it for everyone, and so does whoever marked it
+      within ``MARK_VISITED_UNDO_SECONDS`` of marking it (Undo; after that others may have added
+      photos or activities to it). Anyone else gets a 403 ``permission_denied``. Undo also forgets
+      the e-mail it cancelled (``notifications.forget_cancelled_emails``), so marking it again is e-mailed.
     - The location's owner who is not on it deletes a visit nobody travelled on; one that others
       travelled on is a 409 ``visit_has_travelers`` (use ``for_everyone``).
     - Anyone else who is not on it gets a 403 ``not_a_traveler``: a visit others travelled on is
@@ -299,10 +321,14 @@ def _remove_or_delete_locked(visit, user, for_everyone=False):
     """``remove_or_delete`` on a visit row this transaction has already locked."""
     is_owner = user.pk == visit.location.user_id
     if for_everyone:
-        if not is_owner:
+        undo = marked_by(visit, user) and in_undo_window(visit)
+        if not (is_owner or undo):
             raise TravelerError(
-                'Only the location owner can delete a visit for everyone.', code='permission_denied', status=403
+                'Only the location owner can delete a visit for everyone (whoever marked it can undo it for '
+                'a minute).', code='permission_denied', status=403
             )
+        if undo:
+            notifications.forget_cancelled_emails(visit, user)
         visit.delete()
         return 'deleted'
     if visit.travelers.filter(pk=user.pk).exists():

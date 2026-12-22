@@ -88,7 +88,7 @@ class BackupExporter:
         """The visits to ``location`` the user travelled on, oldest first."""
         return location.visits.filter(
             pk__in=Visit.objects.filter(travelers=self.user).values('pk')
-        ).order_by(*VISIT_ORDER)
+        ).select_related('created_by').order_by(*VISIT_ORDER)
 
     def _mine(self, location, related):
         """``related`` (photos, files or activities of a visit), only the user's on a travelled place."""
@@ -349,6 +349,8 @@ class BackupExporter:
                 'notes': visit.notes,
                 # The trip it was marked from; null when that trip is not in this file.
                 'collection_export_id': self._collection_ref(visit),
+                # Who marked it, as comment authors are kept: a restore keeps it only when that was the importer.
+                'created_by_user_uuid': str(visit.created_by.uuid) if visit.created_by_id else None,
                 'activities': [self._visit_activity(a) for a in self._visit_activities(location, visit)],
                 'images': ser.serialize_images(images),
                 'attachments': ser.serialize_attachments(self._mine(location, visit.attachments)),

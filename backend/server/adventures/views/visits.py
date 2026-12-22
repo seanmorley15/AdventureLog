@@ -30,8 +30,8 @@ from core.sync import ClientIdsMixin, ConditionalWritesMixin
 class VisitDeleteQuerySerializer(serializers.Serializer):
     for_everyone = serializers.BooleanField(
         default=False,
-        help_text='Delete the visit for every traveler. Only the location owner may. Otherwise only you are '
-        'removed from it.',
+        help_text='Delete the visit for every traveler. Only the location owner may, and whoever marked the visit '
+        'within a minute of marking it (Undo). Otherwise only you are removed from it.',
     )
 
 
@@ -43,9 +43,11 @@ class VisitDetachedSerializer(serializers.Serializer):
     destroy=extend_schema(
         description='A traveler is removed from the visit, which is deleted when they were its last traveler. '
         'The location owner deletes it for everyone with `for_everyone`, and without it deletes a visit nobody '
-        'travelled on. 204 when the visit was deleted; 200 `{"result": "detached"}` when you came off it and it '
-        'stays for its other travelers. The location owner not on a visit others travelled on gets '
-        '409 `visit_has_travelers`; anyone else not on it gets 403 `not_a_traveler`.',
+        'travelled on. Whoever marked the visit may also use `for_everyone` within a minute of marking it, to '
+        'undo it; the e-mails to the people they put on it wait that long, so none is sent. 204 when the visit '
+        'was deleted; 200 `{"result": "detached"}` when you came off it and it stays for its other travelers. '
+        'The location owner not on a visit others travelled on gets 409 `visit_has_travelers`; anyone else not '
+        'on it gets 403 `not_a_traveler`.',
         parameters=[VisitDeleteQuerySerializer],
         responses={
             200: OpenApiResponse(
@@ -56,7 +58,8 @@ class VisitDetachedSerializer(serializers.Serializer):
             403: OpenApiResponse(
                 response=ErrorSerializer,
                 description='`not_a_traveler`: you are neither on the visit nor the location owner; '
-                '`permission_denied`: `for_everyone` from someone other than the location owner, or a viewer.'
+                '`permission_denied`: `for_everyone` from someone other than the location owner (or, within '
+                'a minute, whoever marked the visit), or a viewer.'
             ),
             409: OpenApiResponse(
                 response=ErrorSerializer,
@@ -141,7 +144,7 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
 
         # A visit nobody can be named on is refused whole: nothing is saved.
         with transaction.atomic():
-            visit = serializer.save()
+            visit = serializer.save(created_by=travelers.account_of(self.request))
             link_stop(stop, visit)
             people = serializer.validated_data.get('traveler_uuids')
             if self.request.user.is_authenticated:

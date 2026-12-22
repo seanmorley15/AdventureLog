@@ -75,6 +75,12 @@ class Visit(models.Model):
     collection = models.ForeignKey(
         'Collection', on_delete=models.SET_NULL, null=True, blank=True, related_name='visits'
     )
+    # Who marked it. They may change its travelers like the location owner, and undo it for everyone
+    # for a short while (``travelers.remove_or_delete``). Unset for visits from before it was recorded
+    # and for ones a guest link added.
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', editable=False
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

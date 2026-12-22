@@ -67,15 +67,19 @@ def send_mention_email_task(comment_id, user_id, page_url=None):
     retry=RetryStrategy(max_attempts=5, wait=60, linear_wait=60, retry_exceptions={SMTPException, OSError}),
 )
 def send_traveler_added_email_task(notification_id, page_url=None):
-    """E-mail someone that they were added to a visit. A mail server that is down is retried."""
-    from adventures.models import Notification
-    from adventures.services.notifications import send_traveler_added_email
-
-    from adventures.services.notifications import wants_trip_emails
+    """
+    E-mail someone that they were added to a visit, once the mark can no longer be undone (it is
+    queued with ``MARK_VISITED_UNDO_SECONDS`` to wait). A mail server that is down is retried.
+    """
+    from adventures.models import Notification, Visit
+    from adventures.services.notifications import send_traveler_added_email, wants_trip_emails
 
     note = Notification.objects.select_related('user').filter(pk=notification_id).first()
     if note is None or not wants_trip_emails(note.user):
         return  # deleted since it was queued, or they turned these e-mails off
+    ids = note.data.get('visit_ids') or [note.data.get('visit_id')]
+    if not Visit.objects.filter(pk__in=[pk for pk in ids if pk], travelers=note.user).exists():
+        return  # undone, deleted, or they are on none of its visits any more
     send_traveler_added_email(note, page_url, fail_silently=False)
 
 

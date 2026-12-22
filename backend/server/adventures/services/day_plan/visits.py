@@ -114,6 +114,7 @@ def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name
             end_date=all_day(end_day or start_day),
             timezone=timezone_name,
             collection=item.collection,
+            created_by=traveler_rules.account_of(actor),
         )
         if people:
             # Replaces the owner default: someone logging alone is the only traveler.

@@ -2100,7 +2100,7 @@
 		"permission_denied": "You don't have permission to do that.",
 		"no_visits_to_take": "You are not on any visit to this location.",
 		"media_quota_exceeded": "That would go over the storage limit.",
-		"traveler_removal_not_allowed": "Only the location owner can take other people off a visit. You can take yourself off.",
+		"traveler_removal_not_allowed": "Only the location owner or whoever marked the visit can take other people off it. You can take yourself off.",
 		"visit_not_editable": "You can't change this visit: you can't see anyone who was on it.",
 		"visit_not_in_trip": "One of the chosen visits is not part of this trip."
 	},
@@ -2254,6 +2254,7 @@
 		"visit_date": "Visit date",
 		"log": "Save",
 		"visit_logged": "Marked visited",
+		"visit_undo_too_late": "It's too late to undo this. Only the location owner can delete the visit now.",
 		"day_logged": "Marked {count, plural, one {# stop} other {# stops}} visited",
 		"nothing_to_log": "Every stop on this day is already marked visited.",
 		"span": "Day {start} → {end}",

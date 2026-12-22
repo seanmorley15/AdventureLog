@@ -19,7 +19,9 @@ single-visit one went when they were removed (``clear_visit_notifications``), so
 one of those per visit; summary ones are not removed, so repeating Log day or add-travelers adds
 another. That memory lives in the cache, so a server without a shared cache only forgets sooner. Writing never breaks the change it describes, and the e-mail
 (only when the server has SMTP) is queued in the same transaction, after the notification, so a queue
-error loses the e-mail and not the notification.
+error loses the e-mail and not the notification. The e-mail waits ``MARK_VISITED_UNDO_SECONDS``, so
+undoing a mark (``travelers.remove_or_delete``) cancels it, and is sent only to someone still on one of
+its visits.
 """
 from __future__ import annotations
 
@@ -41,6 +43,10 @@ _batch = contextvars.ContextVar('notification_batch', default=None)
 
 # How long after e-mailing someone about an actor's additions that actor's next ones send no e-mail.
 REPEAT_SECONDS = 60 * 60
+
+# How long whoever marked a visit may undo it (delete it for everyone), and so how long the e-mail
+# to the people they put on it waits: Undo within it leaves no e-mail behind (Q8).
+MARK_VISITED_UNDO_SECONDS = 60
 
 
 class _Batch:
@@ -293,7 +299,42 @@ def _queue_email(note, user):
         return
     from adventures.tasks import send_traveler_added_email_task
 
-    send_traveler_added_email_task.defer(notification_id=str(note.pk), page_url=page_url_for(note))
+    # Held back while the visit can still be undone; the task checks again then (see ``tasks``).
+    send_traveler_added_email_task.configure(schedule_in={'seconds': MARK_VISITED_UNDO_SECONDS}).defer(
+        notification_id=str(note.pk), page_url=page_url_for(note)
+    )
+
+
+def forget_cancelled_emails(visit, actor):
+    """
+    ``actor`` undid marking ``visit``: forget, once that commits, that they e-mailed its other
+    travelers about it (``_not_repeats``), since the e-mail was cancelled with it. Marking it again,
+    on the right day or with the right people, is then e-mailed. Call before deleting the visit.
+    Never raises: it must not break the undo.
+    """
+    try:
+        actor_key = f'user:{actor.pk}'
+        abouts = [f'place:{visit.location_id}']
+        if visit.collection_id:
+            abouts.append(f'collection:{visit.collection_id}')
+        keys = [
+            _pair_key(actor_key, user, about)
+            for user in visit.travelers.exclude(pk=actor.pk)
+            for about in abouts
+        ]
+    except Exception:  # pragma: no cover
+        logger.exception('Could not read who visit %s e-mailed', getattr(visit, 'pk', None))
+        return
+    if not keys:
+        return
+
+    def forget():
+        try:
+            cache.delete_many(keys)
+        except Exception:  # pragma: no cover
+            logger.exception('Could not clear the notification repeat cache')
+
+    transaction.on_commit(forget)
 
 
 def page_url_for(note):
