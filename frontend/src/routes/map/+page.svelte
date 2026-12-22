@@ -25,6 +25,7 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { openLocationDrawer, openLocationHref } from '#lib/location-drawer.svelte.js';
 	import { getActivityColor, normalizeBasemapType, osmTagToEmoji } from '#lib';
+	import { withoutDrawnCopies } from '#lib/activity-tracks.js';
 	import { page } from '$app/state';
 	import { addToast } from '#lib/toasts.js';
 	import { bindMapViewportCenterSync, getMapViewportCenter } from '#lib/map/viewportCenter.js';
@@ -476,7 +477,8 @@
 
 	async function fetchAllActivities() {
 		const response = await fetch('/api/activities');
-		activities = await response.json();
+		// A day activity logged onto a visit comes with its copy: draw the track once.
+		activities = withoutDrawnCopies(await response.json());
 	}
 
 	async function fetchVisitedCities() {

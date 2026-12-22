@@ -100,7 +100,7 @@
 				{#if stats && stats.location_count > 0}
 					<span class="flex items-center gap-1.5">
 						<Medal class="h-4 w-4" />
-						{$t(`profile.rank_${rankKey(stats.location_count)}`)}
+						{$t(`profile.rank_${rankKey(stats.visited_location_count)}`)}
 					</span>
 				{/if}
 			</div>

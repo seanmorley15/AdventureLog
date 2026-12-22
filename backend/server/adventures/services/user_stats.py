@@ -4,9 +4,29 @@ from django.db.models import Sum, Avg, Max, Count, Q
 from adventures.models import Location, Collection, Activity, Visit
 from adventures.utils.sports_types import SPORT_CATEGORIES
 from worldtravel.models import City, Region, Country, VisitedCity
-from worldtravel.visited import visited_totals
+from worldtravel.visited import region_totals, visited_totals
 
 User = get_user_model()
+
+
+def counted_activities(user):
+    """
+    The activities a person's stats count, each once: theirs (``Activity.user``) on a visit, plus
+    their day and Ideas activities that Log visit has not copied onto a visit, since the copy is the
+    same track and counts instead (for whoever logged it).
+
+    A visit activity is its uploader's (a guest link's is the place owner's), and a day or Ideas
+    activity is stored as the trip owner's whoever uploads it, so until it is logged it counts for
+    the owner. ``user`` is a user or a pk.
+    """
+    user_id = getattr(user, 'pk', user)
+    return Activity.objects.filter(Q(visit__isnull=False) | Q(promoted_activity__isnull=True), user_id=user_id)
+
+
+def travelled_visits(user):
+    """The pks of the visits ``user`` (a user or a pk) travelled on, as a subquery."""
+    user_field = Visit.travelers.field.m2m_reverse_name()
+    return Visit.travelers.through.objects.filter(**{user_field: getattr(user, 'pk', user)}).values('visit_id')
 
 
 class UserStatsService:
@@ -258,19 +278,51 @@ class UserStatsService:
             },
         }
 
-    def build_user_stats(self, user, request_user, *, include_categories=True):
-        location_count = self.get_locations_count(user)
-        visited_location_count = self.get_visited_locations_count(user)
-        # Collections they own plus the ones they are a member of.
-        trips_count = Collection.objects.filter(Q(user=user.id) | Q(shared_with=user.id)).distinct().count()
-        visited_city_count = VisitedCity.objects.filter(user=user.id).count()
+    def get_shown_place_counts(self, visited):
+        """
+        ``(cities, regions, countries)`` of the locations ``visited``, each place counted once as
+        World Travel counts it. A location with no region yet counts by its own country.
+        """
+        rows = list(visited.values_list('city_id', 'region_id', 'region__country_id', 'region__territory_id', 'country_id'))
+        regions = {region: (country, territory) for _, region, country, territory, _ in rows if region}
+        region_count, countries = region_totals(regions.values())
+        countries |= {country for _, region, _, _, country in rows if region is None and country}
+        cities = {city for city, *_ in rows if city}
+        return len(cities), region_count, len(countries)
+
+    def build_user_stats(self, user, request_user, *, include_categories=True, shown_locations=None,
+                         shown_collections=None):
+        """
+        Everything a person keeps, or with ``shown_locations`` and ``shown_collections`` (what their
+        profile lists to someone else) only that: the places, regions, cities, countries and tracks
+        counted are those of the listed locations they went to, and the trips are the listed ones.
+        """
         total_cities = City.objects.count()
-        # A place the dataset lists twice (Puerto Rico as a country and as a US region) counts once.
-        visited_region_count, visited_country_count = visited_totals(user.id)
         total_regions = Region.objects.count()
         total_countries = Country.objects.count()
+        user_activities = counted_activities(user)
 
-        user_activities = Activity.objects.filter(user=user.id)
+        if shown_locations is None:
+            location_count = self.get_locations_count(user)
+            visited_location_count = self.get_visited_locations_count(user)
+            # Collections they own plus the ones they are a member of.
+            trips_count = Collection.objects.filter(Q(user=user.id) | Q(shared_with=user.id)).distinct().count()
+            visited_city_count = VisitedCity.objects.filter(user=user.id).count()
+            # A place the dataset lists twice (Puerto Rico as a country and as a US region) counts once.
+            visited_region_count, visited_country_count = visited_totals(user.id)
+        else:
+            from adventures.services.visited import visited_by
+
+            visited = shown_locations.filter(visited_by(user))
+            location_count = shown_locations.count()
+            visited_location_count = self.get_visited_locations_count(user, within=shown_locations)
+            trips_count = shown_collections.count() if shown_collections is not None else 0
+            visited_city_count, visited_region_count, visited_country_count = self.get_shown_place_counts(visited)
+            # Only tracks on visits the profile shows: ones they went on, at a listed place they visited.
+            user_activities = user_activities.filter(
+                visit__in=travelled_visits(user), visit__location__in=visited.values('pk')
+            )
+
         overall_activity_stats = self.get_overall_activity_stats(user_activities, user, request_user)
 
         payload = {

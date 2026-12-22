@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.db import connection
 from django.test import TestCase
@@ -6,7 +6,10 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from adventures.models import Activity, Collection, Location, Visit
-from adventures.services.user_stats import UserStatsService
+from adventures.services.day_plan import get_day_by_index
+from adventures.services.day_plan.files import promote_day_activity
+from adventures.services.user_stats import UserStatsService, counted_activities
+from adventures.tests.base import AudienceTestBase
 from adventures.utils.get_is_visited import is_location_visited
 from adventures.utils.sports_types import SPORT_CATEGORIES
 from users.models import CustomUser
@@ -160,3 +163,53 @@ class ActivityStatsTests(TestCase):
         # 3 active categories: 1 lookup + (aggregate, per-sport, 4 record holders) each.
         self.assertLessEqual(len(category_queries), 1 + 3 * 6)
         self.assertLessEqual(len(overall_queries), 5)
+
+
+class CountedActivitiesTests(AudienceTestBase):
+    """Each activity counts once, for one person: no Log visit copy on top of its day row."""
+
+    def setUp(self):
+        super().setUp()
+        self.day = get_day_by_index(self.trip, 1)
+        self.service = UserStatsService()
+
+    def totals(self, user):
+        stats = self.service.build_user_stats(user, user, include_categories=True)
+        return stats['activity_count'], stats['activity_distance'], stats['activities_by_category']
+
+    def test_promoted_day_activity_counted_once(self):
+        hike = Activity.objects.create(user=self.owner, day=self.day, name='Hike', sport_type='Hike', distance=14000.0)
+
+        promote_day_activity(hike, placement=self.stop, visit_date=date(2026, 6, 1), actor=self.owner)
+
+        count, distance, categories = self.totals(self.owner)
+        self.assertEqual((count, distance), (1, 14000.0))
+        self.assertEqual(categories['walking_hiking']['count'], 1)
+        self.assertEqual(counted_activities(self.owner).count(), 1)
+
+    def test_member_day_activity_not_counted_for_owner(self):
+        # A day activity is stored as the trip owner's whoever uploads it (Activity has no creator
+        # field), so until it is logged it counts once, for its ``Activity.user``: the owner.
+        self.as_user(self.editor)
+        response = self.client.post(
+            '/api/activities/',
+            {'day': str(self.day.id), 'name': 'Run', 'sport_type': 'Run', 'distance': 5000.0},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        run = Activity.objects.get(pk=response.json()['id'])
+        self.assertEqual(run.user, self.owner)
+        self.assertEqual((self.totals(self.owner)[0], self.totals(self.editor)[0]), (1, 0))
+
+        # The member logs it on a visit they went on: it is theirs now, and no longer the owner's.
+        promote_day_activity(run, placement=self.stop, visit_date=date(2026, 6, 1), travelers=[self.editor],
+                             actor=self.editor)
+        self.assertEqual(self.totals(self.editor)[:2], (1, 5000.0))
+        self.assertEqual(self.totals(self.owner)[:2], (0, 0))
+
+        # A track the member adds to a visit they shared with the owner is the member's alone.
+        both = Visit.objects.create(location=self.hut, start_date='2026-06-02T00:00:00Z')
+        both.travelers.set([self.owner, self.editor])
+        Activity.objects.create(user=self.editor, visit=both, name='Swim', sport_type='Swim', distance=800.0)
+        self.assertEqual(self.totals(self.editor)[:2], (2, 5800.0))
+        self.assertEqual(self.totals(self.owner)[:2], (0, 0))

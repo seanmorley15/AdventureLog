@@ -87,7 +87,7 @@
 						{#if s && s.location_count > 0}
 							<span class="badge badge-primary badge-soft gap-1.5 py-3">
 								<Award class="h-4 w-4" />
-								{$t(`profile.rank_${rankKey(s.location_count)}`)}
+								{$t(`profile.rank_${rankKey(s.visited_location_count)}`)}
 							</span>
 						{/if}
 					{/await}

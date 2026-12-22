@@ -3557,7 +3557,9 @@ export interface paths {
         /**
          * Get a user's travel stats
          * @description Counts of places, trips, visited countries, regions and cities, and activity totals.
-         *     Available for public profiles and for yourself.
+         *     Available for public profiles and for yourself. You get everything you keep; anyone else
+         *     gets counts of what your profile lists: your public locations, the visited regions, cities
+         *     and countries and the tracks of the ones you went to, and your listed collections.
          */
         get: operations["users_stats_retrieve"];
         put?: never;
@@ -8702,13 +8704,16 @@ export interface components {
             visited_location_count: number;
             /** @description Collections the user owns or is a member of. On someone else's profile, the collections it lists. */
             trips_count: number;
+            /** @description Cities marked visited in World Travel. On someone else's profile, the cities of the listed places they went to. */
             visited_city_count: number;
             total_cities: number;
+            /** @description Regions marked visited in World Travel. On someone else's profile, the regions of the listed places they went to. */
             visited_region_count: number;
             total_regions: number;
+            /** @description Countries marked visited in World Travel. On someone else's profile, the countries of the listed places they went to. */
             visited_country_count: number;
             total_countries: number;
-            /** @description Totals over all activities: `total_count`, `total_distance` (m), `total_moving_time` (s), `total_elevation_gain` (m) and more. */
+            /** @description Totals over the activities counted, each once: the ones the user added to a visit, and their day and Ideas activities not logged onto a visit (a logged one counts as its copy). On someone else's profile, only those on visits they went on to the listed places. `total_count`, `total_distance` (m), `total_moving_time` (s), `total_elevation_gain` (m) and more. */
             activities_overall: {
                 [key: string]: unknown;
             };

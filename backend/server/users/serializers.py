@@ -366,15 +366,26 @@ class UserStatsSerializer(serializers.Serializer):
     trips_count = serializers.IntegerField(
         help_text="Collections the user owns or is a member of. On someone else's profile, the collections it lists."
     )
-    visited_city_count = serializers.IntegerField()
+    visited_city_count = serializers.IntegerField(
+        help_text="Cities marked visited in World Travel. On someone else's profile, the cities of the listed "
+        'places they went to.'
+    )
     total_cities = serializers.IntegerField()
-    visited_region_count = serializers.IntegerField()
+    visited_region_count = serializers.IntegerField(
+        help_text="Regions marked visited in World Travel. On someone else's profile, the regions of the listed "
+        'places they went to.'
+    )
     total_regions = serializers.IntegerField()
-    visited_country_count = serializers.IntegerField()
+    visited_country_count = serializers.IntegerField(
+        help_text="Countries marked visited in World Travel. On someone else's profile, the countries of the "
+        'listed places they went to.'
+    )
     total_countries = serializers.IntegerField()
     activities_overall = serializers.DictField(
-        help_text='Totals over all activities: `total_count`, `total_distance` (m), '
-        '`total_moving_time` (s), `total_elevation_gain` (m) and more.'
+        help_text='Totals over the activities counted, each once: the ones the user added to a visit, and their '
+        'day and Ideas activities not logged onto a visit (a logged one counts as its copy). On someone '
+        "else's profile, only those on visits they went on to the listed places. `total_count`, "
+        '`total_distance` (m), `total_moving_time` (s), `total_elevation_gain` (m) and more.'
     )
     activity_distance = serializers.FloatField(help_text='Total distance in meters.')
     activity_moving_time = serializers.FloatField(help_text='Total moving time in seconds.')

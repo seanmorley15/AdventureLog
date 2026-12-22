@@ -217,19 +217,20 @@ class PublicUserStatsView(APIView):
         Get a user's travel stats
 
         Counts of places, trips, visited countries, regions and cities, and activity totals.
-        Available for public profiles and for yourself.
+        Available for public profiles and for yourself. You get everything you keep; anyone else
+        gets counts of what your profile lists: your public locations, the visited regions, cities
+        and countries and the tracks of the ones you went to, and your listed collections.
         """
         user = _visible_user(request, username)
-        stats = _stats_service.build_user_stats(user, request.user, include_categories=True)
-        if not (request.user.is_authenticated and request.user.pk == user.pk):
-            # Other people see what the profile lists, not how much is kept private, and visited
-            # is counted over the same listed places, so it is never more than them.
-            stats['location_count'] = _shown_locations(user).count()
-            stats['visited_location_count'] = _stats_service.get_visited_locations_count(
-                user, within=_shown_locations(user)
-            )
-            stats['trips_count'] = _shown_collections(request, user).count()
-        return Response(stats)
+        if request.user.is_authenticated and request.user.pk == user.pk:
+            return Response(_stats_service.build_user_stats(user, request.user, include_categories=True))
+        # Other people see counts of what the profile lists, not of what is kept private or comes
+        # from someone else's trips: places, visited regions, cities, countries and tracks are
+        # those of the listed locations the person went to, and trips the listed collections.
+        return Response(_stats_service.build_user_stats(
+            user, request.user, include_categories=True,
+            shown_locations=_shown_locations(user), shown_collections=_shown_collections(request, user),
+        ))
 
 
 __all__ = [

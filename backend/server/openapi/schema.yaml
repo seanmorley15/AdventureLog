@@ -12102,7 +12102,9 @@ paths:
       operationId: users_stats_retrieve
       description: |-
         Counts of places, trips, visited countries, regions and cities, and activity totals.
-        Available for public profiles and for yourself.
+        Available for public profiles and for yourself. You get everything you keep; anyone else
+        gets counts of what your profile lists: your public locations, the visited regions, cities
+        and countries and the tracks of the ones you went to, and your listed collections.
       summary: Get a user's travel stats
       parameters:
       - in: path
@@ -23916,21 +23918,31 @@ components:
             profile, the collections it lists.
         visited_city_count:
           type: integer
+          description: Cities marked visited in World Travel. On someone else's profile,
+            the cities of the listed places they went to.
         total_cities:
           type: integer
         visited_region_count:
           type: integer
+          description: Regions marked visited in World Travel. On someone else's profile,
+            the regions of the listed places they went to.
         total_regions:
           type: integer
         visited_country_count:
           type: integer
+          description: Countries marked visited in World Travel. On someone else's
+            profile, the countries of the listed places they went to.
         total_countries:
           type: integer
         activities_overall:
           type: object
           additionalProperties: {}
-          description: 'Totals over all activities: `total_count`, `total_distance`
-            (m), `total_moving_time` (s), `total_elevation_gain` (m) and more.'
+          description: 'Totals over the activities counted, each once: the ones the
+            user added to a visit, and their day and Ideas activities not logged onto
+            a visit (a logged one counts as its copy). On someone else''s profile,
+            only those on visits they went on to the listed places. `total_count`,
+            `total_distance` (m), `total_moving_time` (s), `total_elevation_gain`
+            (m) and more.'
         activity_distance:
           type: number
           format: double

@@ -6,6 +6,7 @@
 	import { GeoJSON, LineLayer, Marker } from 'svelte-maplibre';
 	import { goto } from '$app/navigation';
 	import { LODGING_TYPES_ICONS, getActivityColor, normalizeBasemapType } from '#lib';
+	import { drawnAsCopy } from '#lib/activity-tracks.js';
 	import Plus from '~icons/mdi/plus';
 	import PinIcon from '~icons/mdi/map-marker';
 	import Clear from '~icons/mdi/close';
@@ -443,6 +444,9 @@
 			}
 		};
 
+		// Visit activities drawn, so a day activity logged onto one of them is not drawn twice.
+		const drawn = new Set<string>();
+
 		// Locations: attachments and visits -> activities
 		for (const loc of coll.locations || []) {
 			if (!locationMatches(loc, filters)) continue;
@@ -462,6 +466,7 @@
 						if (!isWithinDateRange(activityDate, dateWindow.startDate, dateWindow.endDate))
 							continue;
 						if (activity && activity.geojson) {
+							drawn.add(String(activity.id));
 							const color = getActivityColor(activity.sport_type || (activity as any).type || '');
 							pushGeoJson(activity.geojson, {
 								_color: color,
@@ -476,7 +481,7 @@
 		// Day activities carry the GPX. A trail card is only a link.
 		for (const activity of coll.day_activities || []) {
 			if (!dayActivityMatches(activity, dayIndex, coll.day_trails || [])) continue;
-			if (!activity?.geojson) continue;
+			if (!activity?.geojson || drawnAsCopy(activity, drawn)) continue;
 			const color = getActivityColor(activity.sport_type || '');
 			pushGeoJson(activity.geojson, {
 				_color: color,

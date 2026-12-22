@@ -59,12 +59,22 @@ def visited_totals(user_id):
     Puerto Rico is a country and a region of the United States. A visit there counts as the
     country, and the region under the United States is not counted on top of it.
     """
-    rows = list(VisitedRegion.objects.filter(user_id=user_id).values_list('region__country_id', 'region__territory_id'))
+    rows = VisitedRegion.objects.filter(user_id=user_id).values_list('region__country_id', 'region__territory_id')
+    regions, countries = region_totals(rows)
+    return regions, len(countries)
+
+
+def region_totals(rows):
+    """
+    ``(region count, country pks)`` for ``(country_pk, territory_pk)`` rows, one row per region,
+    each place counted once as ``visited_totals`` counts it.
+    """
+    rows = list(rows)
     own_country_visited = {country_pk for country_pk, territory_pk in rows if territory_pk is None}
     # A row for the region under the larger country adds nothing once its country has a visit of its own.
     regions = sum(1 for _, territory_pk in rows if territory_pk is None or territory_pk not in own_country_visited)
     countries = {territory_pk or country_pk for country_pk, territory_pk in rows}
-    return regions, len(countries)
+    return regions, countries
 
 
 def is_region_visited(user_id, region):
