@@ -58,19 +58,41 @@ def _my_uploads(locations, user):
     stay when they leave): their photos, attachments and activities that ``take_uploads`` moves
     out (``own_uploads``), with their photos of those activities.
     """
-    from django.contrib.contenttypes.models import ContentType
-
-    from adventures.models import Activity, ContentImage, Visit
-    from adventures.services.locations.copy import own_uploads
+    from adventures.models import Visit
 
     doomed = _visits_that_would_go(locations, [user.pk]).values('pk')
     staying = Visit.objects.filter(location__in=locations, travelers=user).exclude(pk__in=doomed).values('pk')
-    photos, attachments, activities = own_uploads(staying, user)
+    return _own_upload_count(staying, user)
+
+
+def _own_upload_count(visits, user):
+    """What ``user`` added to ``visits`` (pks) that ``take_uploads`` moves out (``own_uploads``)."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from adventures.models import Activity, ContentImage
+    from adventures.services.locations.copy import own_uploads
+
+    photos, attachments, activities = own_uploads(visits, user)
     activity_type = ContentType.objects.get_for_model(Activity)
     return (
         photos.count() + attachments.count() + activities.count()
         + ContentImage.objects.filter(content_type=activity_type, object_id__in=activities.values('pk')).count()
     )
+
+
+def _hand_over_impact(collections, user):
+    """
+    ``(others_uploads, my_uploads)`` at the locations ``user`` owns in ``collections``, which the
+    collections keep copies of (``travelers.hand_over_locations``): what others added to the visits
+    of theirs only ``user`` was on (deleted), and what ``user`` added to the ones shared with
+    others (moved out with ``take_uploads``).
+    """
+    others = mine = 0
+    for collection in collections:
+        visits = travelers.handed_over_visits(collection, user)
+        others += _uploads_on(visits.exclude(travelers.someone_else_on(user)).values('pk'), [user])
+        mine += _own_upload_count(visits.filter(travelers.someone_else_on(user), travelers=user).values('pk'), user)
+    return others, mine
 
 
 def leave_preview(collection, user, mine=False):
@@ -80,14 +102,17 @@ def leave_preview(collection, user, mine=False):
     ``locations``: the locations it takes from ``user`` (see ``member_locations``), each one
     copied when copies are kept. ``others_uploads``: the photos, attachments and activities
     that other people added to visits ``user`` is the only traveler on. Those visits are
-    deleted either way, so these go with them, as do other people's photos of activities on them.
-    With ``mine`` (leaving by choice), also ``my_uploads`` (``_my_uploads``).
+    deleted either way, so these go with them, as do other people's photos of activities on them;
+    at a location ``user`` owns the visit stays theirs and only these go (``_hand_over_impact``).
+    With ``mine`` (leaving by choice), also ``my_uploads`` (``_my_uploads``, and what they added
+    to visits at their own locations they shared with others).
     """
     locations = travelers.member_locations(collection, user)
     impact = _leave_impact(locations, user)
-    result = {'locations': impact['locations'], 'others_uploads': impact['others_uploads']}
+    others, my_own = _hand_over_impact([collection], user)
+    result = {'locations': impact['locations'], 'others_uploads': impact['others_uploads'] + others}
     if mine:
-        result['my_uploads'] = _my_uploads(locations, user)
+        result['my_uploads'] = _my_uploads(locations, user) + my_own
     return result
 
 
@@ -97,7 +122,10 @@ def leave_preview_all(collections, user):
     against all of them together and counting a place held by more than one a single time. Also
     says ``visits_deleted``.
     """
-    return _leave_impact(travelers.places_lost(list(collections), user), user)
+    collections = list(collections)
+    impact = _leave_impact(travelers.places_lost(collections, user), user)
+    impact['others_uploads'] += _hand_over_impact(collections, user)[0]
+    return impact
 
 
 def leave_preview_all_places(locations, user):

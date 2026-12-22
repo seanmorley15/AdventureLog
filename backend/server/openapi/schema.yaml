@@ -5120,8 +5120,11 @@ paths:
     post:
       operationId: collections_leave
       description: |-
-        For members. Places you own that are in it stay yours and stay linked, and so do your visits
-        at places you still reach through another collection. You are taken off every visit at the
+        For members. Places you own that are in it stay yours, untouched, and leave it: the collection
+        keeps its own copy of each, owned by its owner, with its stops and the visits others were on there
+        (one you shared is split, and you keep your own on the original; on one only you were on, what
+        others added is deleted). Your visits at places you still reach through another collection stay
+        as they are. You are taken off every visit at the
         other locations in it; with `keep_copies` (the default) each of those you travelled to is
         first copied to your account, under its own name, with your visits, and with `take_uploads` (the
         default) the photos, files and activities you added to those visits are taken out of the originals,
@@ -5463,10 +5466,11 @@ paths:
         owner and stay. They keep their history: each location in it they travelled
         to, do not own and reach through no other collection is copied to their account
         with their visits, and they are taken off the original visits. A visit they
-        were the only traveler on is deleted, with what others added to it. They get
-        a `collection_member_removed` notification saying how many locations were
-        copied. `GET …/members/{user_uuid}/removal-preview/` says what that would
-        be.'
+        were the only traveler on is deleted, with what others added to it. Locations
+        they own stay theirs and leave the collection, which keeps its own copy of
+        each (see `POST …/leave/`). They get a `collection_member_removed` notification
+        saying how many locations were copied. `GET …/members/{user_uuid}/removal-preview/`
+        says what that would be.'
       summary: Remove a member
       parameters:
       - in: header

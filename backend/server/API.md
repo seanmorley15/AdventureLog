@@ -439,6 +439,15 @@ photos, files and activities (with your photos of them) you added to the visits 
 A visit whose only traveler leaves is deleted, together with everything other people added to it (their photos,
 files and activities). That is true whether or not copies are kept; `others_uploads` is how to warn about it first.
 
+Locations the member owns stay theirs, untouched, but leave the collection: it gets its own copy of each, owned by
+its owner, in the original's place (its day-plan stops point at the copy). The collection's visits there (marked
+from it, or with no trip and nobody on them from outside it) that others were on move to the copy; one shared with
+the member splits, the others keeping it on the copy and the member getting their own on the original (with their
+uploads, and `take_uploads` as above). One only the member was on stays theirs on the original, and what other
+people added to it is deleted, counted in `others_uploads` too. Removal and going private do the same, and
+migration 0107 did it once for collections that already held a former member's location. _(Changed 2026-12-22:
+those locations stayed linked to the collection, and nobody could save them.)_
+
 A place can also stop being reachable without anyone leaving: taking it out of a collection (`DELETE
 /api/locations/{id}/collections/{cid}/` or `PATCH` with `collections`) or deleting the collection. Anyone who
 travelled there, does not own it and is not the owner or a member of another collection holding it is treated like

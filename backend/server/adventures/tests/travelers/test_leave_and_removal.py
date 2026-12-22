@@ -108,17 +108,22 @@ class LeaveKeepsHistoryTests(TravelerTestBase):
             collection=self.trip, verb=CollectionActivity.Verb.MEMBER_REMOVED,
         ).exists())
 
-    def test_own_linked_location_untouched(self):
+    def test_own_linked_location_stays_theirs_and_the_trip_keeps_a_copy(self):
+        # Q33 final (test_leaver_owned_locations has the details): the Cabin stays the editor's and
+        # leaves the trip, which keeps a copy; their shared visit splits.
         cabin = Location.objects.create(user=self.editor, name='Cabin')
         cabin.collections.add(self.trip)
         cabin_visit = self.visit([self.editor, self.owner], june(2), location=cabin)
 
         self.assertEqual(self._leave().status_code, 204)
         cabin.refresh_from_db()
-        self.assertEqual(cabin.name, 'Cabin')
-        self.assertTrue(cabin.collections.filter(pk=self.trip.pk).exists())
-        self.assertEqual(self.names(cabin_visit), ['editor', 'owner'])
-        # Only the hut was copied.
+        self.assertEqual((cabin.name, cabin.user), ('Cabin', self.editor))
+        self.assertFalse(cabin.collections.filter(pk=self.trip.pk).exists())
+        copy = Location.objects.get(user=self.owner, name='Cabin', collections=self.trip)
+        cabin_visit.refresh_from_db()
+        self.assertEqual((cabin_visit.location_id, self.names(cabin_visit)), (copy.pk, ['owner']))
+        self.assertEqual(self.names(cabin.visits.get()), ['editor'])
+        # Only the hut was copied for them.
         self.assertEqual(Location.objects.filter(user=self.editor).count(), 2)
         self.assertEqual(Location.objects.filter(user=self.editor, name='Hut').count(), 1)
 

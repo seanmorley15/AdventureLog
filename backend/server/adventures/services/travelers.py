@@ -554,6 +554,26 @@ def add_to_trip(collection, users, actor=None, visit_ids=None):
     return result
 
 
+def _own_visit_copy(visit, location, user, take_uploads=False):
+    """
+    A copy of ``visit`` at ``location`` with ``user`` as its only traveler: its dates, timezone, notes,
+    rating and cost, and what ``user`` added to it (``copy_visit_uploads``; with ``take_uploads`` that
+    is then removed from ``visit``, ``remove_own_uploads``). ``visit`` keeps its travelers.
+    """
+    from adventures.models import Visit
+    from adventures.services.locations import copy as copying
+
+    own = Visit.objects.create(
+        location=location, start_date=visit.start_date, end_date=visit.end_date,
+        timezone=visit.timezone, notes=visit.notes, rating=visit.rating, cost=visit.cost,
+    )
+    own.travelers.set([user])
+    copying.copy_visit_uploads(visit, own, user)
+    if take_uploads:
+        copying.remove_own_uploads(visit, user)
+    return own
+
+
 def take_my_visits(original, user, collection=None, take_uploads=False):
     """
     Give ``user`` their own copy of a location they travelled to but don't own.
@@ -590,14 +610,7 @@ def take_my_visits(original, user, collection=None, take_uploads=False):
             raise TravelerError('You are not a traveler on any visit to this location.', code='no_visits_to_take')
         copy = copying.copy_location(original, user, collection=collection, name=original.name, copied_from=original)
         for visit in mine:
-            moved = Visit.objects.create(
-                location=copy, start_date=visit.start_date, end_date=visit.end_date,
-                timezone=visit.timezone, notes=visit.notes, rating=visit.rating, cost=visit.cost,
-            )
-            moved.travelers.set([user])
-            copying.copy_visit_uploads(visit, moved, user)
-            if take_uploads:
-                copying.remove_own_uploads(visit, user)
+            _own_visit_copy(visit, copy, user, take_uploads)
         for visit in mine:
             # Read before the copy was made: someone may have taken them off meanwhile.
             detach_if_traveler(visit, user)
@@ -632,6 +645,151 @@ def member_locations(collection, user):
     collection: what leaving takes from them (``lost_access_users`` with the collection ignored).
     """
     return places_lost([collection], user)
+
+
+def someone_else_on(user):
+    """An ``Exists`` over the visit (``OuterRef('pk')``) having a traveler who is not ``user``."""
+    from django.db.models import Exists, OuterRef
+
+    from adventures.models import Visit
+
+    user_field = Visit.travelers.field.m2m_reverse_name()
+    return Exists(Visit.travelers.through.objects.filter(visit=OuterRef('pk')).exclude(**{user_field: user.pk}))
+
+
+def handed_over_visits(collection, user):
+    """
+    The visits that go with the collection's copies when ``user`` stops being a member of it
+    (``hand_over_locations``): visits at the locations ``user`` owns in it that belong to it
+    (``Visit.collection``), or that have no trip and nobody on them but the collection's owner, its
+    members and ``user``. A visit another trip marked, or one with no trip that someone from outside
+    it was on, stays with the original, as does every visit when the location is in no such list.
+    """
+    from django.db.models import Exists, OuterRef, Q
+
+    from adventures.models import Visit
+
+    user_field = Visit.travelers.field.m2m_reverse_name()
+    people = [collection.user_id, user.pk, *collection.shared_with.values_list('pk', flat=True)]
+    outsider = Visit.travelers.through.objects.filter(visit=OuterRef('pk')).exclude(**{f'{user_field}__in': people})
+    return Visit.objects.filter(location__user=user, location__collections=collection).filter(
+        Q(collection=collection) | (Q(collection__isnull=True) & ~Exists(outsider))
+    )
+
+
+def _delete_others_uploads(visit, user):
+    """
+    Delete what anyone but ``user`` added to ``visit``: photos, attachments and activities (their
+    photos go with them), and other people's photos of ``user``'s activities. Row by row, so each
+    stored file goes only when no row still uses it (``adventures.signals``).
+    """
+    from django.contrib.contenttypes.models import ContentType
+
+    from adventures.models import Activity, ContentAttachment, ContentImage, Visit
+
+    activity_type = ContentType.objects.get_for_model(Activity)
+    visit_type = ContentType.objects.get_for_model(Visit)
+    ContentImage.objects.filter(
+        content_type=activity_type, object_id__in=Activity.objects.filter(visit=visit, user=user).values('pk')
+    ).exclude(user=user).delete()
+    Activity.objects.filter(visit=visit).exclude(user=user).delete()
+    ContentImage.objects.filter(content_type=visit_type, object_id=visit.pk).exclude(user=user).delete()
+    ContentAttachment.objects.filter(content_type=visit_type, object_id=visit.pk).exclude(user=user).delete()
+
+
+def hand_over_locations(collection, user, take_uploads=False):
+    """
+    Q33: when ``user`` stops being a member of ``collection`` (leaving, removed, or already gone, see
+    ``fix_former_member_locations``), the collection gets its own copy of each location ``user`` owns
+    in it, owned by its owner (``copy_location``), so nothing in it belongs to someone outside it.
+    ``user`` keeps each original untouched, only unlinked from this collection.
+
+    The copy takes the original's place here: this collection's day-plan entries point at it, and of
+    the ``handed_over_visits``, those others were on move to it. One ``user`` shared with others is
+    split: the others keep it, on the copy, and ``user`` gets their own on the original
+    (``_own_visit_copy``, with ``take_uploads`` as ``take_my_visits`` has it). One only ``user`` was on
+    stays on the original, no longer this collection's, and what others added to it is deleted (the
+    leave and remove previews count it). A cover chosen from the original's photos becomes the
+    copy's. Anyone left on the original's other visits who reached it only through this collection
+    gets their own copy (``release_lost_access``), as unlinking does. Locks the visits at those
+    locations first (``_lock_visits``). Returns how many locations were copied.
+    """
+    from django.contrib.contenttypes.models import ContentType
+    from django.db import transaction
+
+    from adventures.models import Collection, CollectionItineraryItem, Location, Visit
+    from adventures.services.locations import copy as copying
+
+    with transaction.atomic():
+        originals = list(Location.objects.filter(collections=collection, user=user).order_by('name', 'pk'))
+        if not originals:
+            return 0
+        _lock_visits(Visit.objects.filter(location__in=originals).values('pk'))
+        location_type = ContentType.objects.get_for_model(Location)
+        for original in originals:
+            visits = list(
+                handed_over_visits(collection, user).filter(location=original).prefetch_related('travelers')
+                .order_by('pk')
+            )
+            copy = copying.copy_location(original, collection.user, collection=collection, name=original.name)
+            moving, staying = [], []
+            for visit in visits:
+                on = {t.pk for t in visit.travelers.all()}
+                if not on - {user.pk}:
+                    staying.append(visit)
+                    continue
+                if user.pk in on:
+                    _own_visit_copy(visit, original, user, take_uploads)
+                    detach_if_traveler(visit, user)
+                moving.append(visit.pk)
+            Visit.objects.filter(pk__in=moving).update(location=copy)
+            for visit in staying:
+                _delete_others_uploads(visit, user)
+            staying = [visit.pk for visit in staying]
+            Visit.objects.filter(pk__in=staying, collection=collection).update(collection=None)
+
+            items = CollectionItineraryItem.objects.filter(collection=collection)
+            items.filter(logged_visit__in=staying).update(logged_visit=None)
+            items.filter(content_type=location_type, object_id=original.pk).update(object_id=copy.pk)
+            cover = original.images.filter(primary_for_collections=collection).exclude(image='').first()
+            twin = copy.images.filter(image=cover.image.name).first() if cover and cover.image else None
+            if twin is not None:
+                Collection.objects.filter(pk=collection.pk).update(primary_image=twin)
+            # Anyone left on the original's other visits who reached it only through here gets their
+            # own copy, as unlinking does.
+            release_lost_access(original, ignoring=[collection])
+            original.collections.remove(collection)
+            mark_regions_for_travelers(copy)
+        return len(originals)
+
+
+def fix_former_member_locations():
+    """
+    The one-time fix for collections that already hold a location owned by someone who is neither
+    their owner nor a member (they left before ``hand_over_locations``): the same move, as if they
+    were leaving now, without taking their uploads out. Safe to repeat: once moved, nothing is found.
+    Returns how many locations were copied.
+    """
+    from django.contrib.auth import get_user_model
+    from django.db import transaction
+    from django.db.models import Exists, F, OuterRef
+
+    from adventures.models import Collection, Location
+
+    links = Location.collections.through.objects
+    members = Collection.shared_with.through.objects.filter(
+        collection=OuterRef('collection'), **{Collection.shared_with.field.m2m_reverse_name(): OuterRef('location__user')}
+    )
+    pairs = list(
+        links.exclude(collection__user=F('location__user')).exclude(Exists(members))
+        .values_list('collection', 'location__user').distinct().order_by('collection', 'location__user')
+    )
+    copied = 0
+    with transaction.atomic():
+        for collection_id, user_id in pairs:
+            collection = Collection.objects.get(pk=collection_id)
+            copied += hand_over_locations(collection, get_user_model().objects.get(pk=user_id))
+    return copied
 
 
 def _lock_visits(visits):
@@ -674,8 +832,8 @@ def release_member(collection, user, keep_copies, take_uploads=False):
     (``take_my_visits``, with ``take_uploads`` moving what they added there out of the originals);
     otherwise they are only removed from its visits. Either way they end
     up on none of the location's visits, whichever trip a visit was part of. A visit left with
-    nobody is deleted. Places they still reach through another collection, and places they own,
-    are untouched. Regions and cities only those visits marked for them are taken away by the
+    nobody is deleted. Places they still reach through another collection are untouched. Places
+    they own stay theirs, and the collection keeps a copy of each (``hand_over_locations``). Regions and cities only those visits marked for them are taken away by the
     re-sync this queues (``visited.queue_visited_sync``); a copy keeps them, and ones they marked
     themselves stay. All or nothing. Returns the number of locations copied.
     """
@@ -688,11 +846,13 @@ def release_member_all(collections, user, keep_copies, take_uploads=False):
 
     The collections are locked first (pk order) and only the ones ``user`` still belongs to once
     locked count, so of two leaves (or a leave and a removal) at once the second copies nothing.
-    Then every visit it will change is locked at once, in pk order (``_lock_visits``).
+    Then every visit it will change is locked at once, in pk order (``_lock_visits``): theirs at
+    those places, and every visit at the places they own in those collections.
     """
     from django.db import transaction
+    from django.db.models import Q
 
-    from adventures.models import Visit
+    from adventures.models import Location, Visit
 
     copied = 0
     with transaction.atomic():
@@ -700,7 +860,10 @@ def release_member_all(collections, user, keep_copies, take_uploads=False):
         if not still:
             return 0
         places = list(places_lost(still, user).order_by('name', 'pk'))
-        _lock_visits(Visit.objects.filter(location__in=places, travelers=user).values('pk'))
+        own = Location.objects.filter(collections__in=still, user=user).values('pk')
+        _lock_visits(Visit.objects.filter(Q(location__in=places, travelers=user) | Q(location__in=own)).values('pk'))
+        for collection in still:
+            hand_over_locations(collection, user, take_uploads)
         for location in places:
             if keep_copies:
                 take_my_visits(location, user, take_uploads=take_uploads)

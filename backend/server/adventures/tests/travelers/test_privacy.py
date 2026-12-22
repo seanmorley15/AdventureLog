@@ -113,8 +113,8 @@ class GuestLinkTests(TravelerTestBase):
 
 class FormerMemberTests(TravelerTestBase):
     """
-    A place owner who leaves a trip their place stays linked to no longer learns who is on that trip:
-    not as candidates, not as travelers, and not through the unlink preview.
+    A place owner who leaves a trip holding their place no longer learns who is on that trip: not as
+    candidates, not as travelers. The place leaves the trip, which keeps its own copy (Q33 final).
 
     Olga links her Cabin to Xavier's trip (with Mia), and also has her own trip with Fred. Then she leaves.
     """
@@ -135,8 +135,10 @@ class FormerMemberTests(TravelerTestBase):
         self.as_user(self.olga)
         response = self.client.post(f'/api/collections/{self.xtrip.id}/leave/', {'keep_copies': True}, format='json')
         self.assertEqual(response.status_code, 204, response.content)
-        # The place stays linked, and Mia still reaches it through Xavier's trip.
-        self.assertTrue(self.cabin.collections.filter(pk=self.xtrip.pk).exists())
+        # The Cabin leaves Xavier's trip, which keeps a copy; the visit she shared with Mia split.
+        self.assertFalse(self.cabin.collections.filter(pk=self.xtrip.pk).exists())
+        self.assertTrue(Location.objects.filter(user=self.xavier, name='Cabin', collections=self.xtrip).exists())
+        self.own_visit = self.cabin.visits.get()
 
     def test_candidates_are_only_her_own_trips_people(self):
         response = self.client.get(f'/api/locations/{self.cabin.id}/traveler-candidates/')
@@ -148,35 +150,20 @@ class FormerMemberTests(TravelerTestBase):
 
     def test_naming_a_former_trip_mate_is_refused(self):
         response = self.client.patch(
-            f'/api/visits/{self.cabin_visit.id}/', {'traveler_uuids': [str(self.olga.uuid), str(self.xavier.uuid)]},
+            f'/api/visits/{self.own_visit.id}/', {'traveler_uuids': [str(self.olga.uuid), str(self.xavier.uuid)]},
             format='json',
         )
         self.assertEqual(response.status_code, 400, response.content)
         self.assertEqual(response.data['code'], 'traveler_not_allowed')
 
-    def test_former_trip_mates_on_her_visits_are_hidden(self):
+    def test_former_trip_mates_are_not_on_her_visits(self):
         body = self.client.get(f'/api/locations/{self.cabin.id}/').json()
-        visit = next(v for v in body['visits'] if v['id'] == str(self.cabin_visit.id))
-        self.assertEqual(usernames(visit['travelers']), ['olga'])
+        self.assertEqual([v['id'] for v in body['visits']], [str(self.own_visit.id)])
+        self.assertEqual(usernames(body['visits'][0]['travelers']), ['olga'])
         self.assertNotIn('mia', str(body))
-        # Replacing the list keeps Mia, whom she cannot see.
-        response = self.client.patch(
-            f'/api/visits/{self.cabin_visit.id}/', {'traveler_uuids': [str(self.olga.uuid), str(self.fred.uuid)]},
-            format='json',
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(self.names(self.cabin_visit), ['fred', 'mia', 'olga'])
-
-    def test_unlink_preview_does_not_name_the_trips_people(self):
-        url = f'/api/locations/{self.cabin.id}/collections/{self.xtrip.id}/unlink-preview/'
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.data['people_released'], [])
-        self.assertIs(response.data['includes_you'], False)
-        self.assertNotIn('mia', str(response.content))
-        # Xavier, who owns the trip, is told.
-        self.as_user(self.xavier)
-        self.assertEqual(usernames(self.client.get(url).data['people_released']), ['mia'])
+        # Mia's half of the visit went with Xavier's copy, out of Olga's reach.
+        self.assertEqual(self.names(self.cabin_visit), ['mia'])
+        self.assertEqual(self.client.get(f'/api/visits/{self.cabin_visit.id}/').status_code, 404)
 
 
 class PublicProfileTests(TravelerTestBase):
