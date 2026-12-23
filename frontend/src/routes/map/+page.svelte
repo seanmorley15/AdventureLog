@@ -179,6 +179,8 @@
 	let selected = $state<MapSelection | null>(null);
 	let selectedPlace: PlaceSearchResult | null = $state(null);
 	let recommendations: Recommendation[] = $state([]);
+	// Nearby results saved this session; the list stays so the next one is a click away.
+	let addedRecIds = $state(new Set<string>());
 	let recCategory = $state<RecommendationCategory>('attractions');
 	let recRadius = $state(5000);
 	let recLoading = $state(false);
@@ -835,6 +837,7 @@
 	async function handleQuickAdd() {
 		if (!selected || selected.kind === 'pin' || selected.kind === 'image') return;
 		isQuickAdding = true;
+		const addedRecId = selected.kind === 'recommendation' ? selected.item.id : null;
 		try {
 			const payload =
 				selected.kind === 'place'
@@ -859,7 +862,7 @@
 			pins = [newPin, ...pins];
 			locationCache.set(created.id, created);
 			selectedPlace = null;
-			recommendations = [];
+			if (addedRecId) addedRecIds = new Set(addedRecIds).add(addedRecId);
 			await loadPreviewForPin(created.id);
 		} catch (err) {
 			addToast('error', err instanceof Error ? err.message : $t('map.search_error'));
@@ -1268,6 +1271,7 @@
 							{recommendations}
 							selectedId={selectedRecId}
 							highlightedId={hoveredRecId}
+							addedIds={addedRecIds}
 							on:select={handleSelectRecommendation}
 						/>
 
@@ -1570,7 +1574,7 @@
 															class="w-full flex items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-base-300/60 {selectedRecId ===
 															rec.id
 																? 'bg-warning/20 ring-1 ring-warning/50'
-																: 'bg-base-100'}"
+																: 'bg-base-100'} {addedRecIds.has(rec.id) ? 'opacity-60' : ''}"
 															onmouseenter={() => (hoveredRecId = rec.id)}
 															onmouseleave={() => (hoveredRecId = null)}
 															onfocus={() => (hoveredRecId = rec.id)}

@@ -4,6 +4,8 @@
 	/** The bar that follows you while you pick locations in a collection. */
 	interface Props {
 		count: number;
+		/** Select every item currently shown. */
+		onselectall?: () => void;
 		onadd: () => void;
 		onremove: () => void;
 		oncancel: () => void;
@@ -13,7 +15,15 @@
 		marking?: boolean;
 	}
 
-	let { count, onadd, onremove, oncancel, onmarkvisited, marking = false }: Props = $props();
+	let {
+		count,
+		onselectall,
+		onadd,
+		onremove,
+		oncancel,
+		onmarkvisited,
+		marking = false
+	}: Props = $props();
 </script>
 
 <div
@@ -24,6 +34,11 @@
 	<span class="px-1 text-sm font-semibold" aria-live="polite">
 		{$t('collection.n_selected', { values: { count } })}
 	</span>
+	{#if onselectall}
+		<button type="button" class="btn btn-ghost btn-sm" onclick={onselectall}>
+			{$t('collection.select_all')}
+		</button>
+	{/if}
 	{#if onmarkvisited}
 		<button
 			type="button"

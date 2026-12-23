@@ -247,6 +247,10 @@
 		if (selected.size === 0) stopSelecting();
 	}
 
+	function selectAll() {
+		for (const loc of sortedLocations) selected.add(String(loc.id));
+	}
+
 	function toggleSelected(id: string) {
 		if (selected.has(id)) selected.delete(id);
 		else selected.add(id);
@@ -737,6 +741,7 @@
 	{#if selecting}
 		<SelectionBar
 			count={selectedIds.length}
+			onselectall={selectAll}
 			onadd={() => (adding = true)}
 			onremove={openRemove}
 			oncancel={stopSelecting}

@@ -601,6 +601,9 @@
 
 	onDestroy(() => duplicates.destroy());
 	let supportsCategory = $derived(mode === 'location');
+	// Locations quick-add without Google (the server tolerates missing place details); the
+	// lodging endpoint still reads Google details with no fallback, so it keeps the gate.
+	let canQuickAdd = $derived(mode === 'location' || googleEnabled);
 	let itemLabel = $derived(mode === 'lodging' ? 'lodging' : 'location');
 	let quickAddEndpoint = $derived(
 		mode === 'lodging' ? '/api/lodgings/quick-add/' : '/api/locations/quick-add/'
@@ -850,7 +853,7 @@
 				</div>
 			</div>
 
-			{#if googleEnabled && supportsCategory}
+			{#if supportsCategory}
 				<div class="card bg-base-100 border border-base-300">
 					<div class="card-body p-4">
 						<div class="flex flex-col gap-2">
@@ -892,7 +895,7 @@
 				{$t('adventures.cancel') || 'Cancel'}
 			</button>
 
-			{#if selectedLocation && selectedMarker && googleEnabled}
+			{#if selectedLocation && selectedMarker && canQuickAdd}
 				<button class="btn btn-outline sm:flex-1" onclick={continueWithDetails}>
 					<PencilIcon class="w-4 h-4" />
 					{$t('adventures.add_details') || 'Add Details'}

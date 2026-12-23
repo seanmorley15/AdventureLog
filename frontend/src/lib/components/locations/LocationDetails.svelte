@@ -13,6 +13,8 @@
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
 	import DuplicateLocationPrompt from './DuplicateLocationPrompt.svelte';
 	import { addToast } from '#lib/toasts.js';
+	import { apiErrorMessage } from '#lib/api/index.js';
+	import { linkLocationToCollection } from '#lib/collection-membership.js';
 	import type { Category, Collection, Location, MoneyValue, User } from '#lib/types.js';
 	import MapIcon from '~icons/mdi/map';
 	import InfoIcon from '~icons/mdi/information';
@@ -84,6 +86,41 @@
 		editingLocation = $bindable(null),
 		collection = null
 	}: Props = $props();
+
+	// A new location made outside any trip can be dropped into one of your collections as it is saved.
+	const offerCollection = $derived(!collection && !editingLocation?.id);
+	let ownCollections = $state<{ id: string; name: string }[]>([]);
+	let pickedCollectionId = $state('');
+
+	onMount(() => {
+		if (!untrack(() => offerCollection)) return;
+		void fetch('/api/collections/')
+			.then((res) => (res.ok ? res.json() : null))
+			.then((page) => {
+				const rows = Array.isArray(page) ? page : (page?.results ?? []);
+				ownCollections = rows.map((c: { id: string; name: string }) => ({
+					id: c.id,
+					name: c.name
+				}));
+			})
+			.catch(() => {
+				// The picker is optional: without the list it simply stays hidden.
+			});
+	});
+
+	async function linkPickedCollection(locationId: string) {
+		const collectionId = pickedCollectionId;
+		pickedCollectionId = '';
+		const change = await linkLocationToCollection(locationId, collectionId);
+		if (change.ok) {
+			addToast('success', $t('adventures.collection_link_location_success'));
+		} else {
+			addToast(
+				'error',
+				apiErrorMessage(change.error, $t('adventures.collection_link_location_error'))
+			);
+		}
+	}
 
 	// Sync props to local state without triggering reactive loops
 	let user = $derived(currentUser);
@@ -213,6 +250,8 @@
 
 		linkError = '';
 		isSaving = true;
+		const creating = offerCollection;
+		let savedId = '';
 		try {
 			const savedLocation = await saveLocation({
 				location,
@@ -220,6 +259,7 @@
 				collectionId: collection?.id || null,
 				defaultCurrency
 			});
+			savedId = savedLocation.id;
 			location = {
 				...location,
 				...savedLocation,
@@ -239,11 +279,13 @@
 				document.getElementById('link')?.focus();
 				return;
 			}
-			addToast('error', error instanceof Error ? error.message : 'Failed to save location');
+			addToast('error', error instanceof Error ? error.message : $t('locations.save_failed'));
 			return;
 		} finally {
 			isSaving = false;
 		}
+
+		if (creating && pickedCollectionId && savedId) await linkPickedCollection(savedId);
 
 		savedFields = formFields();
 		dispatch('save', {
@@ -387,6 +429,24 @@
 							<!-- Saved to the owner's category of that name, whoever picks it. -->
 							<CategoryDropdown id="category" bind:selected_category={location.category} />
 						</div>
+
+						{#if offerCollection && ownCollections.length > 0}
+							<div class="flex flex-col">
+								<label class="field-label" for="add-to-collection">
+									{$t('locations.add_to_collection_optional')}
+								</label>
+								<select
+									id="add-to-collection"
+									class="select select-bordered w-full"
+									bind:value={pickedCollectionId}
+								>
+									<option value="">{$t('locations.no_collection')}</option>
+									{#each ownCollections as c (c.id)}
+										<option value={c.id}>{c.name}</option>
+									{/each}
+								</select>
+							</div>
+						{/if}
 
 						<MoneyInput
 							label={$t('adventures.expected_price')}

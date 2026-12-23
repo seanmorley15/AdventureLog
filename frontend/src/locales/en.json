@@ -1093,6 +1093,7 @@
 		"select_locations": "Select",
 		"select_location_named": "Select {name}",
 		"n_selected": "{count} selected",
+		"select_all": "Select all",
 		"review_marked": "Marked {count, plural, one {# location} other {# locations}} visited.",
 		"review_skipped_no_day": "Skipped {count, plural, one {# location} other {# locations}} with no day on the plan.",
 		"review_who_went": "Everyone you pick goes on the visit to each of the {count, plural, one {# location} other {# locations}} you mark.",
@@ -2180,6 +2181,9 @@
 	},
 	"locations": {
 		"name_required": "A name is required",
+		"save_failed": "Failed to save location",
+		"add_to_collection_optional": "Add to a collection (optional)",
+		"no_collection": "Not in a collection",
 		"owned_by_collection_owner": "{owner} will own this location",
 		"public_owner_only": "Only {owner} can change whether this location is public.",
 		"location": "Location",
