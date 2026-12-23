@@ -33,6 +33,8 @@ import {
 	spanEndFromRecord,
 	bookingExtraDays,
 	bookedStart,
+	bookedEnd,
+	nightOf,
 	endsAfterTrip,
 	placementMove,
 	spanEndOptions,
@@ -932,6 +934,42 @@ describe("bookedStart reads a booking's start in its own zone", () => {
 		expect(bookedStart('transportation', flight)).toEqual({ date: '2027-01-11', clock: '09:30' });
 		expect(bookedStart('transportation', { date: null } as unknown as PlanObject)).toBeNull();
 		expect(bookedStart('note', flight)).toBeNull();
+	});
+});
+
+describe('bookedEnd and nightOf', () => {
+	it('reads a transport crossing zones: Paris departure, New York arrival, each in its own zone', () => {
+		const flight = {
+			date: '2027-03-05T08:15:00Z',
+			end_date: '2027-03-05T17:40:00Z',
+			start_timezone: 'Europe/Paris',
+			end_timezone: 'America/New_York'
+		} as unknown as PlanObject;
+		expect(bookedStart('transportation', flight)).toEqual({ date: '2027-03-05', clock: '09:15' });
+		expect(bookedEnd('transportation', flight)).toEqual({ date: '2027-03-05', clock: '12:40' });
+	});
+
+	it('gives an all-day booking no time, and nothing for other types', () => {
+		const inn = {
+			check_in: '2027-01-10T00:00:00Z',
+			check_out: '2027-01-12T00:00:00Z',
+			timezone: null
+		} as unknown as PlanObject;
+		expect(bookedEnd('lodging', inn)).toEqual({ date: '2027-01-12', clock: null });
+		expect(bookedEnd('note', inn)).toBeNull();
+	});
+
+	it('counts the nights of a three-night stay', () => {
+		const inn = {
+			check_in: '2027-01-10T15:00:00Z',
+			check_out: '2027-01-13T10:00:00Z',
+			timezone: 'UTC'
+		} as unknown as PlanObject;
+		expect(nightOf('lodging', inn, 2, 2)).toEqual({ n: 1, of: 3 });
+		expect(nightOf('lodging', inn, 2, 4)).toEqual({ n: 3, of: 3 });
+		expect(nightOf('lodging', inn, 2, 5)).toBeNull();
+		const oneNight = { ...inn, check_out: '2027-01-11T10:00:00Z' } as unknown as PlanObject;
+		expect(nightOf('lodging', oneNight, 2, 2)).toBeNull();
 	});
 });
 

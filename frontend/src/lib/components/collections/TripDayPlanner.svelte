@@ -29,7 +29,7 @@
 	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 	import { localTimeZone } from '#lib/dateUtils.js';
-	import { applyDropdownFlip } from '#lib/utils/flipDropdown.js';
+	import { applyDropdownFlip, closeMenuAfterAction } from '#lib/utils/flipDropdown.js';
 	import { addedByCollaborator } from '#lib/collection-membership.js';
 	import { createEmptyLocation } from '#lib/location-draft.js';
 	import {
@@ -239,7 +239,9 @@
 	// The budget is shared by the draggable ideas and the "not on plan" rows below them.
 	const IDEAS_PREVIEW = 5;
 	let ideasExpanded = $state(false);
-	const ideasTotal = $derived(zones.ideas.length + unplaced.length);
+	// Every row the Ideas list shows: ideas, the Ideas-level trails and activities, and unplaced items.
+	let ideasFileRows = $state(0);
+	const ideasTotal = $derived(zones.ideas.length + ideasFileRows + unplaced.length);
 	const ideasCollapsible = $derived(ideasTotal > IDEAS_PREVIEW);
 	const ideasCollapsed = $derived(ideasCollapsible && !ideasExpanded);
 	const ideasZoneLimit = $derived(ideasCollapsed ? IDEAS_PREVIEW : Infinity);
@@ -388,6 +390,11 @@
 			target.removeEventListener('scroll', onScroll);
 		};
 	};
+
+	// Day-rail buttons keep a 24 px dot but take a 32 x 44 px hit area, and each is a full row tall.
+	const RAIL_HIT =
+		"group relative flex h-11 w-6 shrink-0 items-center justify-center before:absolute before:inset-y-0 before:-inset-x-1 before:content-['']";
+	const RAIL_DOT = 'grid h-6 w-6 place-items-center rounded-full';
 
 	const fitRail: Attachment<HTMLElement> = (node) => {
 		jumpNav = node;
@@ -1548,6 +1555,7 @@
 			tabindex="-1"
 			class="dropdown-content menu z-[9999] w-60 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg max-h-[min(28rem,calc(100vh-2rem))] overflow-y-auto"
 			role="menu"
+			use:closeMenuAfterAction
 		>
 			<li>
 				<button
@@ -1637,7 +1645,12 @@
 
 {#snippet planRow(
 	row: PlanRow,
-	options: { draggable: boolean; projected: boolean; continuation?: boolean }
+	options: {
+		draggable: boolean;
+		projected: boolean;
+		continuation?: boolean;
+		dayIndex?: number | null;
+	}
 )}
 	<DayPlanRow
 		{row}
@@ -1646,6 +1659,7 @@
 		hasProjectedDate={options.projected}
 		draggable={options.draggable}
 		continuation={options.continuation}
+		dayIndex={options.dayIndex}
 		{readMode}
 		{collection}
 		onLogVisit={logVisit}
@@ -1774,6 +1788,11 @@
 					{/if}
 				</div>
 			</div>
+			{#if anchored && collection.timezone}
+				<p class="text-xs text-base-content/45 sm:hidden">
+					{$t('itinerary.times_in', { values: { zone: collection.timezone } })}
+				</p>
+			{/if}
 
 			{#if editingDuration}
 				<form
@@ -1881,7 +1900,14 @@
 					{/if}
 				</div>
 				{@render zone('ideas', zones.ideas, false, $t('itinerary.ideas_empty'), ideasZoneLimit)}
-				<DayFileRows bind:collection day={null} {canModify} {readMode} {anchored} />
+				<DayFileRows
+					bind:collection
+					day={null}
+					{canModify}
+					{readMode}
+					{anchored}
+					bind:rowCount={ideasFileRows}
+				/>
 				{#if unplaced.length > 0}
 					<div class="space-y-2 pt-2">
 						<h4 class="text-xs font-semibold uppercase tracking-wide opacity-60">
@@ -1922,8 +1948,8 @@
 				class:ring-primary={highlightKey === key || selectedDay === day.index}
 			>
 				<div class="card-body gap-3 p-4 sm:p-5">
-					<div class="flex items-center gap-3">
-						<div class="flex min-w-0 flex-1 items-baseline gap-x-1.5">
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+						<div class="flex min-w-[10rem] flex-1 flex-wrap items-baseline gap-x-1.5">
 							<h3 class="shrink-0 text-base font-bold">
 								<button
 									type="button"
@@ -2039,7 +2065,7 @@
 									{#if !day.name && !dayFieldEditing(day, 'name')}
 										<button
 											type="button"
-											class="btn btn-sm btn-square btn-ghost tooltip tooltip-bottom"
+											class="btn btn-sm btn-square btn-ghost tooltip tooltip-bottom max-sm:hidden"
 											aria-label={$t('adventures.name')}
 											data-tip={$t('adventures.name')}
 											onclick={() => openDayField(day.id, 'name')}
@@ -2050,7 +2076,7 @@
 									{#if !day.description && !dayFieldEditing(day, 'description')}
 										<button
 											type="button"
-											class="btn btn-sm btn-square btn-ghost tooltip tooltip-bottom"
+											class="btn btn-sm btn-square btn-ghost tooltip tooltip-bottom max-sm:hidden"
 											aria-label={$t('itinerary.add_description')}
 											data-tip={$t('itinerary.add_description')}
 											onclick={() => openDayField(day.id, 'description')}
@@ -2077,7 +2103,30 @@
 											tabindex="-1"
 											class="dropdown-content menu z-[9999] w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg max-h-[min(24rem,calc(100vh-2rem))] overflow-y-auto"
 											role="menu"
+											use:closeMenuAfterAction
 										>
+											{#if !day.name && !dayFieldEditing(day, 'name')}
+												<li class="sm:hidden">
+													<button
+														type="button"
+														role="menuitem"
+														onclick={() => openDayField(day.id, 'name')}
+													>
+														{$t('adventures.name')}
+													</button>
+												</li>
+											{/if}
+											{#if !day.description && !dayFieldEditing(day, 'description')}
+												<li class="sm:hidden">
+													<button
+														type="button"
+														role="menuitem"
+														onclick={() => openDayField(day.id, 'description')}
+													>
+														{$t('itinerary.add_description')}
+													</button>
+												</li>
+											{/if}
 											<li>
 												<button
 													type="button"
@@ -2208,7 +2257,8 @@
 								{@render planRow(row, {
 									draggable: false,
 									projected: anchored,
-									continuation: true
+									continuation: true,
+									dayIndex: day.index
 								})}
 							{/each}
 						</div>
@@ -2251,7 +2301,7 @@
 	{#if days.length > 0}
 		<div class="w-8 shrink-0">
 			<nav
-				class="day-rail sticky top-2 z-30 flex w-8 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto rounded-full border border-base-300 bg-base-100/90 p-1 shadow-lg backdrop-blur-lg"
+				class="day-rail sticky top-2 z-30 flex w-8 flex-col items-center overflow-x-hidden overflow-y-auto rounded-full border border-base-300 bg-base-100/90 p-1 shadow-lg backdrop-blur-lg"
 				aria-label={$t('itinerary.jump_to_day')}
 				{@attach fitRail}
 			>
@@ -2259,49 +2309,70 @@
 					<button
 						type="button"
 						data-jump="global"
-						class={[
-							'grid h-6 w-6 shrink-0 place-items-center rounded-full text-primary',
-							activeSection === 'global' ? 'bg-primary/15 ring-2 ring-primary' : 'hover:bg-base-200'
-						]}
+						class={RAIL_HIT}
 						aria-current={activeSection === 'global' ? 'true' : undefined}
 						title={jumpLabel('global')}
 						onmousedown={(e) => e.preventDefault()}
 						onclick={() => jumpTo('global')}
 					>
-						<Earth class="h-3.5 w-3.5" />
+						<span
+							class={[
+								RAIL_DOT,
+								'text-primary',
+								activeSection === 'global'
+									? 'bg-primary/15 ring-2 ring-primary'
+									: 'group-hover:bg-base-200'
+							]}
+						>
+							<Earth class="h-3.5 w-3.5" />
+						</span>
 					</button>
 				{/if}
 				<button
 					type="button"
 					data-jump="ideas"
-					class={[
-						'grid h-6 w-6 shrink-0 place-items-center rounded-full text-warning',
-						activeSection === 'ideas' ? 'bg-warning/15 ring-2 ring-warning' : 'hover:bg-base-200'
-					]}
+					class={RAIL_HIT}
 					aria-current={activeSection === 'ideas' ? 'true' : undefined}
 					title={jumpLabel('ideas')}
 					onmousedown={(e) => e.preventDefault()}
 					onclick={() => jumpTo('ideas')}
 				>
-					<Lightbulb class="h-3.5 w-3.5" />
+					<span
+						class={[
+							RAIL_DOT,
+							'text-warning',
+							activeSection === 'ideas'
+								? 'bg-warning/15 ring-2 ring-warning'
+								: 'group-hover:bg-base-200'
+						]}
+					>
+						<Lightbulb class="h-3.5 w-3.5" />
+					</span>
 				</button>
 				{#each days as day (day.id)}
 					{@const id = String(day.index)}
 					<button
 						type="button"
 						data-jump={id}
-						class={[
-							'grid h-6 w-6 shrink-0 place-items-center rounded-full text-[10px] font-bold text-white',
-							activeSection === id && 'ring-2 ring-inset ring-base-content',
-							activeSection !== id && selectedDay === day.index && 'ring-2 ring-inset ring-primary'
-						]}
-						style:background={day.index ? dayPinColor(day.index) : undefined}
+						class={RAIL_HIT}
 						aria-current={activeSection === id ? 'true' : undefined}
 						title={jumpLabel(id)}
 						onmousedown={(e) => e.preventDefault()}
 						onclick={() => jumpTo(id)}
 					>
-						{day.index}
+						<span
+							class={[
+								RAIL_DOT,
+								'text-[10px] font-bold text-white',
+								activeSection === id && 'ring-2 ring-inset ring-base-content',
+								activeSection !== id &&
+									selectedDay === day.index &&
+									'ring-2 ring-inset ring-primary'
+							]}
+							style:background={day.index ? dayPinColor(day.index) : undefined}
+						>
+							{day.index}
+						</span>
 					</button>
 				{/each}
 			</nav>

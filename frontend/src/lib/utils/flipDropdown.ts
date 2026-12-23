@@ -156,3 +156,16 @@ export function attachPopoverFlip(
 	popover.addEventListener('toggle', onToggle);
 	return () => popover.removeEventListener('toggle', onToggle);
 }
+
+/**
+ * Svelte action for a focus-driven dropdown's menu: once an item is chosen the menu loses focus,
+ * so it closes instead of staying open over the page.
+ */
+export function closeMenuAfterAction(menu: HTMLElement) {
+	const onClick = (event: MouseEvent) => {
+		if (!(event.target as HTMLElement | null)?.closest('button, a')) return;
+		(document.activeElement as HTMLElement | null)?.blur();
+	};
+	menu.addEventListener('click', onClick);
+	return { destroy: () => menu.removeEventListener('click', onClick) };
+}

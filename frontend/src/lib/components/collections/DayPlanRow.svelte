@@ -8,9 +8,12 @@
 		formatDisplayTime,
 		type DateFormatPreference
 	} from '#lib/dateFormat.js';
-	import { applyDropdownFlip } from '#lib/utils/flipDropdown.js';
+	import { applyDropdownFlip, closeMenuAfterAction } from '#lib/utils/flipDropdown.js';
 	import {
 		bookedStart,
+		bookedEnd,
+		nightOf,
+		zoneLabel,
 		canUnlinkPlace,
 		clockValue,
 		dateOnly,
@@ -62,6 +65,8 @@
 		hasProjectedDate: boolean;
 		/** Rendered on a later day of a span; not draggable and not loggable. */
 		continuation?: boolean;
+		/** The plan day this row is rendered on (a continuation row's own day, for "Night n of N"). */
+		dayIndex?: number | null;
 		draggable?: boolean;
 		readMode?: boolean;
 		collection?: Collection;
@@ -98,6 +103,7 @@
 		dateFormat,
 		hasProjectedDate,
 		continuation = false,
+		dayIndex = null,
 		draggable = false,
 		readMode = false,
 		collection,
@@ -200,10 +206,40 @@
 		}
 		return $t('itinerary.span', { values: { start: item.day_index, end: item.span_end_index } });
 	});
+	// A booking's own times, in the booking's zone, when the placement has none of its own.
+	const bookingTimeLabel = $derived.by(() => {
+		if (!item?.day_index || (row.type !== 'transportation' && row.type !== 'lodging')) return null;
+		if (continuation) return null;
+		const tripZone = collection?.timezone;
+		const show = (clock: string | null, value: string | null | undefined, zone?: string | null) => {
+			if (!clock) return null;
+			const abbrev = zoneLabel(zone, value, tripZone);
+			return formatDisplayTime(clock, dateFormat) + (abbrev ? ` ${abbrev}` : '');
+		};
+		if (row.type === 'lodging') {
+			const inn = row.object as Lodging | null;
+			return show(bookedStart('lodging', inn)?.clock ?? null, inn?.check_in, inn?.timezone);
+		}
+		const trip = row.object as Transportation | null;
+		const dep = show(
+			bookedStart('transportation', trip)?.clock ?? null,
+			trip?.date,
+			trip?.start_timezone
+		);
+		const arr = show(
+			bookedEnd('transportation', trip)?.clock ?? null,
+			trip?.end_date,
+			trip?.end_timezone || trip?.start_timezone
+		);
+		return [dep, arr].filter(Boolean).join(' → ') || null;
+	});
+	const night = $derived(
+		nightOf(row.type, row.object, item?.day_index, continuation ? dayIndex : item?.day_index)
+	);
 	const timeLabel = $derived.by(() => {
 		const start = clockValue(item?.start_time);
 		const end = clockValue(item?.end_time);
-		if (!start && !end) return null;
+		if (!start && !end) return bookingTimeLabel;
 		const parts = [start, end].filter(Boolean).map((value) => formatDisplayTime(value, dateFormat));
 		return parts.join(' – ');
 	});
@@ -542,7 +578,9 @@
 			{#if continuation && item?.day_index}
 				<p class="truncate text-xs opacity-60">
 					{row.type === 'lodging'
-						? $t('itinerary.staying_overnight')
+						? night
+							? $t('itinerary.night_of', { values: { n: night.n, total: night.of } })
+							: $t('itinerary.staying_overnight')
 						: $t('itinerary.continues_from', { values: { n: item.day_index } })}
 				</p>
 			{:else if secondary}
@@ -764,6 +802,7 @@
 					tabindex="-1"
 					class="dropdown-content menu z-[9999] w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg max-h-[min(24rem,calc(100vh-2rem))] overflow-y-auto"
 					role="menu"
+					use:closeMenuAfterAction
 				>
 					{#if row.object && onEditObject}
 						<li>

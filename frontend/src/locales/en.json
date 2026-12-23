@@ -2279,6 +2279,7 @@
 		"multi_day": "Multi-day",
 		"item_not_found": "Item not found",
 		"staying_overnight": "Staying overnight",
+		"night_of": "Night {n} of {total}",
 		"unscheduled_items": "Unscheduled Items",
 		"unscheduled_items_desc": "These items are linked to this trip but haven't been added to a specific day yet.",
 		"change_day": "Change Day",

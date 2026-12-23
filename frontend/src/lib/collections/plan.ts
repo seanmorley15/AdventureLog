@@ -906,6 +906,68 @@ export function bookedStart(
 	return { date, clock: (local.isValid ? local : instant).toFormat('HH:mm') };
 }
 
+/**
+ * When a lodging or transport ends, in its own zone: the check-out or arrival date and HH:MM clock
+ * (null clock for an all-day entry). A transport's arrival reads in its end zone, or its start
+ * zone without one. Null for other types or without an end.
+ */
+export function bookedEnd(
+	type: PlanObjectType | null | undefined,
+	record: PlanObject | null | undefined
+): { date: string; clock: string | null } | null {
+	if (!record) return null;
+	let value: string | null | undefined;
+	let timezone: string | null | undefined;
+	if (type === 'lodging') {
+		value = (record as Lodging).check_out;
+		timezone = (record as Lodging).timezone;
+	} else if (type === 'transportation') {
+		const transport = record as Transportation;
+		value = transport.end_date;
+		timezone = transport.end_timezone || transport.start_timezone;
+	} else {
+		return null;
+	}
+	const date = bookingDate(value, timezone);
+	if (!value || !date) return null;
+	if (isAllDayEntry(value, timezone)) return { date, clock: null };
+	const instant = DateTime.fromISO(value, { zone: 'utc' });
+	if (!instant.isValid) return { date, clock: null };
+	const local = timezone ? instant.setZone(timezone) : instant;
+	return { date, clock: (local.isValid ? local : instant).toFormat('HH:mm') };
+}
+
+/**
+ * "Night n of N" for a lodging shown on plan day `dayIndex`, when the stay starts on `startIndex`.
+ * N is the stay's nights (`bookingExtraDays` + 1). Null for other types, a one-night stay, or a
+ * day outside the stay.
+ */
+export function nightOf(
+	type: PlanObjectType | null | undefined,
+	record: PlanObject | null | undefined,
+	startIndex: number | null | undefined,
+	dayIndex: number | null | undefined
+): { n: number; of: number } | null {
+	if (type !== 'lodging' || !startIndex || !dayIndex) return null;
+	const extra = bookingExtraDays(type, record);
+	if (extra === null) return null;
+	const of = extra + 1;
+	const n = dayIndex - startIndex + 1;
+	if (of < 2 || n < 1 || n > of) return null;
+	return { n, of };
+}
+
+/** A zone's short name at a moment ("EST", "GMT+1"), or null when it is the trip's own zone or unknown. */
+export function zoneLabel(
+	timezone: string | null | undefined,
+	value: string | null | undefined,
+	tripZone: string | null | undefined
+): string | null {
+	if (!timezone || !value || timezone === tripZone) return null;
+	const local = DateTime.fromISO(value, { zone: 'utc' }).setZone(timezone);
+	return local.isValid ? local.offsetNameShort : null;
+}
+
 export function addDays(iso: string, days: number): string {
 	const base = new Date(`${iso}T00:00:00Z`);
 	base.setUTCDate(base.getUTCDate() + days);

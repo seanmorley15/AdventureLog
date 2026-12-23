@@ -38,6 +38,8 @@
 			tripVisit?: TripVisit | null;
 		}) => void;
 		onEditActivity?: (activity: Activity) => void;
+		/** How many trail and activity rows are listed, for a count that matches the list. */
+		rowCount?: number;
 	}
 
 	let {
@@ -48,7 +50,8 @@
 		anchored = false,
 		currentUserUuid = null,
 		onLogged,
-		onEditActivity
+		onEditActivity,
+		rowCount = $bindable(0)
 	}: Props = $props();
 
 	const planning = $derived(canModify && !readMode);
@@ -64,6 +67,9 @@
 			day ? activity.day === day.id : !activity.day
 		)
 	);
+	$effect(() => {
+		rowCount = trails.length + activities.length;
+	});
 	const photos = $derived.by(() => {
 		const images = collection.day_images ?? [];
 		if (!day) {
