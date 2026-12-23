@@ -319,6 +319,11 @@
 										·
 										<span class="text-warning">{partialCountries} {$t('worldtravel.partial')}</span>
 									</p>
+									{#if visitedCountries === 0}
+										<p class="mt-1 text-sm text-base-content/60">
+											{$t('worldtravel.no_visits_hint')}
+										</p>
+									{/if}
 								</div>
 							</div>
 						</div>

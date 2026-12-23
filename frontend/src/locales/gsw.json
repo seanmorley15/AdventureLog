@@ -225,6 +225,7 @@
 		"delete_location": "Ort lösche",
 		"location_delete_success": "Ort erfolgriich glöscht!",
 		"visited": "Bsuecht",
+		"visited_lower": "Bsuecht",
 		"planned": "Plannt",
 		"duration": "Duur",
 		"folder": "Ordner",

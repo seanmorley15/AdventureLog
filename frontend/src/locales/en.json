@@ -285,6 +285,7 @@
 		"delete_location": "Delete Location",
 		"location_delete_success": "Location deleted successfully!",
 		"visited": "Visited",
+		"visited_lower": "visited",
 		"planned": "Planned",
 		"status_planned": "Planned",
 		"type_filter": "Type",
@@ -642,6 +643,7 @@
 		"leave_take_uploads_off": "They stay on the shared visits, and your copies get them too. Photos and files other people added stay where they are."
 	},
 	"worldtravel": {
+		"no_visits_hint": "Add a location with a visit and it's marked here automatically.",
 		"country_list": "Country List",
 		"cities_in": "Cities in",
 		"no_countries_found": "No countries found",
@@ -1884,8 +1886,8 @@
 		"total_visited_regions": "Total Visited Regions",
 		"total_visited_cities": "Total Visited Cities",
 		"recent_adventures": "Recent Adventures",
-		"no_recent_adventures": "No recent adventures?",
-		"document_some_adventures": "Start documenting your travels and build your personal adventure map!",
+		"new_trip": "New trip",
+		"explore_map": "Explore the map",
 		"view_all": "View All",
 		"welcome_text_1": "You've been on",
 		"welcome_text_2": "adventures so far",
@@ -2168,6 +2170,7 @@
 		"public_owner_only": "Only {owner} can change whether this location is public.",
 		"location": "Location",
 		"locations": "Locations",
+		"locations_lower": "locations",
 		"my_locations": "My Locations",
 		"best_happened_at": "Best happened at"
 	},

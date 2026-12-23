@@ -62,6 +62,7 @@
 		"updated": "Aktualisiert",
 		"visit": "Besuch",
 		"visited": "Besucht",
+		"visited_lower": "Besucht",
 		"visits": "Besuche",
 		"wiki_image_error": "Fehler beim Abrufen des Bildes aus Wikipedia",
 		"add": "Hinzufügen",
@@ -1828,6 +1829,7 @@
 	"locations": {
 		"location": "Standort",
 		"locations": "Standorte",
+		"locations_lower": "Standorte",
 		"my_locations": "Meine Standorte",
 		"best_happened_at": "Das Beste ist passiert bei",
 		"name_required": "Ein Name ist erforderlich",

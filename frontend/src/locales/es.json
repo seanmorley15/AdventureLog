@@ -109,6 +109,7 @@
 		"cancel": "Cancelar",
 		"planned": "Planificado",
 		"visited": "Visitado",
+		"visited_lower": "Visitado",
 		"dates": "Fechas",
 		"duration": "Duración",
 		"image_upload_error": "Error al subir la imagen",
@@ -1367,6 +1368,7 @@
 	"locations": {
 		"location": "Lugar",
 		"locations": "Lugares",
+		"locations_lower": "Lugares",
 		"my_locations": "Mis ubicaciones",
 		"best_happened_at": "Lo mejor sucedió en"
 	},

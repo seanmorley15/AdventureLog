@@ -125,6 +125,7 @@
 		"upload": "업로드",
 		"visit": "방문",
 		"visited": "방문함",
+		"visited_lower": "방문함",
 		"visits": "방문",
 		"wiki_image_error": "위키백과 이미지 가져오기 오류",
 		"wikipedia": "위키백과",
@@ -1298,6 +1299,7 @@
 	"locations": {
 		"location": "위치",
 		"locations": "위치",
+		"locations_lower": "위치",
 		"my_locations": "내 위치",
 		"best_happened_at": "가장 좋은 일이 일어난 시간은 다음과 같습니다."
 	},

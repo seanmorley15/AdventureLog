@@ -221,6 +221,7 @@
 		"delete_location": "Fshi vendndodhjen",
 		"location_delete_success": "Vendndodhja u fshi me sukses!",
 		"visited": "Vizituar",
+		"visited_lower": "Vizituar",
 		"planned": "Planifikuar",
 		"duration": "Kohëzgjatja",
 		"folder": "Dosje",
@@ -1285,6 +1286,7 @@
 		"best_happened_at": "Më e mira ka ndodhur në",
 		"location": "Vendndodhja",
 		"locations": "Vendndodhjet",
+		"locations_lower": "Vendndodhjet",
 		"my_locations": "Vendndodhjet e mia"
 	},
 	"lodging": {

@@ -241,6 +241,7 @@
 		"delete_location": "Apagar Localização",
 		"location_delete_success": "Localização apagada com sucesso!",
 		"visited": "Visitado",
+		"visited_lower": "Visitado",
 		"planned": "Planeado",
 		"duration": "Duração",
 		"folder": "Pasta",
@@ -1159,6 +1160,7 @@
 		"best_happened_at": "O melhor aconteceu em",
 		"location": "Localização",
 		"locations": "Localizações",
+		"locations_lower": "Localizações",
 		"my_locations": "Meus locais",
 		"name_required": "Um nome é obrigatório",
 		"owned_by_collection_owner": "{owner} vai ser dono desta localização"

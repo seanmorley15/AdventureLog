@@ -182,6 +182,7 @@
 		"visit": "يزور",
 		"visit_calendar": "زيارة التقويم",
 		"visited": "زار",
+		"visited_lower": "زار",
 		"visits": "زيارات",
 		"wiki_image_error": "خطأ جلب الصورة من ويكيبيديا",
 		"wikipedia": "ويكيبيديا",
@@ -726,6 +727,7 @@
 	"locations": {
 		"location": "موقع",
 		"locations": "المواقع",
+		"locations_lower": "المواقع",
 		"my_locations": "مواقعي",
 		"best_happened_at": "أفضل ما حدث في"
 	},

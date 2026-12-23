@@ -107,14 +107,6 @@
 		stats ? getPercentage(stats.visited_location_count, stats.location_count) : 0
 	);
 
-	let isNewUser = $derived(
-		stats &&
-			stats.location_count === 0 &&
-			stats.trips_count === 0 &&
-			upcomingTrips.length === 0 &&
-			!activeTrip
-	);
-
 	let profileHref = $derived(user ? `/profile/${user.username}` : '/settings');
 
 	let heroTrip = $derived(activeTrip ?? upcomingTrips[0] ?? null);
@@ -256,18 +248,22 @@
 
 							<div class="flex flex-col gap-3 sm:flex-row">
 								<a
-									href="/locations"
+									href="/locations?new=1"
 									class="btn btn-primary gap-2 shadow-md transition-shadow hover:shadow-lg"
 								>
 									<Plus class="h-4 w-4" />
 									{$t('map.add_location')}
 								</a>
 								<a
-									href="/collections"
+									href="/collections?new=1"
 									class="btn btn-outline gap-2 border-base-300/60 bg-base-100/70"
 								>
 									<FolderMultiple class="h-4 w-4" />
-									{$t('dashboard.my_collections')}
+									{$t('dashboard.new_trip')}
+								</a>
+								<a href="/map" class="btn btn-outline gap-2 border-base-300/60 bg-base-100/70">
+									<Map class="h-4 w-4" />
+									{$t('dashboard.explore_map')}
 								</a>
 							</div>
 						</div>
@@ -342,7 +338,7 @@
 										<span class="inline-flex items-center gap-1">
 											<MapMarkerMultiple class="h-4 w-4 shrink-0 text-primary/70" />
 											{heroTrip.location_count}
-											{$t('locations.locations').toLowerCase()}
+											{$t('locations.locations_lower')}
 										</span>
 										{#if heroTrip.start_date}
 											<span class="inline-flex items-center gap-1">
@@ -379,10 +375,6 @@
 								>
 									{$t('dashboard.hero_trip_empty_desc')}
 								</p>
-								<a href="/collections" class="btn btn-primary btn-sm relative mt-5 gap-2">
-									<Plus class="h-4 w-4" />
-									{$t('dashboard.my_collections')}
-								</a>
 							</div>
 						{/if}
 					</div>
@@ -396,34 +388,6 @@
 			<div class="alert alert-warning mb-8 shadow-lg">
 				<AlertCircle class="h-6 w-6 shrink-0" />
 				<span>{$t('dashboard.stats_error')}</span>
-			</div>
-		{/if}
-
-		{#if isNewUser}
-			<div
-				class="mb-10 overflow-hidden rounded-2xl border border-base-300/50 bg-base-100/80 shadow-xs"
-			>
-				<div class="card-body items-center p-8 text-center sm:p-12">
-					<div class="mb-5 rounded-2xl bg-primary/10 p-6">
-						<CompassRose class="h-14 w-14 text-primary" />
-					</div>
-					<h2 class="mb-3 text-2xl font-bold text-primary">
-						{$t('dashboard.no_recent_adventures')}
-					</h2>
-					<p class="mb-8 max-w-md text-lg leading-relaxed text-base-content/60">
-						{$t('dashboard.document_some_adventures')}
-					</p>
-					<div class="flex flex-col justify-center gap-4 sm:flex-row">
-						<a href="/locations" class="btn btn-primary btn-lg gap-2 shadow-lg">
-							<Plus class="h-5 w-5" />
-							{$t('map.add_location')}
-						</a>
-						<a href="/worldtravel" class="btn btn-outline btn-lg gap-2">
-							<FlagCheckeredVariantIcon class="h-5 w-5" />
-							{$t('home.explore_world')}
-						</a>
-					</div>
-				</div>
 			</div>
 		{/if}
 
@@ -453,7 +417,7 @@
 									</div>
 									<div class="mt-1 text-sm text-success/70">
 										{stats.visited_country_count}/{stats.total_countries}
-										{$t('home.of_world').toLowerCase()}
+										{$t('home.of_world')}
 									</div>
 								</div>
 								<div class="rounded-2xl bg-success/15 p-4">
@@ -615,7 +579,7 @@
 								<h3 class="truncate text-lg font-bold">{activeTrip.name}</h3>
 								<p class="text-sm text-base-content/60">
 									{activeTrip.location_count}
-									{$t('locations.locations').toLowerCase()}
+									{$t('locations.locations_lower')}
 								</p>
 							</div>
 							<ChevronRight
@@ -648,9 +612,6 @@
 							<p class="px-4 text-center text-base-content/60">
 								{$t('dashboard.no_upcoming_trips')}
 							</p>
-							<a href="/collections" class="btn btn-outline btn-sm mt-4">
-								{$t('dashboard.my_collections')}
-							</a>
 						</div>
 					{/if}
 
@@ -801,20 +762,13 @@
 					{/each}
 				</div>
 			{:else}
-				<div class="flex flex-col items-center justify-center py-14">
-					<div class="mb-6 rounded-3xl bg-base-200/60 p-6">
-						<MapMarkerMultiple class="h-16 w-16 text-base-content/25" />
+				<div class="flex flex-col items-center justify-center py-8 sm:py-14">
+					<div class="mb-4 rounded-3xl bg-base-200/60 p-4 sm:p-6">
+						<MapMarkerMultiple class="h-10 w-10 text-base-content/25 sm:h-16 sm:w-16" />
 					</div>
-					<h3 class="mb-2 text-xl font-semibold text-base-content/70">
+					<h3 class="text-lg font-semibold text-base-content/70 sm:text-xl">
 						{$t('dashboard.no_recent_locations')}
 					</h3>
-					<p class="mb-6 max-w-md text-center text-base-content/50">
-						{$t('dashboard.document_some_adventures')}
-					</p>
-					<a href="/locations" class="btn btn-primary gap-2 shadow-lg">
-						<Plus class="h-5 w-5" />
-						{$t('map.add_location')}
-					</a>
 				</div>
 			{/if}
 		</section>

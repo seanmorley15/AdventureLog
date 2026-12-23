@@ -63,6 +63,7 @@
 		"updated": "Mise à jour",
 		"visit": "Visite",
 		"visited": "Visitée",
+		"visited_lower": "Visitée",
 		"visits": "Visites",
 		"wiki_image_error": "Erreur lors de la récupération de l'image depuis Wikipédia",
 		"add": "Ajouter",
@@ -1486,6 +1487,7 @@
 	"locations": {
 		"location": "Emplacement",
 		"locations": "Lieux",
+		"locations_lower": "Lieux",
 		"my_locations": "Mes emplacements",
 		"best_happened_at": "Le mieux s'est passé à"
 	},

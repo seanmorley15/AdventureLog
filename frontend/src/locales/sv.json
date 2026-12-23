@@ -58,6 +58,7 @@
 		"unarchived_collection_message": "Samlingen har återställts från arkivet!",
 		"visit": "Besök",
 		"visited": "Besökta",
+		"visited_lower": "Besökta",
 		"visits": "Besök",
 		"image_upload_error": "Det gick inte att ladda upp bilden",
 		"image_upload_success": "Bilden har laddats upp!",
@@ -1754,6 +1755,7 @@
 	"locations": {
 		"location": "Plats",
 		"locations": "Plats",
+		"locations_lower": "Plats",
 		"my_locations": "Mina platser",
 		"best_happened_at": "Bäst hände kl"
 	},

@@ -64,6 +64,7 @@
 		"planned": "Gepland",
 		"start_before_end_error": "De startdatum moet vóór de einddatum liggen",
 		"visited": "Bezocht",
+		"visited_lower": "Bezocht",
 		"wiki_image_error": "Fout bij het ophalen van afbeelding van Wikipedia",
 		"add": "Toevoegen",
 		"basic_information": "Basisinformatie",
@@ -1755,6 +1756,7 @@
 	"locations": {
 		"location": "Locatie",
 		"locations": "Locaties",
+		"locations_lower": "Locaties",
 		"my_locations": "Mijn locaties",
 		"best_happened_at": "Het beste gebeurde om"
 	},

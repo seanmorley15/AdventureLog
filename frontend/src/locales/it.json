@@ -64,6 +64,7 @@
 		"planned": "Pianificato",
 		"start_before_end_error": "La data di inizio deve essere antecedente alla data di fine",
 		"visited": "Visitato",
+		"visited_lower": "Visitato",
 		"add": "Aggiungere",
 		"basic_information": "Informazioni di base",
 		"category": "Categoria",
@@ -1298,6 +1299,7 @@
 	"locations": {
 		"location": "Posizione",
 		"locations": "Luoghi",
+		"locations_lower": "Luoghi",
 		"my_locations": "Le mie posizioni",
 		"best_happened_at": "È successo meglio a"
 	},

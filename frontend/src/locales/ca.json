@@ -461,6 +461,7 @@
 		"visit": "Visita",
 		"visit_calendar": "Visiteu Calendari",
 		"visited": "Visitat",
+		"visited_lower": "Visitat",
 		"visits": "Visites",
 		"wanderer_integration_error": "La integració de Wanderer no està activada. \nConnecteu-lo a Configuració → Integracions.",
 		"wiki_image_error": "S'ha produït un error en obtenir la imatge de la Viquipèdia",
@@ -840,6 +841,7 @@
 		"best_happened_at": "El millor va passar a",
 		"location": "Ubicació",
 		"locations": "Ubicacions",
+		"locations_lower": "Ubicacions",
 		"my_locations": "Les meves ubicacions"
 	},
 	"lodging": {

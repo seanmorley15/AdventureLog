@@ -127,6 +127,7 @@
 		"cancel": "Anuluj",
 		"delete_collection": "Usuń kolekcję",
 		"visited": "Odwiedzone",
+		"visited_lower": "Odwiedzone",
 		"planned": "Planowana",
 		"duration": "Czas trwania",
 		"all": "Wszystkie",
@@ -1298,6 +1299,7 @@
 	"locations": {
 		"location": "Lokalizacja",
 		"locations": "Lokalizacje",
+		"locations_lower": "Lokalizacje",
 		"my_locations": "Moje lokalizacje",
 		"best_happened_at": "Najlepsze wydarzyło się o godz"
 	},

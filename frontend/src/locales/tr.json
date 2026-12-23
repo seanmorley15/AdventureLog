@@ -186,6 +186,7 @@
 		"delete_location": "Konumu Sil",
 		"location_delete_success": "Konum başarıyla silindi!",
 		"visited": "Ziyaret Edildi",
+		"visited_lower": "Ziyaret Edildi",
 		"planned": "Planlandı",
 		"duration": "Süre",
 		"all": "Hepsi",
@@ -1430,6 +1431,7 @@
 	"locations": {
 		"location": "Konum",
 		"locations": "Konumlar",
+		"locations_lower": "Konumlar",
 		"my_locations": "Konumlarım",
 		"best_happened_at": "En iyi an şurada oldu"
 	},

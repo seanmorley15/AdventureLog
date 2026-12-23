@@ -318,6 +318,7 @@
 		"visit": "Відвідайте",
 		"visit_calendar": "Відвідайте Календар",
 		"visited": "Відвідали",
+		"visited_lower": "Відвідали",
 		"visits": "Відвідування",
 		"wanderer_integration_error": "Інтеграцію Wanderer не ввімкнено або її термін дії минув.",
 		"wiki_image_error": "Помилка отримання зображення з Вікіпедії",
@@ -792,6 +793,7 @@
 	"locations": {
 		"location": "Розташування",
 		"locations": "Розташування",
+		"locations_lower": "Розташування",
 		"my_locations": "Мої місцезнаходження",
 		"best_happened_at": "Найкраще відбулося о"
 	},

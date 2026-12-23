@@ -184,6 +184,7 @@
 		"visit": "訪問",
 		"visit_calendar": "カレンダーにアクセスしてください",
 		"visited": "訪問",
+		"visited_lower": "訪問",
 		"visits": "訪問",
 		"wiki_image_error": "ウィキペディアからの画像の取得エラー",
 		"wikipedia": "ウィキペディア",
@@ -726,6 +727,7 @@
 	"locations": {
 		"location": "位置",
 		"locations": "場所",
+		"locations_lower": "場所",
 		"my_locations": "私の場所",
 		"best_happened_at": "最高の出来事が起きた"
 	},

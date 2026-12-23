@@ -199,6 +199,7 @@
 		"visit": "Visite",
 		"visit_calendar": "Calendário de visitas",
 		"visited": "Visitado",
+		"visited_lower": "Visitado",
 		"visits": "Visitas",
 		"wiki_image_error": "Erro ao baixar a imagem da Wikipedia",
 		"wikipedia": "Wikipedia",
@@ -914,6 +915,7 @@
 	"locations": {
 		"location": "Localização",
 		"locations": "Locais",
+		"locations_lower": "Locais",
 		"my_locations": "Meus Locais",
 		"best_happened_at": "O melhor aconteceu em"
 	},

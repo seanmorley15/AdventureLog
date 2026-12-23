@@ -491,6 +491,7 @@
 		"visit": "Návštěva",
 		"visit_calendar": "Kalendář návštěv",
 		"visited": "Navštíveno",
+		"visited_lower": "Navštíveno",
 		"visits": "Návštěvy",
 		"wanderer_integration_error": "Integrace Wanderer není povolena. Připojte ji v Nastavení → Integrace.",
 		"wiki_image_error": "Chyba při načítání obrázku z Wikipedie",
@@ -1100,6 +1101,7 @@
 		"best_happened_at": "Místo nejlepšího výsledku:",
 		"location": "Místo",
 		"locations": "Místa",
+		"locations_lower": "Místa",
 		"my_locations": "Moje místa"
 	},
 	"lodging": {

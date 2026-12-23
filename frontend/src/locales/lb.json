@@ -218,6 +218,7 @@
 		"delete_location": "Plaz löschen",
 		"location_delete_success": "Succès - Plaz gouf gelöscht!",
 		"visited": "Besicht",
+		"visited_lower": "Besicht",
 		"planned": "Geplangt",
 		"duration": "Dauer",
 		"folder": "Dossier",

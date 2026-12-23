@@ -5,6 +5,7 @@
 	import { jobErrorMessage, waitForJob } from '#lib/jobs.js';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import CollectionCard from '#lib/components/cards/CollectionCard.svelte';
 	import CollectionModal from '#lib/components/collections/CollectionModal.svelte';
 	import type { Collection, CollectionInvite, SlimCollection } from '#lib/types.js';
@@ -278,6 +279,19 @@
 		collectionToEdit = event.detail;
 		isShowingCollectionModal = true;
 	}
+
+	// Links elsewhere (the dashboard's "New trip") open the create form here with ?new=1.
+	$effect(() => {
+		if (page.url.searchParams.get('new') !== '1') return;
+		untrack(() => {
+			collectionToEdit = null;
+			newType = 'visited';
+			isShowingCollectionModal = true;
+		});
+		const url = new URL(page.url.href);
+		url.searchParams.delete('new');
+		void goto(`${url.pathname}${url.search}`, { replace: true, reset: false });
+	});
 
 	let isShowingConfirmLeaveModal: boolean = $state(false);
 	let collectionIdToLeave: string | null = $state(null);

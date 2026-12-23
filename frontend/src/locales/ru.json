@@ -153,6 +153,7 @@
 		"cancel": "Отмена",
 		"delete_collection": "Удалить коллекцию",
 		"visited": "Посещено",
+		"visited_lower": "Посещено",
 		"planned": "Запланировано",
 		"duration": "Продолжительность",
 		"all": "Все",
@@ -1430,6 +1431,7 @@
 	"locations": {
 		"location": "Локация",
 		"locations": "Локации",
+		"locations_lower": "Локации",
 		"my_locations": "Мои локации",
 		"best_happened_at": "Лучшее произошло в"
 	},

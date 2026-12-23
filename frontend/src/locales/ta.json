@@ -219,6 +219,7 @@
 		"delete_location": "இருப்பிடத்தை நீக்கு",
 		"location_delete_success": "இருப்பிடம் வெற்றிகரமாக நீக்கப்பட்டது!",
 		"visited": "பார்வையிட்டார்",
+		"visited_lower": "பார்வையிட்டார்",
 		"planned": "திட்டமிடப்பட்டது",
 		"duration": "கால அளவு",
 		"folder": "கோப்புறை",
@@ -1448,6 +1449,7 @@
 	"locations": {
 		"location": "இடம்",
 		"locations": "இடங்கள்",
+		"locations_lower": "இடங்கள்",
 		"my_locations": "எனது இருப்பிடங்கள்",
 		"best_happened_at": "சிறப்பாக நடந்தது"
 	},

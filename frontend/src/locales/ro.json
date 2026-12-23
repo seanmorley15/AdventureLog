@@ -484,6 +484,7 @@
 		"visit": "Vizita",
 		"visit_calendar": "Vizitați Calendar",
 		"visited": "Vizitat",
+		"visited_lower": "Vizitat",
 		"visits": "Vizite",
 		"wanderer_integration_error": "Integrarea Wanderer nu este activată sau a expirat.",
 		"wiki_image_error": "Eroare la preluarea imaginii de pe Wikipedia",
@@ -879,6 +880,7 @@
 	"locations": {
 		"location": "Locaţie",
 		"locations": "Locații",
+		"locations_lower": "Locații",
 		"my_locations": "Locațiile mele",
 		"best_happened_at": "Cel mai bine s-a întâmplat la"
 	},

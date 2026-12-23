@@ -179,6 +179,7 @@
 		"delete_location": "Odstrániť miesto",
 		"location_delete_success": "Miesto bolo úspešne odstránené!",
 		"visited": "Navštívené",
+		"visited_lower": "Navštívené",
 		"planned": "Plánované",
 		"duration": "Trvanie",
 		"all": "Všetky",
@@ -1754,6 +1755,7 @@
 	"locations": {
 		"location": "Miesto",
 		"locations": "Miesta",
+		"locations_lower": "Miesta",
 		"my_locations": "Moje miesta",
 		"best_happened_at": "Najlepšie sa stalo o"
 	},

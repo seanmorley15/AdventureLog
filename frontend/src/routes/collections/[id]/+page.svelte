@@ -1900,7 +1900,7 @@
 												</span>
 												<span class="opacity-70">
 													{visited} / {total}
-													{$t('adventures.visited').toLowerCase()}
+													{$t('adventures.visited_lower')}
 												</span>
 											</div>
 											<progress class="progress progress-success w-full" value={visited} max={total}

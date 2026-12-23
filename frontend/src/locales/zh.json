@@ -141,6 +141,7 @@
 		"cancel": "取消",
 		"delete_collection": "删除合集",
 		"visited": "已访问",
+		"visited_lower": "已访问",
 		"planned": "计划中",
 		"duration": "持续时间",
 		"all": "全部",
@@ -1430,6 +1431,7 @@
 	"locations": {
 		"location": "地点",
 		"locations": "地点",
+		"locations_lower": "地点",
 		"my_locations": "我的地点",
 		"best_happened_at": "最好的事情发生在"
 	},

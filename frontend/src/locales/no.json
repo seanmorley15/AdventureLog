@@ -139,6 +139,7 @@
 		"cancel": "Avbryt",
 		"delete_collection": "Slett samling",
 		"visited": "Besøkt",
+		"visited_lower": "Besøkt",
 		"planned": "Planlagt",
 		"duration": "Varighet",
 		"all": "Alle",
@@ -1298,6 +1299,7 @@
 	"locations": {
 		"location": "Sted",
 		"locations": "Lokasjoner",
+		"locations_lower": "Lokasjoner",
 		"my_locations": "Mine lokasjoner",
 		"best_happened_at": "Best skjedde kl"
 	},
