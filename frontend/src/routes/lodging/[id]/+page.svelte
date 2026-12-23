@@ -11,6 +11,7 @@
 	import TextBoxOutline from '~icons/mdi/text-box-outline';
 	import ImageMultiple from '~icons/mdi/image-multiple-outline';
 	import Paperclip from '~icons/mdi/paperclip';
+	import ArrowLeft from '~icons/mdi/arrow-left';
 	import DetailHeader from '#lib/components/detail/DetailHeader.svelte';
 	import DetailCard from '#lib/components/detail/DetailCard.svelte';
 	import DetailFact from '#lib/components/detail/DetailFact.svelte';
@@ -189,6 +190,17 @@
 {/if}
 
 {#if lodging}
+	{#if lodging.collection && lodging.collection_name}
+		<div class="mx-auto max-w-7xl px-4 pt-3 sm:px-6">
+			<a
+				href="/collections/{lodging.collection}"
+				class="link link-hover inline-flex items-center gap-1 text-sm text-base-content/70"
+			>
+				<ArrowLeft class="h-4 w-4" aria-hidden="true" />
+				{lodging.collection_name}
+			</a>
+		</div>
+	{/if}
 	<DetailHeader
 		title={lodging.name}
 		emoji={getLodgingIcon(lodging.type)}

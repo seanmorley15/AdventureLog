@@ -6504,6 +6504,8 @@ export interface components {
             is_public?: boolean;
             /** Format: uuid */
             collection?: string | null;
+            /** @description The name of the trip (`collection`), shown only to people who belong to it. */
+            readonly collection_name: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -6543,6 +6545,8 @@ export interface components {
             is_public?: boolean;
             /** Format: uuid */
             collection?: string | null;
+            /** @description The name of the trip (`collection`), shown only to people who belong to it. */
+            readonly collection_name: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -8786,6 +8790,8 @@ export interface components {
             is_public?: boolean;
             /** Format: uuid */
             collection?: string | null;
+            /** @description The name of the trip (`collection`), shown only to people who belong to it. */
+            readonly collection_name: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */

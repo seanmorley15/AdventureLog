@@ -15,6 +15,7 @@
 	import ClockOutline from '~icons/mdi/clock-outline';
 	import RouteIcon from '~icons/mdi/routes';
 	import TicketConfirmation from '~icons/mdi/ticket-confirmation-outline';
+	import ArrowLeft from '~icons/mdi/arrow-left';
 	import DetailHeader from '#lib/components/detail/DetailHeader.svelte';
 	import DetailCard from '#lib/components/detail/DetailCard.svelte';
 	import DetailFact from '#lib/components/detail/DetailFact.svelte';
@@ -347,6 +348,19 @@
 {/snippet}
 
 {#if transportation}
+	{#if transportation.collection && transportation.collection_name}
+		<div class="mx-auto max-w-7xl px-4 pt-3 sm:px-6">
+			<a
+				href="/collections/{typeof transportation.collection === 'string'
+					? transportation.collection
+					: transportation.collection.id}"
+				class="link link-hover inline-flex items-center gap-1 text-sm text-base-content/70"
+			>
+				<ArrowLeft class="h-4 w-4" aria-hidden="true" />
+				{transportation.collection_name}
+			</a>
+		</div>
+	{/if}
 	<DetailHeader
 		title={transportation.name}
 		emoji={getTransportationIcon(transportation.type)}

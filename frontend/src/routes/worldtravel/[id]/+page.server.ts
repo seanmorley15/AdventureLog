@@ -2,6 +2,7 @@ const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 import type { Country, Region, VisitedRegion } from '#lib/types.js';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import { requireUser } from '#lib/index.server.js';
 
 const endpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
 
@@ -14,9 +15,7 @@ export const load = (async (event) => {
 
 	let sessionId = event.cookies.get('sessionid');
 
-	if (!sessionId) {
-		return redirect(302, '/login');
-	}
+	requireUser(event);
 
 	const get = (path: string) =>
 		fetch(`${endpoint}${path}`, {

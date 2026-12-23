@@ -1,14 +1,12 @@
 import { apiErrorMessage } from '#lib/api/index.js';
-import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import { requireUser } from '#lib/index.server.js';
 
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 const serverEndpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
 
 export const load = (async (event) => {
-	if (!event.locals.user) {
-		return redirect(302, '/login');
-	}
+	requireUser(event);
 
 	const query = event.url.searchParams.get('q') || event.url.searchParams.get('query');
 	const types = event.url.searchParams.get('types') || '';

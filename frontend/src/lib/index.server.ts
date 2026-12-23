@@ -15,7 +15,7 @@ export {
 	requireCsrf,
 	CsrfError
 } from '#lib/server/django-auth.js';
-export { requireUser } from '#lib/server/require-user.js';
+export { requireUser, failLoad } from '#lib/server/require-user.js';
 export { isPasswordResetSuccess } from '#lib/server/allauth-password-reset.js';
 export {
 	fetchPasswordPolicy,

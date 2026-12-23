@@ -19028,6 +19028,12 @@ components:
           type: string
           format: uuid
           nullable: true
+        collection_name:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The name of the trip (`collection`), shown only to people who
+            belong to it.
         created_at:
           type: string
           format: date-time
@@ -19056,6 +19062,7 @@ components:
           readOnly: true
       required:
       - attachments
+      - collection_name
       - created_at
       - id
       - images
@@ -19136,6 +19143,12 @@ components:
           type: string
           format: uuid
           nullable: true
+        collection_name:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The name of the trip (`collection`), shown only to people who
+            belong to it.
         created_at:
           type: string
           format: date-time
@@ -19168,6 +19181,7 @@ components:
           $ref: '#/components/schemas/QuickAddImageImport'
       required:
       - attachments
+      - collection_name
       - created_at
       - id
       - images
@@ -24108,6 +24122,12 @@ components:
           type: string
           format: uuid
           nullable: true
+        collection_name:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The name of the trip (`collection`), shown only to people who
+            belong to it.
         created_at:
           type: string
           format: date-time
@@ -24178,6 +24198,7 @@ components:
           readOnly: true
       required:
       - attachments
+      - collection_name
       - created_at
       - distance
       - id

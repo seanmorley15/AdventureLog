@@ -324,6 +324,7 @@
 		"new_location": "New Location",
 		"basic_information": "Basic Information",
 		"adventure_not_found": "There are no adventures to display. Add some using the plus button at the bottom right or try changing filters!",
+		"no_matches": "No matches",
 		"no_locations_found": "No locations found",
 		"no_adventures_message": "Start documenting your adventures and planning new ones. Every journey has a story worth telling.",
 		"mark_visited": "Mark Visited",
@@ -1329,6 +1330,8 @@
 			"user": "User"
 		},
 		"actions": {
+			"dashboard": "Go to Dashboard",
+			"dashboard_desc": "See your trips and stats at a glance",
 			"locations": "Go to Locations",
 			"locations_desc": "Browse and manage your locations",
 			"collections": "Go to Collections",

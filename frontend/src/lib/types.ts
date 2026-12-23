@@ -482,6 +482,8 @@ export type Transportation = {
 	is_public: boolean;
 	distance: number | null; // in kilometers
 	collection: Collection | null | string;
+	/** The trip's name, for people who belong to it. */
+	collection_name?: string | null;
 	created_at: string; // ISO 8601 date string
 	updated_at: string; // ISO 8601 date string
 	images: ContentImage[]; // Array of images associated with the transportation
@@ -652,6 +654,8 @@ export type Lodging = {
 	location: string | null;
 	is_public: boolean;
 	collection: string | null;
+	/** The trip's name, for people who belong to it. */
+	collection_name?: string | null;
 	created_at: string; // ISO 8601 date string
 	updated_at: string; // ISO 8601 date string
 	images: ContentImage[]; // Array of images associated with the lodging

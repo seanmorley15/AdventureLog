@@ -22,4 +22,4 @@ class TransportationViewSet(ConditionalWritesMixin, ClientIdsMixin, CollectionOw
     serializer_class = TransportationSerializer
 
     def optimize_list(self, queryset):
-        return queryset.select_related('user').prefetch_related(*media_prefetches())
+        return queryset.select_related('user', 'collection').prefetch_related(*media_prefetches())

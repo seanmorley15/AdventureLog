@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { beforeNavigate, preloadData } from '$app/navigation';
+	import { tick } from 'svelte';
 	import { fly, fade } from 'svelte/transition';
 	import { t } from 'svelte-i18n';
 	import {
 		closeLocationDrawer,
+		dismissLocationDrawer,
 		locationDrawer,
 		openLocationHref
 	} from '#lib/location-drawer.svelte.js';
@@ -26,15 +28,64 @@
 		return [page, pageModule] as const;
 	}
 
+	let dialogEl: HTMLDivElement | undefined = $state();
+	let opener: HTMLElement | null = null;
+
 	beforeNavigate(() => {
-		if (locationDrawer.target) closeLocationDrawer();
+		if (locationDrawer.target) dismissLocationDrawer();
 	});
 
+	// Move focus into the drawer when it opens and give it back to where it came from on close.
+	let isOpen = $derived(!!target);
+	$effect(() => {
+		if (isOpen) {
+			opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+			tick().then(() => dialogEl?.focus());
+			return () => {
+				if (opener?.isConnected) opener.focus();
+				opener = null;
+			};
+		}
+	});
+
+	const FOCUSABLE =
+		'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+	function trapTab(event: KeyboardEvent) {
+		if (!dialogEl) return;
+		const items = Array.from(dialogEl.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+			(el) => el.offsetParent !== null
+		);
+		if (items.length === 0) {
+			event.preventDefault();
+			dialogEl.focus();
+			return;
+		}
+		const first = items[0];
+		const last = items[items.length - 1];
+		const active = document.activeElement;
+		if (event.shiftKey && (active === first || active === dialogEl)) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && active === last) {
+			event.preventDefault();
+			first.focus();
+		} else if (!dialogEl.contains(active)) {
+			event.preventDefault();
+			first.focus();
+		}
+	}
+
 	function onKeydown(event: KeyboardEvent) {
-		if (event.key !== 'Escape' || !locationDrawer.target) return;
+		if (!locationDrawer.target) return;
+		// A modal opened from inside the drawer handles its own keys.
 		if (document.querySelector('dialog[open]')) return;
-		event.preventDefault();
-		closeLocationDrawer();
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			closeLocationDrawer();
+		} else if (event.key === 'Tab') {
+			trapTab(event);
+		}
 	}
 
 	function interceptLocationLink(event: MouseEvent) {
@@ -71,9 +122,11 @@
 		></button>
 
 		<div
-			class="absolute inset-y-0 right-0 flex h-full w-full shadow-2xl md:w-[min(40rem,92vw)]"
+			class="absolute inset-y-0 right-0 flex h-full w-full shadow-2xl focus:outline-none md:w-[min(40rem,92vw)]"
 			role="dialog"
 			aria-modal="true"
+			tabindex="-1"
+			bind:this={dialogEl}
 			aria-label={$t('map.view_details')}
 			transition:fly={{ x: 420, duration: 220 }}
 		>

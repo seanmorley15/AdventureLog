@@ -1,5 +1,6 @@
 import Calendar from '~icons/mdi/calendar';
 import Cog from '~icons/mdi/cog';
+import ViewDashboard from '~icons/mdi/view-dashboard';
 import Earth from '~icons/mdi/earth';
 import FormatListBulletedSquare from '~icons/mdi/format-list-bulleted-square';
 import Map from '~icons/mdi/map';
@@ -17,6 +18,14 @@ export type QuickNavAction = {
 };
 
 export const quickNavActions: QuickNavAction[] = [
+	{
+		id: 'dashboard',
+		titleKey: 'search.actions.dashboard',
+		subtitleKey: 'search.actions.dashboard_desc',
+		url: '/dashboard',
+		icon: ViewDashboard,
+		keywords: ['dashboard', 'home', 'overview']
+	},
 	{
 		id: 'locations',
 		titleKey: 'search.actions.locations',

@@ -1,5 +1,5 @@
-import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import { requireUser } from '#lib/index.server.js';
 import type { DashboardData } from '#lib/types.js';
 
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
@@ -15,9 +15,7 @@ const emptyDashboard: DashboardData = {
 };
 
 export const load = (async (event) => {
-	if (!event.locals.user) {
-		return redirect(302, '/login');
-	}
+	requireUser(event);
 
 	let loadError = false;
 	let dashboard: DashboardData = { ...emptyDashboard };

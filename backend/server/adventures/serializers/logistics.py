@@ -10,13 +10,29 @@ from geopy.distance import geodesic
 from adventures.utils.geojson import cached_gpx_distance_km
 from core.geo import point_to_lat_lon
 from adventures.serializers.geo_fields import CoordinateSerializerMixin, TransportationCoordinateMixin
+from adventures.access.audience import is_member
 from adventures.services.day_plan.dates import is_all_day
 from .media import MediaFieldsMixin
 
 logger = logging.getLogger(__name__)
 
 
-class TransportationSerializer(MediaFieldsMixin, TransportationCoordinateMixin, CustomModelSerializer):
+# ``collection_name``: the trip's name, for people who belong to that trip. Everyone else gets null.
+class TripNameMixin(serializers.Serializer):
+
+    collection_name = serializers.SerializerMethodField(
+        help_text='The name of the trip (`collection`), shown only to people who belong to it.',
+    )
+
+    def get_collection_name(self, obj) -> str | None:
+        collection = obj.collection
+        request = self.context.get('request')
+        if collection is None or request is None or not is_member(request, collection):
+            return None
+        return collection.name
+
+
+class TransportationSerializer(TripNameMixin, MediaFieldsMixin, TransportationCoordinateMixin, CustomModelSerializer):
     distance = serializers.SerializerMethodField()
     images = serializers.SerializerMethodField()
     attachments = serializers.SerializerMethodField()
@@ -27,7 +43,7 @@ class TransportationSerializer(MediaFieldsMixin, TransportationCoordinateMixin, 
         fields = [
             'id', 'user', 'type', 'name', 'description', 'rating', 'price', 'price_currency',
             'link', 'date', 'flight_number', 'from_location', 'to_location', 
-            'is_public', 'collection', 'created_at', 'updated_at', 'end_date',
+            'is_public', 'collection', 'collection_name', 'created_at', 'updated_at', 'end_date',
             'origin_latitude', 'origin_longitude', 'destination_latitude', 'destination_longitude',
             'start_timezone', 'end_timezone', 'distance', 'images', 'attachments', 'start_code', 'end_code',
             'travel_duration_minutes'
@@ -117,7 +133,7 @@ class TransportationSerializer(MediaFieldsMixin, TransportationCoordinateMixin, 
             return None
 
 
-class LodgingSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomModelSerializer):
+class LodgingSerializer(TripNameMixin, MediaFieldsMixin, CoordinateSerializerMixin, CustomModelSerializer):
     images = serializers.SerializerMethodField()
     attachments = serializers.SerializerMethodField()
 
@@ -126,7 +142,7 @@ class LodgingSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomModel
         fields = [
             'id', 'user', 'name', 'description', 'rating', 'link', 'check_in', 'check_out', 
             'reservation_number', 'price', 'price_currency', 'latitude', 'longitude', 'location', 'is_public',
-            'collection', 'created_at', 'updated_at', 'type', 'timezone', 'images', 'attachments'
+            'collection', 'collection_name', 'created_at', 'updated_at', 'type', 'timezone', 'images', 'attachments'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'user']
 

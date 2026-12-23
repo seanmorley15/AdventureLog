@@ -161,6 +161,21 @@
 		}
 	}
 
+	// The type and status filters narrow the owned list only.
+	let hasActiveFilters = $derived(
+		activeView === 'owned' && (typeFilter !== '' || statusFilter !== '')
+	);
+
+	async function clearFilters() {
+		const url = new URL(page.url.href);
+		for (const key of ['type', 'status', 'page']) url.searchParams.delete(key);
+		typeFilter = '';
+		statusFilter = '';
+		currentPage = 1;
+		await goto(url.toString(), { refreshAll: true, replace: true });
+		if (data.props.adventures) collections = data.props.adventures;
+	}
+
 	let importInputEl: HTMLInputElement | null = $state(null);
 	let importFormEl: HTMLFormElement | null = $state(null);
 	let isImporting: boolean = $state(false);
@@ -572,32 +587,41 @@
 								<Archive class="w-16 h-16 text-base-content/30" />
 							{/if}
 						</div>
-						<h3 class="text-xl font-semibold text-base-content/70 mb-2">
-							{activeView === 'owned'
-								? $t('collection.no_collections_yet')
-								: activeView === 'shared'
-									? $t('collection.no_shared_collections')
-									: $t('collection.no_archived_collections')}
-						</h3>
-						<p class="text-base-content/50 text-center max-w-md">
-							{activeView === 'owned'
-								? $t('collection.create_first')
-								: activeView === 'shared'
-									? $t('collection.make_sure_public')
-									: $t('collection.archived_appear_here')}
-						</p>
-						{#if activeView === 'owned'}
-							<button
-								class="btn btn-primary btn-wide mt-6 gap-2"
-								onclick={() => {
-									collectionToEdit = null;
-									isShowingCollectionModal = true;
-									newType = 'visited';
-								}}
-							>
-								<Plus class="w-5 h-5" />
-								{$t('collection.create')}
+						{#if hasActiveFilters}
+							<h3 class="text-xl font-semibold text-base-content/70 mb-2">
+								{$t('adventures.no_matches')}
+							</h3>
+							<button class="btn btn-primary btn-wide mt-6 gap-2" onclick={clearFilters}>
+								{$t('worldtravel.clear_filters')}
 							</button>
+						{:else}
+							<h3 class="text-xl font-semibold text-base-content/70 mb-2">
+								{activeView === 'owned'
+									? $t('collection.no_collections_yet')
+									: activeView === 'shared'
+										? $t('collection.no_shared_collections')
+										: $t('collection.no_archived_collections')}
+							</h3>
+							<p class="text-base-content/50 text-center max-w-md">
+								{activeView === 'owned'
+									? $t('collection.create_first')
+									: activeView === 'shared'
+										? $t('collection.make_sure_public')
+										: $t('collection.archived_appear_here')}
+							</p>
+							{#if activeView === 'owned'}
+								<button
+									class="btn btn-primary btn-wide mt-6 gap-2"
+									onclick={() => {
+										collectionToEdit = null;
+										isShowingCollectionModal = true;
+										newType = 'visited';
+									}}
+								>
+									<Plus class="w-5 h-5" />
+									{$t('collection.create')}
+								</button>
+							{/if}
 						{/if}
 					</div>
 				{:else}

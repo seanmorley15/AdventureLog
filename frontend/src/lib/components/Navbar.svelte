@@ -148,6 +148,25 @@
 		settingsOpen = false;
 		isAboutModalOpen = true;
 	}
+
+	// The hamburger is a focus-based dropdown, so a second tap would leave it open (focus stays
+	// on the button). Remember whether it was open when the tap started, and close it on click.
+	let mobileMenuEl: HTMLDivElement | undefined = $state();
+	let mobileMenuWasOpen = false;
+
+	function rememberMobileMenuState() {
+		mobileMenuWasOpen = !!mobileMenuEl?.contains(document.activeElement);
+	}
+
+	function toggleMobileMenu(event: MouseEvent) {
+		if (mobileMenuWasOpen) (event.currentTarget as HTMLElement).blur();
+	}
+
+	// A section is active on its own page and on every page below it.
+	function isActivePath(path: string) {
+		return page.url.pathname === path || page.url.pathname.startsWith(`${path}/`);
+	}
+
 	// Navigation items for better organization
 	const navigationItems = [
 		{ path: '/locations', icon: MapMarker, label: 'locations.locations' },
@@ -185,8 +204,15 @@
 <div class="navbar bg-base-100/95 backdrop-blur-lg border-b border-base-300 top-0 z-[999] relative">
 	<div class="navbar-start">
 		<!-- Mobile Menu -->
-		<div class="dropdown z-[999]">
-			<div tabindex="0" role="button" class="btn btn-ghost btn-square lg:hidden">
+		<div class="dropdown z-[999]" bind:this={mobileMenuEl}>
+			<div
+				tabindex="0"
+				role="button"
+				aria-label={$t('navbar.navigation')}
+				class="btn btn-ghost btn-square lg:hidden"
+				onpointerdown={rememberMobileMenuState}
+				onclick={toggleMobileMenu}
+			>
 				<Menu class="h-5 w-5" />
 			</div>
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -207,7 +233,8 @@
 								<a
 									href={item.path}
 									class="btn btn-ghost justify-start gap-3 w-full text-left rounded-xl"
-									class:btn-active={page.url.pathname === item.path}
+									class:btn-active={isActivePath(item.path)}
+									aria-current={isActivePath(item.path) ? 'page' : undefined}
 									title={item.path === '/collections' && pendingInviteCount > 0
 										? `${$t(item.label)} (${pendingInviteCount} ${$t('invites.pending_invites')})`
 										: undefined}
@@ -281,8 +308,10 @@
 						<a
 							href={item.path}
 							class="btn btn-ghost gap-2 rounded-xl transition-all duration-200 hover:bg-base-200"
-							class:bg-primary-10={page.url.pathname === item.path}
-							class:text-primary={page.url.pathname === item.path}
+							class:bg-primary-10={isActivePath(item.path)}
+							class:text-primary={isActivePath(item.path)}
+							aria-label={$t(item.label)}
+							aria-current={isActivePath(item.path) ? 'page' : undefined}
 							title={item.path === '/collections' && pendingInviteCount > 0
 								? `${$t(item.label)} (${pendingInviteCount} ${$t('invites.pending_invites')})`
 								: undefined}

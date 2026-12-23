@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { redirect } from '@sveltejs/kit';
+import { requireUser } from '#lib/index.server.js';
 
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 const endpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
@@ -17,9 +17,7 @@ function getInitialRange() {
 
 export const load = (async (event) => {
 	const sessionId = event.cookies.get('sessionid');
-	if (!sessionId) {
-		return redirect(302, '/login');
-	}
+	requireUser(event);
 
 	const { start, end } = getInitialRange();
 

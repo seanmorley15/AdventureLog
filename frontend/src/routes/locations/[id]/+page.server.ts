@@ -46,17 +46,15 @@ export const load = (async (event) => {
 	}
 }) satisfies PageServerLoad;
 
-import { redirect, type Actions } from '@sveltejs/kit';
-import { backendApiUrl, fetchCSRFToken } from '#lib/index.server.js';
+import { type Actions } from '@sveltejs/kit';
+import { backendApiUrl, fetchCSRFToken, requireUser } from '#lib/index.server.js';
 
 export const actions: Actions = {
 	delete: async (event) => {
 		const id = event.params as { id: string };
 		const adventureId = id.id;
 
-		if (!event.locals.user) {
-			return redirect(302, '/login');
-		}
+		requireUser(event);
 		if (!adventureId) {
 			return {
 				status: 400,

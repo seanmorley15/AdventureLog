@@ -15,6 +15,7 @@ import {
 	djangoBrowserFetch,
 	djangoSessionFetch,
 	djangoSessionJson,
+	failLoad,
 	fetchAuthConfig,
 	fetchCSRFToken,
 	fetchPasswordPolicy,
@@ -59,9 +60,6 @@ export const load: PageServerLoad = async (event) => {
 	requireUser(event);
 
 	const sessionId = event.cookies.get('sessionid');
-	if (!sessionId) {
-		throw redirect(302, '/login');
-	}
 
 	// User profile is already hydrated in event.locals.user via the auth hook.
 	// Fetch everything else in parallel instead of serial round-trips.
@@ -100,7 +98,7 @@ export const load: PageServerLoad = async (event) => {
 	]);
 
 	if (!emailResponse || !integrations || !publicUrlJson) {
-		throw redirect(302, '/login');
+		failLoad(event, 502, 'Failed to load settings');
 	}
 
 	const authenticators = (mfaAuthenticatorResponse?.data.length ?? 0) > 0;
@@ -261,9 +259,6 @@ export const actions: Actions = {
 	changePassword: async (event) => {
 		requireUser(event);
 		let sessionId = event.cookies.get('sessionid');
-		if (!sessionId) {
-			return redirect(302, '/login');
-		}
 
 		const formData = await event.request.formData();
 

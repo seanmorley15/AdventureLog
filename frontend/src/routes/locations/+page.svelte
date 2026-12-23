@@ -327,23 +327,32 @@
 						<div class="p-6 bg-base-200/50 rounded-2xl mb-6">
 							<Compass class="w-16 h-16 text-base-content/30" />
 						</div>
-						<h3 class="text-xl font-semibold text-base-content/70 mb-2">
-							{$t('adventures.no_locations_found')}
-						</h3>
-						<p class="text-base-content/50 text-center max-w-md">
-							{$t('adventures.no_adventures_message')}
-						</p>
-						<button
-							class="btn btn-primary btn-wide mt-6 gap-2"
-							onclick={() => {
-								adventureToEdit = null;
-								locationModalInitialStep = null;
-								isLocationModalOpen = true;
-							}}
-						>
-							<Plus class="w-5 h-5" />
-							{$t('adventures.create_location')}
-						</button>
+						{#if activeFilterCount > 0}
+							<h3 class="text-xl font-semibold text-base-content/70 mb-2">
+								{$t('adventures.no_matches')}
+							</h3>
+							<button class="btn btn-primary btn-wide mt-6 gap-2" onclick={clearFilters}>
+								{$t('worldtravel.clear_filters')}
+							</button>
+						{:else}
+							<h3 class="text-xl font-semibold text-base-content/70 mb-2">
+								{$t('adventures.no_locations_found')}
+							</h3>
+							<p class="text-base-content/50 text-center max-w-md">
+								{$t('adventures.no_adventures_message')}
+							</p>
+							<button
+								class="btn btn-primary btn-wide mt-6 gap-2"
+								onclick={() => {
+									adventureToEdit = null;
+									locationModalInitialStep = null;
+									isLocationModalOpen = true;
+								}}
+							>
+								<Plus class="w-5 h-5" />
+								{$t('adventures.create_location')}
+							</button>
+						{/if}
 					</div>
 				{:else}
 					<!-- Adventures Grid -->

@@ -1,15 +1,13 @@
 import { fail, redirect, type Actions } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { fetchCSRFToken } from '#lib/index.server.js';
+import { fetchCSRFToken, requireUser } from '#lib/index.server.js';
 import type { MediaUsage } from '#lib/types.js';
 
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 const endpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
 
 export const load: PageServerLoad = async (event) => {
-	if (!event.locals.user) {
-		throw redirect(302, '/login');
-	}
+	requireUser(event);
 
 	const sessionId = event.cookies.get('sessionid');
 	let mediaUsage: MediaUsage | null = null;
@@ -36,14 +34,9 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions: Actions = {
 	subscribe: async (event) => {
-		if (!event.locals.user) {
-			throw redirect(302, '/login');
-		}
+		requireUser(event);
 
 		const sessionId = event.cookies.get('sessionid');
-		if (!sessionId) {
-			throw redirect(302, '/login');
-		}
 
 		const csrfToken = await fetchCSRFToken();
 		if (!csrfToken) {
@@ -76,14 +69,9 @@ export const actions: Actions = {
 		throw redirect(303, data.url, { external: true });
 	},
 	manageBilling: async (event) => {
-		if (!event.locals.user) {
-			throw redirect(302, '/login');
-		}
+		requireUser(event);
 
 		const sessionId = event.cookies.get('sessionid');
-		if (!sessionId) {
-			throw redirect(302, '/login');
-		}
 
 		const csrfToken = await fetchCSRFToken();
 		if (!csrfToken) {
