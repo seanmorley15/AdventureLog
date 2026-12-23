@@ -4,6 +4,7 @@
 	import { t } from 'svelte-i18n';
 	import { normalizeBasemapType } from '#lib';
 	import { createEmptyLocation } from '#lib/location-draft.js';
+	import { locationStepStates } from '#lib/location-steps.js';
 	import { extractGooglePhotoUrls } from '#lib/map/places.js';
 	import LocationQuickStart from './LocationQuickStart.svelte';
 	import LocationDetails from './LocationDetails.svelte';
@@ -116,6 +117,20 @@
 			requires_id: true
 		}
 	]);
+
+	let selectedStepIndex = $derived(
+		Math.max(
+			0,
+			steps.findIndex((step) => step.selected)
+		)
+	);
+	let stepStates = $derived(
+		locationStepStates(selectedStepIndex, {
+			saved: Boolean(location.id),
+			imageCount: location.images?.length ?? 0,
+			visitCount: location.visits?.length ?? 0
+		})
+	);
 
 	function setStep(stepIndex: number) {
 		steps = steps.map((step, index) => ({
@@ -422,7 +437,7 @@
 				</div>
 
 				<ul
-					class="timeline timeline-vertical timeline-compact sm:timeline-horizontal sm:timeline-normal"
+					class="timeline timeline-vertical timeline-compact hidden sm:flex sm:timeline-horizontal sm:timeline-normal"
 				>
 					{#each steps as step, index}
 						<li>
@@ -484,6 +499,40 @@
 						/>
 					</svg>
 				</button>
+			</div>
+
+			<!-- Phones: one line with the current step, and a dot per step to jump to. -->
+			<div class="mt-2 flex items-center justify-between gap-3 sm:hidden">
+				<p class="min-w-0 truncate text-sm font-medium">
+					{$t('adventures.step_n_of_total', {
+						values: {
+							n: selectedStepIndex + 1,
+							total: steps.length,
+							name: steps[selectedStepIndex]?.name
+						}
+					})}
+				</p>
+				<div class="flex shrink-0 items-center">
+					{#each steps as step, index}
+						{@const disabled = (step.requires_id && !location.id) || (index === 0 && isEditMode)}
+						<button
+							type="button"
+							class="flex h-8 w-8 items-center justify-center disabled:cursor-not-allowed"
+							aria-label="{step.name}: {$t(`adventures.step_state_${stepStates[index]}`)}"
+							aria-current={stepStates[index] === 'current' ? 'step' : undefined}
+							onclick={() => handleStepSelect(index)}
+							{disabled}
+						>
+							<span
+								class="block rounded-full {stepStates[index] === 'current'
+									? 'h-3.5 w-3.5 bg-primary ring-2 ring-primary/30'
+									: stepStates[index] === 'done'
+										? 'h-3 w-3 bg-success'
+										: 'h-3 w-3 border-2 border-base-content/40'} {disabled ? 'opacity-50' : ''}"
+							></span>
+						</button>
+					{/each}
+				</div>
 			</div>
 		</div>
 

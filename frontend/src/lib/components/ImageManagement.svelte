@@ -16,6 +16,7 @@
 	import GoogleIcon from '~icons/mdi/google';
 
 	import { addToast } from '#lib/toasts.js';
+	import { deferredDelete, hideFromList } from '#lib/deferred-delete.js';
 	import { startJob, waitForJob } from '#lib/jobs.js';
 	import ImmichSelect from './ImmichSelect.svelte';
 	import ImageFrame from './ImageFrame.svelte';
@@ -190,6 +191,7 @@
 
 	onMount(() => {
 		importPrefilledImagesIfNeeded();
+		return imageDeletes.listen();
 	});
 
 	async function fetchImageFromUrl(imageUrl: string): Promise<Blob | null> {
@@ -354,33 +356,35 @@
 					is_primary: image.id === imageId
 				}));
 				dispatch('imagesUpdated', images);
-				addToast('success', 'Primary image updated');
+				addToast('success', $t('adventures.primary_image_updated'));
 			} else {
 				throw new Error('Failed to update primary image');
 			}
 		} catch (error) {
 			console.error('Error in makePrimaryImage:', error);
-			addToast('error', 'Failed to update primary image');
+			addToast('error', $t('adventures.primary_image_update_failed'));
 		}
 	}
 
-	async function removeImage(imageId: string) {
-		try {
-			const res = await fetch(`/api/images/${imageId}/`, {
-				method: 'DELETE'
-			});
+	// Removing an image hides it at once with an Undo toast; the DELETE goes out when the toast goes.
+	const imageDeletes = deferredDelete<ContentImage & { id: string }>({
+		url: (image) => `/api/images/${image.id}/`,
+		hide: (image) =>
+			hideFromList(
+				image,
+				() => images as (ContentImage & { id: string })[],
+				(next) => {
+					images = next;
+					dispatch('imagesUpdated', images);
+				}
+			),
+		message: () => $t('adventures.image_removed'),
+		undoLabel: () => $t('collection.undo'),
+		failedMessage: () => $t('adventures.image_remove_failed')
+	});
 
-			if (res.status === 204) {
-				images = images.filter((image) => image.id !== imageId);
-				dispatch('imagesUpdated', images);
-				addToast('success', 'Image removed');
-			} else {
-				throw new Error('Failed to remove image');
-			}
-		} catch (error) {
-			console.error('Error removing image:', error);
-			addToast('error', 'Failed to remove image');
-		}
+	function removeImage(image: ContentImage) {
+		if (image.id) imageDeletes.remove(image as ContentImage & { id: string });
 	}
 
 	function handleImmichImageSaved(event: CustomEvent) {
@@ -793,28 +797,30 @@
 						</ImageFrame>
 
 						<div
-							class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-all duration-200 rounded-lg flex items-center justify-center gap-2"
+							class="absolute inset-0 flex items-end justify-center gap-2 rounded-lg bg-gradient-to-t from-black/70 via-transparent to-transparent p-2 transition-all duration-200 sm:items-center sm:bg-black/60 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100"
 						>
 							{#if allowPrimary && !image.is_primary}
 								<button
 									type="button"
-									class="btn btn-success btn-sm tooltip tooltip-top"
-									data-tip="Make Primary"
+									class="btn btn-success btn-sm"
+									aria-label={$t('adventures.image_make_primary')}
 									onclick={() => image.id && makePrimaryImage(image.id)}
 									disabled={!image.id}
 								>
 									<Star class="h-4 w-4" />
+									{$t('adventures.image_make_primary')}
 								</button>
 							{/if}
 
 							<button
 								type="button"
-								class="btn btn-error btn-sm tooltip tooltip-top"
-								data-tip="Remove Image"
-								onclick={() => image.id && removeImage(image.id)}
+								class="btn btn-error btn-sm"
+								aria-label={$t('adventures.image_remove')}
+								onclick={() => removeImage(image)}
 								disabled={!image.id}
 							>
 								<TrashIcon class="h-4 w-4" />
+								{$t('adventures.image_remove')}
 							</button>
 						</div>
 					</div>
