@@ -124,7 +124,7 @@ def build_trip_book(collection: Collection, options: PdfOptions, story: bool = F
         out.extend(_overview(ctx, day_groups))
         if not completed:
             out.extend(_essentials(ctx))
-        out.extend(_days(ctx, day_groups, numbering))
+        out.extend(_days(ctx, day_groups, numbering, completed))
         if completed:
             out.extend(_essentials(ctx))
         out.extend(_extras(ctx, day_groups, global_items, lookups, has_plan))
@@ -310,7 +310,7 @@ def _essentials(ctx: Ctx) -> List:
 # --- the days --------------------------------------------------------------------------------
 
 
-def _days(ctx: Ctx, day_groups: List[Dict[str, Any]], numbering: Dict[str, List[int]]) -> List:
+def _days(ctx: Ctx, day_groups: List[Dict[str, Any]], numbering: Dict[str, List[int]], completed: bool) -> List:
     out: List = []
     s = ctx.styles
     for number, day in enumerate(day_groups, start=1):
@@ -320,7 +320,9 @@ def _days(ctx: Ctx, day_groups: List[Dict[str, Any]], numbering: Dict[str, List[
         out.append(day_band(ctx, number, color, kicker, title, day['day_description'], day['overnight_lodging']))
         out.append(Spacer(1, 10))
 
-        entries = [(e['type'], e['object'], str(i), color) for i, e in enumerate(day['items'], start=1)]
+        # A finished trip prints its bookings once, in the appendix, not on the days.
+        items = [e for e in day['items'] if not (completed and e['type'] in ('transportation', 'lodging'))]
+        entries = [(e['type'], e['object'], str(i), color) for i, e in enumerate(items, start=1)]
         points, legs = map_data(entries)
         picture = map_flowable(ctx, points, DAY_MAP_HEIGHT, legs)
         if picture:
@@ -333,12 +335,12 @@ def _days(ctx: Ctx, day_groups: List[Dict[str, Any]], numbering: Dict[str, List[
             out.extend(_happened(ctx, log))
             for visit in log['visits']:
                 numbering[str(visit.location_id)].append(number)
-            if day['items']:
+            if items:
                 out.extend(section_heading(ctx, 'The plan'))
         elif not day['items']:
             out.append(Paragraph('Nothing planned for this day.', s['Hint']))
             out.append(Spacer(1, 8))
-        for index, entry in enumerate(day['items'], start=1):
+        for index, entry in enumerate(items, start=1):
             model, obj, item = entry['type'], entry['object'], entry.get('item')
             if model == 'location':
                 numbering[str(obj.id)].append(number)
@@ -371,7 +373,12 @@ def _happened(ctx: Ctx, log: Dict[str, List]) -> List:
     for trail in log['trails']:
         out.append(Paragraph('Trail: ' + (link(trail.link, trail.name) if trail.link else pdf_markup(trail.name)), s['ItemBody']))
     photos = []
+    fetches = 0
     for image in log['photos']:
+        if not image.image:
+            if fetches == PHOTOS_PER_DAY:
+                continue  # A linked photo costs a request to its server: only a few tries a day.
+            fetches += 1
         photo = ctx.media.photo(image)
         if photo:
             photos.append(photo)

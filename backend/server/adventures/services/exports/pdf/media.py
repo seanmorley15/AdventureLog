@@ -7,6 +7,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
+import requests
 from PIL import Image as PILImage
 from PIL import ImageOps
 from reportlab.platypus import Image
@@ -51,6 +52,7 @@ class MediaCache:
         self.enabled = enabled
         self._cache: Dict[Any, Optional[Photo]] = {}
         self._immich: Dict[Any, Any] = {}
+        self._unreachable: set = set()  # owners whose Immich did not answer: not asked again this book
 
     @staticmethod
     def _stored_image(obj):
@@ -75,7 +77,13 @@ class MediaCache:
 
         if content_image.user_id not in self._immich:
             self._immich[content_image.user_id] = immich_integration_for(content_image.user_id)
-        data = fetch_immich_preview(self._immich[content_image.user_id], content_image.immich_id)
+        if content_image.user_id in self._unreachable:
+            return None
+        try:
+            data = fetch_immich_preview(self._immich[content_image.user_id], content_image.immich_id)
+        except (requests.ConnectionError, requests.Timeout):
+            self._unreachable.add(content_image.user_id)
+            return None
         return io.BytesIO(data) if data else None
 
     def _load(self, content_image, key: Any, size: int, crop: Optional[tuple[float, float]] = None) -> Optional[Photo]:

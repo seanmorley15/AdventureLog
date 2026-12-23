@@ -182,6 +182,8 @@ from datetime import datetime, timezone as dt_timezone
 from decimal import Decimal
 from unittest import mock
 
+import requests
+
 from django.contrib.gis.geos import Point
 from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
@@ -474,6 +476,11 @@ class TripBookAfterTheTripTests(BookFixtureMixin, TestCase):
         for expected in ('Hotel du Marais', 'AF1234', 'Reminders', 'Louvre Museum'):
             self.assertIn(expected, text)
         self.assertGreater(self._page_of(pages, 'Bookings and costs in one place.'), day_three)
+        # ...but a finished trip prints its bookings only there, never on a day page (P9-i).
+        appendix = self._page_of(pages, 'Bookings and costs in one place.')
+        for booking in ('AF1234', 'HDM-48213'):
+            self.assertFalse(any(booking in page for page in pages[day_one:appendix]), booking)
+            self.assertIn(booking, pages[appendix] + pages[appendix + 1])
 
     def test_upcoming_trip_book_layout_unchanged(self):
         with mock.patch('django.utils.timezone.now', return_value=utc(2026, 6, 1, 12)):
@@ -495,6 +502,23 @@ class TripBookAfterTheTripTests(BookFixtureMixin, TestCase):
         # Nothing listens on port 9: the photo is left out and the book is still made.
         self.assertIsNone(MediaCache().photo(photo))
         self.assertTrue(self.build(self.trip).startswith(b'%PDF'))
+
+    def test_an_unreachable_immich_is_not_asked_again_but_a_404_is(self):
+        first, second = (ContentImage.objects.create(
+            user=self.user, immich_id=f'asset-{n}', content_type=ContentType.objects.get_for_model(Location), object_id=self.eiffel.id,
+        ) for n in (1, 2))
+        ImmichIntegration.objects.create(user=self.user, server_url='http://immich.invalid/api', api_key='key')
+        cache = MediaCache()
+        with mock.patch('adventures.services.images.metadata.fetch_immich_preview', side_effect=requests.Timeout) as fetch:
+            self.assertIsNone(cache.photo(first))
+            self.assertIsNone(cache.photo(second))
+        self.assertEqual(fetch.call_count, 1)
+        # A missing asset answers None (not an error): the next photo is still tried.
+        cache = MediaCache()
+        with mock.patch('adventures.services.images.metadata.fetch_immich_preview', return_value=None) as fetch:
+            cache.photo(first)
+            cache.photo(second)
+        self.assertEqual(fetch.call_count, 2)
 
 
 def utc(year, month, day, hour=0, minute=0):
