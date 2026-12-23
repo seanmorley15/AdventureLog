@@ -67,7 +67,10 @@
 	}
 </script>
 
-<div bind:this={container} class="toast toast-bottom toast-end z-[9999] gap-3 max-w-md px-4">
+<div
+	bind:this={container}
+	class="toast toast-bottom toast-end bottom-28! z-[9999] gap-3 max-w-md px-4"
+>
 	{#each toastList as { type, message, id, action } (id)}
 		<div
 			class="alert alert-{type} shadow-2xl backdrop-blur-xs rounded-2xl border-0 min-w-80 max-w-md animate-in slide-in-from-right-5 fade-in duration-300"

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type { Collection, Pin } from '#lib/types.js';
 	import { objectsOfType, placementType, type PlanObjectType } from '#lib/collections/plan.js';
@@ -136,11 +137,14 @@
 
 	const visible = $derived([...otherRows, ...locationRows]);
 
+	// Adds replace the collection object; only its id should matter to the fetches.
+	const collectionId = $derived(collection.id);
+
 	const PAGE_SIZE = 30;
 
 	async function loadPlaces(term = '', offset = 0) {
 		const params = new URLSearchParams({
-			collection: collection.id,
+			collection: collectionId,
 			limit: String(PAGE_SIZE),
 			offset: String(offset)
 		});
@@ -158,6 +162,11 @@
 	}
 
 	function open(node: HTMLDialogElement) {
+		// Runs once per open: `untrack` stops later collection/scope updates re-running it.
+		return untrack(() => openDialog(node));
+	}
+
+	function openDialog(node: HTMLDialogElement) {
 		node.showModal();
 		let cancelled = false;
 		if (allowed.includes('location')) {
