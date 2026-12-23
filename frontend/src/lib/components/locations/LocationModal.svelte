@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { createEventDispatcher, onMount, tick, untrack } from 'svelte';
-	import type { Collection, Location, User } from '#lib/types.js';
+	import type { Collection, DuplicateLocationMatch, Location, User } from '#lib/types.js';
 	import { t } from 'svelte-i18n';
 	import { normalizeBasemapType } from '#lib';
 	import { createEmptyLocation } from '#lib/location-draft.js';
 	import { locationStepStates } from '#lib/location-steps.js';
 	import { extractGooglePhotoUrls } from '#lib/map/places.js';
+	import { openLocationHref } from '#lib/location-drawer.svelte.js';
 	import LocationQuickStart from './LocationQuickStart.svelte';
 	import LocationDetails from './LocationDetails.svelte';
 	import LocationMedia from './LocationMedia.svelte';
@@ -132,7 +133,13 @@
 		})
 	);
 
+	// Details stays mounted, hidden, on Media and Visits: unsaved edits are there on coming back and
+	// still count when closing. Quick Start starts the form over.
+	let keepDetails = $state(initialStepIndex === 1);
+
 	function setStep(stepIndex: number) {
+		if (stepIndex === 1) keepDetails = true;
+		else if (stepIndex === 0) keepDetails = false;
 		steps = steps.map((step, index) => ({
 			...step,
 			selected: index === stepIndex
@@ -310,6 +317,15 @@
 		close();
 	}
 
+	// "Open existing" on the duplicate prompt: the drawer would open behind this dialog, so close
+	// first (asking over unsaved edits) and open it once closed.
+	let openAfterClose: string | null = null;
+
+	function openExisting(match: DuplicateLocationMatch) {
+		openAfterClose = `/locations/${match.id}`;
+		void requestClose();
+	}
+
 	function close() {
 		if (closed) return;
 		closed = true;
@@ -323,6 +339,7 @@
 		}
 
 		dispatch('close');
+		if (openAfterClose) openLocationHref(openAfterClose);
 	}
 
 	// Escape, the dialog's cancel and X ask first when the Details step has unsaved edits.
@@ -343,6 +360,7 @@
 	// Back to where the user was, or to the box, so focus never drops to the page.
 	function keepEditing() {
 		confirmingDiscard = false;
+		openAfterClose = null;
 		const target = focusBeforeDiscard;
 		focusBeforeDiscard = null;
 		if (target?.isConnected && target !== document.body) {
@@ -543,6 +561,7 @@
 					googleEnabled={googleMapsEnabled}
 					collectionId={collection?.id || null}
 					{collection}
+					onOpenExisting={openExisting}
 					itineraryDate={storedInitialVisitDate}
 					itineraryLabel={itineraryDayLabel}
 					basemapType={normalizeBasemapType(user?.map_style)}
@@ -580,37 +599,40 @@
 					on:cancel={() => close()}
 				/>
 			{/if}
-			{#if steps[1].selected}
-				<LocationDetails
-					bind:this={details}
-					currentUser={user}
-					initialLocation={location}
-					{collection}
-					bind:editingLocation={location}
-					on:back={handleDetailsBack}
-					on:linked={(e) => linkedExisting(e.detail.location)}
-					on:save={async (e) => {
-						location = {
-							...location,
-							...e.detail,
-							tags: e.detail.tags || location.tags || [],
-							images: e.detail.images || location.images || [],
-							attachments: e.detail.attachments || location.attachments || [],
-							trails: e.detail.trails || location.trails || [],
-							visits: e.detail.visits || location.visits || []
-						};
+			{#if keepDetails}
+				<div class:hidden={!steps[1].selected}>
+					<LocationDetails
+						bind:this={details}
+						currentUser={user}
+						initialLocation={location}
+						{collection}
+						onOpenExisting={openExisting}
+						bind:editingLocation={location}
+						on:back={handleDetailsBack}
+						on:linked={(e) => linkedExisting(e.detail.location)}
+						on:save={async (e) => {
+							location = {
+								...location,
+								...e.detail,
+								tags: e.detail.tags || location.tags || [],
+								images: e.detail.images || location.images || [],
+								attachments: e.detail.attachments || location.attachments || [],
+								trails: e.detail.trails || location.trails || [],
+								visits: e.detail.visits || location.visits || []
+							};
 
-						// Mark that a save occurred so close() will notify parent
-						didSave = true;
+							// Mark that a save occurred so close() will notify parent
+							didSave = true;
 
-						if (location.id) {
-							setStep(2);
-						} else {
-							// Stay on details if save failed (no ID returned)
-							setStep(1);
-						}
-					}}
-				/>
+							if (location.id) {
+								setStep(2);
+							} else {
+								// Stay on details if save failed (no ID returned)
+								setStep(1);
+							}
+						}}
+					/>
+				</div>
 			{/if}
 			{#if steps[2].selected}
 				<LocationMedia
@@ -634,7 +656,7 @@
 					objectId={location.id}
 					ownerUuid={location.user?.uuid ?? user?.uuid ?? null}
 					on:back={() => setStep(2)}
-					on:close={() => close()}
+					on:close={requestClose}
 					on:visitAdded={() => {
 						didSave = true;
 						void reread();

@@ -735,6 +735,9 @@ class DuplicateMatchSerializer(serializers.Serializer):
     latitude = serializers.FloatField(allow_null=True)
     longitude = serializers.FloatField(allow_null=True)
     category = CategorySerializer(allow_null=True)
+    owner = serializers.UUIDField(
+        help_text="The owner's uuid. Adding it to a collection needs them to own it or be a member."
+    )
     is_visited = serializers.BooleanField(help_text='You travelled on a visit here that has started.')
     visit_count = serializers.IntegerField()
     score = serializers.FloatField(help_text='How likely it is the same place, 0 to 1.')

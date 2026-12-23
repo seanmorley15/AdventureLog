@@ -26,8 +26,8 @@ export class InvalidLinkError extends Error {
 
 /**
  * The link to save: blank is no link, a bare address like `www.example.com` gets `https://`,
- * and only http(s) links are kept. Anything else throws `InvalidLinkError`, never null, so a
- * typo can't wipe the link already saved.
+ * and only http(s) links are kept, in the parsed form (`url.href`) the server's URL check accepts.
+ * Anything else throws `InvalidLinkError`, never null, so a typo can't wipe the link already saved.
  */
 export function normalizeLink(value: string): string | null {
 	const trimmed = value.trim();
@@ -42,9 +42,9 @@ export function normalizeLink(value: string): string | null {
 		throw new InvalidLinkError(trimmed);
 	}
 	if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new InvalidLinkError(trimmed);
-	// A bare word ("hello") is not an address; a typed http(s):// link is taken as written.
+	// A bare word ("hello") is not an address; a typed http(s):// link may be (http://localhost).
 	if (!hasScheme && !url.hostname.includes('.')) throw new InvalidLinkError(trimmed);
-	return hasScheme ? trimmed : `https://${trimmed}`;
+	return url.href;
 }
 
 function parseApiError(errorData: unknown): string {

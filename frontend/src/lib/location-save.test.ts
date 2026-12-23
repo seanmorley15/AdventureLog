@@ -45,14 +45,20 @@ describe('saveLocation', () => {
 
 describe('normalizeLink', () => {
 	it('adds https:// to a bare address', () => {
-		expect(normalizeLink('www.example.com')).toBe('https://www.example.com');
+		expect(normalizeLink('www.example.com')).toBe('https://www.example.com/');
 		expect(normalizeLink('example.com/x')).toBe('https://example.com/x');
 		expect(normalizeLink('example.com:8080/x')).toBe('https://example.com:8080/x');
 	});
 
-	it('keeps an http(s) link as written, trimmed', () => {
+	it('keeps an http(s) link, trimmed and in its parsed form', () => {
 		expect(normalizeLink('http://example.com/a?b=1')).toBe('http://example.com/a?b=1');
-		expect(normalizeLink('  https://example.com  ')).toBe('https://example.com');
+		expect(normalizeLink('  https://example.com  ')).toBe('https://example.com/');
+	});
+
+	it('saves what the server accepts for links the browser can read', () => {
+		expect(normalizeLink('//example.com')).toBe('https://example.com/');
+		expect(normalizeLink('example.com/a b')).toBe('https://example.com/a%20b');
+		expect(normalizeLink('http:/example.com')).toBe('http://example.com/');
 	});
 
 	it('treats blank as no link', () => {
@@ -72,7 +78,7 @@ describe('saveLocation link', () => {
 	it('saves a bare address with https://', async () => {
 		const fetchMock = mockFetch();
 		await saveLocation({ location: { name: 'Cafe', link: 'www.example.com' } });
-		expect(sentBody(fetchMock).link).toBe('https://www.example.com');
+		expect(sentBody(fetchMock).link).toBe('https://www.example.com/');
 	});
 
 	it('sends null for a cleared link', async () => {

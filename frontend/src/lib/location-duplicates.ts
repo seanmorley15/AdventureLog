@@ -1,4 +1,5 @@
 import { apiErrorMessage } from '#lib/api/index.js';
+import { linkLocationToCollection } from '#lib/collection-membership.js';
 import type { DuplicateLocationMatch, Location } from '#lib/types.js';
 
 export type DuplicateCheckInput = {
@@ -68,37 +69,43 @@ export type DuplicateTrip = {
 	id: string | number;
 	name: string;
 	locations?: Array<{ id: string | number }> | null;
+	/** The owner's uuid. */
+	user?: string | null;
+	/** The members' uuids. */
+	shared_with?: string[] | null;
 };
 
+/** The trip already holds the matched location (the prompt says so instead of offering to add it). */
+export function inTrip(match: Pick<DuplicateLocationMatch, 'id'>, trip: DuplicateTrip): boolean {
+	return (trip.locations ?? []).some((item) => String(item.id) === String(match.id));
+}
+
 /**
- * What the duplicate prompt offers for a match: add the existing location to the trip, unless the
- * trip already holds it (then the prompt says so instead).
+ * The server adds a location to a trip only when its owner owns the trip or is a member of it, so
+ * the prompt offers adding a match only then. Your own match fits: you are adding to this trip.
  */
-export function duplicateMatchActions(
-	match: Pick<DuplicateLocationMatch, 'id'>,
-	trip: DuplicateTrip | null | undefined
-): { canAddToTrip: boolean; alreadyInTrip: boolean } {
-	if (!trip) return { canAddToTrip: false, alreadyInTrip: false };
-	const alreadyInTrip = (trip.locations ?? []).some((item) => String(item.id) === String(match.id));
-	return { canAddToTrip: !alreadyInTrip, alreadyInTrip };
+export function ownerFitsTrip(
+	match: Pick<DuplicateLocationMatch, 'owner'>,
+	trip: DuplicateTrip,
+	me: string | null | undefined
+): boolean {
+	if (!match.owner) return false;
+	return (
+		match.owner === me || match.owner === trip.user || !!trip.shared_with?.includes(match.owner)
+	);
 }
 
 /**
  * Link an existing location to a trip and return it, for the trip to show. Throws an Error with
- * the API's own message when it refuses (for example, the location's owner is not in the trip), or
- * an empty message when there is none, so the caller shows its own translated text.
+ * the API's message when it refuses (translated for known codes), or an empty message when there is
+ * none, so the caller shows its own translated text.
  */
 export async function linkExistingLocation(
 	locationId: string,
 	collectionId: string | number
 ): Promise<Location> {
-	const res = await fetch(`/api/locations/${locationId}/collections/${collectionId}/`, {
-		method: 'POST'
-	});
-	if (!res.ok) {
-		const data = await res.json().catch(() => null);
-		throw new Error(apiErrorMessage(data, ''));
-	}
+	const change = await linkLocationToCollection(locationId, String(collectionId));
+	if (!change.ok) throw new Error(apiErrorMessage(change.error, ''));
 	const detail = await fetch(`/api/locations/${locationId}/`);
 	if (!detail.ok) throw new Error('');
 	return (await detail.json()) as Location;

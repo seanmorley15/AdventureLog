@@ -65,6 +65,17 @@ class LocationCollectionMembershipTests(APITestCase):
         self.assertEqual(self.client.post(self.url(self.trip_b)).status_code, 200)
         self.assertEqual(self.location.collections.count(), 2)
 
+    def test_linking_a_place_whose_owner_is_not_in_the_collection_says_why(self):
+        # The owner reaches it through the outsider's trip, which they belong to.
+        theirs_trip = Collection.objects.create(user=self.outsider, name='Their trip')
+        theirs_trip.shared_with.add(self.owner)
+        theirs = Location.objects.create(user=self.outsider, name='Theirs')
+        theirs.collections.add(theirs_trip)
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.post(f'/api/locations/{theirs.id}/collections/{self.trip_a.id}/')
+        self.assertEqual((response.status_code, response.json()['code']), (400, 'owner_not_in_collection'))
+        self.assertFalse(theirs.collections.filter(pk=self.trip_a.pk).exists())
+
     def test_editor_who_does_not_own_the_place_cannot_unlink(self):
         self.client.force_authenticate(user=self.editor)
         self.place(self.trip_a)

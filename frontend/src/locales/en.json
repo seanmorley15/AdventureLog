@@ -2156,7 +2156,8 @@
 		"media_quota_exceeded": "That would go over the storage limit.",
 		"traveler_removal_not_allowed": "Only the location owner or whoever marked the visit can take other people off it. You can take yourself off.",
 		"visit_not_editable": "You can't change this visit: you can't see anyone who was on it.",
-		"visit_not_in_trip": "One of the chosen visits is not part of this trip."
+		"visit_not_in_trip": "One of the chosen visits is not part of this trip.",
+		"owner_not_in_collection": "This location belongs to someone who isn't in this trip, so it can't be added."
 	},
 	"visits": {
 		"who_was_there": "Who went",

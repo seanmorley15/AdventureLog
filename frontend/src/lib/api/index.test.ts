@@ -50,12 +50,13 @@ describe('apiErrorMessage', () => {
 		);
 	});
 
-	it('covers the traveler, visit edit, confirm, permission and quota codes', () => {
+	it('covers the traveler, visit edit, confirm, permission, quota and collection-owner codes', () => {
 		expect(Object.keys(TRANSLATED_ERROR_CODES).sort()).toEqual(
 			[
 				'media_quota_exceeded',
 				'no_visits_to_take',
 				'not_a_traveler',
+				'owner_not_in_collection',
 				'permission_denied',
 				'traveler_not_allowed',
 				'traveler_removal_not_allowed',

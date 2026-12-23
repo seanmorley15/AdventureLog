@@ -1,14 +1,13 @@
 <script lang="ts">
 	import PlaceQuickStart from '../shared/PlaceQuickStart.svelte';
+	import type { DuplicateTrip } from '#lib/location-duplicates.js';
+	import type { DuplicateLocationMatch } from '#lib/types.js';
 
 	interface Props {
 		googleEnabled?: boolean;
 		collectionId?: string | null;
-		collection?: {
-			id: string | number;
-			name: string;
-			locations?: { id: string | number }[];
-		} | null;
+		collection?: DuplicateTrip | null;
+		onOpenExisting?: (match: DuplicateLocationMatch) => void;
 		itineraryDate?: string | null;
 		itineraryLabel?: string | null;
 		basemapType?: string;
@@ -18,6 +17,7 @@
 		googleEnabled = false,
 		collectionId = null,
 		collection = null,
+		onOpenExisting,
 		itineraryDate = null,
 		itineraryLabel = null,
 		basemapType = 'default'
@@ -29,6 +29,7 @@
 	{googleEnabled}
 	{collectionId}
 	{collection}
+	{onOpenExisting}
 	{itineraryDate}
 	{itineraryLabel}
 	{basemapType}

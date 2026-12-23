@@ -15,7 +15,14 @@
 	import { addToast } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import { linkLocationToCollection } from '#lib/collection-membership.js';
-	import type { Category, Collection, Location, MoneyValue, User } from '#lib/types.js';
+	import type {
+		Category,
+		Collection,
+		DuplicateLocationMatch,
+		Location,
+		MoneyValue,
+		User
+	} from '#lib/types.js';
 	import MapIcon from '~icons/mdi/map';
 	import InfoIcon from '~icons/mdi/information';
 	import CategoryIcon from '~icons/mdi/tag';
@@ -63,6 +70,7 @@
 	let isSaving = $state(false);
 	let isInitializing = $state(true);
 	let linkError = $state('');
+	let linkInput: HTMLInputElement | undefined = $state();
 	const duplicates = new LocationDuplicateChecker();
 
 	function toFiniteNumber(value: unknown): number | null {
@@ -78,13 +86,16 @@
 		currentUser?: any;
 		editingLocation?: any;
 		collection?: Collection | null;
+		/** "Open existing" on the duplicate prompt (the modal closes first). */
+		onOpenExisting?: (match: DuplicateLocationMatch) => void;
 	}
 
 	let {
 		initialLocation = null,
 		currentUser = null,
 		editingLocation = $bindable(null),
-		collection = null
+		collection = null,
+		onOpenExisting
 	}: Props = $props();
 
 	// A new location made outside any trip can be dropped into one of your collections as it is saved.
@@ -276,7 +287,7 @@
 		} catch (error) {
 			if (error instanceof InvalidLinkError) {
 				linkError = $t('adventures.invalid_link');
-				document.getElementById('link')?.focus();
+				linkInput?.focus();
 				return;
 			}
 			addToast('error', error instanceof Error ? error.message : $t('locations.save_failed'));
@@ -499,6 +510,7 @@
 							<input
 								type="url"
 								id="link"
+								bind:this={linkInput}
 								bind:value={location.link}
 								oninput={() => (linkError = '')}
 								class="input w-full"
@@ -620,10 +632,8 @@
 				checking={duplicates.checking}
 				{collection}
 				onDifferent={duplicates.ignoreCurrent}
-				onLinked={(linked) => {
-					editingLocation = linked;
-					dispatch('linked', { location: linked });
-				}}
+				onLinked={(linked) => dispatch('linked', { location: linked })}
+				{onOpenExisting}
 			/>
 		{/if}
 		<div class="flex gap-3 justify-end">

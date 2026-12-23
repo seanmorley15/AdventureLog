@@ -1,31 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { duplicateMatchActions } from './location-duplicates';
+import { inTrip, ownerFitsTrip } from './location-duplicates';
 
-describe('duplicateMatchActions', () => {
+describe('inTrip', () => {
 	const trip = { id: 't1', name: 'Japan', locations: [{ id: 'a' }, { id: 'b' }] };
 
-	it('offers nothing without a trip', () => {
-		expect(duplicateMatchActions({ id: 'a' }, null)).toEqual({
-			canAddToTrip: false,
-			alreadyInTrip: false
-		});
+	it('is false for a location the trip does not hold', () => {
+		expect(inTrip({ id: 'c' }, trip)).toBe(false);
 	});
 
-	it('offers to add a location the trip does not hold', () => {
-		expect(duplicateMatchActions({ id: 'c' }, trip)).toEqual({
-			canAddToTrip: true,
-			alreadyInTrip: false
-		});
-	});
-
-	it('says so, and does not offer, when the trip already holds it', () => {
-		expect(duplicateMatchActions({ id: 'b' }, trip)).toEqual({
-			canAddToTrip: false,
-			alreadyInTrip: true
-		});
+	it('is true when the trip already holds it', () => {
+		expect(inTrip({ id: 'b' }, trip)).toBe(true);
 	});
 
 	it('tolerates a trip with no loaded locations', () => {
-		expect(duplicateMatchActions({ id: 'b' }, { id: 1, name: 'x' }).canAddToTrip).toBe(true);
+		expect(inTrip({ id: 'b' }, { id: 1, name: 'x' })).toBe(false);
+	});
+});
+
+describe('ownerFitsTrip', () => {
+	const trip = { id: 't1', name: 'Japan', user: 'owner', shared_with: ['member'] };
+
+	it('fits your own match, the trip owner and a member', () => {
+		expect(ownerFitsTrip({ owner: 'me' }, trip, 'me')).toBe(true);
+		expect(ownerFitsTrip({ owner: 'owner' }, trip, 'me')).toBe(true);
+		expect(ownerFitsTrip({ owner: 'member' }, trip, 'me')).toBe(true);
+	});
+
+	it('does not fit a match owned by someone outside the trip', () => {
+		expect(ownerFitsTrip({ owner: 'friend' }, trip, 'me')).toBe(false);
+		expect(ownerFitsTrip({ owner: 'friend' }, { id: 1, name: 'x' }, null)).toBe(false);
 	});
 });

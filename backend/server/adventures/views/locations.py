@@ -628,7 +628,8 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
     @extend_schema(
         methods=['POST'], request=None, responses=CollectionLinkResultSerializer,
         summary='Add the location to a collection',
-        description='Idempotent. The place owner must own the collection or be a member of it.',
+        description='Idempotent. The place owner must own the collection or be a member of it, '
+                    'else a 400 `owner_not_in_collection`.',
         parameters=[COLLECTION_ID_PARAMETER],
     )
     @extend_schema(
@@ -651,7 +652,10 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
             if not can_edit(request, collection):
                 raise PermissionDenied("You don't have permission to add locations to this collection.")
             if not self._location_owner_fits(location, collection):
-                raise APIError('The location owner must own or be a member of this collection.', code='invalid')
+                raise APIError(
+                    'The location owner must own or be a member of this collection.',
+                    code='owner_not_in_collection',
+                )
             link_location(location, collection)
             return Response({'linked': True})
 

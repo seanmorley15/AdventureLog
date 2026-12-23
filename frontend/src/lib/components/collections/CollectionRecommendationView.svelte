@@ -42,6 +42,7 @@
 	} from '#lib/collections/plan.js';
 	import { checkDuplicateLocations } from '#lib/location-duplicates.js';
 	import DuplicateLocationPrompt from '#lib/components/locations/DuplicateLocationPrompt.svelte';
+	import { openLocationHref } from '#lib/location-drawer.svelte.js';
 	import {
 		fetchRecommendations,
 		nearbyRadiusOptions,
@@ -404,8 +405,9 @@
 		duplicateAsk = null;
 		if (!ask) return;
 		upsertLocation(location);
-		const day = ask.opts.date ? days.find((d) => d.date === ask.opts.date) : null;
-		const index = day ? indexedDays(collection).find((d) => d.date === day.date)?.index : null;
+		const index = ask.opts.date
+			? indexedDays(collection).find((d) => d.date === ask.opts.date)?.index
+			: null;
 		if (index != null) {
 			const res = await planRequest<CollectionItineraryItem>(
 				`/api/collections/${collection.id}/itinerary-items/`,
@@ -707,12 +709,22 @@
 
 {#if duplicateAsk}
 	{@const ask = duplicateAsk}
-	<dialog class="modal modal-open" onclose={() => (duplicateAsk = null)}>
+	<!-- Escape, the backdrop and Cancel close it. -->
+	<dialog
+		class="modal"
+		{@attach (node: HTMLDialogElement) => node.showModal()}
+		onclose={() => (duplicateAsk = null)}
+	>
 		<div class="modal-box max-w-lg">
 			<DuplicateLocationPrompt
 				matches={ask.matches}
 				{collection}
 				onLinked={(location) => void addedExisting(location)}
+				onOpenExisting={(match) => {
+					// Closed first: the drawer would sit behind this dialog.
+					duplicateAsk = null;
+					openLocationHref(`/locations/${match.id}`);
+				}}
 				onDifferent={() => {
 					duplicateAsk = null;
 					void add(ask.item, ask.opts, true);

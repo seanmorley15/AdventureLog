@@ -139,6 +139,7 @@ class DuplicateMatch:
             'latitude': lat,
             'longitude': lon,
             'category': category,
+            'owner': str(self.location.user.uuid),
             'is_visited': bool(self.location.is_visited_status(user)),
             'visit_count': int(getattr(self.location, 'visit_count', self.location.visits.count())),
             'score': round(self.score, 4),
@@ -352,7 +353,7 @@ def _candidate_locations(user, exclude_id: str | UUID | None = None, owned_only=
 
     queryset = (
         Location.objects.filter(Q(user=user) if owned_only else where_ive_been_q(user))
-        .select_related('category')
+        .select_related('category', 'user')
         .prefetch_related('visits__travelers')
         .annotate(visit_count=Count('visits'))
     )

@@ -8917,7 +8917,7 @@ paths:
     post:
       operationId: locations_collection_membership_post
       description: Idempotent. The place owner must own the collection or be a member
-        of it.
+        of it, else a 400 `owner_not_in_collection`.
       summary: Add the location to a collection
       parameters:
       - in: path
@@ -17139,6 +17139,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/Category'
           nullable: true
+        owner:
+          type: string
+          format: uuid
+          description: The owner's uuid. Adding it to a collection needs them to own
+            it or be a member.
         is_visited:
           type: boolean
           description: You travelled on a visit here that has started.
@@ -17166,6 +17171,7 @@ components:
       - location
       - longitude
       - name
+      - owner
       - reasons
       - score
       - visit_count

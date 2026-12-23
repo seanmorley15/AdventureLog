@@ -3,6 +3,7 @@
 	import FullMap from '#lib/components/map/FullMap.svelte';
 	import { Marker } from 'svelte-maplibre';
 	import { t } from 'svelte-i18n';
+	import { coordinatePlaceholderName, nameAfterEnrichment } from '#lib/map/places.js';
 
 	import SearchIcon from '~icons/mdi/magnify';
 	import LocationIcon from '~icons/mdi/crosshairs-gps';
@@ -557,7 +558,7 @@
 				displayName = result.display_name || result.name;
 			} else {
 				selectedLocation = {
-					name: `Location at ${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+					name: coordinatePlaceholderName(lat, lng),
 					lat: lat,
 					lng: lng,
 					location: `${lat.toFixed(4)}, ${lng.toFixed(4)}`
@@ -574,7 +575,7 @@
 		} catch (error) {
 			console.error('Reverse geocoding error:', error);
 			selectedLocation = {
-				name: `Location at ${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+				name: coordinatePlaceholderName(lat, lng),
 				lat: lat,
 				lng: lng,
 				location: `${lat.toFixed(4)}, ${lng.toFixed(4)}`
@@ -639,12 +640,12 @@
 					const resolvedDisplayName = (data.display_name || '').trim();
 
 					if (selectedLocation) {
-						const isCoordinatePlaceholder = selectedLocation.name.startsWith('Location at ');
 						selectedLocation = {
 							...selectedLocation,
-							name: isCoordinatePlaceholder
-								? resolvedLocationName || resolvedDisplayName || selectedLocation.name
-								: selectedLocation.name,
+							name: nameAfterEnrichment(
+								selectedLocation.name,
+								resolvedLocationName || resolvedDisplayName
+							),
 							location: resolvedDisplayName || selectedLocation.location
 						};
 						emitUpdate(selectedLocation);

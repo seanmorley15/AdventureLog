@@ -160,8 +160,9 @@
 	}
 
 	/** The day pick and the success message, for a location the trip now holds. */
-	async function settle(location: Location, created: boolean, item?: CollectionItineraryItem) {
-		if (dayPicker && dayIndex !== '' && !item) {
+	async function settle(location: Location, created: boolean) {
+		let item: CollectionItineraryItem | undefined;
+		if (dayPicker && dayIndex !== '') {
 			const res = await planRequest<CollectionItineraryItem>(
 				`/api/collections/${collection.id}/itinerary-items/`,
 				'POST',
@@ -188,16 +189,21 @@
 
 	/** `confirmed`: the person already chose to add it, so the duplicate check is skipped. */
 	async function add(confirmed = false) {
-		if (!picked || adding) return;
+		// The place Add was pressed for: the pick can change while the check runs.
+		let place = picked;
+		if (!place || adding) return;
 		adding = true;
 		try {
 			if (!confirmed) {
 				const found = await checkDuplicateLocations({
-					name: picked.name,
-					latitude: picked.lat,
-					longitude: picked.lng,
-					location: picked.location
+					name: place.name,
+					latitude: place.lat,
+					longitude: place.lng,
+					location: place.location
 				});
+				// A different place picked meanwhile drops this check; the same one may have its details now.
+				if (!picked || picked.id !== place.id) return;
+				place = picked;
 				if (found.length > 0) {
 					duplicateMatches = found;
 					return;
@@ -205,7 +211,7 @@
 			}
 			duplicateMatches = [];
 			const payload = await resolveQuickAddPayload(
-				placeToQuickAddPayload(picked, placeCategory.current)
+				placeToQuickAddPayload(place, placeCategory.current)
 			);
 			const created = await quickAddLocation(payload, { collectionId: String(collection.id) });
 			await settle(created, true);

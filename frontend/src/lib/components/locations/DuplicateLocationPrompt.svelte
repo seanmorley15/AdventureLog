@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { createEventDispatcher } from 'svelte';
 	import { openLocationHref } from '#lib/location-drawer.svelte.js';
 	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
 	import type { DuplicateLocationMatch, Location } from '#lib/types.js';
 	import {
-		duplicateMatchActions,
+		inTrip,
 		linkExistingLocation,
+		ownerFitsTrip,
 		type DuplicateTrip
 	} from '#lib/location-duplicates.js';
 
@@ -22,6 +22,8 @@
 		onLinked?: (location: Location, match: DuplicateLocationMatch) => void;
 		/** "It's a different place": the caller dismisses the warning or goes on creating. */
 		onDifferent?: () => void;
+		/** "Open existing": by default the drawer opens; a form in a dialog closes itself first. */
+		onOpenExisting?: (match: DuplicateLocationMatch) => void;
 	}
 
 	let {
@@ -29,15 +31,12 @@
 		checking = false,
 		collection = null,
 		onLinked,
-		onDifferent
+		onDifferent,
+		onOpenExisting
 	}: Props = $props();
 
 	let linking = $state(false);
 	let linkError = $state('');
-
-	const dispatch = createEventDispatcher<{
-		openExisting: DuplicateLocationMatch;
-	}>();
 
 	const measurementSystem = $derived(
 		page.data?.user?.measurement_system === 'imperial' ? 'imperial' : 'metric'
@@ -76,10 +75,15 @@
 		});
 	}
 
-	const actions = $derived(
-		primaryMatch
-			? duplicateMatchActions(primaryMatch, collection)
-			: { canAddToTrip: false, alreadyInTrip: false }
+	const alreadyInTrip = $derived(
+		!!primaryMatch && !!collection && inTrip(primaryMatch, collection)
+	);
+	// The server refuses a match whose owner is not in the trip: then only "Open existing" is offered.
+	const canAddToTrip = $derived(
+		!!primaryMatch &&
+			!!collection &&
+			!alreadyInTrip &&
+			ownerFitsTrip(primaryMatch, collection, page.data?.user?.uuid)
 	);
 
 	async function addToTrip() {
@@ -97,8 +101,8 @@
 
 	function openExisting() {
 		if (!primaryMatch) return;
-		dispatch('openExisting', primaryMatch);
-		openLocationHref(`/locations/${primaryMatch.id}`);
+		if (onOpenExisting) onOpenExisting(primaryMatch);
+		else openLocationHref(`/locations/${primaryMatch.id}`);
 	}
 </script>
 
@@ -119,7 +123,7 @@
 				{#if meta}
 					<p class="text-xs text-base-content/60 truncate">{meta}</p>
 				{/if}
-				{#if actions.alreadyInTrip && collection}
+				{#if alreadyInTrip && collection}
 					<p class="text-xs text-base-content/70">
 						{$t('adventures.already_in_trip', { values: { trip: collection.name } })}
 					</p>
@@ -129,7 +133,7 @@
 				{/if}
 			</div>
 			<div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
-				{#if actions.canAddToTrip && collection}
+				{#if canAddToTrip && collection}
 					<button
 						type="button"
 						class="btn btn-sm btn-primary gap-1"

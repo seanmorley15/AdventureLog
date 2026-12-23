@@ -297,6 +297,8 @@ export type DuplicateLocationMatch = {
 	latitude: number | null;
 	longitude: number | null;
 	category: Category | null;
+	/** The owner's uuid. */
+	owner: string;
 	is_visited: boolean;
 	visit_count: number;
 	score: number;

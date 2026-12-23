@@ -6,8 +6,14 @@
 	import { t } from 'svelte-i18n';
 	import { addToast } from '#lib/toasts.js';
 	import CategoryDropdown from '../CategoryDropdown.svelte';
-	import type { Category } from '#lib/types.js';
-	import { fetchFormattedLocation, nameAfterEnrichment } from '#lib/map/places.js';
+	import type { Category, DuplicateLocationMatch } from '#lib/types.js';
+	import type { DuplicateTrip } from '#lib/location-duplicates.js';
+	import {
+		coordinatePlaceholderName,
+		fetchFormattedLocation,
+		isPlaceholderName,
+		nameAfterEnrichment
+	} from '#lib/map/places.js';
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
 	import DuplicateLocationPrompt from '#lib/components/locations/DuplicateLocationPrompt.svelte';
 	import { page } from '$app/state';
@@ -60,11 +66,9 @@
 		googleEnabled?: boolean;
 		collectionId?: string | null;
 		/** The trip, to offer its already-saved duplicates. */
-		collection?: {
-			id: string | number;
-			name: string;
-			locations?: { id: string | number }[];
-		} | null;
+		collection?: DuplicateTrip | null;
+		/** "Open existing" on the duplicate prompt; without it the prompt opens the drawer itself. */
+		onOpenExisting?: (match: DuplicateLocationMatch) => void;
 		itineraryDate?: string | null;
 		itineraryLabel?: string | null;
 		basemapType?: string;
@@ -75,6 +79,7 @@
 		googleEnabled = false,
 		collectionId = null,
 		collection = null,
+		onOpenExisting,
 		itineraryDate = null,
 		itineraryLabel = null,
 		basemapType = 'default'
@@ -336,7 +341,7 @@
 			} else {
 				selectedLocation = {
 					id: `manual-${lat}-${lng}`,
-					name: `Location at ${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+					name: coordinatePlaceholderName(lat, lng),
 					lat,
 					lng,
 					location: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
@@ -351,7 +356,7 @@
 			console.error('Reverse geocoding error:', error);
 			selectedLocation = {
 				id: `manual-${lat}-${lng}`,
-				name: `Location at ${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+				name: coordinatePlaceholderName(lat, lng),
 				lat,
 				lng,
 				location: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
@@ -376,16 +381,17 @@
 			locationData = formatted;
 
 			if (selectedLocation) {
-				const isCoordinatePlaceholder = selectedLocation.name.startsWith('Location at ');
-				const shouldAutoEnrichQuickAdd = isCoordinatePlaceholder || !selectedLocation.place_id;
+				const shouldAutoEnrichQuickAdd =
+					isPlaceholderName(selectedLocation.name) || !selectedLocation.place_id;
 				const resolvedLocationName = (formatted.location_name || '').trim();
 				const resolvedDisplayName = (formatted.display_name || '').trim();
 
 				selectedLocation = {
 					...selectedLocation,
-					name: isCoordinatePlaceholder
-						? resolvedLocationName || resolvedDisplayName || selectedLocation.name
-						: selectedLocation.name,
+					name: nameAfterEnrichment(
+						selectedLocation.name,
+						resolvedLocationName || resolvedDisplayName
+					),
 					location: resolvedDisplayName || `${lat.toFixed(4)}, ${lng.toFixed(4)}`
 				};
 				searchQuery = selectedLocation.name;
@@ -888,6 +894,7 @@
 				{collection}
 				onDifferent={duplicates.ignoreCurrent}
 				onLinked={(linked) => dispatch('linked', { location: linked })}
+				{onOpenExisting}
 			/>
 		{/if}
 		<div class="flex flex-col sm:flex-row gap-3">

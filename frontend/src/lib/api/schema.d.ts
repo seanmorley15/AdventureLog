@@ -2664,7 +2664,7 @@ export interface paths {
         put?: never;
         /**
          * Add the location to a collection
-         * @description Idempotent. The place owner must own the collection or be a member of it.
+         * @description Idempotent. The place owner must own the collection or be a member of it, else a 400 `owner_not_in_collection`.
          */
         post: operations["locations_collection_membership_post"];
         /**
@@ -5689,6 +5689,11 @@ export interface components {
             /** Format: double */
             longitude: number | null;
             category: components["schemas"]["Category"] | null;
+            /**
+             * Format: uuid
+             * @description The owner's uuid. Adding it to a collection needs them to own it or be a member.
+             */
+            owner: string;
             /** @description You travelled on a visit here that has started. */
             is_visited: boolean;
             visit_count: number;

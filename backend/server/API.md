@@ -113,6 +113,7 @@ Codes clients rely on (keep them stable):
 | `not_a_traveler` (403), `visit_has_travelers` (409)                                                                                       | `DELETE /api/visits/{id}/` by someone not on the visit (see [Travelers](#travelers)).                     |
 | `traveler_removal_not_allowed` (403), `visit_not_editable` (403)                                                                         | Taking someone else off a visit when you are neither the location owner nor whoever marked it; changing a visit none of whose travelers you can see (see [Travelers](#travelers)). |
 | `visit_in_future` (400), `visit_outside_trip` (400), `visit_not_in_trip` (400)                                                          | A visit dated after today (see [Travelers](#travelers)); a trip visit dated outside its trip; an `add-travelers` `visit_ids` entry that is not one of the trip's visits. |
+| `owner_not_in_collection` (400)                                                                                                         | `POST /api/locations/{id}/collections/{collection_id}/`: the location's owner neither owns the collection nor is a member of it. |
 
 ### Lists
 

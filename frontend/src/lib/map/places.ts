@@ -178,6 +178,8 @@ export type QuickAddPayload = {
 	google_maps_url?: string | null;
 	photos?: string[];
 	type?: string;
+	/** Provider place types. Sent for lodging only, to infer its type (hotel, hostel…); never location tags. */
+	types?: string[];
 	/** The category to file a new location under; the server defaults to "General" when absent. */
 	category?: Category | null;
 };
@@ -194,7 +196,8 @@ async function postQuickAdd<T>(
 	endpoint: string,
 	payload: QuickAddPayload,
 	options: QuickAddOptions,
-	failure: string
+	failure: string,
+	extra: Record<string, unknown> = {}
 ): Promise<QuickAddResult<T>> {
 	const body: Record<string, unknown> = {
 		name: payload.name,
@@ -207,7 +210,8 @@ async function postQuickAdd<T>(
 		phone_number: payload.phone_number,
 		google_maps_url: payload.google_maps_url,
 		photos: payload.photos || [],
-		is_public: false
+		is_public: false,
+		...extra
 	};
 	if (options.collectionId) body.collection = options.collectionId;
 	if (options.itineraryDate) body.itinerary_date = options.itineraryDate;
@@ -249,13 +253,15 @@ export function quickAddLodging(
 		'/api/lodgings/quick-add/',
 		payload,
 		options,
-		'Failed to create lodging'
+		'Failed to create lodging',
+		{ types: payload.types ?? [] }
 	);
 }
 
 /**
  * Quick add keeps only what the person chose: the provider's rating, review count and place types
- * are not sent, so they never become the saved location's own rating or tags.
+ * are not sent for a location, so they never become its own rating or tags. Lodging sends `types`
+ * to infer its type (`quickAddLodging`).
  */
 export function placeToQuickAddPayload(
 	place: PlaceSearchResult,
@@ -292,6 +298,7 @@ export function recommendationToQuickAddPayload(
 		phone_number: rec.phone_number,
 		google_maps_url: rec.google_maps_url,
 		photos: rec.photos,
+		types: rec.types,
 		category
 	};
 }
@@ -484,11 +491,22 @@ export function placeFromSearchParams(
 	};
 }
 
+const PLACEHOLDER_PREFIX = 'Location at ';
+
+/** The name given to a clicked point that no place was found for (the server knows it too). */
+export function coordinatePlaceholderName(lat: number, lng: number): string {
+	return `${PLACEHOLDER_PREFIX}${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+}
+
+export function isPlaceholderName(name: string): boolean {
+	return name.startsWith(PLACEHOLDER_PREFIX);
+}
+
 /**
  * The name to keep once a reverse-geocoded nearest place is found: a chosen search result keeps its
  * own name, and only a "Location at lat, lng" placeholder is replaced.
  */
 export function nameAfterEnrichment(current: string, resolved: string | null | undefined): string {
 	const name = (resolved ?? '').trim();
-	return current.startsWith('Location at ') && name ? name : current;
+	return isPlaceholderName(current) && name ? name : current;
 }

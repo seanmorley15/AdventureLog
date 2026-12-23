@@ -58,7 +58,8 @@ export const TRANSLATED_ERROR_CODES = {
 	media_quota_exceeded: 'api_errors.media_quota_exceeded',
 	traveler_removal_not_allowed: 'api_errors.traveler_removal_not_allowed',
 	visit_not_editable: 'api_errors.visit_not_editable',
-	visit_not_in_trip: 'api_errors.visit_not_in_trip'
+	visit_not_in_trip: 'api_errors.visit_not_in_trip',
+	owner_not_in_collection: 'api_errors.owner_not_in_collection'
 } as const satisfies Record<string, string>;
 
 /**

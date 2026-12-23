@@ -184,6 +184,7 @@ class LocationDuplicateApiTests(APITestCase):
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0]['id'], str(self.existing.id))
         self.assertEqual(matches[0]['name'], "Church of Saint Peter")
+        self.assertEqual(matches[0]['owner'], str(self.user.uuid))
         self.assertGreaterEqual(matches[0]['visit_count'], 1)
         self.assertIn('similar_name', matches[0]['reasons'])
 
