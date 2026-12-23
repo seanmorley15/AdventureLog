@@ -2418,6 +2418,7 @@
 		"order_conflict": "The plan changed while you were editing. Showing the latest version.",
 		"save_failed": "Couldn't save that change.",
 		"placement_saved": "Plan updated",
+		"added_not_placed": "Added to Ideas, but couldn't place it on Day {n}. You can move it from Ideas.",
 		"drop_plans_here": "Drag plans here",
 		"jump_to_day": "Jump to a day",
 		"connect_stops": "Connect stops",

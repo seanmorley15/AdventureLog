@@ -1062,6 +1062,23 @@ export function spanEndFromRecord(
 }
 
 /**
+ * The trip day a header-created record is placed on. A lodging or transport goes on the day that
+ * matches its own check-in or departure date (in its own zone), or null (stays in Ideas) when no
+ * trip day has that date. Anything else goes on `fallbackDay`, today's day.
+ */
+export function placementDayFor(
+	collection: Collection,
+	type: PlanObjectType,
+	record: PlanObject,
+	fallbackDay: number
+): number | null {
+	if (type !== 'lodging' && type !== 'transportation') return fallbackDay;
+	const date = bookedStart(type, record)?.date;
+	if (!date) return null;
+	return indexedDays(collection).find((day) => dateOnly(day.date) === date)?.index ?? null;
+}
+
+/**
  * A transport with both dates: the plan never changes its arrival, so its span is always its own
  * departure-to-arrival days and no end can be picked (the server's `has_fixed_length`, P2-h).
  */

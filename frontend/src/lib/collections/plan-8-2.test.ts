@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultPlanDay, directionsTarget, directionsUrl } from './plan';
+import { placementDayFor, defaultPlanDay, directionsTarget, directionsUrl } from './plan';
 
 const trip = { start_date: '2026-12-20', end_date: '2026-12-24', timezone: 'UTC' };
 
@@ -38,5 +38,26 @@ describe('directions', () => {
 		).toEqual({ latitude: 3, longitude: 4 });
 		expect(directionsTarget('location', { latitude: null, longitude: 2 } as never)).toBeNull();
 		expect(directionsTarget('note', { latitude: 1, longitude: 2 } as never)).toBeNull();
+	});
+});
+
+describe('placementDayFor', () => {
+	const col = {
+		itinerary_days: [
+			{ index: 1, date: '2026-12-20' },
+			{ index: 2, date: '2026-12-21' },
+			{ index: 3, date: '2026-12-22' }
+		]
+	} as never;
+	const inn = (check_in: string) => ({ check_in, timezone: null }) as never;
+	it('puts a booking on the day of its own start date', () => {
+		expect(placementDayFor(col, 'lodging', inn('2026-12-21T00:00:00Z'), 3)).toBe(2);
+	});
+	it('leaves a booking in Ideas when no trip day matches', () => {
+		expect(placementDayFor(col, 'lodging', inn('2027-01-05T00:00:00Z'), 3)).toBeNull();
+	});
+	it("keeps today's day for locations and notes", () => {
+		expect(placementDayFor(col, 'location', {} as never, 3)).toBe(3);
+		expect(placementDayFor(col, 'note', {} as never, 3)).toBe(3);
 	});
 });

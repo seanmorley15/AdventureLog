@@ -41,6 +41,7 @@
 		placementType,
 		showsDayPlanner,
 		spanEndFromRecord,
+		placementDayFor,
 		type PlanObject,
 		type PlanObjectType
 	} from '#lib/collections/plan.js';
@@ -626,10 +627,11 @@
 		objectId: string,
 		dayIndex: number | null,
 		isGlobal: boolean,
-		spanEnd: number | null = null
-	) {
-		if (!collection || !dayPlanner) return;
-		if (alreadyPlaced(type, objectId, dayIndex, isGlobal)) return;
+		spanEnd: number | null = null,
+		quiet = false
+	): Promise<boolean> {
+		if (!collection || !dayPlanner) return false;
+		if (alreadyPlaced(type, objectId, dayIndex, isGlobal)) return true;
 		const response = await fetch(`/api/collections/${collection.id}/itinerary-items/`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
@@ -643,14 +645,15 @@
 			})
 		});
 		if (!response.ok) {
-			addToast('error', $t('itinerary.save_failed'));
-			return;
+			if (!quiet) addToast('error', $t('itinerary.save_failed'));
+			return false;
 		}
 		const data = await response.json();
 		if (data?.id) {
 			collection.itinerary = [...(collection.itinerary ?? []), data];
 			collection = { ...collection };
 		}
+		return true;
 	}
 
 	async function addFromLink(type: PlanObjectType, id: string) {
@@ -900,17 +903,31 @@
 			: (collection?.itinerary_days?.find((day) => day.index === createDay)?.date ?? null)
 	);
 
+	// The new item is already saved (in Ideas). A trip without a day planner has no days, so it
+	// stays in Ideas with nothing to report. Otherwise it goes on today's day, or for lodging and
+	// transport on the day of its own dates (Ideas if no trip day matches, which is not an error).
 	async function placeNew(type: PlanObjectType, record: PlanObject) {
-		const day = createDay;
+		const today = createDay;
 		createDay = null;
+		if (today == null || !collection || !dayPlanner) return;
+		const day = placementDayFor(collection, type, record, today);
 		if (day == null) return;
-		await placeItem(
-			type,
-			String(record.id),
-			day,
-			false,
-			type === 'lodging' || type === 'transportation' ? spanEndFromRecord(type, record, day) : null
-		);
+		let placed = false;
+		try {
+			placed = await placeItem(
+				type,
+				String(record.id),
+				day,
+				false,
+				type === 'lodging' || type === 'transportation'
+					? spanEndFromRecord(type, record, day)
+					: null,
+				true
+			);
+		} catch {
+			placed = false;
+		}
+		if (!placed) addToast('error', $t('itinerary.added_not_placed', { values: { n: day } }));
 	}
 
 	function openCreate(type: CreateType) {
