@@ -39,6 +39,7 @@ import {
 	placementMove,
 	spanEndOptions,
 	followsOwnDates,
+	missedStopTarget,
 	hasFixedLength,
 	type PlanObject
 } from './plan';
@@ -1210,5 +1211,53 @@ describe('reviewTravelers (who the wrap-up review marks)', () => {
 
 	it('asks once with company and nobody remembered, never just you', () => {
 		expect(reviewTravelers(['me', 'ana'], 'me', [])).toEqual({ ask: true });
+	});
+});
+
+describe('missedStopTarget (Move to today)', () => {
+	const trip = { start_date: '2027-01-10', end_date: '2027-01-14', timezone: 'UTC' };
+	const now = new Date('2027-01-12T12:00:00Z'); // day 3
+	const stop = { day_index: 1, is_global: false, date: '2027-01-10' };
+
+	it('offers today for an unvisited stop on an earlier day of a trip in progress', () => {
+		expect(missedStopTarget(trip, stop, false, now)).toBe(3);
+	});
+
+	it('does not offer it for a visited stop, today, a later day, Ideas or trip-wide', () => {
+		expect(missedStopTarget(trip, stop, true, now)).toBeNull();
+		expect(missedStopTarget(trip, { ...stop, day_index: 3, date: '2027-01-12' }, false, now)).toBe(
+			null
+		);
+		expect(missedStopTarget(trip, { ...stop, day_index: 4, date: '2027-01-13' }, false, now)).toBe(
+			null
+		);
+		expect(missedStopTarget(trip, { ...stop, day_index: null }, false, now)).toBeNull();
+		expect(missedStopTarget(trip, { ...stop, is_global: true }, false, now)).toBeNull();
+	});
+
+	it('does not offer it before or after the trip, or without dates', () => {
+		expect(missedStopTarget(trip, stop, false, new Date('2027-01-05T12:00:00Z'))).toBeNull();
+		expect(missedStopTarget(trip, stop, false, new Date('2027-02-01T12:00:00Z'))).toBeNull();
+		expect(
+			missedStopTarget({ ...trip, start_date: null, end_date: null }, stop, false, now)
+		).toBeNull();
+	});
+});
+
+describe('placementMove position', () => {
+	const row = { type: 'note' as const, object: null };
+	const item = { day_index: 2, is_global: false, span_end_index: null };
+
+	it('sends order 0 for first, and moves within the same day', () => {
+		const payload = { day_index: 2, is_global: false, position: 'first' as const };
+		expect(placementMove(row, item, payload)).toMatchObject({ day_index: 2, order: 0 });
+	});
+
+	it('sends no order without a chosen position, and nothing for an unchanged placement', () => {
+		expect(placementMove(row, item, { day_index: 3, is_global: false })).toEqual({
+			day_index: 3,
+			is_global: false
+		});
+		expect(placementMove(row, item, { day_index: 2, is_global: false })).toBeNull();
 	});
 });

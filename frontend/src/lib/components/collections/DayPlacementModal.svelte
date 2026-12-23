@@ -22,7 +22,8 @@
 	import ChevronDown from '~icons/mdi/chevron-down';
 
 	interface Props {
-		mode: 'edit' | 'add';
+		/** `move` is an edit opened from "Move to day…": it also offers the position in the day. */
+		mode: 'edit' | 'add' | 'move';
 		row: PlanRow;
 		days: CollectionItineraryDay[];
 		dateFormat: DateFormatPreference;
@@ -38,11 +39,11 @@
 	// Days without dates: a trip with no start date. A booking already on a day there keeps the
 	// span the user chose (`followsOwnDates`).
 	const tripDated = $derived(days.some((d) => Boolean(d.date)));
-	const onADay = $derived(mode === 'edit' && Boolean(row.item?.day_index));
+	const onADay = $derived(mode !== 'add' && Boolean(row.item?.day_index));
 
 	// The dialog is mounted per edit, so the form starts from the props once.
 	function initialForm() {
-		const item = mode === 'edit' ? row.item : null;
+		const item = mode !== 'add' ? row.item : null;
 		const index = item ? item.day_index : initialDayIndex;
 		// A booking with both dates shows the end of its own length, even past the trip.
 		const dated = followsOwnDates(row.type, row.object, { tripDated, onADay });
@@ -66,6 +67,7 @@
 	let isOptional = $state(initial.isOptional);
 	let startTime = $state(initial.startTime);
 	let endTime = $state(initial.endTime);
+	let position = $state<'first' | 'last' | null>(null);
 
 	const dayIndex = $derived(where.startsWith('day:') ? Number(where.slice(4)) : null);
 	// A lodging or transport with both dates keeps its own length unless the user picks an end.
@@ -152,7 +154,8 @@
 							: null,
 				is_optional: where === 'global' ? false : isOptional,
 				start_time: onDay && startTime ? startTime : null,
-				end_time: onDay && endTime ? endTime : null
+				end_time: onDay && endTime ? endTime : null,
+				position: mode === 'move' && onDay ? position : null
 			});
 			if (ok) onClose();
 		} finally {
@@ -181,7 +184,11 @@
 						id="placement-title"
 						class="text-xs font-semibold tracking-wide text-base-content/60 uppercase"
 					>
-						{mode === 'add' ? $t('itinerary.add_to_plan') : $t('itinerary.edit_placement')}
+						{mode === 'add'
+							? $t('itinerary.add_to_plan')
+							: mode === 'move'
+								? $t('itinerary.move_to_day')
+								: $t('itinerary.edit_placement')}
 					</p>
 					{#if name}
 						<h1 class="truncate text-xl leading-tight font-bold">{name}</h1>
@@ -269,6 +276,28 @@
 									{#if selected}
 										<Check class="absolute top-1.5 right-1.5 h-4 w-4" style="color: {color}" />
 									{/if}
+								</button>
+							{/each}
+						</div>
+					{/if}
+					{#if mode === 'move' && dayIndex !== null}
+						<div
+							class="flex flex-wrap items-center gap-2"
+							role="group"
+							aria-label={$t('itinerary.position_in_day')}
+						>
+							{#each ['first', 'last'] as const as choice (choice)}
+								<button
+									type="button"
+									aria-pressed={position === choice}
+									class="btn btn-sm rounded-full {position === choice
+										? 'btn-primary'
+										: 'btn-outline'}"
+									onclick={() => (position = position === choice ? null : choice)}
+								>
+									{choice === 'first'
+										? $t('itinerary.position_first')
+										: $t('itinerary.position_last')}
 								</button>
 							{/each}
 						</div>

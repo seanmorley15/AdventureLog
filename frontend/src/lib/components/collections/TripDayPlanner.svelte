@@ -939,7 +939,7 @@
 	}
 
 	let placementEdit = $state<{
-		mode: 'edit' | 'add';
+		mode: 'edit' | 'add' | 'move';
 		row: PlanRow;
 		dayIndex: number | null;
 	} | null>(null);
@@ -974,6 +974,26 @@
 			if (item.logged_visit) followVisits();
 		}
 		return res.ok;
+	}
+
+	/** "Move to today": a missed past stop goes to today's day, keeping its time and length. */
+	async function moveToDay(row: PlanRow, dayIndex: number) {
+		const item = row.item;
+		if (!item) return;
+		const tripDated = days.some((day) => Boolean(day.date));
+		const body = placementMove(
+			row,
+			item,
+			{ day_index: dayIndex, is_global: false, span_end_index: undefined },
+			tripDated
+		);
+		if (!body) return;
+		const res = await send(
+			`/api/collections/${collection.id}/itinerary-items/${item.id}/`,
+			'PATCH',
+			body
+		);
+		if (res.ok) applyItemResponse(res.data);
 	}
 
 	// ---------------------------------------------------------------- day actions
@@ -1074,6 +1094,13 @@
 			res.data.moved,
 			from ? () => dayChange('days/move', { day: day.id, position: from }) : undefined
 		);
+	}
+
+	/** A day with a name or description asks before it is deleted; an unnamed day goes at once. */
+	let confirmingDay = $state<CollectionItineraryDay | null>(null);
+	function requestDeleteDay(day: CollectionItineraryDay) {
+		if (day.name?.trim() || day.description?.trim()) confirmingDay = day;
+		else void deleteDay(day);
 	}
 
 	async function deleteDay(day: CollectionItineraryDay) {
@@ -1674,6 +1701,9 @@
 		onEditPlacement={(target) =>
 			(placementEdit = { mode: 'edit', row: target, dayIndex: target.item?.day_index ?? null })}
 		onToggleOptional={toggleOptional}
+		onMovePlacement={(target) =>
+			(placementEdit = { mode: 'move', row: target, dayIndex: target.item?.day_index ?? null })}
+		onMoveToDay={moveToDay}
 		onAddAgain={(target) => (placementEdit = { mode: 'add', row: target, dayIndex: null })}
 		onRemove={removePlacement}
 		onRemoveFromCollection={removeFromCollection}
@@ -1968,6 +1998,9 @@
 									value={day.name ?? ''}
 									{@attach focusField}
 									onblur={(e) => commitDayField(day, 'name', e.currentTarget.value)}
+									onkeydown={(e) => {
+										if (e.key === 'Enter') e.currentTarget.blur();
+									}}
 								/>
 							{:else if day.name}
 								<span class="text-base-content/25" aria-hidden="true">·</span>
@@ -2003,6 +2036,9 @@
 									value={day.description ?? ''}
 									{@attach focusField}
 									onblur={(e) => commitDayField(day, 'description', e.currentTarget.value)}
+									onkeydown={(e) => {
+										if (e.key === 'Enter') e.currentTarget.blur();
+									}}
 								/>
 							{:else if day.description}
 								<span class="text-base-content/25" aria-hidden="true">·</span>
@@ -2182,7 +2218,7 @@
 													role="menuitem"
 													class="text-error"
 													disabled={dayCount <= 1}
-													onclick={() => deleteDay(day)}
+													onclick={() => requestDeleteDay(day)}
 												>
 													{$t('itinerary.delete_day')}
 												</button>
@@ -2426,6 +2462,42 @@
 	</div>
 {/if}
 
+{#if confirmingDay}
+	{@const day = confirmingDay}
+	<div class="modal modal-open" role="alertdialog" aria-modal="true">
+		<div class="modal-box max-w-md">
+			<h3 class="text-lg font-bold">
+				{$t('itinerary.delete_named_day_title', { values: { day: dayTitle(day) } })}
+			</h3>
+			<p class="py-3 text-sm text-base-content/70">
+				{[day.name, day.description].filter(Boolean).join(' · ')}
+			</p>
+			<p class="text-sm text-base-content/70">{$t('itinerary.delete_named_day_body')}</p>
+			<div class="modal-action">
+				<button type="button" class="btn btn-ghost" onclick={() => (confirmingDay = null)}>
+					{$t('adventures.cancel')}
+				</button>
+				<button
+					type="button"
+					class="btn btn-error"
+					onclick={() => {
+						confirmingDay = null;
+						void deleteDay(day);
+					}}
+				>
+					{$t('itinerary.delete_day')}
+				</button>
+			</div>
+		</div>
+		<button
+			type="button"
+			class="modal-backdrop"
+			aria-label={$t('adventures.cancel')}
+			onclick={() => (confirmingDay = null)}
+		></button>
+	</div>
+{/if}
+
 {#if removingStop}
 	<RemoveStopConfirm
 		name={removingStop?.object?.name ?? ''}
@@ -2544,7 +2616,7 @@
 	<ChecklistViewDialog
 		checklist={viewing.row.object as Checklist}
 		{user}
-		canToggle={canModify && !readMode}
+		canToggle={canModify}
 		onEdit={canModify && !readMode
 			? () => {
 					const row = viewing!.row;

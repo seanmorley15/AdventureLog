@@ -18,6 +18,7 @@
 		clockValue,
 		dateOnly,
 		directionsTarget,
+		missedStopTarget,
 		directionsUrl,
 		markVisitedAction,
 		rowVisit,
@@ -86,6 +87,10 @@
 		onEditObject?: (row: PlanRow) => void;
 		onViewObject?: (row: PlanRow) => void;
 		onEditPlacement?: (row: PlanRow) => void;
+		/** "Move to day…": the placement dialog with a position in the day. */
+		onMovePlacement?: (row: PlanRow) => void;
+		/** "Move to today" for a missed past stop, to the given day. */
+		onMoveToDay?: (row: PlanRow, dayIndex: number) => void;
 		onToggleOptional?: (row: PlanRow) => void;
 		onAddAgain?: (row: PlanRow) => void;
 		onRemove?: (row: PlanRow) => void;
@@ -118,6 +123,8 @@
 		onEditObject,
 		onViewObject,
 		onEditPlacement,
+		onMovePlacement,
+		onMoveToDay,
 		onToggleOptional,
 		onAddAgain,
 		onRemove,
@@ -327,6 +334,13 @@
 	const visit = $derived(shownVisit?.visit ?? null);
 	// A visit that has not started yet (older data) reads "Planned", not visited.
 	const planned = $derived(isLogged && visitIsPlanned(visit));
+
+	// A missed past stop (placed, not visited, on an earlier date) offers Move to today mid-trip.
+	const moveToToday = $derived(
+		collection && row.type === 'location'
+			? missedStopTarget(collection, item, Boolean(recordedVisit))
+			: null
+	);
 
 	const directions = $derived(directionsTarget(row.type, row.object));
 	function openDirections() {
@@ -844,6 +858,24 @@
 								{$t('itinerary.edit_placement')}
 							</button>
 						</li>
+						{#if !continuation}
+							<li>
+								<button type="button" role="menuitem" onclick={() => onMovePlacement?.(row)}>
+									{$t('itinerary.move_to_day')}
+								</button>
+							</li>
+						{/if}
+						{#if canModify && !continuation && moveToToday !== null}
+							<li>
+								<button
+									type="button"
+									role="menuitem"
+									onclick={() => onMoveToDay?.(row, moveToToday!)}
+								>
+									{$t('itinerary.move_to_today')}
+								</button>
+							</li>
+						{/if}
 						{#if !continuation && !item.is_global}
 							<li>
 								<button type="button" role="menuitem" onclick={() => onToggleOptional?.(row)}>

@@ -68,6 +68,8 @@ export type PlacementPayload = {
 	is_optional: boolean;
 	start_time: string | null;
 	end_time: string | null;
+	/** Where in the day's list the stop goes, when the user chose (Move to day); else it keeps or appends. */
+	position?: 'first' | 'last' | null;
 };
 
 export const SPAN_TYPES: PlanObjectType[] = ['lodging', 'transportation', 'location'];
@@ -1143,9 +1145,14 @@ export function spanEndOptions(
 export function placementMove(
 	row: Pick<PlanRow, 'type' | 'object'>,
 	item: Pick<CollectionItineraryItem, 'day_index' | 'is_global' | 'span_end_index'>,
-	payload: Pick<PlacementPayload, 'day_index' | 'is_global' | 'span_end_index'>,
+	payload: Pick<PlacementPayload, 'day_index' | 'is_global' | 'span_end_index' | 'position'>,
 	tripDated = true
-): { day_index: number | null; is_global: boolean; span_end_index?: number | null } | null {
+): {
+	day_index: number | null;
+	is_global: boolean;
+	span_end_index?: number | null;
+	order?: number;
+} | null {
 	const currentWhere = item.is_global ? 'global' : (item.day_index ?? null);
 	const nextWhere = payload.is_global ? 'global' : payload.day_index;
 	const spanChosen = payload.span_end_index !== undefined;
@@ -1158,12 +1165,39 @@ export function placementMove(
 			? spanEndFromRecord(row.type, row.object, item.day_index)
 			: (item.span_end_index ?? null);
 	const spanChanged = spanChosen && (payload.span_end_index ?? null) !== currentEnd;
-	if (currentWhere === nextWhere && !spanChanged) return null;
+	// The server clamps the position to the day's list, so a big number is "last".
+	const order =
+		payload.position && payload.day_index !== null
+			? payload.position === 'first'
+				? 0
+				: LAST_POSITION
+			: undefined;
+	if (currentWhere === nextWhere && !spanChanged && order === undefined) return null;
 	return {
 		day_index: payload.day_index,
 		is_global: payload.is_global,
-		...(spanChosen && { span_end_index: payload.span_end_index ?? null })
+		...(spanChosen && { span_end_index: payload.span_end_index ?? null }),
+		...(order !== undefined && { order })
 	};
+}
+
+const LAST_POSITION = 10000;
+
+/**
+ * The day "Move to today" puts a missed stop on: today's day, while the trip is in progress, for a
+ * stop that is placed on an earlier date and was not visited. Null for anything else.
+ */
+export function missedStopTarget(
+	collection: Pick<Collection, 'start_date' | 'end_date' | 'timezone'>,
+	item: Pick<CollectionItineraryItem, 'day_index' | 'is_global' | 'date'> | null | undefined,
+	visited: boolean,
+	now: Date = new Date()
+): number | null {
+	if (!item?.day_index || item.is_global || visited) return null;
+	const today = defaultPlanDay(collection, now);
+	const date = dateOnly(item.date);
+	if (today === null || !date) return null;
+	return date < tripToday(collection.timezone, now) ? today : null;
 }
 
 /** Ends past the trip's last day the "Ends on" list offers: up to the booking's own end and the chosen one. */
