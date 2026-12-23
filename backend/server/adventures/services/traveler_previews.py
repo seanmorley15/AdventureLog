@@ -118,6 +118,44 @@ def leave_preview_all(collections, user):
     return impact
 
 
+def hand_over_preview(collections, user, plan):
+    """
+    What handing over ``user``'s locations in ``collections`` would do before ``plan`` (a
+    ``lost_access_plan`` of their places) is carried out, as an account deletion runs them
+    (``hand_over.hand_over_memberships``). ``copies``: the copies the collections keep.
+    ``others_uploads``: what the hand-over deletes (``_hand_over_impact``). ``plan``: ``plan``
+    without the people whose visits at a location of ``user``'s all move to a copy (the visits
+    others were on), who stay on them there.
+    """
+    from adventures.models import Location, Visit
+
+    collections = list(collections)
+    moving = set()
+    for collection in collections:
+        moving.update(
+            hand_over.handed_over_visits(collection, user).filter(hand_over.someone_else_on(user))
+            .values_list('pk', flat=True)
+        )
+    user_field = Visit.travelers.field.m2m_reverse_name()
+    remaining = []
+    for location, users in plan:
+        if moving and location.user_id == user.pk:
+            still_on = set(
+                Visit.travelers.through.objects.filter(visit__location=location).exclude(visit__in=moving)
+                .values_list(user_field, flat=True)
+            )
+            users = [person for person in users if person.pk in still_on]
+        if users:
+            remaining.append((location, users))
+    return {
+        'copies': Location.collections.through.objects.filter(
+            collection__in=collections, location__user=user
+        ).count(),
+        'others_uploads': _hand_over_impact(collections, user)[0],
+        'plan': remaining,
+    }
+
+
 def leave_preview_all_places(locations, user):
     """``{locations, visits_deleted, others_uploads}`` for ``user`` coming off the visits at ``locations``."""
     return _leave_impact(locations, user)

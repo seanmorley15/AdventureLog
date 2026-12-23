@@ -193,7 +193,7 @@ class AccountPreviewTests(PreviewBase):
             {k: v for k, v in body.items() if k != 'people_released'},
             {
                 'locations': 1, 'collections': 1, 'shared_collections_left': 1, 'places_copied': 1,
-                'visits_detached': 1, 'visits_deleted': 1, 'others_uploads': 0,
+                'collection_copies': 0, 'visits_detached': 1, 'visits_deleted': 1, 'others_uploads': 0,
             },
         )
         self.assertEqual(self._state(), before)

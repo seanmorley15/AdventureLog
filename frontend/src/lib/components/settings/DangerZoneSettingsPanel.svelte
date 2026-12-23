@@ -73,6 +73,13 @@
 					})}
 				</p>
 			{/if}
+			{#if deletionPreview.collection_copies > 0}
+				<p>
+					{$t('traveler_impact.account_collection_copies', {
+						values: { count: deletionPreview.collection_copies }
+					})}
+				</p>
+			{/if}
 			{#if deletionPreview.visits_detached > 0}
 				<p>
 					{$t('traveler_impact.account_detached', {

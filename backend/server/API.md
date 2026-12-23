@@ -204,7 +204,7 @@ still counted (a place owner previewing the unlink of their place from a trip th
 | `GET /api/collections/{id}/leave-preview/`                       | `POST /api/collections/{id}/leave/`              | `{locations, others_uploads, my_uploads}`. Members.                                                                                         |
 | `GET /api/collections/{id}/members/{uuid}/removal-preview/`      | `DELETE /api/collections/{id}/members/{uuid}/`   | `{locations, others_uploads}` for that member. Owner only.                                                                                  |
 | `GET /api/collections/{id}/add-travelers-preview/?user_uuids=…`  | `POST /api/collections/{id}/add-travelers/`      | `{visits, locations, candidates}`. Repeat `user_uuids` (and `visit_ids`) per entry. `candidates` is every visit of the trip, `{id, location_id, location_name, start_date, end_date, already_on}`, to choose `visit_ids` from. Owner and editors. |
-| `GET /api/account/deletion-preview/`                             | `DELETE /api/account/`                           | `{people_released, places_copied, locations, collections, shared_collections_left, visits_detached, visits_deleted, others_uploads}`.        |
+| `GET /api/account/deletion-preview/`                             | `DELETE /api/account/`                           | `{people_released, places_copied, locations, collections, shared_collections_left, collection_copies, visits_detached, visits_deleted, others_uploads}`. |
 | `GET /api/account/privacy-preview/`                              | `PATCH /api/account/` with `profile_visibility: private` | `{left_shared_collections, revoked_collection_invites, copies, visits_deleted, others_uploads}`.                                     |
 
 `PATCH /api/account/` that makes the profile private also answers with `kept_copies`, next to `left_shared_collections`.
@@ -433,9 +433,14 @@ Restoring an account backup first runs the leave hand-over for every collection 
 taking them out of it: each keeps its own copy of their locations, with its stops and other people's visits. It then
 replaces only what a backup holds (their collections, the locations they own and what hangs off those, and their
 lodging, transport, notes and checklists outside other people's collections). What they added to other people's
-collections and records stays, and an account backup leaves it out. Deleting an account runs the same hand-over
-first, then removes everything the account added anywhere. _(Changed 2026-12-22: both deleted what the account owned
-in other people's trips, and a backup carried its lodging, transport, notes and checklists from them.)_
+collections and records stays. An account backup still carries their lodging, transport, notes and checklists in
+other people's collections, marked `in_others_collection: true` with the row's id as `original_id`: a restore skips
+one that is still theirs on this server, and restores any other loose, in no collection, as files without the flag
+always are. A visit they are still on at someone else's location keeps what they added to it, so the restore adds
+nothing to it. Deleting an account runs the same hand-over first, then removes everything the account added anywhere;
+its preview counts the copies in `collection_copies`, leaves the people kept on them out of `people_released` and
+`places_copied`, and adds what the hand-over deletes to `others_uploads`. _(Changed 2026-12-22: both deleted what
+the account owned in other people's trips.)_
 
 `GET /api/collections/{id}/leave-preview/` and `GET /api/collections/{id}/members/{uuid}/removal-preview/` change
 nothing and return `{locations, others_uploads}`: how many locations would be taken, and how many photos, files and

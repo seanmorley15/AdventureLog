@@ -36,11 +36,6 @@ def clear_user_adventure_data(user, restoring=False) -> None:
         outside_others_collections = Q(collection__isnull=True) | Q(collection__user=user)
         for model in (Checklist, Note, Transportation, Lodging):
             model.objects.filter(user=user).filter(outside_others_collections).delete()
-        # Ideas photos hang off the collection itself, which does not take them with it when deleted.
-        ContentImage.objects.filter(
-            user=user, content_type=ContentType.objects.get_for_model(Collection),
-            object_id__in=Collection.objects.filter(user=user).values('id'),
-        ).delete()
     else:
         for image in ContentImage.objects.filter(user=user):
             image.delete()
@@ -54,6 +49,12 @@ def clear_user_adventure_data(user, restoring=False) -> None:
         for model in (Checklist, Note, Transportation, Lodging):
             model.objects.filter(user=user).delete()
 
+    # Ideas photos hang off the collection itself, which does not take them with it: everyone's go
+    # with the collection, as everything else in it does.
+    ContentImage.objects.filter(
+        content_type=ContentType.objects.get_for_model(Collection),
+        object_id__in=Collection.objects.filter(user=user).values('id'),
+    ).delete()
     Location.objects.filter(user=user).delete()
     Collection.objects.filter(user=user).delete()
     Category.objects.filter(user=user).delete()

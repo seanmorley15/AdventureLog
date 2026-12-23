@@ -5627,7 +5627,7 @@ export interface components {
          */
         DefaultCurrencyEnum: "USD" | "EUR" | "GBP" | "JPY" | "AUD" | "CAD" | "CHF" | "CNY" | "HKD" | "SGD" | "SEK" | "NOK" | "DKK" | "NZD" | "INR" | "MXN" | "BRL" | "ZAR" | "AED" | "TRY" | "AFN" | "ALL" | "AMD" | "AOA" | "ARS" | "AWG" | "AZN" | "BAM" | "BBD" | "BDT" | "BGN" | "BHD" | "BIF" | "BMD" | "BND" | "BOB" | "BSD" | "BTN" | "BWP" | "BYN" | "BZD" | "CDF" | "CLP" | "COP" | "CRC" | "CUP" | "CVE" | "CZK" | "DJF" | "DOP" | "DZD" | "EGP" | "ERN" | "ETB" | "FJD" | "FKP" | "GEL" | "GHS" | "GIP" | "GMD" | "GNF" | "GTQ" | "GYD" | "HNL" | "HTG" | "HUF" | "IDR" | "ILS" | "IQD" | "IRR" | "ISK" | "JMD" | "JOD" | "KES" | "KGS" | "KHR" | "KMF" | "KPW" | "KRW" | "KWD" | "KYD" | "KZT" | "LAK" | "LBP" | "LKR" | "LRD" | "LSL" | "LYD" | "MAD" | "MDL" | "MGA" | "MKD" | "MMK" | "MNT" | "MOP" | "MRU" | "MUR" | "MVR" | "MWK" | "MYR" | "MZN" | "NAD" | "NGN" | "NIO" | "NPR" | "OMR" | "PAB" | "PEN" | "PGK" | "PHP" | "PKR" | "PLN" | "PYG" | "QAR" | "RON" | "RSD" | "RUB" | "RWF" | "SAR" | "SBD" | "SCR" | "SDG" | "SHP" | "SLE" | "SOS" | "SRD" | "SSP" | "STN" | "SVC" | "SYP" | "SZL" | "THB" | "TJS" | "TMT" | "TND" | "TOP" | "TTD" | "TWD" | "TZS" | "UAH" | "UGX" | "UYU" | "UZS" | "VES" | "VND" | "VUV" | "WST" | "XAF" | "XCD" | "XOF" | "XPF" | "YER" | "ZMW";
         DeletionPreview: {
-            /** @description People who would get their own copy of the places of yours they travelled to. */
+            /** @description People who would get their own copy of the places of yours they travelled to (not those who stay on a copy a collection shared with you keeps). */
             people_released: components["schemas"]["Traveler"][];
             /** @description Places of yours that someone would get a copy of. */
             places_copied: number;
@@ -5637,11 +5637,13 @@ export interface components {
             collections: number;
             /** @description Trips shared with you that you would leave. */
             shared_collections_left: number;
+            /** @description Copies of your locations that collections shared with you keep, with other people's visits. */
+            collection_copies: number;
             /** @description Visits at other people's places that others also travelled on. They stay, without you. */
             visits_detached: number;
             /** @description Visits at other people's places that only you travelled on. They go. */
             visits_deleted: number;
-            /** @description Photos, attachments and activities other people added to those visits. They go too. */
+            /** @description Photos, attachments and activities other people added to those visits, and to visits at your locations in collections shared with you that only you travelled on. They go too. */
             others_uploads: number;
         };
         Description: {

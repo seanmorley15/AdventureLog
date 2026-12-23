@@ -465,9 +465,23 @@ class BackupRestorer(DayPlanRestore):
         export_id = data.get('collection_export_id')
         return self.collections.get(export_id) if export_id is not None else None
 
+    def _not_kept(self, model, key):
+        """
+        The file's ``key`` rows without the ones a restore kept in place: marked ``in_others_collection``
+        and still the importer's on this server (``original_id``, Q35). The rest, older files'
+        included, are restored as before (one from someone else's collection loose, in no collection).
+        """
+        rows = self.data.get(key, [])
+        marked = {as_uuid(data.get('original_id')) for data in rows if data.get('in_others_collection')} - {None}
+        kept = set(model.objects.filter(pk__in=marked, user=self.user).values_list('pk', flat=True))
+        return [
+            data for data in rows
+            if not (data.get('in_others_collection') and as_uuid(data.get('original_id')) in kept)
+        ]
+
     def _transportation(self):
         content_type = ContentType.objects.get_for_model(Transportation)
-        for data in self.data.get('transportation', []):
+        for data in self._not_kept(Transportation, 'transportation'):
             price, price_currency = ser.parse_money(data.get('price'), data.get('price_currency'))
             transportation = Transportation.objects.create(
                 user=self.user,
@@ -497,7 +511,7 @@ class BackupRestorer(DayPlanRestore):
 
     def _notes(self):
         content_type = ContentType.objects.get_for_model(Note)
-        for data in self.data.get('notes', []):
+        for data in self._not_kept(Note, 'notes'):
             note = Note.objects.create(
                 user=self.user,
                 name=data['name'],
@@ -512,7 +526,7 @@ class BackupRestorer(DayPlanRestore):
             self.summary['notes'] += 1
 
     def _checklists(self):
-        for data in self.data.get('checklists', []):
+        for data in self._not_kept(Checklist, 'checklists'):
             checklist = Checklist.objects.create(
                 user=self.user,
                 name=data['name'],
@@ -536,7 +550,7 @@ class BackupRestorer(DayPlanRestore):
 
     def _lodging(self):
         content_type = ContentType.objects.get_for_model(Lodging)
-        for data in self.data.get('lodging', []):
+        for data in self._not_kept(Lodging, 'lodging'):
             price, price_currency = ser.parse_money(data.get('price'), data.get('price_currency'))
             lodging = Lodging.objects.create(
                 user=self.user,

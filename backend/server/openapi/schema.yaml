@@ -16993,7 +16993,8 @@ components:
           items:
             $ref: '#/components/schemas/Traveler'
           description: People who would get their own copy of the places of yours
-            they travelled to.
+            they travelled to (not those who stay on a copy a collection shared with
+            you keeps).
         places_copied:
           type: integer
           description: Places of yours that someone would get a copy of.
@@ -17006,6 +17007,10 @@ components:
         shared_collections_left:
           type: integer
           description: Trips shared with you that you would leave.
+        collection_copies:
+          type: integer
+          description: Copies of your locations that collections shared with you keep,
+            with other people's visits.
         visits_detached:
           type: integer
           description: Visits at other people's places that others also travelled
@@ -17017,8 +17022,10 @@ components:
         others_uploads:
           type: integer
           description: Photos, attachments and activities other people added to those
-            visits. They go too.
+            visits, and to visits at your locations in collections shared with you
+            that only you travelled on. They go too.
       required:
+      - collection_copies
       - collections
       - locations
       - others_uploads

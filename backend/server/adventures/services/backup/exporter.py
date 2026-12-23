@@ -1,9 +1,10 @@
 """Building the JSON of a backup from the database.
 
 One exporter serves both kinds of file. A whole-account backup carries everything the user
-owns, including who their collections are shared with, but not the lodging, transport, notes and
-checklists they added to other people's collections: a restore leaves those where they are. A
-collection archive carries one collection and what belongs to it, and leaves out sharing so the
+owns, including who their collections are shared with. Their lodging, transport, notes and
+checklists in other people's collections are marked ``in_others_collection`` with their own id as
+``original_id``: a restore leaves those rows in place (Q35), so it skips one that is still there.
+A collection archive carries one collection and what belongs to it, and leaves out sharing so the
 file can be passed around without handing over access.
 
 Both carry only the user's own travel: the visits they travelled on. A whole-account backup also
@@ -53,12 +54,10 @@ class BackupExporter:
                 Location.objects.filter(visits__travelers=user).exclude(user=user).distinct()
                 .select_related('city', 'region', 'country', 'category').order_by('name', 'pk')
             )
-            # Not what they added to other people's collections: a restore leaves that in place (Q35).
-            mine = Q(collection__isnull=True) | Q(collection__user=user)
-            self.transportation = list(user.transportation_set.filter(mine).order_by(*CREATED))
-            self.notes = list(user.note_set.filter(mine).order_by(*CREATED))
-            self.checklists = list(user.checklist_set.filter(mine).order_by(*CREATED))
-            self.lodging = list(user.lodging_set.filter(mine).order_by(*CREATED))
+            self.transportation = list(user.transportation_set.order_by(*CREATED))
+            self.notes = list(user.note_set.order_by(*CREATED))
+            self.checklists = list(user.checklist_set.order_by(*CREATED))
+            self.lodging = list(user.lodging_set.order_by(*CREATED))
         else:
             self.collections = [collection]
             self.locations = list(
@@ -379,6 +378,12 @@ class BackupExporter:
     def _collection_ref(self, obj):
         return self.collection_export_ids.get(obj.collection_id)
 
+    def _others_collection_marker(self, obj):
+        """For a whole-account backup, marks a row in someone else's collection with its id (absent otherwise)."""
+        if self.whole_account and obj.collection_id and obj.collection_id not in self.collection_export_ids:
+            return {'in_others_collection': True, 'original_id': str(obj.id)}
+        return {}
+
     def _transportation(self, index, transport):
         origin_lat, origin_lon = ser.lat_lon_strings(transport.origin)
         destination_lat, destination_lon = ser.lat_lon_strings(transport.destination)
@@ -408,6 +413,7 @@ class BackupExporter:
             'to_location': transport.to_location,
             'is_public': transport.is_public,
             'collection_export_id': self._collection_ref(transport),
+            **self._others_collection_marker(transport),
             'images': ser.serialize_images(transport.images),
             'attachments': ser.serialize_attachments(transport.attachments),
         }
@@ -423,6 +429,7 @@ class BackupExporter:
             'is_public': note.is_public,
             'is_private': note.is_private,
             'collection_export_id': self._collection_ref(note),
+            **self._others_collection_marker(note),
             'images': ser.serialize_images(note.images),
             'attachments': ser.serialize_attachments(note.attachments),
         }
@@ -434,6 +441,7 @@ class BackupExporter:
             'date': ser.iso(checklist.date),
             'is_public': checklist.is_public,
             'collection_export_id': self._collection_ref(checklist),
+            **self._others_collection_marker(checklist),
             'items': [
                 {'name': item.name, 'is_checked': item.is_checked, 'is_private': item.is_private}
                 for item in checklist.checklistitem_set.order_by(*CREATED)
@@ -462,6 +470,7 @@ class BackupExporter:
             'location': lodging.location,
             'is_public': lodging.is_public,
             'collection_export_id': self._collection_ref(lodging),
+            **self._others_collection_marker(lodging),
             'images': ser.serialize_images(lodging.images),
             'attachments': ser.serialize_attachments(lodging.attachments),
         }
