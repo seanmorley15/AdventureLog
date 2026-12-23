@@ -129,10 +129,15 @@ def format_money(amount, currency: Optional[str] = None) -> str:
 
 
 def format_distance(meters: Optional[float], imperial: bool = False) -> str:
-    """"5.2 km", or "3.2 mi" for people on imperial units; empty without a distance."""
+    """
+    "5.2 km" or "3.2 mi" (as the app's ``formatDistance``); a short one is in whole "400 m" or
+    "300 ft". Empty without a distance.
+    """
     if meters is None:
         return ''
-    return f'{meters / 1609.344:,.1f} mi' if imperial else f'{meters / 1000:,.1f} km'
+    if imperial:
+        return f'{round(meters / 0.3048)} ft' if meters < 160.9344 else f'{meters / 1609.344:,.1f} mi'
+    return f'{round(meters)} m' if meters < 1000 else f'{meters / 1000:,.1f} km'
 
 
 def format_elevation(meters: Optional[float], imperial: bool = False) -> str:

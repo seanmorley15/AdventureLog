@@ -520,6 +520,33 @@ class TripBookAfterTheTripTests(BookFixtureMixin, TestCase):
             cache.photo(second)
         self.assertEqual(fetch.call_count, 2)
 
+    def test_an_uploaded_photo_is_printed_before_a_linked_one_and_the_next_stands_in(self):
+        place = self.eiffel
+        place_type = ContentType.objects.get_for_model(Location)
+        linked = ContentImage.objects.create(
+            user=self.user, immich_id='asset-1', is_primary=True, content_type=place_type, object_id=place.id,
+        )
+        uploaded = ContentImage.objects.create(user=self.user, image='images/x.jpg', content_type=place_type, object_id=place.id)
+        place = Location.objects.prefetch_related('images').get(pk=place.pk)
+        self.assertEqual(MediaCache._stored_image(place), uploaded)
+        # The uploaded file cannot be read, the linked photo answers: it stands in.
+        ImmichIntegration.objects.create(user=self.user, server_url='http://127.0.0.1:9/api', api_key='key')
+        jpeg = io.BytesIO()
+        PILImage.new('RGB', (40, 30), 'red').save(jpeg, 'JPEG')
+        with mock.patch('adventures.services.images.metadata.fetch_immich_preview', return_value=jpeg.getvalue()):
+            self.assertEqual(MediaCache().thumbnail(place).width, 40)
+        self.assertEqual(linked.immich_id, 'asset-1')
+
+
+class PdfDistanceTests(SimpleTestCase):
+    def test_short_distances_are_whole_metres_or_feet_like_the_app(self):
+        from adventures.services.exports.pdf.text import format_distance
+
+        self.assertEqual(format_distance(5200), '5.2 km')
+        self.assertEqual(format_distance(400), '400 m')
+        self.assertEqual(format_distance(5200, imperial=True), '3.2 mi')
+        self.assertEqual(format_distance(30.48, imperial=True), '100 ft')
+
 
 def utc(year, month, day, hour=0, minute=0):
     return datetime(year, month, day, hour, minute, tzinfo=dt_timezone.utc)

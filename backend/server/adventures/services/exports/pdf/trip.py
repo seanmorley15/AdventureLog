@@ -340,6 +340,9 @@ def _days(ctx: Ctx, day_groups: List[Dict[str, Any]], numbering: Dict[str, List[
         elif not day['items']:
             out.append(Paragraph('Nothing planned for this day.', s['Hint']))
             out.append(Spacer(1, 8))
+        elif not items:
+            out.append(Paragraph('Bookings for this day are listed at the back.', s['Hint']))
+            out.append(Spacer(1, 8))
         for index, entry in enumerate(items, start=1):
             model, obj, item = entry['type'], entry['object'], entry.get('item')
             if model == 'location':
@@ -372,18 +375,7 @@ def _happened(ctx: Ctx, log: Dict[str, List]) -> List:
         out.append(Spacer(1, 8))
     for trail in log['trails']:
         out.append(Paragraph('Trail: ' + (link(trail.link, trail.name) if trail.link else pdf_markup(trail.name)), s['ItemBody']))
-    photos = []
-    fetches = 0
-    for image in log['photos']:
-        if not image.image:
-            if fetches == PHOTOS_PER_DAY:
-                continue  # A linked photo costs a request to its server: only a few tries a day.
-            fetches += 1
-        photo = ctx.media.photo(image)
-        if photo:
-            photos.append(photo)
-        if len(photos) == PHOTOS_PER_DAY:
-            break
+    photos = [photo for photo in map(ctx.media.photo, log['photos'][:PHOTOS_PER_DAY]) if photo]
     if photos:
         cell = ctx.width / PHOTOS_PER_DAY
         strip = Table([[photo.flowable(cell - 8, max_height=110) for photo in photos]], colWidths=[cell] * len(photos), hAlign='LEFT')

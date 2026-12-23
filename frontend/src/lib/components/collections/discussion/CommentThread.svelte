@@ -89,19 +89,9 @@
 			const res = await fetch(`/api/collections/${collectionId}/comments/?${params}`);
 			if (!res.ok) throw new Error(String(res.status));
 			data = await res.json();
-			await scrollToLinkedComment();
 		} catch {
 			failed = true;
 		}
-	}
-
-	// The inbox links to #comment-<id>; the comments arrive after the page, so scroll once they are here.
-	let scrolledToLink = false;
-	async function scrollToLinkedComment() {
-		if (scrolledToLink || !page.url.hash.startsWith('#comment-')) return;
-		scrolledToLink = true;
-		await tick();
-		document.getElementById(page.url.hash.slice(1))?.scrollIntoView({ block: 'center' });
 	}
 
 	async function send(method: string, url: string, payload?: unknown) {
@@ -219,11 +209,17 @@
 		return index ? $t('story.day_n', { values: { n: index } }) : null;
 	}
 
-	onMount(load);
+	onMount(async () => {
+		await load();
+		// The inbox links to #comment-<id>; the comments arrive after the page, so scroll once they are here.
+		if (!page.url.hash.startsWith('#comment-')) return;
+		await tick();
+		document.getElementById(page.url.hash.slice(1))?.scrollIntoView({ block: 'center' });
+	});
 </script>
 
 {#snippet comment(item: CollectionComment, isReply: boolean)}
-	<div id="comment-{item.id}" class="flex scroll-mt-24 gap-3">
+	<div id="comment-{item.id}" class="flex gap-3">
 		<PersonAvatar person={item.author} size={isReply ? 'sm' : 'md'} />
 		<div class="min-w-0 flex-1">
 			<div class="rounded-2xl bg-base-200 px-3 py-2">

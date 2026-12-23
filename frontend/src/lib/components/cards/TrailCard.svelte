@@ -23,10 +23,6 @@
 
 	const dateFormat = $derived(dateFormatFromUser(page.data?.user));
 
-	function getDistance(meters: number) {
-		return formatDistance(measurementSystem, meters);
-	}
-
 	function getElevation(meters: number) {
 		return measurementSystem === 'imperial'
 			? `${(meters * 3.28084).toFixed(1)} ft`
@@ -71,7 +67,7 @@
 							<div class="flex items-center gap-2 text-sm">
 								<MapPin class="w-3 h-3 text-base-content/60" />
 								<span class="text-base-content/80">
-									{getDistance(trail.wanderer_data.distance)}
+									{formatDistance(measurementSystem, trail.wanderer_data.distance)}
 								</span>
 							</div>
 

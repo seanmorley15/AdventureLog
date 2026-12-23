@@ -45,25 +45,34 @@ def printable(content_image) -> bool:
     return bool(content_image.image or content_image.immich_id)
 
 
+IMMICH_ATTEMPTS = 40  # one book asks Immich this many times at most; later linked photos are left out
+
+
 class MediaCache:
     """Loads and shrinks the photos of one book. With ``enabled`` off every lookup answers None."""
 
     def __init__(self, enabled: bool = True):
         self.enabled = enabled
         self._cache: Dict[Any, Optional[Photo]] = {}
+        # Owner id -> their Immich integration; None when they have none or it did not answer (not asked again).
         self._immich: Dict[Any, Any] = {}
-        self._unreachable: set = set()  # owners whose Immich did not answer: not asked again this book
+        self._attempts = 0
 
     @staticmethod
-    def _stored_image(obj):
+    def _candidates(obj):
         """
-        The best image of a record: its primary one, else the first that can be printed. A story's
-        place also holds its visits' photos (``gallery``), which are never its primary.
+        The images of a record that can be printed, uploaded files before Immich-linked ones (those
+        cost a request), the primary first within each. A story's place also holds its visits'
+        photos (``gallery``), which are never its primary.
         """
         images = [i for i in obj.images.all() if printable(i)]
-        if not images:
-            return None
-        return next((i for i in images if i.is_primary and getattr(i, 'gallery_visit', None) is None), images[0])
+        images.sort(key=lambda i: (not i.image, not (i.is_primary and getattr(i, 'gallery_visit', None) is None)))
+        return images
+
+    @classmethod
+    def _stored_image(cls, obj):
+        images = cls._candidates(obj)
+        return images[0] if images else None
 
     def _open(self, content_image):
         """
@@ -75,14 +84,16 @@ class MediaCache:
         from adventures.services.images.metadata import fetch_immich_preview
         from integrations.facade import immich_integration_for
 
-        if content_image.user_id not in self._immich:
-            self._immich[content_image.user_id] = immich_integration_for(content_image.user_id)
-        if content_image.user_id in self._unreachable:
+        uid = content_image.user_id
+        if uid not in self._immich:
+            self._immich[uid] = immich_integration_for(uid)
+        if self._immich[uid] is None or self._attempts >= IMMICH_ATTEMPTS:
             return None
+        self._attempts += 1
         try:
-            data = fetch_immich_preview(self._immich[content_image.user_id], content_image.immich_id)
+            data = fetch_immich_preview(self._immich[uid], content_image.immich_id)
         except (requests.ConnectionError, requests.Timeout):
-            self._unreachable.add(content_image.user_id)
+            self._immich[uid] = None
             return None
         return io.BytesIO(data) if data else None
 
@@ -92,21 +103,19 @@ class MediaCache:
         photo = None
         try:
             fh = self._open(content_image)
-            if fh is None:
-                self._cache[key] = None
-                return None
-            with fh, PILImage.open(fh) as source:
-                source = ImageOps.exif_transpose(source)
-                if crop:
-                    # Fill a box of this width:height ratio, cutting the overflow off the edges.
-                    box_w = size
-                    box_h = max(int(size * crop[1] / crop[0]), 1)
-                    fitted = ImageOps.fit(source.convert('RGB'), (box_w, box_h), PILImage.LANCZOS)
-                    photo = _encode(fitted)
-                    fitted.close()
-                else:
-                    source.thumbnail((size, size), PILImage.LANCZOS)
-                    photo = _encode(source)
+            if fh is not None:
+                with fh, PILImage.open(fh) as source:
+                    source = ImageOps.exif_transpose(source)
+                    if crop:
+                        # Fill a box of this width:height ratio, cutting the overflow off the edges.
+                        box_w = size
+                        box_h = max(int(size * crop[1] / crop[0]), 1)
+                        fitted = ImageOps.fit(source.convert('RGB'), (box_w, box_h), PILImage.LANCZOS)
+                        photo = _encode(fitted)
+                        fitted.close()
+                    else:
+                        source.thumbnail((size, size), PILImage.LANCZOS)
+                        photo = _encode(source)
         except Exception:  # noqa: BLE001 - a missing or broken file just means no photo
             logger.warning('Could not read image %s for the PDF', getattr(content_image, 'pk', '?'), exc_info=True)
         self._cache[key] = photo
@@ -116,8 +125,11 @@ class MediaCache:
         """A small photo of a place or stay, or None."""
         if not self.enabled:
             return None
-        image = self._stored_image(obj)
-        return self.photo(image) if image else None
+        for image in self._candidates(obj):
+            photo = self.photo(image)
+            if photo:
+                return photo
+        return None
 
     def photo(self, content_image) -> Optional[Photo]:
         """A small copy of one photo, or None."""

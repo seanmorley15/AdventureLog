@@ -4292,6 +4292,10 @@ export interface components {
             readonly promoted_visit: string | null;
             /** Format: uuid */
             readonly promoted_location: string | null;
+            /** Format: uuid */
+            readonly visit_location: string | null;
+            /** Format: uuid */
+            readonly day_collection: string | null;
         };
         /** @description What an activity file contains, without saving anything. */
         ActivityAnalysis: {

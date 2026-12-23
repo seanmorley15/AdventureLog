@@ -146,8 +146,11 @@ def make_wanderer_request(
     integration: WandererIntegration,
     endpoint: str,
     method: str = 'GET',
+    skip_if_down: bool = False,
     **kwargs,
 ):
+    """``skip_if_down`` is for passive callers (page serialisation): they give up at once while the
+    host is marked down. Interactive calls always try, and any success clears the mark."""
     if not integration:
         raise IntegrationError('No Wanderer integration found.')
 
@@ -157,7 +160,7 @@ def make_wanderer_request(
     url = f"{base_url}{endpoint}"
     headers = {**_auth_headers(integration.api_key), **kwargs.pop('headers', {})}
 
-    if cache.get(_host_down_key(base_url)):
+    if skip_if_down and cache.get(_host_down_key(base_url)):
         raise IntegrationError('Wanderer server did not answer recently.')
 
     try:
@@ -170,6 +173,7 @@ def make_wanderer_request(
                 **kwargs,
             )
         response.raise_for_status()
+        cache.delete(_host_down_key(base_url))
         return response
     except requests.HTTPError as exc:
         if exc.response is not None and exc.response.status_code in (401, 403):
@@ -238,6 +242,7 @@ def fetch_trail_by_id(
                     detail_path,
                     headers=headers,
                     params=TRAIL_EXPAND_AUTHOR,
+                    skip_if_down=use_cache,
                 )
                 break
             except IntegrationError as exc:
@@ -288,12 +293,13 @@ def fetch_trail_gpx(
     integration: WandererIntegration,
     trail_id: str,
     gpx_filename: str,
+    skip_if_down: bool = False,
 ) -> bytes:
     if not gpx_filename:
         raise IntegrationError('GPX filename is required.')
 
     endpoint = GPX_FILES_PATH.format(trail_id=trail_id, gpx_filename=gpx_filename)
-    response = make_wanderer_request(integration, endpoint)
+    response = make_wanderer_request(integration, endpoint, skip_if_down=skip_if_down)
     return response.content
 
 
@@ -343,7 +349,7 @@ def fetch_trail_geojson(
             return None if cached_geojson == GPX_FAILED_MARKER else cached_geojson
 
     try:
-        gpx_content = fetch_trail_gpx(integration, trail_id, gpx_filename)
+        gpx_content = fetch_trail_gpx(integration, trail_id, gpx_filename, skip_if_down=use_cache)
         geojson_data = gpx_bytes_to_geojson(gpx_content)
     except IntegrationError as exc:
         logger.warning("Could not download GPX for trail %s: %s", trail_id, exc)

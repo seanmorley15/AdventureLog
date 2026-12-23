@@ -2,7 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { apiErrorMessage } from '#lib/api/index.js';
-	import { SPORT_TYPE_CHOICES } from '#lib';
+	import { getActivityLabel } from '#lib';
 	import { localTimeZone } from '#lib/dateUtils.js';
 	import { addToast } from '#lib/toasts.js';
 	import type { Activity, ActivityAnalysis, StravaActivity, Trail } from '#lib/types.js';
@@ -86,13 +86,13 @@
 	let saving = $state(false);
 
 	const previewGeojson = $derived(analysis?.geojson ?? (editing ? activity?.geojson : null));
-	const sportLabel = (key: string) =>
-		SPORT_TYPE_CHOICES.find((choice) => choice.key === key)?.label ?? key;
 
 	function suggestName() {
 		if (draft.name.trim()) return;
-		draft.name = defaultActivityName(sportLabel(draft.sportType), draft.startDate, (key, values) =>
-			$t(key, values ? { values } : undefined)
+		draft.name = defaultActivityName(
+			getActivityLabel(draft.sportType),
+			draft.startDate,
+			(key, values) => $t(key, values ? { values } : undefined)
 		);
 	}
 

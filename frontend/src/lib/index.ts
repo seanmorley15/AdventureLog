@@ -1402,6 +1402,11 @@ export function getActivityColor(activityType: string) {
 	return activity ? activity.color : '#6B7280'; // Default gray if not found
 }
 
+export function getActivityLabel(activityType: string) {
+	const activity = SPORT_TYPE_CHOICES.find((a) => a.key === activityType);
+	return activity ? activity.label : activityType;
+}
+
 export function getActivityIcon(activityType: string) {
 	const activity = SPORT_TYPE_CHOICES.find((a) => a.key === activityType);
 	return activity ? activity.icon : '🏅'; // Default medal if not found

@@ -381,7 +381,9 @@ class ActivitySerializer(ActivityCoordinateMixin, CustomModelSerializer):
     day_index = serializers.SerializerMethodField()
     promoted_visit = serializers.SerializerMethodField()
     promoted_location = serializers.SerializerMethodField()
-    
+    visit_location = serializers.UUIDField(source='visit.location_id', read_only=True, allow_null=True)
+    day_collection = serializers.UUIDField(source='day.collection_id', read_only=True, allow_null=True)
+
     class Meta:
         model = Activity
         fields = [
@@ -392,6 +394,7 @@ class ActivitySerializer(ActivityCoordinateMixin, CustomModelSerializer):
             'max_heart_rate', 'calories',
             'start_lat', 'start_lng', 'end_lat', 'end_lng', 'external_service_id', 'source_attribution',
             'geojson', 'day_index', 'promoted_activity', 'promoted_visit', 'promoted_location',
+            'visit_location', 'day_collection',
         ]
         read_only_fields = ['id', 'user', 'promoted_activity', 'day_index', 'promoted_visit', 'promoted_location']
 

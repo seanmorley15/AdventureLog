@@ -27,9 +27,9 @@
 	import {
 		formatDistance,
 		getActivityColor,
+		getActivityLabel,
 		normalizeBasemapType,
-		osmTagToEmoji,
-		SPORT_TYPE_CHOICES
+		osmTagToEmoji
 	} from '#lib';
 	import { withoutDrawnCopies } from '#lib/activity-tracks.js';
 	import { page } from '$app/state';
@@ -172,32 +172,17 @@
 		pins = data.props.pins;
 	});
 	let activities: Activity[] = $state([]);
-	// Where each clicked track leads (the activity's page), found when its popup first opens.
-	let trackHrefs: Record<string, string | null> = $state({});
-
-	function sportLabel(key: string): string {
-		return SPORT_TYPE_CHOICES.find((choice) => choice.key === key)?.label ?? key;
-	}
-
 	// The sport types on the map, for the legend.
 	let trackSportTypes = $derived([
 		...new Set(activities.filter((a) => a.geojson).map((a) => a.sport_type))
 	]);
 
-	async function resolveTrackHref(activity: Activity) {
-		if (activity.id in trackHrefs) return;
-		let href: string | null = null;
-		if (activity.promoted_location) {
-			href = `/locations/${activity.promoted_location}#visit-${activity.promoted_visit}`;
-		} else if (activity.collection) {
-			href = `/collections/${activity.collection}`;
-		} else if (activity.visit) {
-			const visit = await fetch(`/api/visits/${activity.visit}/`)
-				.then((response) => (response.ok ? response.json() : null))
-				.catch(() => null);
-			if (visit?.location) href = `/locations/${visit.location}#visit-${activity.visit}`;
-		}
-		trackHrefs[activity.id] = href;
+	// Where a track's popup leads: the place it was logged at, else the trip's plan or Ideas.
+	function trackHref(activity: Activity): string | null {
+		if (activity.visit_location) return `/locations/${activity.visit_location}`;
+		if (activity.day_collection) return `/collections/${activity.day_collection}?view=plan`;
+		if (activity.collection) return `/collections/${activity.collection}`;
+		return null;
 	}
 	let imageMapPins: ImageMapPin[] = $state([]);
 	let imagePinsLoaded = $state(false);
@@ -1316,18 +1301,18 @@
 											}}
 											hoverCursor="pointer"
 										>
-											<Popup openOn="click" onopen={() => resolveTrackHref(activity)}>
+											<Popup openOn="click">
 												<div class="text-base-content flex flex-col gap-1">
 													<span class="font-semibold">{activity.name}</span>
 													<span class="text-xs">
-														{sportLabel(activity.sport_type)}{#if activity.distance}
+														{getActivityLabel(activity.sport_type)}{#if activity.distance}
 															· {formatDistance(
 																data.user?.measurement_system,
 																activity.distance
 															)}{/if}
 													</span>
-													{#if trackHrefs[activity.id]}
-														<a class="link link-primary text-sm" href={trackHrefs[activity.id]}>
+													{#if trackHref(activity)}
+														<a class="link link-primary text-sm" href={trackHref(activity)}>
 															{$t('map.view_details')}
 														</a>
 													{/if}
@@ -1354,7 +1339,7 @@
 									class="inline-block h-1 w-5 rounded"
 									style="background-color: {getActivityColor(sport)}"
 								></span>
-								{sportLabel(sport)}
+								{getActivityLabel(sport)}
 							</span>
 						{/each}
 					</div>

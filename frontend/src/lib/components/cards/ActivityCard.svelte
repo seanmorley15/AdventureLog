@@ -4,9 +4,9 @@
 	import {
 		getActivityColor,
 		getActivityIcon,
+		getActivityLabel,
 		getDistance,
-		getElevation,
-		SPORT_TYPE_CHOICES
+		getElevation
 	} from '#lib';
 	import { dateFormatFromUser } from '#lib/dateFormat.js';
 	import { formatDateInTimezone } from '#lib/dateUtils.js';
@@ -49,10 +49,7 @@
 	const imperial = $derived(measurementSystem === 'imperial');
 	const elevationUnit = $derived(imperial ? 'ft' : 'm');
 	const trail = $derived(activity.trail ? trails.find((item) => item.id === activity.trail) : null);
-	const sportLabel = $derived(
-		SPORT_TYPE_CHOICES.find((choice) => choice.key === activity.sport_type)?.label ??
-			activity.sport_type
-	);
+	const sportLabel = $derived(getActivityLabel(activity.sport_type));
 	const profile = $derived(elevationProfile(activity.geojson));
 
 	const duration = (value: string | null) => formatDuration(parseDuration(value));

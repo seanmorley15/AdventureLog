@@ -4,8 +4,6 @@
 	import { intlLocale } from '#lib/i18n-locales.js';
 	import type { Job } from '#lib/jobs.js';
 
-	const EXPORT_KINDS = ['account_export', 'collection_archive', 'collection_pdf'];
-
 	let exports = $state<Job[]>([]);
 
 	onMount(async () => {
@@ -13,14 +11,8 @@
 			const res = await fetch('/api/jobs/');
 			if (!res.ok) return;
 			const jobs = (await res.json()) as Job[];
-			// Only files that can still be downloaded.
-			exports = jobs.filter(
-				(job) =>
-					EXPORT_KINDS.includes(job.kind) &&
-					job.status === 'succeeded' &&
-					job.download_url &&
-					(!job.expires_at || Date.parse(job.expires_at) > Date.now())
-			);
+			// The server sends a download link only while the file can still be downloaded.
+			exports = jobs.filter((job) => job.download_url);
 		} catch {
 			// The list is a convenience: without it the page works as before.
 		}

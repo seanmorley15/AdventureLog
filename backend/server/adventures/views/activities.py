@@ -112,7 +112,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
 
         Without this each activity in a list costs up to three more queries.
         """
-        return queryset.select_related('user', 'day', 'promoted_activity__visit')
+        return queryset.select_related('user', 'visit', 'day', 'promoted_activity__visit')
 
     def _storage_owner(self, visit, day, ideas):
         if day is not None:

@@ -226,13 +226,18 @@ def group_itinerary_days(collection: Collection) -> Tuple[List[Dict[str, Any]], 
     return days, global_items, lookups
 
 
+def travelled_on(visit, viewer) -> bool:
+    """Whether ``viewer`` may see this visit: every visit with no viewer, else the ones they travelled on."""
+    return viewer is None or any(t.pk == viewer.pk for t in visit.travelers.all())
+
+
 def add_day_logs(collection: Collection, day_groups: List[Dict[str, Any]], viewer=None) -> None:
     """
     What happened on each day of a finished trip, as each group's ``log``. The trip's visits
     (``trip_visits``) that ``viewer`` travelled on (all of them without a viewer, as ``place_text``
     lists them) go on their local start day; one dated before the first day or after the last goes
     on that day. Then the day's own activities and trails, and the photos of its visits and of the
-    day and its files.
+    day itself.
     """
     from adventures.services.day_plan.dates import visit_local_dates
     from adventures.services.day_plan.files import day_file_activities, day_file_images, day_file_trails
@@ -250,7 +255,7 @@ def add_day_logs(collection: Collection, day_groups: List[Dict[str, Any]], viewe
     ids = set(trip_visits(collection).values_list('pk', flat=True))
     visits = [
         visit for location in collection.locations.all() for visit in location.visits.all()
-        if visit.pk in ids and (viewer is None or any(t.pk == viewer.pk for t in visit.travelers.all()))
+        if visit.pk in ids and travelled_on(visit, viewer)
     ]
     for visit in sorted(visits, key=lambda v: v.start_date or v.created_at):
         start = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)[0]
@@ -260,16 +265,14 @@ def add_day_logs(collection: Collection, day_groups: List[Dict[str, Any]], viewe
             log['photos'].extend(photo for photo in visit.images.all() if printable(photo))
 
     by_day = {str(group['day'].pk): group['log'] for group in day_groups if group['day'] is not None}
-    owner_day = {}
     for kind, rows in (('activities', day_file_activities(collection)), ('trails', day_file_trails(collection))):
         for row in rows:
-            owner_day[str(row.pk)] = str(row.day_id)
             if str(row.day_id) in by_day:
                 by_day[str(row.day_id)][kind].append(row)
+    # Only photos of the day itself count; those of its activities and trails stay with them.
     for photo in day_file_images(collection).select_related('content_type'):
-        parent = str(photo.object_id)
-        log = by_day.get(parent if photo.content_type.model == 'collectionitineraryday' else owner_day.get(parent))
-        if log is not None and printable(photo):
+        log = by_day.get(str(photo.object_id))
+        if log is not None and photo.content_type.model == 'collectionitineraryday' and printable(photo):
             log['photos'].append(photo)
 
 

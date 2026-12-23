@@ -94,3 +94,18 @@ class StravaGpxEndpointTests(APITestCase):
         self.assertNotIn('estimated_elevation_loss', activity)
         self.assertEqual(activity['sport_type'], 'Kitesurfing')
         self.assertEqual(activity['export_gpx'], '/api/integrations/strava/activities/99/gpx/')
+
+
+class StravaRevokedTokenTests(APITestCase):
+    def test_strava_refusing_the_token_asks_the_user_to_reconnect(self):
+        user = CustomUser.objects.create_user(
+            username='strava-revoked', email='strava-revoked@example.com', password='testpassword123'
+        )
+        StravaToken.objects.create(
+            user=user, access_token='token', refresh_token='refresh', expires_at=int(time.time()) + 3600
+        )
+        self.client.force_authenticate(user=user)
+        with patch('integrations.views.strava.requests.get', return_value=_response(401, {'message': 'Authorization Error'})):
+            for url in ('/api/integrations/strava/activities/', '/api/integrations/strava/activities/99/'):
+                response = self.client.get(url)
+                self.assertEqual(response.json()['code'], 'strava.not_authorized', url)

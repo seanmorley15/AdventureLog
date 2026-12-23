@@ -37,6 +37,8 @@
 	let activities = $state<StravaActivity[]>([]);
 	let loading = $state(true);
 	let failed = $state(false);
+	// Load more failed: the list so far stays, with the reason under it.
+	let moreFailed = $state(false);
 	// The server's reason, and whether the fix is to connect the service again.
 	let failedMessage = $state('');
 	let needsReconnect = $state(false);
@@ -58,11 +60,11 @@
 		};
 	}
 
-	/** One page of activities, added to the list. A full page means there may be another. */
-	async function loadPage() {
+	/** Page ``n`` of activities, added to the list. A full page means there may be another. */
+	async function loadPage(n: number) {
 		const { start, end } = window();
 		const response = await fetch(
-			`/api/integrations/${provider}/activities/?start_date=${start}&end_date=${end}&per_page=${PER_PAGE}&page=${page}`
+			`/api/integrations/${provider}/activities/?start_date=${start}&end_date=${end}&per_page=${PER_PAGE}&page=${n}`
 		);
 		if (!response.ok) {
 			const body = await response.json().catch(() => null);
@@ -75,13 +77,16 @@
 		}
 		const data = await response.json();
 		const batch: StravaActivity[] = data.activities ?? [];
-		activities = [...activities, ...batch];
+		// A page can repeat an activity when new ones arrive between requests; the list is keyed by id.
+		const known = new Set(activities.map((activity) => activity.id));
+		activities = [...activities, ...batch.filter((activity) => !known.has(activity.id))];
+		page = n;
 		hasMore = batch.length >= PER_PAGE;
 	}
 
 	onMount(async () => {
 		try {
-			await loadPage();
+			await loadPage(1);
 		} catch (error) {
 			console.error(error);
 			failed = true;
@@ -92,18 +97,30 @@
 
 	async function loadMore() {
 		loadingMore = true;
-		page += 1;
+		moreFailed = false;
 		try {
-			await loadPage();
+			await loadPage(page + 1);
 		} catch (error) {
 			console.error(error);
-			page -= 1;
-			hasMore = false;
+			moreFailed = true;
 		} finally {
 			loadingMore = false;
 		}
 	}
 </script>
+
+{#snippet failure()}
+	<div class="alert alert-error flex-wrap">
+		<span>
+			{$t('activities.import_list_failed', { values: { provider: providerName } })}
+			{failedMessage}
+		</span>
+		{#if needsReconnect}
+			<a class="btn btn-sm" href="/settings?tab=integrations">{$t('activities.reconnect_strava')}</a
+			>
+		{/if}
+	</div>
+{/snippet}
 
 <div class="space-y-3">
 	<div class="flex items-center gap-2">
@@ -125,17 +142,7 @@
 			<LoadingIcon class="h-8 w-8 animate-spin text-primary" />
 		</div>
 	{:else if failed}
-		<div class="alert alert-error flex-wrap">
-			<span>
-				{$t('activities.import_list_failed', { values: { provider: providerName } })}
-				{failedMessage}
-			</span>
-			{#if needsReconnect}
-				<a class="btn btn-sm" href="/settings?tab=integrations"
-					>{$t('activities.reconnect_strava')}</a
-				>
-			{/if}
-		</div>
+		{@render failure()}
 	{:else if activities.length === 0}
 		<p class="py-6 text-center text-base-content/70">
 			{$t('activities.import_list_empty', { values: { provider: providerName } })}
@@ -153,6 +160,9 @@
 				/>
 			{/each}
 		</div>
+		{#if moreFailed}
+			{@render failure()}
+		{/if}
 		{#if hasMore}
 			<button
 				type="button"

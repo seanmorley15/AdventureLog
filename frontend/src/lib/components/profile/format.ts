@@ -1,10 +1,4 @@
-import { formatDistance as formatDistanceWithUnit } from '#lib';
-
 export type MeasurementSystem = 'metric' | 'imperial';
-
-export function formatDistance(meters: number, system: MeasurementSystem): string {
-	return formatDistanceWithUnit(system, meters);
-}
 
 export function formatElevation(meters: number, system: MeasurementSystem): string {
 	return system === 'imperial'

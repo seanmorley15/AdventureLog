@@ -53,3 +53,32 @@ class WandererDownTests(TestCase):
         # One timed-out attempt marks the host down: every other trail fails without a request.
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0].kwargs['timeout'], 3)
+
+
+class WandererDownMarkTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def _integration(self):
+        return mock.Mock(id=2, server_url='https://wanderer.example.com', api_key='k')
+
+    def test_an_interactive_request_tries_even_while_the_host_is_marked_down(self):
+        from integrations.services import wanderer as ws
+
+        integration = self._integration()
+        cache.set(ws._host_down_key('https://wanderer.example.com'), True, 60)
+        session = mock.MagicMock()
+        with mock.patch.object(ws, 'self_hosted_session', return_value=session):
+            # What the trails list endpoint does: no skip_if_down, so it asks for real.
+            ws.make_wanderer_request(integration, '/api/v1/trail')
+        self.assertEqual(session.__enter__.return_value.request.call_count, 1)
+
+    def test_a_successful_request_clears_the_mark(self):
+        from integrations.services import wanderer as ws
+
+        integration = self._integration()
+        key = ws._host_down_key('https://wanderer.example.com')
+        cache.set(key, True, 60)
+        with mock.patch.object(ws, 'self_hosted_session', return_value=mock.MagicMock()):
+            ws.make_wanderer_request(integration, '/api/v1/trail')
+        self.assertIsNone(cache.get(key))

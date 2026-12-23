@@ -11,6 +11,7 @@ from reportlab.platypus import Image, KeepTogether, Paragraph, Spacer, Table, Ta
 from adventures.services.day_plan.dates import local_date, visit_local_dates
 from core.formatting import format_short_date
 
+from .data import travelled_on
 from .fonts import escape_xml, pdf_markup, renderable_icon
 from .layout import Ctx
 from .maps import MapLeg, MapPoint
@@ -117,10 +118,7 @@ def place_text(ctx: Ctx, location, *, description_max: int = PLACE_DESCRIPTION_M
         out.append(P(coords, s['ItemMeta']))
     if ctx.show_visits if visits is None else visits:
         # Like ``visit_info``: with a viewer, only the visits they travelled on.
-        mine = [
-            v for v in location.visits.all()
-            if ctx.viewer is None or any(t.pk == ctx.viewer.pk for t in v.travelers.all())
-        ]
+        mine = [v for v in location.visits.all() if travelled_on(v, ctx.viewer)]
         for visit in sorted(mine, key=lambda v: v.start_date or v.created_at):
             rated = f'  ·  Rated {visit.rating:g}/5' if visit.rating is not None else ''
             line = _visited_line(visit)

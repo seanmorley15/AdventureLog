@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
+	import { formatDistance } from '#lib';
 	import {
-		formatDistance,
 		formatDuration,
 		formatElevation,
 		formatSpeed,
@@ -61,7 +61,7 @@
 		{
 			icon: Route,
 			label: $t('adventures.total_distance'),
-			value: formatDistance(overall.total_distance, system)
+			value: formatDistance(system, overall.total_distance)
 		},
 		{
 			icon: Timer,
@@ -137,7 +137,7 @@
 						</div>
 					</div>
 					<div class="text-right">
-						<div class="font-bold">{formatDistance(data.total_distance, system)}</div>
+						<div class="font-bold">{formatDistance(system, data.total_distance)}</div>
 						<div class="text-xs text-base-content/60">
 							{$t('profile.elevation_gain_label', {
 								values: { value: formatElevation(data.total_elevation_gain, system) }
@@ -163,12 +163,12 @@
 							)}
 							{@render record(
 								$t('profile.avg_distance'),
-								formatDistance(data.avg_distance, system),
+								formatDistance(system, data.avg_distance),
 								null
 							)}
 							{@render record(
 								$t('adventures.total_distance'),
-								formatDistance(data.max_distance, system),
+								formatDistance(system, data.max_distance),
 								data.record_holders?.max_distance
 							)}
 							{@render record(
@@ -195,7 +195,7 @@
 										<span class="badge badge-outline gap-1.5 py-3">
 											<span class="capitalize">{sportLabel(sport)}</span>
 											<span class="text-base-content/60">
-												{s.count} · {formatDistance(s.total_distance, system)}
+												{s.count} · {formatDistance(system, s.total_distance)}
 											</span>
 										</span>
 									{/each}

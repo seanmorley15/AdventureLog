@@ -14057,7 +14057,18 @@ components:
           format: uuid
           nullable: true
           readOnly: true
+        visit_location:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        day_collection:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
       required:
+      - day_collection
       - day_index
       - geojson
       - id
@@ -14066,6 +14077,7 @@ components:
       - promoted_location
       - promoted_visit
       - user
+      - visit_location
     ActivityAnalysis:
       type: object
       description: What an activity file contains, without saving anything.

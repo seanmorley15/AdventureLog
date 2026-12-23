@@ -761,6 +761,8 @@ export type Activity = {
 	promoted_activity?: string | null;
 	promoted_visit?: string | null;
 	promoted_location?: string | null;
+	visit_location?: string | null; // the place of the visit this activity was logged on
+	day_collection?: string | null; // the trip whose day this activity is on
 	trail: string | null;
 	gpx_file: string | null;
 	geojson: any | undefined; // GeoJSON representation of the activity
