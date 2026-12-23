@@ -664,7 +664,8 @@ class MapPinSerializer(CoordinateSerializerMixin, serializers.ModelSerializer):
 
 # --- Requests and responses of the location endpoints ------------------------------------
 
-LOCATION_ORDERING = ['name', '-name', 'updated_at', '-updated_at', 'date', '-date', 'rating', '-rating']
+LOCATION_ORDERING = ['name', '-name', 'updated_at', '-updated_at', 'date', '-date', 'rating', '-rating',
+                     'created_at', '-created_at']
 
 
 class LocationListQuerySerializer(serializers.Serializer):
@@ -678,6 +679,16 @@ class LocationListQuerySerializer(serializers.Serializer):
     in_collection = serializers.BooleanField(
         required=False, allow_null=True, default=None,
         help_text='`true`: only places in at least one collection. `false`: only places in none.',
+    )
+    q = serializers.CharField(
+        required=False, allow_blank=True,
+        help_text='Only places whose name, description or address contains this text (case-insensitive).',
+    )
+    country = serializers.CharField(
+        required=False, allow_blank=True, help_text='Only places in this country, by its two-letter code (e.g. `FR`).'
+    )
+    region = serializers.CharField(
+        required=False, allow_blank=True, help_text='Only places in this region, by its id (e.g. `FR-IDF`).'
     )
     ownership = serializers.ChoiceField(
         choices=['all', 'owned', 'shared'], default='all',

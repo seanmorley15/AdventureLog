@@ -29,7 +29,9 @@ export const load = (async (event) => {
 	const order_by = ['updated_at', 'name', 'date', 'rating'].includes(requestedOrder)
 		? requestedOrder
 		: 'updated_at';
-	const order_direction = event.url.searchParams.get('order_direction') || 'asc';
+	const order_direction = event.url.searchParams.get('order_direction') || 'desc';
+	const q = (event.url.searchParams.get('q') || '').trim();
+	const country = (event.url.searchParams.get('country') || '').trim().toUpperCase();
 	const page = event.url.searchParams.get('page') || '1';
 	const is_visited = event.url.searchParams.get('is_visited') || 'all';
 	const requestedOwnership = event.url.searchParams.get('ownership');
@@ -37,14 +39,27 @@ export const load = (async (event) => {
 		requestedOwnership === 'owned' || requestedOwnership === 'shared' ? requestedOwnership : 'all';
 
 	// The page keeps its own URL parameters; the API takes `ordering` and plain filters.
-	// On this page `asc` for updated_at has always meant newest first.
-	const descending =
-		order_by === 'updated_at' ? order_direction !== 'desc' : order_direction === 'desc';
-	const params = new URLSearchParams({ ordering: `${descending ? '-' : ''}${order_by}`, page });
+	const params = new URLSearchParams({
+		ordering: `${order_direction === 'asc' ? '' : '-'}${order_by}`,
+		page
+	});
+	if (q) params.set('q', q);
+	if (country) params.set('country', country);
 	if (typeString !== 'all') params.set('category', typeString);
 	if (is_visited === 'true' || is_visited === 'false') params.set('is_visited', is_visited);
 	if (ownership !== 'all') params.set('ownership', ownership);
 	if (include_collections === 'false') params.set('in_collection', 'false');
+
+	// The country filter's options: every country, by name.
+	let countries: { country_code: string; name: string }[] = [];
+	try {
+		const countriesRes = await event.fetch(backendApiUrl('/api/countries/'), {
+			headers: { Cookie: `sessionid=${event.cookies.get('sessionid')}` }
+		});
+		if (countriesRes.ok) countries = await countriesRes.json();
+	} catch {
+		// The filter just has no options.
+	}
 
 	let initialFetch = await event.fetch(backendApiUrl('/api/locations/', params.toString()), {
 		headers: {
@@ -73,6 +88,9 @@ export const load = (async (event) => {
 			order_direction,
 			is_visited,
 			ownership,
+			q,
+			country,
+			countries,
 			include_collections
 		}
 	};

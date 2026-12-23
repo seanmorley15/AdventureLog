@@ -197,6 +197,8 @@
 		"sort": "Sort",
 		"order_by": "Order By",
 		"order_direction": "Order Direction",
+		"country_filter": "Country",
+		"all_countries": "All countries",
 		"ascending": "Ascending",
 		"descending": "Descending",
 		"updated": "Updated",
@@ -643,6 +645,7 @@
 		"leave_take_uploads_off": "They stay on the shared visits, and your copies get them too. Photos and files other people added stay where they are."
 	},
 	"worldtravel": {
+		"your_locations_here": "Your locations here",
 		"no_visits_hint": "Add a location with a visit and it's marked here automatically.",
 		"country_list": "Country List",
 		"cities_in": "Cities in",

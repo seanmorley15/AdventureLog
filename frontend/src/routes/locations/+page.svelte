@@ -36,7 +36,10 @@
 	});
 	let categoryTypes = $derived(page.url.searchParams.get('types') ?? '');
 	let orderBy = $derived(page.url.searchParams.get('order_by') || 'updated_at');
-	let orderDirection = $derived(page.url.searchParams.get('order_direction') || 'asc');
+	let orderDirection = $derived(page.url.searchParams.get('order_direction') || 'desc');
+	let searchText = $derived(page.url.searchParams.get('q') ?? '');
+	let countryFilter = $derived((page.url.searchParams.get('country') ?? '').toUpperCase());
+	let countries: { country_code: string; name: string }[] = $derived(data?.props?.countries ?? []);
 	let isVisitedFilter = $derived(page.url.searchParams.get('is_visited') || 'all');
 	let ownershipFilter = $derived(page.url.searchParams.get('ownership') || 'all');
 	let includeCollections = $derived(page.url.searchParams.get('include_collections') !== 'false');
@@ -90,6 +93,8 @@
 		order_by?: string;
 		order_direction?: string;
 		include_collections?: boolean;
+		q?: string;
+		country?: string;
 	};
 
 	function buildFilterUrl(overrides: LocationFilterOverrides = {}) {
@@ -100,7 +105,7 @@
 		const nextOwnership = overrides.ownership ?? url.searchParams.get('ownership') ?? 'all';
 		const nextOrderBy = overrides.order_by ?? url.searchParams.get('order_by') ?? 'updated_at';
 		const nextOrderDirection =
-			overrides.order_direction ?? url.searchParams.get('order_direction') ?? 'asc';
+			overrides.order_direction ?? url.searchParams.get('order_direction') ?? 'desc';
 		const includeCollectionsParam = url.searchParams.get('include_collections');
 		const nextIncludeCollections =
 			overrides.include_collections ??
@@ -110,6 +115,12 @@
 			url.searchParams.set('types', types);
 		} else {
 			url.searchParams.delete('types');
+		}
+
+		for (const key of ['q', 'country'] as const) {
+			const value = (overrides[key] ?? url.searchParams.get(key) ?? '').trim();
+			if (value) url.searchParams.set(key, value);
+			else url.searchParams.delete(key);
 		}
 
 		url.searchParams.set('is_visited', nextIsVisited);
@@ -139,6 +150,16 @@
 
 	async function updateOwnershipFilter(value: string) {
 		await applyLocationFilters({ ownership: value });
+	}
+
+	async function submitSearch(event: SubmitEvent) {
+		event.preventDefault();
+		const input = new FormData(event.currentTarget as HTMLFormElement).get('q');
+		await applyLocationFilters({ q: String(input ?? '') });
+	}
+
+	async function updateCountryFilter(value: string) {
+		await applyLocationFilters({ country: value });
 	}
 
 	async function updateSort(by: string, direction: string) {
@@ -218,7 +239,9 @@
 
 	// Filters that narrow the list; sorting is not one of them.
 	let activeFilterCount = $derived(
-		(categoryTypes ? 1 : 0) +
+		(searchText ? 1 : 0) +
+			(countryFilter ? 1 : 0) +
+			(categoryTypes ? 1 : 0) +
 			(ownershipFilter !== 'all' ? 1 : 0) +
 			(isVisitedFilter !== 'all' ? 1 : 0) +
 			(includeCollections ? 0 : 1)
@@ -226,7 +249,15 @@
 
 	async function clearFilters() {
 		const url = new URL(page.url.href);
-		for (const key of ['types', 'is_visited', 'ownership', 'include_collections', 'page']) {
+		for (const key of [
+			'q',
+			'country',
+			'types',
+			'is_visited',
+			'ownership',
+			'include_collections',
+			'page'
+		]) {
 			url.searchParams.delete(key);
 		}
 		await goto(`${url.pathname}${url.search}`, { reset: false });
@@ -415,6 +446,30 @@
 
 					<div class="location-filters">
 						<div class="card bg-base-200/50 p-4 mb-4">
+							<form onsubmit={submitSearch} class="mb-4">
+								<input
+									type="search"
+									name="q"
+									class="input input-sm w-full"
+									placeholder={$t('map.search_locations')}
+									aria-label={$t('map.search_locations')}
+									value={searchText}
+								/>
+							</form>
+							<select
+								class="select select-sm w-full"
+								aria-label={$t('adventures.country_filter')}
+								value={countryFilter}
+								onchange={(e) => updateCountryFilter(e.currentTarget.value)}
+							>
+								<option value="">{$t('adventures.all_countries')}</option>
+								{#each countries as c (c.country_code)}
+									<option value={c.country_code}>{c.name}</option>
+								{/each}
+							</select>
+						</div>
+
+						<div class="card bg-base-200/50 p-4 mb-4">
 							<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
 								<Tag class="w-5 h-5" />
 								{$t('adventures.categories')}
@@ -538,6 +593,7 @@
 									<option value="name">{$t('adventures.name')}</option>
 									<option value="date">{$t('adventures.date')}</option>
 									<option value="rating">{$t('adventures.rating')}</option>
+									<option value="created_at">{$t('adventures.created')}</option>
 								</select>
 								<div class="join w-full" role="group" aria-label={$t('adventures.order_direction')}>
 									<button

@@ -192,7 +192,7 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         List your locations
 
         The places you own and the ones you travelled to in a collection you belong to, a page
-        at a time, in a light form (no trails, files or GPS tracks). Filter by category,
+        at a time, in a light form (no trails, files or GPS tracks). Search by text, filter by country, region, category,
         visited status and whether they are in a collection. A place counts as visited when you
         were a traveler on a visit that has started.
         """
@@ -211,6 +211,15 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
             queryset = queryset.filter(
                 Q(category__name__in=names) & (Q(category__user=request.user) | ~Q(user=request.user))
             )
+        if params.get('q'):
+            text = params['q'].strip()
+            queryset = queryset.filter(
+                Q(name__icontains=text) | Q(description__icontains=text) | Q(location__icontains=text)
+            )
+        if params.get('country'):
+            queryset = queryset.filter(country__country_code__iexact=params['country'].strip())
+        if params.get('region'):
+            queryset = queryset.filter(region__id__iexact=params['region'].strip())
         if params['ownership'] == 'owned':
             queryset = queryset.filter(user=request.user)
         elif params['ownership'] == 'shared':

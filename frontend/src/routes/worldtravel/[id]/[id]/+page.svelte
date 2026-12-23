@@ -4,7 +4,8 @@
 	import { addToast } from '#lib/toasts.js';
 	import { localName, toastVisitFailure } from '#lib/worldtravel.js';
 	import { invalidateAll } from '$app/navigation';
-	import type { City, VisitedCity } from '#lib/types.js';
+	import type { Location, City, VisitedCity } from '#lib/types.js';
+	import LocationCard from '#lib/components/cards/LocationCard.svelte';
 	import type { PageData } from './$types';
 	import { t } from 'svelte-i18n';
 	import ClusterMap from '#lib/components/ClusterMap.svelte';
@@ -27,6 +28,8 @@
 	}
 
 	let { data }: Props = $props();
+
+	let locations: Location[] = $derived(data.props?.locations ?? []);
 
 	let searchQuery: string = $state('');
 	let showGeo: boolean = true;
@@ -483,6 +486,15 @@
 								/>
 							{/each}
 						</div>
+					</div>
+				{/if}
+
+				{#if locations.length > 0}
+					<h2 class="text-xl font-bold mt-10 mb-4">{$t('worldtravel.your_locations_here')}</h2>
+					<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+						{#each locations as adventure (adventure.id)}
+							<LocationCard user={data.user} {adventure} readOnly />
+						{/each}
 					</div>
 				{/if}
 			</div>

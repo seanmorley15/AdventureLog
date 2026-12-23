@@ -2582,7 +2582,7 @@ export interface paths {
         /**
          * List your locations
          * @description The places you own and the ones you travelled to in a collection you belong to, a page
-         *     at a time, in a light form (no trails, files or GPS tracks). Filter by category,
+         *     at a time, in a light form (no trails, files or GPS tracks). Search by text, filter by country, region, category,
          *     visited status and whether they are in a collection. A place counts as visited when you
          *     were a traveler on a visit that has started.
          */
@@ -17891,6 +17891,8 @@ export interface operations {
             query?: {
                 /** @description Comma-separated category names. All categories by default. */
                 category?: string;
+                /** @description Only places in this country, by its two-letter code (e.g. `FR`). */
+                country?: string;
                 /** @description `true`: only places in at least one collection. `false`: only places in none. */
                 in_collection?: boolean | null;
                 /** @description `true`: only places with a started visit you travelled on. `false`: only places without one. */
@@ -17906,8 +17908,10 @@ export interface operations {
                  *     * `-date` - -date
                  *     * `rating` - rating
                  *     * `-rating` - -rating
+                 *     * `created_at` - created_at
+                 *     * `-created_at` - -created_at
                  */
-                ordering?: "name" | "-name" | "updated_at" | "-updated_at" | "date" | "-date" | "rating" | "-rating";
+                ordering?: "name" | "-name" | "updated_at" | "-updated_at" | "date" | "-date" | "rating" | "-rating" | "created_at" | "-created_at";
                 /**
                  * @description `owned`: only locations you own. `shared`: only ones owned by someone else that you travelled to or reach through a collection you belong to.
                  *
@@ -17920,6 +17924,10 @@ export interface operations {
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                /** @description Only places whose name, description or address contains this text (case-insensitive). */
+                q?: string;
+                /** @description Only places in this region, by its id (e.g. `FR-IDF`). */
+                region?: string;
             };
             header?: never;
             path?: never;

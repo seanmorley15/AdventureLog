@@ -2,9 +2,10 @@
 	import { run } from 'svelte/legacy';
 
 	import RegionCard from '#lib/components/cards/RegionCard.svelte';
-	import type { Region, VisitedRegion } from '#lib/types.js';
+	import type { Location, Region, VisitedRegion } from '#lib/types.js';
 	import ClusterMap from '#lib/components/ClusterMap.svelte';
 	import type { ClusterOptions } from 'svelte-maplibre';
+	import LocationCard from '#lib/components/cards/LocationCard.svelte';
 	import type { PageData } from './$types';
 	import { addToast } from '#lib/toasts.js';
 	import { localName, matchesName, toastVisitFailure } from '#lib/worldtravel.js';
@@ -29,6 +30,8 @@
 	}
 
 	let { data }: Props = $props();
+
+	let locations: Location[] = $derived(data.props?.locations ?? []);
 
 	let regions: Region[] = $derived(data.props?.regions || []);
 	let visitedRegions: VisitedRegion[] = $state<VisitedRegion[]>([]);
@@ -514,6 +517,15 @@
 								/>
 							{/each}
 						</div>
+					</div>
+				{/if}
+
+				{#if locations.length > 0}
+					<h2 class="text-xl font-bold mt-10 mb-4">{$t('worldtravel.your_locations_here')}</h2>
+					<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+						{#each locations as adventure (adventure.id)}
+							<LocationCard user={data.user} {adventure} readOnly />
+						{/each}
 					</div>
 				{/if}
 			</div>
