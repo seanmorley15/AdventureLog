@@ -107,8 +107,11 @@
 	async function exportZip() {
 		if (isExporting) return;
 		isExporting = true;
-		await exportCollectionZip(collection.id);
-		isExporting = false;
+		try {
+			await exportCollectionZip(collection.id);
+		} finally {
+			isExporting = false;
+		}
 	}
 
 	async function archiveCollection(is_archived: boolean) {

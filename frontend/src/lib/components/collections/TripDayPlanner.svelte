@@ -392,9 +392,10 @@
 		};
 	};
 
-	// Day-rail buttons keep a 24 px dot but take a 32 x 44 px hit area, and each is a full row tall.
+	// Day-rail buttons keep a 24 px dot on a 32 px pitch; a pseudo-element gives each a 32 x 44 px
+	// hit area, overlapping its neighbours' slightly.
 	const RAIL_HIT =
-		"group relative flex h-11 w-6 shrink-0 items-center justify-center before:absolute before:inset-y-0 before:-inset-x-1 before:content-['']";
+		"group relative flex h-8 w-6 shrink-0 items-center justify-center before:absolute before:-inset-y-1.5 before:-inset-x-1 before:content-['']";
 	const RAIL_DOT = 'grid h-6 w-6 place-items-center rounded-full';
 
 	const fitRail: Attachment<HTMLElement> = (node) => {
@@ -523,8 +524,15 @@
 	let refetching = false;
 	let lastFetchAt = Date.now();
 
+	// A refetch asked for while one runs follows it, so it sees what changed meanwhile (a photo
+	// whose DELETE landed after the first GET).
+	let refetchAgain = false;
+
 	async function refetch(announce: boolean) {
-		if (refetching) return;
+		if (refetching) {
+			refetchAgain = true;
+			return;
+		}
 		refetching = true;
 		try {
 			const res = await planRequest<Collection>(`/api/collections/${collection.id}/`, 'GET');
@@ -536,6 +544,10 @@
 			collection = res.data;
 		} finally {
 			refetching = false;
+			if (refetchAgain) {
+				refetchAgain = false;
+				void refetch(false);
+			}
 		}
 	}
 
@@ -972,6 +984,8 @@
 		if (res.ok) {
 			applyItemResponse(res.data);
 			if (item.logged_visit) followVisits();
+			// The server renumbers the whole day for a chosen position; read it back.
+			if (body.order !== undefined) await refetch(false);
 		}
 		return res.ok;
 	}
@@ -1561,7 +1575,12 @@
 	}
 </script>
 
-<svelte:document onvisibilitychange={handleVisibilityChange} />
+<svelte:document
+	onvisibilitychange={handleVisibilityChange}
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && confirmingDay) confirmingDay = null;
+	}}
+/>
 
 {#snippet addMenu(target: CreateTarget)}
 	<div
@@ -1999,7 +2018,7 @@
 									{@attach focusField}
 									onblur={(e) => commitDayField(day, 'name', e.currentTarget.value)}
 									onkeydown={(e) => {
-										if (e.key === 'Enter') e.currentTarget.blur();
+										if (e.key === 'Enter' && !e.isComposing) e.currentTarget.blur();
 									}}
 								/>
 							{:else if day.name}
@@ -2037,7 +2056,7 @@
 									{@attach focusField}
 									onblur={(e) => commitDayField(day, 'description', e.currentTarget.value)}
 									onkeydown={(e) => {
-										if (e.key === 'Enter') e.currentTarget.blur();
+										if (e.key === 'Enter' && !e.isComposing) e.currentTarget.blur();
 									}}
 								/>
 							{:else if day.description}
@@ -2464,9 +2483,14 @@
 
 {#if confirmingDay}
 	{@const day = confirmingDay}
-	<div class="modal modal-open" role="alertdialog" aria-modal="true">
+	<div
+		class="modal modal-open"
+		role="alertdialog"
+		aria-modal="true"
+		aria-labelledby="delete-day-title"
+	>
 		<div class="modal-box max-w-md">
-			<h3 class="text-lg font-bold">
+			<h3 id="delete-day-title" class="text-lg font-bold">
 				{$t('itinerary.delete_named_day_title', { values: { day: dayTitle(day) } })}
 			</h3>
 			<p class="py-3 text-sm text-base-content/70">

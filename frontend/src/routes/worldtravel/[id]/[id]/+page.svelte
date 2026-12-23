@@ -497,10 +497,10 @@
 							<LocationCard user={data.user} {adventure} readOnly />
 						{/each}
 					</div>
-					{#if locationsCount > locations.length}
+					{#if region && locationsCount > locations.length}
 						<a
 							class="btn btn-ghost btn-sm mt-4"
-							href="/locations?region={encodeURIComponent(region?.id ?? '')}"
+							href="/locations?region={encodeURIComponent(region.id)}"
 						>
 							{$t('worldtravel.see_all_locations', { values: { count: locationsCount } })}
 						</a>

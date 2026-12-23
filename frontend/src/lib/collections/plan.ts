@@ -231,37 +231,33 @@ export function defaultPlanDay(
 }
 
 /**
- * The URL that opens turn-by-turn directions to a point in the platform's own map: Apple Maps on
- * Apple devices, Google Maps elsewhere.
+ * Where "Directions" on a plan row leads, in the platform's own map (Apple Maps on Apple devices,
+ * Google Maps elsewhere): a location's or lodging's own point, a transport's destination. Null for
+ * notes, checklists, and anything without coordinates.
  */
-export function directionsUrl(latitude: number, longitude: number, apple: boolean): string {
+export function directionsUrl(
+	type: PlanObjectType | null,
+	object: PlanObject | null | undefined,
+	apple: boolean
+): string | null {
+	if (!object) return null;
+	// The API may send coordinates as strings.
+	let point: unknown[];
+	if (type === 'transportation') {
+		const transport = object as Transportation;
+		point = [transport.destination_latitude, transport.destination_longitude];
+	} else if (type === 'location' || type === 'lodging') {
+		point = [(object as Location | Lodging).latitude, (object as Location | Lodging).longitude];
+	} else {
+		return null;
+	}
+	if (point.some((value) => value == null || value === '')) return null;
+	const [latitude, longitude] = point.map(Number);
+	if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
 	const destination = `${latitude},${longitude}`;
 	return apple
 		? `https://maps.apple.com/?daddr=${destination}`
 		: `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
-}
-
-/**
- * Where "Directions" on a plan row leads: a location's or lodging's own point, a transport's
- * destination. Null for notes, checklists, and anything without coordinates.
- */
-export function directionsTarget(
-	type: PlanObjectType | null,
-	object: PlanObject | null | undefined
-): { latitude: number; longitude: number } | null {
-	if (!object) return null;
-	const record = object as unknown as Record<string, unknown>;
-	const [latKey, lngKey] =
-		type === 'transportation'
-			? ['destination_latitude', 'destination_longitude']
-			: type === 'location' || type === 'lodging'
-				? ['latitude', 'longitude']
-				: [];
-	if (!latKey || !lngKey) return null;
-	const raw = [record[latKey], record[lngKey]];
-	if (raw.some((value) => value == null || value === '')) return null;
-	const [latitude, longitude] = raw.map(Number);
-	return Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null;
 }
 
 /**
@@ -923,6 +919,34 @@ export function bookingDate(
 	return (local.isValid ? local : instant).toISODate();
 }
 
+/** When a booking time is, read in `zone` (`bookingDate`): its date, HH:MM clock (null all day), and zone. */
+type BookedTime = {
+	date: string;
+	clock: string | null;
+	zone: string | null;
+	/** The zone's short name at that moment ("EST", "GMT+1"); null all day or without a zone. */
+	abbrev: string | null;
+};
+
+function bookedAt(
+	value: string | null | undefined,
+	zone: string | null | undefined
+): BookedTime | null {
+	const date = bookingDate(value, zone);
+	if (!value || !date) return null;
+	const allDay = { date, clock: null, zone: zone || null, abbrev: null };
+	if (isAllDayEntry(value, zone)) return allDay;
+	const instant = DateTime.fromISO(value, { zone: 'utc' });
+	if (!instant.isValid) return allDay;
+	const local = zone ? instant.setZone(zone) : instant;
+	const zoned = zone && local.isValid;
+	return {
+		...allDay,
+		clock: (zoned ? local : instant).toFormat('HH:mm'),
+		abbrev: zoned ? local.offsetNameShort : null
+	};
+}
+
 /**
  * When a lodging or transport starts, in its own zone: the check-in or departure date, and its
  * HH:MM clock (null for an all-day entry). Null for other types or without a start. An Ideas row
@@ -931,26 +955,15 @@ export function bookingDate(
 export function bookedStart(
 	type: PlanObjectType | null | undefined,
 	record: PlanObject | null | undefined
-): { date: string; clock: string | null } | null {
+): BookedTime | null {
 	if (!record) return null;
-	let value: string | null | undefined;
-	let timezone: string | null | undefined;
-	if (type === 'lodging') {
-		value = (record as Lodging).check_in;
-		timezone = (record as Lodging).timezone;
-	} else if (type === 'transportation') {
-		value = (record as Transportation).date;
-		timezone = (record as Transportation).start_timezone;
-	} else {
-		return null;
+	if (type === 'lodging')
+		return bookedAt((record as Lodging).check_in, (record as Lodging).timezone);
+	if (type === 'transportation') {
+		const transport = record as Transportation;
+		return bookedAt(transport.date, transport.start_timezone);
 	}
-	const date = bookingDate(value, timezone);
-	if (!value || !date) return null;
-	if (isAllDayEntry(value, timezone)) return { date, clock: null };
-	const instant = DateTime.fromISO(value, { zone: 'utc' });
-	if (!instant.isValid) return { date, clock: null };
-	const local = timezone ? instant.setZone(timezone) : instant;
-	return { date, clock: (local.isValid ? local : instant).toFormat('HH:mm') };
+	return null;
 }
 
 /**
@@ -961,27 +974,15 @@ export function bookedStart(
 export function bookedEnd(
 	type: PlanObjectType | null | undefined,
 	record: PlanObject | null | undefined
-): { date: string; clock: string | null } | null {
+): BookedTime | null {
 	if (!record) return null;
-	let value: string | null | undefined;
-	let timezone: string | null | undefined;
-	if (type === 'lodging') {
-		value = (record as Lodging).check_out;
-		timezone = (record as Lodging).timezone;
-	} else if (type === 'transportation') {
+	if (type === 'lodging')
+		return bookedAt((record as Lodging).check_out, (record as Lodging).timezone);
+	if (type === 'transportation') {
 		const transport = record as Transportation;
-		value = transport.end_date;
-		timezone = transport.end_timezone || transport.start_timezone;
-	} else {
-		return null;
+		return bookedAt(transport.end_date, transport.end_timezone || transport.start_timezone);
 	}
-	const date = bookingDate(value, timezone);
-	if (!value || !date) return null;
-	if (isAllDayEntry(value, timezone)) return { date, clock: null };
-	const instant = DateTime.fromISO(value, { zone: 'utc' });
-	if (!instant.isValid) return { date, clock: null };
-	const local = timezone ? instant.setZone(timezone) : instant;
-	return { date, clock: (local.isValid ? local : instant).toFormat('HH:mm') };
+	return null;
 }
 
 /**
@@ -1002,17 +1003,6 @@ export function nightOf(
 	const n = dayIndex - startIndex + 1;
 	if (of < 2 || n < 1 || n > of) return null;
 	return { n, of };
-}
-
-/** A zone's short name at a moment ("EST", "GMT+1"), or null when it is the trip's own zone or unknown. */
-export function zoneLabel(
-	timezone: string | null | undefined,
-	value: string | null | undefined,
-	tripZone: string | null | undefined
-): string | null {
-	if (!timezone || !value || timezone === tripZone) return null;
-	const local = DateTime.fromISO(value, { zone: 'utc' }).setZone(timezone);
-	return local.isValid ? local.offsetNameShort : null;
 }
 
 export function addDays(iso: string, days: number): string {
@@ -1185,11 +1175,15 @@ const LAST_POSITION = 10000;
 
 /**
  * The day "Move to today" puts a missed stop on: today's day, while the trip is in progress, for a
- * stop that is placed on an earlier date and was not visited. Null for anything else.
+ * stop whose last day is before today and was not visited. Null for anything else, including a
+ * stop that spans today.
  */
 export function missedStopTarget(
 	collection: Pick<Collection, 'start_date' | 'end_date' | 'timezone'>,
-	item: Pick<CollectionItineraryItem, 'day_index' | 'is_global' | 'date'> | null | undefined,
+	item:
+		| Pick<CollectionItineraryItem, 'day_index' | 'span_end_index' | 'is_global' | 'date'>
+		| null
+		| undefined,
 	visited: boolean,
 	now: Date = new Date()
 ): number | null {
@@ -1197,7 +1191,8 @@ export function missedStopTarget(
 	const today = defaultPlanDay(collection, now);
 	const date = dateOnly(item.date);
 	if (today === null || !date) return null;
-	return date < tripToday(collection.timezone, now) ? today : null;
+	const lastDay = addDays(date, (item.span_end_index ?? item.day_index) - item.day_index);
+	return lastDay < tripToday(collection.timezone, now) ? today : null;
 }
 
 /** Ends past the trip's last day the "Ends on" list offers: up to the booking's own end and the chosen one. */

@@ -897,20 +897,17 @@
 			return displayPin(props) != null;
 		})
 	);
-	// Fit the viewport to whatever pins are visible, so a folder opens framed on its places.
-	let fitSignature = $derived(
-		filteredFeatures
-			.map((f) => f.geometry.coordinates.join(','))
-			.sort()
-			.join('|')
-	);
+	// Fit the viewport to the visible pins when the map loads and when the person picks a day, so
+	// a folder opens framed on its places. Not on other pin changes: adding or moving a stop, or a
+	// filter, leaves the view where the person put it.
 	let hasFitted = false;
 	$effect(() => {
-		const signature = fitSignature;
+		void selectedDay;
 		const currentMap = map;
-		if (!autoFit || !currentMap || !signature) return;
+		if (!autoFit || !currentMap) return;
 		untrack(() => {
 			const coords = filteredFeatures.map((f) => f.geometry.coordinates);
+			if (coords.length === 0) return;
 			const lngs = coords.map((c) => c[0]);
 			const lats = coords.map((c) => c[1]);
 			const bounds: [[number, number], [number, number]] = [
@@ -1003,8 +1000,10 @@
 	let initialCenter: [number, number] | null = $state(null);
 	$effect(() => {
 		if (untrack(() => initialCenter)) return;
+		// A day with no pins (an empty day picked mid-trip) still opens over the trip's places.
 		const fallback =
 			(markerGeoJson.features[0]?.geometry.coordinates as [number, number] | undefined) ??
+			(allFeatures[0]?.geometry.coordinates as [number, number] | undefined) ??
 			firstTrackCoordinate(linesGeoJson) ??
 			firstTrackCoordinate(trailsGeoJson);
 		if (fallback) initialCenter = [fallback[0], fallback[1]];

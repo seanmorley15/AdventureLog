@@ -5,11 +5,11 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q
 
-from adventures.services.locations.copy import ACTIVITY_LINKS
 from adventures.models import (
     Activity, Checklist, ChecklistItem, Collection, CollectionItineraryDay, CollectionItineraryItem,
     ContentAttachment, ContentImage, Lodging, Note, Trail, Transportation,
 )
+from adventures.services.locations.copy import ACTIVITY_LINKS
 
 
 def _read_file(field):

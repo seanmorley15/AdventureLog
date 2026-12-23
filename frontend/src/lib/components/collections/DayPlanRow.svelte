@@ -13,11 +13,10 @@
 		bookedStart,
 		bookedEnd,
 		nightOf,
-		zoneLabel,
 		canUnlinkPlace,
 		clockValue,
 		dateOnly,
-		directionsTarget,
+		daysBetween,
 		missedStopTarget,
 		directionsUrl,
 		markVisitedAction,
@@ -37,6 +36,7 @@
 	import ImagePlus from '~icons/mdi/image-plus';
 	import { rememberedPicks, rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
 	import MapMarker from '~icons/mdi/map-marker';
+	import Directions from '~icons/mdi/directions';
 	import Bed from '~icons/mdi/bed';
 	import Car from '~icons/mdi/car';
 	import Motorbike from '~icons/mdi/motorbike';
@@ -215,36 +215,27 @@
 		}
 		return $t('itinerary.span', { values: { start: item.day_index, end: item.span_end_index } });
 	});
-	// A booking's own times, in the booking's zone, when the placement has none of its own.
+	// A booking's own times, in the booking's zone, when the placement has none of its own. An
+	// arrival on a later local day says so ("22:00 → 06:00 +1").
 	const bookingTimeLabel = $derived.by(() => {
 		if (!item?.day_index || (row.type !== 'transportation' && row.type !== 'lodging')) return null;
 		if (continuation) return null;
-		const tripZone = collection?.timezone;
-		const show = (clock: string | null, value: string | null | undefined, zone?: string | null) => {
-			if (!clock) return null;
-			const abbrev = zoneLabel(zone, value, tripZone);
-			return formatDisplayTime(clock, dateFormat) + (abbrev ? ` ${abbrev}` : '');
-		};
-		if (row.type === 'lodging') {
-			const inn = row.object as Lodging | null;
-			return show(bookedStart('lodging', inn)?.clock ?? null, inn?.check_in, inn?.timezone);
-		}
-		const trip = row.object as Transportation | null;
-		const dep = show(
-			bookedStart('transportation', trip)?.clock ?? null,
-			trip?.date,
-			trip?.start_timezone
+		const start = bookedStart(row.type, row.object);
+		const end = row.type === 'transportation' ? bookedEnd(row.type, row.object) : null;
+		const show = (b: typeof start) =>
+			b?.clock
+				? formatDisplayTime(b.clock, dateFormat) +
+					(b.abbrev && b.zone !== collection?.timezone ? ` ${b.abbrev}` : '')
+				: null;
+		const later = start && end?.clock ? daysBetween(start.date, end.date) : 0;
+		const arrival = show(end);
+		return (
+			[show(start), arrival && later > 0 ? `${arrival} +${later}` : arrival]
+				.filter(Boolean)
+				.join(' → ') || null
 		);
-		const arr = show(
-			bookedEnd('transportation', trip)?.clock ?? null,
-			trip?.end_date,
-			trip?.end_timezone || trip?.start_timezone
-		);
-		return [dep, arr].filter(Boolean).join(' → ') || null;
 	});
-	const night = $derived(
-		nightOf(row.type, row.object, item?.day_index, continuation ? dayIndex : item?.day_index)
-	);
+	const night = $derived(nightOf(row.type, row.object, item?.day_index, dayIndex));
 	const timeLabel = $derived.by(() => {
 		const start = clockValue(item?.start_time);
 		const end = clockValue(item?.end_time);
@@ -342,16 +333,14 @@
 			: null
 	);
 
-	const directions = $derived(directionsTarget(row.type, row.object));
-	function openDirections() {
-		if (!directions) return;
-		const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
-		window.open(
-			directionsUrl(directions.latitude, directions.longitude, apple),
-			'_blank',
-			'noopener,noreferrer'
-		);
-	}
+	const showMenu = $derived(canModify && !readMode && Boolean(item || onEditObject));
+	const directionsHref = $derived(
+		directionsUrl(
+			row.type,
+			row.object,
+			typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)
+		)
+	);
 	const travelers = $derived(visit?.travelers ?? []);
 	// The trip's visits to this location (``tripVisitState``): green "Visited" when they include
 	// you, otherwise it names who went.
@@ -810,7 +799,7 @@
 			</button>
 		{/if}
 
-		{#if canModify && !readMode && (item || onEditObject)}
+		{#if showMenu}
 			<div
 				class="dropdown dropdown-end relative z-50 focus-within:z-[200]"
 				role="group"
@@ -838,11 +827,11 @@
 							</button>
 						</li>
 					{/if}
-					{#if directions}
+					{#if directionsHref}
 						<li>
-							<button type="button" role="menuitem" onclick={openDirections}>
+							<a href={directionsHref} target="_blank" rel="noopener noreferrer" role="menuitem">
 								{$t('itinerary.directions')}
-							</button>
+							</a>
 						</li>
 					{/if}
 					{#if canEditVisit && !planned && !continuation}
@@ -937,6 +926,17 @@
 					{/if}
 				</ul>
 			</div>
+		{:else if directionsHref}
+			<a
+				href={directionsHref}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="btn btn-sm btn-ghost btn-square max-sm:h-11 max-sm:min-h-11 max-sm:w-11"
+				aria-label={$t('itinerary.directions')}
+				title={$t('itinerary.directions')}
+			>
+				<Directions class="h-4 w-4" />
+			</a>
 		{/if}
 	</div>
 

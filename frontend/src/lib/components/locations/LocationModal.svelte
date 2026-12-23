@@ -146,13 +146,13 @@
 		}));
 	}
 
+	/** A step that cannot be opened: one that needs a saved location, or Quick start when editing. */
+	function stepLocked(index: number): boolean {
+		return Boolean(steps[index]?.requires_id && !location.id) || (index === 0 && isEditMode);
+	}
+
 	function handleStepSelect(stepIndex: number) {
-		if (stepIndex === 0 && isEditMode) {
-			return;
-		}
-		if (steps[stepIndex]?.requires_id && !location.id) {
-			return;
-		}
+		if (stepLocked(stepIndex)) return;
 		setStep(stepIndex);
 	}
 
@@ -454,9 +454,7 @@
 					</div>
 				</div>
 
-				<ul
-					class="timeline timeline-vertical timeline-compact hidden sm:flex sm:timeline-horizontal sm:timeline-normal"
-				>
+				<ul class="timeline timeline-horizontal hidden sm:flex">
 					{#each steps as step, index}
 						<li>
 							{#if index > 0}
@@ -467,9 +465,7 @@
 									xmlns="http://www.w3.org/2000/svg"
 									viewBox="0 0 20 20"
 									fill="currentColor"
-									class="h-4 w-4 sm:h-5 sm:w-5 {step.selected
-										? 'text-primary'
-										: 'text-base-content/70'}"
+									class="h-5 w-5 {step.selected ? 'text-primary' : 'text-base-content/70'}"
 								>
 									<path
 										fill-rule="evenodd"
@@ -479,20 +475,15 @@
 								</svg>
 							</div>
 							<button
-								class="timeline-end timeline-box text-xs sm:text-sm px-2 py-1 sm:px-3 sm:py-2 {step.selected
+								class="timeline-end timeline-box text-sm px-3 py-2 {step.selected
 									? 'bg-primary text-primary-content'
-									: 'bg-base-200'} {step.requires_id && !location.id
-									? 'opacity-50 cursor-not-allowed'
-									: ''} {index === 0 && isEditMode
+									: 'bg-base-200'} {stepLocked(index)
 									? 'opacity-50 cursor-not-allowed'
 									: 'hover:bg-primary/80 cursor-pointer'} transition-colors"
 								onclick={() => handleStepSelect(index)}
-								disabled={(step.requires_id && !location.id) || (index === 0 && isEditMode)}
+								disabled={stepLocked(index)}
 							>
-								<span class="hidden sm:inline">{step.name}</span>
-								<span class="sm:hidden"
-									>{step.name.substring(0, 8)}{step.name.length > 8 ? '...' : ''}</span
-								>
+								{step.name}
 							</button>
 							{#if index < steps.length - 1}
 								<hr class="bg-base-300" />
@@ -532,7 +523,7 @@
 				</p>
 				<div class="flex shrink-0 items-center">
 					{#each steps as step, index}
-						{@const disabled = (step.requires_id && !location.id) || (index === 0 && isEditMode)}
+						{@const disabled = stepLocked(index)}
 						<button
 							type="button"
 							class="flex h-8 w-8 items-center justify-center disabled:cursor-not-allowed"

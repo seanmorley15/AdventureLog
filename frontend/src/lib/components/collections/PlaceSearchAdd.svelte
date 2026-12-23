@@ -81,7 +81,7 @@
 	const DESC_LIMIT = 220;
 	// Today's day while the trip is in progress, else Ideas ('').
 	const defaultDay = $derived(defaultPlanDay(collection) ?? '');
-	let dayIndex = $state<number | ''>(untrack(() => defaultPlanDay(collection) ?? ''));
+	let dayIndex = $state<number | ''>(untrack(() => defaultDay));
 	const days = $derived(indexedDays(collection));
 	const dateFormat = $derived(dateFormatFromUser(user));
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -419,12 +419,7 @@
 							<option value="">{$t('itinerary.ideas')}</option>
 							{#each days as day (day.id)}
 								<option value={day.index}>
-									{[
-										$t('itinerary.day_n', { values: { n: day.index } }),
-										day.date ? formatDisplayDate(day.date, dateFormat, { year: '2-digit' }) : ''
-									]
-										.filter(Boolean)
-										.join(' · ')}
+									{`${$t('itinerary.day_n', { values: { n: day.index } })}${day.date ? ` · ${formatDisplayDate(day.date, dateFormat, { year: '2-digit' })}` : ''}`}
 								</option>
 							{/each}
 						</select>

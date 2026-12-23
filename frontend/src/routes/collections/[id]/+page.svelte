@@ -40,7 +40,6 @@
 		keepTripVisit,
 		placementType,
 		showsDayPlanner,
-		spanEndFromRecord,
 		placementDayFor,
 		type PlanObject,
 		type PlanObjectType
@@ -622,38 +621,37 @@
 		return true;
 	}
 
+	/** Put an item on the plan. Never toasts and never throws: false says it was not placed. */
 	async function placeItem(
 		type: PlanObjectType,
 		objectId: string,
 		dayIndex: number | null,
-		isGlobal: boolean,
-		spanEnd: number | null = null,
-		quiet = false
+		isGlobal: boolean
 	): Promise<boolean> {
 		if (!collection || !dayPlanner) return false;
 		if (alreadyPlaced(type, objectId, dayIndex, isGlobal)) return true;
-		const response = await fetch(`/api/collections/${collection.id}/itinerary-items/`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				content_type: type,
-				object_id: objectId,
-				day_index: isGlobal ? null : dayIndex,
-				is_global: isGlobal,
-				is_optional: false,
-				...(spanEnd ? { span_end_index: spanEnd } : {})
-			})
-		});
-		if (!response.ok) {
-			if (!quiet) addToast('error', $t('itinerary.save_failed'));
+		try {
+			const response = await fetch(`/api/collections/${collection.id}/itinerary-items/`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					content_type: type,
+					object_id: objectId,
+					day_index: isGlobal ? null : dayIndex,
+					is_global: isGlobal,
+					is_optional: false
+				})
+			});
+			if (!response.ok) return false;
+			const data = await response.json();
+			if (data?.id) {
+				collection.itinerary = [...(collection.itinerary ?? []), data];
+				collection = { ...collection };
+			}
+			return true;
+		} catch {
 			return false;
 		}
-		const data = await response.json();
-		if (data?.id) {
-			collection.itinerary = [...(collection.itinerary ?? []), data];
-			collection = { ...collection };
-		}
-		return true;
 	}
 
 	async function addFromLink(type: PlanObjectType, id: string) {
@@ -669,8 +667,11 @@
 		}
 		const isGlobal = scope.kind === 'global';
 		const dayIndex = scope.kind === 'day' ? scope.index : null;
-		await placeItem(type, id, dayIndex, isGlobal);
-		addToast('success', $t('itinerary.placement_saved'));
+		if (await placeItem(type, id, dayIndex, isGlobal)) {
+			addToast('success', $t('itinerary.placement_saved'));
+		} else {
+			addToast('error', $t('itinerary.save_failed'));
+		}
 	}
 
 	// Folder layout follows collection type. Dates no longer decide the view.
@@ -785,8 +786,11 @@
 	async function exportZip() {
 		if (!collection || isExportingZip) return;
 		isExportingZip = true;
-		await exportCollectionZip(collection.id);
-		isExportingZip = false;
+		try {
+			await exportCollectionZip(collection.id);
+		} finally {
+			isExportingZip = false;
+		}
 	}
 
 	async function copyCollectionLink() {
@@ -906,22 +910,10 @@
 		if (!collection || !dayPlanner) return;
 		const day = placementDayFor(collection, type, record, today);
 		if (day == null) return;
-		let placed = false;
-		try {
-			placed = await placeItem(
-				type,
-				String(record.id),
-				day,
-				false,
-				type === 'lodging' || type === 'transportation'
-					? spanEndFromRecord(type, record, day)
-					: null,
-				true
-			);
-		} catch {
-			placed = false;
+		// A booking's own dates give its length on the server.
+		if (!(await placeItem(type, String(record.id), day, false))) {
+			addToast('error', $t('itinerary.added_not_placed', { values: { n: day } }));
 		}
-		if (!placed) addToast('error', $t('itinerary.added_not_placed', { values: { n: day } }));
 	}
 
 	function openCreate(type: CreateType) {

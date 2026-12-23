@@ -36,10 +36,9 @@
 		adventures = [...(data?.props?.adventures ?? [])];
 	});
 	let categoryTypes = $derived(page.url.searchParams.get('types') ?? '');
-	let orderBy = $derived(page.url.searchParams.get('order_by') || 'updated_at');
-	let orderDirection = $derived(
-		page.url.searchParams.get('order_direction') || defaultSortDirection(orderBy)
-	);
+	// The loader's sort, so an unknown ?order_by= shows the same fallback it sorted by.
+	let orderBy = $derived(data?.props?.order_by ?? 'updated_at');
+	let orderDirection = $derived(data?.props?.order_direction ?? defaultSortDirection(orderBy));
 	let searchText = $derived(page.url.searchParams.get('q') ?? '');
 	let countryFilter = $derived((page.url.searchParams.get('country') ?? '').toUpperCase());
 	let regionFilter = $derived(page.url.searchParams.get('region') ?? '');

@@ -3,7 +3,14 @@
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import type { Collection } from '#lib/types.js';
-	import { defaultPlanDay, planPins } from '#lib/collections/plan.js';
+	import {
+		defaultPlanDay,
+		indexedDays,
+		initialPlanDay,
+		pinCoversDay,
+		planPins,
+		tripToday
+	} from '#lib/collections/plan.js';
 	import { CatalogFilters, catalogStateFromParams } from '#lib/collections/catalog.svelte.js';
 	import CollectionMap from './CollectionMap.svelte';
 	import TripDayPlanner from './TripDayPlanner.svelte';
@@ -90,13 +97,23 @@
 		return () => clearTimeout(timer);
 	});
 
-	// An in-progress trip opens on today's day, fitted on the map.
-	let selectedDay = $state<number | null>(
-		untrack(() => (children ? null : defaultPlanDay(collection)))
-	);
-	let highlightedDay = $state<number | null>(null);
-
 	const pins = $derived(planPins(collection));
+
+	// The map opens on the day a link names (?day= or ?date=), as the planner does; else, while
+	// the trip is on, on today's day when today has pins. Otherwise on all days.
+	function openingDay(): number | null {
+		const day = initialPlanDay(
+			indexedDays(collection),
+			page.url.searchParams,
+			tripToday(collection.timezone)
+		);
+		if (day == null) return null;
+		return day !== defaultPlanDay(collection) || pins.some((pin) => pinCoversDay(pin, day))
+			? day
+			: null;
+	}
+	let selectedDay = $state<number | null>(untrack(() => (children ? null : openingDay())));
+	let highlightedDay = $state<number | null>(null);
 
 	function scrollToPin(type: string, objectId: string, dayIndex: number | null) {
 		const ids = [
@@ -140,7 +157,7 @@
 
 	<div
 		bind:this={paneEl}
-		class="planner-pane absolute inset-x-0 bottom-0 top-[34%] z-10 overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-3xl bg-base-100 px-2 pb-8 shadow-2xl lg:static lg:z-auto lg:col-start-1 lg:row-start-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:px-0 lg:pb-2 lg:shadow-none"
+		class="planner-pane absolute inset-x-0 bottom-0 top-[34%] z-10 overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-3xl bg-base-100 px-2 pt-4 pb-8 shadow-2xl lg:static lg:z-auto lg:col-start-1 lg:row-start-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:px-0 lg:pt-0 lg:pb-2 lg:shadow-none"
 	>
 		{#if children}
 			{@render children(catalogFilters)}

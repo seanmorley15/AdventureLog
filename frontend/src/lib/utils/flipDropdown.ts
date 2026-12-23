@@ -158,14 +158,40 @@ export function attachPopoverFlip(
 }
 
 /**
- * Svelte action for a focus-driven dropdown's menu: once an item is chosen the menu loses focus,
- * so it closes instead of staying open over the page.
+ * Svelte action for a focus-driven dropdown's menu: once an item is chosen the menu closes instead
+ * of staying open over the page, and focus goes back to the menu's trigger (not to the page), so
+ * the keyboard keeps its place. `dropdown-close` holds the menu shut while the trigger has focus;
+ * it lifts when the trigger is pressed again or focus leaves the dropdown.
  */
 export function closeMenuAfterAction(menu: HTMLElement) {
+	const dropdown = menu.closest<HTMLElement>('.dropdown');
+	const trigger = dropdown?.querySelector<HTMLElement>(':scope > [tabindex="0"]');
+	const reopen = () => dropdown?.classList.remove('dropdown-close');
 	const onClick = (event: MouseEvent) => {
 		if (!(event.target as HTMLElement | null)?.closest('button, a')) return;
-		(document.activeElement as HTMLElement | null)?.blur();
+		if (!dropdown || !trigger) {
+			(document.activeElement as HTMLElement | null)?.blur();
+			return;
+		}
+		dropdown.classList.add('dropdown-close');
+		trigger.focus();
+	};
+	const onKeydown = (event: KeyboardEvent) => {
+		if (event.key === 'Enter' || event.key === ' ') reopen();
+	};
+	const onFocusout = (event: FocusEvent) => {
+		if (!dropdown?.contains(event.relatedTarget as Node | null)) reopen();
 	};
 	menu.addEventListener('click', onClick);
-	return { destroy: () => menu.removeEventListener('click', onClick) };
+	trigger?.addEventListener('pointerdown', reopen);
+	trigger?.addEventListener('keydown', onKeydown);
+	dropdown?.addEventListener('focusout', onFocusout);
+	return {
+		destroy: () => {
+			menu.removeEventListener('click', onClick);
+			trigger?.removeEventListener('pointerdown', reopen);
+			trigger?.removeEventListener('keydown', onKeydown);
+			dropdown?.removeEventListener('focusout', onFocusout);
+		}
+	};
 }

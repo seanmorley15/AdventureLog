@@ -41,6 +41,10 @@ import {
 	followsOwnDates,
 	missedStopTarget,
 	hasFixedLength,
+	daysBetween,
+	defaultPlanDay,
+	directionsUrl,
+	placementDayFor,
 	type PlanObject
 } from './plan';
 
@@ -913,7 +917,12 @@ describe("bookedStart reads a booking's start in its own zone", () => {
 			check_out: '2027-01-12T16:00:00Z',
 			timezone: 'America/New_York'
 		} as unknown as PlanObject;
-		expect(bookedStart('lodging', inn)).toEqual({ date: '2027-01-10', clock: '19:00' });
+		expect(bookedStart('lodging', inn)).toEqual({
+			date: '2027-01-10',
+			clock: '19:00',
+			zone: 'America/New_York',
+			abbrev: 'EST'
+		});
 	});
 
 	it('gives only the date for an all-day booking', () => {
@@ -922,7 +931,12 @@ describe("bookedStart reads a booking's start in its own zone", () => {
 			check_out: '2027-01-12T00:00:00Z',
 			timezone: null
 		} as unknown as PlanObject;
-		expect(bookedStart('lodging', inn)).toEqual({ date: '2027-01-10', clock: null });
+		expect(bookedStart('lodging', inn)).toEqual({
+			date: '2027-01-10',
+			clock: null,
+			zone: null,
+			abbrev: null
+		});
 	});
 
 	it('reads a departure in its start zone, and nothing without dates', () => {
@@ -932,7 +946,12 @@ describe("bookedStart reads a booking's start in its own zone", () => {
 			start_timezone: 'America/New_York',
 			end_timezone: 'Europe/London'
 		} as unknown as PlanObject;
-		expect(bookedStart('transportation', flight)).toEqual({ date: '2027-01-11', clock: '09:30' });
+		expect(bookedStart('transportation', flight)).toEqual({
+			date: '2027-01-11',
+			clock: '09:30',
+			zone: 'America/New_York',
+			abbrev: 'EST'
+		});
 		expect(bookedStart('transportation', { date: null } as unknown as PlanObject)).toBeNull();
 		expect(bookedStart('note', flight)).toBeNull();
 	});
@@ -946,8 +965,31 @@ describe('bookedEnd and nightOf', () => {
 			start_timezone: 'Europe/Paris',
 			end_timezone: 'America/New_York'
 		} as unknown as PlanObject;
-		expect(bookedStart('transportation', flight)).toEqual({ date: '2027-03-05', clock: '09:15' });
-		expect(bookedEnd('transportation', flight)).toEqual({ date: '2027-03-05', clock: '12:40' });
+		expect(bookedStart('transportation', flight)).toEqual({
+			date: '2027-03-05',
+			clock: '09:15',
+			zone: 'Europe/Paris',
+			abbrev: 'GMT+1'
+		});
+		expect(bookedEnd('transportation', flight)).toEqual({
+			date: '2027-03-05',
+			clock: '12:40',
+			zone: 'America/New_York',
+			abbrev: 'EST'
+		});
+	});
+
+	it('puts an overnight arrival on the next local day (the "+1" on the row)', () => {
+		const train = {
+			date: '2027-03-05T21:00:00Z',
+			end_date: '2027-03-06T05:00:00Z',
+			start_timezone: 'Europe/Paris',
+			end_timezone: 'Europe/Paris'
+		} as unknown as PlanObject;
+		const start = bookedStart('transportation', train)!;
+		const end = bookedEnd('transportation', train)!;
+		expect([start.clock, end.clock]).toEqual(['22:00', '06:00']);
+		expect(daysBetween(start.date, end.date)).toBe(1);
 	});
 
 	it('gives an all-day booking no time, and nothing for other types', () => {
@@ -956,7 +998,12 @@ describe('bookedEnd and nightOf', () => {
 			check_out: '2027-01-12T00:00:00Z',
 			timezone: null
 		} as unknown as PlanObject;
-		expect(bookedEnd('lodging', inn)).toEqual({ date: '2027-01-12', clock: null });
+		expect(bookedEnd('lodging', inn)).toEqual({
+			date: '2027-01-12',
+			clock: null,
+			zone: null,
+			abbrev: null
+		});
 		expect(bookedEnd('note', inn)).toBeNull();
 	});
 
@@ -1235,6 +1282,12 @@ describe('missedStopTarget (Move to today)', () => {
 		expect(missedStopTarget(trip, { ...stop, is_global: true }, false, now)).toBeNull();
 	});
 
+	it('does not offer it for a stop whose span still covers today', () => {
+		const spanning = { day_index: 2, span_end_index: 4, is_global: false, date: '2027-01-11' };
+		expect(missedStopTarget(trip, spanning, false, now)).toBeNull();
+		expect(missedStopTarget(trip, { ...spanning, span_end_index: 2 }, false, now)).toBe(3);
+	});
+
 	it('does not offer it before or after the trip, or without dates', () => {
 		expect(missedStopTarget(trip, stop, false, new Date('2027-01-05T12:00:00Z'))).toBeNull();
 		expect(missedStopTarget(trip, stop, false, new Date('2027-02-01T12:00:00Z'))).toBeNull();
@@ -1259,5 +1312,69 @@ describe('placementMove position', () => {
 			is_global: false
 		});
 		expect(placementMove(row, item, { day_index: 2, is_global: false })).toBeNull();
+	});
+});
+
+describe('defaultPlanDay', () => {
+	const trip = { start_date: '2026-12-20', end_date: '2026-12-24', timezone: 'UTC' };
+
+	it("is today's day while the trip is in progress", () => {
+		expect(defaultPlanDay(trip, new Date('2026-12-22T12:00:00Z'))).toBe(3);
+	});
+	it('is null (Ideas) before and after the trip', () => {
+		expect(defaultPlanDay(trip, new Date('2026-12-19T12:00:00Z'))).toBeNull();
+		expect(defaultPlanDay(trip, new Date('2026-12-25T12:00:00Z'))).toBeNull();
+	});
+	it('is null without dates', () => {
+		expect(defaultPlanDay({ ...trip, start_date: null, end_date: null })).toBeNull();
+	});
+});
+
+describe('directionsUrl', () => {
+	it('builds Apple and Google URLs', () => {
+		const point = { latitude: 1.5, longitude: -2.25 } as never;
+		expect(directionsUrl('location', point, true)).toBe('https://maps.apple.com/?daddr=1.5,-2.25');
+		expect(directionsUrl('location', point, false)).toBe(
+			'https://www.google.com/maps/dir/?api=1&destination=1.5,-2.25'
+		);
+	});
+	it('targets a point, a transport destination, or nothing', () => {
+		expect(directionsUrl('lodging', { latitude: '10.5', longitude: 20 } as never, true)).toBe(
+			'https://maps.apple.com/?daddr=10.5,20'
+		);
+		expect(
+			directionsUrl(
+				'transportation',
+				{ latitude: 1, longitude: 1, destination_latitude: 3, destination_longitude: 4 } as never,
+				true
+			)
+		).toBe('https://maps.apple.com/?daddr=3,4');
+		expect(directionsUrl('location', { latitude: null, longitude: 2 } as never, true)).toBeNull();
+		expect(directionsUrl('note', { latitude: 1, longitude: 2 } as never, true)).toBeNull();
+	});
+});
+
+describe('placementDayFor', () => {
+	const col = {
+		itinerary_days: [
+			{ index: 1, date: '2026-12-20' },
+			{ index: 2, date: '2026-12-21' },
+			{ index: 3, date: '2026-12-22' }
+		]
+	} as never;
+	const inn = (check_in: string) => ({ check_in, timezone: null }) as never;
+	it('puts a booking on the day of its own start date', () => {
+		expect(placementDayFor(col, 'lodging', inn('2026-12-21T00:00:00Z'), 3)).toBe(2);
+	});
+	it('leaves a booking in Ideas when no trip day matches', () => {
+		expect(placementDayFor(col, 'lodging', inn('2027-01-05T00:00:00Z'), 3)).toBeNull();
+	});
+	it('places a booking on its own day with no fallback, and other types stay in Ideas', () => {
+		expect(placementDayFor(col, 'lodging', inn('2026-12-21T00:00:00Z'), null)).toBe(2);
+		expect(placementDayFor(col, 'location', {} as never, null)).toBeNull();
+	});
+	it("keeps today's day for locations and notes", () => {
+		expect(placementDayFor(col, 'location', {} as never, 3)).toBe(3);
+		expect(placementDayFor(col, 'note', {} as never, 3)).toBe(3);
 	});
 });

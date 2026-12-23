@@ -378,6 +378,9 @@
 					dispatch('imagesUpdated', images);
 				}
 			),
+		// Tell the parent again once the DELETE is done: a parent that re-reads from the server
+		// (the planner, after a visit photo changes) then no longer gets the photo back.
+		onDeleted: () => dispatch('imagesUpdated', images),
 		message: () => $t('adventures.image_removed'),
 		undoLabel: () => $t('collection.undo'),
 		failedMessage: () => $t('adventures.image_remove_failed')
@@ -797,7 +800,7 @@
 						</ImageFrame>
 
 						<div
-							class="absolute inset-0 flex items-end justify-center gap-2 rounded-lg bg-gradient-to-t from-black/70 via-transparent to-transparent p-2 transition-all duration-200 sm:items-center sm:bg-black/60 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100"
+							class="absolute inset-0 flex items-end justify-center gap-2 rounded-lg bg-gradient-to-t from-black/70 via-transparent to-transparent p-2 transition-all duration-200 sm:pointer-fine:items-center sm:pointer-fine:bg-black/60 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100"
 						>
 							{#if allowPrimary && !image.is_primary}
 								<button
