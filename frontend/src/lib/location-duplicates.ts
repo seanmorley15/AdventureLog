@@ -84,8 +84,9 @@ export function duplicateMatchActions(
 }
 
 /**
- * Link an existing location to a trip and return it, for the trip to show. Throws the API's own
- * message when it refuses (for example, the location's owner is not in the trip).
+ * Link an existing location to a trip and return it, for the trip to show. Throws an Error with
+ * the API's own message when it refuses (for example, the location's owner is not in the trip), or
+ * an empty message when there is none, so the caller shows its own translated text.
  */
 export async function linkExistingLocation(
 	locationId: string,
@@ -96,9 +97,9 @@ export async function linkExistingLocation(
 	});
 	if (!res.ok) {
 		const data = await res.json().catch(() => null);
-		throw new Error(apiErrorMessage(data, 'Could not add this location to the trip.'));
+		throw new Error(apiErrorMessage(data, ''));
 	}
 	const detail = await fetch(`/api/locations/${locationId}/`);
-	if (!detail.ok) throw new Error('Could not load the location.');
+	if (!detail.ok) throw new Error('');
 	return (await detail.json()) as Location;
 }

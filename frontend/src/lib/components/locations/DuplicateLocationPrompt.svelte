@@ -89,7 +89,7 @@
 		try {
 			onLinked?.(await linkExistingLocation(primaryMatch.id, collection.id), primaryMatch);
 		} catch (err) {
-			linkError = err instanceof Error ? err.message : $t('adventures.duplicate_link_failed');
+			linkError = (err instanceof Error && err.message) || $t('adventures.duplicate_link_failed');
 		} finally {
 			linking = false;
 		}
