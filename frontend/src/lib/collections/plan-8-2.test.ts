@@ -56,6 +56,10 @@ describe('placementDayFor', () => {
 	it('leaves a booking in Ideas when no trip day matches', () => {
 		expect(placementDayFor(col, 'lodging', inn('2027-01-05T00:00:00Z'), 3)).toBeNull();
 	});
+	it('places a booking on its own day with no fallback, and other types stay in Ideas', () => {
+		expect(placementDayFor(col, 'lodging', inn('2026-12-21T00:00:00Z'), null)).toBe(2);
+		expect(placementDayFor(col, 'location', {} as never, null)).toBeNull();
+	});
 	it("keeps today's day for locations and notes", () => {
 		expect(placementDayFor(col, 'location', {} as never, 3)).toBe(3);
 		expect(placementDayFor(col, 'note', {} as never, 3)).toBe(3);

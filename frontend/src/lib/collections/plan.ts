@@ -1072,7 +1072,7 @@ export function placementDayFor(
 	collection: Collection,
 	type: PlanObjectType,
 	record: PlanObject,
-	fallbackDay: number
+	fallbackDay: number | null
 ): number | null {
 	if (type !== 'lodging' && type !== 'transportation') return fallbackDay;
 	const date = bookedStart(type, record)?.date;

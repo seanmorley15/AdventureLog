@@ -909,7 +909,7 @@
 	async function placeNew(type: PlanObjectType, record: PlanObject) {
 		const today = createDay;
 		createDay = null;
-		if (today == null || !collection || !dayPlanner) return;
+		if (!collection || !dayPlanner) return;
 		const day = placementDayFor(collection, type, record, today);
 		if (day == null) return;
 		let placed = false;
