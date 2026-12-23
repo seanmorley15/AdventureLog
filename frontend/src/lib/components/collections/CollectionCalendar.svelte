@@ -104,6 +104,7 @@
 					{initialDate}
 					height="auto"
 					bare={true}
+					viewButtons={true}
 					on:eventClick={(e) => openEvent(e.detail)}
 				/>
 			</div>

@@ -95,7 +95,7 @@
 	import { STORY_GROUP_NAMES } from '#lib/collections/story.js';
 	import CollectionStory from '#lib/components/collections/story/CollectionStory.svelte';
 	import CollectionStoryTab from '#lib/components/collections/story/CollectionStoryTab.svelte';
-	import BookOpenPageVariant from '~icons/mdi/book-open-page-variant';
+	import StoryIcon from '~icons/mdi/text-box-outline';
 	import CommentMultipleOutline from '~icons/mdi/comment-multiple-outline';
 	import CollectionDiscussion from '#lib/components/collections/discussion/CollectionDiscussion.svelte';
 	import ShareVariant from '~icons/mdi/share-variant';
@@ -1008,7 +1008,7 @@
 		if (isFolderView && !tabs.some((tab) => tab.id === 'all')) {
 			add('all', $t('collections.all_items'), FormatListBulleted);
 		}
-		add('story', $t('story.tab'), BookOpenPageVariant);
+		add('story', $t('story.tab'), StoryIcon);
 		add('discussion', $t('comments.tab'), CommentMultipleOutline);
 		if (availableViews.calendar) add('calendar', $t('navbar.calendar'), Calendar);
 		if (availableViews.recommendations) {

@@ -291,14 +291,18 @@
 		<div class="drawer-content">
 			<!-- Header Section -->
 			<div class="sticky top-0 z-40 bg-base-100/80 backdrop-blur-lg border-b border-base-300">
-				<div class="container mx-auto px-6 py-4">
+				<div class="container mx-auto px-4 sm:px-6 py-2 sm:py-4">
 					<div class="flex items-center justify-between">
-						<div class="flex items-center gap-4">
-							<button class="btn btn-ghost btn-square lg:hidden" onclick={toggleSidebar}>
+						<div class="flex items-center gap-2 sm:gap-4">
+							<button
+								class="btn btn-ghost btn-square lg:hidden"
+								aria-label={$t('adventures.filter')}
+								onclick={toggleSidebar}
+							>
 								<Filter class="w-5 h-5" />
 							</button>
 							<div class="flex items-center gap-3">
-								<div class="p-2 bg-primary/10 rounded-xl overflow-hidden">
+								<div class="hidden sm:block p-2 bg-primary/10 rounded-xl overflow-hidden">
 									{#if country?.flag_url}
 										<img src={country.flag_url} alt="" class="w-8 h-8 object-cover rounded-lg" />
 									{:else}
@@ -306,16 +310,16 @@
 									{/if}
 								</div>
 								<div>
-									<h1 class="text-3xl font-bold bg-clip-text text-primary">
+									<h1 class="text-xl sm:text-3xl font-bold bg-clip-text text-primary">
 										{$t('worldtravel.regions_in')}
 										{country?.name}
 										{#if localCountryName}
-											<span class="text-xl font-normal text-base-content/60"
+											<span class="hidden sm:inline text-xl font-normal text-base-content/60"
 												>· {localCountryName}</span
 											>
 										{/if}
 									</h1>
-									<p class="text-sm text-base-content/60">
+									<p class="hidden sm:block text-sm text-base-content/60">
 										{filteredRegions.length}
 										{$t('worldtravel.of')}
 										{regions.length} regions ·
@@ -340,7 +344,7 @@
 					</div>
 
 					{#if description}
-						<details class="mt-3 group">
+						<details class="mt-3 group hidden sm:block">
 							<summary
 								class="text-sm text-base-content/70 cursor-pointer hover:text-primary flex items-center gap-2 list-none"
 							>
@@ -356,7 +360,7 @@
 					{/if}
 
 					<!-- Search and Filters -->
-					<div class="mt-4 flex flex-col lg:flex-row lg:items-center gap-4">
+					<div class="mt-2 sm:mt-4 flex flex-col lg:flex-row lg:items-center gap-2 sm:gap-4">
 						<!-- Search Bar -->
 						<div class="relative flex-1 max-w-md">
 							<Search
@@ -371,6 +375,7 @@
 							{#if searchQuery.length > 0}
 								<button
 									class="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/40 hover:text-base-content"
+									aria-label={$t('adventures.clear_search')}
 									onclick={() => (searchQuery = '')}
 								>
 									<Clear class="w-4 h-4" />
@@ -381,6 +386,7 @@
 						{#if hasMappableRegions}
 							<button
 								class="btn btn-outline gap-2 {showMap ? 'btn-active' : ''}"
+								aria-label={showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
 								onclick={() => (showMap = !showMap)}
 							>
 								<Map class="w-4 h-4" />

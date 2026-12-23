@@ -749,6 +749,7 @@
 						bind:acknowledgeRestoreOverride
 						{isRestoring}
 						onRestoreStart={() => (isRestoring = true)}
+						onUpdateRegions={checkVisitedRegions}
 					/>
 				{:else if activeSection === 'danger'}
 					<DangerZoneSettingsPanel
@@ -762,7 +763,7 @@
 					<AboutSettingsPanel {user} />
 				{:else if activeSection === 'admin'}
 					{#if user.is_staff}
-						<AdminSettingsPanel publicUrl={public_url} onUpdateRegions={checkVisitedRegions} />
+						<AdminSettingsPanel publicUrl={public_url} />
 					{:else}
 						<div class="bg-base-100 rounded-2xl shadow-xl p-12 text-center">
 							<div class="text-6xl mb-4">🔒</div>

@@ -24,6 +24,7 @@
 		acknowledgeRestoreOverride: boolean;
 		isRestoring: boolean;
 		onRestoreStart: () => void;
+		onUpdateRegions: () => void;
 	}
 
 	let {
@@ -39,7 +40,8 @@
 		mediaLimitLabel,
 		acknowledgeRestoreOverride = $bindable(),
 		isRestoring,
-		onRestoreStart
+		onRestoreStart,
+		onUpdateRegions
 	}: Props = $props();
 
 	// The backup is built on the server in the background; the file downloads when it is ready.
@@ -193,6 +195,14 @@
 				</button>
 			</form>
 		</div>
+	</div>
+
+	<div class="p-6 bg-base-200 rounded-xl mb-8">
+		<h3 class="font-semibold mb-2">📍 {$t('settings.region_updates')}</h3>
+		<p class="text-sm text-base-content/80 mb-4">{$t('settings.region_updates_desc')}</p>
+		<button type="button" class="btn btn-info" onclick={onUpdateRegions}>
+			{$t('adventures.update_visited_regions')}
+		</button>
 	</div>
 
 	<RecentExports />

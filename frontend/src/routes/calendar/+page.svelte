@@ -307,22 +307,21 @@
 					</div>
 
 					<!-- Filter chips -->
-					<div class="mt-4 flex flex-wrap items-center gap-2">
-						<span class="text-sm font-medium text-base-content/60"
-							>{$t('worldtravel.filter_by')}:</span
-						>
-						{#if filteredEvents.length !== stats.total}
-							<div class="badge badge-ghost gap-1">
-								{filteredEvents.length} / {stats.total}
-							</div>
-						{/if}
-						{#if hasActiveFilters}
-							<button type="button" class="btn btn-ghost btn-xs gap-1" onclick={clearFilters}>
-								<ClearIcon class="w-3 h-3" />
-								{$t('worldtravel.clear_all')}
-							</button>
-						{/if}
-					</div>
+					{#if filteredEvents.length !== stats.total || hasActiveFilters}
+						<div class="mt-4 flex flex-wrap items-center gap-2">
+							{#if filteredEvents.length !== stats.total}
+								<div class="badge badge-ghost gap-1">
+									{filteredEvents.length} / {stats.total}
+								</div>
+							{/if}
+							{#if hasActiveFilters}
+								<button type="button" class="btn btn-ghost btn-xs gap-1" onclick={clearFilters}>
+									<ClearIcon class="w-3 h-3" />
+									{$t('worldtravel.clear_all')}
+								</button>
+							{/if}
+						</div>
+					{/if}
 				</div>
 			</div>
 

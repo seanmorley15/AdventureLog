@@ -80,4 +80,4 @@ export type CalendarStats = {
 	thisMonth: number;
 };
 
-export type CalendarViewMode = 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay' | 'agenda';
+export type CalendarViewMode = 'dayGridMonth' | 'timeGridWeek' | 'agenda';

@@ -296,21 +296,25 @@
 		<div class="drawer-content">
 			<!-- Header Section -->
 			<div class="sticky top-0 z-40 bg-base-100/80 backdrop-blur-lg border-b border-base-300">
-				<div class="container mx-auto px-6 py-4">
+				<div class="container mx-auto px-4 sm:px-6 py-2 sm:py-4">
 					<div class="flex items-center justify-between">
-						<div class="flex items-center gap-4">
-							<button class="btn btn-ghost btn-square lg:hidden" onclick={toggleSidebar}>
+						<div class="flex items-center gap-2 sm:gap-4">
+							<button
+								class="btn btn-ghost btn-square lg:hidden"
+								aria-label={$t('adventures.filter')}
+								onclick={toggleSidebar}
+							>
 								<Filter class="w-5 h-5" />
 							</button>
 							<div class="flex items-center gap-3">
-								<div class="p-2 bg-primary/10 rounded-xl">
+								<div class="hidden sm:block p-2 bg-primary/10 rounded-xl">
 									<Globe class="w-8 h-8 text-primary" />
 								</div>
 								<div>
-									<h1 class="text-3xl font-bold text-primary bg-clip-text">
+									<h1 class="text-xl sm:text-3xl font-bold text-primary bg-clip-text">
 										{$t('worldtravel.country_list')}
 									</h1>
-									<p class="text-sm text-base-content/60">
+									<p class="hidden sm:block text-sm text-base-content/60">
 										{filteredCountries.length}
 										{$t('worldtravel.of')}
 										{totalCountries}
@@ -320,7 +324,7 @@
 										<span class="text-warning">{partialCountries} {$t('worldtravel.partial')}</span>
 									</p>
 									{#if visitedCountries === 0}
-										<p class="mt-1 text-sm text-base-content/60">
+										<p class="hidden sm:block mt-1 text-sm text-base-content/60">
 											{$t('worldtravel.no_visits_hint')}
 										</p>
 									{/if}
@@ -343,8 +347,8 @@
 					</div>
 
 					<!-- Search Bar -->
-					<div class="mt-4 flex flex-wrap items-center gap-4">
-						<div class="relative flex-1 max-w-md">
+					<div class="mt-2 sm:mt-4 flex items-center gap-2 sm:flex-wrap sm:gap-4">
+						<div class="relative flex-1 min-w-0 max-w-md">
 							<Search
 								class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/40"
 							/>
@@ -357,6 +361,7 @@
 							{#if searchQuery.length > 0}
 								<button
 									class="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/40 hover:text-base-content"
+									aria-label={$t('adventures.clear_search')}
 									onclick={() => (searchQuery = '')}
 								>
 									<Clear class="w-4 h-4" />
@@ -366,7 +371,8 @@
 
 						<!-- Map Toggle -->
 						<button
-							class="btn btn-outline gap-2 {showMap ? 'btn-active' : ''}"
+							class="btn btn-outline gap-2 px-3 sm:px-4 {showMap ? 'btn-active' : ''}"
+							aria-label={showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
 							onclick={() => (showMap = !showMap)}
 						>
 							{#if showMap}
@@ -379,7 +385,10 @@
 						</button>
 						<!-- Globe Spin Toggle -->
 						<button
-							class="btn btn-outline gap-2 {showGlobeSpin ? 'btn-active' : ''}"
+							class="btn btn-outline gap-2 px-3 sm:px-4 {showGlobeSpin ? 'btn-active' : ''}"
+							aria-label={showGlobeSpin
+								? $t('worldtravel.hide_globe_spin')
+								: $t('worldtravel.show_globe_spin')}
 							onclick={() => {
 								showGlobeSpin = !showGlobeSpin;
 								if (showGlobeSpin) {
@@ -398,11 +407,13 @@
 					</div>
 
 					<!-- Filter Chips -->
-					<div class="mt-4 flex flex-wrap items-center gap-2">
-						<span class="text-sm font-medium text-base-content/60"
+					<div
+						class="mt-2 sm:mt-4 flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible"
+					>
+						<span class="hidden sm:inline text-sm font-medium text-base-content/60"
 							>{$t('worldtravel.filter_by')}:</span
 						>
-						<div class="tabs tabs-box bg-base-200">
+						<div class="tabs tabs-box bg-base-200 shrink-0">
 							<button
 								class="tab tab-sm gap-2 {filterOption === 'all' ? 'tab-active' : ''}"
 								onclick={() => (filterOption = 'all')}

@@ -61,6 +61,7 @@
 			? 'text-success'
 			: 'text-base-content/30 hover:text-success'}"
 		title={isVisited ? $t('adventures.remove') : $t('adventures.mark_visited')}
+		aria-label={isVisited ? $t('adventures.remove') : $t('adventures.mark_visited')}
 		onclick={isVisited ? removeVisit : markVisited}
 	>
 		{#if isVisited}
