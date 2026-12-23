@@ -172,13 +172,10 @@ export type QuickAddPayload = {
 	longitude: number;
 	location: string;
 	place_id?: string | null;
-	rating?: number | null;
-	review_count?: number | null;
 	description?: string | null;
 	website?: string | null;
 	phone_number?: string | null;
 	google_maps_url?: string | null;
-	types?: string[];
 	photos?: string[];
 	type?: string;
 	/** The category to file a new location under; the server defaults to "General" when absent. */
@@ -205,13 +202,10 @@ async function postQuickAdd<T>(
 		longitude: payload.longitude,
 		location: payload.location,
 		place_id: payload.place_id,
-		rating: payload.rating,
-		review_count: payload.review_count,
 		description: payload.description,
 		website: payload.website,
 		phone_number: payload.phone_number,
 		google_maps_url: payload.google_maps_url,
-		types: payload.types || [],
 		photos: payload.photos || [],
 		is_public: false
 	};
@@ -259,26 +253,34 @@ export function quickAddLodging(
 	);
 }
 
-export function placeToQuickAddPayload(place: PlaceSearchResult): QuickAddPayload {
+/**
+ * Quick add keeps only what the person chose: the provider's rating, review count and place types
+ * are not sent, so they never become the saved location's own rating or tags.
+ */
+export function placeToQuickAddPayload(
+	place: PlaceSearchResult,
+	category: Category | null = null
+): QuickAddPayload {
 	return {
 		name: place.name,
 		latitude: place.lat,
 		longitude: place.lng,
 		location: place.location,
 		place_id: place.place_id,
-		rating: place.rating,
-		review_count: place.review_count,
 		description: place.description,
 		website: place.website,
 		phone_number: place.phone_number,
 		google_maps_url: place.google_maps_url,
-		types: place.types,
 		photos: place.photos,
-		type: place.type
+		type: place.type,
+		category
 	};
 }
 
-export function recommendationToQuickAddPayload(rec: Recommendation): QuickAddPayload {
+export function recommendationToQuickAddPayload(
+	rec: Recommendation,
+	category: Category | null = null
+): QuickAddPayload {
 	return {
 		name: rec.name,
 		latitude: rec.latitude,
@@ -289,10 +291,8 @@ export function recommendationToQuickAddPayload(rec: Recommendation): QuickAddPa
 		website: rec.website,
 		phone_number: rec.phone_number,
 		google_maps_url: rec.google_maps_url,
-		rating: rec.rating,
-		review_count: rec.review_count,
-		types: rec.types,
-		photos: rec.photos
+		photos: rec.photos,
+		category
 	};
 }
 
@@ -481,4 +481,13 @@ export function placeFromSearchParams(
 		location: params.get('address') ?? '',
 		place_id: placeId || null
 	};
+}
+
+/**
+ * The name to keep once a reverse-geocoded nearest place is found: a chosen search result keeps its
+ * own name, and only a "Location at lat, lng" placeholder is replaced.
+ */
+export function nameAfterEnrichment(current: string, resolved: string | null | undefined): string {
+	const name = (resolved ?? '').trim();
+	return current.startsWith('Location at ') && name ? name : current;
 }

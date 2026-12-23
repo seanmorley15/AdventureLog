@@ -28,6 +28,7 @@
 	import { withoutDrawnCopies } from '#lib/activity-tracks.js';
 	import { page } from '$app/state';
 	import { addToast } from '#lib/toasts.js';
+	import { placeCategory } from '#lib/collections/place-category.svelte.js';
 	import { bindMapViewportCenterSync, getMapViewportCenter } from '#lib/map/viewportCenter.js';
 	import { safeMapResize } from '#lib/map/renderGuard.js';
 	import {
@@ -837,8 +838,8 @@
 		try {
 			const payload =
 				selected.kind === 'place'
-					? placeToQuickAddPayload(selected.place)
-					: recommendationToQuickAddPayload(selected.item);
+					? placeToQuickAddPayload(selected.place, placeCategory.current)
+					: recommendationToQuickAddPayload(selected.item, placeCategory.current);
 			const resolved = await resolveQuickAddPayload(payload);
 			const created = await quickAddLocation(resolved);
 			addToast('success', $t('map.quick_add'), undefined, {

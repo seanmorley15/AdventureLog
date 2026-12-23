@@ -153,10 +153,9 @@
 		if (!picked || adding) return;
 		adding = true;
 		try {
-			const payload = await resolveQuickAddPayload({
-				...placeToQuickAddPayload(picked),
-				category: placeCategory.current
-			});
+			const payload = await resolveQuickAddPayload(
+				placeToQuickAddPayload(picked, placeCategory.current)
+			);
 			const created = await quickAddLocation(payload, { collectionId: String(collection.id) });
 			let item: CollectionItineraryItem | undefined;
 			if (dayPicker && dayIndex !== '') {

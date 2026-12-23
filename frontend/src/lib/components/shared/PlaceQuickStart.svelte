@@ -7,7 +7,7 @@
 	import { addToast } from '#lib/toasts.js';
 	import CategoryDropdown from '../CategoryDropdown.svelte';
 	import type { Category } from '#lib/types.js';
-	import { fetchFormattedLocation } from '#lib/map/places.js';
+	import { fetchFormattedLocation, nameAfterEnrichment } from '#lib/map/places.js';
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
 	import DuplicateLocationPrompt from '#lib/components/locations/DuplicateLocationPrompt.svelte';
 	import { page } from '$app/state';
@@ -187,7 +187,7 @@
 				...bestMatch,
 				lat,
 				lng,
-				name: bestMatch.name || selectedLocation.name,
+				name: nameAfterEnrichment(selectedLocation.name, bestMatch.name),
 				location: selectedLocation.location || bestMatch.location
 			};
 			searchQuery = selectedLocation.name;
@@ -457,8 +457,6 @@
 			country: locationData?.country,
 			display_name: locationData?.display_name,
 			location_name: locationData?.location_name,
-			rating: selectedLocation.rating ?? null,
-			review_count: selectedLocation.review_count ?? null,
 			photos: selectedLocation.photos || [],
 			description: selectedLocation.description || null,
 			website: selectedLocation.website || null,
@@ -513,8 +511,6 @@
 				latitude: prefill.latitude,
 				longitude: prefill.longitude,
 				place_id: prefill.place_id,
-				rating: prefill.rating,
-				review_count: prefill.review_count,
 				description: prefill.description,
 				website: prefill.website,
 				phone_number: prefill.phone_number,

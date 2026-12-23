@@ -26,7 +26,6 @@ from core.parsing import (
     clean_url,
     coerce_bool,
     coerce_coordinate,
-    coerce_float,
     sanitize_photo_urls,
     sanitize_tags,
 )
@@ -350,9 +349,6 @@ def prepare_location_quick_add(user, payload, can_add_to_collection, language=No
         details = {}
     reverse_data = lookup_reverse_geocode(user, latitude, longitude, language=language)
 
-    rating = coerce_float(payload.get('rating'))
-    if rating is None:
-        rating = coerce_float(details.get('rating'))
     location_label = resolve_quick_add_location_label(payload, reverse_data, details)
     category = normalize_quick_add_category(payload.get('category'), user)
 
@@ -361,13 +357,12 @@ def prepare_location_quick_add(user, payload, can_add_to_collection, language=No
         'location': location_label,
         'latitude': latitude,
         'longitude': longitude,
-        'rating': rating,
         'description': build_quick_add_description(
             base_description=payload.get('description'),
             detailed_description=details.get('description'),
         ),
         'link': preferred_link(payload, details),
-        'tags': sanitize_tags(payload.get('types') or payload.get('tags')),
+        'tags': sanitize_tags(payload.get('tags')),
         'is_public': coerce_bool(payload.get('is_public'), default=False),
     }
     if category:
@@ -396,9 +391,6 @@ def prepare_lodging_quick_add(user, payload, can_add_to_collection, language=Non
     reverse_data = lookup_reverse_geocode(user, latitude, longitude, language=language)
     _, details = extract_google_place_details(payload, fallback_query=name, language=language)
 
-    rating = coerce_float(payload.get('rating'))
-    if rating is None:
-        rating = coerce_float(details.get('rating'))
     location_label = resolve_quick_add_location_label(payload, reverse_data, details)
 
     place_types = payload.get('types')
@@ -411,7 +403,6 @@ def prepare_lodging_quick_add(user, payload, can_add_to_collection, language=Non
         'location': location_label,
         'latitude': latitude,
         'longitude': longitude,
-        'rating': rating,
         'description': build_quick_add_description(
             base_description=payload.get('description'),
             detailed_description=details.get('description'),

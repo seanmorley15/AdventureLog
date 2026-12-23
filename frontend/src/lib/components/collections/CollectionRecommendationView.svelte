@@ -384,11 +384,10 @@
 		if (busyIds.has(item.id)) return;
 		setBusy(item.id, true);
 		try {
-			const payload = await resolveQuickAddPayload({
-				...recommendationToQuickAddPayload(item),
-				// Lodging has no category; only places are filed under one.
-				category: opts.lodging ? null : placeCategory.current
-			});
+			// Lodging has no category; only places are filed under one.
+			const payload = await resolveQuickAddPayload(
+				recommendationToQuickAddPayload(item, opts.lodging ? null : placeCategory.current)
+			);
 			const options = { collectionId: collection.id, itineraryDate: opts.date ?? null };
 			const created = opts.lodging
 				? await quickAddLodging(payload, options)
