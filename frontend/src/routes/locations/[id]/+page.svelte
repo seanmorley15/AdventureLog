@@ -7,7 +7,7 @@
 	import type { Location } from '#lib/types.js';
 	import { fetchSunriseSunset, visitDateKey, type SunriseSunset } from '#lib/sunriseSunset.js';
 	import type { PageData } from './$types';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { closeLocationDrawer, openLocationDrawer } from '#lib/location-drawer.svelte.js';
 	import { locationActions, type LocationAction } from '#lib/locations/actions.js';
@@ -299,7 +299,7 @@
 				const newLocation = await res.json();
 				addToast('success', $t('adventures.location_duplicate_success'));
 				if (embedded) {
-					changedFromDrawer();
+					await changedFromDrawer();
 					openLocationDrawer(newLocation.id);
 				} else {
 					goto(`/locations/${newLocation.id}`);
@@ -324,7 +324,7 @@
 	function closeEditModal() {
 		editStep = null;
 		if (adventure && locationDraft?.id === adventure.id) {
-			changedFromDrawer();
+			void changedFromDrawer();
 			adventure = {
 				...adventure,
 				...locationDraft,
@@ -409,14 +409,15 @@
 	let isLoadingDeletePreview = $state(false);
 
 	/** In the drawer, the page behind shows this location too: have it read its data again. */
-	function changedFromDrawer() {
-		if (embedded) void invalidateAll();
+	async function changedFromDrawer() {
+		// refreshAll keeps page.state, which is what holds the drawer open.
+		if (embedded) await refreshAll();
 	}
 
-	function deleted() {
+	async function deleted() {
 		if (embedded) {
+			await refreshAll();
 			closeLocationDrawer();
-			void invalidateAll();
 		} else {
 			goto('/locations');
 		}
@@ -512,7 +513,7 @@
 		onchange={(ids) => {
 			if (adventure) adventure.collections = ids;
 			membershipVersion += 1;
-			changedFromDrawer();
+			void changedFromDrawer();
 		}}
 		onclose={() => (isCollectionPickerOpen = false)}
 	/>

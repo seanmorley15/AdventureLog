@@ -10,6 +10,8 @@ export function safeNextPath(next: string | null | undefined, origin: string): s
 	try {
 		const url = new URL(next, origin);
 		if (url.origin !== origin) return null;
+		// Dot segments collapse during parsing: `/.//evil.com` becomes `//evil.com`.
+		if (url.pathname.startsWith('//')) return null;
 		return url.pathname + url.search + url.hash;
 	} catch {
 		return null;
