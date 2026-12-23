@@ -1,9 +1,10 @@
 """Building the JSON of a backup from the database.
 
 One exporter serves both kinds of file. A whole-account backup carries everything the user
-owns, including who their collections are shared with. A collection archive carries one
-collection and what belongs to it, and leaves out sharing so the file can be passed around
-without handing over access.
+owns, including who their collections are shared with, but not the lodging, transport, notes and
+checklists they added to other people's collections: a restore leaves those where they are. A
+collection archive carries one collection and what belongs to it, and leaves out sharing so the
+file can be passed around without handing over access.
 
 Both carry only the user's own travel: the visits they travelled on. A whole-account backup also
 carries the places they travelled to but do not own, marked ``travelled_copy`` (with the original's
@@ -52,10 +53,12 @@ class BackupExporter:
                 Location.objects.filter(visits__travelers=user).exclude(user=user).distinct()
                 .select_related('city', 'region', 'country', 'category').order_by('name', 'pk')
             )
-            self.transportation = list(user.transportation_set.order_by(*CREATED))
-            self.notes = list(user.note_set.order_by(*CREATED))
-            self.checklists = list(user.checklist_set.order_by(*CREATED))
-            self.lodging = list(user.lodging_set.order_by(*CREATED))
+            # Not what they added to other people's collections: a restore leaves that in place (Q35).
+            mine = Q(collection__isnull=True) | Q(collection__user=user)
+            self.transportation = list(user.transportation_set.filter(mine).order_by(*CREATED))
+            self.notes = list(user.note_set.filter(mine).order_by(*CREATED))
+            self.checklists = list(user.checklist_set.filter(mine).order_by(*CREATED))
+            self.lodging = list(user.lodging_set.filter(mine).order_by(*CREATED))
         else:
             self.collections = [collection]
             self.locations = list(

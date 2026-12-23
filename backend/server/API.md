@@ -425,9 +425,17 @@ them, the place's stored photos (not the owner's Immich ones), and no attachment
 hold it. A collection archive carries only the visits the exporter travelled on. On restore every visit gets the
 importer as its only traveler, and a `travelled_copy` location becomes one of their own (the usual storage limit
 applies). Restored into an account that is still on one of the original's visits (the same start and end), that
-visit is not made twice: what the file has for it goes back onto it, and only the other visits make a copy. Files
+visit is not made twice: it keeps what the importer added to it, and only the other visits make a copy. Files
 without the flag restore as before. _(Changed 2026-11-29: backups carried every visit to your locations, and none of
 your travel elsewhere.)_
+
+Restoring an account backup first runs the leave hand-over for every collection the importer is a member of, without
+taking them out of it: each keeps its own copy of their locations, with its stops and other people's visits. It then
+replaces only what a backup holds (their collections, the locations they own and what hangs off those, and their
+lodging, transport, notes and checklists outside other people's collections). What they added to other people's
+collections and records stays, and an account backup leaves it out. Deleting an account runs the same hand-over
+first, then removes everything the account added anywhere. _(Changed 2026-12-22: both deleted what the account owned
+in other people's trips, and a backup carried its lodging, transport, notes and checklists from them.)_
 
 `GET /api/collections/{id}/leave-preview/` and `GET /api/collections/{id}/members/{uuid}/removal-preview/` change
 nothing and return `{locations, others_uploads}`: how many locations would be taken, and how many photos, files and

@@ -233,7 +233,8 @@ class UnlinkReleasesTravelersTests(TravelerTestBase):
 class PlaceDeleteReleaseTests(TravelerTestBase):
     """
     Deleting a place, or the account that owns it, never takes other people's visits with it: everyone
-    else who travelled there gets their own copy first, as when the place leaves its trips.
+    else who travelled there gets their own copy first, as when the place leaves its trips. Deleting the
+    account first leaves each trip it was a member of a copy of the place, as leaving does (Q35).
 
     Ulf is a member of Vera's trip and links his own Cabin to it; Wendy, also on the trip, logs a visit there.
     """
@@ -269,10 +270,16 @@ class PlaceDeleteReleaseTests(TravelerTestBase):
         self.assertFalse(Location.objects.filter(pk=self.cabin.pk).exists())
         self._assert_wendy_kept_her_visits()
 
-    def test_deleting_the_account_gives_the_other_travelers_their_copy(self):
+    def test_deleting_the_account_leaves_the_trip_a_copy_with_the_other_travelers_visits(self):
+        # Q35: as when Ulf leaves, Vera's trip keeps its copy of his Cabin, and Wendy's visits move to it.
         delete_user_account(self.ulf)
         self.assertFalse(Location.objects.filter(pk=self.cabin.pk).exists())
-        self._assert_wendy_kept_her_visits()
+        copy = Location.objects.get(user=self.vera, name='Cabin', collections=self.vtrip)
+        visits = list(copy.visits.order_by('start_date'))
+        self.assertEqual([v.notes for v in visits], ['Sauna', None])
+        for visit in visits:
+            self.assertEqual(list(visit.travelers.all()), [self.wendy])
+        self.assertFalse(Location.objects.filter(user=self.wendy).exists())
 
     def test_a_place_in_no_collection_still_releases_its_travelers(self):
         self.cabin.collections.clear()

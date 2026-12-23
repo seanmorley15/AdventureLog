@@ -1,7 +1,8 @@
 """
 Q33: when someone stops being a member of a collection, the collection keeps its own copy of each
 location they own in it (``hand_over_locations``), and the one-time fix for collections that already
-hold such a location (``fix_former_member_locations``). Who travelled on a visit, and the copies
+hold such a location (``fix_former_member_locations``), and the same move before a restore or an
+account deletion (``hand_over_memberships``). Who travelled on a visit, and the copies
 people get when they lose access, are in ``services/travelers.py``.
 """
 import logging
@@ -123,6 +124,23 @@ def hand_over_locations(collection, user, take_uploads=False, delete_others=True
             original.collections.remove(collection)
             mark_regions_for_travelers(copy)
         return len(originals)
+
+
+def hand_over_memberships(user):
+    """
+    Q35: before a backup restore or an account deletion clears ``user``'s data, every collection
+    they are a member of keeps its copy of their locations, as when they leave
+    (``hand_over_locations``, same visit and upload rules). Their membership is left alone: a
+    restore keeps them in those collections, and a deleted account goes with its memberships.
+    The collections are locked first, as leaving does (``still_member_of``).
+    """
+    from django.db import transaction
+
+    from adventures.models import Collection
+
+    with transaction.atomic():
+        for collection in travelers.still_member_of(Collection.objects.filter(shared_with=user), user):
+            hand_over_locations(collection, user)
 
 
 def fix_former_member_locations():

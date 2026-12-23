@@ -7,7 +7,8 @@ what the user already has). The options say which.
 Every place is restored as the importer's own, ``travelled_copy`` ones (someone else's place the
 user travelled to) too. Restored into the account that still travels there, a ``travelled_copy``
 visit the importer is still on at the original (``travelled_from``, the same start and end) is not
-made twice: what they added to it goes back onto that visit, and only the rest make a copy.
+made twice: it still has what they added to it (a restore leaves their additions to other people's
+records in place, Q35), and only the rest make a copy.
 """
 
 import logging
@@ -265,18 +266,16 @@ class BackupRestorer(DayPlanRestore):
 
     def _still_travelled(self, adv_data):
         """
-        ``{(start, end): visit}``: for a ``travelled_copy`` place, the visits the importer is still on
-        at the original, when it is still someone else's place on this server.
+        ``{(start, end)}``: for a ``travelled_copy`` place, the visits the importer is still on at the
+        original, when it is still someone else's place on this server.
         """
         original_id = as_uuid(adv_data.get('travelled_from')) if adv_data.get('travelled_copy') else None
         if original_id is None:
-            return {}
-        return {
-            (visit.start_date, visit.end_date): visit
-            for visit in Visit.objects.filter(location_id=original_id, travelers=self.user).exclude(
-                location__user=self.user
-            ).select_related('location')
-        }
+            return set()
+        return set(
+            Visit.objects.filter(location_id=original_id, travelers=self.user).exclude(location__user=self.user)
+            .values_list('start_date', 'end_date')
+        )
 
     @staticmethod
     def _when(value):
@@ -288,13 +287,11 @@ class BackupRestorer(DayPlanRestore):
 
             still = self._still_travelled(adv_data)
             if still:
-                rest = []
-                for visit_data in adv_data.get('visits', []):
-                    visit = still.get((self._when(visit_data.get('start_date')), self._when(visit_data.get('end_date'))))
-                    if visit is None:
-                        rest.append(visit_data)
-                    else:
-                        self._visit_contents(visit.location, visit, visit_data)
+                # A visit they are still on kept what they added to it, so only the rest are restored.
+                rest = [
+                    visit_data for visit_data in adv_data.get('visits', [])
+                    if (self._when(visit_data.get('start_date')), self._when(visit_data.get('end_date'))) not in still
+                ]
                 if not rest:
                     continue
                 adv_data = {**adv_data, 'visits': rest}

@@ -79,8 +79,9 @@ def _delete_profile_pic(user) -> None:
 
 @transaction.atomic
 def _delete_user_data(user) -> None:
-    _detach_sharing(user)
+    # Cleared while still a member: the collections they belong to keep a copy of their locations (Q35).
     clear_user_adventure_data(user)
+    _detach_sharing(user)
     _delete_profile_pic(user)
     user.delete()
 

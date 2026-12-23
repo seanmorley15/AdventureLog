@@ -98,5 +98,5 @@ def restore_account_backup(upload, user):
             raise BackupError('Media storage limit exceeded', status=413, extra=details)
 
         with transaction.atomic():
-            clear_user_adventure_data(user)
+            clear_user_adventure_data(user, restoring=True)
             return BackupRestorer(data, archive, user).restore().summary
