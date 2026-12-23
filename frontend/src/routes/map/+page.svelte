@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { run } from 'svelte/legacy';
 
-	import { DefaultMarker, Marker, GeoJSON, LineLayer } from 'svelte-maplibre';
+	import { DefaultMarker, Marker, GeoJSON, LineLayer, Popup } from 'svelte-maplibre';
 	import type { Map as MapLibreMap } from 'maplibre-gl';
 	import MapNearbyRadiusLayer from '#lib/components/map/MapNearbyRadiusLayer.svelte';
 	import { onDestroy, onMount } from 'svelte';
@@ -24,7 +24,13 @@
 	import type { ClusterOptions } from 'svelte-maplibre';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { openLocationDrawer, openLocationHref } from '#lib/location-drawer.svelte.js';
-	import { getActivityColor, normalizeBasemapType, osmTagToEmoji } from '#lib';
+	import {
+		formatDistance,
+		getActivityColor,
+		normalizeBasemapType,
+		osmTagToEmoji,
+		SPORT_TYPE_CHOICES
+	} from '#lib';
 	import { withoutDrawnCopies } from '#lib/activity-tracks.js';
 	import { page } from '$app/state';
 	import { addToast } from '#lib/toasts.js';
@@ -166,6 +172,32 @@
 		pins = data.props.pins;
 	});
 	let activities: Activity[] = $state([]);
+	// Where each clicked track leads (the activity's page), found when its popup first opens.
+	let trackHrefs: Record<string, string | null> = $state({});
+
+	function sportLabel(key: string): string {
+		return SPORT_TYPE_CHOICES.find((choice) => choice.key === key)?.label ?? key;
+	}
+
+	// The sport types on the map, for the legend.
+	let trackSportTypes = $derived([
+		...new Set(activities.filter((a) => a.geojson).map((a) => a.sport_type))
+	]);
+
+	async function resolveTrackHref(activity: Activity) {
+		if (activity.id in trackHrefs) return;
+		let href: string | null = null;
+		if (activity.promoted_location) {
+			href = `/locations/${activity.promoted_location}#visit-${activity.promoted_visit}`;
+		} else if (activity.collection) {
+			href = `/collections/${activity.collection}`;
+		} else if (activity.visit) {
+			const response = await fetch(`/api/visits/${activity.visit}/`);
+			const visit = response.ok ? await response.json() : null;
+			if (visit?.location) href = `/locations/${visit.location}#visit-${activity.visit}`;
+		}
+		trackHrefs[activity.id] = href;
+	}
 	let imageMapPins: ImageMapPin[] = $state([]);
 	let imagePinsLoaded = $state(false);
 	let imagePinsLoading = false;
@@ -194,10 +226,6 @@
 		return osmTagToEmoji(raw.trim().toLowerCase().replace(/-/g, '_').replace(/\s+/g, '_'));
 	}
 
-	function formatRecDistance(km: number): string {
-		if (km < 1) return `${Math.round(km * 1000)} m`;
-		return `${km.toFixed(km < 10 ? 1 : 0)} km`;
-	}
 	let lastRecSearchCenter: [number, number] | null = null;
 	let viewportCenter: { lng: number; lat: number } = $state({ lng: 0, lat: 0 });
 	let unbindViewportCenter: (() => void) | null = null;
@@ -1285,7 +1313,26 @@
 												'line-width': 3,
 												'line-opacity': 0.8
 											}}
-										/>
+											hoverCursor="pointer"
+										>
+											<Popup openOn="click" onopen={() => resolveTrackHref(activity)}>
+												<div class="text-base-content flex flex-col gap-1">
+													<span class="font-semibold">{activity.name}</span>
+													<span class="text-xs">
+														{sportLabel(activity.sport_type)}{#if activity.distance}
+															· {formatDistance(
+																data.user?.measurement_system,
+																activity.distance
+															)}{/if}
+													</span>
+													{#if trackHrefs[activity.id]}
+														<a class="link link-primary text-sm" href={trackHrefs[activity.id]}>
+															{$t('map.view_details')}
+														</a>
+													{/if}
+												</div>
+											</Popup>
+										</LineLayer>
 									</GeoJSON>
 								{/if}
 							{/each}
@@ -1293,6 +1340,25 @@
 					{/snippet}
 				</FullMap>
 			</div>
+
+			{#if showActivities && trackSportTypes.length > 0}
+				<div
+					class="absolute bottom-6 left-3 z-10 pointer-events-auto card card-sm bg-base-100 shadow-md border border-base-300"
+				>
+					<div class="card-body p-3 gap-1">
+						<span class="text-xs font-semibold">{$t('map.activity_tracks')}</span>
+						{#each trackSportTypes as sport (sport)}
+							<span class="flex items-center gap-2 text-xs">
+								<span
+									class="inline-block h-1 w-5 rounded"
+									style="background-color: {getActivityColor(sport)}"
+								></span>
+								{sportLabel(sport)}
+							</span>
+						{/each}
+					</div>
+				</div>
+			{/if}
 
 			{#if newMarker}
 				<div
@@ -1598,7 +1664,12 @@
 																		>
 																	{/if}
 																	{#if rec.distance_km != null}
-																		<span>{formatRecDistance(rec.distance_km)}</span>
+																		<span
+																			>{formatDistance(
+																				data.user?.measurement_system,
+																				rec.distance_km * 1000
+																			)}</span
+																		>
 																	{/if}
 																	{#if rec.address}
 																		<span class="truncate">{rec.address}</span>

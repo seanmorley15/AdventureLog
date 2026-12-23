@@ -3,6 +3,7 @@
 	import { htmlToText } from '#lib/markdown.js';
 	import { t } from 'svelte-i18n';
 	import { page } from '$app/state';
+	import { formatDistance } from '#lib';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 
 	// Icons (only those used)
@@ -23,9 +24,7 @@
 	const dateFormat = $derived(dateFormatFromUser(page.data?.user));
 
 	function getDistance(meters: number) {
-		return measurementSystem === 'imperial'
-			? `${(meters * 0.000621371).toFixed(2)} mi`
-			: `${(meters / 1000).toFixed(2)} km`;
+		return formatDistance(measurementSystem, meters);
 	}
 
 	function getElevation(meters: number) {

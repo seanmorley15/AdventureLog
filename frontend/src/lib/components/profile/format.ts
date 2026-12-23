@@ -1,9 +1,9 @@
+import { formatDistance as formatDistanceWithUnit } from '#lib';
+
 export type MeasurementSystem = 'metric' | 'imperial';
 
 export function formatDistance(meters: number, system: MeasurementSystem): string {
-	return system === 'imperial'
-		? `${(meters * 0.000621371).toFixed(1)} mi`
-		: `${(meters / 1000).toFixed(1)} km`;
+	return formatDistanceWithUnit(system, meters);
 }
 
 export function formatElevation(meters: number, system: MeasurementSystem): string {

@@ -1276,6 +1276,16 @@ export function getDistance(measurementSystem: 'metric' | 'imperial', meters: nu
 	}
 }
 
+/** A distance in meters with its unit, 1 decimal: "12.3 mi" or "19.8 km". */
+export function formatDistance(
+	measurementSystem: 'metric' | 'imperial' | null | undefined,
+	meters: number
+): string {
+	return measurementSystem === 'imperial'
+		? `${(meters / 1609.344).toFixed(1)} mi`
+		: `${(meters / 1000).toFixed(1)} km`;
+}
+
 export function getElevation(measurementSystem: 'metric' | 'imperial', elevation: number): string {
 	if (measurementSystem === 'imperial') {
 		const feet = elevation * 3.28084;

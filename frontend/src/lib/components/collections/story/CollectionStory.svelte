@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import { page } from '$app/state';
+	import { formatDistance } from '#lib';
 	import { renderMarkdown } from '#lib/markdown.js';
 	import type { Collection, ContentImage } from '#lib/types.js';
 	import {
@@ -316,7 +318,7 @@
 					{#if story.distanceMeters > 0}
 						<span class="flex items-center gap-1.5">
 							<Hiking class="h-4 w-4" />
-							{(story.distanceMeters / 1000).toFixed(1)} km
+							{formatDistance(page.data?.user?.measurement_system, story.distanceMeters)}
 						</span>
 					{/if}
 				</div>

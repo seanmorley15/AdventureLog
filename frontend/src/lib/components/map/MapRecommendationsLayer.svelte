@@ -3,9 +3,10 @@
 
 	import { createEventDispatcher } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import { page } from '$app/state';
 	import { Marker } from 'svelte-maplibre';
 	import type { Recommendation } from '#lib/types.js';
-	import { osmTagToEmoji } from '#lib';
+	import { osmTagToEmoji, formatDistance } from '#lib';
 
 	interface Props {
 		recommendations?: Recommendation[];
@@ -54,11 +55,6 @@
 		if (isHovered) return `${base} scale-110 bg-accent hover:bg-accent`;
 		return `${base} bg-accent/90 hover:bg-accent hover:scale-105`;
 	}
-
-	function formatDistance(km: number): string {
-		if (km < 1) return `${Math.round(km * 1000)} m`;
-		return `${km.toFixed(km < 10 ? 1 : 0)} km`;
-	}
 </script>
 
 {#each recommendations as rec (rec.id)}
@@ -104,7 +100,12 @@
 									<span class="badge badge-sm badge-warning">{rec.rating.toFixed(1)} ★</span>
 								{/if}
 								{#if rec.distance_km != null}
-									<span class="badge badge-ghost badge-sm">{formatDistance(rec.distance_km)}</span>
+									<span class="badge badge-ghost badge-sm"
+										>{formatDistance(
+											page.data?.user?.measurement_system,
+											rec.distance_km * 1000
+										)}</span
+									>
 								{/if}
 							</div>
 							<p class="text-xs text-base-content/60">{$t('map.view_details')}</p>

@@ -1378,6 +1378,7 @@
 	},
 	"map": {
 		"view_details": "View Details",
+		"activity_tracks": "Activity tracks",
 		"location_map": "Location Map",
 		"add_location_at_marker": "Add New Location at Marker",
 		"new_location_here": "New location here",

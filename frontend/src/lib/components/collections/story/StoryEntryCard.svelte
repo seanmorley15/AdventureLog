@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
+	import { page } from '$app/state';
+	import { formatDistance } from '#lib';
 	import VisitPhotoLabel from '#lib/components/VisitPhotoLabel.svelte';
 	import { renderMarkdown } from '#lib/markdown.js';
 	import type { ContentImage } from '#lib/types.js';
@@ -70,7 +72,7 @@
 	}
 
 	function km(meters: number | null | undefined) {
-		return meters ? `${(meters / 1000).toFixed(1)} km` : '';
+		return meters ? formatDistance(page.data?.user?.measurement_system, meters) : '';
 	}
 
 	function money(amount: number | null | undefined, currency: string | null | undefined) {
