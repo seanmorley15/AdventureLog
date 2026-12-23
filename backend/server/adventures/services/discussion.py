@@ -216,6 +216,11 @@ def unread_comment_count(user):
     return qs.filter(created_at__gt=seen_at).count() if seen_at else qs.count()
 
 
+def anchor_label_for(placement):
+    """The name of the stop a comment is about, kept in case the stop is removed."""
+    return str(getattr(placement.item, 'name', '') or '')[:200] if placement else ''
+
+
 def serialize_comment(comment, request, *, story=False):
     """
     A comment as the client sees it. On the story, an author's username and picture

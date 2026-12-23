@@ -232,10 +232,16 @@
 						<span class="badge badge-outline badge-xs">{dayLabel(item.day_index)}</span>
 					{/if}
 					{#if !isReply && item.anchor_label}
-						<span class="badge badge-outline badge-xs max-w-48 truncate">
-							{item.anchor_removed
+						<span
+							class="badge badge-outline badge-xs max-w-48 gap-1"
+							title={item.anchor_removed
 								? $t('comments.anchor_removed', { values: { name: item.anchor_label } })
 								: item.anchor_label}
+						>
+							<span class="truncate">{item.anchor_label}</span>
+							{#if item.anchor_removed}
+								<span class="shrink-0">{$t('comments.removed_suffix')}</span>
+							{/if}
 						</span>
 					{/if}
 					<span

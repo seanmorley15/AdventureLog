@@ -1566,6 +1566,7 @@
 		"someone": "Someone",
 		"just_now": "just now",
 		"anchor_removed": "{name} (removed)",
+		"removed_suffix": "(removed)",
 		"about": "About",
 		"whole_trip": "Whole trip",
 		"all_days": "All days",

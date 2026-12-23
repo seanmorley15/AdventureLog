@@ -30,6 +30,7 @@ from adventures.serializers.discussion import (
 from adventures.services.activity_log import activity_data, record_activity, visible_activity
 from adventures.access.audience import audience_for_request
 from adventures.services.discussion import (
+    anchor_label_for,
     author_fields,
     can_moderate,
     can_post,
@@ -125,7 +126,7 @@ class CollectionCommentViewSet(CollectionScopedMixin, viewsets.ViewSet):
                 if placement is None:
                     raise ValidationError({'placement': ['That item is not in this collection.']})
                 day = day or placement.day
-                anchor_label = str(getattr(placement.item, 'name', '') or '')[:200]
+                anchor_label = anchor_label_for(placement)
         if parent is not None:
             day, placement, anchor_label = parent.day, parent.placement, parent.anchor_label
 

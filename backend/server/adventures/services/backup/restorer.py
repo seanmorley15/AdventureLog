@@ -25,6 +25,7 @@ from adventures.models import (
     CollectionGuestLink, CollectionInvite, CollectionMember, ContentAttachment, ContentImage, Location, Lodging, Note, Trail,
     Transportation, Visit,
 )
+from adventures.services.discussion import anchor_label_for
 from adventures.services.images.metadata import create_content_image
 from adventures.services.locations.matching import find_best_duplicate_location
 from adventures.utils.collection_type import (
@@ -707,13 +708,17 @@ class BackupRestorer(DayPlanRestore):
                     continue
                 author_user = self.user if str(data.get('author_user_uuid') or '') == importer_uuid else None
                 author_guest = guest_links.get(data.get('author_guest_token')) if data.get('author_guest_token') else None
+                placement = self.placements.get(data.get('placement_ref'))
                 comment = CollectionComment.objects.create(
                     collection=collection,
                     is_story=bool(data.get('is_story')),
                     parent=created.get(data.get('parent_export_id')),
                     day=self.days.get((export_id, data.get('day_index'))) if data.get('day_index') else None,
-                    placement=self.placements.get(data.get('placement_ref')),
-                    anchor_label=(data.get('anchor_label') or '')[:200],
+                    placement=placement,
+                    # Older archives have no label, so take it from the restored stop.
+                    anchor_label=(
+                        (data['anchor_label'] or '')[:200] if 'anchor_label' in data else anchor_label_for(placement)
+                    ),
                     author_user=author_user,
                     author_guest=author_guest,
                     author_name=(data.get('author_name') or '')[:150],

@@ -347,6 +347,29 @@ class CommentBackupTests(CommentTestBase):
         self.assertEqual(plan[0].author_name, 'editor')
         self.assertEqual(list(restored.comments.filter(is_story=True).values_list('body', flat=True)), ['Welcome, readers'])
 
+    def test_restore_names_the_stop_when_the_archive_has_no_label(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from adventures.models import CollectionItineraryItem, Location
+
+        cafe = Location.objects.create(user=self.owner, name='Cafe Luna')
+        cafe.collections.add(self.trip)
+        row = CollectionItineraryItem.objects.create(
+            collection=self.trip, content_type=ContentType.objects.get_for_model(Location),
+            object_id=cafe.id, day=self.trip.itinerary_days.get(index=1), order=50,
+        )
+        self.as_user(self.owner)
+        self.post(body='Book ahead?', placement=str(row.id))
+        data = self.export()
+        for col in data['collections']:
+            for comment in col['comments']:
+                del comment['anchor_label']
+        self.assertEqual(self.restore(data).status_code, 200)
+
+        restored = Collection.objects.get(user=self.owner, name='Lofoten').comments.get()
+        self.assertIsNotNone(restored.placement)
+        self.assertEqual(restored.anchor_label, 'Cafe Luna')
+
     def test_restore_cannot_write_as_or_mention_other_accounts(self):
         self.trip.comment_access = 'signed_in'
         self.trip.save()
