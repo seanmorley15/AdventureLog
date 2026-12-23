@@ -1,13 +1,15 @@
-import { pushState } from '$app/navigation';
+import { pushState, replaceState } from '$app/navigation';
+import { page } from '$app/state';
 
 export type LocationDrawerTarget = {
 	id: string;
 	hash: string;
 };
 
-export const locationDrawer = $state({
-	target: null as LocationDrawerTarget | null
-});
+/** The drawer is open exactly when the current history entry carries a target in `page.state`. */
+export function currentDrawerTarget(): LocationDrawerTarget | null {
+	return page.state.locationDrawer ?? null;
+}
 
 const LOCATION_PATH = /^\/locations\/([^/]+)\/?$/;
 
@@ -30,15 +32,15 @@ export function parseLocationHref(href: string): LocationDrawerTarget | null {
 	return { id, hash: url.hash };
 }
 
-// Opening the drawer adds a history entry so the Back button closes it.
-let pushedHistoryEntry = false;
-
+// Opening pushes a same-URL history entry whose state holds the target, so Back (which
+// SvelteKit handles as a shallow pop that restores the previous state) closes the drawer.
 function showTarget(target: LocationDrawerTarget) {
-	if (!locationDrawer.target && typeof window !== 'undefined') {
-		pushState('', {});
-		pushedHistoryEntry = true;
+	if (typeof window === 'undefined') return;
+	if (currentDrawerTarget()) {
+		replaceState('', { locationDrawer: target });
+	} else {
+		pushState('', { locationDrawer: target });
 	}
-	locationDrawer.target = target;
 }
 
 export function openLocationDrawer(id: string, hash = '') {
@@ -48,19 +50,9 @@ export function openLocationDrawer(id: string, hash = '') {
 	});
 }
 
-/** Closes the drawer from its own controls, and takes its history entry back out. */
+/** Closes the drawer from its own controls by stepping back off the entry opening it pushed. */
 export function closeLocationDrawer() {
-	locationDrawer.target = null;
-	if (pushedHistoryEntry) {
-		pushedHistoryEntry = false;
-		history.back();
-	}
-}
-
-/** Closes the drawer because the page is navigating (Back or a link): the history already moved. */
-export function dismissLocationDrawer() {
-	locationDrawer.target = null;
-	pushedHistoryEntry = false;
+	if (currentDrawerTarget()) history.back();
 }
 
 /** Opens the drawer for a location URL. Returns false when the URL is not a location. */

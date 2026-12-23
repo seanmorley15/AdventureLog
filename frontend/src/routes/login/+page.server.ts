@@ -1,4 +1,5 @@
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { safeNextPath } from '#lib/safe-next.js';
 import type { Actions, PageServerLoad, RouteParams } from './$types';
 import { BACKGROUND_COOKIE, getRandomBackground, getRandomQuote } from '#lib';
 import {
@@ -145,9 +146,5 @@ export const actions: Actions = {
 };
 
 function resolvePostLoginRedirect(event: RequestEvent<RouteParams, '/login'>): string {
-	const next = event.url.searchParams.get('next');
-	if (next && next.startsWith('/') && !next.startsWith('//')) {
-		return next;
-	}
-	return '/';
+	return safeNextPath(event.url.searchParams.get('next'), event.url.origin) ?? '/';
 }

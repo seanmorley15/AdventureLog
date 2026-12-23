@@ -1,19 +1,18 @@
 <script lang="ts">
-	import { beforeNavigate, preloadData } from '$app/navigation';
+	import { preloadData } from '$app/navigation';
 	import { tick } from 'svelte';
 	import { fly, fade } from 'svelte/transition';
 	import { t } from 'svelte-i18n';
 	import {
 		closeLocationDrawer,
-		dismissLocationDrawer,
-		locationDrawer,
+		currentDrawerTarget,
 		openLocationHref
 	} from '#lib/location-drawer.svelte.js';
 	import Close from '~icons/mdi/close';
 	import OpenInNew from '~icons/mdi/open-in-new';
 	import type { PageData as LocationPageData } from '../../../routes/locations/[id]/$types';
 
-	let target = $derived(locationDrawer.target);
+	let target = $derived(currentDrawerTarget());
 
 	async function loadLocation(id: string, hash: string) {
 		const [result, pageModule] = await Promise.all([
@@ -30,10 +29,6 @@
 
 	let dialogEl: HTMLDivElement | undefined = $state();
 	let opener: HTMLElement | null = null;
-
-	beforeNavigate(() => {
-		if (locationDrawer.target) dismissLocationDrawer();
-	});
 
 	// Move focus into the drawer when it opens and give it back to where it came from on close.
 	let isOpen = $derived(!!target);
@@ -77,7 +72,7 @@
 	}
 
 	function onKeydown(event: KeyboardEvent) {
-		if (!locationDrawer.target) return;
+		if (!target) return;
 		// A modal opened from inside the drawer handles its own keys.
 		if (document.querySelector('dialog[open]')) return;
 		if (event.key === 'Escape') {
