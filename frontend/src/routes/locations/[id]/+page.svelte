@@ -321,10 +321,13 @@
 		}
 	}
 
+	let editSaved = false;
+
 	function closeEditModal() {
 		editStep = null;
+		if (editSaved) void changedFromDrawer();
+		editSaved = false;
 		if (adventure && locationDraft?.id === adventure.id) {
-			void changedFromDrawer();
 			adventure = {
 				...adventure,
 				...locationDraft,
@@ -407,6 +410,8 @@
 	let membershipVersion = $state(0);
 	let isDeleting = $state(false);
 	let isLoadingDeletePreview = $state(false);
+	// The ⋯ menu's close, kept while the delete dialog is up so Cancel can dismiss the menu too.
+	let closeMenu: (() => void) | null = null;
 
 	/** In the drawer, the page behind shows this location too: have it read its data again. */
 	async function changedFromDrawer() {
@@ -496,6 +501,7 @@
 
 {#if isEditModalOpen}
 	<NewLocationModal
+		on:save={() => (editSaved = true)}
 		on:close={closeEditModal}
 		user={data.user}
 		locationToEdit={adventure}
@@ -525,7 +531,11 @@
 		meUuid={data.user?.uuid ?? null}
 		bind:loading={isLoadingDeletePreview}
 		ondeleted={deleted}
-		onclose={() => (isDeleting = false)}
+		onclose={() => {
+			isDeleting = false;
+			closeMenu?.();
+			closeMenu = null;
+		}}
 	/>
 {/if}
 
@@ -708,7 +718,10 @@
 										class="text-error"
 										disabled={isLoadingDeletePreview}
 										aria-busy={isLoadingDeletePreview}
-										onclick={() => (isDeleting = true)}
+										onclick={() => {
+											closeMenu = close;
+											isDeleting = true;
+										}}
 									>
 										{#if isLoadingDeletePreview}
 											<span class="loading loading-spinner loading-xs"></span>

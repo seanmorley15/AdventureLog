@@ -27,9 +27,11 @@
 
 	interface Props {
 		collectionToEdit?: Collection | SlimCollection | null;
+		/** What a new collection starts as. */
+		initialType?: 'trip' | 'folder';
 	}
 
-	let { collectionToEdit = null }: Props = $props();
+	let { collectionToEdit = null, initialType = 'folder' }: Props = $props();
 
 	let collection: Collection = $state({
 		id: '',
@@ -142,7 +144,11 @@
 			end_date: collectionToEdit?.end_date || null,
 			type:
 				collectionToEdit?.type ||
-				(collectionToEdit?.start_date && collectionToEdit?.end_date ? 'trip' : 'folder'),
+				(collectionToEdit
+					? collectionToEdit.start_date && collectionToEdit.end_date
+						? 'trip'
+						: 'folder'
+					: initialType),
 			user: collectionToEdit?.user || '',
 			is_public: collectionToEdit?.is_public || false,
 			locations,

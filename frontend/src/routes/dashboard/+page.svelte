@@ -601,7 +601,7 @@
 					{#if upcomingTrips.length > 0}
 						<div class="mb-6 grid grid-cols-1 gap-4">
 							{#each upcomingTrips as trip (trip.id)}
-								<CollectionCard type="" collection={trip} {user} readOnly />
+								<CollectionCard collection={trip} {user} readOnly />
 							{/each}
 						</div>
 					{:else if !activeTrip}

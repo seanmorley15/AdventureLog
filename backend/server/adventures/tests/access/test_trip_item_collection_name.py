@@ -38,7 +38,4 @@ class TripItemCollectionNameTests(APITestCase):
         self.client.force_authenticate(user=stranger)
 
         response = self.client.get(f'/api/lodgings/{stay.id}/')
-        if response.status_code == 200:
-            self.assertIsNone(response.json()['collection_name'])
-        else:
-            self.assertIn(response.status_code, (403, 404))
+        self.assertEqual(response.status_code, 404)

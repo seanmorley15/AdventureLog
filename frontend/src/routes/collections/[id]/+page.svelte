@@ -68,9 +68,9 @@
 		collectionActions,
 		downloadTripCalendar,
 		duplicateCollection,
+		exportCollectionZip,
 		type CollectionAction
 	} from '#lib/collections/actions.js';
-	import { jobErrorMessage, runExport } from '#lib/jobs.js';
 	import { copyToClipboard } from '#lib/index.js';
 	import ArchiveArrowDown from '~icons/mdi/archive-arrow-down';
 	import ArchiveArrowUp from '~icons/mdi/archive-arrow-up';
@@ -743,9 +743,11 @@
 	// Anyone who can open the collection can export it. A story reader's PDF follows the story groups.
 	let canExportCollection = $derived(!!collection?.audience || canModifyCollection);
 	// The same actions as the collection's card (``collectionActions``). The owner previewing the
-	// story reads it as anyone would.
+	// story reads it as anyone would. Leave is only listed where the page can offer it.
 	let collectionMenu = $derived(
-		collection ? collectionActions(collection, storyMode ? null : data.user) : []
+		(collection ? collectionActions(collection, storyMode ? null : data.user) : []).filter(
+			(action) => action !== 'leave' || canLeave
+		)
 	);
 	const canDo = (action: CollectionAction) => collectionMenu.includes(action);
 	let isDownloadingIcs = $state(false);
@@ -780,19 +782,11 @@
 
 	let isExportingZip = $state(false);
 
-	/** The export runs on the server in the background: start it, wait for the file, then save it. */
 	async function exportZip() {
 		if (!collection || isExportingZip) return;
 		isExportingZip = true;
-		addToast('info', $t('jobs.preparing'));
-		try {
-			await runExport(`/api/collections/${collection.id}/archive/`);
-			addToast('success', $t('adventures.export_success'));
-		} catch (e) {
-			addToast('error', jobErrorMessage(e, $t('adventures.export_failed')));
-		} finally {
-			isExportingZip = false;
-		}
+		await exportCollectionZip(collection.id);
+		isExportingZip = false;
 	}
 
 	async function copyCollectionLink() {
@@ -1692,7 +1686,7 @@
 													{$t('adventures.delete')}
 												</button>
 											</li>
-										{:else if action === 'leave' && canLeave}
+										{:else if action === 'leave'}
 											<li>
 												<button
 													type="button"

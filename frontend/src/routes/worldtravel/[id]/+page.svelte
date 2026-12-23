@@ -32,6 +32,7 @@
 	let { data }: Props = $props();
 
 	let locations: Location[] = $derived(data.props?.locations ?? []);
+	let locationsCount: number = $derived(data.props?.locationsCount ?? 0);
 
 	let regions: Region[] = $derived(data.props?.regions || []);
 	let visitedRegions: VisitedRegion[] = $state<VisitedRegion[]>([]);
@@ -527,6 +528,14 @@
 							<LocationCard user={data.user} {adventure} readOnly />
 						{/each}
 					</div>
+					{#if locationsCount > locations.length}
+						<a
+							class="btn btn-ghost btn-sm mt-4"
+							href="/locations?country={encodeURIComponent(country?.country_code ?? '')}"
+						>
+							{$t('worldtravel.see_all_locations', { values: { count: locationsCount } })}
+						</a>
+					{/if}
 				{/if}
 			</div>
 		</div>

@@ -3,6 +3,7 @@
 import shutil
 import tempfile
 
+from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
 from django.test import override_settings
 from rest_framework.test import APITestCase
@@ -169,7 +170,19 @@ class DuplicateCollectionTests(APITestCase):
         day_activity.promoted_activity = Activity.objects.get(visit=self.objects['visit'])
         day_activity.save()
 
+        ContentImage.objects.create(user=self.owner, image=ContentFile(PNG, name='ideas.png'), content_object=self.trip)
+
         copy = self.copy()
+
+        # Ideas photos: the collection's own photos besides the cover.
+        def ideas_photos(collection):
+            return ContentImage.objects.filter(
+                content_type=ContentType.objects.get_for_model(Collection), object_id=collection.pk
+            ).exclude(pk=collection.primary_image_id)
+
+        self.assertEqual(ideas_photos(copy).count(), ideas_photos(self.trip).count())
+        self.assertFalse(set(ideas_photos(copy).values_list('image', flat=True)) & set(ideas_photos(self.trip).values_list('image', flat=True)))
+        self.assertEqual({photo.user for photo in ideas_photos(copy)}, {self.owner})
 
         day3 = CollectionItineraryDay.objects.get(collection=copy, index=3)
         self.assertEqual(day3.images.count(), 1)

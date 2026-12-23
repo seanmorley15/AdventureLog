@@ -76,6 +76,7 @@ describe('LocationVisits editing a visit', () => {
 		travelers: [],
 		you_went: false,
 		collection: null,
+		collection_name: null,
 		created_at: '2026-06-01T00:00:00Z',
 		updated_at: '2026-06-01T00:00:00Z'
 	};
@@ -121,6 +122,7 @@ describe('LocationVisits removing a visit', () => {
 		travelers,
 		you_went: false,
 		collection: null,
+		collection_name: null,
 		created_at: '2026-06-01T00:00:00Z',
 		updated_at: '2026-06-01T00:00:00Z'
 	});

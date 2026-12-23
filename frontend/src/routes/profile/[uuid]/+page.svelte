@@ -117,7 +117,7 @@
 				{:else}
 					<div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
 						{#each collections as collection (collection.id)}
-							<CollectionCard {collection} type="" user={viewer} />
+							<CollectionCard {collection} user={viewer} />
 						{/each}
 					</div>
 				{/if}

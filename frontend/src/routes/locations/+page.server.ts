@@ -2,6 +2,7 @@ import { apiErrorMessage } from '#lib/api/index.js';
 import type { PageServerLoad } from './$types';
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 import type { Location } from '#lib/types.js';
+import { defaultSortDirection } from '#lib/locations/sort.js';
 
 import type { Actions } from '@sveltejs/kit';
 import { backendApiUrl, failLoad, fetchCSRFToken, requireUser } from '#lib/index.server.js';
@@ -26,12 +27,14 @@ export const load = (async (event) => {
 
 	const include_collections = event.url.searchParams.get('include_collections') || 'true';
 	const requestedOrder = event.url.searchParams.get('order_by') || 'updated_at';
-	const order_by = ['updated_at', 'name', 'date', 'rating'].includes(requestedOrder)
+	const order_by = ['updated_at', 'created_at', 'name', 'date', 'rating'].includes(requestedOrder)
 		? requestedOrder
 		: 'updated_at';
-	const order_direction = event.url.searchParams.get('order_direction') || 'desc';
+	const order_direction =
+		event.url.searchParams.get('order_direction') || defaultSortDirection(order_by);
 	const q = (event.url.searchParams.get('q') || '').trim();
 	const country = (event.url.searchParams.get('country') || '').trim().toUpperCase();
+	const region = (event.url.searchParams.get('region') || '').trim();
 	const page = event.url.searchParams.get('page') || '1';
 	const is_visited = event.url.searchParams.get('is_visited') || 'all';
 	const requestedOwnership = event.url.searchParams.get('ownership');
@@ -45,6 +48,7 @@ export const load = (async (event) => {
 	});
 	if (q) params.set('q', q);
 	if (country) params.set('country', country);
+	if (region) params.set('region', region);
 	if (typeString !== 'all') params.set('category', typeString);
 	if (is_visited === 'true' || is_visited === 'false') params.set('is_visited', is_visited);
 	if (ownership !== 'all') params.set('ownership', ownership);
@@ -90,6 +94,7 @@ export const load = (async (event) => {
 			ownership,
 			q,
 			country,
+			region,
 			countries,
 			include_collections
 		}

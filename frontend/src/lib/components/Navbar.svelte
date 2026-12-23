@@ -162,6 +162,14 @@
 		if (mobileMenuWasOpen) (event.currentTarget as HTMLElement).blur();
 	}
 
+	// The same for the keyboard: Enter or Space on the focused button closes an open menu.
+	function toggleMobileMenuKey(event: KeyboardEvent) {
+		if (event.key !== 'Enter' && event.key !== ' ') return;
+		event.preventDefault();
+		if (mobileMenuEl?.contains(document.activeElement)) (event.currentTarget as HTMLElement).blur();
+		else (event.currentTarget as HTMLElement).focus();
+	}
+
 	// A section is active on its own page and on every page below it.
 	function isActivePath(path: string) {
 		return page.url.pathname === path || page.url.pathname.startsWith(`${path}/`);
@@ -212,6 +220,7 @@
 				class="btn btn-ghost btn-square lg:hidden"
 				onpointerdown={rememberMobileMenuState}
 				onclick={toggleMobileMenu}
+				onkeydown={toggleMobileMenuKey}
 			>
 				<Menu class="h-5 w-5" />
 			</div>

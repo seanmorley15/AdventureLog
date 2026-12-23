@@ -665,6 +665,7 @@
 	},
 	"worldtravel": {
 		"your_locations_here": "Your locations here",
+		"see_all_locations": "See all {count} locations",
 		"no_visits_hint": "Add a location with a visit and it's marked here automatically.",
 		"country_list": "Country List",
 		"cities_in": "Cities in",

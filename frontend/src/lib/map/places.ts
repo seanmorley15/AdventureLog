@@ -385,6 +385,7 @@ export function recommendationToLodgingPrefill(
 		location: rec.address || rec.description || null,
 		is_public: false,
 		collection: collectionId,
+		collection_name: null,
 		created_at: '',
 		updated_at: '',
 		images: (rec.photos || []).map((url, i) => googleContentImage(`rec-${i}`, url, i === 0)),

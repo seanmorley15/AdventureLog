@@ -1,7 +1,7 @@
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 import type { Country } from '#lib/types.js';
 import type { PageServerLoad } from './$types';
-import { requireUser } from '#lib/index.server.js';
+import { failLoad, requireUser } from '#lib/index.server.js';
 
 const endpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
 
@@ -16,7 +16,7 @@ export const load = (async (event) => {
 	});
 	if (!res.ok) {
 		console.error('Failed to fetch countries');
-		return { status: 500 };
+		failLoad(event, res.status, 'Failed to load countries');
 	}
 	const countries = (await res.json()) as Country[];
 	return {

@@ -86,12 +86,17 @@ export const load = (async (event) => {
 
 	// Your own locations in the country, through the same filter /locations uses.
 	let locations: Location[] = [];
+	let locationsCount = 0;
 	try {
 		const locationsRes = await fetch(
 			`${endpoint}/api/locations/?country=${encodeURIComponent(id)}&ordering=-updated_at`,
 			{ headers: { Cookie: `sessionid=${sessionId}` } }
 		);
-		if (locationsRes.ok) locations = ((await locationsRes.json()).results ?? []) as Location[];
+		if (locationsRes.ok) {
+			const body = await locationsRes.json();
+			locations = (body.results ?? []) as Location[];
+			locationsCount = body.count ?? locations.length;
+		}
 	} catch {
 		// The list is an extra; the page works without it.
 	}
@@ -102,7 +107,8 @@ export const load = (async (event) => {
 			visitedRegions,
 			country,
 			description,
-			locations
+			locations,
+			locationsCount
 		}
 	};
 }) satisfies PageServerLoad;

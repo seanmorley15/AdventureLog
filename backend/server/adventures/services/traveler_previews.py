@@ -136,13 +136,11 @@ def hand_over_preview(collections, user, plan):
             hand_over.handed_over_visits(collection, user).filter(hand_over.someone_else_on(user))
             .values_list('pk', flat=True)
         )
-    user_field = Visit.travelers.field.m2m_reverse_name()
     remaining = []
     for location, users in plan:
         if moving and location.user_id == user.pk:
             still_on = set(
-                Visit.travelers.through.objects.filter(visit__location=location).exclude(visit__in=moving)
-                .values_list(user_field, flat=True)
+                Visit.objects.filter(location=location).exclude(pk__in=moving).values_list('travelers', flat=True)
             )
             users = [person for person in users if person.pk in still_on]
         if users:

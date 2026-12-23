@@ -30,6 +30,7 @@
 	let { data }: Props = $props();
 
 	let locations: Location[] = $derived(data.props?.locations ?? []);
+	let locationsCount: number = $derived(data.props?.locationsCount ?? 0);
 
 	let searchQuery: string = $state('');
 	let showGeo: boolean = true;
@@ -496,6 +497,14 @@
 							<LocationCard user={data.user} {adventure} readOnly />
 						{/each}
 					</div>
+					{#if locationsCount > locations.length}
+						<a
+							class="btn btn-ghost btn-sm mt-4"
+							href="/locations?region={encodeURIComponent(region?.id ?? '')}"
+						>
+							{$t('worldtravel.see_all_locations', { values: { count: locationsCount } })}
+						</a>
+					{/if}
 				{/if}
 			</div>
 		</div>

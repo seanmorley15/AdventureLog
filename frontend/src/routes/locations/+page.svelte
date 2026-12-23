@@ -17,6 +17,7 @@
 	import Tag from '~icons/mdi/tag';
 	import Clear from '~icons/mdi/close';
 	import Compass from '~icons/mdi/compass';
+	import { defaultSortDirection } from '#lib/locations/sort.js';
 	import NewLocationModal from '#lib/components/locations/LocationModal.svelte';
 
 	interface Props {
@@ -36,9 +37,12 @@
 	});
 	let categoryTypes = $derived(page.url.searchParams.get('types') ?? '');
 	let orderBy = $derived(page.url.searchParams.get('order_by') || 'updated_at');
-	let orderDirection = $derived(page.url.searchParams.get('order_direction') || 'desc');
+	let orderDirection = $derived(
+		page.url.searchParams.get('order_direction') || defaultSortDirection(orderBy)
+	);
 	let searchText = $derived(page.url.searchParams.get('q') ?? '');
 	let countryFilter = $derived((page.url.searchParams.get('country') ?? '').toUpperCase());
+	let regionFilter = $derived(page.url.searchParams.get('region') ?? '');
 	let countries: { country_code: string; name: string }[] = $derived(data?.props?.countries ?? []);
 	let isVisitedFilter = $derived(page.url.searchParams.get('is_visited') || 'all');
 	let ownershipFilter = $derived(page.url.searchParams.get('ownership') || 'all');
@@ -95,6 +99,7 @@
 		include_collections?: boolean;
 		q?: string;
 		country?: string;
+		region?: string;
 	};
 
 	function buildFilterUrl(overrides: LocationFilterOverrides = {}) {
@@ -105,7 +110,9 @@
 		const nextOwnership = overrides.ownership ?? url.searchParams.get('ownership') ?? 'all';
 		const nextOrderBy = overrides.order_by ?? url.searchParams.get('order_by') ?? 'updated_at';
 		const nextOrderDirection =
-			overrides.order_direction ?? url.searchParams.get('order_direction') ?? 'desc';
+			overrides.order_direction ??
+			url.searchParams.get('order_direction') ??
+			defaultSortDirection(nextOrderBy);
 		const includeCollectionsParam = url.searchParams.get('include_collections');
 		const nextIncludeCollections =
 			overrides.include_collections ??
@@ -117,7 +124,7 @@
 			url.searchParams.delete('types');
 		}
 
-		for (const key of ['q', 'country'] as const) {
+		for (const key of ['q', 'country', 'region'] as const) {
 			const value = (overrides[key] ?? url.searchParams.get(key) ?? '').trim();
 			if (value) url.searchParams.set(key, value);
 			else url.searchParams.delete(key);
@@ -241,6 +248,7 @@
 	let activeFilterCount = $derived(
 		(searchText ? 1 : 0) +
 			(countryFilter ? 1 : 0) +
+			(regionFilter ? 1 : 0) +
 			(categoryTypes ? 1 : 0) +
 			(ownershipFilter !== 'all' ? 1 : 0) +
 			(isVisitedFilter !== 'all' ? 1 : 0) +
@@ -252,6 +260,7 @@
 		for (const key of [
 			'q',
 			'country',
+			'region',
 			'types',
 			'is_visited',
 			'ownership',
@@ -372,14 +381,7 @@
 							<p class="text-base-content/50 text-center max-w-md">
 								{$t('adventures.no_adventures_message')}
 							</p>
-							<button
-								class="btn btn-primary btn-wide mt-6 gap-2"
-								onclick={() => {
-									adventureToEdit = null;
-									locationModalInitialStep = null;
-									isLocationModalOpen = true;
-								}}
-							>
+							<button class="btn btn-primary btn-wide mt-6 gap-2" onclick={openCreateForm}>
 								<Plus class="w-5 h-5" />
 								{$t('adventures.create_location')}
 							</button>
@@ -587,7 +589,8 @@
 									class="select select-sm w-full"
 									aria-label={$t('adventures.order_by')}
 									value={orderBy}
-									onchange={(e) => updateSort(e.currentTarget.value, orderDirection)}
+									onchange={(e) =>
+										updateSort(e.currentTarget.value, defaultSortDirection(e.currentTarget.value))}
 								>
 									<option value="updated_at">{$t('adventures.updated')}</option>
 									<option value="name">{$t('adventures.name')}</option>

@@ -778,7 +778,7 @@ Frontend: `routes/locations/+page.server.ts`, `lib/sunriseSunset.ts`, `LinkItems
 | `/api/collection-comments/inbox/`, `…/inbox/seen/`              | `/api/comments/inbox/`, `/api/comments/inbox/mark-seen/`                           |
 | `/api/collection-activity/?collection=`                         | `/api/collections/{id}/activity/`                                                  |
 
-Frontend: `routes/collections/+page.{server.ts,svelte}`, `routes/invites`, `CollectionShareSheet`,
+Frontend: `routes/collections/+page.{server.ts,svelte}`, `CollectionShareSheet`,
 `CollectionCard`, `CommentThread`, `CommentInbox`, `ActivityFeed`, `collections/[id]/+page.svelte`.
 
 ### Day plan

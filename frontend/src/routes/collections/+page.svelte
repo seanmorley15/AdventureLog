@@ -36,7 +36,7 @@
 	let sharedCollections: SlimCollection[] = $state<SlimCollection[]>([]);
 	let archivedCollections: SlimCollection[] = $state<SlimCollection[]>([]);
 
-	let newType: string = $state('');
+	let newType: 'trip' | 'folder' = $state('folder');
 	let resultsPerPage: number = 25;
 	let isShowingCollectionModal: boolean = $state(false);
 	let activeView = $state<'owned' | 'shared' | 'archived' | 'invites'>(
@@ -285,7 +285,7 @@
 		if (page.url.searchParams.get('new') !== '1') return;
 		untrack(() => {
 			collectionToEdit = null;
-			newType = 'visited';
+			newType = 'trip';
 			isShowingCollectionModal = true;
 		});
 		const url = new URL(page.url.href);
@@ -388,6 +388,7 @@
 {#if isShowingCollectionModal}
 	<CollectionModal
 		{collectionToEdit}
+		initialType={newType}
 		on:close={() => (isShowingCollectionModal = false)}
 		on:saveEdit
 		on:save={saveOrCreate}
@@ -625,7 +626,7 @@
 									onclick={() => {
 										collectionToEdit = null;
 										isShowingCollectionModal = true;
-										newType = 'visited';
+										newType = 'folder';
 									}}
 								>
 									<Plus class="w-5 h-5" />
@@ -641,7 +642,6 @@
 					>
 						{#each currentCollections as collection (collection.id)}
 							<CollectionCard
-								type=""
 								{collection}
 								on:delete={deleteCollection}
 								on:edit={editCollection}
@@ -897,7 +897,7 @@
 						onclick={() => {
 							collectionToEdit = null;
 							isShowingCollectionModal = true;
-							newType = 'visited';
+							newType = 'folder';
 						}}
 					>
 						<CollectionIcon class="w-5 h-5" />

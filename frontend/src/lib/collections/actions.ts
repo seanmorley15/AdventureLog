@@ -1,3 +1,7 @@
+import { get } from 'svelte/store';
+import { t } from 'svelte-i18n';
+import { jobErrorMessage, runExport } from '#lib/jobs.js';
+import { addToast } from '#lib/toasts.js';
 import type { Collection, SlimCollection, User } from '#lib/types.js';
 
 /**
@@ -74,4 +78,16 @@ export async function downloadTripCalendar(id: string): Promise<void> {
 	link.download = match?.[1] || 'trip.ics';
 	link.click();
 	URL.revokeObjectURL(url);
+}
+
+/** Export the collection as a ZIP: it is built on the server in the background, then saved. Reports with toasts. */
+export async function exportCollectionZip(id: string): Promise<void> {
+	const $t = get(t);
+	addToast('info', $t('jobs.preparing'));
+	try {
+		await runExport(`/api/collections/${id}/archive/`);
+		addToast('success', $t('adventures.export_success'));
+	} catch (e) {
+		addToast('error', jobErrorMessage(e, $t('adventures.export_failed')));
+	}
 }

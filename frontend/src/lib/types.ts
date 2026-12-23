@@ -483,7 +483,7 @@ export type Transportation = {
 	distance: number | null; // in kilometers
 	collection: Collection | null | string;
 	/** The trip's name, for people who belong to it. */
-	collection_name?: string | null;
+	collection_name: string | null;
 	created_at: string; // ISO 8601 date string
 	updated_at: string; // ISO 8601 date string
 	images: ContentImage[]; // Array of images associated with the transportation
@@ -655,7 +655,7 @@ export type Lodging = {
 	is_public: boolean;
 	collection: string | null;
 	/** The trip's name, for people who belong to it. */
-	collection_name?: string | null;
+	collection_name: string | null;
 	created_at: string; // ISO 8601 date string
 	updated_at: string; // ISO 8601 date string
 	images: ContentImage[]; // Array of images associated with the lodging
@@ -872,7 +872,7 @@ export type Visit = {
 	/** The trip it was marked visited from, or null. */
 	collection: string | null;
 	/** That trip's name, on a location's visits, when you are in it and it still holds the location. */
-	collection_name?: string | null;
+	collection_name: string | null;
 	created_at: string;
 	updated_at: string;
 };

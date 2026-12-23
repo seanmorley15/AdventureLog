@@ -6,7 +6,6 @@
 	import { addToast } from '#lib/toasts.js';
 	import { setArchived } from '#lib/collection-membership.js';
 	import { t } from 'svelte-i18n';
-	import { jobErrorMessage, runExport } from '#lib/jobs.js';
 	import { copyToClipboard } from '#lib/index.js';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 	import { tripDayOf } from '#lib/collections/plan.js';
@@ -14,7 +13,8 @@
 	import {
 		collectionActions,
 		downloadTripCalendar,
-		duplicateCollection as copyCollection
+		duplicateCollection as copyCollection,
+		exportCollectionZip
 	} from '#lib/collections/actions.js';
 
 	import Launch from '~icons/mdi/launch';
@@ -104,27 +104,11 @@
 
 	let isExporting = $state(false);
 
-	/** Exports run on the server in the background: start one, wait for the file, then save it. */
-	async function exportCollectionFile(url: string, successKey: string, failedKey: string) {
+	async function exportZip() {
 		if (isExporting) return;
 		isExporting = true;
-		addToast('info', $t('jobs.preparing'));
-		try {
-			await runExport(url);
-			addToast('success', $t(successKey));
-		} catch (e) {
-			addToast('error', jobErrorMessage(e, $t(failedKey)));
-		} finally {
-			isExporting = false;
-		}
-	}
-
-	async function exportCollectionZip() {
-		await exportCollectionFile(
-			`/api/collections/${collection.id}/archive/`,
-			'adventures.export_success',
-			'adventures.export_failed'
-		);
+		await exportCollectionZip(collection.id);
+		isExporting = false;
 	}
 
 	async function archiveCollection(is_archived: boolean) {
@@ -149,13 +133,12 @@
 	}
 
 	interface Props {
-		type: String | undefined | null;
 		user: User | null;
 		readOnly?: boolean;
 		collection: Collection | SlimCollection;
 	}
 
-	let { type, user, readOnly = false, collection }: Props = $props();
+	let { user, readOnly = false, collection }: Props = $props();
 	let visibility = $derived(collection.visibility ?? (collection.is_public ? 'public' : 'private'));
 	// The same actions as the collection's page (``collectionActions``).
 	let actions = $derived(collectionActions(collection, user));
@@ -437,7 +420,7 @@
 										<button
 											onclick={() => {
 												close();
-												exportCollectionZip();
+												exportZip();
 											}}
 										>
 											<DownloadIcon class="h-4 w-4" />

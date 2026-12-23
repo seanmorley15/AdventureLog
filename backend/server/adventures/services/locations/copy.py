@@ -107,7 +107,7 @@ def copy_location(original, user, collection=None, name=None, copied_from=None, 
 # Links an activity copy does not keep: its parent is the new visit, and a trail (a Wanderer one
 # resolves through its owner's integration), a trip day or the day activity it was promoted from
 # belong to someone else's records. The track is shared, not copied (``_activity_copy``).
-_ACTIVITY_SKIP = {'id', 'user', 'visit', 'day', 'collection', 'trail', 'promoted_activity', 'gpx_file'}
+ACTIVITY_LINKS = {'id', 'user', 'visit', 'day', 'collection', 'trail', 'promoted_activity', 'gpx_file'}
 
 
 def _activity_copy(activity, user, visit):
@@ -122,7 +122,7 @@ def _activity_copy(activity, user, visit):
         **{
             field.attname: getattr(activity, field.attname)
             for field in Activity._meta.concrete_fields
-            if field.name not in _ACTIVITY_SKIP
+            if field.name not in ACTIVITY_LINKS
         },
     )
 
