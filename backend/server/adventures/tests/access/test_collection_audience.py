@@ -337,6 +337,14 @@ class StoryTests(AudienceTestBase):
         self.as_user(self.viewer)
         self.assertEqual(self.client.get(f'/api/lodgings/{self.hotel.id}/').status_code, 200)
 
+    def test_viewer_cannot_edit_or_delete_a_lodging_but_editor_can(self):
+        url = f'/api/lodgings/{self.hotel.id}/'
+        self.as_user(self.viewer)
+        self.assertEqual(self.client.patch(url, {'name': 'X'}, format='json').status_code, 403)
+        self.assertEqual(self.client.delete(url).status_code, 403)
+        self.as_user(self.editor)
+        self.assertEqual(self.client.patch(url, {'name': 'Y'}, format='json').status_code, 200)
+
     @override_settings(ALLOW_PUBLIC_ACCESS=True)
     def test_day_gpx_needs_the_gpx_group(self):
         day = self.trip.itinerary_days.get(index=1)

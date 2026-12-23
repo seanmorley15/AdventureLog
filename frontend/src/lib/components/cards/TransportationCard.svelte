@@ -79,9 +79,13 @@
 	let hasPhotos = $derived((transportation.images?.length ?? 0) > 0);
 	let hasMedia = $derived(!!routeGeojson || hasPhotos);
 
-	let isOwnerOrCollaborator = $derived(
-		transportation.user === user?.uuid ||
-			!!(collection && user && collection.shared_with?.includes(user.uuid))
+	// Viewers are members too, so only the audience's `can_edit` opens the edit menu.
+	let canEdit = $derived(
+		!readOnly &&
+			(transportation.user === user?.uuid ||
+				(collection?.audience
+					? collection.audience.can_edit
+					: !!(collection && user && collection.shared_with?.includes(user.uuid))))
 	);
 
 	// Codes (JFK → LHR) read faster than names, so use them when both ends have one.
@@ -229,7 +233,7 @@
 				>
 					<Launch class="h-5 w-5" />
 				</button>
-				{#if !readOnly && isOwnerOrCollaborator}
+				{#if canEdit}
 					<CardActionsMenu label={$t('cards.item_actions')}>
 						{#snippet children({ close })}
 							<li>

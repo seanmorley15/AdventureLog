@@ -117,6 +117,24 @@ export function formatDisplayDate(
 	}
 }
 
+/**
+ * The calendar day of a stored UTC instant (a created-at stamp) in the viewer's own time zone,
+ * formatted by `preference`. Unlike `formatDisplayDate`, which reads the date part as written.
+ */
+export function formatLocalDate(
+	iso: string | null | undefined,
+	preference: DateFormatPreference = DEFAULT_DATE_FORMAT
+): string {
+	if (!iso) return '';
+	const when = new Date(iso);
+	if (Number.isNaN(when.getTime())) return '';
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return formatDisplayDate(
+		`${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`,
+		preference
+	);
+}
+
 /** Format a UTC datetime ISO string with optional timezone. */
 export function formatDisplayDateTime(
 	iso: string | null | undefined,

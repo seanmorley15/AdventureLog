@@ -44,7 +44,9 @@
 	let canEdit = $derived(
 		!readOnly &&
 			(note.user == user?.uuid ||
-				(collection && user && collection.shared_with?.includes(user.uuid)))
+				(collection?.audience
+					? collection.audience.can_edit
+					: collection && user && collection.shared_with?.includes(user.uuid)))
 	);
 
 	const dateFormat = $derived(dateFormatFromUser(user));

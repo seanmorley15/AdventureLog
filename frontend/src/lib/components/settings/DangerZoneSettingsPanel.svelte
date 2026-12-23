@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
+	import { addToast } from '#lib/toasts.js';
 	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
 	import type { User } from '#lib/types.js';
@@ -116,13 +118,20 @@
 	<form
 		method="POST"
 		action="?/deleteAccount"
-		use:enhance={() => {
+		use:enhance={({ cancel }) => {
 			if (accountDeletionBlocked || !onDeleteSubmit()) {
-				return () => {};
+				cancel();
+				return;
 			}
 			isDeletingAccount = true;
-			return async ({ update }) => {
-				await update();
+			return async ({ result, update }) => {
+				if (result.type === 'redirect') {
+					// The account is gone and its session with it: say so, then leave for the login page.
+					addToast('success', $t('settings.delete_account_done'));
+					await goto('/login', { invalidateAll: true });
+				} else {
+					await update();
+				}
 				isDeletingAccount = false;
 			};
 		}}

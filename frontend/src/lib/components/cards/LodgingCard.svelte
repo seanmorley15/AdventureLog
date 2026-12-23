@@ -57,6 +57,14 @@
 		lodging.user == user?.uuid ||
 			!!(collection && user && collection.shared_with?.includes(user.uuid))
 	);
+	// Viewers are members too, so only the audience's `can_edit` opens the edit menu.
+	let canEdit = $derived(
+		!readOnly &&
+			(lodging.user == user?.uuid ||
+				(collection?.audience
+					? collection.audience.can_edit
+					: !!(collection && user && collection.shared_with?.includes(user.uuid))))
+	);
 	let nights = $derived(nightsBetween(lodging.check_in, lodging.check_out, lodging.timezone));
 	let priceLabel = $derived(
 		formatMoney(toMoneyValue(lodging.price, lodging.price_currency, DEFAULT_CURRENCY))
@@ -169,7 +177,7 @@
 				>
 					<Launch class="h-5 w-5" />
 				</button>
-				{#if !readOnly && isOwnerOrCollaborator}
+				{#if canEdit}
 					<CardActionsMenu label={$t('cards.item_actions')}>
 						{#snippet children({ close })}
 							<li>

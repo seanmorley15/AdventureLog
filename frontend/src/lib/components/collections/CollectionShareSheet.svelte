@@ -925,7 +925,7 @@
 				{:else}
 					<div
 						role="status"
-						class="alert alert-success alert-soft flex-col items-stretch gap-3 rounded-xl"
+						class="alert alert-success alert-soft flex flex-col items-stretch gap-3 rounded-xl"
 					>
 						<div class="flex items-center gap-2">
 							<CheckCircle class="h-6 w-6 shrink-0" />

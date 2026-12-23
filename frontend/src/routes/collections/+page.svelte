@@ -22,7 +22,7 @@
 	import CloseIcon from '~icons/mdi/close';
 	import { addToast } from '#lib/toasts.js';
 	import LeaveCollectionDialog from '#lib/components/collections/LeaveCollectionDialog.svelte';
-	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
+	import { dateFormatFromUser, formatLocalDate } from '#lib/dateFormat.js';
 
 	interface Props {
 		data: any;
@@ -368,10 +368,6 @@
 			addToast('error', $t('invites.decline_failed'));
 		}
 	}
-
-	function formatDate(dateString: string): string {
-		return formatDisplayDate(dateString, dateFormat);
-	}
 </script>
 
 <svelte:head>
@@ -555,7 +551,7 @@
 														</h3>
 														<p class="text-xs text-base-content/50">
 															{$t('invites.invited_on')}
-															{formatDate(invite.created_at)}
+															{formatLocalDate(invite.created_at, dateFormat)}
 															{$t('invites.by')}
 															{invite.collection_owner_username || ''}
 															({invite.collection_user_first_name || ''}

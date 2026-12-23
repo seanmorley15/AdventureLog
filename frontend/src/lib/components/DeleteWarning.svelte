@@ -64,7 +64,12 @@
 		}, 150);
 	}
 
+	// The dialog stays up while it fades out: a second click must not confirm twice.
+	let confirmed = false;
+
 	function confirm() {
+		if (confirmed) return;
+		confirmed = true;
 		isVisible = false;
 		setTimeout(() => {
 			modal?.close();

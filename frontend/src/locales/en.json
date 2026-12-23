@@ -927,6 +927,7 @@
 		"delete_account_confirm_prompt": "Are you sure you want to permanently delete your account? This cannot be undone.",
 		"delete_account_success": "Your account has been deleted.",
 		"delete_account_error": "Unable to delete your account. Please try again.",
+		"delete_account_done": "Your account was deleted. You have been signed out.",
 		"delete_account_staff_blocked": "Staff accounts cannot be deleted via self-service.",
 		"delete_account_staff_blocked_desc": "Remove staff status in the administration panel first, or ask another administrator to delete the account.",
 		"nav_account": "Account",
