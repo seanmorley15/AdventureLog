@@ -84,6 +84,8 @@ export type CollectionComment = {
 	day?: string | null;
 	day_index: number | null;
 	placement?: string | null;
+	anchor_label?: string;
+	anchor_removed?: boolean;
 	body: string;
 	created_at: string;
 	edited_at: string | null;

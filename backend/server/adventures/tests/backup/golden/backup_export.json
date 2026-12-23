@@ -38,6 +38,7 @@
       "comment_access": "signed_in",
       "comments": [
         {
+          "anchor_label": "",
           "author_guest_token": null,
           "author_name": "Owner",
           "author_user_uuid": "<user-owner>",
@@ -52,6 +53,7 @@
           "placement_ref": null
         },
         {
+          "anchor_label": "",
           "author_guest_token": null,
           "author_name": "Friend",
           "author_user_uuid": "<user-friend>",
@@ -68,6 +70,7 @@
           "placement_ref": null
         },
         {
+          "anchor_label": "",
           "author_guest_token": null,
           "author_name": "Owner",
           "author_user_uuid": "<user-owner>",
@@ -82,6 +85,7 @@
           "placement_ref": 1
         },
         {
+          "anchor_label": "",
           "author_guest_token": "<token-1>",
           "author_name": "Family",
           "author_user_uuid": null,

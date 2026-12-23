@@ -25,6 +25,8 @@ class CollectionComment(models.Model):
     placement = models.ForeignKey(
         'CollectionItineraryItem', on_delete=models.SET_NULL, related_name='comments', blank=True, null=True
     )
+    # The anchored stop's name when the comment was written, so it still reads after the stop is removed.
+    anchor_label = models.CharField(max_length=200, blank=True, default='')
     parent = models.ForeignKey('self', on_delete=models.CASCADE, related_name='replies', blank=True, null=True)
     author_user = models.ForeignKey(
         User, on_delete=models.SET_NULL, related_name='collection_comments', blank=True, null=True

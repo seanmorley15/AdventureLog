@@ -16285,6 +16285,13 @@ components:
           format: uuid
           nullable: true
           description: Plan comments only.
+        anchor_label:
+          type: string
+          description: 'Plan comments only: the name of the stop it is about, kept
+            after the stop is removed.'
+        anchor_removed:
+          type: boolean
+          description: 'Plan comments only: the stop it was about has been removed.'
         mentions:
           type: array
           items:
@@ -16428,6 +16435,13 @@ components:
           format: uuid
           nullable: true
           description: Plan comments only.
+        anchor_label:
+          type: string
+          description: 'Plan comments only: the name of the stop it is about, kept
+            after the stop is removed.'
+        anchor_removed:
+          type: boolean
+          description: 'Plan comments only: the stop it was about has been removed.'
         mentions:
           type: array
           items:

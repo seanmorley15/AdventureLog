@@ -114,6 +114,7 @@ class CollectionCommentViewSet(CollectionScopedMixin, viewsets.ViewSet):
                 parent = parent.parent
 
         day = placement = None
+        anchor_label = ''
         if not is_story:
             if params.get('day'):
                 day = CollectionItineraryDay.objects.filter(pk=params['day'], collection=collection).first()
@@ -124,8 +125,9 @@ class CollectionCommentViewSet(CollectionScopedMixin, viewsets.ViewSet):
                 if placement is None:
                     raise ValidationError({'placement': ['That item is not in this collection.']})
                 day = day or placement.day
+                anchor_label = str(getattr(placement.item, 'name', '') or '')[:200]
         if parent is not None:
-            day, placement = parent.day, parent.placement
+            day, placement, anchor_label = parent.day, parent.placement, parent.anchor_label
 
         comment = CollectionComment.objects.create(
             collection=collection,
@@ -133,6 +135,7 @@ class CollectionCommentViewSet(CollectionScopedMixin, viewsets.ViewSet):
             parent=parent,
             day=day,
             placement=placement,
+            anchor_label=anchor_label,
             body=body,
             **author,
         )

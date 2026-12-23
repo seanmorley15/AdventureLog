@@ -713,6 +713,7 @@ class BackupRestorer(DayPlanRestore):
                     parent=created.get(data.get('parent_export_id')),
                     day=self.days.get((export_id, data.get('day_index'))) if data.get('day_index') else None,
                     placement=self.placements.get(data.get('placement_ref')),
+                    anchor_label=(data.get('anchor_label') or '')[:200],
                     author_user=author_user,
                     author_guest=author_guest,
                     author_name=(data.get('author_name') or '')[:150],

@@ -243,6 +243,9 @@ def serialize_comment(comment, request, *, story=False):
     if not story:
         data['day'] = str(comment.day_id) if comment.day_id else None
         data['placement'] = str(comment.placement_id) if comment.placement_id else None
+        data['anchor_label'] = comment.anchor_label
+        # The stop it was about is gone, but its name is kept.
+        data['anchor_removed'] = bool(comment.anchor_label) and comment.placement_id is None
         data['mentions'] = [u.username for u in comment.mentions.all()]
     return data
 

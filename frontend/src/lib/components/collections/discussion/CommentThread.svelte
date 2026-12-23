@@ -231,6 +231,13 @@
 					{#if !isReply && dayLabel(item.day_index)}
 						<span class="badge badge-outline badge-xs">{dayLabel(item.day_index)}</span>
 					{/if}
+					{#if !isReply && item.anchor_label}
+						<span class="badge badge-outline badge-xs max-w-48 truncate">
+							{item.anchor_removed
+								? $t('comments.anchor_removed', { values: { name: item.anchor_label } })
+								: item.anchor_label}
+						</span>
+					{/if}
 					<span
 						class="text-xs text-base-content/50"
 						title={new Date(item.created_at).toLocaleString()}

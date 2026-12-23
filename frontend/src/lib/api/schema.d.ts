@@ -5282,6 +5282,10 @@ export interface components {
              * @description Plan comments only.
              */
             placement?: string | null;
+            /** @description Plan comments only: the name of the stop it is about, kept after the stop is removed. */
+            anchor_label?: string;
+            /** @description Plan comments only: the stop it was about has been removed. */
+            anchor_removed?: boolean;
             /** @description Plan comments only. */
             mentions?: string[];
         };
@@ -5357,6 +5361,10 @@ export interface components {
              * @description Plan comments only.
              */
             placement?: string | null;
+            /** @description Plan comments only: the name of the stop it is about, kept after the stop is removed. */
+            anchor_label?: string;
+            /** @description Plan comments only: the stop it was about has been removed. */
+            anchor_removed?: boolean;
             /** @description Plan comments only. */
             mentions?: string[];
             replies: components["schemas"]["Comment"][];

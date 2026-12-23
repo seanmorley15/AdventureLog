@@ -246,6 +246,7 @@ class BackupExporter:
                 'day_index': comment.day.index if comment.day_id else None,
                 # Position of the placement in this file's itinerary_items.
                 'placement_ref': self.placement_positions.get(comment.placement_id),
+                'anchor_label': comment.anchor_label,
                 'body': comment.body,
                 'author_user_uuid': str(comment.author_user.uuid) if comment.author_user_id else None,
                 # A guest token is a secret that opens the collection, so a shareable archive omits it.

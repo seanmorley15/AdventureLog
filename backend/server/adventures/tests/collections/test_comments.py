@@ -75,6 +75,29 @@ class PlanCommentTests(CommentTestBase):
         self.assertEqual(len(listed), 1)
         self.assertEqual([r['body'] for r in listed[0]['replies']], ['Yes', 'Agreed'])
 
+    def test_comment_keeps_anchor_label_after_stop_removed(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from adventures.models import CollectionItineraryItem, Location
+
+        cafe = Location.objects.create(user=self.owner, name='Cafe Luna')
+        row = CollectionItineraryItem.objects.create(
+            collection=self.trip, content_type=ContentType.objects.get_for_model(Location),
+            object_id=cafe.id, day=self.trip.itinerary_days.get(index=1), order=50,
+        )
+        self.as_user(self.owner)
+        root = self.post(body='Book ahead?', placement=str(row.id)).json()
+        reply = self.post(body='Yes', parent=root['id']).json()
+        self.assertEqual((root['anchor_label'], root['anchor_removed']), ('Cafe Luna', False))
+        self.assertEqual(reply['anchor_label'], 'Cafe Luna')
+
+        row.delete()
+        listed = self.thread().json()['comments'][0]
+        self.assertEqual(listed['body'], 'Book ahead?')
+        self.assertIsNone(listed['placement'])
+        self.assertEqual((listed['anchor_label'], listed['anchor_removed']), ('Cafe Luna', True))
+        self.assertEqual(listed['replies'][0]['anchor_label'], 'Cafe Luna')
+
     def test_edit_own_delete_own_and_owner_moderates(self):
         self.as_user(self.editor)
         comment = self.post(body='Typo').json()
