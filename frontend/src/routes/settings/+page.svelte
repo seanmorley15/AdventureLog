@@ -19,6 +19,7 @@
 	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { t } from 'svelte-i18n';
+	import DeleteWarning from '#lib/components/DeleteWarning.svelte';
 	import TotpModal from '#lib/components/TOTPModal.svelte';
 	import IntegrationsSettings from '#lib/components/settings/IntegrationsSettings.svelte';
 	import SettingsNav from '#lib/components/settings/SettingsNav.svelte';
@@ -179,9 +180,7 @@
 	});
 
 	let canDeleteAccount = $derived(
-		!user?.is_staff &&
-			deleteConfirmation.trim() === user?.username &&
-			(!user?.has_password || user?.disable_password || deletePassword.length > 0)
+		!user?.is_staff && (!user?.has_password || user?.disable_password || deletePassword.length > 0)
 	);
 
 	function normalizeSection(tab: string | null) {
@@ -214,12 +213,12 @@
 		}
 	}
 
-	/** The native prompt for going private: the same lines the settings page shows, then the question. */
+	/** The lines the privacy dialog shows under its question. */
 	function privacyConfirmText(): string {
 		const shared = privacyPreview?.left_shared_collections ?? user.shared_collection_count ?? 0;
 		const invites =
 			privacyPreview?.revoked_collection_invites ?? user.pending_collection_invite_count ?? 0;
-		const lines = [$t('traveler_impact.privacy_confirm')];
+		const lines: string[] = [];
 		if (shared > 0) lines.push($t('traveler_impact.privacy_left', { values: { count: shared } }));
 		const copies = privacyPreview?.copies ?? 0;
 		if (copies > 0) lines.push($t('traveler_impact.privacy_copies', { values: { count: copies } }));
@@ -235,19 +234,21 @@
 		return lines.join('\n');
 	}
 
-	/** Returns false when the user backs out of leaving their shared collections. */
-	function handleProfileVisibilityChange(next: ProfileVisibility): boolean {
-		const current = user.profile_visibility ?? (user.public_profile ? 'public' : 'private');
-		if (
-			current !== 'private' &&
-			next === 'private' &&
-			profileSharingImpact > 0 &&
-			!confirm(privacyConfirmText())
-		) {
-			return false;
-		}
+	let pendingPrivate = $state(false);
+
+	function applyProfileVisibility(next: ProfileVisibility) {
 		user.profile_visibility = next;
 		user.public_profile = next === 'public';
+	}
+
+	/** Returns false when the change waits on the privacy dialog; the radio then stays where it was. */
+	function handleProfileVisibilityChange(next: ProfileVisibility): boolean {
+		const current = user.profile_visibility ?? (user.public_profile ? 'public' : 'private');
+		if (current !== 'private' && next === 'private' && profileSharingImpact > 0) {
+			pendingPrivate = true;
+			return false;
+		}
+		applyProfileVisibility(next);
 		return true;
 	}
 
@@ -613,16 +614,37 @@
 		return revokeSessions([id]);
 	}
 
+	let askingRevokeOthers = $state(false);
+
 	function revokeOtherSessions() {
-		if (!confirm($t('settings.sessions_revoke_others_confirm'))) return;
+		askingRevokeOthers = true;
+	}
+
+	function confirmRevokeOtherSessions() {
 		const otherIds = sessions.filter((s) => !s.is_current).map((s) => s.id);
 		return revokeSessions(otherIds);
 	}
-
-	function confirmDeleteAccount() {
-		return confirm($t('settings.delete_account_confirm_prompt'));
-	}
 </script>
+
+{#if pendingPrivate}
+	<DeleteWarning
+		title={$t('traveler_impact.privacy_confirm')}
+		button_text={$t('settings.privacy_make_private')}
+		description={privacyConfirmText()}
+		on:close={() => (pendingPrivate = false)}
+		on:confirm={() => applyProfileVisibility('private')}
+	/>
+{/if}
+
+{#if askingRevokeOthers}
+	<DeleteWarning
+		title={$t('settings.sessions_revoke_others')}
+		button_text={$t('settings.sessions_revoke_others_button')}
+		description={$t('settings.sessions_revoke_others_confirm')}
+		on:close={() => (askingRevokeOthers = false)}
+		on:confirm={confirmRevokeOtherSessions}
+	/>
+{/if}
 
 {#if isMFAModalOpen}
 	<TotpModal
@@ -736,7 +758,6 @@
 						bind:deletePassword
 						{isDeletingAccount}
 						{canDeleteAccount}
-						onDeleteSubmit={confirmDeleteAccount}
 						{deletionPreview}
 					/>
 				{:else if activeSection === 'about'}

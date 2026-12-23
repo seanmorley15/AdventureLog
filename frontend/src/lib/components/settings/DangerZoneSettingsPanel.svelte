@@ -7,6 +7,7 @@
 	import type { User } from '#lib/types.js';
 	import type { DeletionPreview } from '#lib/traveler-impact.js';
 	import TravelerImpact from '#lib/components/collections/TravelerImpact.svelte';
+	import DeleteWarning from '#lib/components/DeleteWarning.svelte';
 	import SettingsCard from './SettingsCard.svelte';
 	import SettingsSectionHeader from './SettingsSectionHeader.svelte';
 
@@ -16,7 +17,6 @@
 		deletePassword: string;
 		isDeletingAccount: boolean;
 		canDeleteAccount: boolean;
-		onDeleteSubmit: () => boolean;
 		/** What deleting would do to shared trips, when the server has said. */
 		deletionPreview?: DeletionPreview | null;
 	}
@@ -27,11 +27,21 @@
 		deletePassword = $bindable(),
 		isDeletingAccount = $bindable(),
 		canDeleteAccount,
-		onDeleteSubmit,
 		deletionPreview = null
 	}: Props = $props();
 
 	let accountDeletionBlocked = $derived(user.is_staff);
+
+	let deleteForm: HTMLFormElement | undefined = $state();
+	let askingDelete = $state(false);
+	// Set once the dialog is confirmed, so the resubmit goes through instead of reopening it.
+	let deleteApproved = false;
+
+	function submitApprovedDelete() {
+		deleteConfirmation = user.username;
+		deleteApproved = true;
+		deleteForm?.requestSubmit();
+	}
 </script>
 
 <SettingsCard className="border border-error/30">
@@ -116,13 +126,16 @@
 	{/if}
 
 	<form
+		bind:this={deleteForm}
 		method="POST"
 		action="?/deleteAccount"
 		use:enhance={({ cancel }) => {
-			if (accountDeletionBlocked || !onDeleteSubmit()) {
+			if (accountDeletionBlocked || !deleteApproved) {
 				cancel();
+				if (!accountDeletionBlocked) askingDelete = true;
 				return;
 			}
+			deleteApproved = false;
 			isDeletingAccount = true;
 			return async ({ result, update }) => {
 				if (result.type === 'redirect') {
@@ -141,21 +154,7 @@
 			disabled={accountDeletionBlocked}
 			class={['space-y-4', accountDeletionBlocked && 'opacity-50 cursor-not-allowed']}
 		>
-			<div class="flex flex-col">
-				<label class="field-label" for="delete-confirmation"
-					>{$t('settings.delete_account_confirmation_label')}</label
-				>
-				<input
-					id="delete-confirmation"
-					name="confirmation"
-					type="text"
-					bind:value={deleteConfirmation}
-					class="input input-error w-full"
-					placeholder={user.username}
-					autocomplete="off"
-					required
-				/>
-			</div>
+			<input type="hidden" name="confirmation" value={deleteConfirmation} />
 
 			{#if user.has_password && !user.disable_password}
 				<div class="flex flex-col">
@@ -193,3 +192,16 @@
 		</fieldset>
 	</form>
 </SettingsCard>
+
+{#if askingDelete}
+	<DeleteWarning
+		title={$t('settings.delete_account')}
+		button_text={$t('settings.delete_account')}
+		description={$t('settings.delete_account_confirm_prompt')}
+		is_warning={true}
+		confirm_text={user.username}
+		confirm_label={$t('settings.delete_account_confirmation_label')}
+		on:close={() => (askingDelete = false)}
+		on:confirm={submitApprovedDelete}
+	/>
+{/if}

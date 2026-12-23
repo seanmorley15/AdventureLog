@@ -12,6 +12,7 @@
 	import { travelerName } from '#lib/travelers.js';
 	import { visitFormZone } from '#lib/collections/plan.js';
 	import TravelerPicker from './TravelerPicker.svelte';
+	import DeleteWarning from '#lib/components/DeleteWarning.svelte';
 	import VisitTravelers from './VisitTravelers.svelte';
 	import VisitPhotos from './VisitPhotos.svelte';
 	import VisitMeta from './VisitMeta.svelte';
@@ -523,9 +524,9 @@
 		activityComposer = null;
 	}
 
-	async function deleteActivity(visitId: string, activityId: string) {
-		if (!confirm($t('adventures.confirm_delete_activity'))) return;
+	let activityToDelete = $state<string | null>(null);
 
+	async function deleteActivity(activityId: string) {
 		try {
 			const response = await fetch(`/api/activities/${activityId}/`, {
 				method: 'DELETE'
@@ -740,6 +741,18 @@
 	const dateRange = $derived(validateDateRange(utcStartDate ?? '', utcEndDate ?? ''));
 	let isDateValid = $derived(dateRange.valid);
 </script>
+
+{#if activityToDelete}
+	{@const doomed = activityToDelete}
+	<DeleteWarning
+		title={$t('activities.delete_activity')}
+		button_text={$t('adventures.delete')}
+		description={$t('adventures.confirm_delete_activity')}
+		is_warning={true}
+		on:close={() => (activityToDelete = null)}
+		on:confirm={() => deleteActivity(doomed)}
+	/>
+{/if}
 
 <div
 	class="h-full min-h-0 flex flex-col bg-gradient-to-br from-base-200/30 via-base-100 to-primary/5"
@@ -1107,7 +1120,7 @@
 														{trails}
 														{measurementSystem}
 														onEdit={() => (activityComposer = { visitId: visit.id, activity })}
-														onDelete={() => deleteActivity(visit.id, activity.id)}
+														onDelete={() => (activityToDelete = activity.id)}
 													/>
 												{/each}
 											</div>

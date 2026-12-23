@@ -23,9 +23,23 @@
 		button_text: string;
 		description: string;
 		is_warning?: boolean;
+		/** When set, the confirm button stays disabled until this exact text is typed. */
+		confirm_text?: string;
+		/** Label above the typed-confirmation input. */
+		confirm_label?: string;
 	}
 
-	let { title, button_text, description, is_warning = false }: Props = $props();
+	let {
+		title,
+		button_text,
+		description,
+		is_warning = false,
+		confirm_text,
+		confirm_label
+	}: Props = $props();
+
+	let typed = $state('');
+	let canConfirm = $derived(confirm_text === undefined || typed === confirm_text);
 
 	function getColorScheme(type: string) {
 		switch (type) {
@@ -68,7 +82,7 @@
 	let confirmed = false;
 
 	function confirm() {
-		if (confirmed) return;
+		if (confirmed || !canConfirm) return;
 		confirmed = true;
 		isVisible = false;
 		setTimeout(() => {
@@ -135,9 +149,28 @@
 				</h3>
 
 				<!-- Description -->
-				<p id="modal-description" class="text-base-content/70 leading-relaxed mb-8 max-w-sm">
+				<p
+					id="modal-description"
+					class="text-base-content/70 leading-relaxed mb-8 max-w-sm whitespace-pre-line"
+				>
 					{description}
 				</p>
+
+				{#if confirm_text !== undefined}
+					<label class="form-control w-full mb-8 text-left">
+						<span class="field-label">{confirm_label}</span>
+						<input
+							type="text"
+							class="input input-bordered w-full"
+							placeholder={confirm_text}
+							autocomplete="off"
+							bind:value={typed}
+							onkeydown={(e) => {
+								if (e.key === 'Enter') confirm();
+							}}
+						/>
+					</label>
+				{/if}
 			</div>
 
 			<!-- Action Buttons -->
@@ -145,6 +178,7 @@
 				<button
 					class="btn {colorScheme.button} flex-1 gap-2 shadow-lg hover:shadow-xl transition-all duration-200"
 					onclick={confirm}
+					disabled={!canConfirm}
 				>
 					<Check class="w-4 h-4" />
 					{button_text}
