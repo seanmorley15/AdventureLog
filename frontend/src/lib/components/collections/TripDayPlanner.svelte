@@ -242,7 +242,8 @@
 	// Every row the Ideas list shows: ideas, the Ideas-level trails and activities, and unplaced items.
 	let ideasFileRows = $state(0);
 	const ideasTotal = $derived(zones.ideas.length + ideasFileRows + unplaced.length);
-	const ideasCollapsible = $derived(ideasTotal > IDEAS_PREVIEW);
+	// Only ideas and unplaced rows are cut by the preview, so only they decide whether it collapses.
+	const ideasCollapsible = $derived(zones.ideas.length + unplaced.length > IDEAS_PREVIEW);
 	const ideasCollapsed = $derived(ideasCollapsible && !ideasExpanded);
 	const ideasZoneLimit = $derived(ideasCollapsed ? IDEAS_PREVIEW : Infinity);
 	const unplacedLimit = $derived(
