@@ -16,9 +16,8 @@ export type NewLocation = {
 /** Open the "New Location" wizard from the locations page. */
 export async function openNewLocation(page: Page): Promise<Locator> {
 	await page.goto('/locations');
-	// The floating "+" menu is on the page whether or not there are locations.
-	await page.getByRole('button', { name: 'Create New', exact: true }).click();
-	await page.getByRole('button', { name: 'Location', exact: true }).click();
+	// The floating "+" is on the page whether or not there are locations, and opens the form.
+	await page.getByRole('button', { name: 'Create new location', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: 'New Location' });
 	await expect(dialog).toBeVisible();
 	return dialog;

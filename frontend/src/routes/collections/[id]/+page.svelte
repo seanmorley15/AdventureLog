@@ -58,6 +58,16 @@
 	import DotsHorizontal from '~icons/mdi/dots-horizontal';
 	import FilePdfBox from '~icons/mdi/file-pdf-box';
 	import CalendarExport from '~icons/mdi/calendar-export';
+	import ContentCopy from '~icons/mdi/content-copy';
+	import DownloadIcon from '~icons/mdi/download';
+	import {
+		collectionActions,
+		downloadTripCalendar,
+		duplicateCollection,
+		type CollectionAction
+	} from '#lib/collections/actions.js';
+	import { jobErrorMessage, runExport } from '#lib/jobs.js';
+	import { copyToClipboard } from '#lib/index.js';
 	import ArchiveArrowDown from '~icons/mdi/archive-arrow-down';
 	import ArchiveArrowUp from '~icons/mdi/archive-arrow-up';
 	import ExitRun from '~icons/mdi/exit-run';
@@ -724,32 +734,66 @@
 	let canSelectItems = $derived(canBulkSelect(canModifyCollection, collection?.audience));
 	// Anyone who can open the collection can export it. A story reader's PDF follows the story groups.
 	let canExportCollection = $derived(!!collection?.audience || canModifyCollection);
-	// The calendar file is the signed-in member's own calendar for this trip, so it needs dated days.
-	let canDownloadCalendar = $derived(
-		canMergeCopies && collection?.type === 'trip' && !!collection.start_date
+	// The same actions as the collection's card (``collectionActions``). The owner previewing the
+	// story reads it as anyone would.
+	let collectionMenu = $derived(
+		collection ? collectionActions(collection, storyMode ? null : data.user) : []
 	);
+	const canDo = (action: CollectionAction) => collectionMenu.includes(action);
 	let isDownloadingIcs = $state(false);
 
-	async function downloadTripCalendar() {
+	async function downloadCalendar() {
 		if (!collection || isDownloadingIcs) return;
 		isDownloadingIcs = true;
 		try {
-			const response = await fetch(
-				`/api/calendar/ics/?collection=${encodeURIComponent(collection.id)}`
-			);
-			if (!response.ok) throw new Error('Unable to generate calendar');
-			const match = /filename="?([^";]+)"?/.exec(response.headers.get('Content-Disposition') || '');
-			const url = URL.createObjectURL(await response.blob());
-			const link = document.createElement('a');
-			link.href = url;
-			link.download = match?.[1] || 'trip.ics';
-			link.click();
-			URL.revokeObjectURL(url);
+			await downloadTripCalendar(collection.id);
 			addToast('success', $t('calendar.export_success'));
 		} catch {
 			addToast('error', $t('calendar.export_error'));
 		} finally {
 			isDownloadingIcs = false;
+		}
+	}
+
+	let isDuplicating = $state(false);
+
+	async function duplicateThisCollection() {
+		if (!collection || isDuplicating) return;
+		isDuplicating = true;
+		const copy = await duplicateCollection(collection.id);
+		isDuplicating = false;
+		if (copy) {
+			addToast('success', $t('adventures.collection_duplicate_success'));
+			goto(`/collections/${copy.id}`);
+		} else {
+			addToast('error', $t('adventures.collection_duplicate_error'));
+		}
+	}
+
+	let isExportingZip = $state(false);
+
+	/** The export runs on the server in the background: start it, wait for the file, then save it. */
+	async function exportZip() {
+		if (!collection || isExportingZip) return;
+		isExportingZip = true;
+		addToast('info', $t('jobs.preparing'));
+		try {
+			await runExport(`/api/collections/${collection.id}/archive/`);
+			addToast('success', $t('adventures.export_success'));
+		} catch (e) {
+			addToast('error', jobErrorMessage(e, $t('adventures.export_failed')));
+		} finally {
+			isExportingZip = false;
+		}
+	}
+
+	async function copyCollectionLink() {
+		if (!collection) return;
+		try {
+			await copyToClipboard(`${location.origin}/collections/${collection.id}`);
+			addToast('success', $t('adventures.link_copied'));
+		} catch {
+			addToast('error', $t('adventures.copy_failed'));
 		}
 	}
 	let visibility = $derived(
@@ -1417,7 +1461,7 @@
 						{#if canQuickAdd}
 							{@render addMenu()}
 						{/if}
-						{#if isOwner}
+						{#if canDo('edit')}
 							<button
 								type="button"
 								class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom max-sm:hidden"
@@ -1428,7 +1472,7 @@
 								<PencilIcon class="h-4 w-4" />
 							</button>
 						{/if}
-						{#if isOwner}
+						{#if canDo('share')}
 							<button
 								type="button"
 								class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom max-sm:hidden"
@@ -1439,139 +1483,184 @@
 								<ShareVariant class="h-4 w-4" />
 							</button>
 						{/if}
-						<div class="dropdown dropdown-end">
-							<button
-								type="button"
-								class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom"
-								data-tip={$t('collection.more')}
-								aria-label={$t('collection.more')}
-								aria-haspopup="menu"
-							>
-								<DotsHorizontal class="h-4 w-4" />
-							</button>
-							<ul
-								tabindex="-1"
-								class="dropdown-content menu z-[110] w-56 rounded-box bg-base-300 p-2 text-base-content shadow-xl"
-							>
-								{#if isOwner}
-									<li class="sm:hidden">
-										<button
-											type="button"
-											onclick={() => {
-												closeAddMenu();
-												isCollectionModalOpen = true;
-											}}
-										>
-											<PencilIcon class="h-4 w-4 opacity-70" />
-											{$t('adventures.edit_collection')}
-										</button>
-									</li>
-									<li class="sm:hidden">
-										<button
-											type="button"
-											onclick={() => {
-												closeAddMenu();
-												openShareSheet('people');
-											}}
-										>
-											<ShareVariant class="h-4 w-4 opacity-70" />
-											{$t('adventures.share')}
-										</button>
-									</li>
-								{/if}
-								<li>
-									<button
-										type="button"
-										onclick={() => {
-											closeAddMenu();
-											isSocialShareModalOpen = true;
-										}}
-									>
-										<ImageOutline class="h-4 w-4 opacity-70" />
-										{$t('social_share.share_externally')}
-									</button>
-								</li>
-								<li>
-									<button
-										type="button"
-										onclick={() => {
-											closeAddMenu();
-											isPdfDialogOpen = true;
-										}}
-									>
-										<FilePdfBox class="h-4 w-4 opacity-70" />
-										{$t('adventures.export_pdf')}
-									</button>
-								</li>
-								{#if canDownloadCalendar}
-									<li>
-										<button
-											type="button"
-											disabled={isDownloadingIcs}
-											onclick={() => {
-												closeAddMenu();
-												downloadTripCalendar();
-											}}
-										>
-											<CalendarExport class="h-4 w-4 opacity-70" />
-											{$t('calendar.download_trip_ics')}
-										</button>
-									</li>
-								{/if}
-								{#if isOwner}
-									<li>
-										<button
-											type="button"
-											onclick={() => {
-												closeAddMenu();
-												toggleArchived();
-											}}
-										>
-											{#if collection.is_archived}
-												<ArchiveArrowUp class="h-4 w-4 opacity-70" />
-												{$t('adventures.unarchive')}
-											{:else}
-												<ArchiveArrowDown class="h-4 w-4 opacity-70" />
-												{$t('adventures.archive')}
-											{/if}
-										</button>
-									</li>
-								{/if}
-								{#if isOwner}
-									<li>
-										<button
-											type="button"
-											class="text-error"
-											data-umami-event="Delete Collection"
-											onclick={() => {
-												closeAddMenu();
-												isDeleteDialogOpen = true;
-											}}
-										>
-											<TrashCan class="h-4 w-4" />
-											{$t('adventures.delete')}
-										</button>
-									</li>
-								{/if}
-								{#if canLeave}
-									<li>
-										<button
-											type="button"
-											class="text-error"
-											onclick={() => {
-												closeAddMenu();
-												isLeaveDialogOpen = true;
-											}}
-										>
-											<ExitRun class="h-4 w-4" />
-											{collection.type === 'trip'
-												? $t('adventures.leave_trip')
-												: $t('adventures.leave_collection')}
-										</button>
-									</li>
-								{/if}
-							</ul>
-						</div>
+						{#if collectionMenu.length > 0}
+							<div class="dropdown dropdown-end">
+								<button
+									type="button"
+									class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom"
+									data-tip={$t('collection.more')}
+									aria-label={$t('collection.more')}
+									aria-haspopup="menu"
+								>
+									<DotsHorizontal class="h-4 w-4" />
+								</button>
+								<ul
+									tabindex="-1"
+									class="dropdown-content menu z-[110] w-56 rounded-box bg-base-300 p-2 text-base-content shadow-xl"
+								>
+									{#each collectionMenu as action (action)}
+										{#if action === 'edit'}
+											<!-- On a phone, Edit and Share are here instead of beside the menu. -->
+											<li class="sm:hidden">
+												<button
+													type="button"
+													onclick={() => {
+														closeAddMenu();
+														isCollectionModalOpen = true;
+													}}
+												>
+													<PencilIcon class="h-4 w-4 opacity-70" />
+													{$t('adventures.edit_collection')}
+												</button>
+											</li>
+										{:else if action === 'share'}
+											<li class="sm:hidden">
+												<button
+													type="button"
+													onclick={() => {
+														closeAddMenu();
+														openShareSheet('people');
+													}}
+												>
+													<ShareVariant class="h-4 w-4 opacity-70" />
+													{$t('adventures.share')}
+												</button>
+											</li>
+										{:else if action === 'share_externally'}
+											<li>
+												<button
+													type="button"
+													onclick={() => {
+														closeAddMenu();
+														isSocialShareModalOpen = true;
+													}}
+												>
+													<ImageOutline class="h-4 w-4 opacity-70" />
+													{$t('social_share.share_externally')}
+												</button>
+											</li>
+										{:else if action === 'copy_link'}
+											<li>
+												<button
+													type="button"
+													onclick={() => {
+														closeAddMenu();
+														copyCollectionLink();
+													}}
+												>
+													<LinkVariant class="h-4 w-4 opacity-70" />
+													{$t('adventures.copy_link')}
+												</button>
+											</li>
+										{:else if action === 'download_pdf'}
+											<li>
+												<button
+													type="button"
+													onclick={() => {
+														closeAddMenu();
+														isPdfDialogOpen = true;
+													}}
+												>
+													<FilePdfBox class="h-4 w-4 opacity-70" />
+													{$t('adventures.export_pdf')}
+												</button>
+											</li>
+										{:else if action === 'export_zip'}
+											<li>
+												<button
+													type="button"
+													disabled={isExportingZip}
+													onclick={() => {
+														closeAddMenu();
+														exportZip();
+													}}
+												>
+													<DownloadIcon class="h-4 w-4 opacity-70" />
+													{$t('adventures.export_zip')}
+												</button>
+											</li>
+										{:else if action === 'download_ics'}
+											<li>
+												<button
+													type="button"
+													disabled={isDownloadingIcs}
+													onclick={() => {
+														closeAddMenu();
+														downloadCalendar();
+													}}
+												>
+													<CalendarExport class="h-4 w-4 opacity-70" />
+													{$t('calendar.download_trip_ics')}
+												</button>
+											</li>
+										{:else if action === 'duplicate'}
+											<li>
+												<button
+													type="button"
+													disabled={isDuplicating}
+													onclick={() => {
+														closeAddMenu();
+														duplicateThisCollection();
+													}}
+												>
+													<ContentCopy class="h-4 w-4 opacity-70" />
+													{isDuplicating ? '...' : $t('adventures.duplicate')}
+												</button>
+											</li>
+										{:else if action === 'archive'}
+											<li>
+												<button
+													type="button"
+													onclick={() => {
+														closeAddMenu();
+														toggleArchived();
+													}}
+												>
+													{#if collection.is_archived}
+														<ArchiveArrowUp class="h-4 w-4 opacity-70" />
+														{$t('adventures.unarchive')}
+													{:else}
+														<ArchiveArrowDown class="h-4 w-4 opacity-70" />
+														{$t('adventures.archive')}
+													{/if}
+												</button>
+											</li>
+										{:else if action === 'delete'}
+											<li>
+												<button
+													type="button"
+													class="text-error"
+													data-umami-event="Delete Collection"
+													onclick={() => {
+														closeAddMenu();
+														isDeleteDialogOpen = true;
+													}}
+												>
+													<TrashCan class="h-4 w-4" />
+													{$t('adventures.delete')}
+												</button>
+											</li>
+										{:else if action === 'leave' && canLeave}
+											<li>
+												<button
+													type="button"
+													class="text-error"
+													onclick={() => {
+														closeAddMenu();
+														isLeaveDialogOpen = true;
+													}}
+												>
+													<ExitRun class="h-4 w-4" />
+													{collection.type === 'trip'
+														? $t('adventures.leave_trip')
+														: $t('adventures.leave_collection')}
+												</button>
+											</li>
+										{/if}
+									{/each}
+								</ul>
+							</div>
+						{/if}
 					</div>
 				{/if}
 			</div>

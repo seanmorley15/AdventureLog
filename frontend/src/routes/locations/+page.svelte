@@ -193,6 +193,21 @@
 		void editAdventure(event, 'visits');
 	}
 
+	function openCreateForm() {
+		locationModalInitialStep = null;
+		adventureToEdit = null;
+		isLocationModalOpen = true;
+	}
+
+	// Links elsewhere (the dashboard's "Add location") open the form here with ?new=1.
+	$effect(() => {
+		if (page.url.searchParams.get('new') !== '1') return;
+		untrack(openCreateForm);
+		const url = new URL(page.url.href);
+		url.searchParams.delete('new');
+		void goto(`${url.pathname}${url.search}`, { replace: true, reset: false });
+	});
+
 	function toggleSidebar() {
 		sidebarOpen = !sidebarOpen;
 	}
@@ -556,37 +571,15 @@
 		</div>
 	</div>
 
-	<!-- Floating Action Button -->
+	<!-- Floating Action Button: one thing to create here, so it opens the form. -->
 	<div class="fixed bottom-6 right-6 z-[999]">
-		<div class="dropdown dropdown-top dropdown-end">
-			<div
-				tabindex="0"
-				role="button"
-				aria-haspopup="menu"
-				aria-label={$t('adventures.create_new')}
-				class="btn btn-primary btn-circle w-16 h-16 shadow-2xl hover:shadow-primary/25 transition-all duration-200"
-			>
-				<Plus class="w-8 h-8" />
-			</div>
-			<ul
-				tabindex="-1"
-				class="dropdown-content z-[40] menu p-4 shadow-2xl bg-base-100 rounded-2xl w-64 border border-base-300"
-			>
-				<div class="text-center mb-4">
-					<h3 class="font-bold text-lg">{$t('adventures.create_new')}</h3>
-				</div>
-				<button
-					class="btn btn-primary gap-2 w-full"
-					onclick={() => {
-						locationModalInitialStep = null;
-						isLocationModalOpen = true;
-						adventureToEdit = null;
-					}}
-				>
-					<Compass class="w-5 h-5" />
-					{$t('locations.location')}
-				</button>
-			</ul>
-		</div>
+		<button
+			type="button"
+			aria-label={$t('adventures.create_new_location')}
+			class="btn btn-primary btn-circle w-16 h-16 shadow-2xl hover:shadow-primary/25 transition-all duration-200"
+			onclick={openCreateForm}
+		>
+			<Plus class="w-8 h-8" />
+		</button>
 	</div>
 </div>

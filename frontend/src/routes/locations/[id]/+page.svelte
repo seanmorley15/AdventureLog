@@ -7,9 +7,13 @@
 	import type { Location } from '#lib/types.js';
 	import { fetchSunriseSunset, visitDateKey, type SunriseSunset } from '#lib/sunriseSunset.js';
 	import type { PageData } from './$types';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { openLocationDrawer } from '#lib/location-drawer.svelte.js';
+	import { closeLocationDrawer, openLocationDrawer } from '#lib/location-drawer.svelte.js';
+	import { locationActions, type LocationAction } from '#lib/locations/actions.js';
+	import CardActionsMenu from '#lib/components/cards/parts/CardActionsMenu.svelte';
+	import CollectionPicker from '#lib/components/collections/CollectionPicker.svelte';
+	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
 	import { GeoJSON, LineLayer } from 'svelte-maplibre';
 	import { t } from 'svelte-i18n';
 	import { renderMarkdown } from '#lib/markdown.js';
@@ -38,7 +42,9 @@
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import FileDocumentEdit from '~icons/mdi/file-document-edit';
 	import ContentCopy from '~icons/mdi/content-copy';
-	import DotsHorizontal from '~icons/mdi/dots-horizontal';
+	import Calendar from '~icons/mdi/calendar';
+	import Plus from '~icons/mdi/plus';
+	import TrashCan from '~icons/mdi/trash-can-outline';
 	import TextBoxOutline from '~icons/mdi/text-box-outline';
 	import Hiking from '~icons/mdi/hiking';
 	import CalendarCheck from '~icons/mdi/calendar-check-outline';
@@ -118,6 +124,8 @@
 
 	let notFound: boolean = $state(false);
 	let isEditModalOpen: boolean = $state(false);
+	// Manage visits opens the edit form on its visits step.
+	let editStep: 'visits' | null = $state(null);
 	let locationDraft = $state(createEmptyLocation());
 	let isSocialShareModalOpen: boolean = $state(false);
 	let modalInitialIndex: number = $state(0);
@@ -264,7 +272,6 @@
 	}
 
 	let isDuplicating = $state(false);
-	let isFabMenuOpen = $state(false);
 
 	// Visits of someone else's place that you were on: copying asks whether to bring them.
 	let myVisitCount = $derived(
@@ -282,7 +289,6 @@
 	async function duplicateAdventure(takeMyVisits = false) {
 		if (isDuplicating || !adventure) return;
 		isDuplicating = true;
-		isFabMenuOpen = false;
 		try {
 			const res = await fetch(`/api/locations/${adventure.id}/duplicate/`, {
 				method: 'POST',
@@ -293,6 +299,7 @@
 				const newLocation = await res.json();
 				addToast('success', $t('adventures.location_duplicate_success'));
 				if (embedded) {
+					changedFromDrawer();
 					openLocationDrawer(newLocation.id);
 				} else {
 					goto(`/locations/${newLocation.id}`);
@@ -315,7 +322,9 @@
 	}
 
 	function closeEditModal() {
+		editStep = null;
 		if (adventure && locationDraft?.id === adventure.id) {
+			changedFromDrawer();
 			adventure = {
 				...adventure,
 				...locationDraft,
@@ -379,13 +388,49 @@
 		}
 	}
 
-	// Owns this place, in the drawer too (isOwner below also gates the page's edit controls).
 	let isOwnPlace = $derived(
 		Boolean(data.user?.uuid && adventure?.user?.uuid && data.user.uuid === adventure.user.uuid)
 	);
 	// A guest link has no account for the membership request: hide the row rather than show it empty.
 	let membershipUnavailable = $state(false);
-	let isOwner = $derived(!embedded && isOwnPlace);
+
+	// The same actions as the location card (``locationActions``), on the page and in the drawer.
+	let placeActions = $derived(adventure ? locationActions(adventure, { user: data.user }) : []);
+	// Edit and Share externally are buttons; the rest go in the ⋯ menu.
+	let menuActions = $derived(
+		placeActions.filter((action) => action !== 'edit' && action !== 'share')
+	);
+	const has = (action: LocationAction) => placeActions.includes(action);
+
+	let isCollectionPickerOpen = $state(false);
+	// Bumped when the ⋯ menu's picker changes collections, so the Collections fact reloads.
+	let membershipVersion = $state(0);
+	let isDeleting = $state(false);
+	let isLoadingDeletePreview = $state(false);
+
+	/** In the drawer, the page behind shows this location too: have it read its data again. */
+	function changedFromDrawer() {
+		if (embedded) void invalidateAll();
+	}
+
+	function deleted() {
+		if (embedded) {
+			closeLocationDrawer();
+			void invalidateAll();
+		} else {
+			goto('/locations');
+		}
+	}
+
+	async function copyLink() {
+		if (!adventure) return;
+		try {
+			await copyToClipboard(`${location.origin}/locations/${adventure.id}`);
+			addToast('success', $t('adventures.link_copied'));
+		} catch {
+			addToast('error', $t('adventures.copy_failed'));
+		}
+	}
 
 	// Whoever can edit the place edits its visits, so their photos (the server has the last word).
 	let canEditVisitPhotos = $derived(isOwnPlace || Boolean(adventure?.can_edit));
@@ -398,8 +443,6 @@
 		const full: Location | null = res?.ok ? await res.json().catch(() => null) : null;
 		if (full && adventure?.id === id) applyLocationPageData(full);
 	}
-	// Owner, or an editor of a collection holding it (the server decides: `can_edit`).
-	let canEditPlace = $derived(!embedded && Boolean(adventure?.can_edit));
 	let hasMapContent = $derived(
 		adventure
 			? Boolean(
@@ -456,6 +499,32 @@
 		user={data.user}
 		locationToEdit={adventure}
 		bind:location={locationDraft}
+		initialStep={editStep}
+	/>
+{/if}
+
+{#if isCollectionPickerOpen && adventure}
+	<CollectionPicker
+		locationId={adventure.id}
+		locationName={adventure.name}
+		meUuid={data.user?.uuid ?? null}
+		addedByCollaborator={addedByCollaborator(adventure)}
+		onchange={(ids) => {
+			if (adventure) adventure.collections = ids;
+			membershipVersion += 1;
+			changedFromDrawer();
+		}}
+		onclose={() => (isCollectionPickerOpen = false)}
+	/>
+{/if}
+
+{#if isDeleting && adventure}
+	<LocationDeleteConfirm
+		location={adventure}
+		meUuid={data.user?.uuid ?? null}
+		bind:loading={isLoadingDeletePreview}
+		ondeleted={deleted}
+		onclose={() => (isDeleting = false)}
 	/>
 {/if}
 
@@ -544,11 +613,20 @@
 			<DetailVisibilityBadge isPublic={Boolean(adventure?.is_public)} />
 		{/snippet}
 		{#snippet actions()}
-			{#if isOwner}
-				<button class="btn btn-primary btn-sm gap-2" onclick={() => (isEditModalOpen = true)}>
+			{#if has('edit')}
+				<!-- The owner, or an editor of a trip holding it (who changes it all but its public flag). -->
+				<button
+					class="btn btn-primary btn-sm gap-2"
+					onclick={() => {
+						editStep = null;
+						isEditModalOpen = true;
+					}}
+				>
 					<FileDocumentEdit class="h-4 w-4" />
 					{$t('detail.edit')}
 				</button>
+			{/if}
+			{#if has('share')}
 				<button
 					class="btn btn-outline btn-primary btn-sm gap-2"
 					onclick={() => (isSocialShareModalOpen = true)}
@@ -556,39 +634,8 @@
 					<ImageOutline class="h-4 w-4" />
 					<span class="hidden sm:inline">{$t('social_share.share_externally')}</span>
 				</button>
-				<div class="dropdown dropdown-end">
-					<button
-						type="button"
-						tabindex="0"
-						class="btn btn-ghost btn-sm btn-square"
-						aria-label={$t('detail.more')}
-					>
-						<DotsHorizontal class="h-5 w-5" />
-					</button>
-					<ul
-						tabindex="-1"
-						class="dropdown-content menu z-10 mt-1 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
-					>
-						<li>
-							<button
-								onclick={() => duplicateAdventure()}
-								class="flex items-center gap-2"
-								disabled={isDuplicating}
-							>
-								<ContentCopy class="h-4 w-4" />
-								{isDuplicating ? '...' : $t('adventures.duplicate_location')}
-							</button>
-						</li>
-					</ul>
-				</div>
-			{:else if data.user && !isOwnPlace}
-				{#if canEditPlace}
-					<!-- An editor of a trip holding the place changes it like the owner, except its public flag. -->
-					<button class="btn btn-primary btn-sm gap-2" onclick={() => (isEditModalOpen = true)}>
-						<FileDocumentEdit class="h-4 w-4" />
-						{$t('detail.edit')}
-					</button>
-				{/if}
+			{/if}
+			{#if data.user && !isOwnPlace}
 				<!-- Someone else's place you can see: keep your own copy (#1005). -->
 				<button
 					class="btn btn-outline btn-primary btn-sm gap-2"
@@ -598,6 +645,82 @@
 					<ContentCopy class="h-4 w-4" />
 					{isDuplicating ? '...' : $t('adventures.copy_to_my_locations')}
 				</button>
+			{/if}
+			{#if menuActions.length > 0}
+				<CardActionsMenu label={$t('detail.more')} busy={isLoadingDeletePreview}>
+					{#snippet children({ close })}
+						{#each menuActions as action (action)}
+							{#if action === 'manage_visits'}
+								<li>
+									<button
+										onclick={() => {
+											close();
+											editStep = 'visits';
+											isEditModalOpen = true;
+										}}
+									>
+										<Calendar class="h-4 w-4" />
+										{$t('adventures.manage_visits')}
+									</button>
+								</li>
+							{:else if action === 'duplicate'}
+								<li>
+									<button
+										onclick={() => {
+											close();
+											void duplicateAdventure();
+										}}
+										disabled={isDuplicating}
+									>
+										<ContentCopy class="h-4 w-4" />
+										{isDuplicating ? '...' : $t('adventures.duplicate_location')}
+									</button>
+								</li>
+							{:else if action === 'add_to_collection'}
+								<li>
+									<button
+										onclick={() => {
+											close();
+											isCollectionPickerOpen = true;
+										}}
+									>
+										<Plus class="h-4 w-4" />
+										{$t('collection.manage_collections')}
+									</button>
+								</li>
+							{:else if action === 'copy_link'}
+								<li>
+									<button
+										onclick={() => {
+											close();
+											void copyLink();
+										}}
+									>
+										<LinkVariant class="h-4 w-4" />
+										{$t('adventures.copy_link')}
+									</button>
+								</li>
+							{:else if action === 'delete'}
+								<div class="divider my-1"></div>
+								<li>
+									<button
+										class="text-error"
+										disabled={isLoadingDeletePreview}
+										aria-busy={isLoadingDeletePreview}
+										onclick={() => (isDeleting = true)}
+									>
+										{#if isLoadingDeletePreview}
+											<span class="loading loading-spinner loading-xs"></span>
+										{:else}
+											<TrashCan class="h-4 w-4" />
+										{/if}
+										{$t('adventures.delete')}
+									</button>
+								</li>
+							{/if}
+						{/each}
+					{/snippet}
+				</CardActionsMenu>
 			{/if}
 		{/snippet}
 	</DetailHeader>
@@ -1038,19 +1161,21 @@
 							{@render person($t('detail.added_by'), adventure.user)}
 						{/if}
 						<!-- `collections` names only those the reader may know about; signed out, there is nothing to manage. -->
-						{#if !membershipUnavailable && (isOwner || (data.user && adventure.collections && adventure.collections.length > 0))}
+						{#if !membershipUnavailable && (isOwnPlace || (data.user && adventure.collections && adventure.collections.length > 0))}
 							<DetailFact label={$t('navbar.collections')} icon={Folder}>
-								<LocationCollectionChips
-									locationId={adventure.id}
-									locationName={adventure.name}
-									canManage={isOwner}
-									meUuid={data.user?.uuid ?? null}
-									addedByCollaborator={addedByCollaborator(adventure)}
-									ownerUuid={adventure.user?.uuid ?? null}
-									canDelete={Boolean(adventure.can_delete)}
-									ondeleted={() => goto('/locations')}
-									onunavailable={() => (membershipUnavailable = true)}
-								/>
+								{#key membershipVersion}
+									<LocationCollectionChips
+										locationId={adventure.id}
+										locationName={adventure.name}
+										canManage={isOwnPlace}
+										meUuid={data.user?.uuid ?? null}
+										addedByCollaborator={addedByCollaborator(adventure)}
+										ownerUuid={adventure.user?.uuid ?? null}
+										canDelete={Boolean(adventure.can_delete)}
+										ondeleted={deleted}
+										onunavailable={() => (membershipUnavailable = true)}
+									/>
+								{/key}
 							</DetailFact>
 						{/if}
 						{#if adventurePriceLabel}

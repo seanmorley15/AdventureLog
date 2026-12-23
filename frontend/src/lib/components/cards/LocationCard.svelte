@@ -25,12 +25,8 @@
 	import { copyToClipboard } from '#lib/index.js';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import CollectionPicker from '../collections/CollectionPicker.svelte';
-	import {
-		canUnlinkPlace,
-		initialTravelers,
-		markableToday,
-		tripVisitState
-	} from '#lib/collections/plan.js';
+	import { initialTravelers, markableToday, tripVisitState } from '#lib/collections/plan.js';
+	import { locationActions } from '#lib/locations/actions.js';
 	import { rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
 	import { localTimeZone } from '#lib/dateUtils.js';
 	import TravelerPicker from '../locations/TravelerPicker.svelte';
@@ -261,21 +257,6 @@
 	const uid = $props.id();
 	const folderPeople = $derived(collection?.collaborators ?? []);
 	const folderHasCompany = $derived(folderPeople.some((person) => person.uuid !== user?.uuid));
-	let wentToday = $derived.by(() => {
-		const today = markableToday(null);
-		return (adventure.visits ?? []).some((visit) => {
-			const start = visit.start_date?.split('T')[0];
-			const end = (visit.end_date || visit.start_date)?.split('T')[0];
-			return visit.you_went && start && end && start <= today && today <= end;
-		});
-	});
-	let canMarkVisited = $derived(
-		!readOnly &&
-			collection?.type === 'folder' &&
-			Boolean(collection.audience?.can_edit) &&
-			Boolean(user?.uuid) &&
-			!wentToday
-	);
 	let pickingTravelers = $state(false);
 	let pickedTravelers: string[] = $state([]);
 	let markingVisited = $state(false);
@@ -340,25 +321,11 @@
 	// Creator avatar helpers
 	// Who added the place: the creator when the server says, else the owner (places from before creators were recorded).
 	let creator = $derived(adventure.added_by ?? adventure.user);
-	// Owner, or an editor of a collection holding it. Viewers see the menu but cannot change the place.
-	let canEdit = $derived(
-		adventure.can_edit ?? Boolean(user?.uuid && adventure.user?.uuid === user.uuid)
-	);
-	// Each ⋯ menu item's condition, named once: the menu and ``hasMenuItems`` both use these.
+	// The same actions as the location page and drawer (``locationActions``), plus the plan's own.
+	let actions = $derived(locationActions(adventure, { user, collection }));
 	let isOwnLocation = $derived(Boolean(user?.uuid) && user?.uuid === adventure.user?.uuid);
-	let canUnlink = $derived(
-		Boolean(collection && canUnlinkPlace(collection, { object: adventure }, user?.uuid))
-	);
-	let canDelete = $derived(isOwnLocation || Boolean(adventure.can_delete));
 	// The ⋯ menu shows only when it holds something: a viewer on someone else's location can get none.
-	let hasMenuItems = $derived(
-		canMarkVisited ||
-			canEdit ||
-			canUnlink ||
-			Boolean(adventure.is_public) ||
-			Boolean(itineraryItem?.id) ||
-			canDelete
-	);
+	let hasMenuItems = $derived(actions.length > 0 || Boolean(itineraryItem?.id));
 	// "Added by you" only tells anyone something when others are on the collection too.
 	let collectionShared = $derived(
 		(collection?.shared_with?.length ?? 0) > 0 || (collection?.collaborators?.length ?? 0) > 1
@@ -534,119 +501,118 @@
 							busy={isEditLoading || isLoadingDeletePreview}
 						>
 							{#snippet children({ close })}
-								{#if canMarkVisited}
-									<li>
-										<button
-											onclick={() => {
-												close();
-												startMarkVisited();
-											}}
-											disabled={markingVisited}
-										>
-											{#if markingVisited}
-												<span class="loading loading-spinner loading-xs"></span>
-											{:else}
-												<CheckCircle class="h-4 w-4" />
-											{/if}
-											{$t('itinerary.log_visit')}
-										</button>
-									</li>
-								{/if}
-								{#if canEdit}
-									<li>
-										<button onclick={editAdventure} disabled={isEditLoading}>
-											{#if isEditLoading}
-												<span class="loading loading-spinner loading-xs"></span>
-											{:else}
-												<FileDocumentEdit class="h-4 w-4" />
-											{/if}
-											{$t('adventures.edit_location')}
-										</button>
-									</li>
-									<li>
-										<button type="button" onclick={editVisits} disabled={isEditLoading}>
-											{#if isEditLoading}
-												<span class="loading loading-spinner loading-xs"></span>
-											{:else}
-												<Calendar class="h-4 w-4" />
-											{/if}
-											{$t('adventures.manage_visits')}
-										</button>
-									</li>
-								{/if}
-								{#if isOwnLocation}
-									<li>
-										<button
-											onclick={() => {
-												close();
-												duplicateAdventure();
-											}}
-											disabled={isDuplicating}
-										>
-											<ContentCopy class="h-4 w-4" />
-											{isDuplicating ? '...' : $t('adventures.duplicate')}
-										</button>
-									</li>
-								{/if}
-								{#if collection && canUnlink}
-									<li>
-										<button
-											onclick={() => {
-												close();
-												removeFromThisCollection();
-											}}
-										>
-											<LinkVariantRemove class="h-4 w-4" />
-											<span class="truncate">
-												{$t('collection.remove_from_named', { values: { name: collection.name } })}
-											</span>
-										</button>
-									</li>
-								{/if}
-								{#if isOwnLocation}
-									<li>
-										<button
-											onclick={() => {
-												close();
-												isCollectionModalOpen = true;
-											}}
-										>
-											<Plus class="h-4 w-4" />
-											{$t('collection.manage_collections')}
-										</button>
-									</li>
-								{/if}
-								{#if adventure.is_public}
-									<li>
-										<button
-											onclick={() => {
-												close();
-												copyLink();
-											}}
-										>
-											{#if copied}
-												<Check class="h-4 w-4 text-success" />
-												<span>{$t('adventures.link_copied')}</span>
-											{:else}
-												<LinkIcon class="h-4 w-4" />
-												{$t('adventures.copy_link')}
-											{/if}
-										</button>
-									</li>
-								{/if}
-								{#if isOwnLocation}
-									<li>
-										<button
-											onclick={() => {
-												close();
-												isSocialShareModalOpen = true;
-											}}
-										>
-											<ImageOutline class="h-4 w-4" />
-											{$t('social_share.share_externally')}
-										</button>
-									</li>
-								{/if}
+								{#each actions as action (action)}
+									{#if action === 'mark_visited'}
+										<li>
+											<button
+												onclick={() => {
+													close();
+													startMarkVisited();
+												}}
+												disabled={markingVisited}
+											>
+												{#if markingVisited}
+													<span class="loading loading-spinner loading-xs"></span>
+												{:else}
+													<CheckCircle class="h-4 w-4" />
+												{/if}
+												{$t('itinerary.log_visit')}
+											</button>
+										</li>
+									{:else if action === 'edit'}
+										<li>
+											<button onclick={editAdventure} disabled={isEditLoading}>
+												{#if isEditLoading}
+													<span class="loading loading-spinner loading-xs"></span>
+												{:else}
+													<FileDocumentEdit class="h-4 w-4" />
+												{/if}
+												{$t('adventures.edit_location')}
+											</button>
+										</li>
+									{:else if action === 'manage_visits'}
+										<li>
+											<button type="button" onclick={editVisits} disabled={isEditLoading}>
+												{#if isEditLoading}
+													<span class="loading loading-spinner loading-xs"></span>
+												{:else}
+													<Calendar class="h-4 w-4" />
+												{/if}
+												{$t('adventures.manage_visits')}
+											</button>
+										</li>
+									{:else if action === 'duplicate'}
+										<li>
+											<button
+												onclick={() => {
+													close();
+													duplicateAdventure();
+												}}
+												disabled={isDuplicating}
+											>
+												<ContentCopy class="h-4 w-4" />
+												{isDuplicating ? '...' : $t('adventures.duplicate')}
+											</button>
+										</li>
+									{:else if action === 'remove_from_collection' && collection}
+										<li>
+											<button
+												onclick={() => {
+													close();
+													removeFromThisCollection();
+												}}
+											>
+												<LinkVariantRemove class="h-4 w-4" />
+												<span class="truncate">
+													{$t('collection.remove_from_named', {
+														values: { name: collection.name }
+													})}
+												</span>
+											</button>
+										</li>
+									{:else if action === 'add_to_collection'}
+										<li>
+											<button
+												onclick={() => {
+													close();
+													isCollectionModalOpen = true;
+												}}
+											>
+												<Plus class="h-4 w-4" />
+												{$t('collection.manage_collections')}
+											</button>
+										</li>
+									{:else if action === 'copy_link'}
+										<li>
+											<button
+												onclick={() => {
+													close();
+													copyLink();
+												}}
+											>
+												{#if copied}
+													<Check class="h-4 w-4 text-success" />
+													<span>{$t('adventures.link_copied')}</span>
+												{:else}
+													<LinkIcon class="h-4 w-4" />
+													{$t('adventures.copy_link')}
+												{/if}
+											</button>
+										</li>
+									{:else if action === 'share'}
+										<li>
+											<button
+												onclick={() => {
+													close();
+													isSocialShareModalOpen = true;
+												}}
+											>
+												<ImageOutline class="h-4 w-4" />
+												{$t('social_share.share_externally')}
+											</button>
+										</li>
+									{/if}
+								{/each}
 
 								{#if itineraryItem?.id}
 									<div class="divider my-1"></div>
@@ -701,7 +667,7 @@
 									{/if}
 								{/if}
 
-								{#if canDelete}
+								{#if actions.includes('delete')}
 									<div class="divider my-1"></div>
 									<li>
 										<button

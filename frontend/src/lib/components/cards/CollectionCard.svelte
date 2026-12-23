@@ -11,6 +11,11 @@
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 	import { tripDayOf } from '#lib/collections/plan.js';
 	import { inclusiveDayCount } from '#lib/dateUtils.js';
+	import {
+		collectionActions,
+		downloadTripCalendar,
+		duplicateCollection as copyCollection
+	} from '#lib/collections/actions.js';
 
 	import Launch from '~icons/mdi/launch';
 	import FileDocumentEdit from '~icons/mdi/file-document-edit';
@@ -34,6 +39,7 @@
 	import ContentCopy from '~icons/mdi/content-copy';
 	import ImageOutline from '~icons/mdi/image-outline';
 	import ImageMultipleOutline from '~icons/mdi/image-multiple-outline';
+	import CalendarExport from '~icons/mdi/calendar-export';
 
 	import DeleteCollectionDialog from '../collections/DeleteCollectionDialog.svelte';
 	import CollectionShareSheet from '../collections/CollectionShareSheet.svelte';
@@ -67,22 +73,28 @@
 	async function duplicateCollection() {
 		if (isDuplicating) return;
 		isDuplicating = true;
-		try {
-			const res = await fetch(`/api/collections/${collection.id}/duplicate/`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' }
-			});
-			if (res.ok) {
-				const newCollection = await res.json();
-				addToast('success', $t('adventures.collection_duplicate_success'));
-				dispatch('duplicate', newCollection);
-			} else {
-				addToast('error', $t('adventures.collection_duplicate_error'));
-			}
-		} catch (e) {
+		const newCollection = await copyCollection(collection.id);
+		isDuplicating = false;
+		if (newCollection) {
+			addToast('success', $t('adventures.collection_duplicate_success'));
+			dispatch('duplicate', newCollection);
+		} else {
 			addToast('error', $t('adventures.collection_duplicate_error'));
+		}
+	}
+
+	let isDownloadingIcs = $state(false);
+
+	async function downloadCalendar() {
+		if (isDownloadingIcs) return;
+		isDownloadingIcs = true;
+		try {
+			await downloadTripCalendar(collection.id);
+			addToast('success', $t('calendar.export_success'));
+		} catch {
+			addToast('error', $t('calendar.export_error'));
 		} finally {
-			isDuplicating = false;
+			isDownloadingIcs = false;
 		}
 	}
 
@@ -145,6 +157,8 @@
 
 	let { type, user, readOnly = false, collection }: Props = $props();
 	let visibility = $derived(collection.visibility ?? (collection.is_public ? 'public' : 'private'));
+	// The same actions as the collection's page (``collectionActions``).
+	let actions = $derived(collectionActions(collection, user));
 
 	let location_images: ContentImage[] = $derived.by(() => {
 		let images: ContentImage[] = [];
@@ -354,11 +368,11 @@
 					<Launch class="h-5 w-5" />
 				</button>
 
-				{#if !readOnly}
-					{#if user && user.uuid == collection.user}
-						<CardActionsMenu label={$t('cards.collection_actions')}>
-							{#snippet children({ close })}
-								{#if type != 'viewonly'}
+				{#if !readOnly && actions.length > 0}
+					<CardActionsMenu label={$t('cards.collection_actions')}>
+						{#snippet children({ close })}
+							{#each actions as action (action)}
+								{#if action === 'edit'}
 									<li>
 										<button
 											onclick={() => {
@@ -370,6 +384,7 @@
 											{$t('adventures.edit_collection')}
 										</button>
 									</li>
+								{:else if action === 'share'}
 									<li>
 										<button
 											onclick={() => {
@@ -381,6 +396,7 @@
 											{$t('adventures.share')}
 										</button>
 									</li>
+								{:else if action === 'share_externally'}
 									<li>
 										<button
 											onclick={() => {
@@ -392,19 +408,69 @@
 											{$t('social_share.share_externally')}
 										</button>
 									</li>
-									{#if visibility === 'public'}
-										<li>
-											<button onclick={copyLink}>
-												{#if copied}
-													<Check class="h-4 w-4 text-success" />
-													<span>{$t('adventures.link_copied')}</span>
-												{:else}
-													<LinkIcon class="h-4 w-4" />
-													{$t('adventures.copy_link')}
-												{/if}
-											</button>
-										</li>
-									{/if}
+								{:else if action === 'copy_link'}
+									<li>
+										<button onclick={copyLink}>
+											{#if copied}
+												<Check class="h-4 w-4 text-success" />
+												<span>{$t('adventures.link_copied')}</span>
+											{:else}
+												<LinkIcon class="h-4 w-4" />
+												{$t('adventures.copy_link')}
+											{/if}
+										</button>
+									</li>
+								{:else if action === 'download_pdf'}
+									<li>
+										<button
+											onclick={() => {
+												close();
+												isPdfDialogOpen = true;
+											}}
+										>
+											<FilePdfBox class="h-4 w-4" />
+											{$t('adventures.export_pdf')}
+										</button>
+									</li>
+								{:else if action === 'export_zip'}
+									<li>
+										<button
+											onclick={() => {
+												close();
+												exportCollectionZip();
+											}}
+										>
+											<DownloadIcon class="h-4 w-4" />
+											{$t('adventures.export_zip')}
+										</button>
+									</li>
+								{:else if action === 'download_ics'}
+									<li>
+										<button
+											disabled={isDownloadingIcs}
+											onclick={() => {
+												close();
+												downloadCalendar();
+											}}
+										>
+											<CalendarExport class="h-4 w-4" />
+											{$t('calendar.download_trip_ics')}
+										</button>
+									</li>
+								{:else if action === 'duplicate'}
+									<li>
+										<button
+											onclick={() => {
+												close();
+												duplicateCollection();
+											}}
+											disabled={isDuplicating}
+										>
+											<ContentCopy class="h-4 w-4" />
+											{isDuplicating ? '...' : $t('adventures.duplicate')}
+										</button>
+									</li>
+								{:else if action === 'archive'}
 									<li>
 										<button
 											onclick={() => {
@@ -421,40 +487,7 @@
 											{/if}
 										</button>
 									</li>
-									<li>
-										<button
-											onclick={() => {
-												close();
-												isPdfDialogOpen = true;
-											}}
-										>
-											<FilePdfBox class="h-4 w-4" />
-											{$t('adventures.export_pdf')}
-										</button>
-									</li>
-									<li>
-										<button
-											onclick={() => {
-												close();
-												exportCollectionZip();
-											}}
-										>
-											<DownloadIcon class="h-4 w-4" />
-											{$t('adventures.export_zip')}
-										</button>
-									</li>
-									<li>
-										<button
-											onclick={() => {
-												close();
-												duplicateCollection();
-											}}
-											disabled={isDuplicating}
-										>
-											<ContentCopy class="h-4 w-4" />
-											{isDuplicating ? '...' : $t('adventures.duplicate')}
-										</button>
-									</li>
+								{:else if action === 'delete'}
 									<div class="divider my-1"></div>
 									<li>
 										<button
@@ -470,41 +503,19 @@
 											{$t('adventures.delete')}
 										</button>
 									</li>
-								{:else}
+								{:else if action === 'leave'}
 									<li>
-										<button onclick={() => goto(`/collections/${collection.id}`)}>
-											<Launch class="h-4 w-4" />
-											{$t('adventures.open_details')}
+										<button class="text-error" onclick={() => dispatch('leave', collection.id)}>
+											<ExitRun class="h-4 w-4" />
+											{collection.type === 'trip'
+												? $t('adventures.leave_trip')
+												: $t('adventures.leave_collection')}
 										</button>
 									</li>
 								{/if}
-							{/snippet}
-						</CardActionsMenu>
-					{:else if user && collection.shared_with && collection.shared_with.includes(user.uuid)}
-						<CardActionsMenu label={$t('cards.collection_actions')}>
-							{#snippet children({ close })}
-								<li>
-									<button
-										onclick={() => {
-											close();
-											isSocialShareModalOpen = true;
-										}}
-									>
-										<ImageOutline class="h-4 w-4" />
-										{$t('social_share.share_externally')}
-									</button>
-								</li>
-								<li>
-									<button class="text-error" onclick={() => dispatch('leave', collection.id)}>
-										<ExitRun class="h-4 w-4" />
-										{collection.type === 'trip'
-											? $t('adventures.leave_trip')
-											: $t('adventures.leave_collection')}
-									</button>
-								</li>
-							{/snippet}
-						</CardActionsMenu>
-					{/if}
+							{/each}
+						{/snippet}
+					</CardActionsMenu>
 				{/if}
 			</div>
 		</div>
