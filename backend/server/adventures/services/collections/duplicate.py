@@ -2,10 +2,11 @@
 
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.db.models import Q
 
 from adventures.models import (
-    Checklist, ChecklistItem, Collection, CollectionItineraryDay, CollectionItineraryItem,
-    ContentAttachment, ContentImage, Lodging, Note, Transportation,
+    Activity, Checklist, ChecklistItem, Collection, CollectionItineraryDay, CollectionItineraryItem,
+    ContentAttachment, ContentImage, Lodging, Note, Trail, Transportation,
 )
 
 
@@ -52,10 +53,15 @@ def copy_attachment(attachment, user, target):
     return copy
 
 
-def _copy_media(source, target, user):
-    """Photos and attachments of one record, for another."""
+def _copy_images(source, target, user):
+    """Photos of one record, for another."""
     for image in source.images.all():
         _copy_image(image, user, target)
+
+
+def _copy_media(source, target, user):
+    """Photos and attachments of one record, for another."""
+    _copy_images(source, target, user)
 
     for attachment in source.attachments.all():
         copy_attachment(attachment, user, target)
@@ -109,13 +115,57 @@ def _copy_records(original, copy, user):
     return id_map
 
 
-def _copy_day_plan(original, copy, id_map, skipped_locations=()):
-    """Days and placements. Logged visits stay with the original; stops at ``skipped_locations`` are left out."""
+def _fields(record, skip):
+    """A record's own field values, for building a copy, without the ones in ``skip``."""
+    return {
+        field.attname: getattr(record, field.attname)
+        for field in type(record)._meta.concrete_fields
+        if field.name not in skip
+    }
+
+
+def _copy_day_files(original, copy, days, user):
+    """
+    Trails and activities on the days and in Ideas, with their photos and tracks. An activity's
+    trail is relinked to the copied trail (unlinked if its trail was not copied). Activities
+    logged on a visit stay with the original, and a copied day activity is not marked logged.
+    """
+    def parent(record):
+        if record.day_id:
+            return {'day': days[record.day_id]}
+        return {'collection': copy}
+
+    trails = {}
+    for trail in Trail.objects.filter(Q(day__collection=original) | Q(collection=original)):
+        new_trail = Trail(user=user, **parent(trail), **_fields(trail, {'id', 'user', 'location', 'day', 'collection'}))
+        new_trail.save()
+        trails[trail.id] = new_trail
+        _copy_images(trail, new_trail, user)
+
+    skip = {'id', 'user', 'visit', 'day', 'collection', 'trail', 'promoted_activity', 'gpx_file'}
+    for activity in Activity.objects.filter(Q(day__collection=original) | Q(collection=original)):
+        new_activity = Activity(
+            user=user, trail=trails.get(activity.trail_id), **parent(activity), **_fields(activity, skip)
+        )
+        if activity.gpx_file:
+            file_name = (activity.gpx_file.name or '').split('/')[-1] or 'track.gpx'
+            new_activity.gpx_file = ContentFile(_read_file(activity.gpx_file), name=file_name)
+        new_activity.save()
+        _copy_images(activity, new_activity, user)
+
+
+def _copy_day_plan(original, copy, id_map, user, skipped_locations=()):
+    """
+    Days with their photos, trails and activities, and placements. Logged visits stay with the
+    original; stops at ``skipped_locations`` are left out.
+    """
     days = {}
     for day in CollectionItineraryDay.objects.filter(collection=original):
         days[day.id] = CollectionItineraryDay.objects.create(
             collection=copy, index=day.index, date=day.date, name=day.name, description=day.description,
         )
+        _copy_images(day, days[day.id], user)
+    _copy_day_files(original, copy, days, user)
 
     for item in CollectionItineraryItem.objects.filter(collection=original).select_related('content_type'):
         if item.content_type.model == 'location' and item.object_id in skipped_locations:
@@ -145,8 +195,10 @@ def duplicate_collection(original, user):
     Places are linked to the copy, not cloned, and only the ones ``user`` owns: the copy has no
     members, so a member's place could not be in it (a place's owner must own or belong to each
     collection holding it). Their stops are left out of the day plan too. Transport, notes,
-    checklists and lodging are copied with their photos and attachments, and the day plan is
-    rebuilt over the copies. Sharing, guest links and comments are left behind.
+    checklists and lodging are copied with their photos and attachments, as are the days' photos
+    and the trails and activities on the days and in Ideas (with their photos and tracks); the day
+    plan is rebuilt over the copies. Every copy and copied file belongs to ``user``. Sharing, guest
+    links, comments and logged visits are left behind.
     """
     copy = Collection.objects.create(
         user=user,
@@ -171,5 +223,5 @@ def duplicate_collection(original, user):
         copy.primary_image = _copy_image(original.primary_image, user, copy)
         copy.save(update_fields=['primary_image'])
 
-    _copy_day_plan(original, copy, _copy_records(original, copy, user), skipped)
+    _copy_day_plan(original, copy, _copy_records(original, copy, user), user, skipped)
     return copy

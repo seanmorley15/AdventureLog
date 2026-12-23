@@ -34,20 +34,15 @@ def geocode_and_assign_location(location_id: str, raise_if_unavailable: bool = F
         if raise_if_unavailable and result.get('error') == UNAVAILABLE_MESSAGE:
             raise GeocodeUnavailable(f'No provider answered for location {location_id}')
 
-        if 'region_id' in result:
-            region = Region.objects.filter(id=result['region_id']).first()
-            if region:
-                location.region = region
-
-        if 'city_id' in result:
-            city = City.objects.filter(id=result['city_id']).first()
-            if city:
-                location.city = city
-
-        if 'country_id' in result:
-            country = Country.objects.filter(country_code=result['country_id']).first()
-            if country:
-                location.country = country
+        # A provider answered: the place takes what it says, and what it left out is cleared, so a
+        # moved pin keeps no region, city or country from where it was. Without an answer (no
+        # provider, or nothing found) the place keeps what it had. A region or city that changes
+        # re-syncs its travelers' visited regions (``signals.resync_when_a_location_moves``).
+        if not result.get('error'):
+            region_id, city_id, country_code = result.get('region_id'), result.get('city_id'), result.get('country_id')
+            location.region = Region.objects.filter(id=region_id).first() if region_id else None
+            location.city = City.objects.filter(id=city_id).first() if city_id else None
+            location.country = Country.objects.filter(country_code=country_code).first() if country_code else None
 
         # A place made without an address (the API, imports) gets the same "City, Region, US" label the
         # map picker fills in. An address someone typed is never replaced.

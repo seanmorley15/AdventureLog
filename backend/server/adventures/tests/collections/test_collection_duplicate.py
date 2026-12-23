@@ -3,14 +3,15 @@
 import shutil
 import tempfile
 
+from django.core.files.base import ContentFile
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from adventures.models import (
-    Checklist, Collection, CollectionComment, CollectionInvite, CollectionItineraryDay,
-    CollectionItineraryItem, ContentAttachment, ContentImage, Location, Lodging, Note, Transportation,
+    Activity, Checklist, Collection, CollectionComment, CollectionInvite, CollectionItineraryDay,
+    CollectionItineraryItem, ContentAttachment, ContentImage, Location, Lodging, Note, Trail, Transportation,
 )
-from adventures.tests.factories import build_rich_account
+from adventures.tests.factories import GPX, PNG, build_rich_account
 from users.models import CustomUser
 
 
@@ -156,3 +157,41 @@ class DuplicateCollectionTests(APITestCase):
             CollectionItineraryItem.objects.filter(collection=copy, object_id=theirs.id).exists()
         )
         self.assertEqual(set(theirs.collections.all()), {self.trip})
+
+    def test_duplicate_copies_day_activities_trails_photos(self):
+        idea_trail = self.objects['idea_trail']
+        idea_activity = Activity(user=self.owner, collection=self.trip, trail=idea_trail, name='Ridge walk', sport_type='Hike')
+        idea_activity.gpx_file.save('ridge.gpx', ContentFile(GPX), save=False)
+        idea_activity.save()
+        ContentImage.objects.create(user=self.owner, image=ContentFile(PNG, name='ridge.png'), content_object=idea_activity)
+        day_activity = Activity.objects.get(day=self.objects['days'][3])
+        # Logged on a visit: the day activity points at the visit's copy of it.
+        day_activity.promoted_activity = Activity.objects.get(visit=self.objects['visit'])
+        day_activity.save()
+
+        copy = self.copy()
+
+        day3 = CollectionItineraryDay.objects.get(collection=copy, index=3)
+        self.assertEqual(day3.images.count(), 1)
+        self.assertNotEqual(day3.images.get().image.name, self.objects['days'][3].images.get().image.name)
+
+        loop = Trail.objects.get(day=day3)
+        self.assertEqual((loop.name, loop.link, loop.span_end_index, loop.user), ('Lake loop', 'https://example.com/loop', 4, self.owner))
+        self.assertEqual(loop.images.count(), 1)
+        run = Activity.objects.get(day=day3)
+        self.assertEqual((run.name, run.distance, run.trail), ('Morning run', 5000.0, loop))
+        self.assertIsNone(run.promoted_activity)
+        self.assertTrue(run.gpx_file)
+        self.assertNotEqual(run.gpx_file.name, day_activity.gpx_file.name)
+
+        ridge = Trail.objects.get(collection=copy)
+        self.assertEqual(ridge.name, 'Someday ridge')
+        walk = Activity.objects.get(collection=copy)
+        self.assertEqual((walk.name, walk.trail, walk.user), ('Ridge walk', ridge, self.owner))
+        self.assertEqual(walk.images.count(), 1)
+        self.assertTrue(walk.gpx_file)
+
+        # The visit's activity stays with the original only; the originals are untouched.
+        self.assertEqual(Activity.objects.filter(visit=self.objects['visit']).count(), 1)
+        idea_activity.refresh_from_db()
+        self.assertEqual((idea_activity.collection, idea_activity.trail), (self.trip, idea_trail))
