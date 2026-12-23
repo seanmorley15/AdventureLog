@@ -32,6 +32,12 @@
 	let notifications = $state<NotificationItem[] | null>(null);
 	let loading = $state(false);
 	let commentsFailed = $state(false);
+	// "Load more" asks for a longer list: 20, then 50, then 100 (the most the server gives).
+	const LIMITS = [20, 50, 100];
+	let limitIndex = $state(0);
+	const canLoadMore = $derived(
+		limitIndex < LIMITS.length - 1 && (items?.length ?? 0) >= LIMITS[limitIndex]
+	);
 	const shownNotifications = $derived(notifications ?? []);
 	const shownComments = $derived(items ?? []);
 	// Notifications the server already counts as read (marked on open), though they still show as
@@ -49,7 +55,7 @@
 		loading = true;
 		// Each request stands alone: one failing (or the network) leaves the other's result in place.
 		const [commentsRes, notificationsRes] = await Promise.all([
-			fetch('/api/comments/inbox/?limit=20').catch(() => null),
+			fetch(`/api/comments/inbox/?limit=${LIMITS[limitIndex]}`).catch(() => null),
 			fetch('/api/notifications/?page_size=20').catch(() => null)
 		]);
 		let notificationsOk = false;
@@ -77,6 +83,11 @@
 		}
 		loading = false;
 		return notificationsOk;
+	}
+
+	async function loadMore() {
+		limitIndex += 1;
+		await load();
 	}
 
 	/**
@@ -161,7 +172,7 @@
 
 	function href(item: CommentInboxItem) {
 		const view = item.thread === 'story' ? 'story' : 'discussion';
-		return `/collections/${item.collection.id}?view=${view}`;
+		return `/collections/${item.collection.id}?view=${view}#comment-${item.id}`;
 	}
 
 	function when(value: string) {
@@ -300,6 +311,16 @@
 								</li>
 							{/each}
 						</ul>
+						{#if canLoadMore}
+							<button
+								type="button"
+								class="btn btn-ghost btn-sm mt-1 w-full"
+								disabled={loading}
+								onclick={loadMore}
+							>
+								{$t('comments.load_more')}
+							</button>
+						{/if}
 					{:else if commentsFailed}
 						<p class="px-1 py-3 text-center text-xs text-base-content/60">
 							{loading ? '' : $t('comments.inbox_load_failed')}

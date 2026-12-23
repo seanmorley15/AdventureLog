@@ -13,6 +13,7 @@
 	import StravaLogo from '#lib/assets/strava.svg';
 	import WandererLogoSrc from '#lib/assets/wanderer.svg';
 	import EndurainLogo from '#lib/assets/endurain.png';
+	import TestConnectionButton from './TestConnectionButton.svelte';
 	import { BUILTIN_INTEGRATIONS } from './integrationCatalog';
 	import MapIcon from '~icons/mdi/map';
 	import BookOpenPageVariant from '~icons/mdi/book-open-page-variant';
@@ -416,6 +417,7 @@
 							>
 								{$t('settings.integrations_hub.edit')}
 							</button>
+							<TestConnectionButton integration="immich" />
 							<button
 								type="button"
 								class="btn btn-sm btn-error btn-outline"
@@ -554,6 +556,7 @@
 							>
 								{$t('settings.integrations_hub.edit')}
 							</button>
+							<TestConnectionButton integration="wanderer" />
 							<button
 								type="button"
 								class="btn btn-sm btn-error btn-outline"
@@ -664,6 +667,7 @@
 								{endurainIntegration.server_url}
 							</p>
 						</div>
+						<TestConnectionButton integration="endurain" />
 						<button
 							type="button"
 							class="btn btn-sm btn-error btn-outline"
@@ -816,6 +820,7 @@
 								{$t('settings.integrations_hub.connect')}
 							</button>
 						{:else}
+							<TestConnectionButton integration="strava" />
 							<button
 								type="button"
 								class="btn btn-sm btn-error btn-outline"

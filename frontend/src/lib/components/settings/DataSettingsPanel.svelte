@@ -5,6 +5,7 @@
 	import { addToast } from '#lib/toasts.js';
 	import { jobErrorMessage, runExport } from '#lib/jobs.js';
 	import type { MediaUsage } from '#lib/types.js';
+	import RecentExports from './RecentExports.svelte';
 	import SettingsCard from './SettingsCard.svelte';
 	import SettingsSectionHeader from './SettingsSectionHeader.svelte';
 	import SettingsSubsection from './SettingsSubsection.svelte';
@@ -193,4 +194,6 @@
 			</form>
 		</div>
 	</div>
+
+	<RecentExports />
 </SettingsCard>

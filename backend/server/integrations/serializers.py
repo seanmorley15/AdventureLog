@@ -82,3 +82,9 @@ class IntegrationStatusSerializer(serializers.Serializer):
     strava = serializers.DictField(help_text='`{global, user}`: the server can use Strava; you connected it.')
     wanderer = serializers.DictField(help_text='`{exists}`')
     endurain = serializers.DictField(help_text='`{exists}`')
+
+
+class IntegrationTestResultSerializer(serializers.Serializer):
+    ok = serializers.BooleanField(help_text='Whether the saved connection works right now.')
+    code = serializers.CharField(allow_null=True, help_text='Why not, as a machine-readable code; null when `ok`.')
+    message = serializers.CharField(allow_null=True, help_text='Why not, in words; null when `ok`.')

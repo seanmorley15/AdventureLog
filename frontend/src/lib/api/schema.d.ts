@@ -2117,6 +2117,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/{name}/test/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test an integration's connection
+         * @description Makes the cheapest call the service allows with your saved credentials. Always answers 200:
+         *     `ok` says whether it worked, and `code` and `message` say why not.
+         */
+        post: operations["integrations_test_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/integrations/endurain/": {
         parameters: {
             query?: never;
@@ -6037,6 +6058,14 @@ export interface components {
             endurain: {
                 [key: string]: unknown;
             };
+        };
+        IntegrationTestResult: {
+            /** @description Whether the saved connection works right now. */
+            ok: boolean;
+            /** @description Why not, as a machine-readable code; null when `ok`. */
+            code: string | null;
+            /** @description Why not, in words; null when `ok`. */
+            message: string | null;
         };
         InviteCreateRequest: {
             /**
@@ -16383,6 +16412,63 @@ export interface operations {
             };
             /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    integrations_test_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: "endurain" | "immich" | "strava" | "wanderer";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationTestResult"];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

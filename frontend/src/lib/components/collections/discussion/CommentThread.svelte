@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { apiErrorMessage } from '#lib/api/index.js';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
 	import type { CollectionComment, CommentThread, CommentThreadResponse } from '#lib/types.js';
@@ -89,9 +89,19 @@
 			const res = await fetch(`/api/collections/${collectionId}/comments/?${params}`);
 			if (!res.ok) throw new Error(String(res.status));
 			data = await res.json();
+			await scrollToLinkedComment();
 		} catch {
 			failed = true;
 		}
+	}
+
+	// The inbox links to #comment-<id>; the comments arrive after the page, so scroll once they are here.
+	let scrolledToLink = false;
+	async function scrollToLinkedComment() {
+		if (scrolledToLink || !page.url.hash.startsWith('#comment-')) return;
+		scrolledToLink = true;
+		await tick();
+		document.getElementById(page.url.hash.slice(1))?.scrollIntoView({ block: 'center' });
 	}
 
 	async function send(method: string, url: string, payload?: unknown) {
@@ -213,7 +223,7 @@
 </script>
 
 {#snippet comment(item: CollectionComment, isReply: boolean)}
-	<div class="flex gap-3">
+	<div id="comment-{item.id}" class="flex scroll-mt-24 gap-3">
 		<PersonAvatar person={item.author} size={isReply ? 'sm' : 'md'} />
 		<div class="min-w-0 flex-1">
 			<div class="rounded-2xl bg-base-200 px-3 py-2">

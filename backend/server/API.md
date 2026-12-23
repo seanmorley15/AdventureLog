@@ -847,6 +847,11 @@ Each integration is one resource per user at its own path:
 | Not connected: 403 or an empty 404                                                                   | `404` with a code (`immich.integration_missing`, `strava.not_authorized`, `endurain.not_authorized`, `wanderer.not_connected`) |
 | A provider error: 400                                                                                | `502`                                                                                                                          |
 
+`POST /api/integrations/{immich,wanderer,strava,endurain}/test/` makes the cheapest call the service allows with your
+saved credentials. It always answers `200` with `{ok, code, message}`: `code` and `message` are null when it worked, and
+say why not when it did not (`strava.not_authorized` means reconnect). A Wanderer server that did not answer is not
+asked again for an hour; saving or testing a working connection clears that.
+
 The Stripe webhook (`/api/billing/webhooks/stripe/`) and the Strava callback (`/api/integrations/strava/callback/`)
 kept their paths, because they are configured outside AdventureLog.
 

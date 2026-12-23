@@ -7143,6 +7143,64 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: No valid credentials were sent (`not_authenticated`), or an
             API key was rejected (`authentication_failed`).
+  /api/integrations/{name}/test/:
+    post:
+      operationId: integrations_test_create
+      description: |-
+        Makes the cheapest call the service allows with your saved credentials. Always answers 200:
+        `ok` says whether it worked, and `code` and `message` say why not.
+      summary: Test an integration's connection
+      parameters:
+      - in: path
+        name: name
+        schema:
+          type: string
+          enum:
+          - endurain
+          - immich
+          - strava
+          - wanderer
+        required: true
+      tags:
+      - Integrations
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationTestResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
   /api/integrations/endurain/:
     get:
       operationId: integrations_endurain_retrieve
@@ -17831,6 +17889,24 @@ components:
       - immich
       - strava
       - wanderer
+    IntegrationTestResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: Whether the saved connection works right now.
+        code:
+          type: string
+          nullable: true
+          description: Why not, as a machine-readable code; null when `ok`.
+        message:
+          type: string
+          nullable: true
+          description: Why not, in words; null when `ok`.
+      required:
+      - code
+      - message
+      - ok
     InviteCreateRequest:
       type: object
       properties:

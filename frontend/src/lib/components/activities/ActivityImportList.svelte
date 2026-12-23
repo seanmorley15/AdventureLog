@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { isVisitAllDay, allDayDatePart } from '#lib';
+	import { apiErrorCode, apiErrorMessage } from '#lib/api/index.js';
 	import type { StravaActivity } from '#lib/types.js';
 	import StravaActivityCard from '#lib/components/StravaActivityCard.svelte';
 	import ArrowLeftIcon from '~icons/mdi/arrow-left';
@@ -36,6 +37,13 @@
 	let activities = $state<StravaActivity[]>([]);
 	let loading = $state(true);
 	let failed = $state(false);
+	// The server's reason, and whether the fix is to connect the service again.
+	let failedMessage = $state('');
+	let needsReconnect = $state(false);
+	const PER_PAGE = 30;
+	let page = 1;
+	let hasMore = $state(false);
+	let loadingMore = $state(false);
 
 	/** The visit or day, plus half a day either side for timezones and late uploads. */
 	function window() {
@@ -50,14 +58,30 @@
 		};
 	}
 
+	/** One page of activities, added to the list. A full page means there may be another. */
+	async function loadPage() {
+		const { start, end } = window();
+		const response = await fetch(
+			`/api/integrations/${provider}/activities/?start_date=${start}&end_date=${end}&per_page=${PER_PAGE}&page=${page}`
+		);
+		if (!response.ok) {
+			const body = await response.json().catch(() => null);
+			const code = apiErrorCode(body);
+			needsReconnect =
+				provider === 'strava' &&
+				(code === 'strava.not_authorized' || code === 'strava.refresh_failed');
+			failedMessage = apiErrorMessage(body, '');
+			throw new Error(String(response.status));
+		}
+		const data = await response.json();
+		const batch: StravaActivity[] = data.activities ?? [];
+		activities = [...activities, ...batch];
+		hasMore = batch.length >= PER_PAGE;
+	}
+
 	onMount(async () => {
 		try {
-			const { start, end } = window();
-			const response = await fetch(
-				`/api/integrations/${provider}/activities/?start_date=${start}&end_date=${end}`
-			);
-			if (!response.ok) throw new Error(String(response.status));
-			activities = (await response.json()).activities ?? [];
+			await loadPage();
 		} catch (error) {
 			console.error(error);
 			failed = true;
@@ -65,6 +89,20 @@
 			loading = false;
 		}
 	});
+
+	async function loadMore() {
+		loadingMore = true;
+		page += 1;
+		try {
+			await loadPage();
+		} catch (error) {
+			console.error(error);
+			page -= 1;
+			hasMore = false;
+		} finally {
+			loadingMore = false;
+		}
+	}
 </script>
 
 <div class="space-y-3">
@@ -87,8 +125,16 @@
 			<LoadingIcon class="h-8 w-8 animate-spin text-primary" />
 		</div>
 	{:else if failed}
-		<div class="alert alert-error">
-			{$t('activities.import_list_failed', { values: { provider: providerName } })}
+		<div class="alert alert-error flex-wrap">
+			<span>
+				{$t('activities.import_list_failed', { values: { provider: providerName } })}
+				{failedMessage}
+			</span>
+			{#if needsReconnect}
+				<a class="btn btn-sm" href="/settings?tab=integrations"
+					>{$t('activities.reconnect_strava')}</a
+				>
+			{/if}
 		</div>
 	{:else if activities.length === 0}
 		<p class="py-6 text-center text-base-content/70">
@@ -107,5 +153,16 @@
 				/>
 			{/each}
 		</div>
+		{#if hasMore}
+			<button
+				type="button"
+				class="btn btn-ghost btn-sm w-full"
+				disabled={loadingMore}
+				onclick={loadMore}
+			>
+				{#if loadingMore}<span class="loading loading-spinner loading-xs"></span>{/if}
+				{$t('activities.load_more')}
+			</button>
+		{/if}
 	{/if}
 </div>

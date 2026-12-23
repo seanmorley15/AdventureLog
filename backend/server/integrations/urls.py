@@ -3,7 +3,7 @@
 from django.urls import include, path
 
 from core.routers import SingletonRouter
-from integrations.views import EndurainViewSet, ImmichViewSet, IntegrationStatusView, StravaViewSet, WandererViewSet
+from integrations.views import EndurainViewSet, ImmichViewSet, IntegrationStatusView, IntegrationTestView, StravaViewSet, WandererViewSet
 
 router = SingletonRouter()
 router.register(r'immich', ImmichViewSet, basename='immich')
@@ -13,5 +13,6 @@ router.register(r'endurain', EndurainViewSet, basename='endurain')
 
 urlpatterns = [
     path('', IntegrationStatusView.as_view(), name='integrations'),
+    path('<str:name>/test/', IntegrationTestView.as_view(), name='integration-test'),
     path('', include(router.urls)),
 ]

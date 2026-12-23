@@ -1,4 +1,5 @@
 import logging
+from urllib.parse import urlparse
 
 import requests
 from django.conf import settings
@@ -17,6 +18,11 @@ TRAIL_CACHE_TIMEOUT = getattr(settings, 'WANDERER_TRAIL_CACHE_TIMEOUT', 60 * 60 
 # A trail that failed (404, revoked key, timeout) is not retried on every page load.
 TRAIL_FAILURE_CACHE_TIMEOUT = getattr(settings, 'WANDERER_TRAIL_FAILURE_CACHE_TIMEOUT', 60 * 10)
 TRAIL_CACHE_PREFIX = 'wanderer_trail_v3'
+# Trail data is read while a page is built, so a slow Wanderer must not hold the page for long.
+WANDERER_REQUEST_TIMEOUT = 3
+# A server that did not answer is not asked again for an hour, whichever trail wants it.
+HOST_DOWN_CACHE_TIMEOUT = 60 * 60
+HOST_DOWN_CACHE_PREFIX = 'wanderer_host_down'
 # PocketBase / wanderer.to uses singular /trail; newer builds may also expose plural /trails
 TRAILS_LIST_PATHS = ('/api/v1/trail', '/api/v1/trails')
 TRAILS_LIST_PATH = TRAILS_LIST_PATHS[0]
@@ -83,6 +89,10 @@ def normalize_server_url(server_url: str) -> str:
     return server_urls.normalize_server_url(server_url, 'Wanderer', IntegrationError)
 
 
+def _host_down_key(server_url: str) -> str:
+    return f"{HOST_DOWN_CACHE_PREFIX}:{urlparse(server_url).netloc.lower()}"
+
+
 def _auth_headers(api_key: str) -> dict:
     key = (api_key or '').strip()
     if not key:
@@ -115,6 +125,7 @@ def validate_wanderer_connection(server_url: str, api_key: str) -> str:
         if response.status_code in (401, 403):
             raise IntegrationError('Invalid Wanderer API key.')
         if response.status_code < 400:
+            cache.delete(_host_down_key(normalized_url))
             return normalized_url
         last_status = response.status_code
         if response.status_code != 404:
@@ -146,13 +157,16 @@ def make_wanderer_request(
     url = f"{base_url}{endpoint}"
     headers = {**_auth_headers(integration.api_key), **kwargs.pop('headers', {})}
 
+    if cache.get(_host_down_key(base_url)):
+        raise IntegrationError('Wanderer server did not answer recently.')
+
     try:
         with self_hosted_session() as session:
             response = session.request(
                 method.upper(),
                 url,
                 headers=headers,
-                timeout=10,
+                timeout=WANDERER_REQUEST_TIMEOUT,
                 **kwargs,
             )
         response.raise_for_status()
@@ -168,6 +182,7 @@ def make_wanderer_request(
         ) from exc
     except requests.RequestException as exc:
         logger.error("Error making %s request to %s: %s", method, url, exc)
+        cache.set(_host_down_key(base_url), True, HOST_DOWN_CACHE_TIMEOUT)
         raise IntegrationError('Unable to communicate with Wanderer server.') from exc
 
 

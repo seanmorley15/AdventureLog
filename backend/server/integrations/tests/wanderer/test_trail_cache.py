@@ -31,3 +31,25 @@ class WandererFailureCacheTests(TestCase):
             with self.assertRaises(IntegrationError):
                 ws.fetch_trail_by_id(integration, 'abc', use_cache=False)
         self.assertGreater(request.call_count, 0)
+
+
+class WandererDownTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_wanderer_down_serializes_without_trail_details_fast(self):
+        import requests
+        from integrations.errors import IntegrationError
+        from integrations.services import wanderer as ws
+
+        integration = mock.Mock(id=1, server_url='https://wanderer.example.com', api_key='k')
+        session = mock.MagicMock()
+        session.__enter__.return_value.request.side_effect = requests.ConnectTimeout()
+        with mock.patch.object(ws, 'self_hosted_session', return_value=session):
+            for trail in ('a', 'b', 'c'):
+                with self.assertRaises(IntegrationError):
+                    ws.fetch_trail_by_id(integration, trail)
+        calls = session.__enter__.return_value.request.call_args_list
+        # One timed-out attempt marks the host down: every other trail fails without a request.
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0].kwargs['timeout'], 3)
