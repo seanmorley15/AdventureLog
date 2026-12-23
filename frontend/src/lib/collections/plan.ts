@@ -218,6 +218,51 @@ export function tripDayOf(
 }
 
 /**
+ * The day a new item defaults to: today's day while the trip is in progress, so adding mid-trip
+ * lands on today. Null (Ideas) before or after the trip, or when it has no dates.
+ */
+export function defaultPlanDay(
+	collection: Pick<Collection, 'start_date' | 'end_date' | 'timezone'>,
+	now: Date = new Date()
+): number | null {
+	return tripDayOf(collection, now)?.day ?? null;
+}
+
+/**
+ * The URL that opens turn-by-turn directions to a point in the platform's own map: Apple Maps on
+ * Apple devices, Google Maps elsewhere.
+ */
+export function directionsUrl(latitude: number, longitude: number, apple: boolean): string {
+	const destination = `${latitude},${longitude}`;
+	return apple
+		? `https://maps.apple.com/?daddr=${destination}`
+		: `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
+}
+
+/**
+ * Where "Directions" on a plan row leads: a location's or lodging's own point, a transport's
+ * destination. Null for notes, checklists, and anything without coordinates.
+ */
+export function directionsTarget(
+	type: PlanObjectType | null,
+	object: PlanObject | null | undefined
+): { latitude: number; longitude: number } | null {
+	if (!object) return null;
+	const record = object as unknown as Record<string, unknown>;
+	const [latKey, lngKey] =
+		type === 'transportation'
+			? ['destination_latitude', 'destination_longitude']
+			: type === 'location' || type === 'lodging'
+				? ['latitude', 'longitude']
+				: [];
+	if (!latKey || !lngKey) return null;
+	const raw = [record[latKey], record[lngKey]];
+	if (raw.some((value) => value == null || value === '')) return null;
+	const [latitude, longitude] = raw.map(Number);
+	return Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null;
+}
+
+/**
  * The day the planner opens on (#1346): `?day=N` (the day's number), else `?date=YYYY-MM-DD`,
  * else today while the trip is on. A link to a day that does not exist falls back to today.
  * Null leaves the planner at the top.

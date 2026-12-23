@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import type { Collection } from '#lib/types.js';
-	import { planPins } from '#lib/collections/plan.js';
+	import { defaultPlanDay, planPins } from '#lib/collections/plan.js';
 	import { CatalogFilters, catalogStateFromParams } from '#lib/collections/catalog.svelte.js';
 	import CollectionMap from './CollectionMap.svelte';
 	import TripDayPlanner from './TripDayPlanner.svelte';
@@ -90,7 +90,10 @@
 		return () => clearTimeout(timer);
 	});
 
-	let selectedDay = $state<number | null>(null);
+	// An in-progress trip opens on today's day, fitted on the map.
+	let selectedDay = $state<number | null>(
+		untrack(() => (children ? null : defaultPlanDay(collection)))
+	);
 	let highlightedDay = $state<number | null>(null);
 
 	const pins = $derived(planPins(collection));
@@ -129,7 +132,7 @@
 			pinStyleToggle={Boolean(children) && !folder}
 			clusterEnabled={folder}
 			clusterOptions={{ radius: 300, maxZoom: 8, minPoints: 2 }}
-			autoFit={folder}
+			autoFit={folder || !children}
 			dayPicker={!children}
 			{onstale}
 		/>

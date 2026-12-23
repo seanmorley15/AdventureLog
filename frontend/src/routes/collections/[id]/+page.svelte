@@ -36,9 +36,12 @@
 	import type { LinkScope } from '#lib/components/collections/LinkItemsModal.svelte';
 	import {
 		canBulkSelect,
+		defaultPlanDay,
 		keepTripVisit,
 		placementType,
 		showsDayPlanner,
+		spanEndFromRecord,
+		type PlanObject,
 		type PlanObjectType
 	} from '#lib/collections/plan.js';
 	import CollectionRecommendationView from '#lib/components/collections/CollectionRecommendationView.svelte';
@@ -622,7 +625,8 @@
 		type: PlanObjectType,
 		objectId: string,
 		dayIndex: number | null,
-		isGlobal: boolean
+		isGlobal: boolean,
+		spanEnd: number | null = null
 	) {
 		if (!collection || !dayPlanner) return;
 		if (alreadyPlaced(type, objectId, dayIndex, isGlobal)) return;
@@ -634,7 +638,8 @@
 				object_id: objectId,
 				day_index: isGlobal ? null : dayIndex,
 				is_global: isGlobal,
-				is_optional: false
+				is_optional: false,
+				...(spanEnd ? { span_end_index: spanEnd } : {})
 			})
 		});
 		if (!response.ok) {
@@ -887,7 +892,29 @@
 
 	type CreateType = 'location' | 'transportation' | 'lodging' | 'note' | 'checklist';
 
+	// Mid-trip, the header "+" creates onto today's day; otherwise onto Ideas.
+	let createDay = $state<number | null>(null);
+	let createDayDate = $derived(
+		createDay == null
+			? null
+			: (collection?.itinerary_days?.find((day) => day.index === createDay)?.date ?? null)
+	);
+
+	async function placeNew(type: PlanObjectType, record: PlanObject) {
+		const day = createDay;
+		createDay = null;
+		if (day == null) return;
+		await placeItem(
+			type,
+			String(record.id),
+			day,
+			false,
+			type === 'lodging' || type === 'transportation' ? spanEndFromRecord(type, record, day) : null
+		);
+	}
+
 	function openCreate(type: CreateType) {
+		createDay = dayPlanner && collection ? defaultPlanDay(collection) : null;
 		if (type === 'location') {
 			adventureToEdit = null;
 			isLocationModalOpen = true;
@@ -1229,6 +1256,7 @@
 		}}
 		on:create={(e) => {
 			upsertCollectionItem('notes', e.detail);
+			void placeNew('note', e.detail);
 			noteToEdit = null;
 			isNoteModalOpen = false;
 		}}
@@ -1245,6 +1273,7 @@
 		user={data.user}
 		{collection}
 		locationToEdit={adventureToEdit}
+		initialPhotoDate={adventureToEdit ? null : createDayDate}
 		initialStep={locationModalInitialStep}
 		on:save={(e) => {
 			upsertCollectionItem('locations', e.detail);
@@ -1254,6 +1283,7 @@
 		}}
 		on:create={(e) => {
 			upsertCollectionItem('locations', e.detail);
+			void placeNew('location', e.detail);
 			adventureToEdit = null;
 			locationModalInitialStep = null;
 			isLocationModalOpen = false;
@@ -1270,6 +1300,7 @@
 		user={data.user}
 		{collection}
 		{transportationToEdit}
+		initialVisitDate={transportationToEdit ? null : createDayDate}
 		on:save={(e) => {
 			upsertCollectionItem('transportations', e.detail);
 			transportationToEdit = null;
@@ -1277,6 +1308,7 @@
 		}}
 		on:create={(e) => {
 			upsertCollectionItem('transportations', e.detail);
+			void placeNew('transportation', e.detail);
 			transportationToEdit = null;
 			isTransportationModalOpen = false;
 		}}
@@ -1299,6 +1331,7 @@
 		}}
 		on:create={(e) => {
 			upsertCollectionItem('checklists', e.detail);
+			void placeNew('checklist', e.detail);
 			checklistToEdit = null;
 			isChecklistModalOpen = false;
 		}}
@@ -1314,6 +1347,7 @@
 		{collection}
 		user={data.user}
 		{lodgingToEdit}
+		initialVisitDate={lodgingToEdit ? null : createDayDate}
 		on:save={(e) => {
 			upsertCollectionItem('lodging', e.detail);
 			lodgingToEdit = null;
@@ -1321,6 +1355,7 @@
 		}}
 		on:create={(e) => {
 			upsertCollectionItem('lodging', e.detail);
+			void placeNew('lodging', e.detail);
 			lodgingToEdit = null;
 			isLodgingModalOpen = false;
 		}}

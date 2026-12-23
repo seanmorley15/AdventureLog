@@ -17,6 +17,8 @@
 		canUnlinkPlace,
 		clockValue,
 		dateOnly,
+		directionsTarget,
+		directionsUrl,
 		markVisitedAction,
 		rowVisit,
 		tripVisitState,
@@ -325,6 +327,17 @@
 	const visit = $derived(shownVisit?.visit ?? null);
 	// A visit that has not started yet (older data) reads "Planned", not visited.
 	const planned = $derived(isLogged && visitIsPlanned(visit));
+
+	const directions = $derived(directionsTarget(row.type, row.object));
+	function openDirections() {
+		if (!directions) return;
+		const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+		window.open(
+			directionsUrl(directions.latitude, directions.longitude, apple),
+			'_blank',
+			'noopener,noreferrer'
+		);
+	}
 	const travelers = $derived(visit?.travelers ?? []);
 	// The trip's visits to this location (``tripVisitState``): green "Visited" when they include
 	// you, otherwise it names who went.
@@ -808,6 +821,13 @@
 						<li>
 							<button type="button" role="menuitem" onclick={() => onEditObject?.(row)}>
 								{$t('itinerary.edit_details')}
+							</button>
+						</li>
+					{/if}
+					{#if directions}
+						<li>
+							<button type="button" role="menuitem" onclick={openDirections}>
+								{$t('itinerary.directions')}
 							</button>
 						</li>
 					{/if}

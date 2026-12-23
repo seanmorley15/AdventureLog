@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type {
 		Collection,
@@ -21,7 +21,8 @@
 		searchPlaces
 	} from '#lib/map/places.js';
 	import { renderMarkdown } from '#lib/markdown.js';
-	import { errorMessage, indexedDays, planRequest } from '#lib/collections/plan.js';
+	import { defaultPlanDay, errorMessage, indexedDays, planRequest } from '#lib/collections/plan.js';
+	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 	import { checkDuplicateLocations } from '#lib/location-duplicates.js';
 	import DuplicateLocationPrompt from '#lib/components/locations/DuplicateLocationPrompt.svelte';
 	import { findCollectionMatch } from '#lib/recommendations/match.js';
@@ -78,8 +79,11 @@
 	let duplicateMatches = $state.raw<DuplicateLocationMatch[]>([]);
 	let descExpanded = $state(false);
 	const DESC_LIMIT = 220;
-	let dayIndex = $state<number | ''>('');
+	// Today's day while the trip is in progress, else Ideas ('').
+	const defaultDay = $derived(defaultPlanDay(collection) ?? '');
+	let dayIndex = $state<number | ''>(untrack(() => defaultPlanDay(collection) ?? ''));
 	const days = $derived(indexedDays(collection));
+	const dateFormat = $derived(dateFormatFromUser(user));
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let requestId = 0;
 
@@ -178,7 +182,7 @@
 			})
 		);
 		onAdded?.(location, item);
-		dayIndex = '';
+		dayIndex = defaultDay;
 		clear();
 	}
 
@@ -409,7 +413,12 @@
 							<option value="">{$t('itinerary.ideas')}</option>
 							{#each days as day (day.id)}
 								<option value={day.index}>
-									{$t('itinerary.day_n', { values: { n: day.index } })}
+									{[
+										$t('itinerary.day_n', { values: { n: day.index } }),
+										day.date ? formatDisplayDate(day.date, dateFormat, { year: '2-digit' }) : ''
+									]
+										.filter(Boolean)
+										.join(' · ')}
 								</option>
 							{/each}
 						</select>

@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { defaultPlanDay, directionsTarget, directionsUrl } from './plan';
+
+const trip = { start_date: '2026-12-20', end_date: '2026-12-24', timezone: 'UTC' };
+
+describe('defaultPlanDay', () => {
+	it("is today's day while the trip is in progress", () => {
+		expect(defaultPlanDay(trip, new Date('2026-12-22T12:00:00Z'))).toBe(3);
+	});
+	it('is null (Ideas) before and after the trip', () => {
+		expect(defaultPlanDay(trip, new Date('2026-12-19T12:00:00Z'))).toBeNull();
+		expect(defaultPlanDay(trip, new Date('2026-12-25T12:00:00Z'))).toBeNull();
+	});
+	it('is null without dates', () => {
+		expect(defaultPlanDay({ ...trip, start_date: null, end_date: null })).toBeNull();
+	});
+});
+
+describe('directions', () => {
+	it('builds Apple and Google URLs', () => {
+		expect(directionsUrl(1.5, -2.25, true)).toBe('https://maps.apple.com/?daddr=1.5,-2.25');
+		expect(directionsUrl(1.5, -2.25, false)).toBe(
+			'https://www.google.com/maps/dir/?api=1&destination=1.5,-2.25'
+		);
+	});
+	it('targets a point, a transport destination, or nothing', () => {
+		expect(directionsTarget('location', { latitude: '10.5', longitude: 20 } as never)).toEqual({
+			latitude: 10.5,
+			longitude: 20
+		});
+		expect(
+			directionsTarget('transportation', {
+				latitude: 1,
+				longitude: 1,
+				destination_latitude: 3,
+				destination_longitude: 4
+			} as never)
+		).toEqual({ latitude: 3, longitude: 4 });
+		expect(directionsTarget('location', { latitude: null, longitude: 2 } as never)).toBeNull();
+		expect(directionsTarget('note', { latitude: 1, longitude: 2 } as never)).toBeNull();
+	});
+});

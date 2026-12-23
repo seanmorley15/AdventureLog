@@ -31,7 +31,7 @@
 	let locating = $state(false);
 
 	const btnClass =
-		'btn btn-sm btn-square min-h-8 h-8 w-8 bg-transparent hover:bg-base-200/80 border-0 rounded-none shadow-none';
+		'btn btn-sm btn-square min-h-8 h-8 w-8 max-sm:h-11 max-sm:min-h-11 max-sm:w-11 bg-transparent hover:bg-base-200/80 border-0 rounded-none shadow-none';
 
 	function getFullscreenElement(): HTMLElement | null {
 		if (fullscreenTarget) return fullscreenTarget;
