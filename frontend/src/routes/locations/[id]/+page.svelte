@@ -857,7 +857,7 @@
 													<VisitMeta {visit} class="mt-2" />
 													{#if visit.notes}
 														<div class="mt-3 rounded-lg bg-base-200 p-3">
-															<p class="text-sm italic">"{visit.notes}"</p>
+															<p class="text-sm italic whitespace-pre-line">"{visit.notes}"</p>
 														</div>
 													{/if}
 

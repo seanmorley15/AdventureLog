@@ -1017,7 +1017,7 @@
 
 												{#if visit.notes}
 													<p
-														class="text-sm text-base-content/70 bg-base-100/80 p-2 rounded-lg mt-2 border border-base-300"
+														class="text-sm whitespace-pre-line text-base-content/70 bg-base-100/80 p-2 rounded-lg mt-2 border border-base-300"
 													>
 														{visit.notes}
 													</p>

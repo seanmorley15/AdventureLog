@@ -41,7 +41,7 @@
 	<textarea
 		id="{uid}-notes"
 		class="textarea textarea-bordered w-full mt-1 bg-base-100/80 focus:bg-base-100"
-		rows="3"
+		rows="5"
 		placeholder={$t('adventures.notes_placeholder') + '...'}
 		bind:value={notes}
 		{disabled}
