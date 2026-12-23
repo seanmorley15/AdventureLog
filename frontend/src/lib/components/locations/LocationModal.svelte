@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { createEventDispatcher, onMount, untrack } from 'svelte';
+	import { createEventDispatcher, onMount, tick, untrack } from 'svelte';
 	import type { Collection, Location, User } from '#lib/types.js';
 	import { t } from 'svelte-i18n';
 	import { normalizeBasemapType } from '#lib';
@@ -17,7 +17,11 @@
 
 	let modal: HTMLDialogElement;
 	let details: ReturnType<typeof LocationDetails> | null = $state(null);
+	let modalBox: HTMLDivElement;
 	let confirmingDiscard = $state(false);
+	let keepEditingButton: HTMLButtonElement | null = $state(null);
+	let discardButton: HTMLButtonElement | null = $state(null);
+	let focusBeforeDiscard: HTMLElement | null = null;
 	let googleMapsEnabled = $state(false);
 	let pendingGooglePhotoUrls: string[] = $state([]);
 
@@ -307,17 +311,35 @@
 	}
 
 	// Escape, the dialog's cancel and X ask first when the Details step has unsaved edits.
-	function requestClose() {
+	// Focus stays in the box while the confirm shows: every later Escape is the box's keydown, never
+	// a dialog cancel the browser may refuse to let us prevent.
+	async function requestClose() {
+		if (confirmingDiscard) return;
 		if (details?.isDirty()) {
+			focusBeforeDiscard = document.activeElement as HTMLElement | null;
 			confirmingDiscard = true;
+			await tick();
+			keepEditingButton?.focus();
 			return;
 		}
 		close();
 	}
 
+	// Back to where the user was, or to the box, so focus never drops to the page.
+	function keepEditing() {
+		confirmingDiscard = false;
+		const target = focusBeforeDiscard;
+		focusBeforeDiscard = null;
+		if (target?.isConnected && target !== document.body) {
+			target.focus();
+		} else {
+			modalBox.focus();
+		}
+	}
+
 	function handleEscape() {
 		if (confirmingDiscard) {
-			confirmingDiscard = false;
+			keepEditing();
 			return;
 		}
 		requestClose();
@@ -328,6 +350,10 @@
 			// Handled here, so the dialog does not also fire its cancel for the same press.
 			event.preventDefault();
 			handleEscape();
+		} else if (event.key === 'Tab' && confirmingDiscard) {
+			// The confirm's two buttons are the only stops while it shows.
+			event.preventDefault();
+			(document.activeElement === keepEditingButton ? discardButton : keepEditingButton)?.focus();
 		}
 	}
 </script>
@@ -340,14 +366,22 @@
 	id="my_modal_1"
 	class="modal modal-bottom md:modal-middle backdrop-blur-xs"
 	oncancel={(event) => {
+		// The browser may make a repeated cancel non-cancelable and close the dialog anyway: then close
+		// for real, so the parent is told.
+		if (!event.cancelable) {
+			close();
+			return;
+		}
 		event.preventDefault();
 		handleEscape();
 	}}
+	onclose={close}
 >
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
 		class="modal-box location-modal-box relative w-11/12 max-w-6xl bg-base-100 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
+		bind:this={modalBox}
 		role="dialog"
 		aria-labelledby="location-modal-title"
 		onkeydown={handleKeydown}
@@ -586,16 +620,15 @@
 							{$t('adventures.discard_changes_body')}
 						</p>
 						<div class="card-actions justify-end">
-							<!-- svelte-ignore a11y_autofocus -->
 							<button
+								bind:this={keepEditingButton}
 								type="button"
 								class="btn btn-ghost"
-								autofocus
-								onclick={() => (confirmingDiscard = false)}
+								onclick={keepEditing}
 							>
 								{$t('adventures.keep_editing')}
 							</button>
-							<button type="button" class="btn btn-error" onclick={close}>
+							<button bind:this={discardButton} type="button" class="btn btn-error" onclick={close}>
 								{$t('adventures.discard')}
 							</button>
 						</div>
