@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { saveLocation } from './location-save';
+import { InvalidLinkError, normalizeLink, saveLocation } from './location-save';
 
 function mockFetch() {
 	const fetchMock = vi.fn().mockResolvedValue({
@@ -40,5 +40,55 @@ describe('saveLocation', () => {
 		const fetchMock = mockFetch();
 		await saveLocation({ location: { name: 'New place', category: null } });
 		expect(sentBody(fetchMock)).not.toHaveProperty('category');
+	});
+});
+
+describe('normalizeLink', () => {
+	it('adds https:// to a bare address', () => {
+		expect(normalizeLink('www.example.com')).toBe('https://www.example.com');
+		expect(normalizeLink('example.com/x')).toBe('https://example.com/x');
+		expect(normalizeLink('example.com:8080/x')).toBe('https://example.com:8080/x');
+	});
+
+	it('keeps an http(s) link as written, trimmed', () => {
+		expect(normalizeLink('http://example.com/a?b=1')).toBe('http://example.com/a?b=1');
+		expect(normalizeLink('  https://example.com  ')).toBe('https://example.com');
+	});
+
+	it('treats blank as no link', () => {
+		expect(normalizeLink('')).toBeNull();
+		expect(normalizeLink('   ')).toBeNull();
+	});
+
+	it.each(['javascript:alert(1)', 'mailto:x@y', 'ftp://example.com', 'not a url', 'hello'])(
+		'throws InvalidLinkError for %s',
+		(value) => {
+			expect(() => normalizeLink(value)).toThrow(InvalidLinkError);
+		}
+	);
+});
+
+describe('saveLocation link', () => {
+	it('saves a bare address with https://', async () => {
+		const fetchMock = mockFetch();
+		await saveLocation({ location: { name: 'Cafe', link: 'www.example.com' } });
+		expect(sentBody(fetchMock).link).toBe('https://www.example.com');
+	});
+
+	it('sends null for a cleared link', async () => {
+		const fetchMock = mockFetch();
+		await saveLocation({ location: { name: 'Cafe', link: '' }, locationToEdit: { id: 'loc-1' } });
+		expect(sentBody(fetchMock).link).toBeNull();
+	});
+
+	it('saves nothing when the link is invalid, so the stored link survives', async () => {
+		const fetchMock = mockFetch();
+		await expect(
+			saveLocation({
+				location: { name: 'Cafe', link: 'not a url' },
+				locationToEdit: { id: 'loc-1' }
+			})
+		).rejects.toBeInstanceOf(InvalidLinkError);
+		expect(fetchMock).not.toHaveBeenCalled();
 	});
 });

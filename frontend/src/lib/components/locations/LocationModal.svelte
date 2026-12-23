@@ -16,6 +16,8 @@
 	let storedInitialVisitDate: string | null = $state(null);
 
 	let modal: HTMLDialogElement;
+	let details: ReturnType<typeof LocationDetails> | null = $state(null);
+	let confirmingDiscard = $state(false);
 	let googleMapsEnabled = $state(false);
 	let pendingGooglePhotoUrls: string[] = $state([]);
 
@@ -130,7 +132,7 @@
 
 	function handleDetailsBack() {
 		if (isEditMode) {
-			close();
+			requestClose();
 			return;
 		}
 		setStep(0);
@@ -210,8 +212,9 @@
 			price: locationToEdit?.price ?? null,
 			price_currency: locationToEdit?.price_currency ?? null,
 			is_public: locationToEdit?.is_public ?? false,
-			latitude: locationToEdit?.latitude ?? NaN,
-			longitude: locationToEdit?.longitude ?? NaN,
+			// The point clicked on a map: set before Details mounts, so the form starts there.
+			latitude: locationToEdit?.latitude ?? initialLatLng?.lat ?? NaN,
+			longitude: locationToEdit?.longitude ?? initialLatLng?.lng ?? NaN,
 			location: locationToEdit?.location || null,
 			images: locationToEdit?.images || [],
 			user: locationToEdit?.user || null,
@@ -258,15 +261,6 @@
 		modal = document.getElementById('my_modal_1') as HTMLDialogElement;
 		modal?.showModal();
 
-		// Ensure step is correct after mount (covers initialLatLng assigned below)
-		if (initialLatLng) {
-			location.latitude = initialLatLng.lat;
-			location.longitude = initialLatLng.lng;
-			if (!isEditMode) {
-				setStep(1);
-			}
-		}
-
 		if (!isEditMode && locationToEdit) {
 			initPendingGooglePhotosFromPrefill(locationToEdit);
 		}
@@ -304,28 +298,48 @@
 		dispatch('close');
 	}
 
+	// Escape, the dialog's cancel and X ask first when the Details step has unsaved edits.
+	function requestClose() {
+		if (details?.isDirty()) {
+			confirmingDiscard = true;
+			return;
+		}
+		close();
+	}
+
+	function handleEscape() {
+		if (confirmingDiscard) {
+			confirmingDiscard = false;
+			return;
+		}
+		requestClose();
+	}
+
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
-			close();
+			// Handled here, so the dialog does not also fire its cancel for the same press.
+			event.preventDefault();
+			handleEscape();
 		}
 	}
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <!-- Escape with focus anywhere (also on the page, once a removed row took it) is the dialog's cancel:
-	close the same way as the Close button, so the parent hears about saves and unmounts it. -->
+	close the same way as the Close button (asking first over unsaved edits), so the parent hears about
+	saves and unmounts it. -->
 <dialog
 	id="my_modal_1"
 	class="modal modal-bottom md:modal-middle backdrop-blur-xs"
 	oncancel={(event) => {
 		event.preventDefault();
-		close();
+		handleEscape();
 	}}
 >
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
-		class="modal-box location-modal-box w-11/12 max-w-6xl bg-base-100 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
+		class="modal-box location-modal-box relative w-11/12 max-w-6xl bg-base-100 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
 		role="dialog"
 		aria-labelledby="location-modal-title"
 		onkeydown={handleKeydown}
@@ -417,7 +431,7 @@
 					class="btn btn-ghost btn-square shrink-0"
 					aria-label={$t('about.close')}
 					title={$t('about.close')}
-					onclick={close}
+					onclick={requestClose}
 				>
 					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path
@@ -475,6 +489,7 @@
 			{/if}
 			{#if steps[1].selected}
 				<LocationDetails
+					bind:this={details}
 					currentUser={user}
 					initialLocation={location}
 					{collection}
@@ -540,6 +555,43 @@
 				/>
 			{/if}
 		</div>
+
+		{#if confirmingDiscard}
+			<div
+				class="absolute inset-0 z-50 flex items-center justify-center bg-base-300/70 p-4 backdrop-blur-xs"
+			>
+				<div
+					class="card w-full max-w-sm bg-base-100 border border-base-300 shadow-2xl"
+					role="alertdialog"
+					aria-modal="true"
+					aria-labelledby="discard-changes-title"
+					aria-describedby="discard-changes-body"
+				>
+					<div class="card-body gap-3">
+						<h2 id="discard-changes-title" class="card-title">
+							{$t('adventures.discard_changes_title')}
+						</h2>
+						<p id="discard-changes-body" class="text-base-content/80">
+							{$t('adventures.discard_changes_body')}
+						</p>
+						<div class="card-actions justify-end">
+							<!-- svelte-ignore a11y_autofocus -->
+							<button
+								type="button"
+								class="btn btn-ghost"
+								autofocus
+								onclick={() => (confirmingDiscard = false)}
+							>
+								{$t('adventures.keep_editing')}
+							</button>
+							<button type="button" class="btn btn-error" onclick={close}>
+								{$t('adventures.discard')}
+							</button>
+						</div>
+					</div>
+				</div>
+			</div>
+		{/if}
 	</div>
 </dialog>
 

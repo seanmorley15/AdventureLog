@@ -9,7 +9,7 @@
 	import TagComplete from '../TagComplete.svelte';
 	import { DEFAULT_CURRENCY, toMoneyValue } from '#lib/money.js';
 	import { normalizeBasemapType } from '#lib';
-	import { saveLocation } from '#lib/location-save.js';
+	import { InvalidLinkError, saveLocation } from '#lib/location-save.js';
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
 	import DuplicateLocationPrompt from './DuplicateLocationPrompt.svelte';
 	import { addToast } from '#lib/toasts.js';
@@ -60,6 +60,7 @@
 	let ownerUser: User | null = $state(null);
 	let isSaving = $state(false);
 	let isInitializing = $state(true);
+	let linkError = $state('');
 	const duplicates = new LocationDuplicateChecker();
 
 	function toFiniteNumber(value: unknown): number | null {
@@ -142,6 +143,43 @@
 		location.location = displayName;
 	}
 
+	// What the fields held when the form opened (or last saved). The modal asks before closing
+	// over anything that differs.
+	type FormFields = ReturnType<typeof formFields>;
+	let savedFields: FormFields | null = null;
+
+	function formFields() {
+		return {
+			name: location.name,
+			category: location.category?.id || location.category?.name || '',
+			rating: Number.isNaN(location.rating) ? null : location.rating,
+			price: location.price,
+			price_currency: location.price === null ? null : location.price_currency,
+			is_public: location.is_public,
+			link: location.link,
+			description: location.description,
+			latitude: location.latitude,
+			longitude: location.longitude,
+			location: location.location,
+			tags: location.tags
+		};
+	}
+
+	export function isDirty(): boolean {
+		return savedFields !== null && JSON.stringify(formFields()) !== JSON.stringify(savedFields);
+	}
+
+	// The map fills in the display name for a clicked point by itself: that is not an edit.
+	function handleMapInitialized() {
+		if (!savedFields) return;
+		savedFields = {
+			...savedFields,
+			latitude: location.latitude,
+			longitude: location.longitude,
+			location: location.location
+		};
+	}
+
 	function handleLocationClear() {
 		location.latitude = null;
 		location.longitude = null;
@@ -173,6 +211,7 @@
 			return;
 		}
 
+		linkError = '';
 		isSaving = true;
 		try {
 			const savedLocation = await saveLocation({
@@ -195,12 +234,18 @@
 				collections: savedLocation.collections || location.collections || []
 			};
 		} catch (error) {
+			if (error instanceof InvalidLinkError) {
+				linkError = $t('adventures.invalid_link');
+				document.getElementById('link')?.focus();
+				return;
+			}
 			addToast('error', error instanceof Error ? error.message : 'Failed to save location');
 			return;
 		} finally {
 			isSaving = false;
 		}
 
+		savedFields = formFields();
 		dispatch('save', {
 			...location
 		});
@@ -283,6 +328,7 @@
 		// Mark initialization complete after a small delay to let effects settle
 		setTimeout(() => {
 			isInitializing = false;
+			savedFields = formFields();
 		}, 0);
 	});
 </script>
@@ -394,9 +440,16 @@
 								type="url"
 								id="link"
 								bind:value={location.link}
+								oninput={() => (linkError = '')}
 								class="input w-full"
+								class:input-error={linkError}
 								placeholder="https://example.com"
+								aria-invalid={linkError ? 'true' : undefined}
+								aria-describedby={linkError ? 'link-error' : undefined}
 							/>
+							{#if linkError}
+								<p id="link-error" class="mt-1 text-sm text-error" role="alert">{linkError}</p>
+							{/if}
 						</div>
 
 						<!-- Public Toggle -->
@@ -491,6 +544,7 @@
 					displayNamePosition="before"
 					on:update={handleLocationUpdate}
 					on:clear={handleLocationClear}
+					on:initialized={handleMapInitialized}
 				/>
 			</div>
 		</div>

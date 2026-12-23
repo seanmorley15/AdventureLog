@@ -179,7 +179,12 @@
 		mapZoom = 14;
 		searchQuery = selection.location || selection.name || '';
 		displayName = selection.location || selection.name;
-		await performDetailedReverseGeocode(selection.lat, selection.lng);
+		// A saved display name is the user's (#981): opening the form only fills in city, region and
+		// country. Moving the pin afterwards still names the new spot.
+		await performDetailedReverseGeocode(selection.lat, selection.lng, 'single', {
+			keepDisplayName: Boolean(selection.location?.trim())
+		});
+		dispatch('initialized');
 	}
 
 	async function applyInitialTransportationLocations() {
@@ -586,7 +591,8 @@
 	async function performDetailedReverseGeocode(
 		lat: number,
 		lng: number,
-		target: 'single' | 'start' | 'end' = 'single'
+		target: 'single' | 'start' | 'end' = 'single',
+		{ keepDisplayName = false }: { keepDisplayName?: boolean } = {}
 	) {
 		try {
 			const response = await fetch(`/api/places/reverse/?lat=${lat}&lon=${lng}`);
@@ -625,6 +631,8 @@
 					startLocationData = metaData;
 				} else if (target === 'end') {
 					endLocationData = metaData;
+				} else if (keepDisplayName) {
+					locationData = metaData;
 				} else {
 					locationData = metaData;
 					const resolvedLocationName = (data.location_name || '').trim();

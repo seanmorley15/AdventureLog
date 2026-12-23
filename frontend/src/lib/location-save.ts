@@ -16,17 +16,35 @@ function toFixedCoordinate(value: unknown): number | null {
 	return Number(parsed.toFixed(6));
 }
 
-function sanitizeLink(value: unknown): string | null {
-	if (!value || typeof value !== 'string' || !value.trim()) {
-		return null;
+/** A link the form cannot save. The form shows it next to the field and keeps the saved link. */
+export class InvalidLinkError extends Error {
+	constructor(value: string) {
+		super(`Not a web address: ${value}`);
+		this.name = 'InvalidLinkError';
 	}
+}
 
+/**
+ * The link to save: blank is no link, a bare address like `www.example.com` gets `https://`,
+ * and only http(s) links are kept. Anything else throws `InvalidLinkError`, never null, so a
+ * typo can't wipe the link already saved.
+ */
+export function normalizeLink(value: string): string | null {
+	const trimmed = value.trim();
+	if (!trimmed) return null;
+
+	// `name:` starts a scheme, unless a digit follows (a port, as in example.com:8080).
+	const hasScheme = /^[a-z][a-z\d+.-]*:(?!\d)/i.test(trimmed);
+	let url: URL;
 	try {
-		new URL(value);
-		return value;
+		url = new URL(hasScheme ? trimmed : `https://${trimmed}`);
 	} catch {
-		return null;
+		throw new InvalidLinkError(trimmed);
 	}
+	if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new InvalidLinkError(trimmed);
+	// A bare word ("hello") is not an address; a typed http(s):// link is taken as written.
+	if (!hasScheme && !url.hostname.includes('.')) throw new InvalidLinkError(trimmed);
+	return hasScheme ? trimmed : `https://${trimmed}`;
 }
 
 function parseApiError(errorData: unknown): string {
@@ -43,7 +61,7 @@ export async function saveLocation({
 		...location,
 		latitude: toFixedCoordinate(location.latitude),
 		longitude: toFixedCoordinate(location.longitude),
-		link: sanitizeLink(location.link),
+		link: normalizeLink(location.link ?? ''),
 		description:
 			typeof location.description === 'string' && location.description.trim()
 				? location.description
