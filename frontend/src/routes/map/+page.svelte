@@ -192,8 +192,9 @@
 		} else if (activity.collection) {
 			href = `/collections/${activity.collection}`;
 		} else if (activity.visit) {
-			const response = await fetch(`/api/visits/${activity.visit}/`);
-			const visit = response.ok ? await response.json() : null;
+			const visit = await fetch(`/api/visits/${activity.visit}/`)
+				.then((response) => (response.ok ? response.json() : null))
+				.catch(() => null);
 			if (visit?.location) href = `/locations/${visit.location}#visit-${activity.visit}`;
 		}
 		trackHrefs[activity.id] = href;

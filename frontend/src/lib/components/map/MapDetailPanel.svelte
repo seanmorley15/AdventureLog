@@ -3,6 +3,7 @@
 
 	import { createEventDispatcher } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import { formatDistance } from '#lib';
 	import { renderMarkdown } from '#lib/markdown.js';
 	import { shownRating } from '#lib/rating.js';
 	import CardRating from '#lib/components/cards/parts/CardRating.svelte';
@@ -124,13 +125,8 @@
 		return '$'.repeat(Math.min(priceLevel, 4));
 	}
 
-	function formatDistance(km: number | null | undefined, metric: boolean) {
-		if (km === null || km === undefined) return '';
-		if (metric) {
-			return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
-		}
-		const miles = km / 1.60934;
-		return miles < 0.1 ? `${Math.round(miles * 5280)} ft` : `${miles.toFixed(1)} mi`;
+	function distanceLabel(km: number | null | undefined, metric: boolean) {
+		return km == null ? '' : formatDistance(metric ? 'metric' : 'imperial', km * 1000);
 	}
 
 	function openPhotoUrls(urls: string[], title: string, subtitle = '', startIndex = 0) {
@@ -395,7 +391,7 @@
 					{#if recommendation.distance_km != null}
 						<div class="badge badge-ghost badge-sm">
 							<MapMarker class="w-3 h-3" />
-							{formatDistance(recommendation.distance_km, isMetric)}
+							{distanceLabel(recommendation.distance_km, isMetric)}
 						</div>
 					{/if}
 					{#if recommendation.price_level}
