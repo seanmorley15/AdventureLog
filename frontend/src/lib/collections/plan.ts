@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 import { apiErrorMessage } from '#lib/api/index.js';
-import { defaultTimezone } from '#lib/dateUtils.js';
+import { defaultTimezone, toLocalDatetime } from '#lib/dateUtils.js';
 import type {
 	Checklist,
 	Collection,
@@ -507,13 +507,20 @@ export function spanEndFromRecord(
 	startIndex: number,
 	dayCount: number
 ): number | null {
+	// Times are saved in UTC; an all-day record has no zone.
+	const localDay = (value: string | null, zone: string | null) =>
+		dateOnly(zone ? toLocalDatetime(value, zone) : value);
 	let extra = 0;
 	if (type === 'lodging') {
 		const lodging = record as Lodging;
-		extra = daysBetween(dateOnly(lodging.check_in), dateOnly(lodging.check_out)) - 1;
+		const zone = lodging.timezone;
+		extra = daysBetween(localDay(lodging.check_in, zone), localDay(lodging.check_out, zone)) - 1;
 	} else if (type === 'transportation') {
 		const transport = record as Transportation;
-		extra = daysBetween(dateOnly(transport.date), dateOnly(transport.end_date));
+		extra = daysBetween(
+			localDay(transport.date, transport.start_timezone),
+			localDay(transport.end_date, transport.end_timezone || transport.start_timezone)
+		);
 	}
 	if (extra <= 0) return null;
 	return Math.min(startIndex + extra, dayCount);

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { CollectionItineraryDay } from '#lib/types.js';
+import type { CollectionItineraryDay, Lodging, Transportation } from '#lib/types.js';
 import {
 	canUnlinkPlace,
 	dayLink,
@@ -11,6 +11,7 @@ import {
 	rememberedOnTrip,
 	rememberedTravelers,
 	rememberTravelers,
+	spanEndFromRecord,
 	travelersToSend,
 	tripDayOf,
 	tripToday,
@@ -373,5 +374,25 @@ describe('tripDayOf', () => {
 
 	it('is null without dates', () => {
 		expect(tripDayOf({ ...trip, end_date: null }, new Date('2026-03-03T00:00:00Z'))).toBeNull();
+	});
+});
+
+describe('spanEndFromRecord', () => {
+	it('counts days in the zone the times were entered in', () => {
+		// 5 PM to 8 PM in New York crosses midnight in UTC.
+		const evening = {
+			date: '2026-11-10T22:00:00Z',
+			end_date: '2026-11-11T01:00:00Z',
+			start_timezone: 'America/New_York',
+			end_timezone: 'America/New_York'
+		} as Transportation;
+		expect(spanEndFromRecord('transportation', evening, 2, 5)).toBeNull();
+		// Monday 3 PM to Wednesday 10 AM in Sydney is two nights.
+		const stay = {
+			check_in: '2026-11-09T04:00:00Z',
+			check_out: '2026-11-10T23:00:00Z',
+			timezone: 'Australia/Sydney'
+		} as Lodging;
+		expect(spanEndFromRecord('lodging', stay, 2, 5)).toBe(3);
 	});
 });
