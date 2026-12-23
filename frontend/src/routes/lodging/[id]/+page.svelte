@@ -32,7 +32,7 @@
 	import OpenInNew from '~icons/mdi/open-in-new';
 	import CashMultiple from '~icons/mdi/cash-multiple';
 	import CardAccountDetails from '~icons/mdi/card-account-details';
-	import { dateFormatFromUser } from '#lib/dateFormat.js';
+	import { dateFormatFromUser, formatDisplayDateTime } from '#lib/dateFormat.js';
 	import LodgingModal from '#lib/components/lodging/LodgingModal.svelte';
 	import { DEFAULT_CURRENCY, formatMoney, toMoneyValue } from '#lib/money.js';
 	import ExternalMapLinks from '#lib/components/shared/ExternalMapLinks.svelte';
@@ -97,7 +97,7 @@
 			if (!dateStr || isAllDayEntry(dateStr, timezone)) return null;
 			const dt = DateTime.fromISO(dateStr, { zone: timezone ?? 'UTC' });
 			if (!dt.isValid) return null;
-			return dt.setZone(localTimeZone).toLocaleString(DateTime.DATETIME_MED);
+			return formatDisplayDateTime(dt.toUTC().toISO(), dateFormat, localTimeZone);
 		};
 
 		const inLocal = formatLocal(checkIn);

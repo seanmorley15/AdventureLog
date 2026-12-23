@@ -34,7 +34,7 @@
 	import OpenInNew from '~icons/mdi/open-in-new';
 	import MapMarkerDistanceIcon from '~icons/mdi/map-marker-distance';
 	import CardAccountDetails from '~icons/mdi/card-account-details';
-	import { dateFormatFromUser } from '#lib/dateFormat.js';
+	import { dateFormatFromUser, formatDisplayDateTime } from '#lib/dateFormat.js';
 	import TransportationModal from '#lib/components/transportation/TransportationModal.svelte';
 	import CashMultiple from '~icons/mdi/cash-multiple';
 	import { DEFAULT_CURRENCY, formatMoney, toMoneyValue } from '#lib/money.js';
@@ -213,7 +213,7 @@
 			if (!dateStr || isAllDayEntry(dateStr, zone)) return null;
 			const dt = DateTime.fromISO(dateStr, { zone: zone ?? 'UTC' });
 			if (!dt.isValid) return null;
-			return dt.setZone(localTimeZone).toLocaleString(DateTime.DATETIME_MED);
+			return formatDisplayDateTime(dt.toUTC().toISO(), dateFormat, localTimeZone);
 		};
 
 		const startLocal = formatLocal(start, startTimezone);

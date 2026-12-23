@@ -575,7 +575,7 @@
 						type="text"
 						bind:value={imageSearch}
 						class="input flex-1"
-						placeholder="Search Wikipedia for images"
+						placeholder={$t('adventures.search_wikipedia_images')}
 						disabled={isLoading}
 					/>
 					<button
@@ -709,7 +709,7 @@
 							>
 								<img
 									src={url}
-									alt="Google place"
+									alt={$t('adventures.google_place_alt')}
 									class="w-full h-full object-cover"
 									loading="lazy"
 								/>
@@ -771,7 +771,7 @@
 
 		<!-- Image Gallery -->
 		{#if shownImages.length > 0}
-			<div class="divider">Current Images</div>
+			<div class="divider">{$t('adventures.current_images')}</div>
 			<div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
 				{#each shownImages as image, i (image.id ?? image.image ?? `img-${i}`)}
 					<div class="relative group">
@@ -782,7 +782,7 @@
 						>
 							<img
 								src={image.image}
-								alt="Uploaded content"
+								alt={$t('adventures.uploaded_content_alt')}
 								class="w-full h-full object-cover transition-transform group-hover:scale-105"
 								loading="lazy"
 							/>

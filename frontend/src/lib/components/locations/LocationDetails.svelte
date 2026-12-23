@@ -411,7 +411,7 @@
 								id="name"
 								bind:value={location.name}
 								class="input w-full"
-								placeholder="Enter location name"
+								placeholder={$t('adventures.enter_location_name')}
 								required
 							/>
 						</div>

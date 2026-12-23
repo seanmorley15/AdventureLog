@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import { page } from '$app/state';
+	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 	import { addToast, type ToastAction } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import {
@@ -242,7 +244,8 @@
 
 	function dates(row: CollectionMembership) {
 		if (!row.start_date) return '';
-		const fmt = (d: string) => new Date(d).toLocaleDateString(undefined, { timeZone: 'UTC' });
+		const pref = dateFormatFromUser(page.data.user);
+		const fmt = (d: string) => formatDisplayDate(d, pref);
 		return row.end_date ? `${fmt(row.start_date)} – ${fmt(row.end_date)}` : fmt(row.start_date);
 	}
 </script>

@@ -1829,7 +1829,7 @@
 						<section class="rounded-2xl border border-base-300/70 bg-base-100 p-5 shadow-sm sm:p-6">
 							<h2 class="mb-4 flex items-center gap-2 text-lg font-semibold">
 								<TextBoxOutline class="h-5 w-5 text-primary" />
-								Description
+								{$t('adventures.description')}
 							</h2>
 							<article class="prose max-w-none">
 								{@html renderMarkdown(collection.description)}
