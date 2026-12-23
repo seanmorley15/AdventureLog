@@ -189,7 +189,10 @@ from PIL import Image as PILImage
 from pypdf import PdfReader
 from rest_framework.test import APIClient
 
-from adventures.models import Category, Checklist, ChecklistItem, Lodging, Transportation, Visit
+from djmoney.money import Money
+
+from adventures.models import Activity, Category, Checklist, ChecklistItem, ContentImage, Lodging, Trail, Transportation, Visit
+from integrations.models import ImmichIntegration
 from adventures.services.exports.pdf import PdfOptions, get_collection_for_pdf
 from adventures.services.exports.pdf import maps
 from adventures.services.exports.pdf.data import cost_summary
@@ -422,6 +425,76 @@ class TripBookTravelersTests(BookFixtureMixin, TestCase):
         self.assertIn('Visited Jun 12', text)
         # Not "Visited Jun 13 – Jun 12": both bounds are read by the one rule.
         self.assertNotIn('Visited Jun 13', text)
+
+
+class TripBookAfterTheTripTests(BookFixtureMixin, TestCase):
+    """Once a trip has ended, its days print what happened, and the bookings and costs follow them (Q10)."""
+
+    def setUp(self):
+        self.make_users()
+        self.trip = self.make_trip()
+        days = {day.date: day for day in self.trip.itinerary_days.all()}
+        visit = Visit.objects.create(
+            location=self.eiffel, start_date=utc(2026, 6, 12, 17, 30), end_date=utc(2026, 6, 12, 19),
+            timezone='Europe/Paris', rating=5, cost=Money(31, 'EUR'), notes='Sunset from the top.\n\nWindy but clear.',
+        )
+        visit.travelers.set([self.user])
+        Activity.objects.create(
+            user=self.user, day=days[date(2026, 6, 13)], name='Seine walk', sport_type='Walk',
+            distance=5200, moving_time=timedelta(hours=1, minutes=5),
+        )
+        Trail.objects.create(
+            user=self.user, day=days[date(2026, 6, 13)], name='Canal Saint-Martin loop', link='https://trails.example/canal',
+        )
+
+    def _pages(self):
+        data = build_collection_pdf(
+            get_collection_for_pdf(self.trip.id), options=PdfOptions(paper='a4', photos=False, journal=False),
+            viewer=self.user,
+        )
+        logging.getLogger('pypdf').setLevel(logging.CRITICAL)
+        return [page.extract_text() for page in PdfReader(io.BytesIO(data)).pages]
+
+    @staticmethod
+    def _page_of(pages, text):
+        return next(index for index, page in enumerate(pages) if text in page)
+
+    def test_completed_trip_book_day_page_lists_visit_notes_and_activities(self):
+        pages = self._pages()
+        day_one, day_two, day_three = (self._page_of(pages, d) for d in ('FRIDAY, JUN 12', 'SATURDAY, JUN 13', 'Sunday, June 14'))
+        for expected in ('What happened', 'Eiffel Tower', 'Visited Jun 12', '7:30 PM', 'Rating 5/5', '31.00 EUR',
+                         'Sunset from the top.', 'Windy but clear.'):
+            self.assertIn(expected, pages[day_one])
+        for expected in ('What happened', 'Seine walk', '5.2 km', '1h 05m', 'Trail: Canal Saint-Martin loop', 'The plan'):
+            self.assertIn(expected, pages[day_two])
+        # A day with nothing logged keeps its plan (P9-b).
+        self.assertNotIn('What happened', pages[day_three])
+        # Everything planned is still there, and the bookings and costs come after the days.
+        text = '\n'.join(pages)
+        for expected in ('Hotel du Marais', 'AF1234', 'Reminders', 'Louvre Museum'):
+            self.assertIn(expected, text)
+        self.assertGreater(self._page_of(pages, 'Bookings and costs in one place.'), day_three)
+
+    def test_upcoming_trip_book_layout_unchanged(self):
+        with mock.patch('django.utils.timezone.now', return_value=utc(2026, 6, 1, 12)):
+            pages = self._pages()
+        text = '\n'.join(pages)
+        for missing in ('What happened', 'The plan', 'Sunset from the top.', 'Seine walk', 'Canal Saint-Martin loop'):
+            self.assertNotIn(missing, text)
+        self.assertLess(self._page_of(pages, 'Bookings and costs in one place.'), self._page_of(pages, 'FRIDAY, JUN 12'))
+
+    def test_a_linked_immich_photo_prints_and_one_that_cannot_be_fetched_is_left_out(self):
+        photo = ContentImage.objects.create(
+            user=self.user, immich_id='asset-1', content_type=ContentType.objects.get_for_model(Location), object_id=self.eiffel.id,
+        )
+        ImmichIntegration.objects.create(user=self.user, server_url='http://127.0.0.1:9/api', api_key='key')
+        jpeg = io.BytesIO()
+        PILImage.new('RGB', (40, 30), 'red').save(jpeg, 'JPEG')
+        with mock.patch('adventures.services.images.metadata.fetch_immich_preview', return_value=jpeg.getvalue()):
+            self.assertEqual(MediaCache().photo(photo).width, 40)
+        # Nothing listens on port 9: the photo is left out and the book is still made.
+        self.assertIsNone(MediaCache().photo(photo))
+        self.assertTrue(self.build(self.trip).startswith(b'%PDF'))
 
 
 def utc(year, month, day, hour=0, minute=0):

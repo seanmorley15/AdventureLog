@@ -39,30 +39,55 @@ def _encode(image: PILImage.Image) -> Photo:
     return Photo(buffer.getvalue(), image.width, image.height)
 
 
+def printable(content_image) -> bool:
+    """Whether a photo can go in the book: an uploaded file, or one linked from Immich."""
+    return bool(content_image.image or content_image.immich_id)
+
+
 class MediaCache:
     """Loads and shrinks the photos of one book. With ``enabled`` off every lookup answers None."""
 
     def __init__(self, enabled: bool = True):
         self.enabled = enabled
         self._cache: Dict[Any, Optional[Photo]] = {}
+        self._immich: Dict[Any, Any] = {}
 
     @staticmethod
     def _stored_image(obj):
         """
-        The best uploaded image of a record: its primary one, else the first with a file. A story's
+        The best image of a record: its primary one, else the first that can be printed. A story's
         place also holds its visits' photos (``gallery``), which are never its primary.
         """
-        images = [i for i in obj.images.all() if i.image]
+        images = [i for i in obj.images.all() if printable(i)]
         if not images:
             return None
         return next((i for i in images if i.is_primary and getattr(i, 'gallery_visit', None) is None), images[0])
+
+    def _open(self, content_image):
+        """
+        The photo's bytes: its file, else the preview its owner's Immich server serves (the web
+        shows that size too). None when a linked photo cannot be fetched: the book goes without it.
+        """
+        if content_image.image:
+            return content_image.image.open('rb')
+        from adventures.services.images.metadata import fetch_immich_preview
+        from integrations.facade import immich_integration_for
+
+        if content_image.user_id not in self._immich:
+            self._immich[content_image.user_id] = immich_integration_for(content_image.user_id)
+        data = fetch_immich_preview(self._immich[content_image.user_id], content_image.immich_id)
+        return io.BytesIO(data) if data else None
 
     def _load(self, content_image, key: Any, size: int, crop: Optional[tuple[float, float]] = None) -> Optional[Photo]:
         if key in self._cache:
             return self._cache[key]
         photo = None
         try:
-            with content_image.image.open('rb') as fh, PILImage.open(fh) as source:
+            fh = self._open(content_image)
+            if fh is None:
+                self._cache[key] = None
+                return None
+            with fh, PILImage.open(fh) as source:
                 source = ImageOps.exif_transpose(source)
                 if crop:
                     # Fill a box of this width:height ratio, cutting the overflow off the edges.
@@ -84,13 +109,19 @@ class MediaCache:
         if not self.enabled:
             return None
         image = self._stored_image(obj)
-        return self._load(image, ('thumb', image.pk), THUMB_PX) if image else None
+        return self.photo(image) if image else None
+
+    def photo(self, content_image) -> Optional[Photo]:
+        """A small copy of one photo, or None."""
+        if not self.enabled:
+            return None
+        return self._load(content_image, ('thumb', content_image.pk), THUMB_PX)
 
     def cover(self, collection, width: float, height: float) -> Optional[Photo]:
         """The cover photo cropped to ``width`` x ``height`` (points), or None."""
         if not self.enabled:
             return None
         image = collection.primary_image
-        if not image or not image.image:
+        if not image or not printable(image):
             return None
         return self._load(image, ('cover', image.pk, round(width), round(height)), HERO_PX, crop=(width, height))

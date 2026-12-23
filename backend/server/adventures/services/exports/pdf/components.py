@@ -145,6 +145,21 @@ def place_text(ctx: Ctx, location, *, description_max: int = PLACE_DESCRIPTION_M
     return out
 
 
+def visit_text(ctx: Ctx, visit) -> List:
+    """A logged visit of a finished trip: where, when, its rating and cost, and the whole of its notes."""
+    s = ctx.styles
+    out: List = [P(visit.location.name or 'Place', s['ItemTitle'])]
+    when = _visited_line(visit)
+    started = booking_clock(visit.start_date, visit.timezone) if visit.start_date else ''
+    if when:
+        out.append(P(when + (f'  ·  {started}' if started else ''), s['ItemMeta']))
+    extras = _extras(ctx, visit.rating, format_money(visit.cost), None)
+    if extras:
+        out.append(extras)
+    out.extend(body_paragraphs(visit.notes, s['ItemBody'], max_length=NOTE_PDF_MAX_LENGTH))
+    return out
+
+
 def transport_text(ctx: Ctx, transport) -> List:
     s = ctx.styles
     out: List = []
@@ -255,6 +270,7 @@ _TEXT = {
     'lodging': lodging_text,
     'note': note_text,
     'checklist': checklist_text,
+    'visit': visit_text,
 }
 
 
@@ -344,7 +360,7 @@ def entry_table(
         ('TOPPADDING', (0, 0), (-1, 0), 9), ('BOTTOMPADDING', (0, -1), (-1, -1), 9),
         ('ALIGN', (1, 0), (1, -1), 'CENTER'),
     ]))
-    if model in ('note', 'checklist'):
+    if model in ('note', 'checklist', 'visit'):
         # These can be long, so they may continue on the next page.
         return [table, Spacer(1, 9)]
     # A place, stay or journey is short: keep it whole rather than leave its label at the foot of a page.

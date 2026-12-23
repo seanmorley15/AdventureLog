@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timezone as dt_timezone
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from typing import List, Optional
 from reportlab.platypus import Paragraph
@@ -126,3 +126,25 @@ def format_money(amount, currency: Optional[str] = None) -> str:
     if number is None:
         return ''
     return f'{number:,.2f} {code}'
+
+
+def format_distance(meters: Optional[float], imperial: bool = False) -> str:
+    """"5.2 km", or "3.2 mi" for people on imperial units; empty without a distance."""
+    if meters is None:
+        return ''
+    return f'{meters / 1609.344:,.1f} mi' if imperial else f'{meters / 1000:,.1f} km'
+
+
+def format_elevation(meters: Optional[float], imperial: bool = False) -> str:
+    """"340 m", or "1,115 ft" for people on imperial units; empty without a height."""
+    if meters is None:
+        return ''
+    return f'{meters * 3.28084:,.0f} ft' if imperial else f'{meters:,.0f} m'
+
+
+def format_duration(value: Optional[timedelta]) -> str:
+    """"1h 05m", or "45m" under an hour; empty without a duration."""
+    if value is None:
+        return ''
+    minutes = round(value.total_seconds() / 60)
+    return f'{minutes // 60}h {minutes % 60:02d}m' if minutes >= 60 else f'{minutes}m'

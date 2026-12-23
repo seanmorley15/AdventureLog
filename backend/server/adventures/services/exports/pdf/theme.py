@@ -35,6 +35,7 @@ TYPE_COLORS = {
     'lodging': '#7c3aed',
     'note': '#d97706',
     'checklist': '#059669',
+    'visit': '#0f766e',
 }
 
 TYPE_LABELS = {
@@ -43,6 +44,7 @@ TYPE_LABELS = {
     'lodging': 'Stay',
     'note': 'Note',
     'checklist': 'Checklist',
+    'visit': 'Visit',
 }
 
 # Category colours in the field guide; they repeat after twelve categories.

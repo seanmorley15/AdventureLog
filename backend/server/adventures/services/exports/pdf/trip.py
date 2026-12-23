@@ -5,9 +5,10 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any, Dict, List, Optional, Tuple
 
-from reportlab.platypus import KeepTogether, NextPageTemplate, PageBreak, Paragraph, Spacer
+from reportlab.platypus import KeepTogether, NextPageTemplate, PageBreak, Paragraph, Spacer, Table, TableStyle
 
 from adventures.models import Collection
+from adventures.utils.collection_type import is_completed
 
 from .components import (
     category_text,
@@ -17,12 +18,14 @@ from .components import (
     geo_text,
     grid_table,
     legend,
+    link,
     map_flowable,
     point_latlon,
     section_heading,
     stat_strip,
 )
 from .data import (
+    add_day_logs,
     cost_summary,
     group_itinerary_days,
     is_day_plan,
@@ -37,12 +40,13 @@ from .layout import HERO_HEIGHT, Anchor, Ctx, EndMarker, cover_date_line, render
 from .maps import MapLeg, MapPoint, MapRenderer
 from .media import MediaCache
 from .options import PdfOptions
-from .text import body_paragraphs, format_datetime, format_money
+from .text import body_paragraphs, format_datetime, format_distance, format_duration, format_elevation, format_money
 from .theme import build_styles, day_color
 from .writein import RuledLines
 
 OVERVIEW_MAP_HEIGHT = 250
 DAY_MAP_HEIGHT = 170
+PHOTOS_PER_DAY = 4
 
 
 def _pins(model: str, obj: Any) -> List[Tuple[float, float]]:
@@ -105,6 +109,11 @@ def build_trip_book(collection: Collection, options: PdfOptions, story: bool = F
         is_day_plan(collection) or (collection.start_date and collection.end_date)
     ) else ([], [], None)
     has_plan = bool(day_groups)
+    # Once the trip is over, each day shows what happened and the bookings and costs follow the
+    # days (decision Q10). A story is the published plan, so it stays as it is.
+    completed = has_plan and not story and is_completed(collection)
+    if completed:
+        add_day_logs(collection, day_groups, viewer)
 
     def make_story(refs: Dict[str, int], total: int) -> List:
         ctx = Ctx(collection=collection, options=options, story=story, styles=styles,
@@ -113,8 +122,11 @@ def build_trip_book(collection: Collection, options: PdfOptions, story: bool = F
         out.extend(_cover(ctx, day_groups))
         numbering: Dict[str, List[int]] = defaultdict(list)
         out.extend(_overview(ctx, day_groups))
-        out.extend(_essentials(ctx))
+        if not completed:
+            out.extend(_essentials(ctx))
         out.extend(_days(ctx, day_groups, numbering))
+        if completed:
+            out.extend(_essentials(ctx))
         out.extend(_extras(ctx, day_groups, global_items, lookups, has_plan))
         out.extend(_place_index(ctx, numbering))
         out.extend(_notes_pages(ctx))
@@ -315,7 +327,15 @@ def _days(ctx: Ctx, day_groups: List[Dict[str, Any]], numbering: Dict[str, List[
             out.append(picture)
             out.append(Spacer(1, 12))
 
-        if not day['items']:
+        log = day.get('log')
+        if log and any(log.values()):
+            # A day with nothing logged keeps its plan alone; one with something shows it first.
+            out.extend(_happened(ctx, log))
+            for visit in log['visits']:
+                numbering[str(visit.location_id)].append(number)
+            if day['items']:
+                out.extend(section_heading(ctx, 'The plan'))
+        elif not day['items']:
             out.append(Paragraph('Nothing planned for this day.', s['Hint']))
             out.append(Spacer(1, 8))
         for index, entry in enumerate(day['items'], start=1):
@@ -329,6 +349,44 @@ def _days(ctx: Ctx, day_groups: List[Dict[str, Any]], numbering: Dict[str, List[
             out.append(Spacer(1, 6))
             out.append(RuledLines(ctx.width, label='Notes from the day', spacing=22, min_height=90, max_height=320))
         out.append(PageBreak())
+    return out
+
+
+def _happened(ctx: Ctx, log: Dict[str, List]) -> List:
+    """A finished trip's day: its visits, its activities and trails, then a few of its photos."""
+    s = ctx.styles
+    out: List = section_heading(ctx, 'What happened')
+    for visit in log['visits']:
+        out.extend(entry_table(ctx, 'visit', visit))
+    if log['activities']:
+        imperial = getattr(ctx.viewer, 'measurement_system', None) == 'imperial'
+        rows = [[
+            Paragraph(f'<b>{pdf_markup(a.name)}</b><br/>{pdf_markup(a.get_sport_type_display())}', s['TableCell']),
+            format_distance(a.distance, imperial),
+            format_duration(a.moving_time or a.elapsed_time),
+            format_elevation(a.elevation_gain, imperial),
+        ] for a in log['activities']]
+        out.append(grid_table(ctx, ['Activity', 'Distance', 'Time', 'Climb'], rows, [46, 18, 18, 18]))
+        out.append(Spacer(1, 8))
+    for trail in log['trails']:
+        out.append(Paragraph('Trail: ' + (link(trail.link, trail.name) if trail.link else pdf_markup(trail.name)), s['ItemBody']))
+    photos = []
+    for image in log['photos']:
+        photo = ctx.media.photo(image)
+        if photo:
+            photos.append(photo)
+        if len(photos) == PHOTOS_PER_DAY:
+            break
+    if photos:
+        cell = ctx.width / PHOTOS_PER_DAY
+        strip = Table([[photo.flowable(cell - 8, max_height=110) for photo in photos]], colWidths=[cell] * len(photos), hAlign='LEFT')
+        strip.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+            ('TOPPADDING', (0, 0), (-1, -1), 6), ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ]))
+        out.append(strip)
+    out.append(Spacer(1, 6))
     return out
 
 

@@ -124,3 +124,8 @@ def collection_lifecycle_status(collection, today=None):
     if collection.end_date < today:
         return 'completed'
     return 'in_progress'
+
+
+def is_completed(collection, now=None):
+    """True once the trip's last day is behind it, in the trip's own time zone (``collection_lifecycle_status``)."""
+    return collection_lifecycle_status(collection, collection_today(collection, now)) == 'completed'

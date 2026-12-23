@@ -153,6 +153,7 @@ def _group_indexed_days(collection: Collection) -> Tuple[List[Dict[str, Any]], L
             label = f'{label} · {format_date(anchored_date)}'
         groups.append(
             {
+                'day': day,
                 'date': anchored_date,
                 'display_date': label,
                 'day_name': day.name or None,
@@ -213,6 +214,7 @@ def group_itinerary_days(collection: Collection) -> Tuple[List[Dict[str, Any]], 
         meta = day_meta.get(day)
         days.append(
             {
+                'day': meta,
                 'date': day,
                 'display_date': format_date(day),
                 'day_name': meta.name if meta and meta.name else None,
@@ -222,6 +224,53 @@ def group_itinerary_days(collection: Collection) -> Tuple[List[Dict[str, Any]], 
             }
         )
     return days, global_items, lookups
+
+
+def add_day_logs(collection: Collection, day_groups: List[Dict[str, Any]], viewer=None) -> None:
+    """
+    What happened on each day of a finished trip, as each group's ``log``. The trip's visits
+    (``trip_visits``) that ``viewer`` travelled on (all of them without a viewer, as ``place_text``
+    lists them) go on their local start day; one dated before the first day or after the last goes
+    on that day. Then the day's own activities and trails, and the photos of its visits and of the
+    day and its files.
+    """
+    from adventures.services.day_plan.dates import visit_local_dates
+    from adventures.services.day_plan.files import day_file_activities, day_file_images, day_file_trails
+    from adventures.services.travelers import trip_visits
+
+    from .media import printable
+
+    for group in day_groups:
+        group['log'] = {'visits': [], 'activities': [], 'trails': [], 'photos': []}
+    dated = [group for group in day_groups if group['date']]
+    if not dated:
+        return
+    by_date = {group['date']: group for group in dated}
+    first, last = dated[0]['date'], dated[-1]['date']
+    ids = set(trip_visits(collection).values_list('pk', flat=True))
+    visits = [
+        visit for location in collection.locations.all() for visit in location.visits.all()
+        if visit.pk in ids and (viewer is None or any(t.pk == viewer.pk for t in visit.travelers.all()))
+    ]
+    for visit in sorted(visits, key=lambda v: v.start_date or v.created_at):
+        start = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)[0]
+        if start:
+            log = by_date[min(max(start, first), last)]['log']
+            log['visits'].append(visit)
+            log['photos'].extend(photo for photo in visit.images.all() if printable(photo))
+
+    by_day = {str(group['day'].pk): group['log'] for group in day_groups if group['day'] is not None}
+    owner_day = {}
+    for kind, rows in (('activities', day_file_activities(collection)), ('trails', day_file_trails(collection))):
+        for row in rows:
+            owner_day[str(row.pk)] = str(row.day_id)
+            if str(row.day_id) in by_day:
+                by_day[str(row.day_id)][kind].append(row)
+    for photo in day_file_images(collection).select_related('content_type'):
+        parent = str(photo.object_id)
+        log = by_day.get(parent if photo.content_type.model == 'collectionitineraryday' else owner_day.get(parent))
+        if log is not None and printable(photo):
+            log['photos'].append(photo)
 
 
 def _replace_prefetched(obj, name, items) -> None:
