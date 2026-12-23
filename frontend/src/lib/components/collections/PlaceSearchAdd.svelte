@@ -3,6 +3,7 @@
 	import { t } from 'svelte-i18n';
 	import type {
 		Collection,
+		DuplicateLocationMatch,
 		CollectionItineraryItem,
 		Location,
 		PlaceSearchResult,
@@ -21,6 +22,8 @@
 	} from '#lib/map/places.js';
 	import { renderMarkdown } from '#lib/markdown.js';
 	import { errorMessage, indexedDays, planRequest } from '#lib/collections/plan.js';
+	import { checkDuplicateLocations } from '#lib/location-duplicates.js';
+	import DuplicateLocationPrompt from '#lib/components/locations/DuplicateLocationPrompt.svelte';
 	import { findCollectionMatch } from '#lib/recommendations/match.js';
 	import { addToast } from '#lib/toasts.js';
 
@@ -72,6 +75,7 @@
 	let open = $state(false);
 	let picked = $state<PlaceSearchResult | null>(null);
 	let adding = $state(false);
+	let duplicateMatches = $state.raw<DuplicateLocationMatch[]>([]);
 	let descExpanded = $state(false);
 	const DESC_LIMIT = 220;
 	let dayIndex = $state<number | ''>('');
@@ -126,6 +130,7 @@
 
 	async function pick(place: PlaceSearchResult) {
 		picked = place;
+		duplicateMatches = [];
 		descExpanded = false;
 		query = place.name;
 		open = false;
@@ -137,6 +142,7 @@
 
 	/** Resets the search box and drops the picked place. */
 	export function clear() {
+		duplicateMatches = [];
 		clearTimeout(timer);
 		requestId++;
 		query = '';
@@ -149,35 +155,68 @@
 		onSelect?.(null);
 	}
 
-	async function add() {
+	/** The day pick and the success message, for a location the trip now holds. */
+	async function settle(location: Location, created: boolean, item?: CollectionItineraryItem) {
+		if (dayPicker && dayIndex !== '' && !item) {
+			const res = await planRequest<CollectionItineraryItem>(
+				`/api/collections/${collection.id}/itinerary-items/`,
+				'POST',
+				{
+					content_type: 'location',
+					object_id: location.id,
+					day_index: dayIndex,
+					is_global: false
+				}
+			);
+			if (res.ok) item = res.data;
+			else addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
+		}
+		addToast(
+			'success',
+			$t(created ? 'collection.place_added' : 'collection.existing_place_added', {
+				values: { name: location.name }
+			})
+		);
+		onAdded?.(location, item);
+		dayIndex = '';
+		clear();
+	}
+
+	/** `confirmed`: the person already chose to add it, so the duplicate check is skipped. */
+	async function add(confirmed = false) {
 		if (!picked || adding) return;
 		adding = true;
 		try {
+			if (!confirmed) {
+				const found = await checkDuplicateLocations({
+					name: picked.name,
+					latitude: picked.lat,
+					longitude: picked.lng,
+					location: picked.location
+				});
+				if (found.length > 0) {
+					duplicateMatches = found;
+					return;
+				}
+			}
+			duplicateMatches = [];
 			const payload = await resolveQuickAddPayload(
 				placeToQuickAddPayload(picked, placeCategory.current)
 			);
 			const created = await quickAddLocation(payload, { collectionId: String(collection.id) });
-			let item: CollectionItineraryItem | undefined;
-			if (dayPicker && dayIndex !== '') {
-				const res = await planRequest<CollectionItineraryItem>(
-					`/api/collections/${collection.id}/itinerary-items/`,
-					'POST',
-					{
-						content_type: 'location',
-						object_id: created.id,
-						day_index: dayIndex,
-						is_global: false
-					}
-				);
-				if (res.ok) item = res.data;
-				else addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
-			}
-			addToast('success', $t('collection.place_added', { values: { name: created.name } }));
-			onAdded?.(created, item);
-			dayIndex = '';
-			clear();
+			await settle(created, true);
 		} catch (err) {
 			addToast('error', err instanceof Error ? err.message : $t('collection.add_failed'));
+		} finally {
+			adding = false;
+		}
+	}
+
+	async function linked(location: Location) {
+		duplicateMatches = [];
+		adding = true;
+		try {
+			await settle(location, false);
 		} finally {
 			adding = false;
 		}
@@ -377,12 +416,21 @@
 					</div>
 				{/if}
 
+				{#if duplicateMatches.length > 0}
+					<DuplicateLocationPrompt
+						matches={duplicateMatches}
+						{collection}
+						onLinked={(location) => void linked(location)}
+						onDifferent={() => void add(true)}
+					/>
+				{/if}
+
 				<div class="flex flex-wrap items-center gap-2">
 					<button
 						type="button"
 						class="btn btn-primary btn-sm gap-1"
 						disabled={adding}
-						onclick={add}
+						onclick={() => add()}
 					>
 						{#if adding}
 							<span class="loading loading-spinner loading-xs"></span>

@@ -283,6 +283,14 @@
 	// Escape can reach close() twice (the box's keydown, then the dialog's own cancel): tell the parent once.
 	let closed = false;
 
+	/** An existing location was added to the trip instead of creating a new one: the trip refreshes as it does after a create. */
+	function linkedExisting(linked: Location) {
+		location = linked;
+		pendingGooglePhotoUrls = [];
+		didSave = true;
+		close();
+	}
+
 	function close() {
 		if (closed) return;
 		closed = true;
@@ -451,6 +459,7 @@
 				<LocationQuickStart
 					googleEnabled={googleMapsEnabled}
 					collectionId={collection?.id || null}
+					{collection}
 					itineraryDate={storedInitialVisitDate}
 					itineraryLabel={itineraryDayLabel}
 					basemapType={normalizeBasemapType(user?.map_style)}
@@ -472,6 +481,7 @@
 						});
 						close();
 					}}
+					on:linked={(e) => linkedExisting(e.detail.location)}
 					on:quickAddedEdit={(e) => {
 						location = e.detail.location;
 						pendingGooglePhotoUrls = [];
@@ -495,6 +505,7 @@
 					{collection}
 					bind:editingLocation={location}
 					on:back={handleDetailsBack}
+					on:linked={(e) => linkedExisting(e.detail.location)}
 					on:save={async (e) => {
 						location = {
 							...location,

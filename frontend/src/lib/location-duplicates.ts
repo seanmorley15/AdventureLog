@@ -1,4 +1,5 @@
-import type { DuplicateLocationMatch } from '#lib/types.js';
+import { apiErrorMessage } from '#lib/api/index.js';
+import type { DuplicateLocationMatch, Location } from '#lib/types.js';
 
 export type DuplicateCheckInput = {
 	name?: string | null;
@@ -60,4 +61,44 @@ export async function checkDuplicateLocations(
 	} catch {
 		return [];
 	}
+}
+
+/** The trip a place is being added to, as the duplicate prompt needs it. */
+export type DuplicateTrip = {
+	id: string | number;
+	name: string;
+	locations?: Array<{ id: string | number }> | null;
+};
+
+/**
+ * What the duplicate prompt offers for a match: add the existing location to the trip, unless the
+ * trip already holds it (then the prompt says so instead).
+ */
+export function duplicateMatchActions(
+	match: Pick<DuplicateLocationMatch, 'id'>,
+	trip: DuplicateTrip | null | undefined
+): { canAddToTrip: boolean; alreadyInTrip: boolean } {
+	if (!trip) return { canAddToTrip: false, alreadyInTrip: false };
+	const alreadyInTrip = (trip.locations ?? []).some((item) => String(item.id) === String(match.id));
+	return { canAddToTrip: !alreadyInTrip, alreadyInTrip };
+}
+
+/**
+ * Link an existing location to a trip and return it, for the trip to show. Throws the API's own
+ * message when it refuses (for example, the location's owner is not in the trip).
+ */
+export async function linkExistingLocation(
+	locationId: string,
+	collectionId: string | number
+): Promise<Location> {
+	const res = await fetch(`/api/locations/${locationId}/collections/${collectionId}/`, {
+		method: 'POST'
+	});
+	if (!res.ok) {
+		const data = await res.json().catch(() => null);
+		throw new Error(apiErrorMessage(data, 'Could not add this location to the trip.'));
+	}
+	const detail = await fetch(`/api/locations/${locationId}/`);
+	if (!detail.ok) throw new Error('Could not load the location.');
+	return (await detail.json()) as Location;
 }

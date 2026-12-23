@@ -5,6 +5,8 @@
 	import { Marker } from 'svelte-maplibre';
 	import type {
 		Collection,
+		CollectionItineraryItem,
+		DuplicateLocationMatch,
 		Location,
 		Lodging,
 		PlaceSearchResult,
@@ -31,7 +33,15 @@
 	import { addToast } from '#lib/toasts.js';
 	import { getMapViewportCenter } from '#lib/map/viewportCenter.js';
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
-	import { indexedDays, keepTripVisit, showsDayPlanner } from '#lib/collections/plan.js';
+	import {
+		errorMessage,
+		indexedDays,
+		keepTripVisit,
+		planRequest,
+		showsDayPlanner
+	} from '#lib/collections/plan.js';
+	import { checkDuplicateLocations } from '#lib/location-duplicates.js';
+	import DuplicateLocationPrompt from '#lib/components/locations/DuplicateLocationPrompt.svelte';
 	import {
 		fetchRecommendations,
 		nearbyRadiusOptions,
@@ -380,10 +390,51 @@
 		});
 	}
 
-	async function add(item: Recommendation, opts: { date?: string; lodging?: boolean } = {}) {
+	type AddOptions = { date?: string; lodging?: boolean };
+
+	/** A row's Add found locations the person already has; they choose before anything is created. */
+	let duplicateAsk = $state<{
+		item: Recommendation;
+		opts: AddOptions;
+		matches: DuplicateLocationMatch[];
+	} | null>(null);
+
+	async function addedExisting(location: Location) {
+		const ask = duplicateAsk;
+		duplicateAsk = null;
+		if (!ask) return;
+		upsertLocation(location);
+		const day = ask.opts.date ? days.find((d) => d.date === ask.opts.date) : null;
+		const index = day ? indexedDays(collection).find((d) => d.date === day.date)?.index : null;
+		if (index != null) {
+			const res = await planRequest<CollectionItineraryItem>(
+				`/api/collections/${collection.id}/itinerary-items/`,
+				'POST',
+				{ content_type: 'location', object_id: location.id, day_index: index, is_global: false }
+			);
+			if (res.ok) collection.itinerary = [...(collection.itinerary ?? []), res.data];
+			else addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
+		}
+		addToast('success', $t('collection.existing_place_added', { values: { name: location.name } }));
+	}
+
+	/** `confirmed`: the person already chose to add it, so the duplicate check is skipped. */
+	async function add(item: Recommendation, opts: AddOptions = {}, confirmed = false) {
 		if (busyIds.has(item.id)) return;
 		setBusy(item.id, true);
 		try {
+			if (!confirmed && !opts.lodging) {
+				const found = await checkDuplicateLocations({
+					name: item.name,
+					latitude: item.latitude,
+					longitude: item.longitude,
+					location: item.address || null
+				});
+				if (found.length > 0) {
+					duplicateAsk = { item, opts, matches: found };
+					return;
+				}
+			}
 			// Lodging has no category; only places are filed under one.
 			const payload = await resolveQuickAddPayload(
 				recommendationToQuickAddPayload(item, opts.lodging ? null : placeCategory.current)
@@ -652,6 +703,31 @@
 		on:save={keepLocation}
 		on:close={() => (locationToEdit = null)}
 	/>
+{/if}
+
+{#if duplicateAsk}
+	{@const ask = duplicateAsk}
+	<dialog class="modal modal-open" onclose={() => (duplicateAsk = null)}>
+		<div class="modal-box max-w-lg">
+			<DuplicateLocationPrompt
+				matches={ask.matches}
+				{collection}
+				onLinked={(location) => void addedExisting(location)}
+				onDifferent={() => {
+					duplicateAsk = null;
+					void add(ask.item, ask.opts, true);
+				}}
+			/>
+			<div class="modal-action">
+				<button type="button" class="btn btn-ghost btn-sm" onclick={() => (duplicateAsk = null)}>
+					{$t('adventures.cancel')}
+				</button>
+			</div>
+		</div>
+		<form method="dialog" class="modal-backdrop">
+			<button aria-label={$t('adventures.cancel')} onclick={() => (duplicateAsk = null)}></button>
+		</form>
+	</dialog>
 {/if}
 
 {#if lodgingToEdit}

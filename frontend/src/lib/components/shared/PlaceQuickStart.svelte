@@ -59,6 +59,12 @@
 		mode?: 'location' | 'lodging';
 		googleEnabled?: boolean;
 		collectionId?: string | null;
+		/** The trip, to offer its already-saved duplicates. */
+		collection?: {
+			id: string | number;
+			name: string;
+			locations?: { id: string | number }[];
+		} | null;
 		itineraryDate?: string | null;
 		itineraryLabel?: string | null;
 		basemapType?: string;
@@ -68,6 +74,7 @@
 		mode = 'location',
 		googleEnabled = false,
 		collectionId = null,
+		collection = null,
 		itineraryDate = null,
 		itineraryLabel = null,
 		basemapType = 'default'
@@ -872,7 +879,13 @@
 		class="shrink-0 border-t border-base-300 bg-base-100/90 backdrop-blur-lg px-4 md:px-6 py-3 space-y-2"
 	>
 		{#if mode === 'location' && !quickAddedLocation && duplicates.visible}
-			<DuplicateLocationPrompt matches={duplicates.matches} checking={duplicates.checking} />
+			<DuplicateLocationPrompt
+				matches={duplicates.matches}
+				checking={duplicates.checking}
+				{collection}
+				onDifferent={duplicates.ignoreCurrent}
+				onLinked={(linked) => dispatch('linked', { location: linked })}
+			/>
 		{/if}
 		<div class="flex flex-col sm:flex-row gap-3">
 			<button class="btn btn-ghost sm:flex-1" onclick={() => dispatch('cancel')}>
