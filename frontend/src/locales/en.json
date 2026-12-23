@@ -861,7 +861,6 @@
 		"sessions_signed_in": "Signed in",
 		"sessions_revoke": "Sign out",
 		"sessions_revoke_others": "Sign out other devices",
-		"sessions_revoke_others_button": "Sign out",
 		"privacy_make_private": "Make private",
 		"sessions_revoke_others_confirm": "Sign out of all other devices? You’ll stay signed in here.",
 		"sessions_empty": "No other active sessions.",

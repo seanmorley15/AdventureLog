@@ -69,7 +69,6 @@
 	let mfaDisableReauthError = $state(false);
 	let isDisablingMfa = $state(false);
 	let isVerifyingMfaDisablePassword = $state(false);
-	let deleteConfirmation = $state('');
 	let deletePassword = $state('');
 	let isDeletingAccount = false;
 
@@ -639,7 +638,7 @@
 {#if askingRevokeOthers}
 	<DeleteWarning
 		title={$t('settings.sessions_revoke_others')}
-		button_text={$t('settings.sessions_revoke_others_button')}
+		button_text={$t('settings.sessions_revoke')}
 		description={$t('settings.sessions_revoke_others_confirm')}
 		on:close={() => (askingRevokeOthers = false)}
 		on:confirm={confirmRevokeOtherSessions}
@@ -754,7 +753,6 @@
 				{:else if activeSection === 'danger'}
 					<DangerZoneSettingsPanel
 						{user}
-						bind:deleteConfirmation
 						bind:deletePassword
 						{isDeletingAccount}
 						{canDeleteAccount}

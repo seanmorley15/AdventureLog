@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
 	import { quintOut } from 'svelte/easing';
 	import { t } from 'svelte-i18n';
@@ -39,6 +39,7 @@
 	}: Props = $props();
 
 	let typed = $state('');
+	let confirmInput: HTMLInputElement | undefined = $state();
 	let canConfirm = $derived(confirm_text === undefined || typed === confirm_text);
 
 	function getColorScheme(type: string) {
@@ -66,7 +67,11 @@
 		modal = document.getElementById('confirmation_modal') as HTMLDialogElement;
 		if (modal) {
 			modal.showModal();
-			setTimeout(() => (isVisible = true), 50);
+			setTimeout(() => {
+				isVisible = true;
+				// The input renders with the box; focus it once it exists.
+				tick().then(() => confirmInput?.focus());
+			}, 50);
 		}
 	});
 
@@ -157,9 +162,11 @@
 				</p>
 
 				{#if confirm_text !== undefined}
-					<label class="form-control w-full mb-8 text-left">
-						<span class="field-label">{confirm_label}</span>
+					<div class="form-control w-full mb-8 text-left">
+						<label class="field-label" for="confirm-text-input">{confirm_label}</label>
 						<input
+							id="confirm-text-input"
+							bind:this={confirmInput}
 							type="text"
 							class="input input-bordered w-full"
 							placeholder={confirm_text}
@@ -169,7 +176,7 @@
 								if (e.key === 'Enter') confirm();
 							}}
 						/>
-					</label>
+					</div>
 				{/if}
 			</div>
 

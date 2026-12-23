@@ -13,7 +13,6 @@
 
 	interface Props {
 		user: User;
-		deleteConfirmation: string;
 		deletePassword: string;
 		isDeletingAccount: boolean;
 		canDeleteAccount: boolean;
@@ -23,7 +22,6 @@
 
 	let {
 		user,
-		deleteConfirmation = $bindable(),
 		deletePassword = $bindable(),
 		isDeletingAccount = $bindable(),
 		canDeleteAccount,
@@ -38,7 +36,6 @@
 	let deleteApproved = false;
 
 	function submitApprovedDelete() {
-		deleteConfirmation = user.username;
 		deleteApproved = true;
 		deleteForm?.requestSubmit();
 	}
@@ -154,7 +151,7 @@
 			disabled={accountDeletionBlocked}
 			class={['space-y-4', accountDeletionBlocked && 'opacity-50 cursor-not-allowed']}
 		>
-			<input type="hidden" name="confirmation" value={deleteConfirmation} />
+			<input type="hidden" name="confirmation" value={user.username} />
 
 			{#if user.has_password && !user.disable_password}
 				<div class="flex flex-col">
