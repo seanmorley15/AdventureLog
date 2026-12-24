@@ -86,6 +86,26 @@ class PhotonTests(TestCase):
         result = reverse_geocode(48.8584, 2.2945, self.user)
         self.assertEqual(result.data["city_id"], self.city.id)
 
+    def test_nearby_city_settles_the_region_when_photon_only_names_the_state(self):
+        # Photon has no ids below the state, but the dataset files Lyon under a region of its own.
+        country = Country.objects.get(country_code="FR")
+        metropole = Region.objects.create(id="FR-69M", name="Metropole de Lyon", country=country)
+        Region.objects.create(id="FR-ARA", name="Auvergne-Rhone-Alpes", country=country)
+        south = Region.objects.create(id="FR-83", name="Var", country=country)
+        City.objects.create(id="FR-83-1", name="Lyon", region=south, coordinates=make_point(6.0, 43.4))
+        lyon = City.objects.create(id="FR-69M-1", name="Lyon", region=metropole, coordinates=make_point(4.84, 45.75))
+        district = City.objects.create(
+            id="FR-69M-2", name="Villeurbanne", region=metropole, coordinates=make_point(4.88, 45.77),
+        )
+        for city, expected in (("Lyon", lyon), ("Grand Lyon", district)):
+            with self.subTest(city=city):
+                cache.clear()
+                self.get.return_value.json.return_value = {"features": [point(
+                    name="Place", district="Villeurbanne", city=city, state="Auvergne-Rhone-Alpes", countrycode="FR",
+                )]}
+                result = reverse_geocode(45.764, 4.8357, self.user).data
+                self.assertEqual((result["region_id"], result["city_id"]), ("FR-69M", expected.id))
+
     def test_cache_separates_servers_and_languages(self):
         for language in ("fr", "fr", "de"):
             search_places("Tour", language=language)

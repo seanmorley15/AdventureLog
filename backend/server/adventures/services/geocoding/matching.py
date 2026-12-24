@@ -218,6 +218,18 @@ def _find_region_in_country(country_code, address, iso_candidates, lat, lon):
     return None
 
 
+def find_named_city_near_point(country_code, names, lat, lon):
+    """The city nearest to a point that has the first of ``names`` known there, or None."""
+    for name in filter(None, names):
+        city = _nearest(
+            City.objects.filter(region__country__country_code=country_code, name__iexact=name),
+            lat, lon, COORDINATE_MATCH_KM,
+        )
+        if city:
+            return city
+    return None
+
+
 def find_region_for_point(country_code, lat, lon):
     """The region of a country that a point falls in, from the dataset alone. Makes no provider call."""
     return _find_region_in_country(country_code, {}, [], lat, lon)

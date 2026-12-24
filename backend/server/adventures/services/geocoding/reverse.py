@@ -9,7 +9,7 @@ from adventures.providers.geocoding.google import (
     search_nearby_place_names as google_nearby_place_names,
 )
 from adventures.providers.geocoding.osm import reverse_geocode as osm_reverse
-from adventures.services.geocoding.matching import extract_iso_code
+from adventures.services.geocoding.matching import extract_iso_code, find_named_city_near_point
 from adventures.services.geocoding.naming import (
     extract_google_location_name,
     extract_osm_location_name,
@@ -79,7 +79,15 @@ def reverse_geocode(
         if not payload.data:
             error = UNAVAILABLE_MESSAGE if payload.error else "No location found for the given coordinates."
             return ReverseGeocodeResult(data={"error": error}, provider_used=None)
-        result = extract_iso_code(user, payload.data[0], lat=lat, lon=lon)
+        place = payload.data[0]
+        address = place["address"]
+        # Photon names the state but has no ids below it, where the dataset can keep the city.
+        city = find_named_city_near_point(
+            address["country_code"].upper(), (address["city"], address["district"]), lat, lon
+        )
+        if city:
+            place = {**place, "address": {**address, "city": city.name, "ISO3166-2": city.region_id}}
+        result = extract_iso_code(user, place, lat=lat, lon=lon)
         if result.get("error"):
             return ReverseGeocodeResult(data=result, provider_used=None)
         result.update(provider="photon", provider_used="photon")
