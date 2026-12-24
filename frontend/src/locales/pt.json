@@ -2576,6 +2576,9 @@
 		"reason_other_travelers": "Outra pessoa está numa das suas visitas.",
 		"banner": "{count, plural, one {Você já tem # cópia de uma localização nesta viagem.} other {Você já tem # cópias de localizações nesta viagem.}}",
 		"intro": "Quando você deixa esta viagem, mantém as suas próprias cópias destas localizações. Fundir coloca-o de volta nas visitas da viagem nas mesmas datas, move o que você adicionou lá, e apaga a sua cópia.",
-		"reason_not_found": "Já não é mais uma das suas cópias de uma localização nesta viagem."
+		"reason_not_found": "Já não é mais uma das suas cópias de uma localização nesta viagem.",
+		"visits": "{mine, plural, one {# visita das suas} other {# visitas das suas}} · {matching, plural, =0 {nenhuma nas mesmas datas aqui} other {# nas mesmas datas aqui}}",
+		"unmatched": "{count, plural, one {# das suas visitas não tem visita nas mesmas datas aqui, assim esta cópia não pode ser fundida.} other {# das suas visitas não tem visita nas mesmas datas aqui, assim esta cópia não pode ser fundida.}}",
+		"will_join": "{count, plural, =0 {Fusões. Você já esta nas suas visitas aqui.} one {Funde e coloca-o de volta em # visita.} other {Funde e coloca-o de volta em # visitas.}}"
 	}
 }

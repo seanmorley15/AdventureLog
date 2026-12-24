@@ -2384,7 +2384,7 @@
 		"items_reordered": "{who} ordnete {count, plural, one {einen Eintrag} other {# Einträge}} anders an",
 		"item_moved_to_day": "{who} verschob {name} nach Tag {day}",
 		"item_moved_to_ideas": "{who} verschob {name} zu Ideen",
-		"item_moved_trip_wide": "{who} setzte {name] für die ganze Reise",
+		"item_moved_trip_wide": "{who} setzte {name} für die ganze Reise",
 		"anchor_changed": "{who} setzte das Startdatum der Reise auf {date}",
 		"anchor_cleared": "{who} löschte die Daten der Reise",
 		"plan_comment": "{who} kommentierte am Plan",
@@ -2392,7 +2392,7 @@
 		"member_added": "{who} nahm als {role} teil",
 		"member_left": "{who} hat die Reise verlassen",
 		"member_removed": "{who} löschte {name}",
-		"travelers_added": "{who} hat {count, plural, one {# person} weitere {# people}} zu den Besichtigungen der Reise hinzugefügt"
+		"travelers_added": "{who} hat {count, plural, one {# person} other {# people}} zu den Besichtigungen der Reise hinzugefügt"
 	},
 	"activities": {
 		"edit_activity": "Aktivität bearbeiten",
