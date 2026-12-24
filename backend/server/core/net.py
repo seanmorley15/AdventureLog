@@ -58,8 +58,7 @@ def iter_host_ips(hostname):
 def is_resolvable(hostname):
     """Whether DNS can currently resolve the hostname. A reachability probe, not a security check."""
     try:
-        socket.gethostbyname(hostname)
-        return True
+        return bool(socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM))
     except socket.error:
         return False
 
