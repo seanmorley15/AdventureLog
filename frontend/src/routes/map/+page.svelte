@@ -564,14 +564,18 @@
 	}
 
 	// The pins load again after a drawer save: drop what was cached and show the saved values.
+	let knownPins: Pin[] = [];
 	$effect(() => {
-		void data.props.pins;
+		const loadedPins: Pin[] = data.props.pins;
 		untrack(() => {
+			const previousPins = knownPins;
+			knownPins = loadedPins;
 			locationCache.clear();
 			if (selected?.kind !== 'pin') return;
 			const pinId = selected.pinId;
-			// Deleted from the drawer.
-			if (!data.props.pins.some((pin: Pin) => pin.id === pinId)) return clearSelection();
+			// Deleted from the drawer. One opened from its photo may never have had a pin.
+			const isPin = (pin: Pin) => pin.id === pinId;
+			if (previousPins.some(isPin) && !loadedPins.some(isPin)) return clearSelection();
 			void fetchLocationDetails(pinId).then((location) => {
 				if (location && selected?.kind === 'pin' && selected.pinId === pinId) {
 					previewLocation = location;

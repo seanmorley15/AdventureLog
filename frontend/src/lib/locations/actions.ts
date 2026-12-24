@@ -1,5 +1,6 @@
 import { canUnlinkPlace, markableToday } from '#lib/collections/plan.js';
 import type { Collection, Location, User } from '#lib/types.js';
+import { visitCoversDay } from '#lib/visit-dates.js';
 
 /**
  * What someone can do with a location from its card, the location page and the drawer, in menu
@@ -27,11 +28,7 @@ export type LocationActionContext = {
 
 /** You already have a visit that covers ``today``. */
 function wentOn(loc: Location, today: string): boolean {
-	return (loc.visits ?? []).some((visit) => {
-		const start = visit.start_date?.split('T')[0];
-		const end = (visit.end_date || visit.start_date)?.split('T')[0];
-		return visit.you_went && start && end && start <= today && today <= end;
-	});
+	return (loc.visits ?? []).some((visit) => visit.you_went && visitCoversDay(visit, today));
 }
 
 export function locationActions(loc: Location, ctx: LocationActionContext): LocationAction[] {

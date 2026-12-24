@@ -19,15 +19,12 @@ def _is_utc_bound(value):
     utc_value = value.astimezone(datetime.timezone.utc)
     return utc_value.time() in (datetime.time.min, datetime.time.max)
 
-def _is_all_day(value, tz_name=None):
+def is_all_day(value, tz_name=None):
     """
-    A date-only value: UTC midnight (or legacy 23:59:59) with no time zone. A booking with a zone
+    The one all-day rule for a booking. A date-only value: UTC midnight (or legacy 23:59:59) with no time zone. A booking with a zone
     keeps its clock even at 00:00 UTC (7 PM in New York), as the frontend's ``isAllDayEntry`` reads it.
     """
     return not tz_name and _is_utc_bound(value)
-
-# The one all-day rule for a booking, for callers outside the day plan (serializers).
-is_all_day = _is_all_day
 
 def local_date(value, tz_name=None):
     """Calendar date of a stored datetime in ``tz_name``. UTC midnight with no zone is a date-only value."""
@@ -36,7 +33,7 @@ def local_date(value, tz_name=None):
     if isinstance(value, datetime.datetime):
         if value.tzinfo is None:
             value = value.replace(tzinfo=datetime.timezone.utc)
-        if _is_all_day(value, tz_name):
+        if is_all_day(value, tz_name):
             return value.astimezone(datetime.timezone.utc).date()
         return value.astimezone(_tzinfo(tz_name)).date()
     return value
@@ -56,7 +53,7 @@ def move_to_date(existing, new_day, tz_name=None, fallback_time=None, zone_defau
     if existing is not None:
         if existing.tzinfo is None:
             existing = existing.replace(tzinfo=datetime.timezone.utc)
-        if _is_all_day(existing, tz_name):
+        if is_all_day(existing, tz_name):
             return all_day(new_day)
         tz = _tzinfo(tz_name)
         local_time = existing.astimezone(tz).time()
@@ -81,7 +78,7 @@ def shift_datetime(value, days, tz_name=None):
         return value
     if value.tzinfo is None:
         value = value.replace(tzinfo=datetime.timezone.utc)
-    if _is_all_day(value, tz_name):
+    if is_all_day(value, tz_name):
         return value + datetime.timedelta(days=days)
     tz = _tzinfo(tz_name)
     local = value.astimezone(tz).replace(tzinfo=None) + datetime.timedelta(days=days)

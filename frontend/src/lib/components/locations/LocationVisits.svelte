@@ -11,6 +11,7 @@
 	} from '#lib/types.js';
 	import { travelerName } from '#lib/travelers.js';
 	import { visitFormZone } from '#lib/collections/plan.js';
+	import { visitCoversDay } from '#lib/visit-dates.js';
 	import TravelerPicker from './TravelerPicker.svelte';
 	import DeleteWarning from '#lib/components/DeleteWarning.svelte';
 	import VisitTravelers from './VisitTravelers.svelte';
@@ -197,13 +198,6 @@
 	// The visit whose activity composer is open, and the saved activity it edits (none when adding).
 	let activityComposer: { visitId: string; activity: Activity | null } | null = $state(null);
 
-	function visitCoversDate(visit: Visit, targetDate: string): boolean {
-		if (!visit?.start_date) return false;
-		const visitStart = visit.start_date.split('T')[0];
-		const visitEnd = (visit.end_date || visit.start_date).split('T')[0];
-		return targetDate >= visitStart && targetDate <= visitEnd;
-	}
-
 	/**
 	 * The zone a new visit sends as its own (none when the server should pick it from this device's,
 	 * as Mark visited does) and the last day it may record (``visitFormZone``).
@@ -235,7 +229,7 @@
 
 	// You already went today: someone else's visit today leaves the button for yours.
 	let todayCovered = $derived(
-		Boolean(visits?.some((visit) => visit.you_went && visitCoversDate(visit, visitToday())))
+		Boolean(visits?.some((visit) => visit.you_went && visitCoversDay(visit, visitToday())))
 	);
 
 	let isSavingVisit = $state(false);

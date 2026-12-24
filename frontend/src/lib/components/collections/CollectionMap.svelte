@@ -908,6 +908,8 @@
 		void selectedDay;
 		if (!autoFit || !mapLoaded) return;
 		untrack(() => {
+			// With nothing on any day there is nothing to move to.
+			if (hasFitted && selectedDay != null && planPins.length === 0) return;
 			// A first fit with every pin filtered out frames them all; later the view stays put.
 			const shown = filteredFeatures.length > 0 || hasFitted ? filteredFeatures : allFeatures;
 			const coords = shown.map((f) => f.geometry.coordinates);

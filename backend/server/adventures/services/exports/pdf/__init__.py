@@ -6,8 +6,10 @@ with its own map and timeline. The field guide is a workbook for a folder of pla
 map, a checklist, and an entry per place with boxes to tick and lines to write on.
 """
 
-from .builder import build_collection_pdf, pdf_filename_for_collection
+from .builder import build_collection_pdf, collection_pdf_for, pdf_filename_for_collection
 from .data import get_collection_for_pdf
 from .options import PdfOptions
 
-__all__ = ['PdfOptions', 'build_collection_pdf', 'get_collection_for_pdf', 'pdf_filename_for_collection']
+__all__ = [
+    'PdfOptions', 'build_collection_pdf', 'collection_pdf_for', 'get_collection_for_pdf', 'pdf_filename_for_collection',
+]

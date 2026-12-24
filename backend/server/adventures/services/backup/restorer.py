@@ -4,11 +4,12 @@ The same restorer reads a whole-account backup (which replaces what the user had
 caller clears it first) and a collection archive (which adds one collection next to
 what the user already has). The options say which.
 
-Every place is restored as the importer's own, ``travelled_copy`` ones (someone else's place the
-user travelled to) too. Restored into the account that still travels there, a ``travelled_copy``
-visit the importer is still on at the original (``travelled_from``, the same start and end) is not
-made twice: it still has what they added to it (a restore leaves their additions to other people's
-records in place, Q35), and only the rest make a copy.
+Every place is restored as the importer's own, ``travelled_copy`` ones (someone else's place, in the
+user's collections or one they travelled to) too. Restored into the account that still travels
+there, a ``travelled_copy`` visit the importer is still on at the original (``travelled_from``, the
+same start and end) is not made twice: it still has what they added to it (a restore leaves their
+additions to other people's records in place, Q35). Only the rest are restored, and with none left
+the place is skipped, unless it is in a restored collection, which needs it.
 """
 
 import logging
@@ -293,7 +294,7 @@ class BackupRestorer(DayPlanRestore):
                     visit_data for visit_data in adv_data.get('visits', [])
                     if (self._when(visit_data.get('start_date')), self._when(visit_data.get('end_date'))) not in still
                 ]
-                if not rest:
+                if not rest and not any(i in self.collections for i in adv_data.get('collection_export_ids', [])):
                     continue
                 adv_data = {**adv_data, 'visits': rest}
 

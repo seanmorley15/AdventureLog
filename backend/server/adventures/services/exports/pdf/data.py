@@ -354,6 +354,21 @@ def apply_story_groups(collection: Collection, viewer=None) -> None:
         _replace_prefetched(checklist, 'checklistitem_set', items)
 
 
+def keep_trip_visits(collection: Collection) -> None:
+    """
+    For a guest link: narrow the loaded places to the collection's own visits (``trip_visits``), so no
+    other visit's date or rating is printed, whoever went. A place's rating is those visits' average.
+    """
+    from adventures.services.gallery import story_visit_ids
+    from adventures.services.visit_ratings import summarize
+
+    trip_visit_ids = story_visit_ids(collection)
+    for location in collection.locations.all():
+        visits = [visit for visit in location.visits.all() if visit.pk in trip_visit_ids]
+        _replace_prefetched(location, 'visits', visits)
+        location._shown_rating = summarize(location, [v.rating for v in visits if v.rating is not None])['average']
+
+
 def _names(users) -> List[str]:
     names = []
     for user in users:

@@ -43,13 +43,14 @@ class CollectionShared(permissions.BasePermission):
         if obj.__class__.__name__ != 'Collection':
             return False
 
-        if request.method in permissions.SAFE_METHODS:
+        action = getattr(view, 'action', None)
+        # Starting the PDF in the background gives the file its GET does, so it counts as a read.
+        if request.method in permissions.SAFE_METHODS or action == 'pdf':
             return audience_for_request(request, obj) is not None
 
         if not user or not user.is_authenticated:
             return False
 
-        action = getattr(view, 'action', None)
         if action in ('accept_invite', 'decline_invite'):
             return obj.invites.filter(invited_user=user).exists()
         if action in ('leave', 'unlink_locations'):

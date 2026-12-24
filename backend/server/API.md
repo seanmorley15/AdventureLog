@@ -420,15 +420,19 @@ DELETE rule above (see
 [Writing from an offline client](#writing-from-an-offline-client)).
 
 Backups carry only your own travel, and travelers are not exported. An account backup carries the visits you
-travelled on at the locations you own, plus each location you travelled to but do not own, marked `travelled_copy:
-true` with the original's id as `travelled_from`: only your visits and the photos, files and activities you added to
-them, the place's stored photos (not the owner's Immich ones), and no attachments or trails, as your own copy would
-hold it. A collection archive carries only the visits the exporter travelled on. On restore every visit gets the
-importer as its only traveler, and a `travelled_copy` location becomes one of their own (the usual storage limit
-applies). Restored into an account that is still on one of the original's visits (the same start and end), that
-visit is not made twice: it keeps what the importer added to it, and only the other visits make a copy. Files
-without the flag restore as before. _(Changed 2026-11-29: backups carried every visit to your locations, and none of
-your travel elsewhere.)_
+travelled on at the locations you own, plus other people's locations, marked `travelled_copy: true` with the
+original's id as `travelled_from`. One in a collection you own is carried as a collection archive carries it, with
+your visits only, as is the lodging, transport, notes and checklists members added there: restoring replaces the
+collection, so everything in it comes back as yours. One you only travelled to has only your visits and the photos,
+files and activities you added to them, the place's stored photos (not the owner's Immich ones), and no attachments
+or trails, as your own copy would hold it. A collection archive carries only the visits the exporter travelled on.
+On restore every visit gets the importer as its only traveler, and a `travelled_copy` location becomes one of their
+own (the usual storage limit applies). Restored into an account that is still on one of the original's visits (the
+same start and end), that visit is not made twice: it keeps what the importer added to it, and only the other
+visits make a copy. With none left the location is skipped, unless it is in a restored collection. Files without
+the flag restore as before. _(Changed 2026-12-23: members' additions to your collections were left out, so a
+restore deleted them.)_ _(Changed 2026-11-29: backups carried every visit to your locations, and none of your
+travel elsewhere.)_
 
 Restoring an account backup first runs the leave hand-over for every collection the importer is a member of, without
 taking them out of it: each keeps its own copy of their locations, with its stops and other people's visits. It then

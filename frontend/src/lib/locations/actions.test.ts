@@ -195,6 +195,26 @@ describe('locationActions', () => {
 			).not.toContain('mark_visited');
 		});
 
+		it('reads a visit by its local date: an evening west of UTC is not the next day', () => {
+			// 8 PM on 9 March in New York is already 10 March in UTC.
+			const visits = [
+				{
+					start_date: '2027-03-10T01:00:00Z',
+					end_date: '2027-03-10T02:00:00Z',
+					timezone: 'America/New_York',
+					you_went: true
+				}
+			] as unknown as Location['visits'];
+			const actionsOn = (today: string) =>
+				locationActions(asEditor({ visits }), {
+					user: user(EDITOR),
+					collection: folder(),
+					today
+				});
+			expect(actionsOn('2027-03-10')).toContain('mark_visited');
+			expect(actionsOn('2027-03-09')).not.toContain('mark_visited');
+		});
+
 		it('is still offered when only someone else went today', () => {
 			const others = asEditor({
 				visits: [

@@ -1,17 +1,19 @@
 """Building the JSON of a backup from the database.
 
 One exporter serves both kinds of file. A whole-account backup carries everything the user
-owns, including who their collections are shared with. Their lodging, transport, notes and
+owns, including who their collections are shared with, and everything members added to those
+collections: a restore replaces them, additions included. The user's lodging, transport, notes and
 checklists in other people's collections are marked ``in_others_collection`` with their own id as
 ``original_id``: a restore leaves those rows in place (Q35), so it skips one that is still there.
 A collection archive carries one collection and what belongs to it, and leaves out sharing so the
 file can be passed around without handing over access.
 
-Both carry only the user's own travel: the visits they travelled on. A whole-account backup also
-carries the places they travelled to but do not own, marked ``travelled_copy`` (with the original's
-id as ``travelled_from``), as their own copy would hold them (``travelers.take_my_visits``): only
-their visits and what they added to them, the place's own photos without the owner's Immich ones,
-and no attachments or trails. Restored, these become the importer's own places.
+Both carry only the user's own travel: the visits they travelled on. A whole-account backup marks
+other people's places ``travelled_copy``, with the original's id as ``travelled_from``. One in the
+user's collections is carried as in a collection archive. One they only travelled to is carried as
+their own copy would hold it (``travelers.take_my_visits``): only their visits and what they added
+to them, the place's own photos without the owner's Immich ones, and no attachments or trails.
+Restored, these become the importer's own places.
 """
 
 from datetime import datetime
@@ -51,23 +53,27 @@ class BackupExporter:
             # Oldest first: without an order the database returns them in whatever order it stores them.
             self.collections = list(user.collection_set.order_by('created_at', 'pk'))
             self.locations = list(user.location_set.order_by(*CREATED)) + list(
-                Location.objects.filter(visits__travelers=user).exclude(user=user).distinct()
+                Location.objects.filter(Q(visits__travelers=user) | Q(collections__user=user))
+                .exclude(user=user).distinct()
                 .select_related('city', 'region', 'country', 'category').order_by('name', 'pk')
             )
-            self.transportation = list(user.transportation_set.order_by(*CREATED))
-            self.notes = list(user.note_set.order_by(*CREATED))
-            self.checklists = list(user.checklist_set.order_by(*CREATED))
-            self.lodging = list(user.lodging_set.order_by(*CREATED))
+            # What they own, and everything in their collections.
+            rows = Q(user=user) | Q(collection__user=user)
         else:
             self.collections = [collection]
             self.locations = list(
                 collection.locations.all().select_related('city', 'region', 'country', 'category').order_by(*CREATED)
             )
-            self.transportation = list(Transportation.objects.filter(collection=collection).order_by(*CREATED))
-            self.notes = list(Note.objects.filter(collection=collection).order_by(*CREATED))
-            self.checklists = list(Checklist.objects.filter(collection=collection).order_by(*CREATED))
-            self.lodging = list(Lodging.objects.filter(collection=collection).order_by(*CREATED))
+            rows = Q(collection=collection)
+        self.transportation = list(Transportation.objects.filter(rows).order_by(*CREATED))
+        self.notes = list(Note.objects.filter(rows).order_by(*CREATED))
+        self.checklists = list(Checklist.objects.filter(rows).order_by(*CREATED))
+        self.lodging = list(Lodging.objects.filter(rows).order_by(*CREATED))
 
+        # Places in the exported collections, whoever owns them.
+        self.collected_ids = set(
+            Location.objects.filter(collections__in=self.collections).values_list('pk', flat=True)
+        )
         self.collection_export_ids = {c.id: i for i, c in enumerate(self.collections)}
         self.export_ids = {
             'location': {obj.id: i for i, obj in enumerate(self.locations)},
@@ -83,8 +89,8 @@ class BackupExporter:
     # ---- what of a place is the user's
 
     def _travelled(self, location):
-        """Someone else's place the user travelled to (a whole-account backup only)."""
-        return self.whole_account and location.user_id != self.user.pk
+        """Someone else's place that is only here because the user travelled to it (a whole-account backup only)."""
+        return location.user_id != self.user.pk and location.pk not in self.collected_ids
 
     def _visits(self, location):
         """The visits to ``location`` the user travelled on, oldest first."""
@@ -106,9 +112,9 @@ class BackupExporter:
         )
 
     def _place_images(self, location):
-        """The place's photos; on a travelled place without the owner's Immich ones (only their account shows them)."""
+        """The place's photos; on someone else's place without the owner's Immich ones (only their account shows them)."""
         images = location.images.all()
-        if self._travelled(location):
+        if location.user_id != self.user.pk:
             images = images.exclude(image__isnull=True).exclude(image='') | images.filter(user=self.user)
         return images
 
@@ -172,10 +178,10 @@ class BackupExporter:
     def _categories(self):
         if self.whole_account:
             categories = list(self.user.category_set.order_by('name', 'pk'))
-            # A travelled place's category is the owner's; carried by name unless the user has one.
+            # Someone else's place has its owner's category; carried by name unless the user has one.
             names = {c.name for c in categories}
             for location in self.locations:
-                if self._travelled(location) and location.category_id and location.category.name not in names:
+                if location.category_id and location.category.name not in names:
                     names.add(location.category.name)
                     categories.append(location.category)
         else:
@@ -342,9 +348,10 @@ class BackupExporter:
             'attachments': [],
         }
 
-        if self._travelled(location):
+        if self.whole_account and location.user_id != self.user.pk:
             data['travelled_copy'] = True
-            data['travelled_from'] = str(location.pk)
+            data['travelled_from'] = str(location.pk)  # tells a restore which visits are still there
+        if self._travelled(location):
             data['is_public'] = False
 
         for visit_index, visit in enumerate(self._visits(location)):

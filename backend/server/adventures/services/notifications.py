@@ -86,20 +86,7 @@ def travelers_added(visit, users, actor, collection=None):
     Tell ``users`` they were added to ``visit`` by ``actor`` (a user, a request, or None).
     Skips the actor and anyone not a person. Inside ``batch()`` it only collects.
     """
-    try:
-        if actor is None or not users:
-            return
-        current = _batch.get()
-        if current is not None:
-            for user in users:
-                current.added.setdefault(user.pk, (user, {}))[1][visit.pk] = visit
-            return
-        single = _Batch(actor, collection)
-        for user in users:
-            single.added[user.pk] = (user, {visit.pk: visit})
-        _flush(single)
-    except Exception:  # pragma: no cover - telling people must never break the change
-        logger.exception('Could not notify travelers added to visit %s', getattr(visit, 'pk', None))
+    _tell('added', visit, users, actor, collection)
 
 
 def travelers_removed(visit, users, actor, collection=None):
@@ -107,20 +94,22 @@ def travelers_removed(visit, users, actor, collection=None):
     Tell ``users`` that ``actor`` (not themselves) took them off ``visit``: in the app only, no
     e-mail. Inside ``batch()`` it only collects, so taking someone off several visits is one notification.
     """
+    _tell('removed', visit, users, actor, collection)
+
+
+def _tell(change, visit, users, actor, collection):
+    """Record ``users`` under ``change`` (``added`` or ``removed``) in the open batch, or tell them now."""
     try:
         if actor is None or not users:
             return
         current = _batch.get()
-        if current is not None:
-            for user in users:
-                current.removed.setdefault(user.pk, (user, {}))[1][visit.pk] = visit
-            return
-        single = _Batch(actor, collection)
+        batch_ = current or _Batch(actor, collection)
         for user in users:
-            single.removed[user.pk] = (user, {visit.pk: visit})
-        _flush(single)
+            getattr(batch_, change).setdefault(user.pk, (user, {}))[1][visit.pk] = visit
+        if current is None:
+            _flush(batch_)
     except Exception:  # pragma: no cover - telling people must never break the change
-        logger.exception('Could not notify travelers removed from visit %s', getattr(visit, 'pk', None))
+        logger.exception('Could not notify travelers %s on visit %s', change, getattr(visit, 'pk', None))
 
 
 def _guest_link(request, collection, visits):

@@ -1590,6 +1590,7 @@
 <svelte:document
 	onvisibilitychange={handleVisibilityChange}
 	onkeydown={(e) => {
+		// The dialog closes itself on Escape too, but after its focus return has flashed the day's menu.
 		if (e.key === 'Escape' && confirmingDay) confirmingDay = null;
 	}}
 />

@@ -178,17 +178,14 @@ def collection_archive_export(job):
 @job_task('collection_pdf')
 def collection_pdf_export(job):
     """A Trip Book for a trip, a Field Guide for a folder."""
-    from adventures.services.exports.pdf import (
-        PdfOptions,
-        build_collection_pdf,
-        get_collection_for_pdf,
-        pdf_filename_for_collection,
-    )
+    from adventures.services.exports.pdf import collection_pdf_for
 
-    collection = get_collection_for_pdf(job.params['collection_id'])
-    options = PdfOptions.from_params(job.params.get('options'), user=job.user, collection=collection)
-    pdf = build_collection_pdf(collection, story=bool(job.params.get('story')), options=options, viewer=job.user)
-    save_result_file(job, pdf, pdf_filename_for_collection(collection), 'application/pdf')
+    # ``get``: a job queued before an upgrade has no ``guest``.
+    pdf, filename = collection_pdf_for(
+        job.user, job.params['collection_id'], params=job.params.get('options'),
+        story=bool(job.params.get('story')), guest=bool(job.params.get('guest')),
+    )
+    save_result_file(job, pdf, filename, 'application/pdf')
 
 
 @job_task('account_restore', needs_input=True)

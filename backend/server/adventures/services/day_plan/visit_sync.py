@@ -98,7 +98,7 @@ def follow_stop_times(item, old_times=None, old_days=None):
     if (visit.start_date, visit.end_date) not in ((old_start, old_end), tuple(map(all_day, old_days))):
         return None
     start, end, zone = stop_visit_dates(item, start_day, end_day)
-    if (zone and start > timezone.now()) or _day_ahead(end_day, zone or visit.timezone):
+    if (zone and start > timezone.now()) or _in_future(all_day(end_day), all_day(end_day), zone or visit.timezone):
         return None
     visit.start_date, visit.end_date = start, end
     visit.timezone = zone or visit.timezone
@@ -106,13 +106,13 @@ def follow_stop_times(item, old_times=None, old_days=None):
     return visit
 
 
-def _day_ahead(day, zone):
-    """Whether ``day`` has not begun yet in ``zone`` (by the visit rule, ``ensure_not_in_future``)."""
+def _in_future(start, end, zone):
+    """Whether a visit with these dates would start on a day that has not begun in ``zone`` (``ensure_not_in_future``)."""
     from adventures.services.travelers import TravelerError
     from adventures.services.visited import ensure_not_in_future
 
     try:
-        ensure_not_in_future(all_day(day), zone, end=all_day(day))
+        ensure_not_in_future(start, zone, end=end)
     except TravelerError:
         return True
     return False
@@ -124,19 +124,9 @@ def _start_day(visit):
 
 
 def _refuse_future(visit, start, end, old_date):
-    from adventures.services.travelers import TravelerError
-    from adventures.services.visited import ensure_not_in_future
-
-    def in_future(moment, moment_end):
-        try:
-            ensure_not_in_future(moment, visit.timezone, end=moment_end)
-        except TravelerError:
-            return True
-        return False
-
-    if in_future(visit.start_date, visit.end_date):
+    if _in_future(visit.start_date, visit.end_date, visit.timezone):
         return
-    if in_future(start, end):
+    if _in_future(start, end, visit.timezone):
         raise DayPlanError(
             f"{visit.location.name} was already visited on {old_date.strftime('%b %-d')}. "
             "It can't move to a day that hasn't happened yet.",

@@ -41,7 +41,7 @@ class Ctx:
     # Page numbers found by the previous pass (anchor key -> page) and the book's length.
     refs: Dict[str, int] = field(default_factory=dict)
     total_pages: int = 0
-    # The person exporting: their own visits mark places as visited. None means each place's owner.
+    # The person exporting: their own visits mark places as visited. None for a guest link.
     viewer: Any = None
 
     @property

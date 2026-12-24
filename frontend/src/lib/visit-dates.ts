@@ -46,6 +46,12 @@ export function visitLocalDates(visit: {
 	return { start: first, end: end ? read(end) : first };
 }
 
+/** Whether ``day`` (YYYY-MM-DD) is one of the visit's local dates (``visitLocalDates``). */
+export function visitCoversDay(visit: Parameters<typeof visitLocalDates>[0], day: string): boolean {
+	const { start, end } = visitLocalDates(visit);
+	return Boolean(start && end && start <= day && day <= end);
+}
+
 /** "Jun 1, 2026" or "Jun 1, 2026 – Jun 3, 2026" from date-only strings, in ``lang``. */
 export function visitDateRange(
 	start: string | null | undefined,

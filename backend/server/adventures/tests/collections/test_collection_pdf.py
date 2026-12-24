@@ -284,6 +284,7 @@ class BookFixtureMixin:
         return build_collection_pdf(
             get_collection_for_pdf(collection.id), story=story,
             options=PdfOptions(**{'paper': 'a4', 'photos': True, 'journal': False, **options}),
+            viewer=None if story else self.user,
         )
 
 
