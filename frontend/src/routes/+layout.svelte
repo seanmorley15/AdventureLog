@@ -1,12 +1,9 @@
-<script lang="ts">
-	import { browser } from '$app/env';
-	import { page } from '$app/state';
-	import { untrack } from 'svelte';
-	import { register, init, locale, waitLocale } from 'svelte-i18n';
-	import { UmamiAnalyticsEnv } from '@lukulent/svelte-umami';
-	import { localeFromCookie, supportedLocale } from '#lib/i18n-locales.js';
+<script lang="ts" module>
+	import { register } from 'svelte-i18n';
 
-	// Register your translations for each locale
+	// Register the translations once per module, not once per render: on the server the
+	// instance script runs for every request, and each register() call with a new loader
+	// function is added to svelte-i18n's global queue, keeping that request alive.
 	register('en', () => import('../locales/en.json'));
 	register('es', () => import('../locales/es.json'));
 	register('fr', () => import('../locales/fr.json'));
@@ -35,6 +32,15 @@
 	register('id', () => import('../locales/id.json'));
 	register('gsw', () => import('../locales/gsw.json'));
 	register('lb', () => import('../locales/lb.json'));
+</script>
+
+<script lang="ts">
+	import { browser } from '$app/env';
+	import { page } from '$app/state';
+	import { untrack } from 'svelte';
+	import { init, locale, waitLocale } from 'svelte-i18n';
+	import { UmamiAnalyticsEnv } from '@lukulent/svelte-umami';
+	import { localeFromCookie, supportedLocale } from '#lib/i18n-locales.js';
 
 	let { data, children } = $props();
 
