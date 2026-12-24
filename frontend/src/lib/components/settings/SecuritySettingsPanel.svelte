@@ -290,7 +290,7 @@
 						{isVerifyingMfaDisablePassword ? '…' : $t('settings.reauth_verify')}
 					</button>
 					<button
-						class="btn btn-ghost"
+						class="btn btn-outline"
 						onclick={onCancelMfaDisableReauth}
 						disabled={isVerifyingMfaDisablePassword}
 					>

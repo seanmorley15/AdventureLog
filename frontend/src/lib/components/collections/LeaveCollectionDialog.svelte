@@ -151,7 +151,7 @@
 
 		<div class="modal-action">
 			<form method="dialog">
-				<button class="btn btn-ghost" disabled={busy}>{$t('adventures.cancel')}</button>
+				<button class="btn btn-outline" disabled={busy}>{$t('adventures.cancel')}</button>
 			</form>
 			<button class="btn btn-warning" disabled={busy || previewState !== 'ready'} onclick={leave}>
 				{$t('adventures.leave')}

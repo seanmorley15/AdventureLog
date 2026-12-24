@@ -138,8 +138,8 @@
 						data-sveltekit-reload
 						class="btn btn-ghost justify-start gap-3 w-full text-left rounded-xl hover:bg-base-200"
 					>
-						<adminMenuItem.icon class="w-5 h-5 text-warning" />
-						<span class="font-medium">{$t(adminMenuItem.label)}</span>
+						<adminMenuItem.icon class="w-5 h-5 text-base-content/70" />
+						<span>{$t(adminMenuItem.label)}</span>
 					</a>
 				</li>
 			{/if}

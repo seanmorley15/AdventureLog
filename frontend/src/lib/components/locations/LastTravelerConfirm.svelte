@@ -38,7 +38,7 @@
 		<p class="py-3 text-sm text-base-content/70">{$t('visits.last_traveler_warning')}</p>
 		<div class="modal-action">
 			<form method="dialog">
-				<button class="btn btn-ghost">{$t('adventures.cancel')}</button>
+				<button class="btn btn-outline">{$t('adventures.cancel')}</button>
 			</form>
 			<button type="button" class="btn btn-error" onclick={confirm}>
 				{$t('visits.remove_me_from_visit')}

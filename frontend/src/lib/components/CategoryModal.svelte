@@ -400,7 +400,11 @@
 													<span class="font-semibold">{category.display_name}</span>?
 												</p>
 												<div class="flex flex-wrap gap-2 shrink-0 justify-end">
-													<button type="button" class="btn btn-ghost btn-sm" onclick={cancelDelete}>
+													<button
+														type="button"
+														class="btn btn-outline btn-sm"
+														onclick={cancelDelete}
+													>
 														{$t('adventures.cancel')}
 													</button>
 													<button

@@ -1190,7 +1190,7 @@
 				<div class="modal-action flex-wrap">
 					<button
 						type="button"
-						class="btn btn-ghost"
+						class="btn btn-outline"
 						disabled={isDeletingVisit}
 						onclick={closeDeleteDialog}
 					>

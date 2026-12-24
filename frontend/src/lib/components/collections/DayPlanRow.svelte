@@ -625,7 +625,7 @@
 				<a
 					href={`/locations/${row.objectId}#visit-${recordedVisit}`}
 					class={[
-						'badge gap-1 px-2 py-0.5 font-medium',
+						'badge gap-1 px-2 font-medium',
 						!planned && visitState === 'visited' ? 'badge-success' : 'badge-ghost'
 					]}
 				>

@@ -103,7 +103,12 @@
 				</h2>
 				<p id="discard-changes-body" class="text-base-content/80">{body}</p>
 				<div class="card-actions justify-end">
-					<button bind:this={keepButton} type="button" class="btn btn-ghost" onclick={keepEditing}>
+					<button
+						bind:this={keepButton}
+						type="button"
+						class="btn btn-outline"
+						onclick={keepEditing}
+					>
 						{$t('adventures.keep_editing')}
 					</button>
 					<button bind:this={discardButton} type="button" class="btn btn-error" onclick={onClose}>

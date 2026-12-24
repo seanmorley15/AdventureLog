@@ -143,7 +143,7 @@
 		<div class="modal-action flex-wrap">
 			{@render altAction?.({ busy })}
 			<form method="dialog">
-				<button class="btn btn-ghost" disabled={busy}>{$t('adventures.cancel')}</button>
+				<button class="btn btn-outline" disabled={busy}>{$t('adventures.cancel')}</button>
 			</form>
 			<button
 				class="btn {danger ? 'btn-error' : 'btn-warning'}"

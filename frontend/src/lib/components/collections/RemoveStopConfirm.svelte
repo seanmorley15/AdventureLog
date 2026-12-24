@@ -72,7 +72,7 @@
 		{/if}
 		<div class="modal-action">
 			<form method="dialog">
-				<button class="btn btn-ghost">{$t('adventures.cancel')}</button>
+				<button class="btn btn-outline">{$t('adventures.cancel')}</button>
 			</form>
 			<button
 				type="button"

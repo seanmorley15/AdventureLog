@@ -209,27 +209,11 @@
 					{/if}
 					{button_text}
 				</button>
-				<button
-					class="btn btn-ghost w-full sm:w-auto sm:flex-1 gap-2 hover:bg-base-content/10 transition-colors"
-					onclick={close}
-				>
+				<button class="btn btn-outline w-full sm:w-auto sm:flex-1 gap-2" onclick={close}>
 					<Cancel class="w-4 h-4" />
 					{$t('adventures.cancel')}
 				</button>
 			</div>
-
-			<!-- Subtle gradient overlay for depth -->
-			<div
-				class="absolute inset-0 bg-gradient-to-br from-white/5 via-transparent to-black/5 pointer-events-none"
-			></div>
-
-			<!-- Decorative elements -->
-			<div
-				class="absolute -top-20 -right-20 w-40 h-40 {colorScheme.iconBg} rounded-full opacity-20 blur-3xl"
-			></div>
-			<div
-				class="absolute -bottom-10 -left-10 w-32 h-32 {colorScheme.iconBg} rounded-full opacity-10 blur-2xl"
-			></div>
 		</div>
 	{/if}
 </dialog>

@@ -2486,7 +2486,7 @@
 					{/each}
 				</select>
 				<div class="modal-action">
-					<button type="button" class="btn btn-ghost" onclick={() => (destinationPrompt = null)}>
+					<button type="button" class="btn btn-outline" onclick={() => (destinationPrompt = null)}>
 						{$t('about.close')}
 					</button>
 					<button type="submit" class="btn btn-primary" disabled={saving}>
@@ -2516,7 +2516,7 @@
 			</p>
 			<p class="text-sm text-base-content/70">{$t('itinerary.delete_named_day_body')}</p>
 			<div class="modal-action">
-				<button type="button" class="btn btn-ghost" onclick={() => (confirmingDay = null)}>
+				<button type="button" class="btn btn-outline" onclick={() => (confirmingDay = null)}>
 					{$t('adventures.cancel')}
 				</button>
 				<button
