@@ -363,10 +363,10 @@ class TripBookTravelersTests(BookFixtureMixin, TestCase):
         visit.travelers.set(who)
         return visit
 
-    def _cover(self, viewer=None):
+    def _cover(self):
         data = build_collection_pdf(
             get_collection_for_pdf(self.trip.id), options=PdfOptions(paper='a4', photos=False, journal=False),
-            viewer=viewer,
+            viewer=self.user,
         )
         return PdfReader(io.BytesIO(data)).pages[0].extract_text()
 

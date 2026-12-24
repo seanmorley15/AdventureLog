@@ -10,6 +10,8 @@ import zipfile
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.uploadedfile import SimpleUploadedFile
 
+from djmoney.money import Money
+
 from adventures.models import (
     Checklist, ChecklistItem, Collection, CollectionItineraryItem, Location, Lodging, Note, Transportation,
 )
@@ -104,7 +106,42 @@ class MemberAdditionsBackupTests(TempMedia, TravelerTestBase):
         self.assertEqual([visit['notes'] for visit in cabin['visits']], ['Together'])
         self.assertNotIn('Editor alone', json.dumps(data))
 
+    def _share_the_cabin_again(self):
+        """The Cabin is also in a trip of the editor's that the owner is a member of, which a restore leaves alone."""
+        other = Collection.objects.create(user=self.editor, name='Cabins')
+        other.shared_with.add(self.owner)
+        self.cabin.collections.add(other)
+
+    def test_the_owners_visit_at_a_location_they_lose_comes_back(self):
+        # Only the restored trip held the Cabin, so the owner can no longer open the visit on the original.
+        there = self.visit(
+            [self.owner, self.editor], start=june(2), location=self.cabin, collection=self.trip,
+            notes='Together', rating=4, cost=Money(30, 'EUR'),
+        )
+        self.photo(self.owner, there, name='sauna.png')
+        CollectionItineraryItem.objects.filter(object_id=self.cabin.pk).update(logged_visit=there)
+
+        trip = self._restore(self._export())
+        # They are still on the original, which they cannot open: a second round does not make another Cabin of it.
+        trip = self._restore(self._export())
+
+        cabin = self._restored_cabin(trip)
+        self.assertEqual(list(Location.objects.filter(user=self.owner, name='Cabin')), [cabin])
+        [visit] = cabin.visits.all()
+        self.assertEqual((visit.notes, visit.rating, visit.cost), ('Together', 4, Money(30, 'EUR')))
+        self.assertEqual((visit.collection, self.names(visit), visit.images.count()), (trip, ['owner'], 1))
+        self.assertEqual(CollectionItineraryItem.objects.get(object_id=cabin.pk).logged_visit, visit)
+        self.assertEqual(self.names(there), ['editor', 'owner'])
+
+    def test_a_members_public_location_comes_back_private(self):
+        # Public, it would show everyone the owner's visits, which the member's location does not.
+        Location.objects.filter(pk=self.cabin.pk).update(is_public=True)
+        self.assertFalse(self._restored_cabin(self._restore(self._export())).is_public)
+        self.cabin.refresh_from_db()
+        self.assertTrue(self.cabin.is_public)
+
     def test_a_members_location_the_owner_is_still_on_comes_back_without_that_visit(self):
+        self._share_the_cabin_again()
         still = self.visit([self.owner, self.editor], start=june(2), location=self.cabin, notes='Together')
         left = self.visit([self.owner, self.editor], start=june(3), location=self.cabin, notes='Left since')
         content = self._export()
@@ -116,6 +153,7 @@ class MemberAdditionsBackupTests(TempMedia, TravelerTestBase):
         self.assertEqual(self.names(still), ['editor', 'owner'])
 
     def test_a_members_location_whose_every_visit_is_still_there_comes_back(self):
+        self._share_the_cabin_again()
         self.visit([self.owner, self.editor], start=june(2), location=self.cabin)
         cabin = self._restored_cabin(self._restore(self._export()))
         self.assertFalse(cabin.visits.exists())

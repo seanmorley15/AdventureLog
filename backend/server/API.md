@@ -427,25 +427,27 @@ collection, so everything in it comes back as yours. One you only travelled to h
 files and activities you added to them, the place's stored photos (not the owner's Immich ones), and no attachments
 or trails, as your own copy would hold it. A collection archive carries only the visits the exporter travelled on.
 On restore every visit gets the importer as its only traveler, and a `travelled_copy` location becomes one of their
-own (the usual storage limit applies). Restored into an account that is still on one of the original's visits (the
-same start and end), that visit is not made twice: it keeps what the importer added to it, and only the other
-visits make a copy. With none left the location is skipped, unless it is in a restored collection. Files without
-the flag restore as before. _(Changed 2026-12-23: members' additions to your collections were left out, so a
-restore deleted them.)_ _(Changed 2026-11-29: backups carried every visit to your locations, and none of your
-travel elsewhere.)_
+own (the usual storage limit applies). Other people's locations are always carried with `is_public: false`, in a
+collection archive too, so restoring one never publishes the importer's visits. Restored into an account that is
+still on one of the original's visits (the same start and end) and can still open it, that visit is not made twice:
+it keeps what the importer added to it, and only the other visits make a copy. With none left the location is
+skipped, unless it is in a restored collection. A visit only a replaced collection let them open comes back from
+the file, and a later backup leaves out the original. Files without the flag restore as before. _(Changed
+2026-12-23: members' additions to your collections were left out, so a restore deleted them.)_ _(Changed
+2026-11-29: backups carried every visit to your locations, and none of your travel elsewhere.)_
 
-Restoring an account backup first runs the leave hand-over for every collection the importer is a member of, without
-taking them out of it: each keeps its own copy of their locations, with its stops and other people's visits. It then
-replaces only what a backup holds (their collections, the locations they own and what hangs off those, and their
-lodging, transport, notes and checklists outside other people's collections). What they added to other people's
-collections and records stays. An account backup still carries their lodging, transport, notes and checklists in
-other people's collections, marked `in_others_collection: true` with the row's id as `original_id`: a restore skips
-one that is still theirs on this server, and restores any other loose, in no collection, as files without the flag
-always are. A visit they are still on at someone else's location keeps what they added to it, so the restore adds
-nothing to it. Deleting an account runs the same hand-over first, then removes everything the account added anywhere;
-its preview counts the copies in `collection_copies`, leaves the people kept on them out of `people_released` and
-`places_copied`, and adds what the hand-over deletes to `others_uploads`. _(Changed 2026-12-22: both deleted what
-the account owned in other people's trips.)_
+Restoring an account backup first runs the leave hand-over for every collection the importer is a member of,
+without taking them out of it: each keeps its own copy of their locations, with its stops and other people's
+visits. It then replaces only what a backup holds (their collections, the locations they own and what hangs off
+those, and their lodging, transport, notes and checklists outside other people's collections). What they added to
+other people's collections and records stays. An account backup still carries their lodging, transport, notes and
+checklists in other people's collections, marked `in_others_collection: true` with the row's id as `original_id`: a
+restore skips one that is still theirs on this server, and restores any other loose, in no collection, as files
+without the flag always are. A visit they are still on at someone else's location, and can still open, keeps what
+they added to it, so the restore adds nothing to it. Deleting an account runs the same hand-over first, then
+removes everything the account added anywhere; its preview counts the copies in `collection_copies`, leaves the
+people kept on them out of `people_released` and `places_copied`, and adds what the hand-over deletes to
+`others_uploads`. _(Changed 2026-12-22: both deleted what the account owned in other people's trips.)_
 
 `GET /api/collections/{id}/leave-preview/` and `GET /api/collections/{id}/members/{uuid}/removal-preview/` change
 nothing and return `{locations, others_uploads}`: how many locations would be taken, and how many photos, files and

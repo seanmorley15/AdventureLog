@@ -67,6 +67,16 @@ class GuestLinkPdfTests(TempMedia, BookFixtureMixin, TestCase):
             for hidden in ('Visited Mar 03', 'Visited Feb 02', 'Rated 1/5', 'Rating 2/5'):
                 self.assertNotIn(hidden, text)
 
+    def test_the_guest_copy_names_members_as_the_page_does_but_not_who_travelled(self):
+        # A guest's page lists the collaborators; ``travelers.visible_travelers`` gives a guest nobody.
+        trip = self.make_trip()
+        visit = Visit.objects.create(location=self.eiffel, start_date=utc(2026, 6, 12, 10), collection=trip)
+        visit.travelers.set([self.user, self.friend])
+        for text in self._texts(trip):
+            self.assertIn('Shared with Alex', text)
+            self.assertNotIn('Travelers', text)
+            self.assertNotIn('Sam', text)
+
     def test_a_guest_who_makes_it_in_the_background_gets_the_same(self):
         trip = self.make_trip()
         self._visit(self.eiffel, utc(2026, 6, 12, 10), 4, collection=trip)

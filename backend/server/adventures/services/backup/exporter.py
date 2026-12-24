@@ -8,7 +8,8 @@ checklists in other people's collections are marked ``in_others_collection`` wit
 A collection archive carries one collection and what belongs to it, and leaves out sharing so the
 file can be passed around without handing over access.
 
-Both carry only the user's own travel: the visits they travelled on. A whole-account backup marks
+Both carry only the user's own travel: the visits they travelled on, at places they can still open
+(``where_ive_been_q``). Other people's places are carried as private. A whole-account backup marks
 other people's places ``travelled_copy``, with the original's id as ``travelled_from``. One in the
 user's collections is carried as in a collection archive. One they only travelled to is carried as
 their own copy would hold it (``travelers.take_my_visits``): only their visits and what they added
@@ -28,6 +29,7 @@ from adventures.models import (
 )
 from adventures.utils.collection_type import BACKUP_SCHEMA
 from adventures.services.day_plan.files import day_file_activities, day_file_images, day_file_trails
+from adventures.services.visited import where_ive_been_q
 
 from . import serialization as ser
 from .media import ArchiveMedia
@@ -53,7 +55,7 @@ class BackupExporter:
             # Oldest first: without an order the database returns them in whatever order it stores them.
             self.collections = list(user.collection_set.order_by('created_at', 'pk'))
             self.locations = list(user.location_set.order_by(*CREATED)) + list(
-                Location.objects.filter(Q(visits__travelers=user) | Q(collections__user=user))
+                Location.objects.filter(where_ive_been_q(user) | Q(collections__user=user))
                 .exclude(user=user).distinct()
                 .select_related('city', 'region', 'country', 'category').order_by('name', 'pk')
             )
@@ -348,11 +350,12 @@ class BackupExporter:
             'attachments': [],
         }
 
-        if self.whole_account and location.user_id != self.user.pk:
-            data['travelled_copy'] = True
-            data['travelled_from'] = str(location.pk)  # tells a restore which visits are still there
-        if self._travelled(location):
+        if location.user_id != self.user.pk:
+            # Restored, it is the importer's: public, it would show everyone the visits they went on.
             data['is_public'] = False
+            if self.whole_account:
+                data['travelled_copy'] = True
+                data['travelled_from'] = str(location.pk)  # tells a restore which visits are still there
 
         for visit_index, visit in enumerate(self._visits(location)):
             self.visit_refs[visit.id] = [index, visit_index]

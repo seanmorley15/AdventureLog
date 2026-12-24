@@ -7,9 +7,9 @@ what the user already has). The options say which.
 Every place is restored as the importer's own, ``travelled_copy`` ones (someone else's place, in the
 user's collections or one they travelled to) too. Restored into the account that still travels
 there, a ``travelled_copy`` visit the importer is still on at the original (``travelled_from``, the
-same start and end) is not made twice: it still has what they added to it (a restore leaves their
-additions to other people's records in place, Q35). Only the rest are restored, and with none left
-the place is skipped, unless it is in a restored collection, which needs it.
+same start and end) and can still open is not made twice: it still has what they added to it (a
+restore leaves their additions to other people's records in place, Q35). Only the rest are restored,
+and with none left the place is skipped, unless it is in a restored collection, which needs it.
 """
 
 import logging
@@ -29,6 +29,7 @@ from adventures.models import (
 from adventures.services.discussion import anchor_label_for
 from adventures.services.images.metadata import create_content_image
 from adventures.services.locations.matching import find_best_duplicate_location
+from adventures.services.visited import where_ive_been_q
 from adventures.utils.collection_type import (
     backup_has_comments,
     backup_has_day_plan,
@@ -269,14 +270,17 @@ class BackupRestorer(DayPlanRestore):
     def _still_travelled(self, adv_data):
         """
         ``{(start, end)}``: for a ``travelled_copy`` place, the visits the importer is still on at the
-        original, when it is still someone else's place on this server.
+        original, when it is still someone else's place on this server and they can still open it
+        (``where_ive_been_q``). One they lost with their collections comes back from the file instead.
         """
         original_id = as_uuid(adv_data.get('travelled_from')) if adv_data.get('travelled_copy') else None
         if original_id is None:
             return set()
         return set(
-            Visit.objects.filter(location_id=original_id, travelers=self.user).exclude(location__user=self.user)
-            .values_list('start_date', 'end_date')
+            Visit.objects.filter(
+                location__in=Location.objects.filter(where_ive_been_q(self.user), pk=original_id).exclude(user=self.user),
+                travelers=self.user,
+            ).values_list('start_date', 'end_date')
         )
 
     @staticmethod

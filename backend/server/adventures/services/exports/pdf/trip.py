@@ -177,9 +177,10 @@ def _cover(ctx: Ctx, day_groups: List[Dict[str, Any]]) -> List:
         out.append(Spacer(1, 14))
     out.extend(body_paragraphs(c.description, s['CoverBody'], max_length=700))
     if not ctx.story:
-        # Who was there, from the logged visits; before anything is logged, who it is shared with.
+        # Who was there, from the logged visits; before anything is logged, who it is shared with. A guest
+        # link (no viewer) is told who is on the trip, as on its page, but never who travelled.
         people = travelers(c)
-        went = trip_travelers(c)
+        went = trip_travelers(c) if ctx.viewer else []
         if went and (len(went) > 1 or len(people) > 1):
             out.append(Spacer(1, 6))
             out.append(Paragraph('<b>Travelers</b>  ' + pdf_markup(', '.join(went)), s['CoverBody']))

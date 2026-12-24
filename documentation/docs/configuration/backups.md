@@ -10,7 +10,7 @@ There are two kinds of backup, for different jobs:
 | Contains | Every user, the database, all media, the env file | One account: locations, visits, collections, media, and settings |
 | Use it to | Recover the whole server, or move it to another host | Move one account to another server, or keep a personal copy |
 
-An account backup carries the collections you own with everything members added to them; restored, those additions become yours. It carries only your own travel, and not who traveled with you: the visits you were on at your locations, and the locations you traveled to on other people's trips, with only your visits and the photos, files and activities you added. When it is restored, every visit lists you as its only traveler, and those other locations become your own. Restoring into the account that is still on a visit there does not make it twice.
+An account backup carries the collections you own with everything members added to them; restored, those additions become yours. It carries only your own travel, and not who traveled with you: the visits you were on at your locations, and the locations you traveled to on other people's trips, with only your visits and the photos, files and activities you added. When it is restored, every visit lists you as its only traveler, and those other locations become your own and private. Restoring into an account that can still open one of those visits does not make it twice. Files that members added to your collections count toward your storage when you restore.
 
 This page covers server backups. For account backups, see [Account and Settings](../usage/settings.md#data-and-storage).
 
