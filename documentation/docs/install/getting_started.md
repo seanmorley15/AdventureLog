@@ -35,6 +35,7 @@ On a small host, set `SKIP_WORLD_DATA=1` to skip the geography import on first b
 | Umbrel | [Umbrel app store](https://apps.umbrel.com/app/adventurelog), community app |
 | TrueNAS SCALE | [TrueNAS app catalog](https://apps.truenas.com/catalog/adventurelog/), community app |
 | Kubernetes | [Kubernetes with Kustomize](kustomize.md) |
+| Weeny Cloud | [Weeny Cloud recipe](https://weeny.cloud/recipes/adventurelog), community [deployment template](https://weeny.cloud/deploy/adventurelog) |
 
 These all use the same AdventureLog Docker images, adapted for each platform.
 
