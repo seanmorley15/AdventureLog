@@ -226,11 +226,11 @@
 				<h4 class="font-medium mb-3 text-base-content/80">
 					{$t('adventures.upload_attachment')}
 				</h4>
-				<div class="grid gap-3 md:grid-cols-3">
+				<div class="grid grid-cols-1 gap-3 md:grid-cols-3">
 					<input
 						type="file"
 						bind:this={attachmentFileInput}
-						class="file-input col-span-2 md:col-span-1"
+						class="file-input w-full"
 						accept={allowedFileTypes.join(',')}
 						disabled={isAttachmentLoading}
 						onchange={handleAttachmentFileChange}
@@ -265,7 +265,7 @@
 		<!-- Attachment Gallery -->
 		{#if attachments.length > 0}
 			<div class="divider">{$t('adventures.current_attachments')}</div>
-			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
 				{#each attachments as attachment (attachment.id)}
 					<div class="relative group">
 						{#if attachmentToEdit?.id === attachment.id}
@@ -307,7 +307,7 @@
 												href={attachment.file}
 												target="_blank"
 												rel="noopener noreferrer"
-												class="font-medium truncate hover:underline underline-offset-2"
+												class="block font-medium truncate hover:underline underline-offset-2"
 												aria-label="Open attachment in new tab">{attachment.name}</a
 											>
 										{:else}

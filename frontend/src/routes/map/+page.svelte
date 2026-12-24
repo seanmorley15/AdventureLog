@@ -570,6 +570,8 @@
 			locationCache.clear();
 			if (selected?.kind !== 'pin') return;
 			const pinId = selected.pinId;
+			// Deleted from the drawer.
+			if (!data.props.pins.some((pin: Pin) => pin.id === pinId)) return clearSelection();
 			void fetchLocationDetails(pinId).then((location) => {
 				if (location && selected?.kind === 'pin' && selected.pinId === pinId) {
 					previewLocation = location;
@@ -913,7 +915,8 @@
 			is_visited: location.is_visited,
 			category: location.category
 		};
-		pins = [...pins, newPin];
+		// The bound draft may have put this pin on the map already.
+		pins = [...pins.filter((pin) => pin.id !== location.id), newPin];
 		locationCache.set(location.id, location);
 		newMarker = null;
 		createModalOpen = false;
@@ -1785,6 +1788,8 @@
 		on:close={() => {
 			createModalOpen = false;
 			modalLocationPrefill = null;
+			// Done with the draft: kept, it would overwrite this pin again after a reload.
+			locationBeingUpdated = createEmptyLocation();
 		}}
 		on:save={createNewAdventure}
 		on:create={createNewAdventure}

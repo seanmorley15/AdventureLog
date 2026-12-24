@@ -50,6 +50,7 @@
 	type VisitStatus = 'not_visited' | 'partial' | 'complete';
 
 	type CountryFeatureProperties = {
+		id: string;
 		name: string;
 		country_code: string;
 		visitStatus: VisitStatus;
@@ -121,6 +122,7 @@
 				coordinates
 			},
 			properties: {
+				id: country.country_code,
 				name: country.name,
 				country_code: country.country_code,
 				visitStatus,

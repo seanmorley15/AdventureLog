@@ -110,7 +110,7 @@
 
 {#if checking || primaryMatch}
 	<div
-		class="alert alert-warning alert-soft alert-sm py-2 px-3 gap-2 items-center flex-wrap"
+		class="alert alert-warning alert-soft alert-sm flex py-2 px-3 gap-2 items-center flex-wrap"
 		role="status"
 	>
 		{#if checking && !primaryMatch}
@@ -118,7 +118,7 @@
 			<span class="text-sm">{$t('adventures.checking_duplicates')}</span>
 		{:else if primaryMatch}
 			<AlertIcon class="w-4 h-4 text-warning shrink-0" />
-			<div class="min-w-0 flex-1">
+			<div class="min-w-0 flex-1 basis-40">
 				<p class="text-sm font-medium truncate">
 					{$t('adventures.did_you_mean', { values: { name: primaryMatch.name } })}
 				</p>
@@ -134,7 +134,7 @@
 					<p class="text-xs text-error" role="alert">{linkError}</p>
 				{/if}
 			</div>
-			<div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
+			<div class="ml-auto flex flex-wrap items-center justify-end gap-2">
 				{#if canAddToTrip && collection}
 					<button
 						type="button"

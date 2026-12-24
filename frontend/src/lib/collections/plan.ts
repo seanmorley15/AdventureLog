@@ -1070,6 +1070,19 @@ export function placementDayFor(
 	return indexedDays(collection).find((day) => dateOnly(day.date) === date)?.index ?? null;
 }
 
+/** A lodging or transport whose start date is none of the trip's day dates, so it stays in Ideas. */
+export function startsOutsideTrip(
+	collection: Collection,
+	type: PlanObjectType,
+	record: PlanObject
+): boolean {
+	return (
+		indexedDays(collection).some((day) => day.date) &&
+		Boolean(bookedStart(type, record)?.date) &&
+		placementDayFor(collection, type, record, null) === null
+	);
+}
+
 /**
  * A transport with both dates: the plan never changes its arrival, so its span is always its own
  * departure-to-arrival days and no end can be picked (the server's `has_fixed_length`, P2-h).

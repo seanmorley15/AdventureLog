@@ -230,7 +230,7 @@
 		const later = start && end?.clock ? daysBetween(start.date, end.date) : 0;
 		const arrival = show(end);
 		return (
-			[show(start), arrival && later > 0 ? `${arrival} +${later}` : arrival]
+			[show(start), arrival && later > 0 ? `${arrival}\u00a0+${later}` : arrival]
 				.filter(Boolean)
 				.join(' → ') || null
 		);
@@ -585,7 +585,7 @@
 					<span class="badge badge-outline badge-sm">{$t('itinerary.optional')}</span>
 				{/if}
 				{#if timeLabel}
-					<span class="badge badge-ghost badge-sm">{timeLabel}</span>
+					<span class="badge badge-ghost badge-sm h-auto">{timeLabel}</span>
 				{/if}
 				{#if spanLabel}
 					<span class="badge badge-info badge-outline badge-sm">{spanLabel}</span>

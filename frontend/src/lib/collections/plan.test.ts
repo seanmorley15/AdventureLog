@@ -45,6 +45,7 @@ import {
 	defaultPlanDay,
 	directionsUrl,
 	placementDayFor,
+	startsOutsideTrip,
 	type PlanObject
 } from './plan';
 
@@ -1372,6 +1373,14 @@ describe('placementDayFor', () => {
 	it('places a booking on its own day with no fallback, and other types stay in Ideas', () => {
 		expect(placementDayFor(col, 'lodging', inn('2026-12-21T00:00:00Z'), null)).toBe(2);
 		expect(placementDayFor(col, 'location', {} as never, null)).toBeNull();
+	});
+	it('says when a booking starts outside the trip, and only then', () => {
+		expect(startsOutsideTrip(col, 'lodging', inn('2027-01-05T00:00:00Z'))).toBe(true);
+		expect(startsOutsideTrip(col, 'lodging', inn('2026-12-21T00:00:00Z'))).toBe(false);
+		expect(startsOutsideTrip(col, 'lodging', {} as never)).toBe(false);
+		expect(startsOutsideTrip(col, 'location', {} as never)).toBe(false);
+		const undated = { itinerary_days: [{ index: 1, date: null }] } as never;
+		expect(startsOutsideTrip(undated, 'lodging', inn('2027-01-05T00:00:00Z'))).toBe(false);
 	});
 	it("keeps today's day for locations and notes", () => {
 		expect(placementDayFor(col, 'location', {} as never, 3)).toBe(3);

@@ -41,6 +41,7 @@
 		placementType,
 		showsDayPlanner,
 		placementDayFor,
+		startsOutsideTrip,
 		type PlanObject,
 		type PlanObjectType
 	} from '#lib/collections/plan.js';
@@ -908,7 +909,12 @@
 		createDay = null;
 		if (!collection || !dayPlanner) return;
 		const day = placementDayFor(collection, type, record, today);
-		if (day == null) return;
+		if (day == null) {
+			if (startsOutsideTrip(collection, type, record)) {
+				addToast('info', $t('itinerary.added_outside_trip'));
+			}
+			return;
+		}
 		// A booking's own dates give its length on the server.
 		if (!(await placeItem(type, String(record.id), day, false))) {
 			addToast('error', $t('itinerary.added_not_placed', { values: { n: day } }));
@@ -1524,7 +1530,7 @@
 							<div class="dropdown dropdown-end">
 								<button
 									type="button"
-									class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom"
+									class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom tooltip-end"
 									data-tip={$t('collection.more')}
 									aria-label={$t('collection.more')}
 									aria-haspopup="menu"

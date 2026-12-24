@@ -355,6 +355,8 @@
 		onload={(loadedMap) => dispatch('load', loadedMap)}
 		onerror={(error) => dispatch('error', error)}
 	>
+		<!-- Features are keyed by ``properties.id``, not ``generateId``: that numbers the first one 0,
+			which MarkerLayer reads as no id and draws once per map tile holding it. -->
 		{#key styleNonce}
 			{#if effectiveGeoJson && Array.isArray(effectiveGeoJson.features) && effectiveGeoJson.features.length > 0}
 				{#if clusterEnabled}
@@ -362,7 +364,7 @@
 						id={sourceId}
 						data={effectiveGeoJson}
 						cluster={toMapLibreClusterOptions(clusterOptions)}
-						generateId
+						promoteId="id"
 					>
 						<CircleLayer
 							id={`${sourceId}-clusters`}
@@ -407,7 +409,7 @@
 						</MarkerLayer>
 					</GeoJSON>
 				{:else}
-					<GeoJSON id={sourceId} data={effectiveGeoJson} generateId>
+					<GeoJSON id={sourceId} data={effectiveGeoJson} promoteId="id">
 						<MarkerLayer applyToClusters={false} onclick={handleMarkerLayerClick}>
 							{#snippet children({ feature: featureData }: { feature: unknown })}
 								{@const markerProps = getMarkerProps(featureData)}

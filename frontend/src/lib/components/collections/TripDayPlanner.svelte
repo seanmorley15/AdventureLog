@@ -1112,11 +1112,15 @@
 
 	/** A day with a name or description asks before it is deleted; an unnamed day goes at once. */
 	let confirmingDay = $state<CollectionItineraryDay | null>(null);
-	// Focus the confirm's Cancel button while it shows, and hand focus back to the trigger after.
-	function focusConfirm(node: HTMLElement) {
+	// A top-layer dialog, so the map's controls cannot draw over it. Opening focuses its first
+	// control (Cancel); removing it hands focus back to the trigger. A menu's trigger would reopen
+	// its menu on focus, so hold it shut as ``closeMenuAfterAction`` does (its listeners lift it).
+	function showAsModal(node: HTMLDialogElement) {
 		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-		node.focus();
+		node.showModal();
 		return () => {
+			opener?.closest('.dropdown')?.classList.add('dropdown-close');
+			node.close();
 			if (opener?.isConnected) opener.focus();
 		};
 	}
@@ -2455,7 +2459,7 @@
 {/if}
 
 {#if destinationPrompt}
-	<div class="modal modal-open" role="dialog" aria-modal="true">
+	<dialog class="modal" {@attach showAsModal} onclose={() => (destinationPrompt = null)}>
 		<div class="modal-box max-w-md">
 			<h3 class="text-lg font-bold">{$t('itinerary.destination_title')}</h3>
 			<p class="mt-1 text-sm opacity-80">
@@ -2486,16 +2490,17 @@
 				</div>
 			</form>
 		</div>
-	</div>
+	</dialog>
 {/if}
 
 {#if confirmingDay}
 	{@const day = confirmingDay}
-	<div
-		class="modal modal-open"
+	<dialog
+		class="modal"
 		role="alertdialog"
-		aria-modal="true"
 		aria-labelledby="delete-day-title"
+		{@attach showAsModal}
+		onclose={() => (confirmingDay = null)}
 	>
 		<div class="modal-box max-w-md">
 			<h3 id="delete-day-title" class="text-lg font-bold">
@@ -2506,12 +2511,7 @@
 			</p>
 			<p class="text-sm text-base-content/70">{$t('itinerary.delete_named_day_body')}</p>
 			<div class="modal-action">
-				<button
-					type="button"
-					class="btn btn-ghost"
-					{@attach focusConfirm}
-					onclick={() => (confirmingDay = null)}
-				>
+				<button type="button" class="btn btn-ghost" onclick={() => (confirmingDay = null)}>
 					{$t('adventures.cancel')}
 				</button>
 				<button
@@ -2532,7 +2532,7 @@
 			aria-label={$t('adventures.cancel')}
 			onclick={() => (confirmingDay = null)}
 		></button>
-	</div>
+	</dialog>
 {/if}
 
 {#if removingStop}

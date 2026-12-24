@@ -405,6 +405,7 @@
 			<button
 				type="button"
 				class="btn btn-neutral-300 btn-sm btn-square"
+				aria-label={$t('navbar.settings')}
 				aria-haspopup="menu"
 				aria-expanded={settingsOpen}
 				onclick={toggleSettingsMenu}

@@ -901,10 +901,12 @@
 	// a folder opens framed on its places. Not on other pin changes: adding or moving a stop, or a
 	// filter, leaves the view where the person put it.
 	let hasFitted = false;
+	// Not ``map.loaded()``: that is false again while a picked day's pins redraw, and 'load' never
+	// fires a second time.
+	let mapLoaded = $state(false);
 	$effect(() => {
 		void selectedDay;
-		const currentMap = map;
-		if (!autoFit || !currentMap) return;
+		if (!autoFit || !mapLoaded) return;
 		untrack(() => {
 			// A first fit with every pin filtered out frames them all; later the view stays put.
 			const shown = filteredFeatures.length > 0 || hasFitted ? filteredFeatures : allFeatures;
@@ -916,21 +918,8 @@
 				[Math.min(...lngs), Math.min(...lats)],
 				[Math.max(...lngs), Math.max(...lats)]
 			];
-			const fit = () =>
-				currentMap.fitBounds(bounds, {
-					padding: 64,
-					maxZoom: 12,
-					duration: hasFitted ? 600 : 0
-				});
-			if (currentMap.loaded?.()) {
-				fit();
-				hasFitted = true;
-			} else {
-				currentMap.once('load', () => {
-					fit();
-					hasFitted = true;
-				});
-			}
+			map.fitBounds(bounds, { padding: 64, maxZoom: 12, duration: hasFitted ? 600 : 0 });
+			hasFitted = true;
 		});
 	});
 	// Auto-zoom when search results change
@@ -1110,6 +1099,7 @@
 		clusterOptions={resolvedClusterOptions}
 		mapClickEnabled={canModify}
 		on:mapClick={handleMapClick}
+		on:load={() => (mapLoaded = true)}
 	>
 		{#snippet marker({ markerProps, markerLngLat, isActive, setActive })}
 			{#if markerProps && markerLngLat && markerProps.type === 'image'}

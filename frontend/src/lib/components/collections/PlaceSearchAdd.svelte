@@ -419,7 +419,7 @@
 							<option value="">{$t('itinerary.ideas')}</option>
 							{#each days as day (day.id)}
 								<option value={day.index}>
-									{`${$t('itinerary.day_n', { values: { n: day.index } })}${day.date ? ` · ${formatDisplayDate(day.date, dateFormat, { year: '2-digit' })}` : ''}`}
+									{`${$t('itinerary.day_n', { values: { n: day.index } })}${day.date ? ` · ${formatDisplayDate(day.date, dateFormat)}` : ''}`}
 								</option>
 							{/each}
 						</select>
