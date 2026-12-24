@@ -53,6 +53,14 @@
 		dropdownOpen = !dropdownOpen;
 	}
 
+	// On a phone the map is short and the planner covers its lower part, so the menu opens in the
+	// top layer, centred on the screen. ``closeDropdown`` closes it, as on wider screens.
+	function topLayerOnPhones(node: HTMLElement) {
+		if (!window.matchMedia('(max-width: 639px)').matches) return;
+		node.popover = 'manual';
+		node.showPopover();
+	}
+
 	function closeDropdown(event: MouseEvent) {
 		if (!dropdownOpen) return;
 		if (dropdownEl?.contains(event.target as Node)) return;
@@ -83,9 +91,10 @@
 		<div
 			class="absolute {openUpward
 				? 'bottom-full mb-1'
-				: 'top-full mt-1'} right-0 z-[100] shadow-xl bg-base-100 rounded-xl border border-base-300 w-56 sm:w-60 p-0"
+				: 'top-full mt-1'} right-0 z-[100] shadow-xl bg-base-100 text-base-content rounded-xl border border-base-300 w-56 sm:w-60 p-0 max-sm:fixed max-sm:inset-0 max-sm:m-auto max-sm:h-fit"
 			role="menu"
 			tabindex="-1"
+			{@attach topLayerOnPhones}
 		>
 			<div class="px-3 py-2 border-b border-base-300/80">
 				<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
