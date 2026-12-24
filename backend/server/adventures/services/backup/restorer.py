@@ -29,6 +29,7 @@ from adventures.models import (
 from adventures.services.discussion import anchor_label_for
 from adventures.services.images.metadata import create_content_image
 from adventures.services.locations.matching import find_best_duplicate_location
+from adventures.services.travelers import detach_if_traveler
 from adventures.services.visited import where_ive_been_q
 from adventures.utils.collection_type import (
     backup_has_comments,
@@ -283,6 +284,22 @@ class BackupRestorer(DayPlanRestore):
             ).values_list('start_date', 'end_date')
         )
 
+    def _leave_original(self, adv_data):
+        """
+        Take the importer off the visits at the original of a ``travelled_copy`` place that were just
+        restored at their own copy, so nothing is counted twice (as ``travelers.take_my_visits`` does).
+        """
+        original_id = as_uuid(adv_data.get('travelled_from')) if adv_data.get('travelled_copy') else None
+        if original_id is None:
+            return
+        restored = {
+            (self._when(visit_data.get('start_date')), self._when(visit_data.get('end_date')))
+            for visit_data in adv_data.get('visits', [])
+        }
+        for visit in Visit.objects.filter(location=original_id, travelers=self.user).exclude(location__user=self.user):
+            if (visit.start_date, visit.end_date) in restored:
+                detach_if_traveler(visit, self.user)
+
     @staticmethod
     def _when(value):
         return parse_datetime(value) if isinstance(value, str) else value
@@ -346,6 +363,7 @@ class BackupRestorer(DayPlanRestore):
                 self._trail(location, trail_data)
             for visit_data in adv_data.get('visits', []):
                 self._visit(location, export_id, visit_data)
+            self._leave_original(adv_data)
 
             self.images['location'][export_id].extend(
                 self._images(adv_data.get('images', []), ContentType.objects.get_for_model(Location), location.id)

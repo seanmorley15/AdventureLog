@@ -16,6 +16,8 @@ class PdfOptions:
     photos: bool = True
     # Ruled lines and blanks to write in. On for folders (a workbook), off for trips.
     journal: bool = False
+    # Distances in miles and feet, as the person downloading reads them.
+    imperial: bool = False
 
     @property
     def pagesize(self) -> tuple[float, float]:
@@ -30,12 +32,12 @@ class PdfOptions:
         Letter for people on imperial units, and write-in space for folders.
         """
         params = params or {}
+        imperial = getattr(user, 'measurement_system', None) == 'imperial'
         paper = params.get('paper')
         if paper not in PAPER_SIZES:
-            imperial = getattr(user, 'measurement_system', None) == 'imperial'
             paper = 'letter' if imperial else 'a4'
         journal = params.get('journal')
         if journal is None:
             journal = getattr(collection, 'type', None) == 'folder'
         photos = params.get('photos')
-        return cls(paper=paper, photos=True if photos is None else bool(photos), journal=bool(journal))
+        return cls(paper=paper, photos=True if photos is None else bool(photos), journal=bool(journal), imperial=imperial)

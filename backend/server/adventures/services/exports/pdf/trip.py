@@ -365,7 +365,7 @@ def _happened(ctx: Ctx, log: Dict[str, List]) -> List:
     for visit in log['visits']:
         out.extend(entry_table(ctx, 'visit', visit))
     if log['activities']:
-        imperial = getattr(ctx.viewer, 'measurement_system', None) == 'imperial'
+        imperial = ctx.options.imperial
         rows = [[
             Paragraph(f'<b>{pdf_markup(a.name)}</b><br/>{pdf_markup(a.get_sport_type_display())}', s['TableCell']),
             format_distance(a.distance, imperial),

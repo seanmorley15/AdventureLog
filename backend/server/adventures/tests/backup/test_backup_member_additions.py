@@ -16,6 +16,7 @@ from adventures.models import (
     Checklist, ChecklistItem, Collection, CollectionItineraryItem, Location, Lodging, Note, Transportation,
 )
 from adventures.services.day_plan import get_day_by_index, place_object
+from adventures.services.user_stats import UserStatsService
 from adventures.tests.travelers.helpers import TempMedia, TravelerTestBase, june
 
 
@@ -122,7 +123,7 @@ class MemberAdditionsBackupTests(TempMedia, TravelerTestBase):
         CollectionItineraryItem.objects.filter(object_id=self.cabin.pk).update(logged_visit=there)
 
         trip = self._restore(self._export())
-        # They are still on the original, which they cannot open: a second round does not make another Cabin of it.
+        # A second round does not make another Cabin.
         trip = self._restore(self._export())
 
         cabin = self._restored_cabin(trip)
@@ -131,7 +132,9 @@ class MemberAdditionsBackupTests(TempMedia, TravelerTestBase):
         self.assertEqual((visit.notes, visit.rating, visit.cost), ('Together', 4, Money(30, 'EUR')))
         self.assertEqual((visit.collection, self.names(visit), visit.images.count()), (trip, ['owner'], 1))
         self.assertEqual(CollectionItineraryItem.objects.get(object_id=cabin.pk).logged_visit, visit)
-        self.assertEqual(self.names(there), ['editor', 'owner'])
+        # It moved to their copy, so the profile counts it once; the editor keeps theirs.
+        self.assertEqual(self.names(there), ['editor'])
+        self.assertEqual(UserStatsService().get_visited_locations_count(self.owner), 1)
 
     def test_a_members_public_location_comes_back_private(self):
         # Public, it would show everyone the owner's visits, which the member's location does not.

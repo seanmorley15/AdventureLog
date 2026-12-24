@@ -1,9 +1,11 @@
 """Who may get a collection's PDF, directly or made in the background, and whose visits it shows."""
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from adventures.models import Collection, CollectionGuestLink, CollectionMember, Location, Visit
+from adventures.models import Activity, Collection, CollectionGuestLink, CollectionMember, Location, Visit
 from adventures.tests.collections.test_collection_pdf import BookFixtureMixin, pdf_text
 from adventures.tests.travelers.helpers import TempMedia, utc
 from jobs.testing import run_pending_jobs
@@ -86,6 +88,16 @@ class GuestLinkPdfTests(TempMedia, BookFixtureMixin, TestCase):
         self.assertIn('Visited Jun 12', text)
         self.assertIn('HDM-48213', text)
         self.assertNotIn('Visited Mar 03', text)
+
+    def test_a_signed_in_guest_reads_distances_in_their_own_units(self):
+        trip = self.make_trip()
+        day = trip.itinerary_days.get(date=date(2026, 6, 13))
+        Activity.objects.create(user=self.user, day=day, name='Seine walk', sport_type='Walk', distance=5200)
+        self.stranger.measurement_system = 'imperial'
+        self.stranger.save()
+        signed_out, signed_in = self._texts(trip)
+        self.assertIn('5.2 km', signed_out)
+        self.assertIn('3.2 mi', signed_in)
 
     def test_a_field_guide_shows_only_the_folders_visits(self):
         folder = self.make_folder()  # Utopie has a visit of its own, on 2 March

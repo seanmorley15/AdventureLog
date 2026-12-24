@@ -22,7 +22,7 @@ def build_collection_pdf(collection: Collection, story: bool = False, options: O
     ``viewer`` is the person exporting: places they travelled to are marked visited.
     Without a viewer or a story it is a guest link's copy: only the collection's own visits.
     """
-    options = options or PdfOptions.from_params(None, collection=collection)
+    options = options or PdfOptions.from_params(None, user=viewer, collection=collection)
     if story:
         apply_story_groups(collection, viewer)
     elif viewer is None:
