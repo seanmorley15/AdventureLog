@@ -906,7 +906,9 @@
 		const currentMap = map;
 		if (!autoFit || !currentMap) return;
 		untrack(() => {
-			const coords = filteredFeatures.map((f) => f.geometry.coordinates);
+			// A first fit with every pin filtered out frames them all; later the view stays put.
+			const shown = filteredFeatures.length > 0 || hasFitted ? filteredFeatures : allFeatures;
+			const coords = shown.map((f) => f.geometry.coordinates);
 			if (coords.length === 0) return;
 			const lngs = coords.map((c) => c[0]);
 			const lats = coords.map((c) => c[1]);

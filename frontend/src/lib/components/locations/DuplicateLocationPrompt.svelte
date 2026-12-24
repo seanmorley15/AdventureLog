@@ -2,6 +2,7 @@
 	import { openLocationHref } from '#lib/location-drawer.svelte.js';
 	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
+	import { addToast } from '#lib/toasts.js';
 	import type { DuplicateLocationMatch, Location } from '#lib/types.js';
 	import {
 		inTrip,
@@ -94,6 +95,7 @@
 			onLinked?.(await linkExistingLocation(primaryMatch.id, collection.id), primaryMatch);
 		} catch (err) {
 			linkError = (err instanceof Error && err.message) || $t('adventures.duplicate_link_failed');
+			addToast('error', linkError);
 		} finally {
 			linking = false;
 		}

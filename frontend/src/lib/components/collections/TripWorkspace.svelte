@@ -8,8 +8,7 @@
 		indexedDays,
 		initialPlanDay,
 		pinCoversDay,
-		planPins,
-		tripToday
+		planPins
 	} from '#lib/collections/plan.js';
 	import { CatalogFilters, catalogStateFromParams } from '#lib/collections/catalog.svelte.js';
 	import CollectionMap from './CollectionMap.svelte';
@@ -99,18 +98,14 @@
 
 	const pins = $derived(planPins(collection));
 
-	// The map opens on the day a link names (?day= or ?date=), as the planner does; else, while
-	// the trip is on, on today's day when today has pins. Otherwise on all days.
+	// The map opens on the day a link names (?day= or ?date=), even when it holds nothing. With no
+	// link it opens on today's day while the trip is on and today has pins, else on all days.
 	function openingDay(): number | null {
-		const day = initialPlanDay(
-			indexedDays(collection),
-			page.url.searchParams,
-			tripToday(collection.timezone)
-		);
-		if (day == null) return null;
-		return day !== defaultPlanDay(collection) || pins.some((pin) => pinCoversDay(pin, day))
-			? day
-			: null;
+		const linked = initialPlanDay(indexedDays(collection), page.url.searchParams, '');
+		if (linked != null) return linked;
+		const today = defaultPlanDay(collection);
+		const todayHasPins = today != null && pins.some((pin) => pinCoversDay(pin, today));
+		return todayHasPins ? today : null;
 	}
 	let selectedDay = $state<number | null>(untrack(() => (children ? null : openingDay())));
 	let highlightedDay = $state<number | null>(null);

@@ -62,15 +62,22 @@ class WandererDownMarkTests(TestCase):
     def _integration(self):
         return mock.Mock(id=2, server_url='https://wanderer.example.com', api_key='k')
 
-    def test_an_interactive_request_tries_even_while_the_host_is_marked_down(self):
+    def test_the_trails_list_tries_even_while_the_host_is_marked_down(self):
+        from rest_framework.test import APIClient
+        from integrations.models import WandererIntegration
         from integrations.services import wanderer as ws
+        from users.models import CustomUser
 
-        integration = self._integration()
+        user = CustomUser.objects.create_user(username='hiker', password='pw', email='h@example.com')
+        WandererIntegration.objects.create(user=user, server_url='https://wanderer.example.com', api_key='k')
+        client = APIClient()
+        client.force_authenticate(user)
         cache.set(ws._host_down_key('https://wanderer.example.com'), True, 60)
         session = mock.MagicMock()
+        # A real body: the JSON renderer never finishes encoding a MagicMock and eats all memory.
+        session.__enter__.return_value.request.return_value.json.return_value = {'items': []}
         with mock.patch.object(ws, 'self_hosted_session', return_value=session):
-            # What the trails list endpoint does: no skip_if_down, so it asks for real.
-            ws.make_wanderer_request(integration, '/api/v1/trail')
+            self.assertEqual(client.get('/api/integrations/wanderer/trails/').status_code, 200)
         self.assertEqual(session.__enter__.return_value.request.call_count, 1)
 
     def test_a_successful_request_clears_the_mark(self):

@@ -4,7 +4,7 @@
 	import { DefaultMarker, Marker, GeoJSON, LineLayer, Popup } from 'svelte-maplibre';
 	import type { Map as MapLibreMap } from 'maplibre-gl';
 	import MapNearbyRadiusLayer from '#lib/components/map/MapNearbyRadiusLayer.svelte';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { browser } from '$app/env';
 	import { t } from 'svelte-i18n';
 	import type {
@@ -177,9 +177,12 @@
 		...new Set(activities.filter((a) => a.geojson).map((a) => a.sport_type))
 	]);
 
-	// Where a track's popup leads: the place it was logged at, else the trip's plan or Ideas.
+	// Where a track's popup leads: its visit on the place's page, else the trip's plan or Ideas.
 	function trackHref(activity: Activity): string | null {
-		if (activity.visit_location) return `/locations/${activity.visit_location}`;
+		if (activity.visit_location) {
+			const visit = activity.visit ? `#visit-${activity.visit}` : '';
+			return `/locations/${activity.visit_location}${visit}`;
+		}
 		if (activity.day_collection) return `/collections/${activity.day_collection}?view=plan`;
 		if (activity.collection) return `/collections/${activity.collection}`;
 		return null;
@@ -559,6 +562,21 @@
 		}
 		previewLocation = location;
 	}
+
+	// The pins load again after a drawer save: drop what was cached and show the saved values.
+	$effect(() => {
+		void data.props.pins;
+		untrack(() => {
+			locationCache.clear();
+			if (selected?.kind !== 'pin') return;
+			const pinId = selected.pinId;
+			void fetchLocationDetails(pinId).then((location) => {
+				if (location && selected?.kind === 'pin' && selected.pinId === pinId) {
+					previewLocation = location;
+				}
+			});
+		});
+	});
 
 	function clearSelection() {
 		selected = null;

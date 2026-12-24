@@ -15,8 +15,9 @@
 	let target = $derived(currentDrawerTarget());
 
 	async function loadLocation(id: string, hash: string) {
+		// SvelteKit keeps the last preload for a URL, so a unique query makes every open read fresh data.
 		const [result, pageModule] = await Promise.all([
-			preloadData(`/locations/${id}${hash}`),
+			preloadData(`/locations/${id}?fresh=${Date.now()}${hash}`),
 			import('../../../routes/locations/[id]/+page.svelte')
 		]);
 		// preloadData is untyped; this route's load fills the location page's data.

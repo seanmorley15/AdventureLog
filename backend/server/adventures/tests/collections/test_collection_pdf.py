@@ -528,14 +528,16 @@ class TripBookAfterTheTripTests(BookFixtureMixin, TestCase):
         )
         uploaded = ContentImage.objects.create(user=self.user, image='images/x.jpg', content_type=place_type, object_id=place.id)
         place = Location.objects.prefetch_related('images').get(pk=place.pk)
-        self.assertEqual(MediaCache._stored_image(place), uploaded)
+        self.assertEqual(MediaCache._candidates(place)[0], uploaded)
         # The uploaded file cannot be read, the linked photo answers: it stands in.
         ImmichIntegration.objects.create(user=self.user, server_url='http://127.0.0.1:9/api', api_key='key')
         jpeg = io.BytesIO()
         PILImage.new('RGB', (40, 30), 'red').save(jpeg, 'JPEG')
-        with mock.patch('adventures.services.images.metadata.fetch_immich_preview', return_value=jpeg.getvalue()):
-            self.assertEqual(MediaCache().thumbnail(place).width, 40)
-        self.assertEqual(linked.immich_id, 'asset-1')
+        with mock.patch('adventures.services.images.metadata.fetch_immich_preview', return_value=jpeg.getvalue()) as fetch:
+            with self.assertLogs('adventures.services.exports.pdf.media', 'WARNING'):
+                self.assertEqual(MediaCache().thumbnail(place).width, 40)
+        # The picture came from the linked photo.
+        self.assertEqual(fetch.call_args.args[1], linked.immich_id)
 
 
 class PdfDistanceTests(SimpleTestCase):

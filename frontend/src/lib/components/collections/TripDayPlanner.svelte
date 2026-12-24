@@ -1112,6 +1112,14 @@
 
 	/** A day with a name or description asks before it is deleted; an unnamed day goes at once. */
 	let confirmingDay = $state<CollectionItineraryDay | null>(null);
+	// Focus the confirm's Cancel button while it shows, and hand focus back to the trigger after.
+	function focusConfirm(node: HTMLElement) {
+		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		node.focus();
+		return () => {
+			if (opener?.isConnected) opener.focus();
+		};
+	}
 	function requestDeleteDay(day: CollectionItineraryDay) {
 		if (day.name?.trim() || day.description?.trim()) confirmingDay = day;
 		else void deleteDay(day);
@@ -2357,7 +2365,7 @@
 	{#if days.length > 0}
 		<div class="w-8 shrink-0">
 			<nav
-				class="day-rail sticky top-2 z-30 flex w-8 flex-col items-center overflow-x-hidden overflow-y-auto rounded-full border border-base-300 bg-base-100/90 p-1 shadow-lg backdrop-blur-lg"
+				class="day-rail sticky top-2 z-30 flex w-8 flex-col items-center overflow-x-hidden overflow-y-auto rounded-full border border-base-300 bg-base-100/90 px-1 py-1.5 shadow-lg backdrop-blur-lg"
 				aria-label={$t('itinerary.jump_to_day')}
 				{@attach fitRail}
 			>
@@ -2498,7 +2506,12 @@
 			</p>
 			<p class="text-sm text-base-content/70">{$t('itinerary.delete_named_day_body')}</p>
 			<div class="modal-action">
-				<button type="button" class="btn btn-ghost" onclick={() => (confirmingDay = null)}>
+				<button
+					type="button"
+					class="btn btn-ghost"
+					{@attach focusConfirm}
+					onclick={() => (confirmingDay = null)}
+				>
 					{$t('adventures.cancel')}
 				</button>
 				<button

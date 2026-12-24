@@ -93,7 +93,7 @@
 	let {
 		initialLocation = null,
 		currentUser = null,
-		editingLocation = $bindable(null),
+		editingLocation = null,
 		collection = null,
 		onOpenExisting
 	}: Props = $props();

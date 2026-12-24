@@ -358,11 +358,13 @@
 	}
 
 	// Back to where the user was, or to the box, so focus never drops to the page.
-	function keepEditing() {
+	async function keepEditing() {
 		confirmingDiscard = false;
 		openAfterClose = null;
 		const target = focusBeforeDiscard;
 		focusBeforeDiscard = null;
+		// The form stays inert, and cannot take focus, until the confirm is gone from the DOM.
+		await tick();
 		if (target?.isConnected && target !== document.body) {
 			target.focus();
 		} else {
@@ -420,7 +422,10 @@
 		onkeydown={handleKeydown}
 		tabindex="0"
 	>
-		<div class="shrink-0 bg-base-100 border-b border-base-300 px-4 md:px-6 py-3 md:py-4">
+		<div
+			class="shrink-0 bg-base-100 border-b border-base-300 px-4 md:px-6 py-3 md:py-4"
+			inert={confirmingDiscard}
+		>
 			<div class="flex items-center justify-between gap-3">
 				<div class="flex items-center gap-3 min-w-0">
 					<div class="p-2 bg-primary/10 rounded-xl shrink-0">
@@ -545,7 +550,10 @@
 			</div>
 		</div>
 
-		<div class="flex-1 min-h-0 overflow-hidden [&>*]:h-full [&>*]:min-h-0">
+		<div
+			class="flex-1 min-h-0 overflow-hidden [&>*]:h-full [&>*]:min-h-0"
+			inert={confirmingDiscard}
+		>
 			{#if steps[0].selected && !isEditMode}
 				<!-- Main Content -->
 				<LocationQuickStart
@@ -598,7 +606,7 @@
 						initialLocation={location}
 						{collection}
 						onOpenExisting={openExisting}
-						bind:editingLocation={location}
+						editingLocation={location}
 						on:back={handleDetailsBack}
 						on:linked={(e) => linkedExisting(e.detail.location)}
 						on:save={async (e) => {

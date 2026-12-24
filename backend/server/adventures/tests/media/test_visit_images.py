@@ -128,7 +128,7 @@ class VisitImagesTests(TempMedia, TravelerTestBase):
         [hut] = collection.locations.all()
         self.assertEqual([str(photo.pk) for photo in hut.images.all()], [str(trips.id)])
         # With no photo of its own, the place's picture is the trip's visit photo.
-        self.assertEqual(MediaCache()._stored_image(hut), trips)
+        self.assertEqual(MediaCache._candidates(hut)[0], trips)
 
         # Its own photo comes first, and is the picture, in both.
         own = self.photo(self.owner, self.hut, 'hut.png')
@@ -137,7 +137,7 @@ class VisitImagesTests(TempMedia, TravelerTestBase):
         apply_story_groups(collection)
         [hut] = collection.locations.all()
         self.assertEqual([str(photo.pk) for photo in hut.images.all()], [image['id'] for image in web['images']])
-        self.assertEqual(MediaCache()._stored_image(hut), own)
+        self.assertEqual(MediaCache._candidates(hut)[0], own)
 
         # A stay's photos are in the story too, place details or not, on the web and in the PDF.
         inn = Lodging.objects.create(

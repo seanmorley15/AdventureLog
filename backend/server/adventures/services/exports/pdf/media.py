@@ -69,11 +69,6 @@ class MediaCache:
         images.sort(key=lambda i: (not i.image, not (i.is_primary and getattr(i, 'gallery_visit', None) is None)))
         return images
 
-    @classmethod
-    def _stored_image(cls, obj):
-        images = cls._candidates(obj)
-        return images[0] if images else None
-
     def _open(self, content_image):
         """
         The photo's bytes: its file, else the preview its owner's Immich server serves (the web
