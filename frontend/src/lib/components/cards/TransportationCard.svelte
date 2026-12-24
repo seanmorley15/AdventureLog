@@ -209,7 +209,7 @@
 				>
 					{transportation.name}
 				</a>
-				<p class="flex flex-wrap items-center gap-x-2 text-sm text-base-content/60">
+				<p class="flex flex-wrap items-center gap-x-2 text-sm text-base-content/70">
 					{$t(`transportation.modes.${transportation.type}`)}
 					{#if transportation.type === 'plane' && transportation.flight_number}
 						<span class="badge badge-primary badge-sm font-medium">

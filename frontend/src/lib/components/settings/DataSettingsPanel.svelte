@@ -105,7 +105,7 @@
 		</div>
 		<div class="stat">
 			<div class="stat-title">{$t('adventures.attachments')}</div>
-			<div class="stat-value text-accent text-2xl">{formatBytes(mediaUsage.attachments_bytes)}</div>
+			<div class="stat-value text-2xl">{formatBytes(mediaUsage.attachments_bytes)}</div>
 		</div>
 		<div class="stat">
 			<div class="stat-title">{$t('auth.profile_picture')}</div>
@@ -177,7 +177,7 @@
 						required
 						bind:checked={acknowledgeRestoreOverride}
 					/>
-					<span class="text-sm text-warning">{$t('settings.data_override_acknowledge')}</span>
+					<span class="text-sm text-caution">{$t('settings.data_override_acknowledge')}</span>
 				</label>
 
 				{#if page.form?.message && page.form?.message.includes('restore')}

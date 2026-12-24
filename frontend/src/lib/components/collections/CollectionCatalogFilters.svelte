@@ -99,7 +99,7 @@
 
 {#snippet section(icon: Snippet, title: string, body: Snippet, action?: Snippet)}
 	<div class="space-y-1.5">
-		<div class="flex items-center gap-1.5 text-xs font-semibold text-base-content/60">
+		<div class="flex items-center gap-1.5 text-xs font-semibold text-base-content/70">
 			{@render icon()}
 			<span class="flex-1">{title}</span>
 			{#if action}{@render action()}{/if}
@@ -206,7 +206,7 @@
 			$t('adventures.planned'),
 			'info'
 		)}
-		<span class="ml-auto flex items-center gap-2 text-xs text-base-content/60">
+		<span class="ml-auto flex items-center gap-2 text-xs text-base-content/70">
 			{#if totalCount}<span class="whitespace-nowrap">{matchedCount}/{totalCount}</span>{/if}
 			{#if !pristine}
 				<button type="button" class="btn btn-xs btn-ghost" onclick={() => filters.reset()}>

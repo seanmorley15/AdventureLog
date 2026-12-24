@@ -246,13 +246,13 @@
 					<span class="loading loading-spinner loading-sm"></span>
 				</div>
 			{:else if shownComments.length === 0 && shownNotifications.length === 0 && !commentsFailed}
-				<p class="px-1 py-6 text-center text-sm text-base-content/60">
+				<p class="px-1 py-6 text-center text-sm text-base-content/70">
 					{$t('comments.inbox_empty')}
 				</p>
 			{:else}
 				<div class="max-h-[60vh] overflow-y-auto">
 					{#if shownNotifications.length > 0}
-						<h3 class="px-1 pt-1 text-xs font-semibold uppercase text-base-content/50">
+						<h3 class="px-1 pt-1 text-xs font-semibold uppercase text-base-content/70">
 							{$t('notifications.section_title')}
 						</h3>
 						<ul class="flex flex-col">
@@ -269,7 +269,7 @@
 					{/if}
 					{#if shownComments.length > 0}
 						{#if shownNotifications.length > 0}
-							<h3 class="px-1 pt-2 text-xs font-semibold uppercase text-base-content/50">
+							<h3 class="px-1 pt-2 text-xs font-semibold uppercase text-base-content/70">
 								{$t('notifications.comments_title')}
 							</h3>
 						{/if}
@@ -295,12 +295,12 @@
 											{#if item.mentions_me}
 												<span class="badge badge-primary badge-xs">@</span>
 											{/if}
-											<span class="ml-auto shrink-0 text-xs text-base-content/50"
+											<span class="ml-auto shrink-0 text-xs text-base-content/70"
 												>{when(item.created_at)}</span
 											>
 										</span>
 										<span class="line-clamp-2 text-xs text-base-content/70">{item.excerpt}</span>
-										<span class="text-xs text-base-content/50">
+										<span class="text-xs text-base-content/70">
 											{item.collection.name} ·
 											{item.thread === 'story' ? $t('comments.on_story') : $t('comments.on_plan')}
 											{#if item.day_index}
@@ -322,7 +322,7 @@
 							</button>
 						{/if}
 					{:else if commentsFailed}
-						<p class="px-1 py-3 text-center text-xs text-base-content/60">
+						<p class="px-1 py-3 text-center text-xs text-base-content/70">
 							{loading ? '' : $t('comments.inbox_load_failed')}
 						</p>
 					{/if}

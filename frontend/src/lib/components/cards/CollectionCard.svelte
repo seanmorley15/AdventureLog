@@ -327,7 +327,7 @@
 								{ timeZone: 'UTC' }
 							)}
 							{#if durationDays}
-								<span class="text-base-content/50">
+								<span class="text-base-content/70">
 									· {$t('cards.day_count', { values: { count: durationDays } })}
 								</span>
 							{/if}
@@ -522,7 +522,7 @@
 					{/each}
 				</div>
 				{#if sharedWith.length > 4}
-					<span class="ml-2 text-xs text-base-content/60">+{sharedWith.length - 4}</span>
+					<span class="ml-2 text-xs text-base-content/70">+{sharedWith.length - 4}</span>
 				{/if}
 			</div>
 		{/if}

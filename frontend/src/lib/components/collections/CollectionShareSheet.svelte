@@ -640,7 +640,7 @@
 															textClass="text-[10px]"
 														/>
 														<span class="truncate">{displayName(user)}</span>
-														<span class="truncate text-xs text-base-content/60"
+														<span class="truncate text-xs text-base-content/70"
 															>@{user.username}</span
 														>
 													</button>
@@ -674,7 +674,7 @@
 				<div class="card border border-base-300 bg-base-100">
 					<div class="card-body gap-3 p-4 md:p-6">
 						{@render sectionHeading(AccountMultiple, $t('share.has_access'))}
-						<p class="text-xs text-base-content/60" data-testid="traveler-copy-note">
+						<p class="text-xs text-base-content/70" data-testid="traveler-copy-note">
 							{$t('traveler_impact.share_note')}
 						</p>
 						<ul class="divide-y divide-base-300">
@@ -702,7 +702,7 @@
 									/>
 									<span class="min-w-0 flex-1 basis-32">
 										<span class="block truncate font-medium">{displayName(person)}</span>
-										<span class="block truncate text-xs text-base-content/60"
+										<span class="block truncate text-xs text-base-content/70"
 											>@{person.username}</span
 										>
 									</span>
@@ -739,11 +739,11 @@
 							{/each}
 						</ul>
 						{#if sharing.members.length === 0}
-							<p class="text-sm text-base-content/60">{$t('share.no_members_yet')}</p>
+							<p class="text-sm text-base-content/70">{$t('share.no_members_yet')}</p>
 						{/if}
 
 						{#if sharing.invites.length > 0}
-							<div class="divider my-0 text-xs text-base-content/60">
+							<div class="divider my-0 text-xs text-base-content/70">
 								{$t('share.waiting_for_response')}
 							</div>
 							<ul class="divide-y divide-base-300">
@@ -867,7 +867,7 @@
 												>{link.label || $t('share.guest_link_full_plan')}</span
 											>
 											<span
-												class="flex flex-wrap items-center gap-1.5 text-xs text-base-content/60"
+												class="flex flex-wrap items-center gap-1.5 text-xs text-base-content/70"
 											>
 												<span class="badge badge-ghost badge-sm">
 													{link.role === 'editor'
@@ -1052,7 +1052,7 @@
 						</p>
 						{#each GROUP_SECTIONS as section (section.title)}
 							<div class="space-y-2">
-								<p class="text-xs font-semibold uppercase tracking-wide text-base-content/50">
+								<p class="text-xs font-semibold uppercase tracking-wide text-base-content/70">
 									{$t(section.title)}
 								</p>
 								{#each section.groups as group (group)}
@@ -1135,7 +1135,7 @@
 			class="shrink-0 border-t border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur-lg md:px-6"
 		>
 			<div class="flex items-center justify-end gap-3">
-				<span class="mr-auto hidden text-xs text-base-content/60 sm:inline"
+				<span class="mr-auto hidden text-xs text-base-content/70 sm:inline"
 					>{$t('share.saved_automatically')}</span
 				>
 				<button type="button" class="btn btn-primary gap-2" onclick={onClose}>

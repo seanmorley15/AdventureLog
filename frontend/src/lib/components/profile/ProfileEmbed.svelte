@@ -51,7 +51,7 @@
 				</p>
 			</div>
 		{:else}
-			<p class="text-sm text-base-content/60">{$t('profile.embed_hint')}</p>
+			<p class="text-sm text-base-content/70">{$t('profile.embed_hint')}</p>
 			<div class="flex flex-wrap gap-4">
 				<label class="form-control">
 					<span class="label-text mb-1 text-xs">{$t('profile.embed_height')}</span>
@@ -60,20 +60,20 @@
 						min="200"
 						max="1200"
 						step="50"
-						class="input input-sm input-bordered w-28"
+						class="input input-sm w-28"
 						bind:value={height}
 					/>
 				</label>
 				<label class="form-control">
 					<span class="label-text mb-1 text-xs">{$t('profile.embed_layout')}</span>
-					<select class="select select-sm select-bordered" bind:value={layout}>
+					<select class="select select-sm" bind:value={layout}>
 						<option value="open">{$t('profile.embed_layout_open')}</option>
 						<option value="collapsed">{$t('profile.embed_layout_collapsed')}</option>
 					</select>
 				</label>
 				<label class="form-control">
 					<span class="label-text mb-1 text-xs">{$t('profile.embed_theme')}</span>
-					<select class="select select-sm select-bordered" bind:value={theme}>
+					<select class="select select-sm" bind:value={theme}>
 						<option value="light">{$t('profile.embed_theme_light')}</option>
 						<option value="dark">{$t('profile.embed_theme_dark')}</option>
 					</select>
@@ -83,7 +83,7 @@
 				<textarea
 					readonly
 					rows="4"
-					class="textarea textarea-bordered w-full font-mono text-xs"
+					class="textarea w-full font-mono text-xs"
 					value={snippet}
 					onfocus={(e) => e.currentTarget.select()}
 				></textarea>

@@ -51,9 +51,12 @@
 		cursor: not-allowed;
 	}
 	.filter-chip-on {
-		color: var(--chip-color);
+		color: var(--color-base-content);
 		border-color: color-mix(in oklab, var(--chip-color) 40%, transparent);
 		background: color-mix(in oklab, var(--chip-color) 12%, transparent);
+	}
+	.filter-chip-on :global(svg) {
+		color: var(--chip-color);
 	}
 	.filter-chip-primary {
 		--chip-color: var(--color-primary);

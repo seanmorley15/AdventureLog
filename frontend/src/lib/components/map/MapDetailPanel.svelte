@@ -283,12 +283,12 @@
 	{/if}
 
 	{#if !selectionKind}
-		<p class="text-sm text-base-content/60">{$t('map.select_on_map')}</p>
+		<p class="text-sm text-base-content/70">{$t('map.select_on_map')}</p>
 	{:else if loading && selectionKind === 'pin' && !location}
 		<div class="space-y-3 flex-1">
 			<div class="flex items-center gap-2">
 				<span class="loading loading-spinner loading-sm"></span>
-				<span class="text-sm text-base-content/60">{$t('map.loading_details')}</span>
+				<span class="text-sm text-base-content/70">{$t('map.loading_details')}</span>
 			</div>
 			<div class="skeleton h-6 w-3/4"></div>
 			<div class="skeleton h-32 w-full"></div>
@@ -372,11 +372,11 @@
 					</div>
 					<span class="text-sm font-medium">{displayRating}</span>
 					{#if selectionKind === 'place' && place?.review_count}
-						<span class="text-xs text-base-content/60">({place.review_count.toLocaleString()})</span
+						<span class="text-xs text-base-content/70">({place.review_count.toLocaleString()})</span
 						>
 					{/if}
 					{#if selectionKind === 'recommendation' && recommendation?.review_count}
-						<span class="text-xs text-base-content/60"
+						<span class="text-xs text-base-content/70"
 							>({recommendation.review_count.toLocaleString()})</span
 						>
 					{/if}
@@ -493,7 +493,7 @@
 								</li>
 							{/each}
 							{#if location.visits.length > 5}
-								<li class="text-xs text-base-content/50">
+								<li class="text-xs text-base-content/70">
 									+{location.visits.length - 5} more
 								</li>
 							{/if}
@@ -612,7 +612,7 @@
 			{/if}
 
 			{#if providerLabel}
-				<p class="text-xs text-base-content/50">
+				<p class="text-xs text-base-content/70">
 					{$t('map.powered_by', { values: { provider: providerLabel } })}
 				</p>
 			{/if}

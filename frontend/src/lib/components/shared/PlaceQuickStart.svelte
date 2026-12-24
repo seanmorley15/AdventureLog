@@ -699,7 +699,7 @@
 				{#if isSearching}
 					<div class="flex items-center justify-center py-4">
 						<span class="loading loading-spinner loading-sm"></span>
-						<span class="ml-2 text-sm text-base-content/60">{$t('adventures.searching')}...</span>
+						<span class="ml-2 text-sm text-base-content/70">{$t('adventures.searching')}...</span>
 					</div>
 				{:else if searchResults.length > 0}
 					<div class="space-y-2">
@@ -707,7 +707,7 @@
 							>{$t('adventures.search_results')}</label
 						>
 						{#if searchProvider}
-							<div class="text-xs text-base-content/60">
+							<div class="text-xs text-base-content/70">
 								Source: {formatProviderLabel(searchProvider)}
 							</div>
 						{/if}
@@ -721,18 +721,18 @@
 										<PinIcon class="w-4 h-4 text-primary mt-1 shrink-0" />
 										<div class="min-w-0 flex-1">
 											<div class="font-medium text-sm truncate">{result.name}</div>
-											<div class="text-xs text-base-content/60 truncate">{result.location}</div>
+											<div class="text-xs text-base-content/70 truncate">{result.location}</div>
 											{#if result.rating}
-												<div class="text-xs text-warning mt-1 inline-flex items-center gap-1">
-													<StarIcon class="w-3 h-3" />
+												<div class="text-xs mt-1 inline-flex items-center gap-1">
+													<StarIcon class="w-3 h-3 text-warning" />
 													{result.rating}
 													{#if result.review_count}
-														<span class="text-base-content/60">({result.review_count})</span>
+														<span class="text-base-content/70">({result.review_count})</span>
 													{/if}
 												</div>
 											{/if}
 											{#if result.provider || result.powered_by}
-												<div class="text-xs text-base-content/50">
+												<div class="text-xs text-base-content/70">
 													Source: {formatProviderLabel(result.provider || result.powered_by)}
 												</div>
 											{/if}
@@ -771,7 +771,7 @@
 				</div>
 
 				{#if !selectedMarker}
-					<p class="text-sm text-base-content/60 mb-4">
+					<p class="text-sm text-base-content/70 mb-4">
 						{#if mode === 'lodging'}
 							Click on the map to select a lodging
 						{:else}
@@ -783,7 +783,7 @@
 				{#if isReverseGeocoding}
 					<div class="flex items-center justify-center py-2 mb-4">
 						<span class="loading loading-spinner loading-sm"></span>
-						<span class="ml-2 text-sm text-base-content/60"
+						<span class="ml-2 text-sm text-base-content/70"
 							>{$t('adventures.getting_location_details') || 'Getting details...'}
 						</span>
 					</div>
@@ -828,18 +828,18 @@
 							<p class="text-sm font-medium text-base-content truncate">{selectedLocation.name}</p>
 							<p class="text-xs text-base-content/70 truncate">{selectedLocation.location}</p>
 							{#if selectedLocation.rating}
-								<div class="text-xs text-warning mt-2 inline-flex items-center gap-1">
-									<StarIcon class="w-3 h-3" />
+								<div class="text-xs mt-2 inline-flex items-center gap-1">
+									<StarIcon class="w-3 h-3 text-warning" />
 									{selectedLocation.rating}
 									{#if selectedLocation.review_count}
-										<span class="text-base-content/60"
+										<span class="text-base-content/70"
 											>({selectedLocation.review_count} reviews)</span
 										>
 									{/if}
 								</div>
 							{/if}
 							{#if locationData?.provider || selectedLocation.provider || selectedLocation.powered_by}
-								<p class="text-xs text-base-content/60 mt-1">
+								<p class="text-xs text-base-content/70 mt-1">
 									Source: {formatProviderLabel(
 										locationData?.provider ||
 											selectedLocation.provider ||
@@ -848,12 +848,12 @@
 								</p>
 							{/if}
 							{#if isEnrichingDescription}
-								<div class="text-xs text-base-content/60 mt-2 inline-flex items-center gap-1">
+								<div class="text-xs text-base-content/70 mt-2 inline-flex items-center gap-1">
 									<span class="loading loading-spinner loading-xs"></span>
 									Improving description quality...
 								</div>
 							{/if}
-							<p class="text-xs text-base-content/60 mt-1">
+							<p class="text-xs text-base-content/70 mt-1">
 								{selectedMarker.lat.toFixed(6)}, {selectedMarker.lng.toFixed(6)}
 							</p>
 							{#if selectedLocation.types && selectedLocation.types.length > 0}

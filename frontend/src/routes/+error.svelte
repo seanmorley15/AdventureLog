@@ -115,7 +115,7 @@
 			{/if}
 			{#if reference}
 				<button
-					class="mx-auto flex items-center gap-2 text-xs text-base-content/50 hover:text-base-content"
+					class="mx-auto flex items-center gap-2 text-xs text-base-content/70 hover:text-base-content"
 					onclick={copyReference}
 					title={$t('errors.reference_copied')}
 				>

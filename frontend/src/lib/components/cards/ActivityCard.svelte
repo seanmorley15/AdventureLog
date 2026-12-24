@@ -130,7 +130,7 @@
 		{/if}
 		{#if activity.average_speed}
 			<div class="rounded-sm bg-base-100/50 p-2 text-center">
-				<div class="text-lg font-bold text-accent">{speed(activity.average_speed)}</div>
+				<div class="text-lg font-bold">{speed(activity.average_speed)}</div>
 				<div class="text-xs text-base-content/70">{$t('adventures.average_speed')}</div>
 			</div>
 		{/if}
@@ -226,7 +226,7 @@
 					)}
 				</div>
 				{#if activity.timezone}
-					<div class="text-xs text-base-content/60">
+					<div class="text-xs text-base-content/70">
 						{$t('adventures.timezone')}: {activity.timezone}
 					</div>
 				{/if}

@@ -49,7 +49,7 @@
 				>
 					{$t('copy_location.location_only')}
 				</button>
-				<p id="{titleId}-only" class="mt-1 text-xs text-base-content/60">
+				<p id="{titleId}-only" class="mt-1 text-xs text-base-content/70">
 					{$t('copy_location.location_only_hint')}
 				</p>
 			</div>
@@ -62,7 +62,7 @@
 				>
 					{$t('copy_location.move_visits')}
 				</button>
-				<p id="{titleId}-move" class="mt-1 text-xs text-base-content/60">
+				<p id="{titleId}-move" class="mt-1 text-xs text-base-content/70">
 					{$t('copy_location.move_visits_hint')}
 				</p>
 			</div>

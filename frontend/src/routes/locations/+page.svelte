@@ -331,7 +331,7 @@
 									<h1 class="text-3xl font-bold bg-clip-text text-primary">
 										{$t('locations.my_locations')}
 									</h1>
-									<p class="text-sm text-base-content/60">
+									<p class="text-sm text-base-content/70">
 										{$t('locations.count', { values: { count } })} • {getVisitedCount()}
 										{$t('adventures.visited')} • {getPlannedCount()}
 										{$t('adventures.planned')}
@@ -382,7 +382,7 @@
 							<h3 class="text-xl font-semibold text-base-content/70 mb-2">
 								{$t('adventures.no_locations_found')}
 							</h3>
-							<p class="text-base-content/50 text-center max-w-md">
+							<p class="text-base-content/70 text-center max-w-md">
 								{$t('adventures.no_adventures_message')}
 							</p>
 							<button class="btn btn-primary btn-wide mt-6 gap-2" onclick={openCreateForm}>
@@ -525,7 +525,7 @@
 										type="button"
 										class="join-item btn btn-sm flex-1 {ownershipFilter === 'all'
 											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
+											: 'btn-ghost text-base-content/70'}"
 										onclick={() => updateOwnershipFilter('all')}
 									>
 										{$t('adventures.all')}
@@ -534,7 +534,7 @@
 										type="button"
 										class="join-item btn btn-sm flex-1 {ownershipFilter === 'owned'
 											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
+											: 'btn-ghost text-base-content/70'}"
 										onclick={() => updateOwnershipFilter('owned')}
 									>
 										{$t('adventures.ownership_owned')}
@@ -543,7 +543,7 @@
 										type="button"
 										class="join-item btn btn-sm flex-1 {ownershipFilter === 'shared'
 											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
+											: 'btn-ghost text-base-content/70'}"
 										onclick={() => updateOwnershipFilter('shared')}
 									>
 										{$t('adventures.ownership_shared')}
@@ -557,7 +557,7 @@
 										type="button"
 										class="join-item btn btn-sm flex-1 {isVisitedFilter === 'all'
 											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
+											: 'btn-ghost text-base-content/70'}"
 										onclick={() => updateVisitedFilter('all')}
 									>
 										{$t('adventures.all')}
@@ -566,7 +566,7 @@
 										type="button"
 										class="join-item btn btn-sm flex-1 {isVisitedFilter === 'true'
 											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
+											: 'btn-ghost text-base-content/70'}"
 										onclick={() => updateVisitedFilter('true')}
 									>
 										{$t('adventures.visited')}
@@ -575,7 +575,7 @@
 										type="button"
 										class="join-item btn btn-sm flex-1 {isVisitedFilter === 'false'
 											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
+											: 'btn-ghost text-base-content/70'}"
 										onclick={() => updateVisitedFilter('false')}
 									>
 										{$t('adventures.status_planned')}
@@ -621,7 +621,7 @@
 										type="button"
 										class="join-item btn btn-sm flex-1 {orderDirection === 'asc'
 											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
+											: 'btn-ghost text-base-content/70'}"
 										onclick={() => updateSort(orderBy, 'asc')}
 									>
 										{$t('adventures.ascending')}
@@ -630,7 +630,7 @@
 										type="button"
 										class="join-item btn btn-sm flex-1 {orderDirection === 'desc'
 											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
+											: 'btn-ghost text-base-content/70'}"
 										onclick={() => updateSort(orderBy, 'desc')}
 									>
 										{$t('adventures.descending')}

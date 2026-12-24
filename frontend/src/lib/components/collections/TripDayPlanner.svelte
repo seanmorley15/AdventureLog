@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { prefersReducedMotion } from 'svelte/motion';
 	import { t } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import { flip } from 'svelte/animate';
@@ -324,7 +325,10 @@
 		activeSection = id;
 		revealInRail(id);
 		if (!scroller) {
-			section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			section.scrollIntoView({
+				behavior: prefersReducedMotion.current ? 'auto' : 'smooth',
+				block: 'start'
+			});
 			return;
 		}
 		const top =
@@ -1770,7 +1774,7 @@
 				<!-- Rows past the limit stay in the DOM so the zone keeps its full list while dragging.
 				     A drag placeholder is never hidden, so the drop position stays visible. -->
 				<div
-					animate:flip={{ duration: FLIP_MS }}
+					animate:flip={{ duration: prefersReducedMotion.current ? 0 : FLIP_MS }}
 					class={[isShadow(row) && 'opacity-40', index >= limit && !isShadow(row) && 'hidden']}
 				>
 					{@render planRow(row, { draggable: planning, projected })}
@@ -1779,7 +1783,7 @@
 		</div>
 		{#if rows.length === 0}
 			<p
-				class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+				class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 			>
 				{emptyText}
 			</p>
@@ -1805,11 +1809,11 @@
 							)}
 						</span>
 					{:else}
-						<span class="text-base-content/50">{$t('itinerary.dates_not_set')}</span>
+						<span class="text-base-content/70">{$t('itinerary.dates_not_set')}</span>
 					{/if}
 				</p>
 				{#if anchored && collection.timezone}
-					<span class="hidden shrink-0 text-xs text-base-content/45 sm:inline">
+					<span class="hidden shrink-0 text-xs text-base-content/70 sm:inline">
 						{$t('itinerary.times_in', { values: { zone: collection.timezone } })}
 					</span>
 				{/if}
@@ -1852,7 +1856,7 @@
 				</div>
 			</div>
 			{#if anchored && collection.timezone}
-				<p class="text-xs text-base-content/45 sm:hidden">
+				<p class="text-xs text-base-content/70 sm:hidden">
 					{$t('itinerary.times_in', { values: { zone: collection.timezone } })}
 				</p>
 			{/if}
@@ -1863,7 +1867,7 @@
 					onsubmit={applyDuration}
 				>
 					<label class="flex flex-col gap-1">
-						<span class="text-xs text-base-content/60">{$t('itinerary.days_label')}</span>
+						<span class="text-xs text-base-content/70">{$t('itinerary.days_label')}</span>
 						<input
 							type="number"
 							class="input input-xs w-20 bg-base-100"
@@ -1873,7 +1877,7 @@
 						/>
 					</label>
 					<label class="flex flex-col gap-1">
-						<span class="text-xs text-base-content/60">{$t('itinerary.start_date_optional')}</span>
+						<span class="text-xs text-base-content/70">{$t('itinerary.start_date_optional')}</span>
 						<input type="date" class="input input-xs w-40 bg-base-100" bind:value={durationStart} />
 					</label>
 					<button type="submit" class="btn btn-xs btn-primary" disabled={saving}>
@@ -1888,7 +1892,7 @@
 					onsubmit={applyShift}
 				>
 					<label class="flex flex-col gap-1">
-						<span class="text-xs text-base-content/60">{$t('itinerary.shift_by_days')}</span>
+						<span class="text-xs text-base-content/70">{$t('itinerary.shift_by_days')}</span>
 						<input
 							type="number"
 							class="input input-xs w-20 bg-base-100"
@@ -1898,7 +1902,7 @@
 						/>
 					</label>
 					<label class="flex flex-col gap-1">
-						<span class="text-xs text-base-content/60">{$t('itinerary.new_start_date')}</span>
+						<span class="text-xs text-base-content/70">{$t('itinerary.new_start_date')}</span>
 						<input
 							type="date"
 							class="input input-xs w-40 bg-base-100"
@@ -1910,7 +1914,7 @@
 					<button type="submit" class="btn btn-xs btn-primary" disabled={saving || !shiftDays}>
 						{$t('itinerary.shift')}
 					</button>
-					<p class="w-full text-xs text-base-content/60">{$t('itinerary.shift_dates_hint')}</p>
+					<p class="w-full text-xs text-base-content/70">{$t('itinerary.shift_dates_hint')}</p>
 				</form>
 			{/if}
 		</div>
@@ -1973,7 +1977,7 @@
 				/>
 				{#if unplaced.length > 0}
 					<div class="space-y-2 pt-2">
-						<h4 class="text-xs font-semibold uppercase tracking-wide opacity-60">
+						<h4 class="text-xs font-semibold uppercase tracking-wide opacity-70">
 							{$t('itinerary.not_on_plan')}
 						</h4>
 						{#each unplaced.slice(0, unplacedLimit) as row (row.id)}
@@ -2012,7 +2016,7 @@
 			>
 				<div class="card-body gap-3 p-4 sm:p-5">
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-						<div class="flex min-w-[10rem] flex-1 flex-wrap items-baseline gap-x-1.5">
+						<div class="flex min-w-[8rem] flex-1 flex-wrap items-baseline gap-x-1.5">
 							<h3 class="shrink-0 text-base font-bold">
 								<button
 									type="button"
@@ -2053,7 +2057,7 @@
 							{/if}
 							{#if day.date}
 								<span class="text-base-content/25" aria-hidden="true">·</span>
-								<span class="shrink-0 text-sm text-base-content/60">{shortDayDate(day.date)}</span>
+								<span class="shrink-0 text-sm text-base-content/70">{shortDayDate(day.date)}</span>
 								{#if day.date === tripDate}
 									<span class="badge badge-primary badge-sm shrink-0 self-center">
 										{$t('calendar.today')}
@@ -2077,7 +2081,7 @@
 								{#if planning}
 									<button
 										type="button"
-										class="min-w-0 flex-1 truncate text-left text-sm text-base-content/60 hover:text-primary"
+										class="min-w-0 flex-1 truncate text-left text-sm text-base-content/70 hover:text-primary"
 										title={day.description}
 										onclick={() => openDayField(day.id, 'description')}
 									>
@@ -2085,7 +2089,7 @@
 									</button>
 								{:else}
 									<span
-										class="min-w-0 flex-1 truncate text-sm text-base-content/60"
+										class="min-w-0 flex-1 truncate text-sm text-base-content/70"
 										title={day.description}
 									>
 										{day.description.replace(/\s+/g, ' ')}
@@ -2111,7 +2115,7 @@
 										{$t('itinerary.log_day')}
 									</button>
 									{#if oneTapDay}
-										<span class="text-xs text-base-content/60">
+										<span class="text-xs text-base-content/70">
 											<!-- On a phone only "Change" shows; its title still names the group. -->
 											<span class="max-sm:hidden">
 												{$t('itinerary.log_with', { values: { names: rememberedDayNames } })}

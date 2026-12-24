@@ -39,7 +39,7 @@
 						<p class="truncate text-sm font-medium">
 							{job.filename || $t(`jobs.kind_${job.kind}`)}
 						</p>
-						<p class="text-xs text-base-content/60">
+						<p class="text-xs text-base-content/70">
 							{$t(`jobs.kind_${job.kind}`)}
 							{#if job.expires_at}
 								· {$t('jobs.expires_on', { values: { date: day(job.expires_at) } })}

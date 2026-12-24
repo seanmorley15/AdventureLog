@@ -74,17 +74,17 @@
 		class="flex flex-col items-center gap-3 rounded-box border border-base-300/60 bg-base-100 py-14 text-center"
 	>
 		<MapMarkerOff class="h-10 w-10 text-base-content/30" />
-		<p class="max-w-md text-base-content/60">
+		<p class="max-w-md text-base-content/70">
 			{isOwn ? $t('profile.no_locations_own') : $t('profile.no_shared_adventures')}
 		</p>
 	</div>
 {:else}
 	<div class="mb-4 flex items-center justify-between gap-3">
-		<p class="text-sm text-base-content/60">
+		<p class="text-sm text-base-content/70">
 			{$t('profile.showing_of', { values: { shown: items.length, total } })}
 		</p>
 		<select
-			class="select select-sm select-bordered w-auto"
+			class="select select-sm w-auto"
 			aria-label={$t('adventures.sort')}
 			value={ordering}
 			onchange={changeOrdering}
@@ -108,7 +108,7 @@
 	</div>
 
 	{#if failed}
-		<p class="mt-4 text-center text-sm text-warning">{$t('profile.section_failed')}</p>
+		<p class="mt-4 text-center text-sm text-caution">{$t('profile.section_failed')}</p>
 	{/if}
 	{#if nextPage}
 		<div class="mt-6 flex justify-center">

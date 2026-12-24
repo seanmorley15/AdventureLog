@@ -69,7 +69,7 @@
 					{@html renderMarkdown(note.content)}
 				</article>
 			{:else}
-				<p class="py-6 text-center text-sm text-base-content/60">{$t('notes.no_content')}</p>
+				<p class="py-6 text-center text-sm text-base-content/70">{$t('notes.no_content')}</p>
 			{/if}
 
 			{#if links.length > 0}
@@ -78,7 +78,7 @@
 					<div class="flex flex-wrap gap-2">
 						{#each links as link}
 							<a
-								class="badge badge-outline gap-1 py-3 hover:badge-primary"
+								class="badge badge-outline gap-1 hover:badge-primary"
 								href={link}
 								target="_blank"
 								rel="noopener noreferrer"

@@ -141,7 +141,7 @@
 					</div>
 				{:else}
 					<div class="bg-base-200/50 rounded-lg p-6 text-center">
-						<div class="text-base-content/60 text-sm">
+						<div class="text-base-content/70 text-sm">
 							{$t('adventures.no_strava_activities_found')}
 						</div>
 					</div>

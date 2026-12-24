@@ -84,7 +84,7 @@
 									<h1 class="text-3xl font-bold text-primary bg-clip-text truncate">
 										{$t('navbar.users')}
 									</h1>
-									<p class="text-sm text-base-content/60">
+									<p class="text-sm text-base-content/70">
 										{filteredUsers.length}
 										{$t('worldtravel.of')}
 										{users.length}
@@ -113,7 +113,7 @@
 					<div class="mt-4 flex flex-wrap items-center gap-4">
 						<div class="relative flex-1 max-w-md min-w-[12rem]">
 							<SearchIcon
-								class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/40"
+								class="pointer-events-none absolute left-3 z-10 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/70"
 							/>
 							<input
 								type="text"
@@ -124,7 +124,7 @@
 							{#if searchQuery.length > 0}
 								<button
 									type="button"
-									class="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/40 hover:text-base-content"
+									class="absolute right-3 top-1/2 z-10 -translate-y-1/2 text-base-content/70 hover:text-base-content"
 									onclick={() => (searchQuery = '')}
 								>
 									<ClearIcon class="w-4 h-4" />
@@ -135,7 +135,7 @@
 
 					<!-- Filter chips -->
 					<div class="mt-4 flex flex-wrap items-center gap-2">
-						<span class="text-sm font-medium text-base-content/60"
+						<span class="text-sm font-medium text-base-content/70"
 							>{$t('worldtravel.filter_by')}:</span
 						>
 						<div class="tabs tabs-box bg-base-200">
@@ -176,7 +176,7 @@
 						<h3 class="text-xl font-semibold text-base-content/70 mb-2">
 							{$t('users.no_users_found')}
 						</h3>
-						<p class="text-base-content/50 text-center max-w-md">{$t('users.no_users_desc')}</p>
+						<p class="text-base-content/70 text-center max-w-md">{$t('users.no_users_desc')}</p>
 					</div>
 				{:else if filteredUsers.length === 0}
 					<div class="flex flex-col items-center justify-center py-16">
@@ -186,7 +186,7 @@
 						<h3 class="text-xl font-semibold text-base-content/70 mb-2">
 							{$t('users.no_match')}
 						</h3>
-						<p class="text-base-content/50 text-center max-w-md mb-4">
+						<p class="text-base-content/70 text-center max-w-md mb-4">
 							{$t('users.no_match_desc')}
 						</p>
 						<button type="button" class="btn btn-ghost btn-sm gap-2" onclick={clearFilters}>
@@ -246,21 +246,21 @@
 						</h3>
 						<div class="space-y-3 text-sm">
 							<div class="flex justify-between">
-								<span class="text-base-content/60">{$t('users.public_profiles')}</span>
+								<span class="text-base-content/70">{$t('users.public_profiles')}</span>
 								<span class="font-semibold">{users.length}</span>
 							</div>
 							<div class="flex justify-between">
-								<span class="text-base-content/60">{$t('calendar.filtered_results')}</span>
+								<span class="text-base-content/70">{$t('calendar.filtered_results')}</span>
 								<span class="font-semibold">{filteredUsers.length}</span>
 							</div>
 							<div class="flex justify-between">
-								<span class="text-base-content/60">{$t('settings.admin')}</span>
+								<span class="text-base-content/70">{$t('settings.admin')}</span>
 								<span class="font-semibold">{staffCount}</span>
 							</div>
 						</div>
 					</div>
 
-					<p class="text-xs text-base-content/50 leading-relaxed">
+					<p class="text-xs text-base-content/70 leading-relaxed">
 						{$t('users.page_description')}
 					</p>
 

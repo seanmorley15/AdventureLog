@@ -721,13 +721,13 @@
 					{$t('adventures.visited')}
 				</span>
 			{:else}
-				<span class="inline-flex items-center gap-1.5 text-base-content/60">
+				<span class="inline-flex items-center gap-1.5 text-base-content/70">
 					<CircleOutline class="h-4 w-4" />
 					{$t('adventures.status_planned')}
 				</span>
 			{/if}
 			{#if visitCount > 0}
-				<span class="text-base-content/60">
+				<span class="text-base-content/70">
 					{$t('cards.visit_count', { values: { count: visitCount } })}{#if lastVisitDate}
 						· {lastVisitDate}{/if}
 				</span>
@@ -753,7 +753,7 @@
 		{/if}
 
 		{#if adventure.user && user && adventure.user.uuid !== user.uuid && !collection}
-			<div class="mt-auto flex items-center gap-2 pt-1 text-xs text-base-content/60">
+			<div class="mt-auto flex items-center gap-2 pt-1 text-xs text-base-content/70">
 				<UserAvatar
 					user={adventure.user}
 					alt={creatorDisplayName}
@@ -768,7 +768,7 @@
 		{/if}
 
 		{#if creator && collection && (collectionShared || !adventure.created_by_you)}
-			<div class="mt-auto flex items-center gap-2 pt-1 text-xs text-base-content/60">
+			<div class="mt-auto flex items-center gap-2 pt-1 text-xs text-base-content/70">
 				<UserAvatar
 					user={creator}
 					alt={creatorDisplayName}

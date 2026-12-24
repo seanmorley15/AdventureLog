@@ -441,10 +441,10 @@
 								placeholder="https://immich.example.com/api"
 							/>
 							{#if newImmichIntegration.server_url && !newImmichIntegration.server_url.endsWith('api')}
-								<p class="text-sm text-warning mt-1">{$t('immich.api_note')}</p>
+								<p class="text-sm text-caution mt-1">{$t('immich.api_note')}</p>
 							{/if}
 							{#if newImmichIntegration.server_url && (newImmichIntegration.server_url.includes('localhost') || newImmichIntegration.server_url.includes('127.0.0.1'))}
-								<p class="text-sm text-warning mt-1">{$t('immich.localhost_note')}</p>
+								<p class="text-sm text-caution mt-1">{$t('immich.localhost_note')}</p>
 							{/if}
 						</div>
 
@@ -582,7 +582,7 @@
 								bind:value={newWandererIntegration.server_url}
 							/>
 							{#if newWandererIntegration.server_url && (newWandererIntegration.server_url.includes('localhost') || newWandererIntegration.server_url.includes('127.0.0.1'))}
-								<p class="text-sm text-warning mt-1">{$t('wanderer.localhost_note')}</p>
+								<p class="text-sm text-caution mt-1">{$t('wanderer.localhost_note')}</p>
 							{/if}
 						</div>
 
@@ -691,7 +691,7 @@
 								disabled={endurainAuthStep}
 							/>
 							{#if endurainServerUrl && (endurainServerUrl.includes('localhost') || endurainServerUrl.includes('127.0.0.1'))}
-								<p class="text-sm text-warning mt-1">{$t('endurain.localhost_note')}</p>
+								<p class="text-sm text-caution mt-1">{$t('endurain.localhost_note')}</p>
 							{/if}
 						</div>
 

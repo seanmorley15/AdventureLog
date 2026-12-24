@@ -67,7 +67,7 @@
 			canceled: {
 				labelKey: 'billing.status_canceled',
 				badgeClass: 'badge-ghost',
-				iconClass: 'text-base-content/60'
+				iconClass: 'text-base-content/70'
 			},
 			past_due: {
 				labelKey: 'billing.status_past_due',
@@ -159,7 +159,7 @@
 		statusConfig[statusKey] ?? {
 			labelKey: 'billing.status_unknown',
 			badgeClass: 'badge-ghost',
-			iconClass: 'text-base-content/60'
+			iconClass: 'text-base-content/70'
 		}
 	);
 
@@ -240,7 +240,7 @@
 							{$t(statusMeta.labelKey)}
 						</span>
 						{#if user}
-							<p class="text-sm text-base-content/60">@{user.username}</p>
+							<p class="text-sm text-base-content/70">@{user.username}</p>
 						{/if}
 					</div>
 				{/if}
@@ -326,7 +326,7 @@
 						>
 							<div class="flex flex-wrap items-end gap-3 mb-4">
 								<div>
-									<p class="text-sm text-base-content/60 uppercase tracking-wide font-medium">
+									<p class="text-sm text-base-content/70 uppercase tracking-wide font-medium">
 										{$t('billing.monthly_price')}
 									</p>
 									<p class="text-4xl font-bold text-primary">
@@ -410,7 +410,7 @@
 							{/if}
 						</div>
 
-						<p class="text-xs text-base-content/50 mt-4">
+						<p class="text-xs text-base-content/70 mt-4">
 							{$t('billing.stripe_notice')}
 						</p>
 					</div>
@@ -481,7 +481,7 @@
 								</div>
 								<div class="stat py-4">
 									<div class="stat-title">{$t('adventures.attachments')}</div>
-									<div class="stat-value text-accent text-2xl">
+									<div class="stat-value text-2xl">
 										{formatBytes(mediaUsage.attachments_bytes)}
 									</div>
 									<div class="stat-desc">
@@ -529,7 +529,7 @@
 									<progress class="progress progress-info w-full" value={trialProgress} max="100"
 									></progress>
 									{#if trialEndsAt}
-										<p class="text-xs text-base-content/60 mt-2">
+										<p class="text-xs text-base-content/70 mt-2">
 											{$t('billing.trial_ends', { values: { date: formatDate(trialEndsAt) } })}
 										</p>
 									{/if}

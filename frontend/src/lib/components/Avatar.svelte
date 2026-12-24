@@ -103,7 +103,7 @@
 					<p class="font-semibold text-base text-base-content truncate">
 						{$t('navbar.greeting')}, {displayName}
 					</p>
-					<p class="text-sm text-base-content/60 truncate">
+					<p class="text-sm text-base-content/70 truncate">
 						@{user.username}
 					</p>
 				</div>
@@ -139,7 +139,7 @@
 						class="btn btn-ghost justify-start gap-3 w-full text-left rounded-xl hover:bg-base-200"
 					>
 						<adminMenuItem.icon class="w-5 h-5 text-warning" />
-						<span class="text-warning font-medium">{$t(adminMenuItem.label)}</span>
+						<span class="font-medium">{$t(adminMenuItem.label)}</span>
 					</a>
 				</li>
 			{/if}

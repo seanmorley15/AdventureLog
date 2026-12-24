@@ -197,8 +197,8 @@
 
 	{#if showLink}
 		<div class="rounded-lg border border-accent/20 bg-accent/5 p-4">
-			<h4 class="mb-1 font-medium text-accent">{$t('adventures.add_new_trail')}</h4>
-			<p class="mb-3 text-sm text-base-content/60">{$t('itinerary.trail_link_hint')}</p>
+			<h4 class="mb-1 font-medium">{$t('adventures.add_new_trail')}</h4>
+			<p class="mb-3 text-sm text-base-content/70">{$t('itinerary.trail_link_hint')}</p>
 			<div class="grid gap-3">
 				<label class="flex flex-col">
 					<span class="field-label">{$t('adventures.trail_name')}</span>
@@ -259,9 +259,9 @@
 
 	{#if showWanderer && userIsOwner}
 		<div class="rounded-lg border border-accent/20 bg-accent/5 p-4">
-			<h4 class="mb-3 font-medium text-accent">{$t('adventures.add_wanderer_trail')}</h4>
+			<h4 class="mb-3 font-medium">{$t('adventures.add_wanderer_trail')}</h4>
 			{#if isWandererEnabled}
-				<p class="mb-2 text-sm text-base-content/60">{$t('adventures.select_wanderer_trail')}:</p>
+				<p class="mb-2 text-sm text-base-content/70">{$t('adventures.select_wanderer_trail')}:</p>
 				<div class="relative mb-3">
 					<input
 						type="text"
@@ -294,7 +294,7 @@
 							<span class="loading loading-spinner loading-md"></span>
 						</div>
 					{:else if wandererFetchedTrails.length === 0}
-						<div class="py-8 text-center text-base-content/60">
+						<div class="py-8 text-center text-base-content/70">
 							{$t('adventures.no_trails_available')}
 						</div>
 					{:else}
@@ -306,7 +306,7 @@
 					{/if}
 				</div>
 			{:else}
-				<p class="text-sm text-base-content/60">{$t('adventures.wanderer_integration_error')}</p>
+				<p class="text-sm text-base-content/70">{$t('adventures.wanderer_integration_error')}</p>
 			{/if}
 		</div>
 	{/if}

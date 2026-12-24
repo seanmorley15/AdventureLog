@@ -61,7 +61,7 @@
 								<StarOutline class="h-4 w-4 opacity-50" />
 							{/if}
 						{/each}
-						<span class="ml-1 text-xs text-base-content/60">
+						<span class="ml-1 text-xs text-base-content/70">
 							{#if visitCount > 0}
 								{rating} · {$t('visits.rated_visits', { values: { count: visitCount } })}
 							{:else}

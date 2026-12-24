@@ -188,7 +188,7 @@
 			</div>
 			<div class="min-w-0 flex-1">
 				<h2 class="line-clamp-2 text-lg font-semibold leading-snug">{checklist.name}</h2>
-				<p class="text-sm text-base-content/60">{$t('adventures.checklist')}</p>
+				<p class="text-sm text-base-content/70">{$t('adventures.checklist')}</p>
 			</div>
 
 			<div class="-mr-1 -mt-1 flex shrink-0 items-center">
@@ -285,7 +285,7 @@
 							values: { done: doneCount, total: checklist.items.length }
 						})}
 					></progress>
-					<span class="shrink-0 text-xs text-base-content/60">
+					<span class="shrink-0 text-xs text-base-content/70">
 						{$t('cards.items_done', {
 							values: { done: doneCount, total: checklist.items.length }
 						})}
@@ -334,7 +334,7 @@
 						{/if}
 					{/each}
 					{#if checklist.items.length > 3}
-						<p class="pl-8 text-sm text-base-content/60">
+						<p class="pl-8 text-sm text-base-content/70">
 							+{checklist.items.length - 3}
 							{$t('checklist.more_items')}
 						</p>

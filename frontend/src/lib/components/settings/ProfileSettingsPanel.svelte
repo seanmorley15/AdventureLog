@@ -188,20 +188,20 @@
 				{/each}
 			</div>
 			{#if profileVisibility !== 'private' && (user.shared_collection_count ?? 0) > 0}
-				<p class="text-sm text-warning mt-3">
+				<p class="text-sm text-caution mt-3">
 					{$t('settings.public_profile_sharing_warning', {
 						values: { count: user.shared_collection_count ?? 0 }
 					})}
 				</p>
 			{/if}
 			{#if profileVisibility !== 'private' && (privacyPreview?.copies ?? 0) > 0}
-				<p class="text-sm text-warning mt-2">
+				<p class="text-sm text-caution mt-2">
 					{$t('traveler_impact.privacy_copies', { values: { count: privacyPreview?.copies ?? 0 } })}
 					{$t('traveler_impact.others_keep_visits')}
 				</p>
 			{/if}
 			{#if profileVisibility !== 'private' && (user.pending_collection_invite_count ?? 0) > 0}
-				<p class="text-sm text-warning mt-2">
+				<p class="text-sm text-caution mt-2">
 					{$t('settings.public_profile_invite_warning', {
 						values: { count: user.pending_collection_invite_count ?? 0 }
 					})}

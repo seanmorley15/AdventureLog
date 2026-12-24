@@ -391,7 +391,7 @@
 											<h3 class="text-lg font-semibold text-base-content/80">
 												{$t('checklist.current_items')}
 											</h3>
-											<div class="text-sm text-base-content/60">
+											<div class="text-sm text-base-content/70">
 												{items.filter((item) => item.is_checked).length} / {items.length}
 												{$t('checklist.completed')}
 											</div>
@@ -411,7 +411,7 @@
 														type="text"
 														bind:value={item.name}
 														class="input input-ghost flex-1 bg-transparent focus:bg-base-100/80 {item.is_checked
-															? 'line-through text-base-content/50'
+															? 'line-through text-base-content/70'
 															: ''}"
 														readonly={isReadOnly}
 													/>
@@ -420,7 +420,7 @@
 															type="button"
 															class="btn btn-ghost btn-sm btn-square {item.is_private
 																? 'text-primary'
-																: 'opacity-60'}"
+																: 'opacity-70'}"
 															aria-pressed={!!item.is_private}
 															aria-label={$t('share.private_from_story')}
 															title={$t('share.private_from_story')}
@@ -447,7 +447,7 @@
 										</div>
 									</div>
 								{:else if !isReadOnly}
-									<div class="text-center py-12 text-base-content/50">
+									<div class="text-center py-12 text-base-content/70">
 										<CheckboxIcon class="w-16 h-16 mx-auto mb-4 opacity-50" />
 										<p class="text-lg font-medium">{$t('checklist.no_items_yet')}</p>
 										<p class="text-sm">{$t('checklist.add_your_first_item')}</p>

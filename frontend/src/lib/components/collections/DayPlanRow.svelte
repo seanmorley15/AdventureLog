@@ -592,7 +592,7 @@
 				{/if}
 			</div>
 			{#if continuation && item?.day_index}
-				<p class="truncate text-xs opacity-60">
+				<p class="truncate text-xs opacity-70">
 					{row.type === 'lodging'
 						? night
 							? $t('itinerary.night_of', { values: { n: night.n, total: night.of } })
@@ -603,7 +603,7 @@
 				<!-- The visit's rating and a note mark ride on this line only, never adding one of their own,
 				     and come first so a long address cut off never takes them with it. "Add visit details"
 				     in the menu changes them (and the cost, never shown here). -->
-				<p class="truncate text-xs opacity-60">
+				<p class="truncate text-xs opacity-70">
 					{#if showVisitMeta && visitRating}★ {visitRating}{/if}{#if showVisitMeta && visitNotes}
 						<span title={visitNotes} aria-label={$t('adventures.note')} role="img"
 							><NoteText class="mx-0.5 inline h-3 w-3 align-[-2px]" /></span
@@ -611,7 +611,7 @@
 				</p>
 			{/if}
 			{#if bookedLabel}
-				<p class="truncate text-xs opacity-60">{bookedLabel}</p>
+				<p class="truncate text-xs opacity-70">{bookedLabel}</p>
 			{/if}
 		</div>
 	</div>
@@ -625,7 +625,7 @@
 				<a
 					href={`/locations/${row.objectId}#visit-${recordedVisit}`}
 					class={[
-						'badge gap-1 px-2 py-3 font-medium',
+						'badge gap-1 px-2 py-0.5 font-medium',
 						!planned && visitState === 'visited' ? 'badge-success' : 'badge-ghost'
 					]}
 				>
@@ -717,7 +717,7 @@
 						{$t('itinerary.log_visit')}
 					</button>
 					{#if oneTap && !askingDate}
-						<span class="ml-1 text-xs text-base-content/60">
+						<span class="ml-1 text-xs text-base-content/70">
 							{$t('itinerary.log_with', { values: { names: rememberedNames } })}
 							<span aria-hidden="true">·</span>
 							<button
@@ -786,7 +786,7 @@
 					{/if}
 				</div>
 			{:else if markAction === 'ask_editor'}
-				<span class="text-xs text-base-content/60">{$t('itinerary.ask_editor_to_mark')}</span>
+				<span class="text-xs text-base-content/70">{$t('itinerary.ask_editor_to_mark')}</span>
 			{/if}
 		</div>
 	{/if}

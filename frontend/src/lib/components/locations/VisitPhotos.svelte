@@ -36,7 +36,7 @@
 		{#if canAdd}
 			<button
 				type="button"
-				class="flex h-14 w-14 items-center justify-center rounded-lg border border-dashed border-base-300 text-base-content/60 hover:border-primary hover:text-primary"
+				class="flex h-14 w-14 items-center justify-center rounded-lg border border-dashed border-base-300 text-base-content/70 hover:border-primary hover:text-primary"
 				title={$t('visits.add_photos')}
 				onclick={() => (managing = true)}
 			>

@@ -18,7 +18,7 @@
 </script>
 
 {#if grouped.length === 0}
-	<div class="flex flex-col items-center justify-center py-16 text-center text-base-content/60">
+	<div class="flex flex-col items-center justify-center py-16 text-center text-base-content/70">
 		<CalendarBlank class="w-12 h-12 mb-3 opacity-40" />
 		<p>{emptyMessage || $t('calendar.no_events_in_range')}</p>
 	</div>
@@ -60,12 +60,12 @@
 										{/if}
 									</p>
 									{#if event.extendedProps.location}
-										<p class="text-xs text-base-content/60 mt-1 truncate">
+										<p class="text-xs text-base-content/70 mt-1 truncate">
 											{event.extendedProps.location}
 										</p>
 									{/if}
 									{#if event.extendedProps.collectionName}
-										<p class="text-xs text-base-content/50 mt-1">
+										<p class="text-xs text-base-content/70 mt-1">
 											{$t('calendar.in_collection')}: {event.extendedProps.collectionName}
 										</p>
 									{/if}

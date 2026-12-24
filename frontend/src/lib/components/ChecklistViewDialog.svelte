@@ -157,7 +157,7 @@
 					{/each}
 				</ul>
 			{:else}
-				<p class="py-6 text-center text-sm text-base-content/60">{$t('checklist.no_items_yet')}</p>
+				<p class="py-6 text-center text-sm text-base-content/70">{$t('checklist.no_items_yet')}</p>
 			{/if}
 		</div>
 
@@ -183,5 +183,5 @@
 	{:else}
 		<CheckboxBlankCircleOutline class="h-5 w-5 shrink-0" />
 	{/if}
-	<span class={['flex-1 text-sm', checked && 'line-through opacity-60']}>{name}</span>
+	<span class={['flex-1 text-sm', checked && 'line-through opacity-70']}>{name}</span>
 {/snippet}

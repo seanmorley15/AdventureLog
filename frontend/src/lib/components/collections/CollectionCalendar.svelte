@@ -95,7 +95,7 @@
 			</div>
 
 			{#if events.length === 0}
-				<p class="text-sm text-base-content/60">{$t('collections.no_calendar_events')}</p>
+				<p class="text-sm text-base-content/70">{$t('collections.no_calendar_events')}</p>
 			{/if}
 
 			<div class="collection-calendar min-h-0 flex-1 overflow-y-auto rounded-xl bg-base-100">

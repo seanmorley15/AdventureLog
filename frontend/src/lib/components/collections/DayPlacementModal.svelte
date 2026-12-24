@@ -182,7 +182,7 @@
 				<div class="min-w-0 flex-1">
 					<p
 						id="placement-title"
-						class="text-xs font-semibold tracking-wide text-base-content/60 uppercase"
+						class="text-xs font-semibold tracking-wide text-base-content/70 uppercase"
 					>
 						{mode === 'add'
 							? $t('itinerary.add_to_plan')
@@ -271,7 +271,7 @@
 											: (day.name ?? '')}
 									</span>
 									{#if !dense && day.date && day.name}
-										<span class="w-full truncate text-xs text-base-content/50">{day.name}</span>
+										<span class="w-full truncate text-xs text-base-content/70">{day.name}</span>
 									{/if}
 									{#if selected}
 										<Check class="absolute top-1.5 right-1.5 h-4 w-4" style="color: {color}" />

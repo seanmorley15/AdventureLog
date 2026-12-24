@@ -171,7 +171,7 @@
 				</span>
 			{/if}
 			<div class="min-w-0 flex-1">
-				<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-base-content/60">
+				<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-base-content/70">
 					{#if entry.kind === 'lodging'}
 						<span>
 							{LODGING_TYPES_ICONS[entry.object.type as keyof typeof LODGING_TYPES_ICONS] ?? '🏨'}
@@ -293,7 +293,7 @@
 									{:else}
 										<CheckboxBlank class="h-4 w-4 opacity-60" />
 									{/if}
-									<span class={item.is_checked ? 'line-through opacity-60' : ''}>{item.name}</span>
+									<span class={item.is_checked ? 'line-through opacity-70' : ''}>{item.name}</span>
 								</li>
 							{/each}
 						</ul>
@@ -334,7 +334,7 @@
 					{@const days = visitDays(note)}
 					<li class="rounded-lg bg-base-200/60 p-3 text-sm">
 						{#if days}
-							<p class="text-xs font-medium text-base-content/60">
+							<p class="text-xs font-medium text-base-content/70">
 								{$t('story.visit_on', { values: { date: days } })}
 							</p>
 						{/if}

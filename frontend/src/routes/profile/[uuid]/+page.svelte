@@ -110,7 +110,7 @@
 						class="flex flex-col items-center gap-3 rounded-box border border-base-300/60 bg-base-100 py-14 text-center"
 					>
 						<FolderOff class="h-10 w-10 text-base-content/30" />
-						<p class="max-w-md text-base-content/60">
+						<p class="max-w-md text-base-content/70">
 							{isOwn ? $t('profile.no_collections_own') : $t('profile.no_shared_collections')}
 						</p>
 					</div>

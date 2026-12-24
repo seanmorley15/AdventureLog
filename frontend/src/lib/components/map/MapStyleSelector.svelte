@@ -97,7 +97,7 @@
 			{@attach topLayerOnPhones}
 		>
 			<div class="px-3 py-2 border-b border-base-300/80">
-				<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+				<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
 					{$t('map.map_style')}
 				</p>
 			</div>
@@ -107,7 +107,7 @@
 					{#if groupedOptions[category]?.length}
 						<div class="px-2 pt-2 pb-0.5 first:pt-1">
 							<p
-								class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/45 sticky top-0 bg-base-100/95 backdrop-blur-xs z-[1]"
+								class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/70 sticky top-0 bg-base-100/95 backdrop-blur-xs z-[1]"
 							>
 								{category}
 							</p>

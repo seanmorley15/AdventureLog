@@ -427,7 +427,7 @@
 							{/each}
 						</div>
 					{:else}
-						<div class="text-center py-8 text-base-content/60">
+						<div class="text-center py-8 text-base-content/70">
 							<svg
 								class="w-12 h-12 mx-auto mb-2 opacity-50"
 								fill="none"
@@ -588,7 +588,7 @@
 									<span class="text-xl shrink-0">{category.icon}</span>
 									<div class="flex-1 min-w-0 text-left">
 										<div class="font-medium text-sm truncate">{category.display_name}</div>
-										<div class="text-xs text-base-content/60">
+										<div class="text-xs text-base-content/70">
 											{category.num_locations}
 											{$t('locations.locations')}
 										</div>
@@ -599,7 +599,7 @@
 					</div>
 
 					{#if filteredCategories.length === 0}
-						<div class="text-center py-8 text-base-content/60">
+						<div class="text-center py-8 text-base-content/70">
 							<svg
 								class="w-12 h-12 mx-auto mb-2 opacity-50"
 								fill="none"
@@ -618,7 +618,7 @@
 						</div>
 					{/if}
 				{:else}
-					<div class="text-center py-8 text-base-content/60">
+					<div class="text-center py-8 text-base-content/70">
 						<svg
 							class="w-12 h-12 mx-auto mb-2 opacity-50"
 							fill="none"

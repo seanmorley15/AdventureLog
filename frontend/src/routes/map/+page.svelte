@@ -1275,7 +1275,7 @@
 															</span>
 														{/if}
 													</div>
-													<p class="text-xs text-base-content/60">
+													<p class="text-xs text-base-content/70">
 														{pinKind === 'location'
 															? $t('map.view_details')
 															: $t('navbar.worldtravel')}
@@ -1385,7 +1385,7 @@
 						</div>
 						<div class="min-w-0 flex-1">
 							<p class="text-sm font-semibold leading-tight">{$t('map.new_location_here')}</p>
-							<p class="text-xs text-base-content/60 font-mono truncate">
+							<p class="text-xs text-base-content/70 font-mono truncate">
 								{newMarker.lngLat.lat.toFixed(5)}, {newMarker.lngLat.lng.toFixed(5)}
 							</p>
 						</div>
@@ -1563,13 +1563,13 @@
 								</h3>
 								<div class="grid grid-cols-3 gap-2">
 									<div class="text-center min-w-0">
-										<div class="text-[10px] uppercase tracking-wide text-base-content/50 truncate">
+										<div class="text-[10px] uppercase tracking-wide text-base-content/70 truncate">
 											{$t('locations.locations')}
 										</div>
 										<div class="text-lg font-bold leading-tight">{totalAdventures}</div>
 									</div>
 									<div class="text-center min-w-0">
-										<div class="text-[10px] uppercase tracking-wide text-base-content/50 truncate">
+										<div class="text-[10px] uppercase tracking-wide text-base-content/70 truncate">
 											{$t('adventures.visited')}
 										</div>
 										<div class="text-lg font-bold leading-tight text-success">
@@ -1577,7 +1577,7 @@
 										</div>
 									</div>
 									<div class="text-center min-w-0">
-										<div class="text-[10px] uppercase tracking-wide text-base-content/50 truncate">
+										<div class="text-[10px] uppercase tracking-wide text-base-content/70 truncate">
 											{$t('adventures.planned')}
 										</div>
 										<div class="text-lg font-bold leading-tight text-info">{plannedAdventures}</div>
@@ -1638,7 +1638,7 @@
 										{#if recError}
 											<div class="alert alert-warning alert-soft py-2 text-xs">{recError}</div>
 										{:else if recommendations.length > 0}
-											<p class="text-xs text-base-content/60">
+											<p class="text-xs text-base-content/70">
 												{$t('map.recommendations_count', {
 													values: { count: recommendations.length }
 												})}
@@ -1667,10 +1667,10 @@
 																	>{rec.name}</span
 																>
 																<span
-																	class="flex items-center gap-1.5 text-xs text-base-content/60 truncate"
+																	class="flex items-center gap-1.5 text-xs text-base-content/70 truncate"
 																>
 																	{#if rec.rating != null}
-																		<span class="text-warning font-medium"
+																		<span class="font-medium text-base-content"
 																			>{rec.rating.toFixed(1)} ★</span
 																		>
 																	{/if}

@@ -135,7 +135,7 @@
 					<h3 class="text-2xl font-bold text-primary">
 						{$t(isTrip ? 'pdf_export.title_trip' : 'pdf_export.title_folder')}
 					</h3>
-					<p class="text-sm text-base-content/60">{collection.name}</p>
+					<p class="text-sm text-base-content/70">{collection.name}</p>
 				</div>
 			</div>
 			<button
@@ -173,7 +173,7 @@
 			<label class="flex items-center justify-between gap-4 cursor-pointer">
 				<span>
 					<span class="block font-medium">{$t('pdf_export.photos')}</span>
-					<span class="block text-xs text-base-content/60">{$t('pdf_export.photos_hint')}</span>
+					<span class="block text-xs text-base-content/70">{$t('pdf_export.photos_hint')}</span>
 				</span>
 				<input type="checkbox" class="toggle toggle-primary" bind:checked={photos} />
 			</label>
@@ -183,7 +183,7 @@
 					<span class="block font-medium">
 						{$t(isTrip ? 'pdf_export.journal_trip' : 'pdf_export.journal_folder')}
 					</span>
-					<span class="block text-xs text-base-content/60">
+					<span class="block text-xs text-base-content/70">
 						{$t(isTrip ? 'pdf_export.journal_trip_hint' : 'pdf_export.journal_folder_hint')}
 					</span>
 				</span>
@@ -191,7 +191,7 @@
 			</label>
 		</div>
 
-		<p class="text-xs text-base-content/50">{$t('pdf_export.maps_note')}</p>
+		<p class="text-xs text-base-content/70">{$t('pdf_export.maps_note')}</p>
 
 		<div class="modal-action mt-2">
 			<button class="btn btn-ghost" onclick={close} disabled={busy}>{$t('about.close')}</button>

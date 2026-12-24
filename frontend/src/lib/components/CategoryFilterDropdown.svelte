@@ -78,7 +78,7 @@
 	{/if}
 
 	{#if adventure_types.length === 0}
-		<p class="text-sm text-base-content/60 text-center py-2">
+		<p class="text-sm text-base-content/70 text-center py-2">
 			{$t('categories.no_categories_found')}
 		</p>
 	{:else}
@@ -95,7 +95,7 @@
 					<span class="text-sm leading-snug min-w-0">
 						{type.icon}
 						{type.display_name}
-						<span class="text-base-content/50">({type.num_locations})</span>
+						<span class="text-base-content/70">({type.num_locations})</span>
 						{#if type.read_only}
 							<span
 								class="badge badge-ghost badge-xs align-middle ml-1"

@@ -139,7 +139,7 @@
 						type="button"
 						class="btn btn-ghost btn-xs btn-square shrink-0 {versionCopied
 							? 'text-success'
-							: 'text-base-content/60'}"
+							: 'text-base-content/70'}"
 						aria-label={$t('about.copy_version')}
 						title={$t('about.copy_version')}
 						onclick={copyVersion}
@@ -174,7 +174,7 @@
 						<AccountIcon class="w-5 h-5 text-primary" />
 					</div>
 					<div class="min-w-0">
-						<p class="text-xs font-semibold uppercase tracking-wider text-base-content/50 mb-0.5">
+						<p class="text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-0.5">
 							{$t('about.developer')}
 						</p>
 						<a
@@ -187,7 +187,7 @@
 						</a>
 					</div>
 				</div>
-				<p class="text-sm text-base-content/65 m-0 sm:ml-auto sm:text-right sm:max-w-[14rem]">
+				<p class="text-sm text-base-content/70 m-0 sm:ml-auto sm:text-right sm:max-w-[14rem]">
 					{$t('about.message')}
 				</p>
 			</div>
@@ -227,7 +227,7 @@
 						{:else}
 							<p class="m-0">{$t('about.generic_attributions')}</p>
 						{/if}
-						<p class="m-0 text-xs text-base-content/55">{$t('about.other_attributions')}</p>
+						<p class="m-0 text-xs text-base-content/70">{$t('about.other_attributions')}</p>
 					</div>
 				</div>
 
@@ -264,7 +264,7 @@
 
 			<!-- Community links -->
 			<div class="space-y-3">
-				<p class="text-xs font-semibold uppercase tracking-wider text-base-content/50 m-0">
+				<p class="text-xs font-semibold uppercase tracking-wider text-base-content/70 m-0">
 					{$t('navbar.support')}
 				</p>
 				<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -320,7 +320,7 @@
 		<div
 			class="flex items-center justify-between gap-4 px-6 py-4 border-t border-base-300 shrink-0 bg-base-100/80"
 		>
-			<p class="text-sm text-base-content/60 m-0">{$t('about.thank_you')}</p>
+			<p class="text-sm text-base-content/70 m-0">{$t('about.thank_you')}</p>
 			<button class="btn btn-primary btn-sm" onclick={close}>
 				{$t('about.close')}
 			</button>

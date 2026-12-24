@@ -73,11 +73,11 @@
 
 	<span class="font-semibold truncate min-w-0">{city.name}</span>
 
-	<span class="hidden xl:block text-sm text-base-content/60 truncate">
+	<span class="hidden xl:block text-sm text-base-content/70 truncate">
 		{city.region_name}
 	</span>
 
-	<span class="hidden xl:block text-sm text-base-content/50 truncate">
+	<span class="hidden xl:block text-sm text-base-content/70 truncate">
 		{city.country_name}
 	</span>
 </div>

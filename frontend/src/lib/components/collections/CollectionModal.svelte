@@ -716,7 +716,7 @@
 										<h3 class="text-lg font-semibold">
 											{$t('collection.cover_image') ?? 'Cover image'}
 										</h3>
-										<p class="text-sm text-base-content/60">
+										<p class="text-sm text-base-content/70">
 											{$t('collection.cover_image_hint') ??
 												'Choose a cover from images in this collection.'}
 										</p>

@@ -290,7 +290,7 @@
 					<span class="text-sm font-semibold">{$t('itinerary.your_places')}</span>
 				{/if}
 				{#if allowed.includes('location') && !loading}
-					<span class="text-xs text-base-content/60">
+					<span class="text-xs text-base-content/70">
 						{$t('itinerary.showing_count', { values: { shown: pins.length, total } })}
 						· {anchored && needle.length < 2
 							? $t('itinerary.sorted_nearest')
@@ -306,7 +306,7 @@
 					<span class="loading loading-spinner loading-lg text-primary"></span>
 				</div>
 			{:else if visible.length === 0}
-				<p class="py-16 text-center text-sm text-base-content/60">
+				<p class="py-16 text-center text-sm text-base-content/70">
 					{$t('itinerary.no_matching_items')}
 				</p>
 			{:else}
@@ -345,7 +345,7 @@
 								<p class="truncate font-semibold">{row.name}</p>
 								<div class="flex flex-wrap items-center gap-1.5">
 									{#if row.detail}
-										<span class="min-w-0 truncate text-xs text-base-content/60">{row.detail}</span>
+										<span class="min-w-0 truncate text-xs text-base-content/70">{row.detail}</span>
 									{/if}
 									{#if where}
 										{#each where as label, index (index)}
@@ -391,7 +391,7 @@
 		<div
 			class="flex shrink-0 items-center justify-between border-t border-base-300 px-4 py-3 md:px-6"
 		>
-			<span class="text-sm text-base-content/60">
+			<span class="text-sm text-base-content/70">
 				{#if added.size}{$t('itinerary.added_n', { values: { n: added.size } })}{/if}
 			</span>
 			<button type="button" class="btn btn-primary" onclick={onClose}

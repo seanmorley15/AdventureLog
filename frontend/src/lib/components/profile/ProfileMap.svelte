@@ -107,7 +107,7 @@
 		class="flex flex-col items-center gap-3 rounded-box border border-base-300/60 bg-base-100 py-14 text-center"
 	>
 		<MapOff class="h-10 w-10 text-base-content/30" />
-		<p class="max-w-md text-base-content/60">
+		<p class="max-w-md text-base-content/70">
 			{isOwn ? $t('profile.map_empty_own') : $t('profile.map_empty')}
 		</p>
 	</div>
@@ -182,7 +182,7 @@
 												<span class="badge badge-ghost badge-sm">{markerProps.categoryName}</span>
 											{/if}
 										</div>
-										<p class="text-xs text-base-content/60">{$t('map.view_details')}</p>
+										<p class="text-xs text-base-content/70">{$t('map.view_details')}</p>
 									</div>
 								</div>
 							</div>
@@ -193,7 +193,7 @@
 		</FullMap>
 	</div>
 	{#if !embedded}
-		<p class="mt-2 text-sm text-base-content/60">
+		<p class="mt-2 text-sm text-base-content/70">
 			{$t('profile.pins_count', { values: { count: pins.length } })}
 		</p>
 	{/if}

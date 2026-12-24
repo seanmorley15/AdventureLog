@@ -111,14 +111,14 @@
 	{#if isLink}
 		<a href={linkHref} class="region-main text-inherit no-underline min-w-0">
 			<span class="font-semibold truncate group-hover:text-primary transition-colors min-w-0">
-				{region.name}{#if local}<span class="font-normal text-base-content/50">
+				{region.name}{#if local}<span class="font-normal text-base-content/70">
 						· {local}</span
 					>{/if}
 			</span>
-			<span class="hidden sm:block text-sm text-base-content/60 truncate">
+			<span class="hidden sm:block text-sm text-base-content/70 truncate">
 				{region.country_name}
 			</span>
-			<span class="inline-flex items-center gap-1.5 text-sm text-base-content/60 tabular-nums">
+			<span class="inline-flex items-center gap-1.5 text-sm text-base-content/70 tabular-nums">
 				<City class="w-4 h-4" />
 				{region.num_cities}
 			</span>
@@ -130,14 +130,14 @@
 	{:else}
 		<div class="region-main min-w-0">
 			<span class="font-semibold truncate min-w-0">
-				{region.name}{#if local}<span class="font-normal text-base-content/50">
+				{region.name}{#if local}<span class="font-normal text-base-content/70">
 						· {local}</span
 					>{/if}
 			</span>
-			<span class="hidden sm:block text-sm text-base-content/60 truncate">
+			<span class="hidden sm:block text-sm text-base-content/70 truncate">
 				{region.country_name}
 			</span>
-			<span class="inline-flex items-center gap-1.5 text-sm text-base-content/60 tabular-nums">
+			<span class="inline-flex items-center gap-1.5 text-sm text-base-content/70 tabular-nums">
 				<City class="w-4 h-4" />
 				{region.num_cities}
 			</span>

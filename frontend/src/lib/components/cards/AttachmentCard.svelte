@@ -95,7 +95,7 @@
 				>
 					{$t('transportation.edit')}
 				</button>
-				<button class="btn btn-sm btn-danger btn-outline" type="button" onclick={deleteAttachment}>
+				<button class="btn btn-sm btn-error btn-outline" type="button" onclick={deleteAttachment}>
 					{$t('adventures.delete')}
 				</button>
 			{/if}

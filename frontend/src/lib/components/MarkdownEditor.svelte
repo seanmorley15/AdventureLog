@@ -165,7 +165,7 @@
 			{#if (text || '').trim()}
 				{@html renderMarkdown(text || '')}
 			{:else}
-				<p class="m-0 italic text-base-content/50">{$t('adventures.md_instructions')}</p>
+				<p class="m-0 italic text-base-content/70">{$t('adventures.md_instructions')}</p>
 			{/if}
 		</article>
 	{/if}

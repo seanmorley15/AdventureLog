@@ -450,7 +450,7 @@
 					</div>
 				</div>
 
-				<div class="text-sm text-base-content/60 mb-4">
+				<div class="text-sm text-base-content/70 mb-4">
 					{$t('adventures.trails_management_description')}
 				</div>
 
@@ -484,7 +484,7 @@
 									<div class="bg-warning/10 p-4 rounded-lg border border-warning/30">
 										<div class="flex items-center gap-2 mb-3">
 											<EditIcon class="w-4 h-4 text-warning" />
-											<span class="text-sm font-medium text-warning">Editing Trail</span>
+											<span class="text-sm font-medium">Editing Trail</span>
 										</div>
 										<div class="grid gap-3">
 											<input
@@ -532,7 +532,7 @@
 											</div>
 											<div class="flex-1 min-w-0">
 												<div class="font-medium truncate">{trail.name}</div>
-												<div class="text-xs text-accent/70 mt-1">
+												<div class="text-xs text-base-content/70 mt-1">
 													{trail.provider || 'External'}
 												</div>
 											</div>
@@ -585,7 +585,7 @@
 															{trail.wanderer_data.difficulty}
 														</span>
 														{#if trail.wanderer_data.like_count > 0}
-															<div class="flex items-center gap-1 text-xs text-base-content/60">
+															<div class="flex items-center gap-1 text-xs text-base-content/70">
 																<Users class="w-3 h-3" />
 																{trail.wanderer_data.like_count} likes
 															</div>
@@ -604,7 +604,7 @@
 
 												<!-- Location -->
 												{#if trail.wanderer_data.location}
-													<div class="text-xs text-base-content/60 flex items-center gap-1">
+													<div class="text-xs text-base-content/70 flex items-center gap-1">
 														<MapPin class="w-3 h-3" />
 														{trail.wanderer_data.location}
 													</div>
@@ -612,7 +612,7 @@
 
 												<!-- Photos indicator -->
 												{#if trail.wanderer_data.photos && trail.wanderer_data.photos.length > 0}
-													<div class="flex items-center gap-1 text-xs text-base-content/60">
+													<div class="flex items-center gap-1 text-xs text-base-content/70">
 														<Camera class="w-3 h-3" />
 														{trail.wanderer_data.photos.length} photo{trail.wanderer_data.photos
 															.length > 1
@@ -629,12 +629,12 @@
 												href={trail.link}
 												target="_blank"
 												rel="noopener noreferrer"
-												class="text-xs text-accent hover:text-accent mb-3 break-all block underline"
+												class="text-xs mb-3 break-all block underline"
 											>
 												{trail.link}
 											</a>
 										{:else if !trail.wanderer_id}
-											<div class="text-xs text-base-content/40 mb-3 italic">
+											<div class="text-xs text-base-content/70 mb-3 italic">
 												{$t('adventures.no_external_link')}
 											</div>
 										{/if}
@@ -667,8 +667,8 @@
 					</div>
 				{:else}
 					<div class="bg-base-200/50 rounded-lg p-8 text-center">
-						<div class="text-base-content/60 mb-2">{$t('adventures.no_trails_added')}</div>
-						<div class="text-sm text-base-content/40">
+						<div class="text-base-content/70 mb-2">{$t('adventures.no_trails_added')}</div>
+						<div class="text-sm text-base-content/70">
 							{$t('adventures.add_first_trail')}
 						</div>
 					</div>

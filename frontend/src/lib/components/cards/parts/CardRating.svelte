@@ -17,11 +17,11 @@
 		<Star class="h-4 w-4 text-warning" />
 		<span class="font-medium">{rating}</span>
 		{#if visitCount > 0}
-			<span class="text-base-content/50"
+			<span class="text-base-content/70"
 				>· {$t('visits.rated_visits', { values: { count: visitCount } })}</span
 			>
 		{:else}
-			<span class="-ml-0.5 text-base-content/50">/5</span>
+			<span class="-ml-0.5 text-base-content/70">/5</span>
 		{/if}
 	</span>
 {/if}

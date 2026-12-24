@@ -1468,7 +1468,7 @@
 						{/if}
 					</div>
 				{/if}
-				<div class="min-w-0 flex-1 basis-40">
+				<div class="min-w-0 flex-1 basis-32">
 					<h1 class="truncate text-2xl font-bold sm:text-3xl">
 						{#if isFolderView}
 							<FolderMultiple class="mr-2 inline h-7 w-7 align-text-bottom" />
@@ -2087,7 +2087,7 @@
 											</div>
 											<div class="stat bg-base-300 rounded-lg p-3">
 												<div class="stat-title text-xs">{$t('adventures.planned')}</div>
-												<div class="stat-value text-lg text-warning">
+												<div class="stat-value text-lg">
 													{totalCount - visitedCount}
 												</div>
 											</div>

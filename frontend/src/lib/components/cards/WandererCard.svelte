@@ -146,7 +146,7 @@
 			<!-- Description preview -->
 			{#if trail.description}
 				<div class="mt-3 pt-2 border-t border-base-300">
-					<p class="text-xs text-base-content/60 line-clamp-2">
+					<p class="text-xs text-base-content/70 line-clamp-2">
 						{stripHtml(trail.description).substring(0, 150)}...
 					</p>
 				</div>

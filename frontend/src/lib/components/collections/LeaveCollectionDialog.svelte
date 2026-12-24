@@ -134,7 +134,7 @@
 				/>
 				<span class="whitespace-normal text-sm">
 					{$t('adventures.leave_take_uploads', { values: { count: myUploads, kind } })}
-					<span class="block text-xs text-base-content/60">
+					<span class="block text-xs text-base-content/70">
 						{takeUploads
 							? $t('adventures.leave_take_uploads_on')
 							: $t('adventures.leave_take_uploads_off')}

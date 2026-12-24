@@ -245,7 +245,7 @@
 						</span>
 					{/if}
 					<span
-						class="text-xs text-base-content/50"
+						class="text-xs text-base-content/70"
 						title={new Date(item.created_at).toLocaleString()}
 					>
 						{when(item.created_at)}{item.edited_at ? ` · ${$t('comments.edited')}` : ''}
@@ -349,7 +349,7 @@
 						<li>
 							<button type="button" onclick={() => insertMention(member)}>
 								<span class="font-medium">{member.name}</span>
-								<span class="text-xs text-base-content/60">@{member.username}</span>
+								<span class="text-xs text-base-content/70">@{member.username}</span>
 							</button>
 						</li>
 					{/each}
@@ -360,7 +360,7 @@
 					<!-- The day comes from the selector above the list. -->
 					<span class="badge badge-outline gap-1">{postingTo}</span>
 				{/if}
-				<span class="hidden text-xs text-base-content/50 sm:inline">
+				<span class="hidden text-xs text-base-content/70 sm:inline">
 					{thread === 'plan' ? $t('comments.mention_hint') : $t('comments.story_public_hint')}
 				</span>
 				<button
@@ -386,13 +386,13 @@
 	{/if}
 
 	{#if failed}
-		<p class="text-sm text-base-content/60">{$t('comments.load_failed')}</p>
+		<p class="text-sm text-base-content/70">{$t('comments.load_failed')}</p>
 	{:else if !data}
 		<div class="flex justify-center py-6">
 			<span class="loading loading-spinner loading-sm"></span>
 		</div>
 	{:else if comments.length === 0}
-		<div class="flex flex-col items-center gap-2 py-8 text-center text-base-content/60">
+		<div class="flex flex-col items-center gap-2 py-8 text-center text-base-content/70">
 			<CommentOutline class="h-8 w-8 opacity-50" />
 			<p class="text-sm">
 				{dayFilter ? $t('comments.none_for_day') : $t('comments.none_yet')}

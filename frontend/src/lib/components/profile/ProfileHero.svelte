@@ -69,12 +69,12 @@
 			<div class="min-w-0 flex-1 space-y-2">
 				<div>
 					<h1 class="truncate text-3xl font-bold tracking-tight sm:text-4xl">{fullName}</h1>
-					<p class="text-base-content/60">@{profile.username}</p>
+					<p class="text-base-content/70">@{profile.username}</p>
 				</div>
 
 				<div class="flex flex-wrap items-center justify-center gap-2 text-sm sm:justify-start">
 					{#if profile.date_joined}
-						<span class="badge badge-ghost gap-1.5 py-3">
+						<span class="badge badge-ghost gap-1.5">
 							<Calendar class="h-4 w-4" />
 							{$t('profile.member_since')}
 							{formatDisplayDate(profile.date_joined, dateFormat, {
@@ -85,14 +85,14 @@
 					{/if}
 					{#await stats then s}
 						{#if s && s.location_count > 0}
-							<span class="badge badge-primary badge-soft gap-1.5 py-3">
+							<span class="badge badge-primary badge-soft gap-1.5">
 								<Award class="h-4 w-4" />
 								{$t(`profile.rank_${rankKey(s.visited_location_count)}`)}
 							</span>
 						{/if}
 					{/await}
 					{#if isOwn}
-						<span class="badge badge-ghost gap-1.5 py-3">
+						<span class="badge badge-ghost gap-1.5">
 							{#if profile.profile_visibility === 'private'}
 								<Lock class="h-4 w-4" />
 								{$t('profile.only_you')}
@@ -145,7 +145,7 @@
 							</div>
 							<div class="min-w-0">
 								<div class="text-xl font-bold leading-tight">{tile.value.toLocaleString()}</div>
-								<div class="truncate text-xs text-base-content/60">{tile.label}</div>
+								<div class="truncate text-xs text-base-content/70">{tile.label}</div>
 							</div>
 						</div>
 					{/each}

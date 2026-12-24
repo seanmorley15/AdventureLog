@@ -74,7 +74,7 @@
 
 			<div class="min-w-0 w-full">
 				<h3 class="font-bold truncate">{displayName}</h3>
-				<p class="text-sm text-base-content/60 truncate">@{user.username}</p>
+				<p class="text-sm text-base-content/70 truncate">@{user.username}</p>
 				{#if isPending}
 					<div class="badge badge-warning badge-sm mt-2">{$t('share.pending')}</div>
 				{:else if isShared}
@@ -90,11 +90,7 @@
 						{$t('adventures.remove')}
 					</button>
 				{:else if isPending}
-					<button
-						type="button"
-						class="btn btn-sm btn-warning btn-outline w-full"
-						onclick={handleRevoke}
-					>
+					<button type="button" class="btn btn-sm btn-outline w-full" onclick={handleRevoke}>
 						{$t('share.revoke_invite')}
 					</button>
 				{:else if isAvailable}
@@ -139,10 +135,10 @@
 				>
 					{displayName}
 				</h3>
-				<p class="text-sm text-base-content/60 truncate">@{user.username}</p>
+				<p class="text-sm text-base-content/70 truncate">@{user.username}</p>
 			</div>
 
-			<div class="mt-4 flex items-center justify-between gap-2 text-sm text-base-content/60">
+			<div class="mt-4 flex items-center justify-between gap-2 text-sm text-base-content/70">
 				{#if joinedLabel}
 					<span class="inline-flex items-center gap-1.5 min-w-0">
 						<Calendar class="w-4 h-4 shrink-0 text-primary/70" />

@@ -592,62 +592,62 @@
 
 			<div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
 				<div class="rounded-xl bg-base-100 p-3">
-					<div class="flex items-center gap-2 text-xs font-medium text-base-content/60">
+					<div class="flex items-center gap-2 text-xs font-medium text-base-content/70">
 						<MapMarker class="h-4 w-4 text-primary" />
 						{$t('locations.locations')}
 					</div>
 					<p class="mt-2 text-2xl font-bold tabular-nums">{visitedLocations.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.locations_visited')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.locations_visited')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-3">
-					<div class="flex items-center gap-2 text-xs font-medium text-base-content/60">
+					<div class="flex items-center gap-2 text-xs font-medium text-base-content/70">
 						<MapMarkerCheck class="h-4 w-4 text-primary" />
 						{$t('adventures.planned')}
 					</div>
 					<p class="mt-2 text-2xl font-bold tabular-nums">{plannedLocations.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('locations.locations')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('locations.locations')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-3">
-					<div class="flex items-center gap-2 text-xs font-medium text-base-content/60">
+					<div class="flex items-center gap-2 text-xs font-medium text-base-content/70">
 						<ImageMultiple class="h-4 w-4 text-primary" />
 						{$t('adventures.photos')}
 					</div>
 					<p class="mt-2 text-2xl font-bold tabular-nums">
 						{compactFormatter.format(imagesInRange)}
 					</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.images_captured')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.images_captured')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-3">
-					<div class="flex items-center gap-2 text-xs font-medium text-base-content/60">
+					<div class="flex items-center gap-2 text-xs font-medium text-base-content/70">
 						<Earth class="h-4 w-4 text-primary" />
 						{$t('adventures.countries')}
 					</div>
 					<p class="mt-2 text-2xl font-bold tabular-nums">{countriesInTrip.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">
+					<p class="mt-1 text-xs text-base-content/70">
 						{regionsInTrip}
 						{$t('adventures.regions')}
 					</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-3">
-					<div class="flex items-center gap-2 text-xs font-medium text-base-content/60">
+					<div class="flex items-center gap-2 text-xs font-medium text-base-content/70">
 						<Bed class="h-4 w-4 text-primary" />
 						{$t('adventures.nights')}
 					</div>
 					<p class="mt-2 text-2xl font-bold tabular-nums">{lodgingNights}</p>
-					<p class="mt-1 text-xs text-base-content/60">
+					<p class="mt-1 text-xs text-base-content/70">
 						{lodgingStays.length}
 						{$t('adventures.stays')}
 					</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-3">
-					<div class="flex items-center gap-2 text-xs font-medium text-base-content/60">
+					<div class="flex items-center gap-2 text-xs font-medium text-base-content/70">
 						<AccountGroup class="h-4 w-4 text-primary" />
 						{$t('adventures.travelers')}
 					</div>
 					<p class="mt-2 text-2xl font-bold tabular-nums">
 						{collection.collaborators?.length || 0}
 					</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.on_this_trip')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.on_this_trip')}</p>
 				</div>
 			</div>
 		</div>
@@ -724,7 +724,7 @@
 
 					{#if countriesInTrip.length}
 						<div>
-							<p class="mb-2 text-xs font-medium text-base-content/60">
+							<p class="mb-2 text-xs font-medium text-base-content/70">
 								{$t('adventures.countries')} ({countriesInTrip.length})
 							</p>
 							<div class="flex flex-wrap gap-2">
@@ -742,7 +742,7 @@
 
 					{#if regionsVisited.length}
 						<div>
-							<p class="mb-2 text-xs font-medium text-base-content/60">
+							<p class="mb-2 text-xs font-medium text-base-content/70">
 								{$t('adventures.regions')} ({regionsVisited.length})
 							</p>
 							<div class="flex flex-wrap gap-2">
@@ -766,7 +766,7 @@
 
 					{#if citiesVisited.length}
 						<div>
-							<p class="mb-2 text-xs font-medium text-base-content/60">
+							<p class="mb-2 text-xs font-medium text-base-content/70">
 								{$t('adventures.cities')} ({citiesVisited.length})
 							</p>
 							<div class="flex flex-wrap gap-2">
@@ -805,24 +805,24 @@
 				</div>
 				<div class="grid grid-cols-2 gap-3">
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.total_days')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.total_days')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{tripDurationDays ?? '—'}</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.trip_window')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.trip_window')}</p>
 					</div>
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.active_days')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.active_days')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{activeDayCount}</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.with_activities')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.with_activities')}</p>
 					</div>
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.visits')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.visits')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{visitsInRange.length}</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.total_visits')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.total_visits')}</p>
 					</div>
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.nights')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.nights')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{lodgingNights}</p>
-						<p class="mt-1 text-xs text-base-content/60">
+						<p class="mt-1 text-xs text-base-content/70">
 							{lodgingStays.length}
 							{$t('adventures.stays')}
 						</p>
@@ -842,7 +842,7 @@
 					</div>
 					<p class="text-2xl font-bold tabular-nums">
 						{numberFormatter.format(totalDistance)}
-						<span class="text-sm font-medium text-base-content/60">{getDistanceUnit()}</span>
+						<span class="text-sm font-medium text-base-content/70">{getDistanceUnit()}</span>
 					</p>
 				</div>
 
@@ -874,32 +874,32 @@
 
 				<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60 capitalize">
+						<p class="text-xs font-medium text-base-content/70 capitalize">
 							{$t('adventures.activities_text')}
 						</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{activitiesInRange.length}</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.total_recorded')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.total_recorded')}</p>
 					</div>
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.distance')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.distance')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">
 							{distanceFormatter.format(totalActivityDistance)}
 						</p>
-						<p class="mt-1 text-xs text-base-content/60">{getDistanceUnit()}</p>
+						<p class="mt-1 text-xs text-base-content/70">{getDistanceUnit()}</p>
 					</div>
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.elevation')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.elevation')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">
 							{numberFormatter.format(totalActivityElevation)}
 						</p>
-						<p class="mt-1 text-xs text-base-content/60">{getElevationUnit()}</p>
+						<p class="mt-1 text-xs text-base-content/70">{getElevationUnit()}</p>
 					</div>
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.calories')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.calories')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">
 							{compactFormatter.format(totalActivityCalories)}
 						</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.burned')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.burned')}</p>
 					</div>
 				</div>
 
@@ -927,56 +927,56 @@
 
 			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
 				<div class="rounded-xl bg-base-100 p-4">
-					<p class="text-xs font-medium text-base-content/60">{$t('adventures.photos')}</p>
+					<p class="text-xs font-medium text-base-content/70">{$t('adventures.photos')}</p>
 					<p class="mt-1 text-2xl font-bold tabular-nums">
 						{numberFormatter.format(imagesInRange)}
 					</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.images')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.images')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-4">
-					<p class="text-xs font-medium text-base-content/60">{$t('adventures.notes')}</p>
+					<p class="text-xs font-medium text-base-content/70">{$t('adventures.notes')}</p>
 					<p class="mt-1 text-2xl font-bold tabular-nums">{notesInRange.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.written')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.written')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-4">
-					<p class="text-xs font-medium text-base-content/60">{$t('adventures.checklists')}</p>
+					<p class="text-xs font-medium text-base-content/70">{$t('adventures.checklists')}</p>
 					<p class="mt-1 text-2xl font-bold tabular-nums">{checklistsInRange.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.lists')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.lists')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-4">
-					<p class="text-xs font-medium text-base-content/60">{$t('adventures.transportation')}</p>
+					<p class="text-xs font-medium text-base-content/70">{$t('adventures.transportation')}</p>
 					<p class="mt-1 text-2xl font-bold tabular-nums">{transportSegments.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.segments')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.segments')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-4">
-					<p class="text-xs font-medium text-base-content/60">{$t('adventures.lodging')}</p>
+					<p class="text-xs font-medium text-base-content/70">{$t('adventures.lodging')}</p>
 					<p class="mt-1 text-2xl font-bold tabular-nums">{lodgingStays.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.places')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.places')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-4">
-					<p class="text-xs font-medium text-base-content/60">{$t('locations.locations')}</p>
+					<p class="text-xs font-medium text-base-content/70">{$t('locations.locations')}</p>
 					<p class="mt-1 text-2xl font-bold tabular-nums">{visitedLocations.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.visited')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.visited')}</p>
 				</div>
 				{#if totalAttachments > 0}
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.attachments')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.attachments')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{totalAttachments}</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.files')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.files')}</p>
 					</div>
 				{/if}
 				{#if averageLocationRating > 0}
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.avg_rating')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.avg_rating')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{averageLocationRating.toFixed(1)}</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.of_locations')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.of_locations')}</p>
 					</div>
 				{/if}
 				{#if checklistStats.total > 0}
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.tasks_done')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.tasks_done')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{checklistStats.percentage}%</p>
-						<p class="mt-1 text-xs text-base-content/60">
+						<p class="mt-1 text-xs text-base-content/70">
 							{checklistStats.checked}/{checklistStats.total}
 							{$t('adventures.items')}
 						</p>

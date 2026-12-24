@@ -12,7 +12,7 @@
 	color-scheme: light;
 	--color-primary: #3e6b57;
 	--color-primary-content: #f7f3ec;
-	--color-secondary: #4f7da3;
+	--color-secondary: #3b6386;
 	--color-secondary-content: #f7f3ec;
 	--color-accent: #c89b4b;
 	--color-accent-content: #1e1a14;
@@ -22,13 +22,13 @@
 	--color-base-200: #e7e0d2;
 	--color-base-300: #d5ccbc;
 	--color-base-content: #1d2320;
-	--color-info: #4f7da3;
+	--color-info: #3b6386;
 	--color-info-content: #f7f3ec;
-	--color-success: #4f7d5e;
+	--color-success: #3f6a4d;
 	--color-success-content: #f7f3ec;
 	--color-warning: #d6a13c;
 	--color-warning-content: #1e1a14;
-	--color-error: #b85c4a;
+	--color-error: #9f4937;
 	--color-error-content: #f7f3ec;
 	--radius-box: 1rem;
 	--radius-field: 0.5rem;
@@ -52,9 +52,9 @@
 	prefersdark: true;
 	color-scheme: dark;
 	--color-primary: #5a8c74;
-	--color-primary-content: #f4f0e8;
+	--color-primary-content: #14120e;
 	--color-secondary: #5c8fb5;
-	--color-secondary-content: #f4f0e8;
+	--color-secondary-content: #14120e;
 	--color-accent: #d1a24a;
 	--color-accent-content: #14120e;
 	--color-neutral: #2c332f;
@@ -64,13 +64,13 @@
 	--color-base-300: #202822;
 	--color-base-content: #f4f0e8;
 	--color-info: #5c8fb5;
-	--color-info-content: #f4f0e8;
+	--color-info-content: #14120e;
 	--color-success: #6aa37d;
 	--color-success-content: #14120e;
 	--color-warning: #d6a13c;
 	--color-warning-content: #14120e;
 	--color-error: #c96a57;
-	--color-error-content: #f4f0e8;
+	--color-error-content: #14120e;
 	--radius-box: 1rem;
 	--radius-field: 0.5rem;
 	--radius-selector: 1.9rem;
@@ -92,9 +92,9 @@
 	name: 'aestheticLight';
 	color-scheme: light;
 	--color-primary: #5a7c65;
-	--color-primary-content: #dcd5d5;
+	--color-primary-content: #ffffff;
 	--color-secondary: #a8cfd7;
-	--color-secondary-content: #177a9b;
+	--color-secondary-content: #100f0f;
 	--color-accent: #c78e8e;
 	--color-accent-content: #322020;
 	--color-neutral: #5c5757;
@@ -104,13 +104,13 @@
 	--color-base-300: #b9b1b1;
 	--color-base-content: #100f0f;
 	--color-info: #1c92f2;
-	--color-info-content: #f7fbff;
+	--color-info-content: #100f0f;
 	--color-success: #009485;
-	--color-success-content: #f4fffd;
+	--color-success-content: #100f0f;
 	--color-warning: #c8c21e;
 	--color-warning-content: #2a2808;
 	--color-error: #ff5724;
-	--color-error-content: #fff7f4;
+	--color-error-content: #100f0f;
 	--radius-box: 1rem;
 	--radius-field: 0.5rem;
 	--radius-selector: 1.9rem;
@@ -164,11 +164,11 @@
 	name: 'northernLights';
 	color-scheme: dark;
 	--color-primary: #479bb3;
-	--color-primary-content: #eceff4;
+	--color-primary-content: #14120e;
 	--color-secondary: #5e81ac;
-	--color-secondary-content: #eceff4;
+	--color-secondary-content: #14120e;
 	--color-accent: #b48ead;
-	--color-accent-content: #eceff4;
+	--color-accent-content: #14120e;
 	--color-neutral: #4c566a;
 	--color-neutral-content: #d8dee9;
 	--color-base-100: #2e3440;
@@ -180,9 +180,9 @@
 	--color-success: #a3be8c;
 	--color-success-content: #2e3440;
 	--color-warning: #d08770;
-	--color-warning-content: #2e3440;
+	--color-warning-content: #14120e;
 	--color-error: #bf616a;
-	--color-error-content: #eceff4;
+	--color-error-content: #14120e;
 	--radius-selector: 1rem;
 	--radius-field: 0.25rem;
 	--radius-box: 0.5rem;
@@ -293,4 +293,80 @@
 /* Flip date/time/timezone popovers above the trigger when they would overflow. */
 .dropdown[popover] {
 	position-try-fallbacks: flip-block;
+}
+
+/* The one surface for cards. */
+@utility card-surface {
+	border: var(--border) solid var(--color-base-300);
+	border-radius: var(--radius-box);
+	background-color: var(--color-base-100);
+}
+
+/* Warning color for text: the plain one is too light to read on a light theme. */
+@utility text-caution {
+	color: color-mix(in oklab, var(--color-warning) 40%, var(--color-base-content));
+}
+
+/* Changes to daisyUI's own components. `:where` keeps any utility class on the element in charge. */
+@layer utilities {
+	/* Long text makes a badge taller instead of spilling out of it. */
+	:where(.badge) {
+		height: auto;
+		min-height: var(--size);
+	}
+
+	/* Square, so it does not read as a radio button. */
+	:where(.checkbox) {
+		border-radius: 0.25rem;
+	}
+
+	/* daisyUI fades these to 40-60%, below the contrast minimum. */
+	:where(.label, .menu-title, .stat-title, .stat-desc),
+	:where(
+		.tab:not(
+			.tab-active,
+			:hover,
+			:checked,
+			[aria-selected='true'],
+			[aria-current='true'],
+			[aria-current='page']
+		)
+	) {
+		color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+	}
+
+	:where(.badge-warning, .badge-accent):where(.badge-soft, .badge-outline),
+	:where(.alert-warning):where(.alert-soft, .alert-outline) {
+		color: color-mix(in oklab, var(--color-warning) 40%, var(--color-base-content));
+	}
+
+	:where(a, button, summary, [role='button'], [tabindex]:not([tabindex='-1'])):focus-visible {
+		outline: 2px solid var(--color-base-content);
+		outline-offset: 2px;
+	}
+
+	/* Fingers need larger targets than a mouse. */
+	@media (pointer: coarse) {
+		:where(.btn-sm) {
+			--size: 2.5rem;
+		}
+
+		:where(.btn-xs) {
+			--size: 2rem;
+		}
+	}
+}
+
+/* Only loading indicators keep moving. */
+@media (prefers-reduced-motion: reduce) {
+	*:not(.loading, .animate-spin, .skeleton),
+	::before,
+	::after {
+		animation-duration: 0.01ms !important;
+		animation-delay: 0s !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		transition-delay: 0s !important;
+		scroll-behavior: auto !important;
+	}
 }

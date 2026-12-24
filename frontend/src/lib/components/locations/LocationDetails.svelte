@@ -448,7 +448,7 @@
 								</label>
 								<select
 									id="add-to-collection"
-									class="select select-bordered w-full"
+									class="select w-full"
 									bind:value={pickedCollectionId}
 								>
 									<option value="">{$t('locations.no_collection')}</option>
@@ -493,7 +493,7 @@
 								{/if}
 							</div>
 							{#if ratingFromVisits}
-								<p class="mt-1 text-xs text-base-content/60">
+								<p class="mt-1 text-xs text-base-content/70">
 									{$t('adventures.location_rating_from_visits', {
 										values: { average: ratingFromVisits.average }
 									})}

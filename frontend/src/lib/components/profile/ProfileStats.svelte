@@ -56,14 +56,14 @@
 				</div>
 				<div class="flex items-baseline gap-2">
 					<span class="text-3xl font-bold">{row.value.toLocaleString()}</span>
-					<span class="text-sm text-base-content/50">/ {row.total.toLocaleString()}</span>
+					<span class="text-sm text-base-content/70">/ {row.total.toLocaleString()}</span>
 				</div>
 				<progress
 					class="progress {row.bar} h-2 w-full"
 					value={row.value}
 					max={Math.max(row.total, 1)}
 				></progress>
-				<div class="text-xs text-base-content/60">
+				<div class="text-xs text-base-content/70">
 					{percentage(row.value, row.total)}% {row.suffix}
 				</div>
 			</div>

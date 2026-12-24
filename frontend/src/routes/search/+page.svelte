@@ -140,7 +140,7 @@
 							{$t('navbar.search')}{hasQuery ? `: ${query}` : ''}
 						</h1>
 						{#if hasQuery && hasResults}
-							<p class="text-sm text-base-content/60">
+							<p class="text-sm text-base-content/70">
 								{total}
 								{total !== 1 ? $t('search.results') : $t('search.result')}
 								{$t('search.found')}
@@ -194,7 +194,7 @@
 				<h3 class="text-xl font-semibold text-base-content/70 mb-2">
 					{$t('search.empty_prompt_title')}
 				</h3>
-				<p class="text-base-content/50 max-w-md mb-6">
+				<p class="text-base-content/70 max-w-md mb-6">
 					{$t('search.empty_prompt_desc')}
 				</p>
 				<button type="button" class="btn btn-primary" onclick={() => openCommandPalette()}>
@@ -209,7 +209,7 @@
 				<h3 class="text-xl font-semibold text-base-content/70 mb-2">
 					{$t('adventures.no_results')}
 				</h3>
-				<p class="text-base-content/50 max-w-md">
+				<p class="text-base-content/70 max-w-md">
 					{$t('search.try_searching_desc')}
 				</p>
 			</div>

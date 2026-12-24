@@ -96,10 +96,10 @@
 			</p>
 			<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-base-content/70">
 				{#if item.rating != null}
-					<span class="inline-flex items-center gap-0.5 font-medium text-warning">
-						<Star class="h-3.5 w-3.5" />{item.rating.toFixed(1)}
+					<span class="inline-flex items-center gap-0.5 font-medium text-base-content">
+						<Star class="h-3.5 w-3.5 text-warning" />{item.rating.toFixed(1)}
 						{#if item.review_count}
-							<span class="font-normal text-base-content/60">({item.review_count})</span>
+							<span class="font-normal text-base-content/70">({item.review_count})</span>
 						{/if}
 					</span>
 				{/if}

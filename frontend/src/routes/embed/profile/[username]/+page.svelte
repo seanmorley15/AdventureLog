@@ -48,7 +48,7 @@
 	{#if data.pins.length > 0}
 		<ProfileMap pins={data.pins} embedded />
 	{:else}
-		<div class="grid h-full place-items-center p-6 text-center text-base-content/60">
+		<div class="grid h-full place-items-center p-6 text-center text-base-content/70">
 			{$t('profile.map_empty')}
 		</div>
 	{/if}
@@ -110,7 +110,7 @@
 					{#each tiles as tile}
 						<div class="rounded-lg border border-base-300/70 bg-base-200/50 px-3 py-2">
 							<div class="text-lg font-bold leading-tight">{tile.value.toLocaleString()}</div>
-							<div class="truncate text-[11px] text-base-content/60">{tile.label}</div>
+							<div class="truncate text-[11px] text-base-content/70">{tile.label}</div>
 						</div>
 					{/each}
 				</div>

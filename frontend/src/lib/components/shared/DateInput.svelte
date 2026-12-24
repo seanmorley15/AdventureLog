@@ -436,7 +436,7 @@
 					<ClockIcon
 						class={size === 'md' ? 'size-4 shrink-0 opacity-60' : 'size-3.5 shrink-0 opacity-60'}
 					/>
-					<span class={['truncate', !hasTime && 'text-base-content/50']}>{displayTime}</span>
+					<span class={['truncate', !hasTime && 'text-base-content/70']}>{displayTime}</span>
 				</button>
 				{#if canClearTime}
 					<button

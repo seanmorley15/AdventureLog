@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { prefersReducedMotion } from 'svelte/motion';
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { page } from '$app/state';
@@ -120,15 +121,19 @@
 	}
 
 	function scrollToId(id: string) {
-		document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		document.getElementById(id)?.scrollIntoView({
+			behavior: prefersReducedMotion.current ? 'auto' : 'smooth',
+			block: 'start'
+		});
 	}
 
 	function selectPin(pin: StoryPin) {
 		hoverEntry = pin.key;
 		activeChapter = pin.chapter;
-		document
-			.getElementById(`story-${pin.key}`)
-			?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		document.getElementById(`story-${pin.key}`)?.scrollIntoView({
+			behavior: prefersReducedMotion.current ? 'auto' : 'smooth',
+			block: 'center'
+		});
 	}
 
 	async function copyShareLink() {
@@ -376,7 +381,7 @@
 
 		<div class="space-y-14 px-5 py-8 sm:px-8">
 			{#if story.chapters.length === 0}
-				<p class="py-16 text-center text-base-content/60">{$t('story.empty')}</p>
+				<p class="py-16 text-center text-base-content/70">{$t('story.empty')}</p>
 			{/if}
 			{#each story.chapters as chapter (chapter.key)}
 				<section id={`chapter-${chapter.key}`} data-chapter={chapter.key} class="scroll-mt-16">
@@ -384,7 +389,7 @@
 						<p class="text-sm font-bold uppercase tracking-widest" style="color: {chapter.color}">
 							{chapterTitle(chapter)}
 							{#if chapter.date}
-								<span class="font-medium normal-case tracking-normal text-base-content/60">
+								<span class="font-medium normal-case tracking-normal text-base-content/70">
 									· {longDate(chapter.date)}
 								</span>
 							{/if}
@@ -400,7 +405,7 @@
 					</header>
 
 					{#if !chapter.entries.length && !chapter.photos.length}
-						<p class="italic text-base-content/60">{$t('story.free_day')}</p>
+						<p class="italic text-base-content/70">{$t('story.free_day')}</p>
 					{/if}
 					{#if chapter.entries.length}
 						<ol
@@ -470,7 +475,7 @@
 					<CommentMultiple class="h-6 w-6 text-primary" />
 					{$t('comments.story_title')}
 				</h2>
-				<p class="mb-5 text-sm text-base-content/60">{$t('comments.story_subtitle')}</p>
+				<p class="mb-5 text-sm text-base-content/70">{$t('comments.story_subtitle')}</p>
 				<CommentThread collectionId={collection.id} thread="story" {signInHref} />
 			</section>
 		{/if}
@@ -493,7 +498,7 @@
 						</button>
 					</div>
 				{/if}
-				<p class="text-xs text-base-content/50">{$t('story.made_with')}</p>
+				<p class="text-xs text-base-content/70">{$t('story.made_with')}</p>
 			</div>
 		</footer>
 	</div>

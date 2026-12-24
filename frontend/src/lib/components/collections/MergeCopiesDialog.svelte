@@ -150,13 +150,13 @@
 						/>
 						<span class="min-w-0 flex-1">
 							<span class="block text-sm font-medium">{copy.name}</span>
-							<span class="block text-xs text-base-content/60">
+							<span class="block text-xs text-base-content/70">
 								{$t('merge_copies.visits', {
 									values: { mine: copy.my_visits, matching: copy.original_visits_matching }
 								})}
 							</span>
 							{#if why}
-								<span class="block text-xs text-warning">{why}</span>
+								<span class="block text-xs text-caution">{why}</span>
 							{:else if phase === 'ready' && joined.has(copy.copy_id)}
 								<span class="block text-xs text-success">
 									{$t('merge_copies.will_join', {

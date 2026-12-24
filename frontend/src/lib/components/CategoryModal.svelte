@@ -309,14 +309,14 @@
 							</div>
 						{:else if categories.length === 0}
 							<div
-								class="flex flex-col items-center justify-center py-16 text-base-content/60 px-4 text-center"
+								class="flex flex-col items-center justify-center py-16 text-base-content/70 px-4 text-center"
 							>
 								<TagIcon class="w-10 h-10 opacity-40 mb-3" />
 								<p>{$t('categories.no_categories_found')}</p>
 							</div>
 						{:else if filteredCategories.length === 0}
 							<div
-								class="flex items-center justify-center py-12 text-base-content/60 px-4 text-center"
+								class="flex items-center justify-center py-12 text-base-content/70 px-4 text-center"
 							>
 								<p>{$t('categories.no_categories_found')}</p>
 							</div>
@@ -424,7 +424,7 @@
 												</span>
 												<div class="flex-1 min-w-0">
 													<div class="font-medium truncate">{category.display_name}</div>
-													<div class="text-sm text-base-content/60">
+													<div class="text-sm text-base-content/70">
 														{category.num_locations || 0}
 														{$t('locations.locations')}
 													</div>
@@ -545,7 +545,7 @@
 		>
 			{#if isChanged}
 				<p
-					class="text-xs md:text-sm text-base-content/60 flex items-start md:items-center gap-2 min-w-0 md:flex-1"
+					class="text-xs md:text-sm text-base-content/70 flex items-start md:items-center gap-2 min-w-0 md:flex-1"
 				>
 					<InfoIcon class="w-4 h-4 shrink-0 text-info mt-0.5 md:mt-0" />
 					<span>{$t('categories.location_update_after_refresh')}</span>

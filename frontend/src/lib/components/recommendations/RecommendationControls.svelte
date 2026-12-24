@@ -124,7 +124,7 @@
 	</div>
 
 	<div class="space-y-1.5">
-		<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+		<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
 			{$t('recomendations.search_near')}
 		</p>
 		<details class="dropdown w-full" bind:this={menu}>
@@ -154,7 +154,7 @@
 					{#if searchError}
 						<li class="px-3 py-2 text-xs text-error">{searchError}</li>
 					{:else if searched && !results.length}
-						<li class="px-3 py-2 text-xs opacity-60">{$t('collection.no_places_found')}</li>
+						<li class="px-3 py-2 text-xs opacity-70">{$t('collection.no_places_found')}</li>
 					{/if}
 					{#each results as place (place.id)}
 						<li>
@@ -171,7 +171,7 @@
 							>
 								<span class="min-w-0">
 									<span class="block truncate font-medium">{place.name}</span>
-									<span class="block truncate text-xs opacity-60">{place.location}</span>
+									<span class="block truncate text-xs opacity-70">{place.location}</span>
 								</span>
 							</button>
 						</li>
@@ -221,7 +221,7 @@
 	</div>
 
 	<div class="space-y-1.5">
-		<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+		<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
 			{$t('map.recommendation_radius')}
 		</p>
 		<div

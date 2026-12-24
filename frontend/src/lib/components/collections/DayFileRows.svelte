@@ -256,11 +256,11 @@
 							<span class="truncate font-medium">{trail.name}</span>
 						{/if}
 						{#if continuation}
-							<span class="text-xs text-base-content/60">
+							<span class="text-xs text-base-content/70">
 								{$t('itinerary.continues_trail', { values: { n: trail.day_index } })}
 							</span>
 						{:else if trail.span_end_index && trail.day_index && trail.span_end_index > trail.day_index}
-							<span class="text-xs text-base-content/60">
+							<span class="text-xs text-base-content/70">
 								{$t('itinerary.listed_through', { values: { n: trail.span_end_index } })}
 							</span>
 						{/if}
@@ -291,9 +291,9 @@
 					</div>
 					<div class="min-w-0 flex-1">
 						<p class="truncate font-medium">{activity.name}</p>
-						<p class="text-xs text-base-content/60">{activity.sport_type}</p>
+						<p class="text-xs text-base-content/70">{activity.sport_type}</p>
 						{#if activity.source_attribution}
-							<p class="text-xs text-base-content/60">{activity.source_attribution}</p>
+							<p class="text-xs text-base-content/70">{activity.source_attribution}</p>
 						{/if}
 					</div>
 					{#if activity.promoted_visit && activity.promoted_location}

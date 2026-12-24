@@ -285,12 +285,12 @@
 										{$t('worldtravel.cities_in')}
 										{region?.name}
 										{#if localRegionName}
-											<span class="text-xl font-normal text-base-content/60"
+											<span class="text-xl font-normal text-base-content/70"
 												>· {localRegionName}</span
 											>
 										{/if}
 									</h1>
-									<p class="text-sm text-base-content/60">
+									<p class="text-sm text-base-content/70">
 										{filteredCities.length}
 										{$t('worldtravel.of')}
 										{allCities.length}
@@ -303,12 +303,12 @@
 
 						<div class="hidden md:flex items-center gap-2">
 							{#if completionPercentage === 100}
-								<div class="badge badge-success gap-2 p-3">
+								<div class="badge badge-success gap-2 px-3">
 									<Trophy class="w-4 h-4" />
 									{$t('worldtravel.complete')}
 								</div>
 							{:else}
-								<div class="badge badge-primary gap-2 p-3">
+								<div class="badge badge-primary gap-2 px-3">
 									{completionPercentage}%
 								</div>
 							{/if}
@@ -335,7 +335,7 @@
 					<div class="mt-4 flex flex-col lg:flex-row lg:items-center gap-4">
 						<div class="relative flex-1 max-w-md">
 							<Search
-								class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/40"
+								class="pointer-events-none absolute left-3 z-10 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/70"
 							/>
 							<input
 								type="text"
@@ -345,7 +345,7 @@
 							/>
 							{#if searchQuery.length > 0}
 								<button
-									class="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/40 hover:text-base-content"
+									class="absolute right-3 top-1/2 z-10 -translate-y-1/2 text-base-content/70 hover:text-base-content"
 									onclick={() => (searchQuery = '')}
 								>
 									<Clear class="w-4 h-4" />
@@ -367,7 +367,7 @@
 
 						<!-- Filter Chips -->
 						<div class="flex flex-wrap items-center gap-2">
-							<span class="text-sm font-medium text-base-content/60"
+							<span class="text-sm font-medium text-base-content/70"
 								>{$t('worldtravel.filter_by')}:</span
 							>
 							<div class="tabs tabs-box bg-base-200">
@@ -416,7 +416,7 @@
 								<Map class="w-5 h-5 text-primary" />
 								{$t('worldtravel.interactive_map')}
 							</span>
-							<div class="flex items-center gap-4 text-sm text-base-content/60">
+							<div class="flex items-center gap-4 text-sm text-base-content/70">
 								<span class="flex items-center gap-1.5">
 									<span class="w-3 h-3 bg-green-200 rounded-full border"></span>
 									{$t('adventures.visited')}
@@ -453,7 +453,7 @@
 						<h3 class="text-xl font-semibold text-base-content/70 mb-2">
 							{$t('worldtravel.no_cities_found')}
 						</h3>
-						<p class="text-base-content/50 text-center max-w-md mb-6">
+						<p class="text-base-content/70 text-center max-w-md mb-6">
 							{$t('worldtravel.no_countries_found_desc')}
 						</p>
 						<button class="btn btn-primary gap-2" onclick={clearFilters}>
@@ -464,7 +464,7 @@
 				{:else}
 					<div class="card bg-base-100 shadow-xl overflow-hidden">
 						<div
-							class="hidden xl:grid items-center gap-3 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-base-content/50 bg-base-200/50 border-b border-base-300 city-header"
+							class="hidden xl:grid items-center gap-3 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-base-content/70 bg-base-200/50 border-b border-base-300 city-header"
 						>
 							<span></span>
 							<span>{$t('adventures.city')}</span>

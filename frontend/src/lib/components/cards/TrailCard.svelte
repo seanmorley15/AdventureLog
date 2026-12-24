@@ -111,7 +111,7 @@
 								</span>
 
 								{#if trail.wanderer_data.like_count > 0}
-									<div class="flex items-center gap-1 text-xs text-base-content/60">
+									<div class="flex items-center gap-1 text-xs text-base-content/70">
 										<Users class="w-3 h-3" />
 										{$t('adventures.likes')}: {trail.wanderer_data.like_count}
 									</div>
@@ -128,7 +128,7 @@
 
 						<!-- Location -->
 						{#if trail.wanderer_data.location}
-							<div class="text-xs text-base-content/60 flex items-center gap-1">
+							<div class="text-xs text-base-content/70 flex items-center gap-1">
 								<MapPin class="w-3 h-3" />
 								{trail.wanderer_data.location}
 							</div>
@@ -136,7 +136,7 @@
 
 						<!-- Photos -->
 						{#if trail.wanderer_data.photos?.length > 0}
-							<div class="flex items-center gap-1 text-xs text-base-content/60">
+							<div class="flex items-center gap-1 text-xs text-base-content/70">
 								<Camera class="w-3 h-3" />
 								{$t('adventures.photos')}: {trail.wanderer_data.photos.length}
 							</div>

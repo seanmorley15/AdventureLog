@@ -290,7 +290,7 @@
 					{/if}
 				</span>
 				{#if dates(row)}
-					<span class="block text-xs text-base-content/60">{dates(row)}</span>
+					<span class="block text-xs text-base-content/70">{dates(row)}</span>
 				{/if}
 				{#if row.is_linked && row.placements.length > 0}
 					<span class="block text-xs text-info">
@@ -305,7 +305,7 @@
 {#snippet section(title: string, items: CollectionMembership[])}
 	{#if items.length > 0}
 		<div class="mb-4">
-			<h3 class="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-base-content/60">
+			<h3 class="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-base-content/70">
 				{title}
 				<span class="badge badge-ghost badge-xs ml-1">{items.length}</span>
 			</h3>
@@ -331,7 +331,7 @@
 							{$t('collection.manage_collections')}
 						</h2>
 						{#if locationName}
-							<p class="truncate text-sm text-base-content/60">{locationName}</p>
+							<p class="truncate text-sm text-base-content/70">{locationName}</p>
 						{/if}
 					</div>
 				</div>
@@ -345,7 +345,9 @@
 				</p>
 			{/if}
 			<div class="relative mt-3">
-				<Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/40" />
+				<Search
+					class="pointer-events-none absolute left-3 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/70"
+				/>
 				<input
 					type="text"
 					class="input input-sm w-full pl-9"
@@ -376,7 +378,7 @@
 					{$t('adventures.collection_link_location_error')}
 				</p>
 			{:else if rows.length === 0}
-				<p class="py-10 text-center text-base-content/60">
+				<p class="py-10 text-center text-base-content/70">
 					{query
 						? $t('collection.try_different_search')
 						: $t('adventures.no_collections_to_add_location')}

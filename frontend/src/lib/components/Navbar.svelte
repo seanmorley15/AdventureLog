@@ -233,7 +233,7 @@
 					<!-- Navigation Items -->
 					<div class="mb-4">
 						<h3
-							class="text-sm font-semibold text-base-content/60 uppercase tracking-wide mb-2 px-2"
+							class="text-sm font-semibold text-base-content/70 uppercase tracking-wide mb-2 px-2"
 						>
 							{$t('navbar.navigation')}
 						</h3>
@@ -268,7 +268,7 @@
 					<!-- Search Section -->
 					<div class="mb-4">
 						<h3
-							class="text-sm font-semibold text-base-content/60 uppercase tracking-wide mb-2 px-2"
+							class="text-sm font-semibold text-base-content/70 uppercase tracking-wide mb-2 px-2"
 						>
 							{$t('navbar.search')}
 						</h3>
@@ -317,8 +317,6 @@
 						<a
 							href={item.path}
 							class="btn btn-ghost gap-2 rounded-xl transition-all duration-200 hover:bg-base-200"
-							class:bg-primary-10={isActivePath(item.path)}
-							class:text-primary={isActivePath(item.path)}
 							aria-label={$t(item.label)}
 							aria-current={isActivePath(item.path) ? 'page' : undefined}
 							title={item.path === '/collections' && pendingInviteCount > 0
@@ -351,10 +349,10 @@
 				onclick={() => openSearch()}
 			>
 				<Magnify class="w-4 h-4 opacity-60 shrink-0" />
-				<span class="grow text-base-content/50 truncate">
+				<span class="grow text-base-content/70 truncate">
 					{query || $t('navbar.search')}
 				</span>
-				<kbd class="kbd kbd-xs opacity-60">{modifierHint}</kbd>
+				<kbd class="kbd kbd-xs opacity-70">{modifierHint}</kbd>
 			</button>
 		{/if}
 
@@ -404,7 +402,7 @@
 		>
 			<button
 				type="button"
-				class="btn btn-neutral-300 btn-sm btn-square"
+				class="btn btn-sm btn-square"
 				aria-label={$t('navbar.settings')}
 				aria-haspopup="menu"
 				aria-expanded={settingsOpen}

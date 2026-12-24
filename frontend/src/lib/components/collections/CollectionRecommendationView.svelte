@@ -611,7 +611,7 @@
 						<div class="divider my-0"></div>
 
 						<div class="space-y-1.5">
-							<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+							<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
 								{$t('collection.find_place')}
 							</p>
 							<PlaceSearchAdd
@@ -681,7 +681,7 @@
 							</div>
 						{:else if !error}
 							<div
-								class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 px-3 py-6 text-center text-sm text-base-content/60"
+								class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 px-3 py-6 text-center text-sm text-base-content/70"
 							>
 								{hasSearched
 									? $t('map.recommendations_empty')

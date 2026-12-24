@@ -963,21 +963,21 @@
 						</div>
 						<h2 class="text-xl font-bold" tabindex="-1" bind:this={visitsHeading}>
 							{$t('adventures.visits')}
-							<span class="text-base font-normal text-base-content/60">({visits?.length || 0})</span
+							<span class="text-base font-normal text-base-content/70">({visits?.length || 0})</span
 							>
 						</h2>
 					</div>
 					{#if !canAdd && collection?.type === 'trip'}
-						<p class="-mt-4 mb-4 text-sm text-base-content/60" data-testid="visits-from-plan">
+						<p class="-mt-4 mb-4 text-sm text-base-content/70" data-testid="visits-from-plan">
 							{$t('visits.marked_from_plan')}
 						</p>
 					{/if}
 
 					{#if !visits || visits.length === 0}
-						<div class="text-center py-10 text-base-content/60">
+						<div class="text-center py-10 text-base-content/70">
 							<CalendarIcon class="w-10 h-10 mx-auto mb-3 opacity-40" />
 							<p class="text-sm font-medium">{$t('adventures.no_visits')}</p>
-							<p class="text-xs text-base-content/40 mt-1 mb-4">
+							<p class="text-xs text-base-content/70 mt-1 mb-4">
 								{$t('adventures.no_visits_description')}
 							</p>
 							{#if canAdd}
@@ -1206,7 +1206,7 @@
 							>
 								{$t('visits.delete_for_everyone')}
 							</button>
-							<span class="text-xs text-base-content/60">
+							<span class="text-xs text-base-content/70">
 								{$t('visits.others_lose_it', { values: { names } })}
 							</span>
 						</div>

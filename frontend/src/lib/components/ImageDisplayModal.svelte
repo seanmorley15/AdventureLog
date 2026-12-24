@@ -124,7 +124,7 @@
 								{name}
 							</h1>
 							{#if images.length > 1}
-								<p class="text-sm text-base-content/60">
+								<p class="text-sm text-base-content/70">
 									{currentIndex + 1} of {images.length}
 									{$t('adventures.images')}
 								</p>
@@ -233,7 +233,7 @@
 								class="shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all {index ===
 								currentIndex
 									? 'border-primary shadow-lg'
-									: 'border-base-300 hover:border-base-400'}"
+									: 'border-base-300'}"
 								onclick={() => goToSlide(index)}
 							>
 								<img src={imageData.image} alt={name} class="w-full h-full object-cover" />
@@ -248,7 +248,7 @@
 				class="bottom-0 bg-base-100/90 backdrop-blur-lg border-t border-base-300 -mx-6 -mb-6 px-6 py-4 mt-6 rounded-lg"
 			>
 				<div class="flex items-center justify-between">
-					<div class="text-sm text-base-content/60">
+					<div class="text-sm text-base-content/70">
 						{#if location}
 							<span class="flex items-center gap-1">
 								<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -271,7 +271,7 @@
 					</div>
 					<div class="flex items-center gap-3">
 						{#if images.length > 1}
-							<div class="text-sm text-base-content/60">
+							<div class="text-sm text-base-content/70">
 								{$t('adventures.image_modal_navigate')}
 							</div>
 						{/if}

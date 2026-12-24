@@ -131,7 +131,7 @@
 		{#if story}
 			<CollectionStory collection={story} {dateFormat} {shareUrl} embedded />
 		{:else if failed}
-			<p class="p-10 text-center text-base-content/60">{$t('story.load_failed')}</p>
+			<p class="p-10 text-center text-base-content/70">{$t('story.load_failed')}</p>
 		{:else}
 			<div class="flex justify-center p-16">
 				<span class="loading loading-spinner loading-lg"></span>

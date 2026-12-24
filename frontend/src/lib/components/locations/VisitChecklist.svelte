@@ -49,7 +49,7 @@
 <fieldset class="space-y-2">
 	<legend class="sr-only">{legend}</legend>
 	<div class="flex items-center justify-between gap-2">
-		<span class="text-xs text-base-content/60" aria-live="polite">
+		<span class="text-xs text-base-content/70" aria-live="polite">
 			{$t('visits.selected_count', { values: { count: selected.length, total: open.length } })}
 		</span>
 		{#if open.length > 1}
@@ -77,12 +77,12 @@
 					<span class="min-w-0 flex-1">
 						<span class="block text-sm font-medium">{visit.location_name}</span>
 						{#if dates || (visit.locked && visit.lockedNote)}
-							<span class="block text-xs text-base-content/60">
+							<span class="block text-xs text-base-content/70">
 								{[dates, visit.locked ? visit.lockedNote : ''].filter(Boolean).join(' · ')}
 							</span>
 						{/if}
 						{#if visit.warning}
-							<span class="block text-xs text-warning">{visit.warning}</span>
+							<span class="block text-xs text-caution">{visit.warning}</span>
 						{/if}
 					</span>
 				</label>

@@ -108,7 +108,7 @@
 									>
 								{/if}
 							</div>
-							<p class="text-xs text-base-content/60">{$t('map.view_details')}</p>
+							<p class="text-xs text-base-content/70">{$t('map.view_details')}</p>
 						</div>
 					</div>
 				</div>

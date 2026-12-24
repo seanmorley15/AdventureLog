@@ -476,7 +476,7 @@
 		<section class="card bg-base-200 shadow-xl">
 			<div class="card-body p-4 sm:p-5">
 				<p
-					class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+					class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 				>
 					{$t('collections.no_items')}
 				</p>
@@ -563,7 +563,7 @@
 
 				{#if sortedLocations.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>
@@ -606,7 +606,7 @@
 
 				{#if filteredTransportations.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>
@@ -647,7 +647,7 @@
 
 				{#if filteredLodging.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>
@@ -688,7 +688,7 @@
 
 				{#if filteredNotes.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>
@@ -729,7 +729,7 @@
 
 				{#if filteredChecklists.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>

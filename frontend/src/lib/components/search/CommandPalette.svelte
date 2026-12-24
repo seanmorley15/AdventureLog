@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { prefersReducedMotion } from 'svelte/motion';
 	import { run } from 'svelte/legacy';
 
 	import { browser } from '$app/env';
@@ -123,7 +124,10 @@
 	async function scrollSelectedIntoView() {
 		await tick();
 		const selectedEl = scrollContainer?.querySelector(`[data-palette-index="${selectedIndex}"]`);
-		selectedEl?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+		selectedEl?.scrollIntoView({
+			block: 'nearest',
+			behavior: prefersReducedMotion.current ? 'auto' : 'smooth'
+		});
 	}
 
 	const runSearch = debounce(async () => {
@@ -307,14 +311,14 @@
 				class="max-h-[min(420px,50vh)] overflow-y-auto px-3 py-3 scroll-smooth bg-base-100/20"
 			>
 				{#if loading}
-					<div class="px-4 py-10 text-center text-base-content/60">
+					<div class="px-4 py-10 text-center text-base-content/70">
 						<span class="loading loading-spinner loading-md"></span>
 					</div>
 				{:else if error}
 					<div class="px-4 py-6 text-center text-error">{error}</div>
 				{:else if paletteItems.length === 0 && !query.trim()}
 					<div class="px-2 py-1">
-						<p class="text-xs font-semibold uppercase tracking-wide text-base-content/50 px-3 py-2">
+						<p class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2">
 							{$t('search.quick_actions')}
 						</p>
 						{#each quickNavActions as action, index}
@@ -341,7 +345,7 @@
 
 						{#if recentSearches.length > 0}
 							<p
-								class="text-xs font-semibold uppercase tracking-wide text-base-content/50 px-3 py-2 mt-3"
+								class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2 mt-3"
 							>
 								{$t('search.recent_searches')}
 							</p>
@@ -359,7 +363,7 @@
 						{/if}
 					</div>
 				{:else if paletteItems.length === 0}
-					<div class="px-4 py-8 text-center text-base-content/60">
+					<div class="px-4 py-8 text-center text-base-content/70">
 						{#if activeTab === 'places' && query.trim().length > 0 && query.trim().length < 3}
 							{$t('search.places_min_chars')}
 						{:else if query.trim().startsWith('>')}
@@ -373,7 +377,7 @@
 						{#if item.kind === 'action'}
 							{#if index === 0 && showActions}
 								<p
-									class="text-xs font-semibold uppercase tracking-wide text-base-content/50 px-3 py-2"
+									class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2"
 								>
 									{$t('search.quick_actions')}
 								</p>
@@ -402,13 +406,13 @@
 						{:else if item.kind === 'hit'}
 							{#if index === filteredActions.length && showActions && filteredActions.length > 0}
 								<p
-									class="text-xs font-semibold uppercase tracking-wide text-base-content/50 px-3 py-2 mt-1"
+									class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2 mt-1"
 								>
 									{$t('search.results_heading')}
 								</p>
 							{:else if index === 0 && !showActions}
 								<p
-									class="text-xs font-semibold uppercase tracking-wide text-base-content/50 px-3 py-2"
+									class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2"
 								>
 									{$t('search.results_heading')}
 								</p>
@@ -424,13 +428,13 @@
 						{:else}
 							{#if index === filteredActions.length && showActions && filteredActions.length > 0}
 								<p
-									class="text-xs font-semibold uppercase tracking-wide text-base-content/50 px-3 py-2 mt-1"
+									class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2 mt-1"
 								>
 									{$t('search.places_heading')}
 								</p>
 							{:else if index === 0}
 								<p
-									class="text-xs font-semibold uppercase tracking-wide text-base-content/50 px-3 py-2"
+									class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2"
 								>
 									{$t('search.places_heading')}
 								</p>
@@ -460,7 +464,7 @@
 					{/each}
 
 					{#if !query.trim() && recentSearches.length > 0}
-						<p class="text-sm font-semibold text-base-content/60 mt-4 mb-2 px-2">
+						<p class="text-sm font-semibold text-base-content/70 mt-4 mb-2 px-2">
 							{$t('search.recent_searches')}
 						</p>
 						{#each recentSearches as recentQuery}
@@ -481,7 +485,7 @@
 			<div
 				class="border-t border-base-content/10 px-5 py-3.5 flex items-center justify-between gap-3 bg-base-100/35 backdrop-blur-xs"
 			>
-				<div class="text-xs text-base-content/60 hidden sm:flex gap-3">
+				<div class="text-xs text-base-content/70 hidden sm:flex gap-3">
 					<span>↑↓ {$t('search.navigate')}</span>
 					<span>↵ {$t('search.open')}</span>
 					<span>Tab {$t('search.switch_tab')}</span>

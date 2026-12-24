@@ -191,7 +191,7 @@
 					<h3 class="text-2xl font-bold text-primary">
 						{$t('social_share.share_externally')}
 					</h3>
-					<p class="text-sm text-base-content/60">{$t('social_share.modal_desc')}</p>
+					<p class="text-sm text-base-content/70">{$t('social_share.modal_desc')}</p>
 				</div>
 			</div>
 			<button
@@ -240,7 +240,7 @@
 			style="max-height: {previewMaxHeight(selectedAspect)}"
 		>
 			{#if previewLoading && !previewError}
-				<div class="flex flex-col items-center gap-2 py-10 text-base-content/60">
+				<div class="flex flex-col items-center gap-2 py-10 text-base-content/70">
 					<span class="loading loading-spinner loading-md"></span>
 					<span class="text-sm">{$t('social_share.preview_loading')}</span>
 				</div>

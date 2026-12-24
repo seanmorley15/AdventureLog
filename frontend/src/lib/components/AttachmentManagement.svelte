@@ -273,7 +273,7 @@
 							<div class="bg-warning/10 p-4 rounded-lg border border-warning/30">
 								<div class="flex items-center gap-2 mb-3">
 									<EditIcon class="w-4 h-4 text-warning" />
-									<span class="text-sm font-medium text-warning">Editing</span>
+									<span class="text-sm font-medium">Editing</span>
 								</div>
 								<input
 									type="text"
@@ -313,7 +313,7 @@
 										{:else}
 											<div class="font-medium truncate">{attachment.name}</div>
 										{/if}
-										<div class="text-xs text-base-content/60">
+										<div class="text-xs text-base-content/70">
 											{attachment.extension.toUpperCase()}
 										</div>
 									</div>
@@ -358,10 +358,10 @@
 			</div>
 		{:else}
 			<div class="bg-base-200/50 rounded-lg p-8 text-center">
-				<div class="text-base-content/60 mb-2">
+				<div class="text-base-content/70 mb-2">
 					{$t('adventures.no_attachments_uploaded_yet')}
 				</div>
-				<div class="text-sm text-base-content/40">
+				<div class="text-sm text-base-content/70">
 					{$t('adventures.upload_first_attachment')}
 				</div>
 			</div>

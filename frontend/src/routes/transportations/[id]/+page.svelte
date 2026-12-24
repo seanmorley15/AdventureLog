@@ -460,7 +460,7 @@
 									<div class="flex flex-wrap items-center justify-between gap-2">
 										<span class="flex min-w-0 items-center gap-2 text-sm">
 											<MapMarker class="h-4 w-4 shrink-0 text-primary" />
-											<span class="text-base-content/60"
+											<span class="text-base-content/70"
 												>{$t(`transportation.${end.kind}_location`)}</span
 											>
 											<span class="font-medium">{end.place}</span>

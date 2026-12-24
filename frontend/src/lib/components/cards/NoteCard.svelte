@@ -123,7 +123,7 @@
 			</div>
 			<div class="min-w-0 flex-1">
 				<h2 class="line-clamp-2 text-lg font-semibold leading-snug">{note.name}</h2>
-				<p class="text-sm text-base-content/60">{$t('adventures.note')}</p>
+				<p class="text-sm text-base-content/70">{$t('adventures.note')}</p>
 			</div>
 
 			<div class="-mr-1 -mt-1 flex shrink-0 items-center">

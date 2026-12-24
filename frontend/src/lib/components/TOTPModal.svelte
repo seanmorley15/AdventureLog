@@ -203,7 +203,7 @@
 						<Shield class="w-8 h-8 text-warning" />
 					</div>
 					<div>
-						<h1 class="text-3xl font-bold text-warning bg-clip-text">
+						<h1 class="text-3xl font-bold">
 							{$t('settings.enable_mfa')}
 						</h1>
 						<p class="text-sm text-base-content/80">
@@ -240,7 +240,7 @@
 						<div class="p-4 bg-white rounded-xl border border-base-300 mb-4">
 							<img src={qrCodeDataUrl} alt="QR Code" class="w-64 h-64" />
 						</div>
-						<p class="text-base-content/60 max-w-md">
+						<p class="text-base-content/70 max-w-md">
 							{$t('settings.scan_with_authenticator_app')}
 						</p>
 					</div>
@@ -397,7 +397,7 @@
 			class="bottom-0 bg-base-100/90 backdrop-blur-lg border-t border-base-300 -mx-6 -mb-6 px-6 py-4 mt-6 rounded-lg"
 		>
 			<div class="flex items-center justify-between">
-				<div class="text-sm text-base-content/60">
+				<div class="text-sm text-base-content/70">
 					{is_enabled
 						? $t('settings.mfa_already_enabled')
 						: $t('settings.complete_setup_to_enable')}

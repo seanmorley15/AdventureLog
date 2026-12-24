@@ -13,7 +13,7 @@
 			<h1 class="text-2xl font-bold text-error">{$t('auth.social_login_error_title')}</h1>
 			<p class="text-base-content/70">{$t('auth.social_login_error_desc')}</p>
 			{#if page.url.searchParams.get('error')}
-				<p class="text-sm font-mono text-base-content/50 break-all">
+				<p class="text-sm font-mono text-base-content/70 break-all">
 					{page.url.searchParams.get('error')}
 				</p>
 			{/if}

@@ -82,7 +82,7 @@
 	{#if invalid}
 		<p id={messageId} role="alert" class="text-xs text-error">{$t('visits.pick_one_traveler')}</p>
 	{:else if candidates.length > 1}
-		<p class="text-xs text-base-content/60">{$t('traveler_impact.picker_hint')}</p>
+		<p class="text-xs text-base-content/70">{$t('traveler_impact.picker_hint')}</p>
 	{/if}
-	<p class="text-xs text-base-content/60">{$t('visits.companions_hint')}</p>
+	<p class="text-xs text-base-content/70">{$t('visits.companions_hint')}</p>
 </fieldset>

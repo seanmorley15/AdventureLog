@@ -25,12 +25,12 @@
 	function statusClass(status: RequirementStatus): string {
 		if (status === true) return 'text-success';
 		if (status === false) return 'text-error';
-		return 'text-base-content/45';
+		return 'text-base-content/70';
 	}
 </script>
 
 <div class="rounded-lg border border-base-300/80 bg-base-200/40 px-3 py-2 space-y-1">
-	<p class="text-xs font-medium text-base-content/60 mb-1">
+	<p class="text-xs font-medium text-base-content/70 mb-1">
 		{$t('auth.password_requirements_title')}
 	</p>
 
@@ -49,7 +49,7 @@
 	</div>
 
 	{#each otherRequirements as requirement (requirement.id)}
-		<div class="flex items-start gap-2 text-xs leading-snug text-base-content/60">
+		<div class="flex items-start gap-2 text-xs leading-snug text-base-content/70">
 			<span class="mt-2 shrink-0 block w-1 h-1 rounded-full bg-current"></span>
 			<span>{$t(requirement.labelKey, { values: { min: policy.min_length } })}</span>
 		</div>

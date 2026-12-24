@@ -830,12 +830,12 @@
 			{#if isSearchingStart}
 				<div class="flex items-center justify-center py-4">
 					<span class="loading loading-spinner loading-sm"></span>
-					<span class="ml-2 text-sm text-base-content/60">{$t('adventures.searching')}...</span>
+					<span class="ml-2 text-sm text-base-content/70">{$t('adventures.searching')}...</span>
 				</div>
 			{:else if startSearchResults.length > 0}
 				<div class="space-y-2">
 					{#if startSearchProvider}
-						<div class="text-xs text-base-content/60">
+						<div class="text-xs text-base-content/70">
 							Source: {formatProviderLabel(startSearchProvider)}
 						</div>
 					{/if}
@@ -849,12 +849,12 @@
 									<PinIcon class="w-4 h-4 text-success mt-1 shrink-0" />
 									<div class="min-w-0 flex-1">
 										<div class="font-medium text-sm truncate">{result.name}</div>
-										<div class="text-xs text-base-content/60 truncate">{result.location}</div>
+										<div class="text-xs text-base-content/70 truncate">{result.location}</div>
 										{#if result.category}
-											<div class="text-xs text-success/70 capitalize">{result.category}</div>
+											<div class="text-xs text-success capitalize">{result.category}</div>
 										{/if}
 										{#if result.provider || result.powered_by}
-											<div class="text-xs text-base-content/50">
+											<div class="text-xs text-base-content/70">
 												Source: {formatProviderLabel(result.provider || result.powered_by)}
 											</div>
 										{/if}
@@ -904,12 +904,12 @@
 			{#if isSearchingEnd}
 				<div class="flex items-center justify-center py-4">
 					<span class="loading loading-spinner loading-sm"></span>
-					<span class="ml-2 text-sm text-base-content/60">{$t('adventures.searching')}...</span>
+					<span class="ml-2 text-sm text-base-content/70">{$t('adventures.searching')}...</span>
 				</div>
 			{:else if endSearchResults.length > 0}
 				<div class="space-y-2">
 					{#if endSearchProvider}
-						<div class="text-xs text-base-content/60">
+						<div class="text-xs text-base-content/70">
 							Source: {formatProviderLabel(endSearchProvider)}
 						</div>
 					{/if}
@@ -923,12 +923,12 @@
 									<PinIcon class="w-4 h-4 text-error mt-1 shrink-0" />
 									<div class="min-w-0 flex-1">
 										<div class="font-medium text-sm truncate">{result.name}</div>
-										<div class="text-xs text-base-content/60 truncate">{result.location}</div>
+										<div class="text-xs text-base-content/70 truncate">{result.location}</div>
 										{#if result.category}
-											<div class="text-xs text-error/70 capitalize">{result.category}</div>
+											<div class="text-xs text-error capitalize">{result.category}</div>
 										{/if}
 										{#if result.provider || result.powered_by}
-											<div class="text-xs text-base-content/50">
+											<div class="text-xs text-base-content/70">
 												Source: {formatProviderLabel(result.provider || result.powered_by)}
 											</div>
 										{/if}
@@ -961,7 +961,7 @@
 												<span class="badge badge-success badge-sm ml-2">{startCode}</span>
 											{/if}
 										</p>
-										<p class="text-xs text-base-content/60">
+										<p class="text-xs text-base-content/70">
 											{startMarker?.lat.toFixed(6)}, {startMarker?.lng.toFixed(6)}
 										</p>
 									</div>
@@ -979,7 +979,7 @@
 												<span class="badge badge-error badge-sm ml-2">{endCode}</span>
 											{/if}
 										</p>
-										<p class="text-xs text-base-content/60">
+										<p class="text-xs text-base-content/70">
 											{endMarker?.lat.toFixed(6)}, {endMarker?.lng.toFixed(6)}
 										</p>
 									</div>
@@ -1023,13 +1023,13 @@
 			{#if isSearching}
 				<div class="flex items-center justify-center py-4">
 					<span class="loading loading-spinner loading-sm"></span>
-					<span class="ml-2 text-sm text-base-content/60">{$t('adventures.searching')}...</span>
+					<span class="ml-2 text-sm text-base-content/70">{$t('adventures.searching')}...</span>
 				</div>
 			{:else if searchResults.length > 0}
 				<div class="space-y-2">
 					<p class="field-hint text-sm">{$t('adventures.search_results')}</p>
 					{#if searchProvider}
-						<div class="text-xs text-base-content/60">
+						<div class="text-xs text-base-content/70">
 							Source: {formatProviderLabel(searchProvider)}
 						</div>
 					{/if}
@@ -1043,12 +1043,12 @@
 									<PinIcon class="w-4 h-4 text-primary mt-1 shrink-0" />
 									<div class="min-w-0 flex-1">
 										<div class="font-medium text-sm truncate">{result.name}</div>
-										<div class="text-xs text-base-content/60 truncate">{result.location}</div>
+										<div class="text-xs text-base-content/70 truncate">{result.location}</div>
 										{#if result.category}
-											<div class="text-xs text-primary/70 capitalize">{result.category}</div>
+											<div class="text-xs text-primary capitalize">{result.category}</div>
 										{/if}
 										{#if result.provider || result.powered_by}
-											<div class="text-xs text-base-content/50">
+											<div class="text-xs text-base-content/70">
 												Source: {formatProviderLabel(result.provider || result.powered_by)}
 											</div>
 										{/if}
@@ -1096,11 +1096,11 @@
 									{$t('adventures.location_selected')}
 								</h4>
 								<p class="text-sm text-base-content/80 truncate">{selectedLocation.name}</p>
-								<p class="text-xs text-base-content/60 mt-1">
+								<p class="text-xs text-base-content/70 mt-1">
 									{selectedMarker.lat.toFixed(6)}, {selectedMarker.lng.toFixed(6)}
 								</p>
 								{#if locationData?.provider || selectedLocation.provider || selectedLocation.powered_by}
-									<p class="text-xs text-base-content/60 mt-1">
+									<p class="text-xs text-base-content/70 mt-1">
 										Source: {formatProviderLabel(
 											locationData?.provider ||
 												selectedLocation.provider ||
@@ -1145,7 +1145,7 @@
 			{#if isReverseGeocoding}
 				<div class="flex items-center gap-2">
 					<span class="loading loading-spinner loading-sm"></span>
-					<span class="text-sm text-base-content/60"
+					<span class="text-sm text-base-content/70"
 						>{$t('worldtravel.getting_location_details')}...</span
 					>
 				</div>
@@ -1191,20 +1191,20 @@
 
 		{#if transportationMode}
 			{#if !startMarker && !endMarker}
-				<p class="text-sm text-base-content/60 text-center">
+				<p class="text-sm text-base-content/70 text-center">
 					{$t('adventures.search_start_end_locations')}
 				</p>
 			{:else if !startMarker}
-				<p class="text-sm text-base-content/60 text-center">
+				<p class="text-sm text-base-content/70 text-center">
 					{$t('adventures.search_start_location')}
 				</p>
 			{:else if !endMarker}
-				<p class="text-sm text-base-content/60 text-center">
+				<p class="text-sm text-base-content/70 text-center">
 					{$t('adventures.search_end_location')}
 				</p>
 			{/if}
 		{:else if !selectedMarker}
-			<p class="text-sm text-base-content/60 text-center">{$t('adventures.click_on_map')}</p>
+			<p class="text-sm text-base-content/70 text-center">{$t('adventures.click_on_map')}</p>
 		{/if}
 	</div>
 </div>

@@ -437,7 +437,7 @@
 													? $t('adventures.archived_collections')
 													: $t('adventures.my_collections')}
 									</h1>
-									<p class="text-sm text-base-content/60">
+									<p class="text-sm text-base-content/70">
 										{$t(`collection.count_${activeView}`, { values: { count: currentCount } })}
 									</p>
 								</div>
@@ -522,7 +522,7 @@
 							<h3 class="text-xl font-semibold text-base-content/70 mb-2">
 								{$t('invites.no_invites')}
 							</h3>
-							<p class="text-base-content/50 text-center max-w-md">
+							<p class="text-base-content/70 text-center max-w-md">
 								{$t('invites.no_invites_desc')}
 							</p>
 						</div>
@@ -604,7 +604,7 @@
 										? $t('collection.no_shared_collections')
 										: $t('collection.no_archived_collections')}
 							</h3>
-							<p class="text-base-content/50 text-center max-w-md">
+							<p class="text-base-content/70 text-center max-w-md">
 								{activeView === 'owned'
 									? $t('collection.create_first')
 									: activeView === 'shared'
@@ -791,7 +791,7 @@
 										<button
 											class="join-item btn btn-sm flex-1 {orderDirection === 'asc'
 												? 'btn-primary shadow-md'
-												: 'btn-ghost text-base-content/60'}"
+												: 'btn-ghost text-base-content/70'}"
 											onclick={() => updateSort(orderBy, 'asc')}
 										>
 											{$t(`adventures.ascending`)}
@@ -799,7 +799,7 @@
 										<button
 											class="join-item btn btn-sm flex-1 {orderDirection === 'desc'
 												? 'btn-primary shadow-md'
-												: 'btn-ghost text-base-content/60'}"
+												: 'btn-ghost text-base-content/70'}"
 											onclick={() => updateSort(orderBy, 'desc')}
 										>
 											{$t(`adventures.descending`)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { prefersReducedMotion } from 'svelte/motion';
 	import { createEventDispatcher } from 'svelte';
 	import { onMount, tick } from 'svelte';
 	import { scale } from 'svelte/transition';
@@ -135,7 +136,11 @@
 		{@const SvelteComponent = iconComponent}
 		<div
 			class="modal-box max-w-md relative overflow-hidden border-2 {colorScheme.border} bg-base-100/95 backdrop-blur-lg shadow-2xl"
-			transition:scale={{ duration: 150, easing: quintOut, start: 0.1 }}
+			transition:scale={{
+				duration: prefersReducedMotion.current ? 0 : 150,
+				easing: quintOut,
+				start: 0.1
+			}}
 			role="dialog"
 			aria-labelledby="modal-title"
 			aria-describedby="modal-description"
@@ -178,7 +183,7 @@
 							id="confirm-text-input"
 							bind:this={confirmInput}
 							type="text"
-							class="input input-bordered w-full"
+							class="input w-full"
 							placeholder={confirm_text}
 							autocomplete="off"
 							bind:value={typed}
@@ -249,11 +254,5 @@
 	/* Enhanced button hover effects */
 	.btn:hover {
 		transform: translateY(-1px);
-	}
-
-	/* Focus styles for accessibility */
-	.btn:focus-visible {
-		outline: 2px solid currentColor;
-		outline-offset: 2px;
 	}
 </style>

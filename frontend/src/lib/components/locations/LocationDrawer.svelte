@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { prefersReducedMotion } from 'svelte/motion';
 	import { preloadData } from '$app/navigation';
 	import { tick } from 'svelte';
 	import { fly, fade } from 'svelte/transition';
@@ -114,7 +115,7 @@
 			class="absolute inset-0 bg-black/40"
 			aria-label={$t('about.close')}
 			onclick={closeLocationDrawer}
-			transition:fade={{ duration: 150 }}
+			transition:fade={{ duration: prefersReducedMotion.current ? 0 : 150 }}
 		></button>
 
 		<div
@@ -124,7 +125,7 @@
 			tabindex="-1"
 			bind:this={dialogEl}
 			aria-label={$t('map.view_details')}
-			transition:fly={{ x: 420, duration: 220 }}
+			transition:fly={{ x: 420, duration: prefersReducedMotion.current ? 0 : 220 }}
 		>
 			<div
 				class="location-drawer relative h-full w-full overflow-y-auto overscroll-contain bg-base-100"

@@ -241,7 +241,7 @@
 										</span>
 									{/if}
 								</h1>
-								<p class="mt-3 max-w-xl text-base leading-relaxed text-base-content/65 sm:text-lg">
+								<p class="mt-3 max-w-xl text-base leading-relaxed text-base-content/70 sm:text-lg">
 									{welcomeSubtitle}
 								</p>
 							</div>
@@ -318,7 +318,7 @@
 											{/if}
 										</span>
 										{#if !heroTripIsActive && heroTrip.days_until_start !== null}
-											<span class="text-xs font-semibold text-primary/70">
+											<span class="text-xs font-semibold text-primary">
 												{$t('dashboard.next_trip_in', {
 													values: { days: heroTrip.days_until_start }
 												})}
@@ -333,16 +333,16 @@
 									</h2>
 
 									<div
-										class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/55"
+										class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70"
 									>
 										<span class="inline-flex items-center gap-1">
-											<MapMarkerMultiple class="h-4 w-4 shrink-0 text-primary/70" />
+											<MapMarkerMultiple class="h-4 w-4 shrink-0 text-primary" />
 											{heroTrip.location_count}
 											{$t('locations.locations_lower')}
 										</span>
 										{#if heroTrip.start_date}
 											<span class="inline-flex items-center gap-1">
-												<Calendar class="h-4 w-4 shrink-0 text-secondary/70" />
+												<Calendar class="h-4 w-4 shrink-0 text-secondary" />
 												{formatTripDate(heroTrip.start_date)}
 											</span>
 										{/if}
@@ -371,7 +371,7 @@
 									{$t('dashboard.hero_trip_empty_title')}
 								</h2>
 								<p
-									class="relative mt-1.5 max-w-[15rem] text-sm leading-relaxed text-base-content/50"
+									class="relative mt-1.5 max-w-[15rem] text-sm leading-relaxed text-base-content/70"
 								>
 									{$t('dashboard.hero_trip_empty_desc')}
 								</p>
@@ -398,7 +398,7 @@
 					<h2 class="text-xl font-bold text-primary sm:text-2xl">
 						{$t('profile.travel_statistics')}
 					</h2>
-					<p class="text-sm text-base-content/55">{$t('profile.your_journey_at_a_glance')}</p>
+					<p class="text-sm text-base-content/70">{$t('profile.your_journey_at_a_glance')}</p>
 				</div>
 
 				<div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -409,13 +409,13 @@
 						<div class="relative flex h-full flex-col justify-between gap-6">
 							<div class="flex items-start justify-between gap-4">
 								<div>
-									<div class="text-xs font-semibold uppercase tracking-widest text-success/70">
+									<div class="text-xs font-semibold uppercase tracking-widest text-success">
 										{$t('profile.visited_countries')}
 									</div>
 									<div class="mt-2 text-5xl font-black text-success">
 										{stats.visited_country_count}
 									</div>
-									<div class="mt-1 text-sm text-success/70">
+									<div class="mt-1 text-sm text-success">
 										{stats.visited_country_count}/{stats.total_countries}
 										{$t('home.of_world')}
 									</div>
@@ -427,7 +427,7 @@
 							<div>
 								<div class="mb-2 flex items-end justify-between">
 									<span class="text-3xl font-bold text-success">{worldExplorationPercentage}%</span>
-									<span class="text-xs text-base-content/50">{$t('home.of_world')}</span>
+									<span class="text-xs text-base-content/70">{$t('home.of_world')}</span>
 								</div>
 								<progress
 									class="progress progress-success h-3 w-full"
@@ -444,11 +444,11 @@
 					>
 						<div class="flex items-center justify-between gap-3">
 							<div class="min-w-0">
-								<div class="text-xs font-semibold uppercase tracking-wide text-primary/70">
+								<div class="text-xs font-semibold uppercase tracking-wide text-primary">
 									{$t('dashboard.locations_visited')}
 								</div>
 								<div class="mt-1 text-3xl font-bold text-primary">
-									{stats.visited_location_count}<span class="text-lg text-primary/50"
+									{stats.visited_location_count}<span class="text-lg text-base-content/70"
 										>/{stats.location_count}</span
 									>
 								</div>
@@ -463,7 +463,7 @@
 								value={stats.visited_location_count}
 								max={Math.max(stats.location_count, 1)}
 							></progress>
-							<div class="mt-1 text-xs text-primary/60">{locationVisitedPercentage}%</div>
+							<div class="mt-1 text-xs text-primary">{locationVisitedPercentage}%</div>
 						{/if}
 					</a>
 
@@ -473,11 +473,11 @@
 					>
 						<div class="flex items-center justify-between gap-3">
 							<div>
-								<div class="text-xs font-semibold uppercase tracking-wide text-secondary/70">
+								<div class="text-xs font-semibold uppercase tracking-wide text-secondary">
 									{$t('navbar.collections')}
 								</div>
 								<div class="mt-1 text-3xl font-bold text-secondary">{stats.trips_count}</div>
-								<div class="mt-1 text-xs text-secondary/60">{$t('profile.planned_trips')}</div>
+								<div class="mt-1 text-xs text-secondary">{$t('profile.planned_trips')}</div>
 							</div>
 							<div class="rounded-xl bg-secondary/15 p-3">
 								<FolderMultiple class="h-7 w-7 text-secondary" />
@@ -491,7 +491,7 @@
 					>
 						<div class="flex items-center justify-between gap-3">
 							<div class="min-w-0 flex-1">
-								<div class="text-xs font-semibold uppercase tracking-wide text-info/70">
+								<div class="text-xs font-semibold uppercase tracking-wide text-info">
 									{$t('profile.visited_regions')}
 								</div>
 								<div class="mt-1 text-3xl font-bold text-info">{stats.visited_region_count}</div>
@@ -500,7 +500,7 @@
 									value={stats.visited_region_count}
 									max={Math.max(stats.total_regions, 1)}
 								></progress>
-								<div class="mt-1 text-xs text-info/60">{regionExplorationPercentage}%</div>
+								<div class="mt-1 text-xs text-info">{regionExplorationPercentage}%</div>
 							</div>
 							<div class="rounded-xl bg-info/15 p-3">
 								<MapMarkerStarOutline class="h-7 w-7 text-info" />
@@ -514,16 +514,16 @@
 					>
 						<div class="flex items-center justify-between gap-3">
 							<div class="min-w-0 flex-1">
-								<div class="text-xs font-semibold uppercase tracking-wide text-warning/70">
+								<div class="text-xs font-semibold uppercase tracking-wide text-base-content/70">
 									{$t('profile.visited_cities')}
 								</div>
-								<div class="mt-1 text-3xl font-bold text-warning">{stats.visited_city_count}</div>
+								<div class="mt-1 text-3xl font-bold">{stats.visited_city_count}</div>
 								<progress
 									class="progress progress-warning mt-3 h-1.5 w-full"
 									value={stats.visited_city_count}
 									max={Math.max(stats.total_cities, 1)}
 								></progress>
-								<div class="mt-1 text-xs text-warning/60">{cityExplorationPercentage}%</div>
+								<div class="mt-1 text-xs text-base-content/70">{cityExplorationPercentage}%</div>
 							</div>
 							<div class="rounded-xl bg-warning/15 p-3">
 								<CityVariantOutline class="h-7 w-7 text-warning" />
@@ -537,13 +537,13 @@
 						>
 							<div class="flex items-center justify-between gap-3">
 								<div>
-									<div class="text-xs font-semibold uppercase tracking-wide text-accent/70">
+									<div class="text-xs font-semibold uppercase tracking-wide text-base-content/70">
 										{$t('adventures.activity_statistics')}
 									</div>
-									<div class="mt-1 text-3xl font-bold text-accent">
+									<div class="mt-1 text-3xl font-bold">
 										{stats.activities_overall.total_count}
 									</div>
-									<div class="mt-1 text-sm text-accent/70">
+									<div class="mt-1 text-sm text-base-content/70">
 										{getDistance(measurementSystem, stats.activities_overall.total_distance)}
 										{measurementSystem === 'imperial' ? 'mi' : 'km'} · {formatTime(
 											stats.activities_overall.total_moving_time
@@ -563,7 +563,7 @@
 				<section class="rounded-2xl border border-base-300/50 bg-base-100/70 p-5 shadow-xs sm:p-6">
 					<div class="mb-5">
 						<h2 class="text-lg font-bold text-base-content">{$t('dashboard.whats_next')}</h2>
-						<p class="text-sm text-base-content/55">{$t('dashboard.upcoming_trips')}</p>
+						<p class="text-sm text-base-content/70">{$t('dashboard.upcoming_trips')}</p>
 					</div>
 
 					{#if activeTrip}
@@ -577,7 +577,7 @@
 							<div class="min-w-0 flex-1">
 								<div class="badge badge-secondary badge-sm mb-1">{$t('dashboard.active_trip')}</div>
 								<h3 class="truncate text-lg font-bold">{activeTrip.name}</h3>
-								<p class="text-sm text-base-content/60">
+								<p class="text-sm text-base-content/70">
 									{activeTrip.location_count}
 									{$t('locations.locations_lower')}
 								</p>
@@ -609,7 +609,7 @@
 							class="mb-6 flex flex-col items-center justify-center rounded-2xl border border-dashed border-base-300/70 bg-base-200/30 py-10"
 						>
 							<FolderMultiple class="mb-3 h-12 w-12 text-base-content/25" />
-							<p class="px-4 text-center text-base-content/60">
+							<p class="px-4 text-center text-base-content/70">
 								{$t('dashboard.no_upcoming_trips')}
 							</p>
 						</div>
@@ -638,7 +638,7 @@
 							<div class="grid grid-cols-2 gap-3">
 								<div class="rounded-2xl border border-base-300/40 bg-base-200/40 p-4">
 									<div
-										class="text-[10px] font-semibold uppercase tracking-wide text-base-content/50"
+										class="text-[10px] font-semibold uppercase tracking-wide text-base-content/70"
 									>
 										{$t('adventures.total_distance')}
 									</div>
@@ -651,7 +651,7 @@
 								</div>
 								<div class="rounded-2xl border border-base-300/40 bg-base-200/40 p-4">
 									<div
-										class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/50"
+										class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70"
 									>
 										<TimerOutline class="h-3 w-3" />
 										{$t('adventures.moving_time')}
@@ -662,7 +662,7 @@
 								</div>
 								<div class="rounded-2xl border border-base-300/40 bg-base-200/40 p-4">
 									<div
-										class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/50"
+										class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70"
 									>
 										<Mountain class="h-3 w-3" />
 										{$t('adventures.elevation_gain')}
@@ -677,12 +677,12 @@
 								{#if stats.activities_overall.total_calories > 0}
 									<div class="rounded-2xl border border-base-300/40 bg-base-200/40 p-4">
 										<div
-											class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/50"
+											class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70"
 										>
 											<Fire class="h-3 w-3" />
 											{$t('adventures.calories')}
 										</div>
-										<div class="mt-1 text-2xl font-bold text-warning">
+										<div class="mt-1 text-2xl font-bold">
 											{Math.round(stats.activities_overall.total_calories)}
 										</div>
 									</div>
@@ -691,7 +691,9 @@
 
 							{#if stats.activities_overall.record_holders?.max_distance}
 								<div class="mt-4 rounded-2xl border border-accent/20 bg-accent/5 p-4">
-									<div class="mb-1 text-xs font-semibold uppercase tracking-wide text-accent/80">
+									<div
+										class="mb-1 text-xs font-semibold uppercase tracking-wide text-base-content/70"
+									>
 										{$t('dashboard.personal_record')}
 									</div>
 									<p class="text-sm leading-relaxed">
@@ -745,7 +747,7 @@
 					<h2 class="text-lg font-bold text-primary sm:text-xl">
 						{$t('dashboard.recently_updated')}
 					</h2>
-					<p class="text-sm text-base-content/55">{$t('home.latest_travel_experiences')}</p>
+					<p class="text-sm text-base-content/70">{$t('home.latest_travel_experiences')}</p>
 				</div>
 				{#if stats && stats.location_count > 0}
 					<a href="/locations" class="btn btn-ghost btn-sm gap-2">

@@ -169,7 +169,7 @@
 	</div>
 
 	{#if mode === 'nearby'}
-		<p class="px-1 text-xs text-base-content/60 leading-snug">
+		<p class="px-1 text-xs text-base-content/70 leading-snug">
 			{$t('map.nearby_search_hint')}
 		</p>
 	{:else}
@@ -221,21 +221,21 @@
 							{/each}
 						{:else if mode === 'places'}
 							{#if isSearching}
-								<li class="px-3 py-2 text-sm text-base-content/60">
+								<li class="px-3 py-2 text-sm text-base-content/70">
 									<span class="loading loading-spinner loading-xs"></span>
 									{$t('map.searching')}
 								</li>
 							{:else if searchError}
 								<li class="px-3 py-2 text-sm text-error">{searchError}</li>
 							{:else if placeResults.length === 0 && query.trim().length >= 3}
-								<li class="px-3 py-2 text-sm text-base-content/60">{$t('map.no_results')}</li>
+								<li class="px-3 py-2 text-sm text-base-content/70">{$t('map.no_results')}</li>
 							{:else}
 								{#each placeResults as place (place.id)}
 									<li>
 										<button type="button" onclick={() => selectPlace(place)}>
 											<div class="flex flex-col items-start min-w-0">
 												<span class="font-medium truncate w-full">{place.name}</span>
-												<span class="text-xs text-base-content/60 truncate w-full"
+												<span class="text-xs text-base-content/70 truncate w-full"
 													>{place.location}</span
 												>
 											</div>

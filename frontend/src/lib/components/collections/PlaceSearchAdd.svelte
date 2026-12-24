@@ -315,7 +315,7 @@
 							<span class="min-w-0">
 								<span class="block truncate font-medium">{place.name}</span>
 								{#if place.location}
-									<span class="block truncate text-xs opacity-60">{place.location}</span>
+									<span class="block truncate text-xs opacity-70">{place.location}</span>
 								{/if}
 							</span>
 						</button>
@@ -335,7 +335,7 @@
 					<div class="min-w-0 flex-1">
 						<p class="truncate font-semibold leading-tight">{picked.name}</p>
 						{#if picked.location}
-							<p class="truncate text-xs opacity-60">{picked.location}</p>
+							<p class="truncate text-xs opacity-70">{picked.location}</p>
 						{/if}
 					</div>
 				</div>
@@ -356,10 +356,10 @@
 				{#if picked.rating != null || picked.website}
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
 						{#if picked.rating != null}
-							<span class="inline-flex items-center gap-0.5 font-medium text-warning">
-								<Star class="h-3.5 w-3.5" />{picked.rating.toFixed(1)}
+							<span class="inline-flex items-center gap-0.5 font-medium">
+								<Star class="h-3.5 w-3.5 text-warning" />{picked.rating.toFixed(1)}
 								{#if picked.review_count}
-									<span class="font-normal opacity-60">({picked.review_count})</span>
+									<span class="font-normal opacity-70">({picked.review_count})</span>
 								{/if}
 							</span>
 						{/if}
@@ -401,7 +401,7 @@
 				{/if}
 
 				{#if alreadyAdded}
-					<p class="flex items-center gap-1.5 text-xs text-warning">
+					<p class="flex items-center gap-1.5 text-xs text-caution">
 						<Check class="h-4 w-4" />
 						{$t('collection.already_in_collection_hint')}
 					</p>
@@ -415,7 +415,7 @@
 				{#if dayPicker && days.length > 0}
 					<div>
 						<span class="field-label">{$t('itinerary.add_to_day_label')}</span>
-						<select class="select select-sm select-bordered w-full" bind:value={dayIndex}>
+						<select class="select select-sm w-full" bind:value={dayIndex}>
 							<option value="">{$t('itinerary.ideas')}</option>
 							{#each days as day (day.id)}
 								<option value={day.index}>

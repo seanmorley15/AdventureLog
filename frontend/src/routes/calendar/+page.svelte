@@ -219,7 +219,7 @@
 									<h1 class="text-3xl font-bold text-primary bg-clip-text truncate">
 										{$t('navbar.calendar')}
 									</h1>
-									<p class="text-sm text-base-content/60">
+									<p class="text-sm text-base-content/70">
 										{filteredEvents.length}
 										{$t('worldtravel.of')}
 										{stats.total}
@@ -259,7 +259,7 @@
 					<div class="mt-4 flex flex-wrap items-center gap-4">
 						<div class="relative flex-1 max-w-md min-w-[12rem]">
 							<SearchIcon
-								class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/40"
+								class="pointer-events-none absolute left-3 z-10 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/70"
 							/>
 							<input
 								type="text"
@@ -270,7 +270,7 @@
 							{#if searchFilter.length > 0}
 								<button
 									type="button"
-									class="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/40 hover:text-base-content"
+									class="absolute right-3 top-1/2 z-10 -translate-y-1/2 text-base-content/70 hover:text-base-content"
 									onclick={() => (searchFilter = '')}
 								>
 									<ClearIcon class="w-4 h-4" />

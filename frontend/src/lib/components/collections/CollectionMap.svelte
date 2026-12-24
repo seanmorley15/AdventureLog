@@ -1023,7 +1023,7 @@
 						<p class="text-sm font-semibold leading-tight truncate">
 							{$t('adventures.add_to_collection')}
 						</p>
-						<p class="text-xs text-base-content/60 leading-tight truncate">
+						<p class="text-xs text-base-content/70 leading-tight truncate">
 							{$t('adventures.click_map_add_marker')}
 						</p>
 					</div>
@@ -1053,15 +1053,11 @@
 						</span>
 					</div>
 					<div class="flex gap-2 sm:ml-auto">
-						<button
-							type="button"
-							class="btn btn-primary btn-xxs sm:btn-xs"
-							onclick={openCreateModal}
-						>
+						<button type="button" class="btn btn-primary btn-xs" onclick={openCreateModal}>
 							<Plus class="w-3 h-3 sm:w-4 sm:h-4" />
 							{$t('adventures.add_here')}
 						</button>
-						<button type="button" class="btn btn-ghost btn-xxs sm:btn-xs" onclick={clearNewMarker}>
+						<button type="button" class="btn btn-ghost btn-xs" onclick={clearNewMarker}>
 							<Clear class="w-3 h-3 sm:w-4 sm:h-4" />
 						</button>
 					</div>

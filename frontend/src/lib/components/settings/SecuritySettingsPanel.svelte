@@ -210,7 +210,7 @@
 		</div>
 		{#if hasOtherSessions}
 			<button
-				class="btn btn-outline btn-warning mt-4"
+				class="btn btn-outline mt-4"
 				onclick={onRevokeOtherSessions}
 				disabled={isRevokingSession}
 			>
@@ -361,7 +361,7 @@
 				<div
 					class="flex items-center justify-between px-5 py-3 bg-warning/10 border-b border-warning/20"
 				>
-					<span class="text-sm font-semibold text-warning">{$t('api_keys.new_key_title')}</span>
+					<span class="text-sm font-semibold text-caution">{$t('api_keys.new_key_title')}</span>
 					<button type="button" class="btn btn-ghost btn-xs" onclick={onDismissNewKey}>✕</button>
 				</div>
 				<div class="px-5 py-4">

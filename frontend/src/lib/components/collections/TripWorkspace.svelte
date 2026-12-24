@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { prefersReducedMotion } from 'svelte/motion';
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
@@ -118,7 +119,10 @@
 		for (const id of ids) {
 			const el = document.getElementById(id);
 			if (el) {
-				el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				el.scrollIntoView({
+					behavior: prefersReducedMotion.current ? 'auto' : 'smooth',
+					block: 'center'
+				});
 				return;
 			}
 		}

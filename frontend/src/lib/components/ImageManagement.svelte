@@ -633,7 +633,7 @@
 											{result.title}
 										</h4>
 										<div
-											class="text-xs text-base-content/60 flex items-center justify-between gap-1"
+											class="text-xs text-base-content/70 flex items-center justify-between gap-1"
 										>
 											<span class="truncate">{result.width} × {result.height}</span>
 										</div>
@@ -684,7 +684,7 @@
 								values: { count: pendingGooglePhotoUrls.length }
 							})}
 						</h4>
-						<p class="text-sm text-base-content/60">
+						<p class="text-sm text-base-content/70">
 							{$t('adventures.google_photos_select_hint')}
 						</p>
 					</div>
@@ -758,7 +758,7 @@
 				</div>
 
 				{#if !objectId}
-					<p class="text-sm text-warning mt-2">Save the item first to import Google photos.</p>
+					<p class="text-sm text-caution mt-2">Save the item first to import Google photos.</p>
 				{/if}
 
 				{#if googlePhotoError}
@@ -831,8 +831,8 @@
 			</div>
 		{:else}
 			<div class="bg-base-200/50 rounded-lg p-8 text-center">
-				<div class="text-base-content/60 mb-2">{$t('adventures.no_images_uploaded_yet')}</div>
-				<div class="text-sm text-base-content/40">
+				<div class="text-base-content/70 mb-2">{$t('adventures.no_images_uploaded_yet')}</div>
+				<div class="text-sm text-base-content/70">
 					{$t('adventures.upload_first_image')}
 				</div>
 			</div>

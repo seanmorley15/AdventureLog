@@ -771,7 +771,7 @@
 
 					{#if !adventure.description && !(adventure.trails && adventure.trails.length > 0)}
 						<DetailCard title={$t('detail.overview')} icon={InformationOutline}>
-							<p class="text-sm text-base-content/60">{$t('detail.nothing_here_yet')}</p>
+							<p class="text-sm text-base-content/70">{$t('detail.nothing_here_yet')}</p>
 						</DetailCard>
 					{/if}
 				{/if}
@@ -821,7 +821,7 @@
 															</div>
 															<div class="space-y-0.5 text-sm">
 																<p>
-																	<span class="text-base-content/60">{$t('adventures.start')}:</span
+																	<span class="text-base-content/70">{$t('adventures.start')}:</span
 																	>
 																	<span class="font-medium">
 																		{formatDateInTimezone(
@@ -832,7 +832,7 @@
 																	</span>
 																</p>
 																<p>
-																	<span class="text-base-content/60">{$t('adventures.end')}:</span>
+																	<span class="text-base-content/70">{$t('adventures.end')}:</span>
 																	<span class="font-medium">
 																		{formatDateInTimezone(
 																			visit.end_date,

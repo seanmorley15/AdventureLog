@@ -163,7 +163,7 @@
 				>
 					{lodging.name}
 				</a>
-				<p class="text-sm text-base-content/60">{$t(`lodging.${lodging.type}`)}</p>
+				<p class="text-sm text-base-content/70">{$t(`lodging.${lodging.type}`)}</p>
 			</div>
 
 			<div class="-mr-1 -mt-1 flex shrink-0 items-center">

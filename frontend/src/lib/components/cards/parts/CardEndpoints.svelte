@@ -63,7 +63,7 @@
 			<p class="truncate text-base font-semibold leading-tight">{endpoint.place}</p>
 		{/if}
 		<p
-			class="text-xs font-medium text-base-content/60 {endpoint.code || endpoint.place
+			class="text-xs font-medium text-base-content/70 {endpoint.code || endpoint.place
 				? 'mt-1'
 				: ''}"
 		>
@@ -95,7 +95,7 @@
 >
 	{@render side(start, startParts, 'left')}
 	{#if end}
-		<div class="flex flex-col items-center gap-1 text-xs text-base-content/60">
+		<div class="flex flex-col items-center gap-1 text-xs text-base-content/70">
 			{#if between}
 				{@render between()}
 			{:else}

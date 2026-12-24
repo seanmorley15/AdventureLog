@@ -43,16 +43,16 @@
 			{country.name}
 		</span>
 		{#if local}
-			<span class="text-sm text-base-content/50 truncate block">{local}</span>
+			<span class="text-sm text-base-content/70 truncate block">{local}</span>
 		{/if}
-		<span class="text-sm text-base-content/50 font-mono xl:hidden">{country.country_code}</span>
+		<span class="text-sm text-base-content/70 font-mono xl:hidden">{country.country_code}</span>
 	</div>
 
-	<span class="hidden xl:block text-sm text-base-content/60 truncate">
+	<span class="hidden xl:block text-sm text-base-content/70 truncate">
 		{country.subregion ?? '—'}
 	</span>
 
-	<span class="hidden xl:inline-flex items-center gap-1.5 text-sm text-base-content/60 truncate">
+	<span class="hidden xl:inline-flex items-center gap-1.5 text-sm text-base-content/70 truncate">
 		{#if country.capital}
 			<MapMarkerStar class="w-4 h-4 shrink-0 opacity-60" />
 			{country.capital}
@@ -67,7 +67,7 @@
 			value={country.num_visits}
 			max={country.num_regions || 1}
 		></progress>
-		<span class="text-sm tabular-nums text-base-content/60 shrink-0">
+		<span class="text-sm tabular-nums text-base-content/70 shrink-0">
 			{country.num_visits}/{country.num_regions}
 		</span>
 	</div>

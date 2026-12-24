@@ -316,17 +316,17 @@
 									<h1 class="text-xl sm:text-3xl font-bold text-primary bg-clip-text">
 										{$t('worldtravel.country_list')}
 									</h1>
-									<p class="hidden sm:block text-sm text-base-content/60">
+									<p class="hidden sm:block text-sm text-base-content/70">
 										{filteredCountries.length}
 										{$t('worldtravel.of')}
 										{totalCountries}
 										{$t('worldtravel.countries')} ·
 										<span class="text-success">{visitedCountries} {$t('adventures.visited')}</span>
 										·
-										<span class="text-warning">{partialCountries} {$t('worldtravel.partial')}</span>
+										<span>{partialCountries} {$t('worldtravel.partial')}</span>
 									</p>
 									{#if visitedCountries === 0}
-										<p class="hidden sm:block mt-1 text-sm text-base-content/60">
+										<p class="hidden sm:block mt-1 text-sm text-base-content/70">
 											{$t('worldtravel.no_visits_hint')}
 										</p>
 									{/if}
@@ -352,7 +352,7 @@
 					<div class="mt-2 sm:mt-4 flex items-center gap-2 sm:flex-wrap sm:gap-4">
 						<div class="relative flex-1 min-w-0 max-w-md">
 							<Search
-								class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/40"
+								class="pointer-events-none absolute left-3 z-10 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/70"
 							/>
 							<input
 								type="text"
@@ -362,7 +362,7 @@
 							/>
 							{#if searchQuery.length > 0}
 								<button
-									class="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/40 hover:text-base-content"
+									class="absolute right-3 top-1/2 z-10 -translate-y-1/2 text-base-content/70 hover:text-base-content"
 									aria-label={$t('adventures.clear_search')}
 									onclick={() => (searchQuery = '')}
 								>
@@ -412,7 +412,7 @@
 					<div
 						class="mt-2 sm:mt-4 flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible"
 					>
-						<span class="hidden sm:inline text-sm font-medium text-base-content/60"
+						<span class="hidden sm:inline text-sm font-medium text-base-content/70"
 							>{$t('worldtravel.filter_by')}:</span
 						>
 						<div class="tabs tabs-box bg-base-200 shrink-0">
@@ -563,7 +563,7 @@
 											<span class="text-xs font-medium text-primary whitespace-nowrap">
 												{globeSpinData.country.num_visits}/{globeSpinData.country.num_regions}
 											</span>
-											<span class="text-xs text-base-content/60 whitespace-nowrap hidden sm:inline">
+											<span class="text-xs text-base-content/70 whitespace-nowrap hidden sm:inline">
 												{globeSpinData.country.num_regions
 													? Math.round(
 															(globeSpinData.country.num_visits /
@@ -599,7 +599,7 @@
 										<p class="font-semibold leading-tight">
 											{$t('worldtravel.no_globe_spin_data')}
 										</p>
-										<p class="text-sm text-base-content/60">
+										<p class="text-sm text-base-content/70">
 											{$t('worldtravel.globe_spin_error_desc')}
 										</p>
 									</div>
@@ -624,7 +624,7 @@
 						<h3 class="text-xl font-semibold text-base-content/70 mb-2">
 							{$t('worldtravel.no_countries_found')}
 						</h3>
-						<p class="text-base-content/50 text-center max-w-md mb-6">
+						<p class="text-base-content/70 text-center max-w-md mb-6">
 							{$t('worldtravel.no_countries_found_desc')}
 						</p>
 						<button class="btn btn-primary gap-2" onclick={clearFilters}>
@@ -653,7 +653,7 @@
 				{:else}
 					<div class="card bg-base-100 shadow-xl overflow-hidden">
 						<div
-							class="hidden xl:grid items-center gap-4 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-base-content/50 bg-base-200/50 border-b border-base-300"
+							class="hidden xl:grid items-center gap-4 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-base-content/70 bg-base-200/50 border-b border-base-300"
 							style="grid-template-columns: 3rem minmax(12rem, 1fr) 9rem 8rem 8rem 6rem 1.5rem"
 						>
 							<span></span>
@@ -709,7 +709,7 @@
 								</div>
 								<div class="stat p-0">
 									<div class="stat-title text-xs">{$t('worldtravel.partial')}</div>
-									<div class="stat-value text-lg text-warning">{partialCountries}</div>
+									<div class="stat-value text-lg">{partialCountries}</div>
 								</div>
 								<div class="stat p-0">
 									<div class="stat-title text-xs">{$t('worldtravel.remaining')}</div>
