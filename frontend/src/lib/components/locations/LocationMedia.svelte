@@ -418,14 +418,14 @@
 		<!-- Trails Management -->
 		<div class="card bg-base-100 border border-base-300">
 			<div class="card-body p-6">
-				<div class="flex items-center justify-between mb-6">
+				<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
 					<div class="flex items-center gap-3">
 						<div class="p-2 bg-accent/10 rounded-lg">
 							<SwapHorizontalVariantIcon class="w-5 h-5 text-accent" />
 						</div>
 						<h2 class="text-xl font-bold">{$t('adventures.trails_management')}</h2>
 					</div>
-					<div class="flex items-center gap-2">
+					<div class="flex flex-wrap items-center gap-2">
 						<button
 							class="btn btn-accent btn-sm gap-2"
 							onclick={() => {

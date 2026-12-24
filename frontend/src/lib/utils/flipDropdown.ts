@@ -183,13 +183,15 @@ export function closeMenuAfterAction(menu: HTMLElement) {
 		if (!dropdown?.contains(event.relatedTarget as Node | null)) reopen();
 	};
 	menu.addEventListener('click', onClick);
-	trigger?.addEventListener('pointerdown', reopen);
+	// On 'click', not 'pointerdown': lifting it sooner gives the focused trigger daisyUI's
+	// pointer-events: none mid-tap, and a touch screen then only blurs it.
+	trigger?.addEventListener('click', reopen);
 	trigger?.addEventListener('keydown', onKeydown);
 	dropdown?.addEventListener('focusout', onFocusout);
 	return {
 		destroy: () => {
 			menu.removeEventListener('click', onClick);
-			trigger?.removeEventListener('pointerdown', reopen);
+			trigger?.removeEventListener('click', reopen);
 			trigger?.removeEventListener('keydown', onKeydown);
 			dropdown?.removeEventListener('focusout', onFocusout);
 		}

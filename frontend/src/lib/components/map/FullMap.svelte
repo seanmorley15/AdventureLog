@@ -167,6 +167,10 @@
 	});
 
 	function handleMapClick(e: MapMouseEvent) {
+		// A click on a pin is not a click on the map. The pin cannot stop it itself: MapLibre hears it
+		// before Svelte's delegated handlers run.
+		const target = e.originalEvent?.target;
+		if (target instanceof Element && target.closest('.maplibregl-marker')) return;
 		dispatch('mapClick', e);
 	}
 

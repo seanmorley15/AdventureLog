@@ -2095,7 +2095,7 @@
 						</div>
 
 						{#if canModify}
-							<div class="flex shrink-0 items-center gap-1">
+							<div class="ml-auto flex shrink-0 items-center gap-1">
 								{#if loggable > 0 && logDayPromptFor !== day.id}
 									<button
 										type="button"
@@ -2519,8 +2519,10 @@
 					type="button"
 					class="btn btn-error"
 					onclick={() => {
+						// ``day`` follows ``confirmingDay``: read it before closing.
+						const asked = day;
 						confirmingDay = null;
-						void deleteDay(day);
+						void deleteDay(asked);
 					}}
 				>
 					{$t('itinerary.delete_day')}
@@ -2564,8 +2566,9 @@
 			ownerUuid={(row.object as Location | null)?.user?.uuid ?? null}
 			canDelete={Boolean((row.object as Location | null)?.can_delete)}
 			ondelete={() => {
-				unlinking = null;
+				// ``row`` follows ``unlinking``: read it before closing.
 				deletingLocation = row;
+				unlinking = null;
 			}}
 			quietPlacements={1}
 			onunlinked={(_removed, undo) => unlinked(row, undo)}

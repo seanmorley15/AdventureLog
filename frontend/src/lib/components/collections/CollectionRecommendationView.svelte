@@ -726,8 +726,10 @@
 					openLocationHref(`/locations/${match.id}`);
 				}}
 				onDifferent={() => {
+					// ``ask`` follows ``duplicateAsk``: read it before closing.
+					const { item, opts } = ask;
 					duplicateAsk = null;
-					void add(ask.item, ask.opts, true);
+					void add(item, opts, true);
 				}}
 			/>
 			<div class="modal-action">

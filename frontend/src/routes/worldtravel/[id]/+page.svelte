@@ -360,41 +360,43 @@
 					{/if}
 
 					<!-- Search and Filters -->
-					<div class="mt-2 sm:mt-4 flex flex-col lg:flex-row lg:items-center gap-2 sm:gap-4">
-						<!-- Search Bar -->
-						<div class="relative flex-1 max-w-md">
-							<Search
-								class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/40"
-							/>
-							<input
-								type="text"
-								placeholder={$t('navbar.search')}
-								class="input w-full pl-10 pr-10 bg-base-100/80"
-								bind:value={searchQuery}
-							/>
-							{#if searchQuery.length > 0}
+					<div class="mt-2 sm:mt-4 flex flex-col lg:flex-row lg:items-center gap-1.5 sm:gap-4">
+						<!-- Search Bar, with the map button beside it -->
+						<div class="flex flex-1 items-center gap-2">
+							<div class="relative flex-1 max-w-md">
+								<Search
+									class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/40"
+								/>
+								<input
+									type="text"
+									placeholder={$t('navbar.search')}
+									class="input w-full pl-10 pr-10 bg-base-100/80"
+									bind:value={searchQuery}
+								/>
+								{#if searchQuery.length > 0}
+									<button
+										class="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/40 hover:text-base-content"
+										aria-label={$t('adventures.clear_search')}
+										onclick={() => (searchQuery = '')}
+									>
+										<Clear class="w-4 h-4" />
+									</button>
+								{/if}
+							</div>
+
+							{#if hasMappableRegions}
 								<button
-									class="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/40 hover:text-base-content"
-									aria-label={$t('adventures.clear_search')}
-									onclick={() => (searchQuery = '')}
+									class="btn btn-outline gap-2 max-sm:btn-square {showMap ? 'btn-active' : ''}"
+									aria-label={showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
+									onclick={() => (showMap = !showMap)}
 								>
-									<Clear class="w-4 h-4" />
+									<Map class="w-4 h-4" />
+									<span class="hidden sm:inline">
+										{showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
+									</span>
 								</button>
 							{/if}
 						</div>
-
-						{#if hasMappableRegions}
-							<button
-								class="btn btn-outline gap-2 {showMap ? 'btn-active' : ''}"
-								aria-label={showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
-								onclick={() => (showMap = !showMap)}
-							>
-								<Map class="w-4 h-4" />
-								<span class="hidden sm:inline">
-									{showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
-								</span>
-							</button>
-						{/if}
 
 						<!-- Filter Chips -->
 						<div class="flex flex-wrap items-center gap-2">

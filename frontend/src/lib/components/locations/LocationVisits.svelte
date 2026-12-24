@@ -519,6 +519,8 @@
 	}
 
 	let activityToDelete = $state<string | null>(null);
+	// DeleteWarning reports close before confirm, so the asked activity is also held apart.
+	let doomedActivity = '';
 
 	async function deleteActivity(activityId: string) {
 		try {
@@ -737,14 +739,13 @@
 </script>
 
 {#if activityToDelete}
-	{@const doomed = activityToDelete}
 	<DeleteWarning
 		title={$t('activities.delete_activity')}
 		button_text={$t('adventures.delete')}
 		description={$t('adventures.confirm_delete_activity')}
 		is_warning={true}
 		on:close={() => (activityToDelete = null)}
-		on:confirm={() => deleteActivity(doomed)}
+		on:confirm={() => deleteActivity(doomedActivity)}
 	/>
 {/if}
 
@@ -1114,7 +1115,7 @@
 														{trails}
 														{measurementSystem}
 														onEdit={() => (activityComposer = { visitId: visit.id, activity })}
-														onDelete={() => (activityToDelete = activity.id)}
+														onDelete={() => (activityToDelete = doomedActivity = activity.id)}
 													/>
 												{/each}
 											</div>
