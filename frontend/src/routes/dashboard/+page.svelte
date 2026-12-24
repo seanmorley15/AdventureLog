@@ -168,7 +168,7 @@
 </script>
 
 <svelte:head>
-	<title>{$t('dashboard.page_title')} | AdventureLog</title>
+	<title>{$t('dashboard.page_title')} · AdventureLog</title>
 	<meta name="description" content={$t('dashboard.page_description')} />
 </svelte:head>
 

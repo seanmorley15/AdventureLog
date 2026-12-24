@@ -287,7 +287,7 @@
 </script>
 
 <svelte:head>
-	<title>Countries | World Travel</title>
+	<title>{$t('navbar.worldtravel')} · AdventureLog</title>
 	<meta name="description" content="Explore the world and add countries to your visited list!" />
 </svelte:head>
 
@@ -653,8 +653,8 @@
 				{:else}
 					<div class="card bg-base-100 shadow-xl overflow-hidden">
 						<div
-							class="hidden md:grid items-center gap-4 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-base-content/50 bg-base-200/50 border-b border-base-300"
-							style="grid-template-columns: 3rem 1fr 9rem 8rem 8rem 6rem 1.5rem"
+							class="hidden xl:grid items-center gap-4 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-base-content/50 bg-base-200/50 border-b border-base-300"
+							style="grid-template-columns: 3rem minmax(12rem, 1fr) 9rem 8rem 8rem 6rem 1.5rem"
 						>
 							<span></span>
 							<span>{$t('worldtravel.countries')}</span>

@@ -371,7 +371,7 @@
 </script>
 
 <svelte:head>
-	<title>Collections</title>
+	<title>{$t('navbar.collections')} · AdventureLog</title>
 	<meta name="description" content="View your adventure collections." />
 </svelte:head>
 
@@ -438,14 +438,7 @@
 													: $t('adventures.my_collections')}
 									</h1>
 									<p class="text-sm text-base-content/60">
-										{currentCount}
-										{activeView === 'owned'
-											? $t('navbar.collections')
-											: activeView === 'shared'
-												? $t('collection.shared_collections')
-												: activeView === 'archived'
-													? $t('adventures.archived_collections')
-													: $t('invites.pending_invites')}
+										{$t(`collection.count_${activeView}`, { values: { count: currentCount } })}
 									</p>
 								</div>
 							</div>
@@ -540,40 +533,38 @@
 									class="card bg-base-100 shadow-lg border border-base-300 hover:shadow-xl transition-shadow"
 								>
 									<div class="card-body p-6">
-										<div class="flex items-start justify-between">
-											<div class="flex-1">
-												<div class="flex items-center gap-3 mb-2">
-													<div class="p-2 bg-primary/10 rounded-lg">
-														<CollectionIcon class="w-5 h-5 text-primary" />
-													</div>
-													<div>
-														<h3 class="font-semibold text-lg">
-															{invite.name}
-														</h3>
-														<p class="text-xs text-base-content/50">
-															{$t('invites.invited_on')}
-															{formatLocalDate(invite.created_at, dateFormat)}
-															{$t('invites.by')}
-															{invite.collection_owner_username || ''}
-															({invite.collection_user_first_name || ''}
-															{invite.collection_user_last_name || ''})
-														</p>
-														<span class="badge badge-outline badge-sm mt-1">
-															{$t(`share.role_chip_${invite.role ?? 'editor'}`)}
-														</span>
-													</div>
+										<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+											<div class="flex min-w-0 items-start gap-3">
+												<div class="p-2 bg-primary/10 rounded-lg">
+													<CollectionIcon class="w-5 h-5 text-primary" />
+												</div>
+												<div class="min-w-0">
+													<h3 class="font-semibold text-lg wrap-break-word">
+														{invite.name}
+													</h3>
+													<p class="text-xs text-base-content/70">
+														{$t('invites.invited_on')}
+														{formatLocalDate(invite.created_at, dateFormat)}
+														{$t('invites.by')}
+														{invite.collection_owner_username || ''}
+														({invite.collection_user_first_name || ''}
+														{invite.collection_user_last_name || ''})
+													</p>
+													<span class="badge badge-outline badge-sm mt-1">
+														{$t(`share.role_chip_${invite.role ?? 'editor'}`)}
+													</span>
 												</div>
 											</div>
-											<div class="flex gap-2 ml-4">
+											<div class="flex shrink-0 flex-col gap-2 sm:flex-row">
 												<button
-													class="btn btn-success btn-sm gap-2"
+													class="btn btn-success sm:btn-sm gap-2"
 													onclick={() => acceptInvite(invite)}
 												>
 													<CheckIcon class="w-4 h-4" />
 													{$t('invites.accept')}
 												</button>
 												<button
-													class="btn btn-error btn-sm btn-outline gap-2"
+													class="btn btn-error sm:btn-sm btn-outline gap-2"
 													onclick={() => declineInvite(invite)}
 												>
 													<CloseIcon class="w-4 h-4" />

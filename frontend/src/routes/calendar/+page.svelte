@@ -194,7 +194,7 @@
 </script>
 
 <svelte:head>
-	<title>{$t('navbar.calendar')} - AdventureLog</title>
+	<title>{$t('navbar.calendar')} · AdventureLog</title>
 	<meta name="description" content="View your travel calendar and upcoming adventures." />
 </svelte:head>
 

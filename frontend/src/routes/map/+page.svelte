@@ -1140,7 +1140,7 @@
 </script>
 
 <svelte:head>
-	<title>Location Map</title>
+	<title>{$t('navbar.map')} · AdventureLog</title>
 	<meta name="description" content="View your travels on a map." />
 </svelte:head>
 

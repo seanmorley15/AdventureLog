@@ -3,6 +3,7 @@
 	import FullMap from '#lib/components/map/FullMap.svelte';
 	import { Marker } from 'svelte-maplibre';
 	import { t } from 'svelte-i18n';
+	import { addToast } from '#lib/toasts.js';
 	import { coordinatePlaceholderName, nameAfterEnrichment } from '#lib/map/places.js';
 
 	import SearchIcon from '~icons/mdi/magnify';
@@ -676,7 +677,9 @@
 	}
 
 	function useCurrentLocation() {
-		if ('geolocation' in navigator) {
+		if (!('geolocation' in navigator)) {
+			addToast('warning', $t('map.location_unavailable'));
+		} else {
 			navigator.geolocation.getCurrentPosition(
 				async (position) => {
 					const lat = position.coords.latitude;
@@ -687,7 +690,14 @@
 					await reverseGeocode(lng, lat);
 				},
 				(error) => {
-					console.error('Geolocation error:', error);
+					addToast(
+						'warning',
+						$t(
+							error.code === error.PERMISSION_DENIED
+								? 'map.location_blocked'
+								: 'map.location_unavailable'
+						)
+					);
 				}
 			);
 		}

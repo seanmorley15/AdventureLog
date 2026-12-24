@@ -32,7 +32,8 @@ export async function prepareInviteSignup(
 
 	try {
 		const inviteData = (await inviteRes.json()) as InviteSignupState;
-		if (inviteRes.ok) {
+		// The server answers 200 for an unusable invitation too, with the reason in the body.
+		if (inviteRes.ok && inviteData.valid === true) {
 			setSessionFromResponse(event, inviteRes);
 			return {
 				valid: true,

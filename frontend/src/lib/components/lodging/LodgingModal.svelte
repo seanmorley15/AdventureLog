@@ -8,6 +8,7 @@
 	import LodgingQuickStart from './LodgingQuickStart.svelte';
 	import LodgingDetails from './LodgingDetails.svelte';
 	import MediaStep from '../shared/MediaStep.svelte';
+	import DiscardConfirm from '../shared/DiscardConfirm.svelte';
 	import { inferLodgingTypeFromPlace } from '#lib/utils/lodgingType.js';
 
 	const dispatch = createEventDispatcher();
@@ -16,6 +17,9 @@
 	let storedInitialVisitDate: string | null = $state(null);
 
 	let modal: HTMLDialogElement;
+	let details: ReturnType<typeof LodgingDetails> | null = $state(null);
+	let discard: ReturnType<typeof DiscardConfirm> | null = $state(null);
+	let confirmingDiscard = $state(false);
 	let googleMapsEnabled = $state(false);
 	let isEditMode = $state(false);
 	let pendingGooglePhotoUrls: string[] = $state([]);
@@ -41,7 +45,13 @@
 		}
 	]);
 
+	// Details stays mounted, hidden, on Media, so unsaved edits are there on coming back and still
+	// count when closing. Quick Start starts the form over.
+	let keepDetails = $state(false);
+
 	function setStep(stepIndex: number) {
+		if (stepIndex === 1) keepDetails = true;
+		else if (stepIndex === 0) keepDetails = false;
 		steps = steps.map((step, index) => ({
 			...step,
 			selected: index === stepIndex
@@ -60,7 +70,7 @@
 
 	function handleDetailsBack() {
 		if (isEditMode) {
-			close();
+			requestClose();
 			return;
 		}
 		setStep(0);
@@ -288,26 +298,30 @@
 		dispatch('close');
 	}
 
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			close();
-		}
+	// Escape, X and Done ask first when the Details step has unsaved edits.
+	function requestClose() {
+		void discard?.requestClose();
 	}
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<dialog id="my_modal_1" class="modal modal-bottom md:modal-middle backdrop-blur-xs">
+<dialog
+	id="my_modal_1"
+	class="modal modal-bottom md:modal-middle backdrop-blur-xs"
+	oncancel={(event) => discard?.handleCancel(event)}
+>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
-		class="modal-box lodging-modal-box w-11/12 max-w-6xl bg-gradient-to-br from-base-100 via-base-100 to-base-200 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
+		class="modal-box lodging-modal-box relative w-11/12 max-w-6xl bg-gradient-to-br from-base-100 via-base-100 to-base-200 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
 		role="dialog"
-		onkeydown={handleKeydown}
+		onkeydown={(event) => discard?.handleKeydown(event)}
 		tabindex="0"
 	>
 		<!-- Header Section - Following adventurelog pattern -->
 		<div
 			class="shrink-0 bg-base-100/90 backdrop-blur-lg border-b border-base-300 px-4 md:px-6 py-3 md:py-4"
+			inert={confirmingDiscard}
 		>
 			<div class="flex items-center justify-between gap-3">
 				<div class="flex items-center gap-3 min-w-0">
@@ -379,7 +393,7 @@
 					class="btn btn-ghost btn-square shrink-0"
 					aria-label={$t('about.close')}
 					title={$t('about.close')}
-					onclick={close}
+					onclick={requestClose}
 				>
 					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path
@@ -393,7 +407,10 @@
 			</div>
 		</div>
 
-		<div class="flex-1 min-h-0 overflow-hidden [&>*]:h-full [&>*]:min-h-0">
+		<div
+			class="flex-1 min-h-0 overflow-hidden [&>*]:h-full [&>*]:min-h-0"
+			inert={confirmingDiscard}
+		>
 			{#if steps[0].selected && !isEditMode}
 				<LodgingQuickStart
 					googleEnabled={googleMapsEnabled}
@@ -434,16 +451,19 @@
 					on:cancel={() => close()}
 				/>
 			{/if}
-			{#if steps[1].selected}
-				<LodgingDetails
-					currentUser={user}
-					initialLodging={lodging}
-					{collection}
-					bind:editingLodging={lodging}
-					on:back={handleDetailsBack}
-					on:save={handleDetailsSave}
-					initialVisitDate={storedInitialVisitDate}
-				/>
+			{#if keepDetails}
+				<div class:hidden={!steps[1].selected}>
+					<LodgingDetails
+						bind:this={details}
+						currentUser={user}
+						initialLodging={lodging}
+						{collection}
+						bind:editingLodging={lodging}
+						on:back={handleDetailsBack}
+						on:save={handleDetailsSave}
+						initialVisitDate={storedInitialVisitDate}
+					/>
+				</div>
 			{/if}
 			{#if steps[2].selected && lodging}
 				<MediaStep
@@ -454,12 +474,19 @@
 					on:back={() => {
 						setStep(1);
 					}}
-					on:close={() => close()}
+					on:close={requestClose}
 					itemId={lodging.id}
 					contentType="lodging"
 				/>
 			{/if}
 		</div>
+
+		<DiscardConfirm
+			bind:this={discard}
+			bind:open={confirmingDiscard}
+			isDirty={() => details?.isDirty() ?? false}
+			onClose={close}
+		/>
 	</div>
 </dialog>
 

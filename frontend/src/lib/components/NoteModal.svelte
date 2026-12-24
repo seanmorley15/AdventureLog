@@ -1,17 +1,18 @@
 <script lang="ts">
-	import { createBubbler, preventDefault } from 'svelte/legacy';
-
-	const bubble = createBubbler();
-	import { isValidUrl } from '#lib';
 	import type { Collection, Note, User } from '#lib/types.js';
 	import { createEventDispatcher } from 'svelte';
 	const dispatch = createEventDispatcher();
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import MarkdownEditor from './MarkdownEditor.svelte';
 	let modal: HTMLDialogElement;
+	import { normalizeLink } from '#lib/location-save.js';
 	import { renderMarkdown } from '#lib/markdown.js';
 	import DateInput from './shared/DateInput.svelte';
+	import DiscardConfirm from './shared/DiscardConfirm.svelte';
+	import { formSnapshot } from '#lib/form-draft.js';
+	import { apiErrorMessage } from '#lib/api/index.js';
+	import { addToast } from '#lib/toasts.js';
 	import InfoIcon from '~icons/mdi/information';
 	import CalendarIcon from '~icons/mdi/calendar';
 	import LinkIcon from '~icons/mdi/link';
@@ -30,6 +31,8 @@
 	let { note = null, collection, user = null, initialVisitDate = null }: Props = $props();
 
 	let constrainDates: boolean = $state(true);
+	// What the form held on opening.
+	let untouched = '';
 
 	let isReadOnly = $derived(
 		!(note && user?.uuid == note?.user) &&
@@ -46,20 +49,19 @@
 
 	let newLink: string = $state('');
 
-	function addLink() {
-		// check to make it a valid URL
-		if (!isValidUrl(newLink)) {
-			warning = $t('notes.invalid_url');
-			return;
-		} else {
-			warning = null;
+	/** Moves the typed link into the note's links; false when it is not a web address. */
+	function addLink(): boolean {
+		let link: string | null;
+		try {
+			link = normalizeLink(newLink);
+		} catch {
+			warning = $t('adventures.invalid_link');
+			return false;
 		}
-
-		if (newLink.trim().length > 0) {
-			newNote.links = [...newNote.links, newLink];
-			newLink = '';
-		}
-		console.log(newNote.links);
+		warning = null;
+		if (link && !newNote.links.includes(link)) newNote.links = [...newNote.links, link];
+		newLink = '';
+		return true;
 	}
 
 	const getSeedDate = (): string | null => {
@@ -95,7 +97,12 @@
 			is_public: note?.is_public ?? false,
 			is_private: note?.is_private ?? false
 		};
+		untouched = untrack(() => formSnapshot({ ...newNote, newLink }));
 	});
+
+	function isDirty(): boolean {
+		return !isReadOnly && formSnapshot({ ...newNote, newLink }) !== untouched;
+	}
 
 	const hasVisitDateSuggestion = $derived(!!initialVisitDate && !note?.date);
 
@@ -115,73 +122,68 @@
 		}
 	});
 
+	let discard: ReturnType<typeof DiscardConfirm> | null = $state(null);
+	let confirmingDiscard = $state(false);
+	let isSaving = $state(false);
+
+	function requestClose() {
+		void discard?.requestClose();
+	}
+
 	function close() {
 		dispatch('close');
 	}
 
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			dispatch('close');
-		}
-	}
-
-	async function save() {
+	async function save(event: SubmitEvent) {
+		event.preventDefault();
+		if (isSaving || isReadOnly) return;
+		// A link typed but not added yet belongs to the note too.
+		if (newLink.trim() && !addLink()) return;
 		// handles empty date
 		if (newNote.date == '') {
 			newNote.date = null;
 		}
 
-		if (note && note.id) {
-			console.log('newNote', newNote);
-			const res = await fetch(`/api/notes/${note.id}`, {
-				method: 'PATCH',
+		isSaving = true;
+		try {
+			const res = await fetch(note?.id ? `/api/notes/${note.id}` : `/api/notes/`, {
+				method: note?.id ? 'PATCH' : 'POST',
 				headers: {
 					'Content-Type': 'application/json'
 				},
 				body: JSON.stringify(newNote)
 			});
-			if (res.ok) {
-				let data = await res.json();
-				if (data) {
-					dispatch('save', data);
-				}
+			const data = await res.json().catch(() => null);
+			if (res.ok && data) {
+				dispatch(note?.id ? 'save' : 'create', data);
 			} else {
-				console.error('Failed to save note');
+				addToast('error', apiErrorMessage(data, $t('notes.failed_to_save')));
 			}
-		} else {
-			console.log('newNote', newNote);
-			const res = await fetch(`/api/notes/`, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json'
-				},
-				body: JSON.stringify(newNote)
-			});
-			if (res.ok) {
-				let data = await res.json();
-				if (data) {
-					dispatch('create', data);
-				}
-			} else {
-				let data = await res.json();
-				console.error($t('notes.failed_to_save'), data);
-			}
+		} catch {
+			addToast('error', $t('adventures.save_offline'));
+		} finally {
+			isSaving = false;
 		}
 	}
 </script>
 
-<dialog id="my_modal_1" class="modal modal-bottom md:modal-middle backdrop-blur-xs">
+<dialog
+	id="my_modal_1"
+	class="modal modal-bottom md:modal-middle backdrop-blur-xs"
+	oncancel={(event) => discard?.handleCancel(event)}
+>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
-		class="modal-box note-modal-box w-11/12 max-w-6xl bg-gradient-to-br from-base-100 via-base-100 to-base-200 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
+		class="modal-box note-modal-box relative w-11/12 max-w-6xl bg-gradient-to-br from-base-100 via-base-100 to-base-200 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
 		role="dialog"
-		onkeydown={handleKeydown}
+		onkeydown={(event) => discard?.handleKeydown(event)}
 		tabindex="0"
 	>
 		<!-- Header Section -->
 		<div
 			class="shrink-0 bg-base-100/90 backdrop-blur-lg border-b border-base-300 px-4 md:px-6 py-3 md:py-4"
+			inert={confirmingDiscard}
 		>
 			<div class="flex items-center justify-between gap-3">
 				<div class="flex items-center gap-3 min-w-0">
@@ -216,7 +218,7 @@
 					class="btn btn-ghost btn-square shrink-0"
 					aria-label={$t('about.close')}
 					title={$t('about.close')}
-					onclick={close}
+					onclick={requestClose}
 				>
 					<CloseIcon class="w-5 h-5" />
 				</button>
@@ -224,12 +226,8 @@
 		</div>
 
 		<!-- Main Content -->
-		<div class="flex-1 min-h-0 overflow-hidden flex flex-col">
-			<form
-				class="h-full min-h-0 flex flex-col"
-				method="post"
-				onsubmit={preventDefault(bubble('submit'))}
-			>
+		<div class="flex-1 min-h-0 overflow-hidden flex flex-col" inert={confirmingDiscard}>
+			<form class="h-full min-h-0 flex flex-col" method="post" onsubmit={save}>
 				<div
 					class="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 py-4 md:py-5 bg-gradient-to-br from-base-200/30 via-base-100 to-primary/5"
 				>
@@ -312,7 +310,8 @@
 											{#if !isReadOnly}
 												<div class="join w-full">
 													<input
-														type="url"
+														type="text"
+														inputmode="url"
 														id="new-link"
 														class="input join-item flex-1 bg-base-100/80 focus:bg-base-100"
 														placeholder="https://example.com"
@@ -427,19 +426,25 @@
 				<div
 					class="shrink-0 border-t border-base-300 bg-base-100/90 backdrop-blur-lg px-4 md:px-6 py-3 md:py-4 flex gap-3 justify-end"
 				>
-					<button type="button" class="btn btn-ghost gap-2" onclick={close}>
+					<button type="button" class="btn btn-ghost gap-2" onclick={requestClose}>
 						<CloseIcon class="w-4 h-4" />
 						{$t('about.close')}
 					</button>
 					{#if !isReadOnly}
-						<button type="button" class="btn btn-primary gap-2" onclick={save}>
-							<SaveIcon class="w-5 h-5" />
+						<button type="submit" class="btn btn-primary gap-2" disabled={isSaving}>
+							{#if isSaving}
+								<span class="loading loading-spinner loading-sm"></span>
+							{:else}
+								<SaveIcon class="w-5 h-5" />
+							{/if}
 							{$t('notes.save')}
 						</button>
 					{/if}
 				</div>
 			</form>
 		</div>
+
+		<DiscardConfirm bind:this={discard} bind:open={confirmingDiscard} {isDirty} onClose={close} />
 	</div>
 </dialog>
 

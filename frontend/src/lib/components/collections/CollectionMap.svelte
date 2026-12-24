@@ -1397,8 +1397,8 @@
 			class={[
 				'absolute left-3 top-3 z-30 flex max-h-[calc(100%-1.5rem)] flex-col',
 				pinStyleToggle && planPins.length > 0
-					? 'w-[calc(100%-10rem)] sm:w-80'
-					: 'w-[calc(100%-1.5rem)] sm:w-80'
+					? 'w-[calc(100%-10rem)] sm:w-[min(20rem,calc(100%-17rem))]'
+					: 'w-[calc(100%-1.5rem)] sm:w-[min(20rem,calc(100%-17rem))]'
 			]}
 		>
 			<PlaceSearchAdd
@@ -1458,7 +1458,7 @@
 	{/if}
 
 	{#if pinStyleToggle && planPins.length > 0}
-		<div class="pointer-events-none absolute right-3 top-3 z-20">
+		<div class="pointer-events-none absolute right-3 top-3 z-20 sm:top-16">
 			<button
 				type="button"
 				class={[

@@ -1,16 +1,17 @@
 <script lang="ts">
-	import { createBubbler, preventDefault } from 'svelte/legacy';
-
-	const bubble = createBubbler();
 	import type { Collection, Checklist, User, ChecklistItem } from '#lib/types.js';
 	import { createEventDispatcher } from 'svelte';
 	const dispatch = createEventDispatcher();
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	let modal: HTMLDialogElement;
 	import { t } from 'svelte-i18n';
 
 	import CheckboxIcon from '~icons/mdi/checkbox-multiple-marked-outline';
 	import DateInput from './shared/DateInput.svelte';
+	import DiscardConfirm from './shared/DiscardConfirm.svelte';
+	import { formSnapshot } from '#lib/form-draft.js';
+	import { apiErrorMessage } from '#lib/api/index.js';
+	import { addToast } from '#lib/toasts.js';
 	import InfoIcon from '~icons/mdi/information';
 	import CalendarIcon from '~icons/mdi/calendar';
 	import SaveIcon from '~icons/mdi/content-save';
@@ -32,6 +33,8 @@
 	let items: ChecklistItem[] = $state([]);
 
 	let constrainDates: boolean = $state(true);
+	// What the form held on opening.
+	let untouched = '';
 
 	let warning: string | null = $state('');
 
@@ -50,14 +53,15 @@
 
 	let initialName = $derived(checklist?.name || '');
 
-	function addItem() {
+	/** Moves the typed item into the list; false when it is empty or already there. */
+	function addItem(): boolean {
 		if (newItem.trim() == '') {
 			warning = $t('checklist.item_cannot_be_empty');
-			return;
+			return false;
 		}
 		if (newChecklist.items.find((item) => item.name.trim() == newItem)) {
 			warning = $t('checklist.item_already_exists');
-			return;
+			return false;
 		}
 		items = [
 			...items,
@@ -77,6 +81,7 @@
 		newItem = '';
 		newStatus = false;
 		warning = '';
+		return true;
 	}
 
 	const getSeedDate = (): string | null => {
@@ -108,7 +113,16 @@
 			// A collection's visibility no longer sets its checklists' own flag.
 			is_public: checklist?.is_public ?? false
 		};
+		untouched = untrack(() => formSnapshot(draftFields()));
 	});
+
+	function draftFields() {
+		return { name: newChecklist.name, date: newChecklist.date, items, newItem };
+	}
+
+	function isDirty(): boolean {
+		return !isReadOnly && formSnapshot(draftFields()) !== untouched;
+	}
 
 	const hasVisitDateSuggestion = $derived(!!initialVisitDate && !checklist?.date);
 
@@ -126,6 +140,14 @@
 		}
 	});
 
+	let discard: ReturnType<typeof DiscardConfirm> | null = $state(null);
+	let confirmingDiscard = $state(false);
+	let isSaving = $state(false);
+
+	function requestClose() {
+		void discard?.requestClose();
+	}
+
 	function close() {
 		dispatch('close');
 	}
@@ -135,13 +157,11 @@
 		newChecklist.items = items;
 	}
 
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			dispatch('close');
-		}
-	}
-
-	async function save() {
+	async function save(event: SubmitEvent) {
+		event.preventDefault();
+		if (isSaving || isReadOnly) return;
+		// An item typed but not added yet belongs to the list too.
+		if (newItem.trim() && !addItem()) return;
 		// handles empty date
 		if (newChecklist.date == '') {
 			newChecklist.date = null;
@@ -152,55 +172,49 @@
 			items: newChecklist.items.map(({ id, ...item }) => (id ? { id, ...item } : item))
 		});
 
-		if (checklist && checklist.id) {
-			const res = await fetch(`/api/checklists/${checklist.id}`, {
-				method: 'PATCH',
-				headers: {
-					'Content-Type': 'application/json'
-				},
-				body
-			});
-			if (res.ok) {
-				let data = await res.json();
-				if (data) {
-					dispatch('save', data);
+		isSaving = true;
+		try {
+			const res = await fetch(
+				checklist?.id ? `/api/checklists/${checklist.id}` : `/api/checklists/`,
+				{
+					method: checklist?.id ? 'PATCH' : 'POST',
+					headers: {
+						'Content-Type': 'application/json'
+					},
+					body
 				}
+			);
+			const data = await res.json().catch(() => null);
+			if (res.ok && data) {
+				dispatch(checklist?.id ? 'save' : 'create', data);
 			} else {
-				console.error('Failed to save checklist');
+				addToast('error', apiErrorMessage(data, $t('checklist.failed_to_save')));
 			}
-		} else {
-			const res = await fetch(`/api/checklists/`, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json'
-				},
-				body
-			});
-			if (res.ok) {
-				let data = await res.json();
-				if (data) {
-					dispatch('create', data);
-				}
-			} else {
-				let data = await res.json();
-				console.error('Failed to save checklist', data);
-			}
+		} catch {
+			addToast('error', $t('adventures.save_offline'));
+		} finally {
+			isSaving = false;
 		}
 	}
 </script>
 
-<dialog id="my_modal_1" class="modal modal-bottom md:modal-middle backdrop-blur-xs">
+<dialog
+	id="my_modal_1"
+	class="modal modal-bottom md:modal-middle backdrop-blur-xs"
+	oncancel={(event) => discard?.handleCancel(event)}
+>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
-		class="modal-box checklist-modal-box w-11/12 max-w-6xl bg-gradient-to-br from-base-100 via-base-100 to-base-200 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
+		class="modal-box checklist-modal-box relative w-11/12 max-w-6xl bg-gradient-to-br from-base-100 via-base-100 to-base-200 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
 		role="dialog"
-		onkeydown={handleKeydown}
+		onkeydown={(event) => discard?.handleKeydown(event)}
 		tabindex="0"
 	>
 		<!-- Header Section -->
 		<div
 			class="shrink-0 bg-base-100/90 backdrop-blur-lg border-b border-base-300 px-4 md:px-6 py-3 md:py-4"
+			inert={confirmingDiscard}
 		>
 			<div class="flex items-center justify-between gap-3">
 				<div class="flex items-center gap-3 min-w-0">
@@ -235,7 +249,7 @@
 					class="btn btn-ghost btn-square shrink-0"
 					aria-label={$t('about.close')}
 					title={$t('about.close')}
-					onclick={close}
+					onclick={requestClose}
 				>
 					<CloseIcon class="w-5 h-5" />
 				</button>
@@ -243,12 +257,8 @@
 		</div>
 
 		<!-- Main Content -->
-		<div class="flex-1 min-h-0 overflow-hidden flex flex-col">
-			<form
-				class="h-full min-h-0 flex flex-col"
-				method="post"
-				onsubmit={preventDefault(bubble('submit'))}
-			>
+		<div class="flex-1 min-h-0 overflow-hidden flex flex-col" inert={confirmingDiscard}>
+			<form class="h-full min-h-0 flex flex-col" method="post" onsubmit={save}>
 				<div
 					class="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 py-4 md:py-5 bg-gradient-to-br from-base-200/30 via-base-100 to-primary/5"
 				>
@@ -459,19 +469,25 @@
 				<div
 					class="shrink-0 border-t border-base-300 bg-base-100/90 backdrop-blur-lg px-4 md:px-6 py-3 md:py-4 flex gap-3 justify-end"
 				>
-					<button type="button" class="btn btn-ghost gap-2" onclick={close}>
+					<button type="button" class="btn btn-ghost gap-2" onclick={requestClose}>
 						<CloseIcon class="w-4 h-4" />
 						{$t('about.close')}
 					</button>
 					{#if !isReadOnly}
-						<button type="button" class="btn btn-primary gap-2" onclick={save}>
-							<SaveIcon class="w-5 h-5" />
+						<button type="submit" class="btn btn-primary gap-2" disabled={isSaving}>
+							{#if isSaving}
+								<span class="loading loading-spinner loading-sm"></span>
+							{:else}
+								<SaveIcon class="w-5 h-5" />
+							{/if}
 							{$t('notes.save')}
 						</button>
 					{/if}
 				</div>
 			</form>
 		</div>
+
+		<DiscardConfirm bind:this={discard} bind:open={confirmingDiscard} {isDirty} onClose={close} />
 	</div>
 </dialog>
 

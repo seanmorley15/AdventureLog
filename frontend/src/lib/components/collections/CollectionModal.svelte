@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { apiErrorCode, apiErrorMessage } from '#lib/api/index.js';
-	import { createEventDispatcher } from 'svelte';
+	import { createEventDispatcher, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import MarkdownEditor from '../MarkdownEditor.svelte';
 	import { addToast } from '#lib/toasts.js';
@@ -12,6 +12,9 @@
 	import TimezoneSelector from '../TimezoneSelector.svelte';
 	import CollectionShareSheet from './CollectionShareSheet.svelte';
 	import DeleteWarning from '../DeleteWarning.svelte';
+	import DiscardConfirm from '../shared/DiscardConfirm.svelte';
+	import { formSnapshot } from '#lib/form-draft.js';
+	import { normalizeLink } from '#lib/location-save.js';
 
 	// Icons
 	import CollectionIcon from '~icons/mdi/folder-multiple';
@@ -75,6 +78,12 @@
 	const zonelessTrip = $derived(collectionToEdit?.type === 'trip' && !collectionToEdit?.timezone);
 	let tripTimezonePicked = $state(false);
 	let isSaving = $state(false);
+	let linkError = $state('');
+	let linkInput: HTMLInputElement | undefined = $state();
+	let discard: ReturnType<typeof DiscardConfirm> | null = $state(null);
+	let confirmingDiscard = $state(false);
+	// What the form held on opening.
+	let untouched = '';
 	// A collection just made with "Save & share": the form gives way to its share sheet (#967).
 	let sharing = $state<Collection | null>(null);
 
@@ -167,7 +176,27 @@
 		planMode = collectionToEdit?.day_count ? 'days' : 'dates';
 		tripTimezone = defaultTimezone(collectionToEdit);
 		tripTimezonePicked = false;
+		untouched = untrack(() => formSnapshot(draftFields()));
 	});
+
+	function draftFields() {
+		return {
+			name: collection.name,
+			description: collection.description,
+			link: collection.link,
+			type: collection.type,
+			start_date: collection.start_date,
+			end_date: collection.end_date,
+			planMode,
+			dayCount,
+			tripTimezone,
+			coverImageId
+		};
+	}
+
+	function requestClose() {
+		void discard?.requestClose();
+	}
 
 	function selectCover(imageId: string | null) {
 		coverImageId = imageId;
@@ -206,12 +235,6 @@
 
 	function close() {
 		dispatch('close');
-	}
-
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			close();
-		}
 	}
 
 	// Turning a trip into a folder waits for the in-app confirm; this holds the submit meanwhile.
@@ -292,15 +315,12 @@
 			payload.timezone = tripTimezone;
 		}
 
-		// Clean up link: empty/whitespace → null, invalid URL → null
-		if (!payload.link || !payload.link.trim()) {
-			payload.link = null;
-		} else {
-			try {
-				new URL(payload.link);
-			} catch {
-				payload.link = null;
-			}
+		try {
+			payload.link = normalizeLink(collection.link ?? '');
+		} catch {
+			linkError = $t('adventures.invalid_link');
+			linkInput?.focus();
+			return;
 		}
 
 		isSaving = true;
@@ -352,6 +372,8 @@
 					);
 				}
 			}
+		} catch {
+			addToast('error', $t('adventures.save_offline'));
 		} finally {
 			isSaving = false;
 		}
@@ -370,12 +392,17 @@
 		{@attach openModal}
 		class="modal modal-bottom md:modal-middle backdrop-blur-xs"
 		aria-labelledby="collection-modal-title"
-		onkeydown={handleKeydown}
+		onkeydown={(event) => discard?.handleKeydown(event)}
+		oncancel={(event) => discard?.handleCancel(event)}
 	>
 		<div
-			class="modal-box collection-modal-box w-11/12 max-w-6xl bg-base-100 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
+			tabindex="-1"
+			class="modal-box collection-modal-box relative w-11/12 max-w-6xl bg-base-100 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
 		>
-			<div class="shrink-0 bg-base-100 border-b border-base-300 px-4 md:px-6 py-3 md:py-4">
+			<div
+				class="shrink-0 bg-base-100 border-b border-base-300 px-4 md:px-6 py-3 md:py-4"
+				inert={confirmingDiscard}
+			>
 				<div class="flex items-center justify-between gap-3">
 					<div class="flex items-center gap-3 min-w-0">
 						<div class="p-2 bg-primary/10 rounded-xl shrink-0">
@@ -403,14 +430,19 @@
 						class="btn btn-ghost btn-square shrink-0"
 						aria-label={$t('about.close')}
 						title={$t('about.close')}
-						onclick={close}
+						onclick={requestClose}
 					>
 						<CloseIcon class="w-5 h-5" />
 					</button>
 				</div>
 			</div>
 
-			<form method="post" onsubmit={handleSubmit} class="flex flex-1 min-h-0 flex-col">
+			<form
+				method="post"
+				onsubmit={handleSubmit}
+				class="flex flex-1 min-h-0 flex-col"
+				inert={confirmingDiscard}
+			>
 				<div class="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 py-4 md:py-5 space-y-6">
 					<!-- Basic Information Section -->
 					<div class="card bg-base-100 border border-base-300">
@@ -461,10 +493,20 @@
 											type="text"
 											id="link"
 											name="link"
+											bind:this={linkInput}
 											bind:value={collection.link}
+											oninput={() => (linkError = '')}
 											class="input w-full"
+											class:input-error={linkError}
 											placeholder="https://example.com"
+											aria-invalid={linkError ? 'true' : undefined}
+											aria-describedby={linkError ? 'link-error' : undefined}
 										/>
+										{#if linkError}
+											<p id="link-error" class="mt-1 text-sm text-error" role="alert">
+												{linkError}
+											</p>
+										{/if}
 									</div>
 								</div>
 
@@ -753,7 +795,12 @@
 					class="shrink-0 border-t border-base-300 bg-base-100/90 backdrop-blur-lg px-4 md:px-6 py-3"
 				>
 					<div class="flex gap-3 justify-end">
-						<button type="button" class="btn btn-ghost gap-2" onclick={close} disabled={isSaving}>
+						<button
+							type="button"
+							class="btn btn-ghost gap-2"
+							onclick={requestClose}
+							disabled={isSaving}
+						>
 							<CloseIcon class="w-5 h-5" />
 							{$t('about.close')}
 						</button>
@@ -784,6 +831,13 @@
 					</div>
 				</div>
 			</form>
+
+			<DiscardConfirm
+				bind:this={discard}
+				bind:open={confirmingDiscard}
+				isDirty={() => formSnapshot(draftFields()) !== untouched}
+				onClose={close}
+			/>
 		</div>
 	</dialog>
 {/if}

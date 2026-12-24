@@ -4,7 +4,7 @@
 </script>
 
 <svelte:head>
-	<title>{$t('auth.social_login_error_title')}</title>
+	<title>{$t('auth.social_login_error_title')} · AdventureLog</title>
 </svelte:head>
 
 <div class="min-h-screen bg-base-200 flex items-center justify-center p-6">

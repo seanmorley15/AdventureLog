@@ -2324,9 +2324,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>
-		{collection && collection.name ? `${collection.name}` : 'Collection'}
-	</title>
+	<title>{collection?.name || $t('adventures.collection')} · AdventureLog</title>
 	{#if data.shareMeta}
 		<meta name="description" content={data.shareMeta.description} />
 		<meta property="og:title" content={data.shareMeta.title} />

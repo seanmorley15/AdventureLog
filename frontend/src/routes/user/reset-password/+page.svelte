@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
+	import { translateCode } from '#lib/translate-code.js';
 </script>
 
 <section class="flex flex-col items-center justify-center min-h-screen px-4 py-8 bg-base-100">
@@ -29,7 +30,7 @@
 
 			{#if page.form?.message}
 				<div class="mt-4 text-center text-error">
-					{$t(page.form.message)}
+					{translateCode($t, page.form.message, 'settings.generic_error')}
 				</div>
 			{/if}
 
@@ -43,6 +44,6 @@
 </section>
 
 <svelte:head>
-	<title>Reset Password</title>
+	<title>{$t('settings.reset_password')} · AdventureLog</title>
 	<meta name="description" content="Reset your password for AdventureLog." />
 </svelte:head>

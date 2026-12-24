@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
+	import { translateCode } from '#lib/translate-code.js';
 	import PasswordRequirements from '#lib/components/auth/PasswordRequirements.svelte';
 
 	let { data } = $props();
@@ -53,7 +54,7 @@
 
 			{#if page.form?.message}
 				<div class="mt-2 text-center text-error">
-					{$t(page.form?.message, { values: page.form?.values ?? {} })}
+					{translateCode($t, page.form.message, 'settings.generic_error', page.form.values)}
 				</div>
 			{/if}
 		</form>
@@ -61,7 +62,7 @@
 </section>
 
 <svelte:head>
-	<title>Change Password</title>
+	<title>{$t('settings.reset_password')} · AdventureLog</title>
 	<meta
 		name="description"
 		content="Confirm your password reset and create a new password for AdventureLog."

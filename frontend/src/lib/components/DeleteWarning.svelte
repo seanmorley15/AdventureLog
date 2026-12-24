@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
 	import { onMount, tick } from 'svelte';
-	import { fade, scale } from 'svelte/transition';
+	import { scale } from 'svelte/transition';
 	import { quintOut } from 'svelte/easing';
 	import { t } from 'svelte-i18n';
 
 	// Icons
 	import AlertTriangle from '~icons/mdi/alert';
+	import DeleteIcon from '~icons/mdi/delete-outline';
 	import HelpCircle from '~icons/mdi/help-circle';
-	import InfoCircle from '~icons/mdi/information';
 	import Close from '~icons/mdi/close';
 	import Check from '~icons/mdi/check';
 	import Cancel from '~icons/mdi/cancel';
@@ -23,6 +23,8 @@
 		button_text: string;
 		description: string;
 		is_warning?: boolean;
+		/** Something is deleted for good: red, with a bin. */
+		is_delete?: boolean;
 		/** When set, the confirm button stays disabled until this exact text is typed. */
 		confirm_text?: string;
 		/** Label above the typed-confirmation input. */
@@ -34,6 +36,7 @@
 		button_text,
 		description,
 		is_warning = false,
+		is_delete = false,
 		confirm_text,
 		confirm_label
 	}: Props = $props();
@@ -44,21 +47,26 @@
 
 	function getColorScheme(type: string) {
 		switch (type) {
+			case 'delete':
+				return {
+					icon: 'text-error',
+					iconBg: 'bg-error/10',
+					border: 'border-error/20',
+					button: 'btn-error'
+				};
 			case 'warning':
 				return {
 					icon: 'text-warning',
 					iconBg: 'bg-warning/10',
 					border: 'border-warning/20',
-					button: 'btn-warning',
-					backdrop: 'bg-warning/5'
+					button: 'btn-warning'
 				};
 			default:
 				return {
 					icon: 'text-info',
 					iconBg: 'bg-info/10',
 					border: 'border-info/20',
-					button: 'btn-primary',
-					backdrop: 'bg-info/5'
+					button: 'btn-primary'
 				};
 		}
 	}
@@ -99,6 +107,8 @@
 
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
+			// Not also the editor this is asked from.
+			event.stopPropagation();
 			close();
 		}
 	}
@@ -108,8 +118,8 @@
 			close();
 		}
 	}
-	let modalType = $derived(is_warning ? 'warning' : 'info');
-	let iconComponent = $derived(is_warning ? AlertTriangle : HelpCircle);
+	let modalType = $derived(is_delete ? 'delete' : is_warning ? 'warning' : 'info');
+	let iconComponent = $derived(is_delete ? DeleteIcon : is_warning ? AlertTriangle : HelpCircle);
 	let colorScheme = $derived(getColorScheme(modalType));
 </script>
 
@@ -183,15 +193,19 @@
 			<!-- Action Buttons -->
 			<div class="flex flex-col sm:flex-row gap-3 sm:gap-4">
 				<button
-					class="btn {colorScheme.button} flex-1 gap-2 shadow-lg hover:shadow-xl transition-all duration-200"
+					class="btn {colorScheme.button} w-full sm:w-auto sm:flex-1 gap-2 shadow-lg hover:shadow-xl transition-all duration-200"
 					onclick={confirm}
 					disabled={!canConfirm}
 				>
-					<Check class="w-4 h-4" />
+					{#if is_delete}
+						<DeleteIcon class="w-4 h-4" />
+					{:else}
+						<Check class="w-4 h-4" />
+					{/if}
 					{button_text}
 				</button>
 				<button
-					class="btn btn-ghost flex-1 gap-2 hover:bg-base-content/10 transition-colors"
+					class="btn btn-ghost w-full sm:w-auto sm:flex-1 gap-2 hover:bg-base-content/10 transition-colors"
 					onclick={close}
 				>
 					<Cancel class="w-4 h-4" />
@@ -212,12 +226,6 @@
 				class="absolute -bottom-10 -left-10 w-32 h-32 {colorScheme.iconBg} rounded-full opacity-10 blur-2xl"
 			></div>
 		</div>
-
-		<!-- Enhanced backdrop -->
-		<div
-			class="fixed inset-0 {colorScheme.backdrop} -z-10"
-			transition:fade={{ duration: 200 }}
-		></div>
 	{/if}
 </dialog>
 

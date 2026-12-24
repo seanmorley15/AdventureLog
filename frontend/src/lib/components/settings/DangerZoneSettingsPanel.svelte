@@ -195,7 +195,7 @@
 		title={$t('settings.delete_account')}
 		button_text={$t('settings.delete_account')}
 		description={$t('settings.delete_account_confirm_prompt')}
-		is_warning={true}
+		is_delete={true}
 		confirm_text={user.username}
 		confirm_label={$t('settings.delete_account_confirmation_label')}
 		on:close={() => (askingDelete = false)}

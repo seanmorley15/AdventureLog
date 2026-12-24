@@ -234,6 +234,13 @@
 		"invalid_link": "Enter a web address like example.com or https://example.com.",
 		"discard_changes_title": "Discard changes?",
 		"discard_changes_body": "Your changes to this location haven't been saved.",
+		"discard_unsaved_body": "Your changes haven't been saved.",
+		"save_offline": "Couldn't reach the server. Your changes are still here, try again.",
+		"save_visit": "Save visit",
+		"pages": "Pages",
+		"previous": "Previous",
+		"next": "Next",
+		"page_n_of_total": "Page {n} of {total}",
 		"keep_editing": "Keep editing",
 		"discard": "Discard",
 		"links": "Links",
@@ -509,8 +516,6 @@
 		"activities_text": "activities",
 		"total_distance": "Total Distance",
 		"total_activities": "Total Activities",
-		"dates_not_saved": "Visit Not Added Yet",
-		"dates_not_saved_description": "Click add visit to save",
 		"link_copied": "Link Copied",
 		"wiki_results_found": "Wikipedia Results",
 		"select": "Select",
@@ -625,13 +630,15 @@
 		"all_locations_visited": "All locations visited!"
 	},
 	"auth": {
+		"username_taken": "That username is taken. Try another.",
+		"email_taken": "An account with this email already exists. Log in or reset your password.",
 		"username": "Username",
 		"password": "Password",
 		"forgot_password": "Forgot Password?",
-		"signup": "Signup",
+		"signup": "Sign up",
 		"user_email_verification_required": "Email verification required. Please check your email for a verification link.",
 		"login_error": "Unable to login with the provided credentials.",
-		"login": "Login",
+		"login": "Log in",
 		"email": "Email",
 		"first_name": "First Name",
 		"last_name": "Last Name",
@@ -706,8 +713,8 @@
 	"settings": {
 		"update_error": "Error updating settings",
 		"update_success": "Settings updated successfully!",
-		"settings_page": "Settings Page",
-		"account_settings": "User Account Settings",
+		"settings_page": "Settings",
+		"duplicate_email": "That email is already on your account.",
 		"update": "Update",
 		"invalid_code": "Invalid code",
 		"no_verified_email_warning": "You must have a verified email address to enable two-factor authentication.",
@@ -786,6 +793,7 @@
 		"reauth_incorrect_password": "Incorrect password. Please try again.",
 		"reauth_success": "Password verified. Continuing…",
 		"authenticator_code": "Authenticator Code",
+		"email_verification": "Email verification",
 		"email_verified": "Email verified successfully!",
 		"email_verified_success": "Your email has been verified. You can now log in.",
 		"email_verified_error": "Error verifying email",
@@ -995,6 +1003,10 @@
 		"trip_emails_desc": "Turned off, you still see everything in the Inbox, but no email is sent."
 	},
 	"collection": {
+		"count_owned": "{count, plural, one {# collection} other {# collections}}",
+		"count_shared": "{count, plural, one {# shared collection} other {# shared collections}}",
+		"count_archived": "{count, plural, one {# archived collection} other {# archived collections}}",
+		"count_invites": "{count, plural, one {# pending invitation} other {# pending invitations}}",
 		"undo": "Undo",
 		"select_locations": "Select",
 		"select_location_named": "Select {name}",
@@ -1116,6 +1128,7 @@
 		"viewing_note": "Viewing note"
 	},
 	"checklist": {
+		"failed_to_save": "Couldn't save the checklist. Please try again.",
 		"checklist_deleted": "Checklist deleted successfully!",
 		"checklist_delete_error": "Error deleting checklist",
 		"checklist_editor": "Checklist Editor",
@@ -1264,6 +1277,8 @@
 		}
 	},
 	"map": {
+		"location_blocked": "Location access is blocked. Allow it in your browser settings, or search instead.",
+		"location_unavailable": "Your location couldn't be found. Try again, or search instead.",
 		"view_details": "View Details",
 		"activity_tracks": "Activity tracks",
 		"new_location_here": "New location here",
@@ -1736,7 +1751,7 @@
 		"greeting_afternoon": "Good afternoon",
 		"greeting_evening": "Good evening",
 		"greeting_night": "Good night",
-		"hero_countries": "You've explored {count} countries — where will you go next?",
+		"hero_countries": "You've explored {count, plural, one {# country} other {# countries}} — where will you go next?",
 		"hero_locations_logged": "{count} locations on your map — keep adding to the story",
 		"hero_location_logged": "1 location on your map — keep adding to the story",
 		"hero_start_journey": "Your travel journal is empty — time to plan your first stop",
@@ -1989,6 +2004,7 @@
 		"photo_from_visit": "From the visit on {date}"
 	},
 	"locations": {
+		"count": "{count, plural, one {# location} other {# locations}}",
 		"name_required": "A name is required",
 		"save_failed": "Failed to save location",
 		"add_to_collection_optional": "Add to a collection (optional)",

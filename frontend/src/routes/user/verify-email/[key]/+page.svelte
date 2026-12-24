@@ -32,6 +32,6 @@
 </section>
 
 <svelte:head>
-	<title>Email Verification</title>
+	<title>{$t('settings.email_verification')} · AdventureLog</title>
 	<meta name="description" content="View your email verification status for AdventureLog." />
 </svelte:head>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { t } from 'svelte-i18n';
+	import { translateCode } from '#lib/translate-code.js';
 	import { page } from '$app/state';
 	import FileImageBox from '~icons/mdi/file-image-box';
 	import GitHub from '~icons/mdi/github';
@@ -21,6 +22,11 @@
 		data.props?.quote ?? { quote: '', author: '' }
 	);
 	let background: Background = $derived(data.props?.background ?? { url: '' });
+
+	// Which of the two was wrong is not said, so both are marked.
+	const loginRefused = $derived(
+		['auth.login_error', 'settings.invalid_credentials'].includes(page.form?.message) || undefined
+	);
 
 	function handleEnhanceSubmit() {
 		isSubmitting = true;
@@ -45,7 +51,7 @@
 	<ImageInfoModal {background} on:close={() => (isImageInfoModalOpen = false)} />
 {/if}
 
-<div class="min-h-screen bg-base-200">
+<div class="min-h-[calc(100dvh-4rem)] bg-base-200">
 	<!-- Background image if provided -->
 	{#if background.url}
 		<div
@@ -54,7 +60,9 @@
 		></div>
 	{/if}
 
-	<div class="main-container relative z-10 min-h-screen flex items-center justify-center p-4">
+	<div
+		class="main-container relative z-10 min-h-[calc(100dvh-4rem)] flex items-center justify-center p-4"
+	>
 		<div class="w-full max-w-5xl">
 			<div class="card bg-base-100 shadow-2xl">
 				<div class="card-body p-0">
@@ -112,6 +120,7 @@
 												class="input w-full focus:input-primary"
 												placeholder={$t('auth.enter_username_or_email')}
 												autocomplete="username"
+												aria-invalid={loginRefused}
 											/>
 										</div>
 
@@ -125,6 +134,7 @@
 												class="input w-full focus:input-primary"
 												placeholder={$t('auth.enter_password')}
 												autocomplete="current-password"
+												aria-invalid={loginRefused}
 											/>
 										</div>
 
@@ -163,8 +173,8 @@
 												<span>{$t('auth.user_email_verification_required')}</span>
 											</div>
 										{:else if (page.form?.message && page.form?.message.length > 1) || page.form?.type === 'error'}
-											<div class="alert alert-error mt-4">
-												<span>{$t(page.form.message) || $t('auth.login_error')}</span>
+											<div class="alert alert-error mt-4" role="alert">
+												<span>{translateCode($t, page.form.message, 'auth.login_error')}</span>
 											</div>
 										{/if}
 
@@ -235,7 +245,7 @@
 </div>
 
 <svelte:head>
-	<title>Login | AdventureLog</title>
+	<title>{$t('auth.login')} · AdventureLog</title>
 	<meta
 		name="description"
 		content="Login to your AdventureLog account to start logging your adventures!"

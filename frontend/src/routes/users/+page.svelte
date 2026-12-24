@@ -59,7 +59,7 @@
 </script>
 
 <svelte:head>
-	<title>{$t('navbar.users')} - AdventureLog</title>
+	<title>{$t('navbar.users')} · AdventureLog</title>
 	<meta name="description" content={$t('users.page_description')} />
 </svelte:head>
 

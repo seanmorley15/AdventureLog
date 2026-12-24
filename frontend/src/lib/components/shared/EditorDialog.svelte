@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import { openModal, stopEscape } from '#lib/modal-dialog.js';
 
 	interface Props {
 		title: string;
@@ -10,33 +11,17 @@
 	}
 
 	let { title, subtitle = '', onClose, children }: Props = $props();
-
-	// Escape closes this dialog only: not an editor or modal it is opened from, which would hear the
-	// key or the browser's close request and close too. Heard in the box, and at the window for when
-	// focus has dropped to the page (a removed photo, a button that went disabled).
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key !== 'Escape') return;
-		event.preventDefault();
-		event.stopPropagation();
-		onClose();
-	}
-
-	// Focus moves in when it opens (unless something inside took it), so Escape reaches it.
-	function focusIn(box: HTMLElement) {
-		if (!box.contains(document.activeElement)) box.focus();
-	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
-
-<dialog class="modal modal-open modal-bottom md:modal-middle backdrop-blur-xs" open>
+<dialog
+	class="modal modal-bottom md:modal-middle backdrop-blur-xs"
+	aria-labelledby="editor-dialog-title"
+	onkeydown={stopEscape}
+	{@attach openModal(() => onClose())}
+>
 	<div
 		class="modal-box editor-dialog-box w-11/12 max-w-6xl bg-base-100 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
-		role="dialog"
-		aria-labelledby="editor-dialog-title"
-		tabindex="0"
-		onkeydown={handleKeydown}
-		{@attach focusIn}
+		tabindex="-1"
 	>
 		<div class="shrink-0 border-b border-base-300 bg-base-100 px-4 py-3 md:px-6 md:py-4">
 			<div class="flex items-center justify-between gap-3">

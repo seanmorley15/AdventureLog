@@ -164,9 +164,9 @@
 {#if isWarningModalOpen}
 	<DeleteWarning
 		title={$t('adventures.delete_transportation')}
-		button_text={$t('adventures.delete')}
+		button_text={$t('adventures.delete_transportation')}
 		description={$t('adventures.transportation_delete_confirm')}
-		is_warning={false}
+		is_delete={true}
 		on:close={() => (isWarningModalOpen = false)}
 		on:confirm={deleteTransportation}
 	/>

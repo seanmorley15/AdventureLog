@@ -1242,11 +1242,17 @@ export async function planRequest<T = any>(
 	method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
 	body?: unknown
 ): Promise<PlanResponse<T>> {
-	const res = await fetch(url, {
-		method,
-		headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-		body: body === undefined ? undefined : JSON.stringify(body)
-	});
+	let res: Response;
+	try {
+		res = await fetch(url, {
+			method,
+			headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+			body: body === undefined ? undefined : JSON.stringify(body)
+		});
+	} catch {
+		// No connection: a failed request like any other, so the caller says so.
+		return { ok: false, status: 0, data: null as any };
+	}
 	let data: any = null;
 	if (res.status !== 204) {
 		data = await res.json().catch(() => null);

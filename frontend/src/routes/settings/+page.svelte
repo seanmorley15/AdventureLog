@@ -19,6 +19,7 @@
 	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { t } from 'svelte-i18n';
+	import { translateCode } from '#lib/translate-code.js';
 	import DeleteWarning from '#lib/components/DeleteWarning.svelte';
 	import TotpModal from '#lib/components/TOTPModal.svelte';
 	import IntegrationsSettings from '#lib/components/settings/IntegrationsSettings.svelte';
@@ -419,8 +420,11 @@
 			emails = [...emails, { email: new_email, verified: false, primary: false }];
 			new_email = '';
 		} else {
-			const error = await res.json();
-			addToast('error', $t(`settings.${error.errors[0].code}`) || $t('settings.generic_error'));
+			const error = await res.json().catch(() => null);
+			addToast(
+				'error',
+				translateCode($t, `settings.${error?.errors?.[0]?.code}`, 'settings.generic_error')
+			);
 		}
 	}
 
@@ -657,7 +661,6 @@
 	<div class="bg-base-100 shadow-lg border-b border-base-300">
 		<div class="container mx-auto px-6 py-8 max-w-7xl">
 			<h1 class="text-4xl font-bold text-primary">{$t('settings.settings_page')}</h1>
-			<p class="mt-1 font-medium text-base-content/80">{$t('settings.account_settings')}</p>
 		</div>
 	</div>
 
@@ -778,7 +781,7 @@
 </div>
 
 <svelte:head>
-	<title>User Settings | AdventureLog</title>
+	<title>{$t('settings.settings_page')} · AdventureLog</title>
 	<meta
 		name="description"
 		content="Manage your AdventureLog profile, security, integrations, data, and account settings."

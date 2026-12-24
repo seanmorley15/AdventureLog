@@ -136,7 +136,10 @@ describe('LocationCollectionChips Delete location', () => {
 			fetchMock.mock.calls.some(([u]) => String(u) === '/api/locations/L1/delete-preview/')
 		).toBe(true);
 		expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/locations/L1')).toBe(false);
-		await page.getByRole('dialog').getByRole('button', { name: en.adventures.delete }).click();
+		await page
+			.getByRole('dialog')
+			.getByRole('button', { name: en.adventures.delete_location })
+			.click();
 		await vi.waitFor(() => expect(ondeleted).toHaveBeenCalled());
 		const deletes = fetchMock.mock.calls.filter(
 			([u, i]) => String(u) === '/api/locations/L1' && (i as RequestInit)?.method === 'DELETE'

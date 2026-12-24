@@ -116,7 +116,7 @@
 </script>
 
 <svelte:head>
-	<title>{hasQuery ? `Search: ${query}` : 'Search'} | AdventureLog</title>
+	<title>{hasQuery ? query : $t('navbar.search')} · AdventureLog</title>
 	<meta
 		name="description"
 		content={hasQuery

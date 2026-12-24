@@ -165,6 +165,24 @@
 		if (!popoverElement.matches(':popover-open')) popoverElement.showPopover();
 	}
 
+	function openPopover(): HTMLElement | null {
+		return (
+			[popoverId, timePopoverId]
+				.map((popover) => document.getElementById(popover))
+				.find((popover) => popover?.matches(':popover-open')) ?? null
+		);
+	}
+
+	// An open calendar or time list takes the Escape, and the form around it never hears it.
+	function closePopoverOnEscape(event: KeyboardEvent) {
+		if (event.key !== 'Escape') return;
+		const popover = openPopover();
+		if (!popover) return;
+		event.preventDefault();
+		event.stopPropagation();
+		popover.hidePopover();
+	}
+
 	function handleDateKeydown(event: KeyboardEvent) {
 		if (event.key === 'Tab') {
 			popoverElement?.hidePopover();
@@ -175,7 +193,7 @@
 			(event.currentTarget as HTMLInputElement).select();
 			editing = true;
 			draft = displayDate;
-		} else if (event.key === 'Escape') {
+		} else if (event.key === 'Escape' && !openPopover()) {
 			editing = false;
 			invalid = false;
 			(event.currentTarget as HTMLInputElement).blur();
@@ -338,7 +356,11 @@
 	<label class="field-label" for={uniqueId}>{label}</label>
 {/if}
 
-<div class={['date-field flex w-full min-w-0 flex-col', showTime && 'is-timed', className]}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+	class={['date-field flex w-full min-w-0 flex-col', showTime && 'is-timed', className]}
+	onkeydown={closePopoverOnEscape}
+>
 	<div class="date-field-row">
 		<div class={['date-input-date', canClearDate && 'join']}>
 			<div
@@ -431,9 +453,11 @@
 	</div>
 </div>
 
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	{@attach capturePopover}
 	popover
+	onkeydown={closePopoverOnEscape}
 	id={popoverId}
 	class="dropdown bg-base-100 rounded-box shadow-lg"
 	style:position-anchor={anchorName}
@@ -512,9 +536,11 @@
 </div>
 
 {#if showTime}
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		{@attach scrollTimeSelection}
 		popover
+		onkeydown={closePopoverOnEscape}
 		id={timePopoverId}
 		class="dropdown time-popover bg-base-100 rounded-box shadow-lg"
 		style:position-anchor={timeAnchorName}

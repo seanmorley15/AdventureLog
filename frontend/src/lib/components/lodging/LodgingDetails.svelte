@@ -2,7 +2,7 @@
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import { run } from 'svelte/legacy';
 
-	import { createEventDispatcher, onMount, untrack } from 'svelte';
+	import { createEventDispatcher, onMount, tick, untrack } from 'svelte';
 	import { t, locale } from 'svelte-i18n';
 	import {
 		updateLocalDate,
@@ -35,6 +35,8 @@
 	import { DateTime } from 'luxon';
 	import { isAllDayEntry } from '#lib';
 	import { addToast } from '#lib/toasts.js';
+	import { formSnapshot } from '#lib/form-draft.js';
+	import { normalizeLink } from '#lib/location-save.js';
 
 	const dispatch = createEventDispatcher();
 
@@ -300,16 +302,12 @@
 			payload = normalizeMoneyPayload(payload, 'price', 'price_currency', preferredCurrency);
 		}
 
-		// Clean up link: empty/whitespace → null, invalid URL → null
-		if (!payload.link || !payload.link.trim()) {
-			payload.link = null;
-		} else {
-			try {
-				new URL(payload.link);
-			} catch {
-				// Not a valid URL — clear it so Django doesn't reject it
-				payload.link = null;
-			}
+		try {
+			payload.link = normalizeLink(payload.link ?? '');
+		} catch {
+			linkError = $t('adventures.invalid_link');
+			linkInput?.focus();
+			return;
 		}
 
 		isSaving = true;
@@ -367,6 +365,7 @@
 				lodging = newLodging;
 			}
 
+			savedFields = formSnapshot(draftFields());
 			dispatch('save', {
 				...lodging
 			});
@@ -376,6 +375,43 @@
 		} finally {
 			isSaving = false;
 		}
+	}
+
+	let linkError = $state('');
+	let linkInput: HTMLInputElement | undefined = $state();
+
+	// What the form held when it opened, or when it was last saved.
+	let savedFields: string | null = null;
+
+	function draftFields() {
+		return {
+			name: lodging.name,
+			type: lodging.type,
+			description: lodging.description,
+			link: lodging.link,
+			rating: lodging.rating,
+			price: lodging.price,
+			currency: lodging.price === null ? null : lodging.price_currency,
+			allDay,
+			start: localStartDate,
+			end: localEndDate,
+			zone: selectedTimezone,
+			reservation_number: lodging.reservation_number,
+			location: lodging.location,
+			latitude: lodging.latitude && Number(lodging.latitude),
+			longitude: lodging.longitude && Number(lodging.longitude)
+		};
+	}
+
+	export function isDirty(): boolean {
+		return savedFields !== null && formSnapshot(draftFields()) !== savedFields;
+	}
+
+	// The map names a clicked point by itself, a moment after opening: that is not an edit either.
+	function handleMapInitialized() {
+		if (savedFields === null) return;
+		const { location, latitude, longitude } = draftFields();
+		savedFields = formSnapshot({ ...JSON.parse(savedFields), location, latitude, longitude });
 	}
 
 	function handleBack() {
@@ -467,9 +503,8 @@
 			}
 		}
 
-		return () => {
-			// no-op
-		};
+		// Once the map has shown the saved place: what it fills in on opening is not an edit.
+		void tick().then(() => (savedFields = formSnapshot(draftFields())));
 	});
 </script>
 
@@ -498,6 +533,7 @@
 						displayNamePosition="after"
 						on:update={handleLocationUpdate}
 						on:clear={handleLocationClear}
+						on:initialized={handleMapInitialized}
 					/>
 				</div>
 			</div>
@@ -617,10 +653,17 @@
 								<input
 									type="url"
 									id="link"
+									bind:this={linkInput}
 									bind:value={lodging.link}
+									oninput={() => (linkError = '')}
+									aria-invalid={linkError ? 'true' : undefined}
+									aria-describedby={linkError ? 'link-error' : undefined}
 									class="input bg-base-100/80 focus:bg-base-100"
 									placeholder={$t('transportation.enter_link')}
 								/>
+								{#if linkError}
+									<p id="link-error" class="mt-1 text-sm text-error" role="alert">{linkError}</p>
+								{/if}
 							</div>
 
 							<MoneyInput

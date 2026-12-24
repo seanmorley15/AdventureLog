@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { run } from 'svelte/legacy';
 
-	import { createEventDispatcher, onMount, untrack } from 'svelte';
+	import { createEventDispatcher, onMount, tick, untrack } from 'svelte';
 	import { t, locale } from 'svelte-i18n';
 	import {
 		updateLocalDate,
@@ -26,6 +26,8 @@
 	import { defaultTimezone, defaultTransportEnd } from '#lib/dateUtils.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import { addToast } from '#lib/toasts.js';
+	import { formSnapshot } from '#lib/form-draft.js';
+	import { normalizeLink } from '#lib/location-save.js';
 	import MoneyInput from '../shared/MoneyInput.svelte';
 	import DateInput from '../shared/DateInput.svelte';
 	import { DEFAULT_CURRENCY, normalizeMoneyPayload, toMoneyValue } from '#lib/money.js';
@@ -389,16 +391,12 @@
 			payload = normalizeMoneyPayload(payload, 'price', 'price_currency', preferredCurrency);
 		}
 
-		// Clean up link: empty/whitespace → null, invalid URL → null
-		if (!payload.link || !payload.link.trim()) {
-			payload.link = null;
-		} else {
-			try {
-				new URL(payload.link);
-			} catch {
-				// Not a valid URL — clear it so Django doesn't reject it
-				payload.link = null;
-			}
+		try {
+			payload.link = normalizeLink(payload.link ?? '');
+		} catch {
+			linkError = $t('adventures.invalid_link');
+			linkInput?.focus();
+			return;
 		}
 
 		// If we're editing and the original location had collection, but the form's collection
@@ -436,9 +434,42 @@
 		}
 		transportation = await res.json();
 
+		savedFields = formSnapshot(draftFields());
 		dispatch('save', {
 			...transportation
 		});
+	}
+
+	let linkError = $state('');
+	let linkInput: HTMLInputElement | undefined = $state();
+
+	// What the form held when it opened, or when it was last saved.
+	let savedFields: string | null = null;
+
+	function draftFields() {
+		return {
+			name: transportation.name,
+			type: transportation.type,
+			description: transportation.description,
+			link: transportation.link,
+			rating: transportation.rating,
+			price: transportation.price,
+			currency: transportation.price === null ? null : transportation.price_currency,
+			allDay,
+			start: localStartDate,
+			end: localEndDate,
+			startZone: selectedStartTimezone,
+			endZone: selectedEndTimezone,
+			flight_number: transportation.flight_number,
+			from: transportation.from_location,
+			to: transportation.to_location,
+			startCode: startCodeField,
+			endCode: endCodeField
+		};
+	}
+
+	export function isDirty(): boolean {
+		return savedFields !== null && formSnapshot(draftFields()) !== savedFields;
 	}
 
 	function handleBack() {
@@ -541,9 +572,8 @@
 			}
 		}
 
-		return () => {
-			// no-op
-		};
+		// Once the map has shown the saved place: what it fills in on opening is not an edit.
+		void tick().then(() => (savedFields = formSnapshot(draftFields())));
 	});
 </script>
 
@@ -737,10 +767,17 @@
 								<input
 									type="url"
 									id="link"
+									bind:this={linkInput}
 									bind:value={transportation.link}
+									oninput={() => (linkError = '')}
+									aria-invalid={linkError ? 'true' : undefined}
+									aria-describedby={linkError ? 'link-error' : undefined}
 									class="input bg-base-100/80 focus:bg-base-100"
 									placeholder={$t('transportation.enter_link')}
 								/>
+								{#if linkError}
+									<p id="link-error" class="mt-1 text-sm text-error" role="alert">{linkError}</p>
+								{/if}
 							</div>
 
 							<MoneyInput

@@ -592,10 +592,6 @@
 {/if}
 
 <svelte:head>
-	<title>
-		{data.props.transportation && data.props.transportation.name
-			? `${data.props.transportation.name}`
-			: 'Transportation'}
-	</title>
+	<title>{data.props.transportation?.name || $t('adventures.transportation')} · AdventureLog</title>
 	<meta name="description" content="View transportation details" />
 </svelte:head>

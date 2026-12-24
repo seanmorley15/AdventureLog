@@ -57,7 +57,7 @@
 
 <svelte:window bind:online />
 <svelte:head>
-	<title>{page.status} | AdventureLog</title>
+	<title>{page.status} · AdventureLog</title>
 </svelte:head>
 
 <ErrorState

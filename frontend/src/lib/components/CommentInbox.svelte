@@ -5,7 +5,7 @@
 	import type { CommentInboxItem, NotificationItem } from '#lib/types.js';
 	import type { Schemas } from '#lib/api/index.js';
 	import NotificationRow from './NotificationRow.svelte';
-	import CommentTextMultiple from '~icons/mdi/comment-text-multiple-outline';
+	import BellOutline from '~icons/mdi/bell-outline';
 	import PersonAvatar from './collections/discussion/PersonAvatar.svelte';
 	import CheckAll from '~icons/mdi/check-all';
 
@@ -219,14 +219,14 @@
 			<span class="indicator-item badge badge-primary badge-xs">{unread > 99 ? '99+' : unread}</span
 			>
 		{/if}
-		<CommentTextMultiple class="h-5 w-5" />
+		<BellOutline class="h-5 w-5" />
 	</button>
 	{#if open}
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<div
 			id={panelId}
 			bind:this={panel}
-			class="dropdown-content z-[999] mt-3 w-80 rounded-2xl border border-base-300 bg-base-100 p-3 shadow-2xl focus:outline-none"
+			class="dropdown-content z-[999] mt-3 w-80 max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:mt-0 max-sm:w-auto rounded-2xl border border-base-300 bg-base-100 p-3 shadow-2xl focus:outline-none"
 			role="dialog"
 			aria-labelledby="{panelId}-title"
 			tabindex="-1"

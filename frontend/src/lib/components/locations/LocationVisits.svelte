@@ -47,13 +47,13 @@
 	import CheckIcon from '~icons/mdi/check';
 	import ArrowLeftIcon from '~icons/mdi/arrow-left';
 	import RunFastIcon from '~icons/mdi/run-fast';
-	import InfoIcon from '~icons/mdi/information';
 	import UploadIcon from '~icons/mdi/upload';
 	import CloseIcon from '~icons/mdi/close';
 	import ActivityComposer from '../activities/ActivityComposer.svelte';
 	import ActivityCard from '../cards/ActivityCard.svelte';
 	import DateInput from '../shared/DateInput.svelte';
 	import { addToast } from '#lib/toasts.js';
+	import { formSnapshot } from '#lib/form-draft.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import CalendarTodayIcon from '~icons/mdi/calendar-today';
 
@@ -471,6 +471,9 @@
 			utcEndDate = null;
 			resetTravelers();
 			return true;
+		} catch {
+			addToast('error', $t('adventures.save_offline'));
+			return false;
 		} finally {
 			isSavingVisit = false;
 		}
@@ -483,9 +486,6 @@
 		allDay = true;
 		localStartDate = today;
 		localEndDate = today;
-		note = '';
-		visitRating = null;
-		visitCost = visitCostValue();
 
 		utcStartDate = updateUTCDate({
 			localDate: localStartDate,
@@ -586,10 +586,34 @@
 		constrainDates = tripHasDates;
 		utcStartDate = visit.start_date;
 		utcEndDate = visit.end_date;
+		uneditedVisit = formSnapshot(draftFields());
 
 		setTimeout(() => {
 			isEditing = false;
 		}, 0);
+	}
+
+	// What the visit being edited held when its form opened.
+	let uneditedVisit = '';
+
+	function draftFields() {
+		return {
+			allDay,
+			start: localStartDate,
+			end: localEndDate,
+			zone: selectedStartTimezone,
+			note,
+			rating: visitRating,
+			cost: visitCost.amount,
+			currency: visitCost.amount === null ? null : visitCost.currency,
+			travelers: selectedTravelers
+		};
+	}
+
+	/** The form holds something that closing would lose. */
+	export function hasDraft(): boolean {
+		if (visitIdEditing) return formSnapshot(draftFields()) !== uneditedVisit;
+		return Boolean(localStartDate || note?.trim() || visitRating || visitCost.amount);
 	}
 
 	function cancelEditVisit() {
@@ -713,6 +737,13 @@
 		dispatch('close');
 	}
 
+	// With a dated visit in the form, the way out of the step is to save it.
+	const canSaveDraft = $derived(Boolean(localStartDate) && hasDraft());
+
+	async function saveAndClose() {
+		if (await addVisit()) handleClose();
+	}
+
 	// Lifecycle
 	onMount(async () => {
 		loadTravelerCandidates();
@@ -741,9 +772,9 @@
 {#if activityToDelete}
 	<DeleteWarning
 		title={$t('activities.delete_activity')}
-		button_text={$t('adventures.delete')}
+		button_text={$t('activities.delete_activity')}
 		description={$t('adventures.confirm_delete_activity')}
-		is_warning={true}
+		is_delete={true}
 		on:close={() => (activityToDelete = null)}
 		on:confirm={() => deleteActivity(doomedActivity)}
 	/>
@@ -1127,16 +1158,6 @@
 					{/if}
 				</div>
 			</div>
-
-			{#if (localStartDate || localEndDate) && !visitIdEditing}
-				<div class="alert alert-neutral shadow-sm">
-					<InfoIcon class="w-5 h-5" />
-					<div>
-						<div class="font-medium text-sm">{$t('adventures.dates_not_saved')}</div>
-						<div class="text-xs opacity-75">{$t('adventures.dates_not_saved_description')}</div>
-					</div>
-				</div>
-			{/if}
 		</div>
 	</div>
 
@@ -1220,9 +1241,24 @@
 			{$t('adventures.back')}
 		</button>
 
-		<button class="btn btn-primary gap-2" onclick={handleClose}>
-			<CheckIcon class="w-5 h-5" />
-			{$t('adventures.done')}
-		</button>
+		{#if canSaveDraft}
+			<button
+				class="btn btn-primary gap-2"
+				disabled={!isDateValid || isSavingVisit || travelersMissing}
+				onclick={saveAndClose}
+			>
+				{#if isSavingVisit}
+					<span class="loading loading-spinner loading-sm"></span>
+				{:else}
+					<CheckIcon class="w-5 h-5" />
+				{/if}
+				{$t('adventures.save_visit')}
+			</button>
+		{:else}
+			<button class="btn btn-primary gap-2" onclick={handleClose}>
+				<CheckIcon class="w-5 h-5" />
+				{$t('adventures.done')}
+			</button>
+		{/if}
 	</div>
 </div>

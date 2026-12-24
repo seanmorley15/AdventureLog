@@ -623,6 +623,6 @@
 </div>
 
 <svelte:head>
-	<title>{$t('billing.page_title')} | AdventureLog</title>
+	<title>{$t('billing.page_title')} · AdventureLog</title>
 	<meta name="description" content={$t('billing.page_description')} />
 </svelte:head>

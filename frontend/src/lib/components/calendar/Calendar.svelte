@@ -129,8 +129,8 @@
 				background: var(--color-base-100) !important;
 				border: 1px solid var(--color-base-300) !important;
 			}
-			.ec-day-today {
-				background: var(--color-base-200) !important;
+			.ec-day.ec-today {
+				background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100)) !important;
 			}
 			.ec-event {
 				border-radius: 0.375rem !important;

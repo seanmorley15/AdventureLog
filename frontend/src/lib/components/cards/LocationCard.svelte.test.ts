@@ -289,7 +289,7 @@ describe('LocationCard wording', () => {
 		await expect.element(page.getByText(en.cards.added_by_you)).toBeVisible();
 	});
 
-	it('confirms a delete with a translated, warning-styled button', async () => {
+	it('confirms a delete with a red button naming what goes', async () => {
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async () =>
@@ -305,8 +305,10 @@ describe('LocationCard wording', () => {
 		render(LocationCard as any, { user: me, adventure: ownPlace({ can_delete: true }) });
 		await page.getByRole('button', { name: 'Location actions' }).click();
 		await page.getByRole('button', { name: en.adventures.delete }).click();
-		const confirm = page.getByRole('dialog').getByRole('button', { name: en.adventures.delete });
+		const confirm = page
+			.getByRole('dialog')
+			.getByRole('button', { name: en.adventures.delete_location });
 		await expect.element(confirm).toBeVisible();
-		await expect.element(confirm).toHaveClass(/btn-warning/);
+		await expect.element(confirm).toHaveClass(/btn-error/);
 	});
 });

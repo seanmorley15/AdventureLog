@@ -205,7 +205,7 @@
 
 				{#if showDropdown}
 					<ul
-						class="absolute top-full left-0 right-0 z-50 mt-1 menu bg-base-100 rounded-box shadow-xl border border-base-300 max-h-64 overflow-y-auto p-1"
+						class="absolute top-full left-0 right-0 z-50 mt-1 menu w-full flex-nowrap bg-base-100 rounded-box shadow-xl border border-base-300 max-h-64 overflow-y-auto p-1 [&>li]:w-full"
 						role="listbox"
 					>
 						{#if mode === 'my'}

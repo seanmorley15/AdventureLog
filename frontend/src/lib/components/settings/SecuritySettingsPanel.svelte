@@ -399,7 +399,7 @@
 				type="text"
 				bind:value={newApiKeyName}
 				placeholder={$t('api_keys.key_name_placeholder')}
-				class="input input-primary flex-1"
+				class="input input-primary w-full sm:flex-1"
 				maxlength="100"
 			/>
 			<button class="btn btn-primary" onclick={onCreateApiKey} disabled={!newApiKeyName.trim()}>

@@ -40,7 +40,7 @@
 </script>
 
 <svelte:head>
-	<title>{name} | AdventureLog</title>
+	<title>{name} · AdventureLog</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 

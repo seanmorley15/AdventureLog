@@ -26,6 +26,7 @@
 	import { copyToClipboard } from '#lib/index.js';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import ShareVariant from '~icons/mdi/share-variant';
+	import { openModal, stopEscape } from '#lib/modal-dialog.js';
 	import Close from '~icons/mdi/close';
 	import ContentCopy from '~icons/mdi/content-copy';
 	import EyeOutline from '~icons/mdi/eye-outline';
@@ -474,10 +475,6 @@
 		return $t('share.expires_on', { values: { date: new Date(value).toLocaleDateString() } });
 	}
 
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') onClose();
-	}
-
 	onMount(async () => {
 		await loadSharing();
 		loading = false;
@@ -517,15 +514,14 @@
 {/snippet}
 
 <dialog
-	class="modal modal-open modal-bottom md:modal-middle backdrop-blur-xs"
+	class="modal modal-bottom md:modal-middle backdrop-blur-xs"
 	aria-labelledby="share-sheet-title"
-	open
+	onkeydown={stopEscape}
+	{@attach openModal(() => onClose())}
 >
 	<div
 		class="modal-box flex max-h-[100dvh] w-full max-w-3xl flex-col overflow-hidden rounded-none border border-base-300 bg-base-100 p-0 shadow-2xl md:max-h-[90dvh] md:w-11/12 md:rounded-2xl"
-		role="dialog"
-		tabindex="0"
-		onkeydown={handleKeydown}
+		tabindex="-1"
 	>
 		<!-- Header, as in the other collection modals -->
 		<div class="shrink-0 border-b border-base-300 bg-base-100 px-4 py-3 md:px-6 md:py-4">

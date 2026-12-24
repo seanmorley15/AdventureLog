@@ -2,6 +2,7 @@
 	import { t } from 'svelte-i18n';
 	import type { Note, User } from '#lib/types.js';
 	import { renderMarkdown } from '#lib/markdown.js';
+	import { openModal, stopEscape } from '#lib/modal-dialog.js';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 	import NoteTextOutline from '~icons/mdi/note-text-outline';
 	import Calendar from '~icons/mdi/calendar';
@@ -24,9 +25,12 @@
 	const links = $derived(note.links ?? []);
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onClose()} />
-
-<dialog class="modal modal-open" open aria-label={note.name}>
+<dialog
+	class="modal"
+	aria-label={note.name}
+	onkeydown={stopEscape}
+	{@attach openModal(() => onClose())}
+>
 	<div class="modal-box flex max-h-[85vh] w-full max-w-2xl flex-col gap-0 p-0">
 		<header class="flex items-start gap-3 border-b border-base-300/70 px-5 py-4 sm:px-6">
 			<div
@@ -98,7 +102,6 @@
 			<button type="button" class="btn btn-sm" onclick={onClose}>{$t('about.close')}</button>
 		</footer>
 	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button aria-label={$t('about.close')} onclick={onClose}>{$t('about.close')}</button>
-	</form>
+	<button type="button" class="modal-backdrop" aria-label={$t('about.close')} onclick={onClose}
+	></button>
 </dialog>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import LocationCard from '#lib/components/cards/LocationCard.svelte';
@@ -27,6 +27,7 @@
 	let { data }: Props = $props();
 
 	const resultsPerPage = 25;
+	let resultsList: HTMLElement | undefined = $state();
 
 	let adventures: Location[] = $state([]);
 	let count = $derived(data?.props?.count ?? 0);
@@ -182,6 +183,10 @@
 		const target = `${url.pathname}${url.search}`;
 		await goto(target, { reset: false });
 		await invalidate('locations:list');
+		// The new page opens at its first card, not where the last one was left.
+		await tick();
+		resultsList?.focus({ preventScroll: true });
+		resultsList?.scrollIntoView({ block: 'start' });
 	}
 
 	function deleteAdventure(event: CustomEvent<string>) {
@@ -278,7 +283,7 @@
 </script>
 
 <svelte:head>
-	<title>{$t('locations.locations')}</title>
+	<title>{$t('locations.locations')} · AdventureLog</title>
 	<meta name="description" content="View your completed and planned adventures." />
 </svelte:head>
 
@@ -327,8 +332,7 @@
 										{$t('locations.my_locations')}
 									</h1>
 									<p class="text-sm text-base-content/60">
-										{count}
-										{$t('locations.locations')} • {getVisitedCount()}
+										{$t('locations.count', { values: { count } })} • {getVisitedCount()}
 										{$t('adventures.visited')} • {getPlannedCount()}
 										{$t('adventures.planned')}
 									</p>
@@ -360,7 +364,8 @@
 			</div>
 
 			<!-- Main Content -->
-			<div class="container mx-auto px-6 py-8">
+			<!-- Room under the list, so the + button never covers the last controls. -->
+			<div class="container mx-auto px-6 pt-8 pb-28">
 				{#if adventures.length === 0}
 					<div class="flex flex-col items-center justify-center py-16">
 						<div class="p-6 bg-base-200/50 rounded-2xl mb-6">
@@ -389,7 +394,9 @@
 				{:else}
 					<!-- Adventures Grid -->
 					<div
-						class="grid grid-cols-1 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6"
+						bind:this={resultsList}
+						tabindex="-1"
+						class="scroll-mt-4 outline-none grid grid-cols-1 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6"
 					>
 						{#each adventures as adventure (adventure.id)}
 							<LocationCard
@@ -409,20 +416,32 @@
 
 					<!-- Pagination -->
 					{#if totalPages > 1}
-						<div class="flex justify-center mt-12">
-							<div class="join bg-base-100 shadow-lg rounded-2xl p-2">
-								{#each Array.from({ length: totalPages }, (_, i) => i + 1) as page}
-									<button
-										class="join-item btn btn-sm {currentPage === page
-											? 'btn-primary'
-											: 'btn-ghost'}"
-										onclick={() => handleChangePage(page)}
-									>
-										{page}
-									</button>
-								{/each}
-							</div>
-						</div>
+						<nav
+							class="mt-12 flex items-center justify-center gap-2"
+							aria-label={$t('adventures.pages')}
+						>
+							<button
+								type="button"
+								class="btn"
+								disabled={currentPage <= 1}
+								onclick={() => handleChangePage(currentPage - 1)}
+							>
+								{$t('adventures.previous')}
+							</button>
+							<span class="px-2 text-sm whitespace-nowrap">
+								{$t('adventures.page_n_of_total', {
+									values: { n: currentPage, total: totalPages }
+								})}
+							</span>
+							<button
+								type="button"
+								class="btn"
+								disabled={currentPage >= totalPages}
+								onclick={() => handleChangePage(currentPage + 1)}
+							>
+								{$t('adventures.next')}
+							</button>
+						</nav>
 					{/if}
 				{/if}
 			</div>

@@ -65,7 +65,7 @@
 </script>
 
 <svelte:head>
-	<title>{title} (@{profile.username}) | AdventureLog</title>
+	<title>{title} (@{profile.username}) · AdventureLog</title>
 	<meta name="description" content={`${title}'s travels on AdventureLog`} />
 </svelte:head>
 

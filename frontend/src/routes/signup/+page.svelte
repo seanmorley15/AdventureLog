@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
+	import { translateCode } from '#lib/translate-code.js';
 	import FileImageBox from '~icons/mdi/file-image-box';
 	import ImageInfoModal from '#lib/components/ImageInfoModal.svelte';
 	import PasswordRequirements from '#lib/components/auth/PasswordRequirements.svelte';
@@ -46,7 +47,7 @@
 	<ImageInfoModal {background} on:close={() => (isImageInfoModalOpen = false)} />
 {/if}
 
-<div class="min-h-screen bg-base-200">
+<div class="min-h-[calc(100dvh-4rem)] bg-base-200">
 	{#if background.url}
 		<div
 			class="fixed inset-0 bg-cover bg-center bg-no-repeat"
@@ -54,13 +55,58 @@
 		></div>
 	{/if}
 
-	<div class="main-container relative z-10 min-h-screen flex items-center justify-center p-4">
+	<div
+		class="main-container relative z-10 min-h-[calc(100dvh-4rem)] flex items-center justify-center p-4"
+	>
 		<div class="w-full max-w-5xl">
 			<div class="card bg-base-100 shadow-2xl">
 				<div class="card-body p-0">
 					<div class="grid lg:grid-cols-2 min-h-[600px]">
 						<div class="p-8 lg:p-12 flex flex-col justify-center">
-							{#if !is_disabled}
+							{#if inviteSignup && !inviteSignup.valid}
+								<div class="text-center">
+									<div class="mb-6">
+										<div
+											class="w-16 h-16 mx-auto bg-warning/10 rounded-full flex items-center justify-center mb-4"
+										>
+											<svg
+												class="w-8 h-8 text-warning"
+												fill="none"
+												stroke="currentColor"
+												viewBox="0 0 24 24"
+											>
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
+												></path>
+											</svg>
+										</div>
+										<h1 class="text-4xl font-bold text-base-content mb-4">
+											{$t('auth.invite_invalid_title')}
+										</h1>
+										<p class="text-lg text-base-content/70 max-w-md mx-auto">
+											{#if inviteSignup.expired}
+												{$t('auth.invite_expired_desc')}
+											{:else if inviteSignup.accepted}
+												{$t('auth.invite_accepted_desc')}
+											{:else if inviteSignup.registered}
+												{$t('auth.invite_registered_desc')}
+											{:else}
+												{$t('auth.invite_invalid_desc')}
+											{/if}
+										</p>
+									</div>
+
+									<div class="mt-8 flex flex-wrap justify-center gap-3">
+										<a href="/login" class="btn btn-primary">{$t('auth.login')}</a>
+										{#if !is_disabled}
+											<a href="/signup" class="btn btn-outline">{$t('auth.signup')}</a>
+										{/if}
+									</div>
+								</div>
+							{:else if !is_disabled}
 								<div class="text-center mb-8">
 									<div class="mb-4">
 										<h1 class="text-3xl font-bold text-primary mb-1">AdventureLog</h1>
@@ -88,6 +134,7 @@
 												class="input w-full focus:input-primary"
 												placeholder={$t('auth.enter_username')}
 												autocomplete="username"
+												aria-invalid={page.form?.field === 'username' || undefined}
 												required
 											/>
 										</div>
@@ -101,6 +148,7 @@
 												class="input w-full focus:input-primary"
 												placeholder={$t('auth.enter_email')}
 												autocomplete="email"
+												aria-invalid={page.form?.field === 'email' || undefined}
 												value={inviteEmail}
 												readonly={!!inviteSignup?.valid}
 												required
@@ -223,8 +271,15 @@
 												<span>{$t('auth.user_email_verification_required')}</span>
 											</div>
 										{:else if page.form?.message}
-											<div class="alert alert-error mt-4">
-												<span>{$t(page.form.message, { values: page.form.values ?? {} })}</span>
+											<div class="alert alert-error mt-4" role="alert">
+												<span
+													>{translateCode(
+														$t,
+														page.form.message,
+														'auth.signup_error',
+														page.form.values
+													)}</span
+												>
 											</div>
 										{/if}
 
@@ -237,46 +292,6 @@
 											</a>
 										</div>
 									</form>
-								</div>
-							{:else if inviteSignup && !inviteSignup.valid}
-								<div class="text-center">
-									<div class="mb-6">
-										<div
-											class="w-16 h-16 mx-auto bg-warning/10 rounded-full flex items-center justify-center mb-4"
-										>
-											<svg
-												class="w-8 h-8 text-warning"
-												fill="none"
-												stroke="currentColor"
-												viewBox="0 0 24 24"
-											>
-												<path
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													stroke-width="2"
-													d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
-												></path>
-											</svg>
-										</div>
-										<h1 class="text-4xl font-bold text-base-content mb-4">
-											{$t('auth.invite_invalid_title')}
-										</h1>
-										<p class="text-lg text-base-content/70 max-w-md mx-auto">
-											{#if inviteSignup.expired}
-												{$t('auth.invite_expired_desc')}
-											{:else if inviteSignup.accepted}
-												{$t('auth.invite_accepted_desc')}
-											{:else if inviteSignup.registered}
-												{$t('auth.invite_registered_desc')}
-											{:else}
-												{$t('auth.invite_invalid_desc')}
-											{/if}
-										</p>
-									</div>
-
-									<div class="mt-8">
-										<a href="/login" class="btn btn-primary">{$t('auth.login')}</a>
-									</div>
 								</div>
 							{:else}
 								<div class="text-center">
@@ -343,7 +358,7 @@
 </div>
 
 <svelte:head>
-	<title>Sign Up | AdventureLog</title>
+	<title>{$t('auth.signup')} · AdventureLog</title>
 	<meta
 		name="description"
 		content="Sign up for AdventureLog to explore the world and document your adventures!"

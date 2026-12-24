@@ -45,14 +45,14 @@
 		{#if local}
 			<span class="text-sm text-base-content/50 truncate block">{local}</span>
 		{/if}
-		<span class="text-sm text-base-content/50 font-mono sm:hidden">{country.country_code}</span>
+		<span class="text-sm text-base-content/50 font-mono xl:hidden">{country.country_code}</span>
 	</div>
 
-	<span class="hidden md:block text-sm text-base-content/60 truncate">
+	<span class="hidden xl:block text-sm text-base-content/60 truncate">
 		{country.subregion ?? '—'}
 	</span>
 
-	<span class="hidden md:inline-flex items-center gap-1.5 text-sm text-base-content/60 truncate">
+	<span class="hidden xl:inline-flex items-center gap-1.5 text-sm text-base-content/60 truncate">
 		{#if country.capital}
 			<MapMarkerStar class="w-4 h-4 shrink-0 opacity-60" />
 			{country.capital}
@@ -61,7 +61,7 @@
 		{/if}
 	</span>
 
-	<div class="hidden sm:flex items-center gap-2">
+	<div class="hidden xl:flex items-center gap-2">
 		<progress
 			class="progress progress-primary progress-sm flex-1 min-w-0"
 			value={country.num_visits}
@@ -76,7 +76,7 @@
 		{#if visitStatus === 'complete'}
 			<span class="badge badge-success badge-sm gap-1">
 				<Check class="w-3.5 h-3.5" />
-				<span class="hidden lg:inline">{$t('adventures.visited')}</span>
+				<span class="hidden xl:inline">{$t('adventures.visited')}</span>
 			</span>
 		{:else if visitStatus === 'partial'}
 			<span class="badge badge-warning badge-sm gap-1">
@@ -84,7 +84,9 @@
 				{progressPct}%
 			</span>
 		{:else}
-			<span class="badge badge-ghost badge-sm">{$t('adventures.not_visited')}</span>
+			<span class="badge badge-ghost badge-sm hidden sm:inline-flex"
+				>{$t('adventures.not_visited')}</span
+			>
 		{/if}
 	</div>
 
@@ -93,12 +95,13 @@
 
 <style>
 	.country-row {
-		grid-template-columns: 3rem 1fr 9rem 8rem 8rem 6rem 1.5rem;
+		grid-template-columns: 3rem minmax(0, 1fr) auto 1.5rem;
 	}
 
-	@media (max-width: 768px) {
+	/* The full table, as its heading in the World Travel page, once every column fits. */
+	@media (min-width: 80rem) {
 		.country-row {
-			grid-template-columns: 3rem 1fr auto 1.5rem;
+			grid-template-columns: 3rem minmax(12rem, 1fr) 9rem 8rem 8rem 6rem 1.5rem;
 		}
 	}
 </style>

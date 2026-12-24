@@ -152,9 +152,9 @@
 {#if isWarningModalOpen}
 	<DeleteWarning
 		title={$t('adventures.delete_checklist')}
-		button_text={$t('adventures.delete')}
+		button_text={$t('adventures.delete_checklist')}
 		description={$t('adventures.checklist_delete_confirm')}
-		is_warning={false}
+		is_delete={true}
 		on:close={() => (isWarningModalOpen = false)}
 		on:confirm={deleteChecklist}
 	/>

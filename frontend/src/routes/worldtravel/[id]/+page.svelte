@@ -275,9 +275,7 @@
 </script>
 
 <svelte:head>
-	<title
-		>{data.props && data.props.country ? `Regions in ${data.props.country.name}` : 'Regions'}</title
-	>
+	<title>{data.props?.country?.name ?? $t('navbar.worldtravel')} · AdventureLog</title>
 	<meta
 		name="description"
 		content="View the regions in countries and mark them visited to track your world travel."

@@ -256,7 +256,7 @@
 </script>
 
 <svelte:head>
-	<title>{region ? `Cities in ${region.name}` : 'Cities'}</title>
+	<title>{region?.name ?? $t('navbar.worldtravel')} · AdventureLog</title>
 	<meta
 		name="description"
 		content="View the cities in regions and mark them visited to track your world travel."
@@ -464,7 +464,7 @@
 				{:else}
 					<div class="card bg-base-100 shadow-xl overflow-hidden">
 						<div
-							class="hidden sm:grid items-center gap-3 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-base-content/50 bg-base-200/50 border-b border-base-300 city-header"
+							class="hidden xl:grid items-center gap-3 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-base-content/50 bg-base-200/50 border-b border-base-300 city-header"
 						>
 							<span></span>
 							<span>{$t('adventures.city')}</span>

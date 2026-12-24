@@ -5,6 +5,7 @@
 	import ClockIcon from '~icons/mdi/clock';
 	import OpenInNew from '~icons/mdi/open-in-new';
 	import FolderIcon from '~icons/mdi/folder';
+	import { openModal, stopEscape } from '#lib/modal-dialog.js';
 	import { renderMarkdown } from '#lib/markdown.js';
 	import type { CalendarDisplayEvent } from '#lib/calendar/types.js';
 
@@ -33,8 +34,12 @@
 </script>
 
 {#if show && event}
-	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<div class="modal modal-open">
+	<dialog
+		class="modal"
+		aria-labelledby="event-details-title"
+		onkeydown={stopEscape}
+		{@attach openModal(() => onClose())}
+	>
 		<div
 			class="modal-box max-w-3xl p-0 bg-base-100 border border-base-300 shadow-2xl max-h-[90vh] flex flex-col"
 		>
@@ -50,7 +55,7 @@
 						</div>
 						<div class="space-y-1 min-w-0">
 							<p class="text-xs uppercase tracking-wide font-semibold opacity-80">{typeLabel}</p>
-							<h3 class="text-2xl font-bold leading-tight truncate">
+							<h3 id="event-details-title" class="text-2xl font-bold leading-tight truncate">
 								{event.extendedProps?.adventureName || event.title}
 							</h3>
 							<div class="flex flex-wrap gap-2 mt-2">
@@ -70,7 +75,12 @@
 							</div>
 						</div>
 					</div>
-					<button class="btn btn-ghost btn-sm btn-circle shrink-0" onclick={onClose}>
+					<button
+						type="button"
+						class="btn btn-ghost btn-sm btn-circle shrink-0"
+						aria-label={$t('about.close')}
+						onclick={onClose}
+					>
 						<CloseIcon class="w-5 h-5" />
 					</button>
 				</div>
@@ -154,8 +164,7 @@
 				</div>
 			</div>
 		</div>
-		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="modal-backdrop" onclick={onClose}></div>
-	</div>
+		<button type="button" class="modal-backdrop" aria-label={$t('about.close')} onclick={onClose}
+		></button>
+	</dialog>
 {/if}

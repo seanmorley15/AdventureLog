@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { createEventDispatcher, onMount, tick, untrack } from 'svelte';
+	import { createEventDispatcher, onMount, untrack } from 'svelte';
 	import type { Collection, DuplicateLocationMatch, Location, User } from '#lib/types.js';
 	import { t } from 'svelte-i18n';
 	import { normalizeBasemapType } from '#lib';
@@ -11,6 +11,7 @@
 	import LocationDetails from './LocationDetails.svelte';
 	import LocationMedia from './LocationMedia.svelte';
 	import LocationVisits from './LocationVisits.svelte';
+	import DiscardConfirm from '../shared/DiscardConfirm.svelte';
 
 	const dispatch = createEventDispatcher();
 
@@ -19,11 +20,9 @@
 
 	let modal: HTMLDialogElement;
 	let details: ReturnType<typeof LocationDetails> | null = $state(null);
-	let modalBox: HTMLDivElement;
+	let visitsStep: ReturnType<typeof LocationVisits> | null = $state(null);
+	let discard: ReturnType<typeof DiscardConfirm> | null = $state(null);
 	let confirmingDiscard = $state(false);
-	let keepEditingButton: HTMLButtonElement | null = $state(null);
-	let discardButton: HTMLButtonElement | null = $state(null);
-	let focusBeforeDiscard: HTMLElement | null = null;
 	let googleMapsEnabled = $state(false);
 	let pendingGooglePhotoUrls: string[] = $state([]);
 
@@ -133,13 +132,15 @@
 		})
 	);
 
-	// Details stays mounted, hidden, on Media and Visits: unsaved edits are there on coming back and
-	// still count when closing. Quick Start starts the form over.
+	// Details and Visits stay mounted, hidden, on the other steps: unsaved edits are there on coming
+	// back and still count when closing. Quick Start starts the form over.
 	let keepDetails = $state(initialStepIndex === 1);
+	let keepVisits = $state(initialStepIndex === 3);
 
 	function setStep(stepIndex: number) {
 		if (stepIndex === 1) keepDetails = true;
-		else if (stepIndex === 0) keepDetails = false;
+		else if (stepIndex === 3) keepVisits = true;
+		else if (stepIndex === 0) keepDetails = keepVisits = false;
 		steps = steps.map((step, index) => ({
 			...step,
 			selected: index === stepIndex
@@ -304,6 +305,15 @@
 		location.rating_summary = full.rating_summary;
 		location.images = full.images;
 		location.visits = full.visits;
+		location.is_visited = full.is_visited;
+	}
+
+	// The last reread, so closing right after a save hands the parent the location as it is now.
+	let rereading: Promise<void> | null = null;
+
+	function visitsChanged() {
+		didSave = true;
+		rereading = reread();
 	}
 
 	// Escape can reach close() twice (the box's keydown, then the dialog's own cancel): tell the parent once.
@@ -321,9 +331,13 @@
 	// first (asking over unsaved edits) and open it once closed.
 	let openAfterClose: string | null = null;
 
+	function requestClose() {
+		void discard?.requestClose();
+	}
+
 	function openExisting(match: DuplicateLocationMatch) {
 		openAfterClose = `/locations/${match.id}`;
-		void requestClose();
+		requestClose();
 	}
 
 	function close() {
@@ -341,56 +355,6 @@
 		dispatch('close');
 		if (openAfterClose) openLocationHref(openAfterClose);
 	}
-
-	// Escape, the dialog's cancel and X ask first when the Details step has unsaved edits.
-	// Focus stays in the box while the confirm shows: every later Escape is the box's keydown, never
-	// a dialog cancel the browser may refuse to let us prevent.
-	async function requestClose() {
-		if (confirmingDiscard) return;
-		if (details?.isDirty()) {
-			focusBeforeDiscard = document.activeElement as HTMLElement | null;
-			confirmingDiscard = true;
-			await tick();
-			keepEditingButton?.focus();
-			return;
-		}
-		close();
-	}
-
-	// Back to where the user was, or to the box, so focus never drops to the page.
-	async function keepEditing() {
-		confirmingDiscard = false;
-		openAfterClose = null;
-		const target = focusBeforeDiscard;
-		focusBeforeDiscard = null;
-		// The form stays inert, and cannot take focus, until the confirm is gone from the DOM.
-		await tick();
-		if (target?.isConnected && target !== document.body) {
-			target.focus();
-		} else {
-			modalBox.focus();
-		}
-	}
-
-	function handleEscape() {
-		if (confirmingDiscard) {
-			keepEditing();
-			return;
-		}
-		requestClose();
-	}
-
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			// Handled here, so the dialog does not also fire its cancel for the same press.
-			event.preventDefault();
-			handleEscape();
-		} else if (event.key === 'Tab' && confirmingDiscard) {
-			// The confirm's two buttons are the only stops while it shows.
-			event.preventDefault();
-			(document.activeElement === keepEditingButton ? discardButton : keepEditingButton)?.focus();
-		}
-	}
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -400,26 +364,16 @@
 <dialog
 	id="my_modal_1"
 	class="modal modal-bottom md:modal-middle backdrop-blur-xs"
-	oncancel={(event) => {
-		// The browser may make a repeated cancel non-cancelable and close the dialog anyway: then close
-		// for real, so the parent is told.
-		if (!event.cancelable) {
-			close();
-			return;
-		}
-		event.preventDefault();
-		handleEscape();
-	}}
+	oncancel={(event) => discard?.handleCancel(event)}
 	onclose={close}
 >
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
 		class="modal-box location-modal-box relative w-11/12 max-w-6xl bg-base-100 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
-		bind:this={modalBox}
 		role="dialog"
 		aria-labelledby="location-modal-title"
-		onkeydown={handleKeydown}
+		onkeydown={(event) => discard?.handleKeydown(event)}
 		tabindex="0"
 	>
 		<div
@@ -648,64 +602,37 @@
 					defaultDate={immichDefaultDate}
 				/>
 			{/if}
-			{#if steps[3].selected}
-				<LocationVisits
-					bind:visits={location.visits}
-					bind:trails={location.trails}
-					objectId={location.id}
-					ownerUuid={location.user?.uuid ?? user?.uuid ?? null}
-					on:back={() => setStep(2)}
-					on:close={requestClose}
-					on:visitAdded={() => {
-						didSave = true;
-						void reread();
-					}}
-					on:visitRemoved={() => {
-						didSave = true;
-						void reread();
-					}}
-					on:photosChanged={() => void reread()}
-					measurementSystem={user?.measurement_system || 'metric'}
-					{collection}
-				/>
+			{#if keepVisits}
+				<div class:hidden={!steps[3].selected}>
+					<LocationVisits
+						bind:this={visitsStep}
+						bind:visits={location.visits}
+						bind:trails={location.trails}
+						objectId={location.id}
+						ownerUuid={location.user?.uuid ?? user?.uuid ?? null}
+						on:back={() => setStep(2)}
+						on:close={async () => {
+							await rereading;
+							requestClose();
+						}}
+						on:visitAdded={visitsChanged}
+						on:visitRemoved={visitsChanged}
+						on:photosChanged={() => void reread()}
+						measurementSystem={user?.measurement_system || 'metric'}
+						{collection}
+					/>
+				</div>
 			{/if}
 		</div>
 
-		{#if confirmingDiscard}
-			<div
-				class="absolute inset-0 z-50 flex items-center justify-center bg-base-300/70 p-4 backdrop-blur-xs"
-			>
-				<div
-					class="card w-full max-w-sm bg-base-100 border border-base-300 shadow-2xl"
-					role="alertdialog"
-					aria-modal="true"
-					aria-labelledby="discard-changes-title"
-					aria-describedby="discard-changes-body"
-				>
-					<div class="card-body gap-3">
-						<h2 id="discard-changes-title" class="card-title">
-							{$t('adventures.discard_changes_title')}
-						</h2>
-						<p id="discard-changes-body" class="text-base-content/80">
-							{$t('adventures.discard_changes_body')}
-						</p>
-						<div class="card-actions justify-end">
-							<button
-								bind:this={keepEditingButton}
-								type="button"
-								class="btn btn-ghost"
-								onclick={keepEditing}
-							>
-								{$t('adventures.keep_editing')}
-							</button>
-							<button bind:this={discardButton} type="button" class="btn btn-error" onclick={close}>
-								{$t('adventures.discard')}
-							</button>
-						</div>
-					</div>
-				</div>
-			</div>
-		{/if}
+		<DiscardConfirm
+			bind:this={discard}
+			bind:open={confirmingDiscard}
+			isDirty={() => Boolean(details?.isDirty() || visitsStep?.hasDraft())}
+			onClose={close}
+			onKeep={() => (openAfterClose = null)}
+			body={$t('adventures.discard_changes_body')}
+		/>
 	</div>
 </dialog>
 

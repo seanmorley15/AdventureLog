@@ -73,23 +73,23 @@
 
 	<span class="font-semibold truncate min-w-0">{city.name}</span>
 
-	<span class="hidden sm:block text-sm text-base-content/60 truncate">
+	<span class="hidden xl:block text-sm text-base-content/60 truncate">
 		{city.region_name}
 	</span>
 
-	<span class="hidden md:block text-sm text-base-content/50 truncate">
+	<span class="hidden xl:block text-sm text-base-content/50 truncate">
 		{city.country_name}
 	</span>
 </div>
 
 <style>
 	.city-row {
-		grid-template-columns: 2.5rem 1fr 9rem 7rem;
+		grid-template-columns: 2.5rem minmax(0, 1fr);
 	}
 
-	@media (max-width: 768px) {
+	@media (min-width: 80rem) {
 		.city-row {
-			grid-template-columns: 2.5rem 1fr;
+			grid-template-columns: 2.5rem minmax(12rem, 1fr) 9rem 7rem;
 		}
 	}
 </style>

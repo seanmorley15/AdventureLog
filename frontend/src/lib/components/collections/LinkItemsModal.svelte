@@ -310,7 +310,7 @@
 					{$t('itinerary.no_matching_items')}
 				</p>
 			{:else}
-				<div class="grid gap-2 md:grid-cols-2">
+				<div class="grid grid-cols-1 gap-2 md:grid-cols-2">
 					{#each visible as row (`${row.type}:${row.id}`)}
 						{@const key = `${row.type}:${row.id}`}
 						{@const where = placementLabel.get(row.id)}
@@ -345,7 +345,7 @@
 								<p class="truncate font-semibold">{row.name}</p>
 								<div class="flex flex-wrap items-center gap-1.5">
 									{#if row.detail}
-										<span class="truncate text-xs text-base-content/60">{row.detail}</span>
+										<span class="min-w-0 truncate text-xs text-base-content/60">{row.detail}</span>
 									{/if}
 									{#if where}
 										{#each where as label, index (index)}

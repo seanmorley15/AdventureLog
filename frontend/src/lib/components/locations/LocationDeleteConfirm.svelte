@@ -55,9 +55,9 @@
 {#if warning}
 	<DeleteWarning
 		title={$t('adventures.delete_location')}
-		button_text={$t('adventures.delete')}
+		button_text={$t('adventures.delete_location')}
 		{description}
-		is_warning={true}
+		is_delete={true}
 		on:close={onclose}
 		on:confirm={confirm}
 	/>

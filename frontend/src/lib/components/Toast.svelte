@@ -56,7 +56,7 @@
 			case 'success':
 				return `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>`;
 			case 'error':
-				return `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>`;
+				return `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
 			case 'warning':
 				return `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>`;
 			case 'info':
@@ -69,11 +69,11 @@
 
 <div
 	bind:this={container}
-	class="toast toast-bottom toast-end bottom-28! z-[9999] gap-3 max-w-md px-4"
+	class="toast toast-bottom toast-end bottom-28! z-[9999] gap-3 px-4 whitespace-normal max-sm:inset-x-0 max-sm:w-full max-sm:max-w-none sm:max-w-md"
 >
 	{#each toastList as { type, message, id, action } (id)}
 		<div
-			class="alert alert-{type} shadow-2xl backdrop-blur-xs rounded-2xl border-0 min-w-80 max-w-md animate-in slide-in-from-right-5 fade-in duration-300"
+			class="alert alert-{type} shadow-2xl backdrop-blur-xs rounded-2xl border-0 w-full sm:min-w-80 animate-in slide-in-from-right-5 fade-in duration-300"
 			role="alert"
 		>
 			<div class="flex items-center gap-4 w-full py-1">
@@ -101,7 +101,7 @@
 
 				<!-- Close Button -->
 				<button
-					class="btn btn-ghost btn-sm btn-circle opacity-70 hover:opacity-100 transition-opacity shrink-0 -mr-1"
+					class="btn btn-ghost btn-sm btn-circle opacity-70 hover:opacity-100 transition-opacity shrink-0 ml-auto -mr-1"
 					onclick={() => removeToast(id)}
 					aria-label="Close notification"
 				>

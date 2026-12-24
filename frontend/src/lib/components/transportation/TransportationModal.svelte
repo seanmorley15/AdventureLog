@@ -44,6 +44,7 @@
 	import { t } from 'svelte-i18n';
 	import Plane from '~icons/mdi/airplane';
 	import MediaStep from '../shared/MediaStep.svelte';
+	import DiscardConfirm from '../shared/DiscardConfirm.svelte';
 	import TransportationDetails from './TransportationDetails.svelte';
 
 	const dispatch = createEventDispatcher();
@@ -52,6 +53,9 @@
 	let storedInitialVisitDate: string | null = $state(null);
 
 	let modal: HTMLDialogElement;
+	let details: ReturnType<typeof TransportationDetails> | null = $state(null);
+	let discard: ReturnType<typeof DiscardConfirm> | null = $state(null);
+	let confirmingDiscard = $state(false);
 
 	// Whether a save/create occurred during this modal session
 	let didSave = $state(false);
@@ -173,26 +177,30 @@
 		dispatch('close');
 	}
 
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			close();
-		}
+	// Escape, X and Done ask first when the Details step has unsaved edits.
+	function requestClose() {
+		void discard?.requestClose();
 	}
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<dialog id="transportation_modal" class="modal modal-bottom md:modal-middle backdrop-blur-xs">
+<dialog
+	id="transportation_modal"
+	class="modal modal-bottom md:modal-middle backdrop-blur-xs"
+	oncancel={(event) => discard?.handleCancel(event)}
+>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
-		class="modal-box transportation-modal-box w-11/12 max-w-6xl bg-gradient-to-br from-base-100 via-base-100 to-base-200 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
+		class="modal-box transportation-modal-box relative w-11/12 max-w-6xl bg-gradient-to-br from-base-100 via-base-100 to-base-200 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
 		role="dialog"
-		onkeydown={handleKeydown}
+		onkeydown={(event) => discard?.handleKeydown(event)}
 		tabindex="0"
 	>
 		<!-- Header Section - Following adventurelog pattern -->
 		<div
 			class="shrink-0 bg-base-100/90 backdrop-blur-lg border-b border-base-300 px-4 md:px-6 py-3 md:py-4"
+			inert={confirmingDiscard}
 		>
 			<div class="flex items-center justify-between gap-3">
 				<div class="flex items-center gap-3 min-w-0">
@@ -269,7 +277,7 @@
 					class="btn btn-ghost btn-square shrink-0"
 					aria-label={$t('about.close')}
 					title={$t('about.close')}
-					onclick={close}
+					onclick={requestClose}
 				>
 					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path
@@ -283,9 +291,14 @@
 			</div>
 		</div>
 
-		<div class="flex-1 min-h-0 overflow-hidden [&>*]:h-full [&>*]:min-h-0">
-			{#if steps[0].selected}
+		<div
+			class="flex-1 min-h-0 overflow-hidden [&>*]:h-full [&>*]:min-h-0"
+			inert={confirmingDiscard}
+		>
+			<!-- Stays mounted, hidden, on Media: unsaved edits are there on coming back. -->
+			<div class:hidden={!steps[0].selected}>
 				<TransportationDetails
+					bind:this={details}
 					currentUser={user}
 					initialTransportation={transportation}
 					{collection}
@@ -314,7 +327,7 @@
 					}}
 					initialVisitDate={storedInitialVisitDate}
 				/>
-			{/if}
+			</div>
 			{#if steps[1].selected && transportation}
 				<MediaStep
 					bind:images={transportation.images}
@@ -324,7 +337,7 @@
 						steps[1].selected = false;
 						steps[0].selected = true;
 					}}
-					on:close={() => close()}
+					on:close={requestClose}
 					itemId={transportation.id}
 					contentType="transportation"
 					start_date={transportation.date}
@@ -333,6 +346,13 @@
 				/>
 			{/if}
 		</div>
+
+		<DiscardConfirm
+			bind:this={discard}
+			bind:open={confirmingDiscard}
+			isDirty={() => details?.isDirty() ?? false}
+			onClose={close}
+		/>
 	</div>
 </dialog>
 
