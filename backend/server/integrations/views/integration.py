@@ -39,6 +39,7 @@ class IntegrationStatusView(APIView):
                 # Links such as a place's spot on the Immich map (#1117).
                 'web_url': immich_web_url(immich.server_url) if immich else None,
             },
+            'photon': bool(settings.PHOTON_URL),
             'google_maps': settings.GOOGLE_MAPS_API_KEY != '',
             'strava': {
                 'global': settings.STRAVA_CLIENT_ID != '' and settings.STRAVA_CLIENT_SECRET != '',

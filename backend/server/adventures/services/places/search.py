@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 
 from django.conf import settings
 
+from adventures.providers import photon
 from adventures.providers.places.google import search_places as google_search
 from adventures.providers.places.osm import search_places as osm_search
 from adventures.services.places.photos import proxy_photo_url
@@ -168,7 +169,9 @@ def _normalize_google_search_results(places: List[Dict[str, Any]]) -> List[Dict[
     return normalized
 
 
-def _normalize_osm_search_results(results: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _normalize_osm_search_results(
+    results: List[Dict[str, Any]], provider: str = "osm"
+) -> List[Dict[str, Any]]:
     normalized: List[Dict[str, Any]] = []
 
     for item in results or []:
@@ -191,8 +194,8 @@ def _normalize_osm_search_results(results: List[Dict[str, Any]]) -> List[Dict[st
                 review_count=None,
                 photos=[],
                 addresstype=item.get("addresstype"),
-                provider="osm",
-                powered_by="nominatim",
+                provider=provider,
+                powered_by="nominatim" if provider == "osm" else provider,
             ).to_dict()
         )
 
@@ -298,6 +301,20 @@ def search_places(
             provider_used=None,
             results=[],
             error="Query parameter is required",
+        )
+
+    if settings.PHOTON_URL:
+        if _query_looks_like_coordinates(normalized_query):
+            lat, lon = map(float, normalized_query.split(","))
+            payload = photon.reverse_geocode(lat, lon, language)
+        else:
+            payload = photon.search_places(normalized_query, max_results, language)
+        results = _normalize_osm_search_results(payload.data or [], provider="photon")
+        return ProviderSearchResult(
+            provider_used="photon" if results else None,
+            providers_attempted=["photon"],
+            results=results,
+            error=None if results else payload.error or "No locations found for the given query.",
         )
 
     providers_attempted: List[str] = []

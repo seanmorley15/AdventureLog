@@ -200,7 +200,19 @@
 						<h2 class="font-semibold text-sm">{$t('about.attributions')}</h2>
 					</div>
 					<div class="space-y-2 text-sm text-base-content/70">
-						{#if integrations?.google_maps}
+						{#if integrations?.photon}
+							<p class="m-0">
+								{$t('about.nominatim_1')}
+								<a
+									href="https://github.com/komoot/photon"
+									target="_blank"
+									rel="noopener noreferrer"
+									class="link link-primary font-medium"
+								>
+									Photon (OpenStreetMap)
+								</a>
+							</p>
+						{:else if integrations?.google_maps}
 							<p class="m-0">
 								{$t('about.nominatim_1')}
 								<a

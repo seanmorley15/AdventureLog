@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	coordinatePlaceholderName,
+	formatProviderLabel,
 	nameAfterEnrichment,
 	placeFromSearchParams,
 	placeMapUrl,
@@ -9,6 +10,11 @@ import {
 	quickAddLodging,
 	recommendationToQuickAddPayload
 } from './places';
+
+it('credits OpenStreetMap for both Photon and Nominatim', () => {
+	expect(formatProviderLabel('photon')).toBe('Photon (OpenStreetMap)');
+	expect(formatProviderLabel('osm')).toBe('OpenStreetMap');
+});
 
 const place = {
 	id: 'p1',

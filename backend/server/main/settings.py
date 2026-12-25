@@ -442,7 +442,7 @@ WIKIPEDIA_DESC_CACHE_TIMEOUT = int(getenv('WIKIPEDIA_DESC_CACHE_TIMEOUT', str(60
 WIKIPEDIA_SUMMARY_CACHE_TIMEOUT = int(getenv('WIKIPEDIA_SUMMARY_CACHE_TIMEOUT', str(60 * 60 * 24 * 7)))
 EXTERNAL_API_CACHE_TIMEOUT = int(getenv('EXTERNAL_API_CACHE_TIMEOUT', str(60 * 60 * 24)))
 # Google Maps Platform results are cached for at most this long (their terms limit caching).
-# Seconds OpenStreetMap lookups (Nominatim, Overpass) are cached. Google results are never
+# Seconds OpenStreetMap lookups (Nominatim, Photon, Overpass) are cached. Google results are never
 # cached: its terms allow caching only place IDs and coordinates.
 OSM_CACHE_TIMEOUT = int(getenv('OSM_CACHE_TIMEOUT', str(60 * 60 * 24)))
 
@@ -699,5 +699,7 @@ COUNTRY_REGION_JSON_VERSION = 'v5.2.0'
 
 # External service keys (do not hardcode secrets)
 GOOGLE_MAPS_API_KEY = getenv('GOOGLE_MAPS_API_KEY', '')
+PHOTON_URL = getenv('PHOTON_URL', '').strip()
+PHOTON_API_KEY = getenv('PHOTON_API_KEY', '').strip()
 STRAVA_CLIENT_ID = getenv('STRAVA_CLIENT_ID', '')
 STRAVA_CLIENT_SECRET = getenv('STRAVA_CLIENT_SECRET', '')

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
+	import { formatProviderLabel } from '#lib/map/places.js';
 	import FullMap from '#lib/components/map/FullMap.svelte';
 	import { Marker } from 'svelte-maplibre';
 	import { t } from 'svelte-i18n';
@@ -101,17 +102,6 @@
 
 	function isFiniteCoordinatePair(lat: unknown, lng: unknown): boolean {
 		return Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
-	}
-
-	function formatProviderLabel(provider?: string | null): string | null {
-		const normalized = (provider || '').trim().toLowerCase();
-		if (!normalized) return null;
-		if (normalized === 'google') return 'Google Maps';
-		if (normalized === 'osm' || normalized === 'nominatim') return 'OpenStreetMap';
-		if (normalized === 'mixed') return 'Google Maps + OpenStreetMap';
-		if (normalized === 'google+wikipedia') return 'Google Maps + Wikipedia';
-		if (normalized === 'wikipedia') return 'Wikipedia';
-		return provider || null;
 	}
 
 	// Track any provided codes (airport / station / etc)
