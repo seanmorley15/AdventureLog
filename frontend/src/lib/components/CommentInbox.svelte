@@ -203,10 +203,10 @@
 	});
 </script>
 
-<div bind:this={root} class="dropdown dropdown-end z-[999]" class:dropdown-open={open}>
+<div bind:this={root} class="dropdown dropdown-end" class:dropdown-open={open}>
 	<button
 		type="button"
-		class="btn btn-ghost btn-sm btn-square indicator"
+		class="btn btn-ghost btn-square relative"
 		aria-label={$t('comments.inbox_title')}
 		title={$t('comments.inbox_title')}
 		aria-haspopup="dialog"
@@ -216,7 +216,8 @@
 		onclick={toggle}
 	>
 		{#if unread > 0}
-			<span class="indicator-item badge badge-primary badge-xs">{unread > 99 ? '99+' : unread}</span
+			<span class="absolute -top-1 -right-1 badge badge-primary badge-xs"
+				>{unread > 99 ? '99+' : unread}</span
 			>
 		{/if}
 		<BellOutline class="h-5 w-5" />
@@ -226,7 +227,7 @@
 		<div
 			id={panelId}
 			bind:this={panel}
-			class="dropdown-content z-[999] mt-3 w-80 max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:mt-0 max-sm:w-auto rounded-2xl border border-base-300 bg-base-100 p-3 shadow-2xl focus:outline-none"
+			class="dropdown-content mt-2 w-80 max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:mt-0 max-sm:w-auto rounded-box border border-base-300 bg-base-100 p-3 shadow-lg focus:outline-none"
 			role="dialog"
 			aria-labelledby="{panelId}-title"
 			tabindex="-1"
@@ -235,7 +236,11 @@
 			<div class="mb-2 flex items-center justify-between gap-2 px-1">
 				<h2 id="{panelId}-title" class="font-semibold">{$t('comments.inbox_title')}</h2>
 				{#if unread > 0}
-					<button type="button" class="btn btn-ghost btn-xs gap-1" onclick={markRead}>
+					<button
+						type="button"
+						class="btn btn-ghost btn-xs gap-1 text-sm font-normal"
+						onclick={markRead}
+					>
 						<CheckAll class="h-4 w-4" />
 						{$t('comments.mark_read')}
 					</button>
@@ -250,7 +255,7 @@
 					{$t('comments.inbox_empty')}
 				</p>
 			{:else}
-				<div class="max-h-[60vh] overflow-y-auto">
+				<div class="max-h-[60vh] overflow-y-auto mask-b-from-[calc(100%-1.5rem)] pb-5">
 					{#if shownNotifications.length > 0}
 						<h3 class="px-1 pt-1 text-xs font-semibold uppercase text-base-content/70">
 							{$t('notifications.section_title')}

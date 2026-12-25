@@ -47,7 +47,7 @@
 	<ImageInfoModal {background} on:close={() => (isImageInfoModalOpen = false)} />
 {/if}
 
-<div class="min-h-[calc(100dvh-4rem)] bg-base-200">
+<div class="min-h-[calc(100dvh-var(--navbar-height))] bg-base-200">
 	{#if background.url}
 		<div
 			class="fixed inset-0 bg-cover bg-center bg-no-repeat"
@@ -56,7 +56,7 @@
 	{/if}
 
 	<div
-		class="main-container relative z-10 min-h-[calc(100dvh-4rem)] flex items-center justify-center p-4"
+		class="main-container relative z-10 min-h-[calc(100dvh-var(--navbar-height))] flex items-center justify-center p-4"
 	>
 		<div class="w-full max-w-5xl">
 			<div class="card bg-base-100 shadow-2xl">

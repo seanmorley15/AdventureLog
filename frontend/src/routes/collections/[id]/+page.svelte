@@ -1380,7 +1380,7 @@
 
 {#if collection && storyMode}
 	<!-- Same height as the workspace, so the story column scrolls and the map stays. -->
-	<div class="flex h-[calc(100dvh-4.75rem)] min-h-0 flex-col">
+	<div class="flex h-[calc(100dvh-var(--navbar-height))] min-h-0 flex-col">
 		{#if collection.story_preview}
 			<div
 				class="relative z-30 flex shrink-0 flex-wrap items-center gap-2 border-b border-base-300 bg-info/15 px-4 py-2 text-sm"
@@ -1417,7 +1417,7 @@
 	<div
 		class={catalogView
 			? 'min-h-screen bg-gradient-to-b from-base-200 via-base-100 to-base-200'
-			: 'flex h-[calc(100dvh-4.75rem)] min-h-0 flex-col'}
+			: 'flex h-[calc(100dvh-var(--navbar-height))] min-h-0 flex-col'}
 	>
 		<header class="relative z-[100] shrink-0 bg-base-100">
 			{#if coverImage}
@@ -2048,7 +2048,7 @@
 
 				<!-- Sidebar belongs to the item catalog. Planner, map, and calendar use the full width. -->
 				{#if catalogView}
-					<div class="space-y-4 lg:col-span-1 lg:sticky lg:top-4">
+					<div class="space-y-4 lg:col-span-1 lg:sticky lg:top-20">
 						<!-- Progress Tracker (only for folder views) -->
 						{#if isFolderView && collection.locations && collection.locations.length > 0}
 							{@const visitedCount = collection.locations.filter((l) => l.is_visited).length}

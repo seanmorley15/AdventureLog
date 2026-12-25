@@ -1,4 +1,6 @@
 <script lang="ts">
+	import AccountGroup from '~icons/mdi/account-group';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { createEventDispatcher } from 'svelte';
 	import { duplicateErrorMessage } from '#lib/location-duplicate.js';
 	import { openLocationDrawer } from '#lib/location-drawer.svelte.js';
@@ -42,7 +44,7 @@
 	import RemoveStopConfirm from '../collections/RemoveStopConfirm.svelte';
 	import DeleteWarning from '../DeleteWarning.svelte';
 	import CardCarousel from '../CardCarousel.svelte';
-	import CardActionsMenu from './parts/CardActionsMenu.svelte';
+	import Menu from '../shared/Menu.svelte';
 	import CardRating from './parts/CardRating.svelte';
 	import { ratedVisitCount, shownRating } from '#lib/rating.js';
 	import CardVisibility from './parts/CardVisibility.svelte';
@@ -397,50 +399,42 @@
 
 {#if pickingTravelers}
 	<!-- Closing (Close, Escape, the backdrop) or a saved visit takes it away. -->
-	<dialog
-		class="modal"
-		aria-labelledby="mark-visited-{uid}"
-		{@attach (node: HTMLDialogElement) => node.showModal()}
-		onclose={() => (pickingTravelers = false)}
+	<AppDialog
+		size="sm"
+		icon={AccountGroup}
+		title={$t('visits.who_was_there')}
+		busy={markingVisited}
+		onClose={() => (pickingTravelers = false)}
 	>
 		<form
-			class="modal-box flex max-w-sm flex-col gap-3"
+			id="mark-visited-{uid}"
 			onsubmit={(event) => {
 				event.preventDefault();
 				void markVisited([...pickedTravelers]);
 			}}
 		>
-			<h3 id="mark-visited-{uid}" class="text-lg font-bold">{$t('visits.who_was_there')}</h3>
 			<TravelerPicker
 				candidates={folderPeople}
 				bind:selected={pickedTravelers}
 				currentUserUuid={user?.uuid ?? null}
 				hideLegend
 			/>
-			<div class="modal-action mt-0">
-				<button
-					type="button"
-					class="btn btn-sm btn-ghost"
-					onclick={(event) => event.currentTarget.closest('dialog')?.close()}
-				>
-					{$t('about.close')}
-				</button>
-				<button
-					type="submit"
-					class="btn btn-sm btn-primary"
-					disabled={markingVisited || pickedTravelers.length === 0}
-				>
-					{#if markingVisited}
-						<span class="loading loading-spinner loading-xs"></span>
-					{/if}
-					{$t('itinerary.log')}
-				</button>
-			</div>
 		</form>
-		<form method="dialog" class="modal-backdrop">
-			<button>{$t('about.close')}</button>
-		</form>
-	</dialog>
+		{#snippet footer({ close })}
+			<button type="button" class="btn btn-outline" disabled={markingVisited} onclick={close}
+				>{$t('adventures.cancel')}</button
+			>
+			<button
+				type="submit"
+				form="mark-visited-{uid}"
+				class="btn btn-primary"
+				disabled={markingVisited || pickedTravelers.length === 0}
+			>
+				{#if markingVisited}<span class="loading loading-spinner loading-sm"></span>{/if}
+				{$t('itinerary.log_visit')}
+			</button>
+		{/snippet}
+	</AppDialog>
 {/if}
 
 {#if isSocialShareModalOpen}
@@ -454,10 +448,10 @@
 {/if}
 
 <div
-	class="card h-full flex flex-col rounded-2xl border border-base-300/60 bg-base-100 shadow-xs transition-colors hover:border-base-300"
+	class="group card h-full flex flex-col rounded-box border border-base-300 bg-base-100 shadow-sm transition-shadow duration-300 hover:shadow-xl"
 	aria-label="location-card"
 >
-	<div class="relative overflow-hidden rounded-t-2xl">
+	<div class="relative overflow-hidden rounded-t-box">
 		<CardCarousel images={adventure.images} icon={adventure.category?.icon} name={adventure.name} />
 
 		<div class="absolute right-2 top-2">
@@ -479,7 +473,7 @@
 		<div class="flex items-start justify-between gap-2">
 			<a
 				href="/locations/{adventure.id}"
-				class="line-clamp-2 min-w-0 font-semibold leading-snug transition-colors hover:text-primary {compact
+				class="line-clamp-2 min-w-0 font-semibold leading-snug transition-colors group-hover:text-primary {compact
 					? 'text-base'
 					: 'text-lg'}"
 			>
@@ -496,7 +490,7 @@
 				</button>
 				{#if !readOnly}
 					{#if hasMenuItems}
-						<CardActionsMenu
+						<Menu
 							label={$t('adventures.location_actions') || 'Location actions'}
 							busy={isEditLoading || isLoadingDeletePreview}
 						>
@@ -691,7 +685,7 @@
 									</li>
 								{/if}
 							{/snippet}
-						</CardActionsMenu>
+						</Menu>
 					{/if}
 				{/if}
 			</div>

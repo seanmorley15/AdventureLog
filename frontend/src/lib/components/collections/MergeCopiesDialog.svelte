@@ -1,4 +1,6 @@
 <script lang="ts">
+	import CallMerge from '~icons/mdi/call-merge';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { addToast } from '#lib/toasts.js';
@@ -24,9 +26,6 @@
 
 	let { collectionId, copies, onmerged, onclose }: Props = $props();
 
-	let dialog: HTMLDialogElement;
-	const uid = $props.id();
-	const titleId = `merge-copies-${uid}`;
 	const target = untrack(() => ({ collectionId, copies }));
 	const mergeable = target.copies.filter(
 		(copy) => copy.unmatched_visits === 0 && copy.hidden_visits === 0
@@ -79,7 +78,6 @@
 	}
 
 	onMount(() => {
-		dialog.showModal();
 		void check();
 	});
 
@@ -108,83 +106,77 @@
 			].filter(Boolean);
 			addToast(merged.length ? 'success' : 'warning', parts.join(' '), merged.length ? 5000 : 8000);
 			onmerged(merged.map((entry) => entry.copy_id));
-			dialog?.close();
+			onclose();
 		} finally {
 			busy = false;
 		}
 	}
 </script>
 
-<dialog bind:this={dialog} class="modal" aria-labelledby={titleId} {onclose}>
-	<div class="modal-box max-w-lg">
-		<h3 id={titleId} class="text-xl font-bold">{$t('merge_copies.title')}</h3>
-		<p class="py-3 text-sm text-base-content/70">{$t('merge_copies.intro')}</p>
+<AppDialog size="sm" icon={CallMerge} title={$t('merge_copies.title')} {busy} onClose={onclose}>
+	<p class="mb-3 text-base-content/80">{$t('merge_copies.intro')}</p>
+	{#if phase === 'checking'}
+		<p class="flex items-center gap-2 py-2 text-sm text-base-content/70">
+			<span class="loading loading-spinner loading-sm"></span>
+			{$t('merge_copies.checking')}
+		</p>
+	{:else if phase === 'error'}
+		<div role="alert" class="alert alert-error alert-soft text-sm">
+			<span>{checkError}</span>
+			<button class="btn btn-sm" onclick={check}>{$t('adventures.leave_retry')}</button>
+		</div>
+	{/if}
 
-		{#if phase === 'checking'}
-			<p class="flex items-center gap-2 py-2 text-sm text-base-content/70">
-				<span class="loading loading-spinner loading-sm"></span>
-				{$t('merge_copies.checking')}
-			</p>
-		{:else if phase === 'error'}
-			<div role="alert" class="alert alert-error alert-soft text-sm">
-				<span>{checkError}</span>
-				<button class="btn btn-sm" onclick={check}>{$t('adventures.leave_retry')}</button>
-			</div>
-		{/if}
-
-		<ul class="max-h-80 space-y-1 overflow-y-auto">
-			{#each target.copies as copy (copy.copy_id)}
-				{@const why = blocked(copy)}
-				<li>
-					<label
-						class="flex items-start gap-2 rounded-lg px-2 py-1.5 {why
-							? 'cursor-default opacity-70'
-							: 'cursor-pointer hover:bg-base-200'}"
-					>
-						<input
-							type="checkbox"
-							class="checkbox checkbox-primary checkbox-sm mt-0.5"
-							checked={!why && selected.includes(copy.copy_id)}
-							disabled={Boolean(why) || phase !== 'ready'}
-							onchange={(event) => toggle(copy.copy_id, event.currentTarget.checked)}
-						/>
-						<span class="min-w-0 flex-1">
-							<span class="block text-sm font-medium">{copy.name}</span>
-							<span class="block text-xs text-base-content/70">
-								{$t('merge_copies.visits', {
-									values: { mine: copy.my_visits, matching: copy.original_visits_matching }
+	<ul class="space-y-1">
+		{#each target.copies as copy (copy.copy_id)}
+			{@const why = blocked(copy)}
+			<li>
+				<label
+					class="flex items-start gap-2 rounded-lg px-2 py-1.5 {why
+						? 'cursor-default opacity-70'
+						: 'cursor-pointer hover:bg-base-200'}"
+				>
+					<input
+						type="checkbox"
+						class="checkbox checkbox-primary checkbox-sm mt-0.5"
+						checked={!why && selected.includes(copy.copy_id)}
+						disabled={Boolean(why) || phase !== 'ready'}
+						onchange={(event) => toggle(copy.copy_id, event.currentTarget.checked)}
+					/>
+					<span class="min-w-0 flex-1">
+						<span class="block text-sm font-medium">{copy.name}</span>
+						<span class="block text-xs text-base-content/70">
+							{$t('merge_copies.visits', {
+								values: { mine: copy.my_visits, matching: copy.original_visits_matching }
+							})}
+						</span>
+						{#if why}
+							<span class="block text-xs text-caution">{why}</span>
+						{:else if phase === 'ready' && joined.has(copy.copy_id)}
+							<span class="block text-xs text-success">
+								{$t('merge_copies.will_join', {
+									values: { count: joined.get(copy.copy_id) ?? 0 }
 								})}
 							</span>
-							{#if why}
-								<span class="block text-xs text-caution">{why}</span>
-							{:else if phase === 'ready' && joined.has(copy.copy_id)}
-								<span class="block text-xs text-success">
-									{$t('merge_copies.will_join', {
-										values: { count: joined.get(copy.copy_id) ?? 0 }
-									})}
-								</span>
-							{/if}
-						</span>
-					</label>
-				</li>
-			{/each}
-		</ul>
+						{/if}
+					</span>
+				</label>
+			</li>
+		{/each}
+	</ul>
 
-		<div class="modal-action">
-			<form method="dialog">
-				<button class="btn btn-ghost" disabled={busy}>{$t('adventures.cancel')}</button>
-			</form>
-			<button
-				class="btn btn-primary"
-				disabled={busy || phase !== 'ready' || chosen.length === 0}
-				onclick={merge}
-			>
-				{#if busy}
-					<span class="loading loading-spinner loading-xs"></span>
-				{/if}
-				{$t('merge_copies.confirm', { values: { count: chosen.length } })}
-			</button>
-		</div>
-	</div>
-	<form method="dialog" class="modal-backdrop"><button>close</button></form>
-</dialog>
+	{#snippet footer({ close })}
+		<button type="button" class="btn btn-outline" disabled={busy} onclick={close}
+			>{$t('adventures.cancel')}</button
+		>
+		<button
+			type="button"
+			class="btn btn-primary"
+			disabled={busy || phase !== 'ready' || chosen.length === 0}
+			onclick={merge}
+		>
+			{#if busy}<span class="loading loading-spinner loading-sm"></span>{/if}
+			{$t('merge_copies.confirm', { values: { count: chosen.length } })}
+		</button>
+	{/snippet}
+</AppDialog>

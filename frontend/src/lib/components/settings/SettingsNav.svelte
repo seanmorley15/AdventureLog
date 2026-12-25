@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
 
+	import Tabs from '#lib/components/shared/Tabs.svelte';
+
 	interface Props {
 		activeSection: string;
 		isStaff?: boolean;
@@ -23,22 +25,33 @@
 	] satisfies NavItem[]);
 </script>
 
-<div class="bg-base-100 rounded-2xl shadow-xl p-6 sticky top-8">
+<!-- One row on phones and tablets, so the settings themselves start near the top. -->
+<div class="lg:hidden">
+	<Tabs
+		label={$t('settings.settings_page')}
+		tabs={navItems.map((item) => ({ id: item.id, label: `${item.icon} ${item.label()}` }))}
+		value={activeSection}
+		onChange={onSelect}
+	/>
+</div>
+<div
+	class="sticky top-[calc(var(--navbar-height)+7rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-sm max-lg:hidden"
+>
 	<nav class="flex flex-col gap-1">
 		{#each navItems as item (item.id)}
 			<button
 				type="button"
 				class={[
-					'flex items-center gap-3 w-full rounded-xl px-3 py-3 text-left font-semibold transition-all duration-200',
+					'flex items-center gap-3 w-full rounded-xl px-3 py-2.5 text-left font-semibold transition-colors',
 					activeSection === item.id
 						? item.id === 'danger'
-							? 'bg-error text-error-content shadow-lg'
-							: 'bg-primary text-primary-content shadow-lg'
+							? 'bg-error text-error-content'
+							: 'bg-primary text-primary-content'
 						: 'text-base-content hover:bg-base-200'
 				]}
 				onclick={() => onSelect(item.id)}
 			>
-				<span class="text-xl">{item.icon}</span>
+				<span class="w-6 text-center text-lg">{item.icon}</span>
 				<span>{item.label()}</span>
 			</button>
 		{/each}

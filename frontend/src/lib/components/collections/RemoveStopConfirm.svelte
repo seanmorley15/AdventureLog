@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import CalendarRemove from '~icons/mdi/calendar-remove';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { t, locale } from 'svelte-i18n';
 	import type { Visit } from '#lib/types.js';
 	import { intlLocale } from '#lib/i18n-locales.js';
@@ -21,67 +22,44 @@
 
 	let { name, visit, canDelete, onconfirm, oncancel }: Props = $props();
 
-	let dialog: HTMLDialogElement;
-	const uid = $props.id();
-	const titleId = `remove-stop-${uid}`;
 	let deleteVisit = $state(false);
-	let confirmed = false;
 
 	const date = $derived(
 		visit ? visitDateRange(visit.start_date, visit.end_date, intlLocale($locale)) : ''
 	);
 	const who = $derived((visit?.travelers ?? []).map(travelerName).join(', '));
-
-	onMount(() => dialog.showModal());
-
-	function confirm() {
-		confirmed = true;
-		dialog.close();
-	}
 </script>
 
-<!-- Closing (Cancel, Escape, the backdrop or the confirm) tells the parent which it was. -->
-<dialog
-	bind:this={dialog}
-	class="modal"
-	aria-labelledby={titleId}
-	onclose={() => (confirmed ? onconfirm(canDelete && deleteVisit) : oncancel())}
+<AppDialog
+	size="sm"
+	icon={CalendarRemove}
+	tone={deleteVisit ? 'error' : 'primary'}
+	title={$t('itinerary.remove_stop_title', { values: { name } })}
+	onClose={oncancel}
 >
-	<div class="modal-box max-w-md">
-		<h3 id={titleId} class="text-lg font-bold">
-			{$t('itinerary.remove_stop_title', { values: { name } })}
-		</h3>
-		<p class="py-3 text-sm text-base-content/70">
-			{#if date && who}
-				{$t('itinerary.remove_stop_keeps_visit_with', { values: { date, who } })}
-			{:else if date}
-				{$t('itinerary.remove_stop_keeps_visit', { values: { date } })}
-			{:else}
-				{$t('itinerary.remove_stop_keeps_visit_undated')}
-			{/if}
-		</p>
-		{#if canDelete}
-			<label class="label cursor-pointer justify-start gap-3 whitespace-normal">
-				<input
-					type="checkbox"
-					class="checkbox checkbox-error checkbox-sm"
-					bind:checked={deleteVisit}
-				/>
-				<span class="text-sm">{$t('itinerary.remove_stop_delete_visit')}</span>
-			</label>
+	<p class="text-base-content/80">
+		{#if date && who}
+			{$t('itinerary.remove_stop_keeps_visit_with', { values: { date, who } })}
+		{:else if date}
+			{$t('itinerary.remove_stop_keeps_visit', { values: { date } })}
+		{:else}
+			{$t('itinerary.remove_stop_keeps_visit_undated')}
 		{/if}
-		<div class="modal-action">
-			<form method="dialog">
-				<button class="btn btn-outline">{$t('adventures.cancel')}</button>
-			</form>
-			<button
-				type="button"
-				class={['btn', deleteVisit ? 'btn-error' : 'btn-primary']}
-				onclick={confirm}
-			>
-				{deleteVisit ? $t('itinerary.remove_stop_and_visit') : $t('itinerary.remove_from_plan')}
-			</button>
-		</div>
-	</div>
-	<form method="dialog" class="modal-backdrop"><button>{$t('adventures.cancel')}</button></form>
-</dialog>
+	</p>
+	{#if canDelete}
+		<label class="filter-option mt-3">
+			<input type="checkbox" class="checkbox checkbox-error" bind:checked={deleteVisit} />
+			<span class="text-sm">{$t('itinerary.remove_stop_delete_visit')}</span>
+		</label>
+	{/if}
+	{#snippet footer({ close })}
+		<button type="button" class="btn btn-outline" onclick={close}>{$t('adventures.cancel')}</button>
+		<button
+			type="button"
+			class={['btn', deleteVisit ? 'btn-error' : 'btn-primary']}
+			onclick={() => onconfirm(canDelete && deleteVisit)}
+		>
+			{deleteVisit ? $t('itinerary.remove_stop_and_visit') : $t('itinerary.remove_from_plan')}
+		</button>
+	{/snippet}
+</AppDialog>

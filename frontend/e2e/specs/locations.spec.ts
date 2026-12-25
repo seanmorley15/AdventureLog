@@ -85,7 +85,7 @@ test.describe('locations', () => {
 
 		await expect(page.getByText('Casa Batlló').first()).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'My Locations' }).locator('..')).toContainText(
-			/\b[1-9]\d*\s+Locations/
+			/\b[1-9]\d*\s+Locations?/i
 		);
 		await expect(page.getByText('No categories found.')).toBeHidden();
 	});

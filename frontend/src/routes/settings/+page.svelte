@@ -21,6 +21,8 @@
 	import { t } from 'svelte-i18n';
 	import { translateCode } from '#lib/translate-code.js';
 	import DeleteWarning from '#lib/components/DeleteWarning.svelte';
+	import PageHeader from '#lib/components/shared/PageHeader.svelte';
+	import Cog from '~icons/mdi/cog';
 	import TotpModal from '#lib/components/TOTPModal.svelte';
 	import IntegrationsSettings from '#lib/components/settings/IntegrationsSettings.svelte';
 	import SettingsNav from '#lib/components/settings/SettingsNav.svelte';
@@ -65,6 +67,8 @@
 	let acknowledgeRestoreOverride = $state(false);
 	let isRestoring = $state(false);
 	let isMFAModalOpen = $state(false);
+	// Its own value: writing into `data` would not update the page.
+	let mfaEnabled = $derived(data.props.authenticators);
 	let mfaDisableNeedsReauth = $state(false);
 	let mfaDisablePassword = $state('');
 	let mfaDisableReauthError = $state(false);
@@ -474,7 +478,7 @@
 				mfaDisablePassword = '';
 				mfaDisableReauthError = false;
 				addToast('success', $t('settings.mfa_disabled'));
-				data.props.authenticators = false;
+				mfaEnabled = false;
 				return;
 			}
 
@@ -653,24 +657,20 @@
 	<TotpModal
 		user={data.user}
 		on:close={() => (isMFAModalOpen = false)}
-		bind:is_enabled={data.props.authenticators}
+		bind:is_enabled={mfaEnabled}
 	/>
 {/if}
 
-<div class="min-h-screen bg-gradient-to-br from-base-200 to-base-300">
-	<div class="bg-base-100 shadow-lg border-b border-base-300">
-		<div class="container mx-auto px-6 py-8 max-w-7xl">
-			<h1 class="text-4xl font-bold text-primary">{$t('settings.settings_page')}</h1>
-		</div>
-	</div>
+<div class="min-h-screen bg-gradient-to-br from-base-200 via-base-100 to-base-200">
+	<PageHeader title={$t('settings.settings_page')} icon={Cog} />
 
-	<div class="container mx-auto px-6 py-8 max-w-7xl">
-		<div class="flex flex-col lg:flex-row gap-8">
+	<div class="mx-auto max-w-screen-2xl px-4 py-4 sm:px-6 sm:py-6">
+		<div class="flex flex-col gap-4 lg:flex-row lg:gap-6">
 			<aside class="lg:w-64 shrink-0">
 				<SettingsNav {activeSection} isStaff={user.is_staff} onSelect={setActiveSection} />
 			</aside>
 
-			<main class="flex-1 min-w-0">
+			<div class="flex-1 min-w-0">
 				{#if activeSection === 'profile'}
 					<ProfileSettingsPanel
 						{user}
@@ -693,7 +693,7 @@
 					<SecuritySettingsPanel
 						{user}
 						{emails}
-						authenticators={data.props.authenticators}
+						authenticators={mfaEnabled}
 						{socialProviders}
 						publicUrl={public_url}
 						{passwordPolicy}
@@ -768,20 +768,19 @@
 					{#if user.is_staff}
 						<AdminSettingsPanel publicUrl={public_url} />
 					{:else}
-						<div class="bg-base-100 rounded-2xl shadow-xl p-12 text-center">
+						<div class="rounded-box border border-base-300 bg-base-100 shadow-sm p-12 text-center">
 							<div class="text-6xl mb-4">🔒</div>
 							<h2 class="text-2xl font-bold mb-2">{$t('settings.access_restricted')}</h2>
 							<p class="text-base-content/70">{$t('settings.access_restricted_desc')}</p>
 						</div>
 					{/if}
 				{/if}
-			</main>
+			</div>
 		</div>
 	</div>
 </div>
 
 <svelte:head>
-	<title>{$t('settings.settings_page')} · AdventureLog</title>
 	<meta
 		name="description"
 		content="Manage your AdventureLog profile, security, integrations, data, and account settings."

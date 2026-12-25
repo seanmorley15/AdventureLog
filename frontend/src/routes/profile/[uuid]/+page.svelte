@@ -10,9 +10,11 @@
 	import ProfileEmbed from '#lib/components/profile/ProfileEmbed.svelte';
 	import ProfileStats from '#lib/components/profile/ProfileStats.svelte';
 	import ProfileActivity from '#lib/components/profile/ProfileActivity.svelte';
+	import Tabs from '#lib/components/shared/Tabs.svelte';
 	import type { ProfileStatsData } from '#lib/components/profile/types.js';
 	import type { Collection, User } from '#lib/types.js';
 
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import MapMarker from '~icons/mdi/map-marker-outline';
 	import Suitcase from '~icons/mdi/bag-suitcase-outline';
 	import MapIcon from '~icons/mdi/map-outline';
@@ -69,31 +71,30 @@
 	<meta name="description" content={`${title}'s travels on AdventureLog`} />
 </svelte:head>
 
-<div class="min-h-screen bg-base-200/40">
+<div class="min-h-[calc(100dvh-var(--navbar-height))] bg-base-200">
 	<ProfileHero {profile} {viewer} stats={data.stats} {isOwn} />
 
 	<div class="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-		<div
-			role="tablist"
-			class="tabs tabs-border sticky top-0 z-10 -mx-4 overflow-x-auto bg-base-200/80 px-4 backdrop-blur sm:mx-0 sm:px-0"
-		>
-			{#each [{ id: 'locations', icon: MapMarker, label: $t('profile.tab_locations') }, { id: 'collections', icon: Suitcase, label: $t('profile.tab_collections') }, { id: 'map', icon: MapIcon, label: $t('profile.tab_map') }, { id: 'stats', icon: ChartBox, label: $t('profile.tab_stats') }] as item (item.id)}
-				<button
-					role="tab"
-					class="tab gap-2 whitespace-nowrap {tab === item.id ? 'tab-active font-semibold' : ''}"
-					aria-selected={tab === item.id}
-					onclick={() => selectTab(item.id as Tab)}
-				>
-					<item.icon class="h-4 w-4" />
-					{item.label}
-					{#if item.id === 'collections' && collections.length > 0}
-						<span class="badge badge-sm badge-ghost">{collections.length}</span>
-					{/if}
-				</button>
-			{/each}
+		<div class="sticky top-(--navbar-height) z-10 -mx-4 bg-base-200 px-4 py-2 sm:mx-0 sm:px-0">
+			<Tabs
+				label={title}
+				tabs={[
+					{ id: 'locations', icon: MapMarker, label: $t('profile.tab_locations') },
+					{
+						id: 'collections',
+						icon: Suitcase,
+						label: $t('profile.tab_collections'),
+						count: collections.length
+					},
+					{ id: 'map', icon: MapIcon, label: $t('profile.tab_map') },
+					{ id: 'stats', icon: ChartBox, label: $t('profile.tab_stats') }
+				]}
+				value={tab}
+				onChange={(id) => selectTab(id as Tab)}
+			/>
 		</div>
 
-		<div class="pt-6">
+		<div class="pt-4">
 			{#if tab === 'locations'}
 				{#await data.locations}
 					<div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -106,14 +107,10 @@
 				{/await}
 			{:else if tab === 'collections'}
 				{#if collections.length === 0}
-					<div
-						class="flex flex-col items-center gap-3 rounded-box border border-base-300/60 bg-base-100 py-14 text-center"
-					>
-						<FolderOff class="h-10 w-10 text-base-content/30" />
-						<p class="max-w-md text-base-content/70">
-							{isOwn ? $t('profile.no_collections_own') : $t('profile.no_shared_collections')}
-						</p>
-					</div>
+					<EmptyState
+						icon={FolderOff}
+						title={isOwn ? $t('profile.no_collections_own') : $t('profile.no_shared_collections')}
+					/>
 				{:else}
 					<div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
 						{#each collections as collection (collection.id)}
@@ -131,12 +128,7 @@
 						{#if pins}
 							<ProfileMap {pins} basemap={viewer?.map_style} {isOwn} />
 						{:else}
-							<div
-								class="flex flex-col items-center gap-3 rounded-box border border-base-300/60 bg-base-100 py-14 text-center"
-							>
-								<AlertCircle class="h-10 w-10 text-warning" />
-								<p class="text-base-content/70">{$t('profile.section_failed')}</p>
-							</div>
+							<EmptyState failed icon={AlertCircle} title={$t('profile.section_failed')} />
 						{/if}
 					{/await}
 					{#if isOwn}
@@ -155,16 +147,12 @@
 				{:then loaded}
 					{@const stats = retriedStats ?? loaded}
 					{#if !stats}
-						<div
-							class="flex flex-col items-center gap-3 rounded-box border border-base-300/60 bg-base-100 py-14 text-center"
-						>
-							<AlertCircle class="h-10 w-10 text-warning" />
-							<p class="text-base-content/70">{$t('profile.section_failed')}</p>
-							<button class="btn btn-sm btn-primary" onclick={retryStats} disabled={retrying}>
+						<EmptyState failed icon={AlertCircle} title={$t('profile.section_failed')}
+							><button class="btn btn-primary" onclick={retryStats} disabled={retrying}>
 								{#if retrying}<span class="loading loading-spinner loading-xs"></span>{/if}
 								{$t('profile.retry')}
-							</button>
-						</div>
+							</button></EmptyState
+						>
 					{:else}
 						<div class="space-y-8">
 							<section>

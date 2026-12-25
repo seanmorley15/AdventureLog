@@ -7,6 +7,9 @@
 	import { openCommandPalette } from '#lib/search/palette.js';
 	import type { SearchEntityType, SearchHit } from '#lib/search/types.js';
 	import type { PageData } from './$types';
+	import PageHeader from '#lib/components/shared/PageHeader.svelte';
+	import Tabs from '#lib/components/shared/Tabs.svelte';
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import Magnify from '~icons/mdi/magnify';
 	import { t } from 'svelte-i18n';
 
@@ -116,7 +119,6 @@
 </script>
 
 <svelte:head>
-	<title>{hasQuery ? query : $t('navbar.search')} · AdventureLog</title>
 	<meta
 		name="description"
 		content={hasQuery
@@ -125,58 +127,36 @@
 	/>
 </svelte:head>
 
+{#snippet kinds()}
+	<Tabs
+		label={$t('adventures.filters')}
+		tabs={filters.map((filter) => ({ id: filter.id, label: $t(filter.labelKey) }))}
+		value={activeFilter}
+		onChange={(id) => applyFilter(id as typeof activeFilter)}
+	/>
+{/snippet}
+
 <div class="min-h-screen bg-gradient-to-br from-base-200 via-base-100 to-base-200">
-	<div class="sticky top-0 z-40 bg-base-100/80 backdrop-blur-lg border-b border-base-300">
-		<div class="container mx-auto px-6 py-4">
-			<div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-				<div class="flex items-center gap-3">
-					<div class="p-2 bg-primary/10 rounded-xl">
-						<Magnify class="w-8 h-8 text-primary" />
-					</div>
-					<div>
-						<h1
-							class="text-3xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent"
-						>
-							{$t('navbar.search')}{hasQuery ? `: ${query}` : ''}
-						</h1>
-						{#if hasQuery && hasResults}
-							<p class="text-sm text-base-content/70">
-								{total}
-								{total !== 1 ? $t('search.results') : $t('search.result')}
-								{$t('search.found')}
-							</p>
-						{/if}
-					</div>
-				</div>
+	<PageHeader
+		title={hasQuery ? `${$t('navbar.search')}: ${query}` : $t('navbar.search')}
+		icon={Magnify}
+		subtitle={hasQuery && hasResults
+			? `${total} ${total !== 1 ? $t('search.results') : $t('search.result')} ${$t('search.found')}`
+			: undefined}
+		children={hasQuery ? kinds : undefined}
+	>
+		{#snippet actions()}
+			<button
+				type="button"
+				class="btn btn-outline btn-sm bg-base-100"
+				onclick={() => openCommandPalette(query)}
+			>
+				{$t('search.open_palette')}
+			</button>
+		{/snippet}
+	</PageHeader>
 
-				<button
-					type="button"
-					class="btn btn-primary btn-sm lg:btn-md"
-					onclick={() => openCommandPalette(query)}
-				>
-					{$t('search.open_palette')}
-				</button>
-			</div>
-
-			{#if hasQuery}
-				<div class="flex flex-wrap gap-2 mt-4">
-					{#each filters as filter}
-						<button
-							type="button"
-							class="btn btn-sm"
-							class:btn-primary={activeFilter === filter.id}
-							class:btn-ghost={activeFilter !== filter.id}
-							onclick={() => applyFilter(filter.id)}
-						>
-							{$t(filter.labelKey)}
-						</button>
-					{/each}
-				</div>
-			{/if}
-		</div>
-	</div>
-
-	<div class="container mx-auto px-6 py-8 max-w-3xl">
+	<div class="mx-auto max-w-3xl px-4 py-4 sm:px-6 sm:py-6">
 		{#if data.error}
 			<div class="alert alert-error mb-6">
 				<span>{data.error}</span>
@@ -187,35 +167,23 @@
 				>
 			</div>
 		{:else if !hasQuery}
-			<div class="flex flex-col items-center justify-center py-16 text-center">
-				<div class="p-6 bg-base-200/50 rounded-2xl mb-6">
-					<Magnify class="w-16 h-16 text-base-content/30" />
-				</div>
-				<h3 class="text-xl font-semibold text-base-content/70 mb-2">
-					{$t('search.empty_prompt_title')}
-				</h3>
-				<p class="text-base-content/70 max-w-md mb-6">
-					{$t('search.empty_prompt_desc')}
-				</p>
-				<button type="button" class="btn btn-primary" onclick={() => openCommandPalette()}>
+			<EmptyState
+				icon={Magnify}
+				title={$t('search.empty_prompt_title')}
+				text={$t('search.empty_prompt_desc')}
+				><button type="button" class="btn btn-primary" onclick={() => openCommandPalette()}>
 					{$t('search.open_palette')}
-				</button>
-			</div>
+				</button></EmptyState
+			>
 		{:else if !hasResults}
-			<div class="flex flex-col items-center justify-center py-16 text-center">
-				<div class="p-6 bg-base-200/50 rounded-2xl mb-6">
-					<Magnify class="w-16 h-16 text-base-content/30" />
-				</div>
-				<h3 class="text-xl font-semibold text-base-content/70 mb-2">
-					{$t('adventures.no_results')}
-				</h3>
-				<p class="text-base-content/70 max-w-md">
-					{$t('search.try_searching_desc')}
-				</p>
-			</div>
+			<EmptyState
+				icon={Magnify}
+				title={$t('adventures.no_results')}
+				text={$t('search.try_searching_desc')}
+			/>
 		{:else}
 			<div
-				class="bg-base-100 border border-base-300 rounded-2xl overflow-hidden shadow-xs divide-y divide-base-300"
+				class="bg-base-100 rounded-box border border-base-300 overflow-hidden shadow-sm divide-y divide-base-300"
 			>
 				{#each results as hit (hit.type + hit.id)}
 					<SearchResultRow

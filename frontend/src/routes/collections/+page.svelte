@@ -1,25 +1,30 @@
 <script lang="ts">
 	import { apiErrorMessage } from '#lib/api/index.js';
 
-	import { enhance } from '$app/forms';
-	import { jobErrorMessage, waitForJob } from '#lib/jobs.js';
-	import { goto } from '$app/navigation';
+	import { goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import CollectionCard from '#lib/components/cards/CollectionCard.svelte';
+	import ImportCollectionDialog from '#lib/components/collections/ImportCollectionDialog.svelte';
 	import CollectionModal from '#lib/components/collections/CollectionModal.svelte';
 	import type { Collection, CollectionInvite, SlimCollection } from '#lib/types.js';
 	import { t } from 'svelte-i18n';
 
 	import Plus from '~icons/mdi/plus';
-	import Filter from '~icons/mdi/filter-variant';
-	import Sort from '~icons/mdi/sort';
 	import Archive from '~icons/mdi/archive';
 	import Share from '~icons/mdi/share-variant';
 	import CollectionIcon from '~icons/mdi/folder-multiple';
+	import ProgressClock from '~icons/mdi/progress-clock';
+	import Sort from '~icons/mdi/sort';
+	import Upload from '~icons/mdi/upload';
 	import MailIcon from '~icons/mdi/email';
 	import CheckIcon from '~icons/mdi/check';
 	import CloseIcon from '~icons/mdi/close';
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
+	import FilterSection from '#lib/components/shared/FilterSection.svelte';
+	import ListPage from '#lib/components/shared/ListPage.svelte';
+	import SegmentedControl from '#lib/components/shared/SegmentedControl.svelte';
+	import Tabs from '#lib/components/shared/Tabs.svelte';
 	import { addToast } from '#lib/toasts.js';
 	import LeaveCollectionDialog from '#lib/components/collections/LeaveCollectionDialog.svelte';
 	import { dateFormatFromUser, formatLocalDate } from '#lib/dateFormat.js';
@@ -82,7 +87,6 @@
 		invites = data.props.invites || [];
 	});
 
-	let sidebarOpen = $state(false);
 	let collectionToEdit: Collection | SlimCollection | null = $state(null);
 
 	let currentCollections = $derived(
@@ -163,8 +167,8 @@
 	}
 
 	// The type and status filters narrow the owned list only.
-	let hasActiveFilters = $derived(
-		activeView === 'owned' && (typeFilter !== '' || statusFilter !== '')
+	let activeFilterCount = $derived(
+		activeView === 'owned' ? (typeFilter ? 1 : 0) + (statusFilter ? 1 : 0) : 0
 	);
 
 	async function clearFilters() {
@@ -177,23 +181,7 @@
 		if (data.props.adventures) collections = data.props.adventures;
 	}
 
-	let importInputEl: HTMLInputElement | null = $state(null);
-	let importFormEl: HTMLFormElement | null = $state(null);
-	let isImporting: boolean = $state(false);
-	let linkExistingPlaces: boolean = $state(true);
-
-	function triggerImport() {
-		importInputEl?.click();
-	}
-
-	async function handleImportFileChange(event: Event) {
-		const target = event.currentTarget as HTMLInputElement;
-		const file = target.files && target.files[0];
-		if (!file) return;
-		isImporting = true;
-		// Submit the hidden form to server action
-		importFormEl?.requestSubmit();
-	}
+	let isImportOpen = $state(false);
 
 	function deleteCollection(event: CustomEvent<string>) {
 		const collectionId = event.detail;
@@ -312,12 +300,10 @@
 		isShowingCollectionModal = false;
 	}
 
-	function toggleSidebar() {
-		sidebarOpen = !sidebarOpen;
-	}
-
-	function switchView(view: 'owned' | 'shared' | 'archived' | 'invites') {
-		activeView = view;
+	function openCreateForm() {
+		collectionToEdit = null;
+		newType = 'folder';
+		isShowingCollectionModal = true;
 	}
 
 	// Invite functions
@@ -371,7 +357,6 @@
 </script>
 
 <svelte:head>
-	<title>{$t('navbar.collections')} · AdventureLog</title>
 	<meta name="description" content="View your adventure collections." />
 </svelte:head>
 
@@ -395,572 +380,245 @@
 	/>
 {/if}
 
-<!-- Import progress modal -->
-{#if isImporting}
-	<dialog id="import_modal" class="modal modal-open">
-		<div class="modal-box">
-			<h3 class="font-bold text-lg">{$t('adventures.importing') || 'Importing collection...'}</h3>
-			<div class="mt-4 flex items-center gap-3">
-				<span class="loading loading-dots loading-md"></span>
-				<span class="text-sm text-base-content/70"
-					>{$t('adventures.in_progress') || 'In progress'}</span
-				>
-			</div>
-		</div>
-	</dialog>
+{#if isImportOpen}
+	<ImportCollectionDialog
+		onClose={() => (isImportOpen = false)}
+		onImported={async () => {
+			isImportOpen = false;
+			addToast('success', $t('adventures.import_success'));
+			await refreshAll();
+		}}
+	/>
 {/if}
 
-<div class="min-h-screen bg-gradient-to-br from-base-200 via-base-100 to-base-200">
-	<div class="drawer lg:drawer-open">
-		<input id="my-drawer" type="checkbox" class="drawer-toggle" bind:checked={sidebarOpen} />
+<ListPage
+	title={$t('navbar.collections')}
+	icon={CollectionIcon}
+	{filters}
+	filterCount={activeFilterCount}
+	resultCount={currentCount}
+	onClearFilters={clearFilters}
+	add={activeView === 'owned'
+		? { label: $t('collection.create_new_collection'), onclick: openCreateForm }
+		: undefined}
+>
+	{#snippet actions()}
+		<button
+			type="button"
+			class="btn btn-outline btn-sm bg-base-100"
+			onclick={() => (isImportOpen = true)}
+		>
+			<Upload class="h-5 w-5" />
+			{$t('adventures.import')}
+		</button>
+	{/snippet}
+	{#snippet controls()}
+		<Tabs
+			label={$t('navbar.collections')}
+			tabs={[
+				{
+					id: 'owned',
+					label: $t('adventures.my_collections'),
+					icon: CollectionIcon,
+					count
+				},
+				{
+					id: 'shared',
+					label: $t('share.shared'),
+					icon: Share,
+					count: sharedCollections.length
+				},
+				{
+					id: 'archived',
+					label: $t('adventures.archived'),
+					icon: Archive,
+					count: archivedCollections.length
+				},
+				{ id: 'invites', label: $t('invites.title'), icon: MailIcon, count: invites.length }
+			]}
+			value={activeView}
+			onChange={(view) => (activeView = view as typeof activeView)}
+		/>
+	{/snippet}
 
-		<div class="drawer-content">
-			<!-- Header Section -->
-			<div class="sticky top-0 z-40 bg-base-100/80 backdrop-blur-lg border-b border-base-300">
-				<div class="container mx-auto px-6 py-4">
-					<div class="flex flex-wrap gap-2 items-center justify-between">
-						<div class="flex items-center gap-4">
-							<button class="btn btn-ghost btn-square lg:hidden" onclick={toggleSidebar}>
-								<Filter class="w-5 h-5" />
-							</button>
-							<div class="flex items-center gap-3">
-								<div class="p-2 bg-primary/10 rounded-xl">
-									<CollectionIcon class="w-8 h-8 text-primary" />
-								</div>
-								<div>
-									<h1 class="text-3xl font-bold bg-clip-text text-primary">
-										{activeView === 'invites'
-											? $t('invites.title')
-											: activeView === 'shared'
-												? $t('collection.shared_collections')
-												: activeView === 'archived'
-													? $t('adventures.archived_collections')
-													: $t('adventures.my_collections')}
-									</h1>
-									<p class="text-sm text-base-content/70">
-										{$t(`collection.count_${activeView}`, { values: { count: currentCount } })}
-									</p>
-								</div>
-							</div>
-						</div>
-
-						<!-- View Toggle -->
-						<div class="tabs tabs-box bg-base-200">
-							<button
-								class="tab gap-2 {activeView === 'owned' ? 'tab-active' : ''}"
-								onclick={() => switchView('owned')}
-							>
-								<CollectionIcon class="w-4 h-4" />
-								<span class="hidden sm:inline">{$t('adventures.my_collections')}</span>
-								<div
-									class="badge badge-sm {activeView === 'owned' ? 'badge-primary' : 'badge-ghost'}"
-								>
-									{collections.length}
-								</div>
-							</button>
-							<button
-								class="tab gap-2 {activeView === 'shared' ? 'tab-active' : ''}"
-								onclick={() => switchView('shared')}
-							>
-								<Share class="w-4 h-4" />
-								<span class="hidden sm:inline">{$t('share.shared')}</span>
-								<div
-									class="badge badge-sm {activeView === 'shared' ? 'badge-primary' : 'badge-ghost'}"
-								>
-									{sharedCollections.length}
-								</div>
-							</button>
-							<button
-								class="tab gap-2 {activeView === 'archived' ? 'tab-active' : ''}"
-								onclick={() => switchView('archived')}
-							>
-								<Archive class="w-4 h-4" />
-								<span class="hidden sm:inline">{$t('adventures.archived')}</span>
-								<div
-									class="badge badge-sm {activeView === 'archived'
-										? 'badge-primary'
-										: 'badge-ghost'}"
-								>
-									{archivedCollections.length}
-								</div>
-							</button>
-							<button
-								class="tab gap-2 {activeView === 'invites' ? 'tab-active' : ''}"
-								onclick={() => switchView('invites')}
-							>
-								<div class="indicator">
-									<MailIcon class="w-4 h-4" />
-									{#if invites.length > 0}
-										<span class="indicator-item badge badge-xs badge-error"></span>
-									{/if}
-								</div>
-								<span class="hidden sm:inline">{$t('invites.title')}</span>
-								<div
-									class="badge badge-sm {activeView === 'invites'
-										? 'badge-primary'
-										: invites.length > 0
-											? 'badge-error'
-											: 'badge-ghost'}"
-								>
-									{invites.length}
-								</div>
-							</button>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Main Content -->
-			<div class="container mx-auto px-6 py-8">
-				{#if activeView === 'invites'}
-					<!-- Invites Content -->
-					{#if invites.length === 0}
-						<div class="flex flex-col items-center justify-center py-16">
-							<div class="p-6 bg-base-200/50 rounded-2xl mb-6">
-								<MailIcon class="w-16 h-16 text-base-content/30" />
-							</div>
-							<h3 class="text-xl font-semibold text-base-content/70 mb-2">
-								{$t('invites.no_invites')}
-							</h3>
-							<p class="text-base-content/70 text-center max-w-md">
-								{$t('invites.no_invites_desc')}
-							</p>
-						</div>
-					{:else}
-						<div class="space-y-4">
-							{#each invites as invite}
-								<div
-									class="card bg-base-100 shadow-lg border border-base-300 hover:shadow-xl transition-shadow"
-								>
-									<div class="card-body p-6">
-										<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-											<div class="flex min-w-0 items-start gap-3">
-												<div class="p-2 bg-primary/10 rounded-lg">
-													<CollectionIcon class="w-5 h-5 text-primary" />
-												</div>
-												<div class="min-w-0">
-													<h3 class="font-semibold text-lg wrap-break-word">
-														{invite.name}
-													</h3>
-													<p class="text-xs text-base-content/70">
-														{$t('invites.invited_on')}
-														{formatLocalDate(invite.created_at, dateFormat)}
-														{$t('invites.by')}
-														{invite.collection_owner_username || ''}
-														({invite.collection_user_first_name || ''}
-														{invite.collection_user_last_name || ''})
-													</p>
-													<span class="badge badge-outline badge-sm mt-1">
-														{$t(`share.role_chip_${invite.role ?? 'editor'}`)}
-													</span>
-												</div>
-											</div>
-											<div class="flex shrink-0 flex-col gap-2 sm:flex-row">
-												<button
-													class="btn btn-success sm:btn-sm gap-2"
-													onclick={() => acceptInvite(invite)}
-												>
-													<CheckIcon class="w-4 h-4" />
-													{$t('invites.accept')}
-												</button>
-												<button
-													class="btn btn-error sm:btn-sm btn-outline gap-2"
-													onclick={() => declineInvite(invite)}
-												>
-													<CloseIcon class="w-4 h-4" />
-													{$t('invites.decline')}
-												</button>
-											</div>
-										</div>
-									</div>
-								</div>
-							{/each}
-						</div>
-					{/if}
-				{:else if currentCollections.length === 0}
-					<!-- Empty State for Collections -->
-					<div class="flex flex-col items-center justify-center py-16">
-						<div class="p-6 bg-base-200/50 rounded-2xl mb-6">
-							{#if activeView === 'owned'}
-								<CollectionIcon class="w-16 h-16 text-base-content/30" />
-							{:else if activeView === 'shared'}
-								<Share class="w-16 h-16 text-base-content/30" />
-							{:else}
-								<Archive class="w-16 h-16 text-base-content/30" />
-							{/if}
-						</div>
-						{#if hasActiveFilters}
-							<h3 class="text-xl font-semibold text-base-content/70 mb-2">
-								{$t('adventures.no_matches')}
-							</h3>
-							<button class="btn btn-primary btn-wide mt-6 gap-2" onclick={clearFilters}>
-								{$t('worldtravel.clear_filters')}
-							</button>
-						{:else}
-							<h3 class="text-xl font-semibold text-base-content/70 mb-2">
-								{activeView === 'owned'
-									? $t('collection.no_collections_yet')
-									: activeView === 'shared'
-										? $t('collection.no_shared_collections')
-										: $t('collection.no_archived_collections')}
-							</h3>
-							<p class="text-base-content/70 text-center max-w-md">
-								{activeView === 'owned'
-									? $t('collection.create_first')
-									: activeView === 'shared'
-										? $t('collection.make_sure_public')
-										: $t('collection.archived_appear_here')}
-							</p>
-							{#if activeView === 'owned'}
-								<button
-									class="btn btn-primary btn-wide mt-6 gap-2"
-									onclick={() => {
-										collectionToEdit = null;
-										isShowingCollectionModal = true;
-										newType = 'folder';
-									}}
-								>
-									<Plus class="w-5 h-5" />
-									{$t('collection.create')}
-								</button>
-							{/if}
-						{/if}
-					</div>
-				{:else}
-					<!-- Collections Grid -->
+	{#if activeView === 'invites'}
+		{#if invites.length === 0}
+			<EmptyState
+				icon={MailIcon}
+				title={$t('invites.no_invites')}
+				text={$t('invites.no_invites_desc')}
+			/>
+		{:else}
+			<div class="space-y-4">
+				{#each invites as invite}
 					<div
-						class="grid grid-cols-1 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6"
+						class="card bg-base-100 shadow-lg border border-base-300 hover:shadow-xl transition-shadow"
 					>
-						{#each currentCollections as collection (collection.id)}
-							<CollectionCard
-								{collection}
-								on:delete={deleteCollection}
-								on:edit={editCollection}
-								on:archive={archiveCollection}
-								on:unarchive={unarchiveCollection}
-								on:duplicate={duplicateCollectionInList}
-								user={data.user}
-								on:leave={(e) => {
-									collectionIdToLeave = e.detail;
-									isShowingConfirmLeaveModal = true;
-								}}
-							/>
-						{/each}
-					</div>
-
-					<!-- Pagination -->
-					{#if activeView === 'owned' && (next || previous)}
-						<div class="flex justify-center mt-12">
-							<div class="join bg-base-100 shadow-lg rounded-2xl p-2">
-								{#each Array.from({ length: totalPages }, (_, i) => i + 1) as page}
+						<div class="card-body p-6">
+							<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+								<div class="flex min-w-0 items-start gap-3">
+									<div class="p-2 bg-primary/10 rounded-lg">
+										<CollectionIcon class="w-5 h-5 text-primary" />
+									</div>
+									<div class="min-w-0">
+										<h3 class="font-semibold text-lg wrap-break-word">
+											{invite.name}
+										</h3>
+										<p class="text-xs text-base-content/70">
+											{$t('invites.invited_on')}
+											{formatLocalDate(invite.created_at, dateFormat)}
+											{$t('invites.by')}
+											{invite.collection_owner_username || ''}
+											({invite.collection_user_first_name || ''}
+											{invite.collection_user_last_name || ''})
+										</p>
+										<span class="badge badge-outline badge-sm mt-1">
+											{$t(`share.role_chip_${invite.role ?? 'editor'}`)}
+										</span>
+									</div>
+								</div>
+								<div class="flex shrink-0 flex-col gap-2 sm:flex-row">
 									<button
-										class="join-item btn btn-sm {currentPage === page
-											? 'btn-primary'
-											: 'btn-ghost'}"
-										onclick={() => goToPage(page)}
+										class="btn btn-success sm:btn-sm gap-2"
+										onclick={() => acceptInvite(invite)}
 									>
-										{page}
+										<CheckIcon class="w-4 h-4" />
+										{$t('invites.accept')}
 									</button>
-								{/each}
-							</div>
-						</div>
-					{/if}
-				{/if}
-			</div>
-		</div>
-
-		<!-- Sidebar -->
-		<div class="drawer-side z-50">
-			<label for="my-drawer" class="drawer-overlay"></label>
-			<div class="w-80 min-h-full bg-base-100 shadow-2xl">
-				<div class="p-6">
-					<!-- Sidebar Header -->
-					<div class="flex items-center gap-3 mb-8">
-						<div class="p-2 bg-primary/10 rounded-lg">
-							<Sort class="w-6 h-6 text-primary" />
-						</div>
-						<h2 class="text-xl font-bold">{$t('adventures.filters_and_sort')}</h2>
-					</div>
-
-					<!-- Only show sort options for collection views, not invites -->
-					{#if activeView !== 'invites'}
-						<!-- Type filter -->
-						<div class="card bg-base-200/50 p-4 mb-4">
-							<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
-								<Filter class="w-5 h-5" />
-								{$t('adventures.type_filter')}
-							</h3>
-
-							<div class="flex flex-col">
-								<label class="filter-option">
-									<input
-										type="radio"
-										name="type_filter"
-										class="radio radio-primary"
-										checked={typeFilter === ''}
-										onchange={() => updateFilter('type', '')}
-									/>
-									<span class="text-sm leading-snug min-w-0">{$t('adventures.all')}</span>
-								</label>
-								<label class="filter-option">
-									<input
-										type="radio"
-										name="type_filter"
-										class="radio radio-primary"
-										checked={typeFilter === 'folder'}
-										onchange={() => updateFilter('type', 'folder')}
-									/>
-									<span class="text-sm leading-snug min-w-0">📁 {$t('adventures.folders')}</span>
-								</label>
-								<label class="filter-option">
-									<input
-										type="radio"
-										name="type_filter"
-										class="radio radio-primary"
-										checked={typeFilter === 'trip'}
-										onchange={() => updateFilter('type', 'trip')}
-									/>
-									<span class="text-sm leading-snug min-w-0">🧳 {$t('adventures.trips')}</span>
-								</label>
-							</div>
-						</div>
-
-						<!-- Status filter -->
-						<div class="card bg-base-200/50 p-4 mb-4">
-							<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
-								<Filter class="w-5 h-5" />
-								{$t('adventures.status_label')}
-							</h3>
-
-							<div class="flex flex-col">
-								<label class="filter-option">
-									<input
-										type="radio"
-										name="status_filter"
-										class="radio radio-primary"
-										checked={statusFilter === ''}
-										onchange={() => updateFilter('status', '')}
-									/>
-									<span class="text-sm leading-snug min-w-0">{$t('adventures.all')}</span>
-								</label>
-								<label class="filter-option">
-									<input
-										type="radio"
-										name="status_filter"
-										class="radio radio-primary"
-										checked={statusFilter === 'upcoming'}
-										onchange={() => updateFilter('status', 'upcoming')}
-									/>
-									<span class="text-sm leading-snug min-w-0">🚀 {$t('adventures.upcoming')}</span>
-								</label>
-								<label class="filter-option">
-									<input
-										type="radio"
-										name="status_filter"
-										class="radio radio-primary"
-										checked={statusFilter === 'in_progress'}
-										onchange={() => updateFilter('status', 'in_progress')}
-									/>
-									<span class="text-sm leading-snug min-w-0">🎯 {$t('adventures.in_progress')}</span
+									<button
+										class="btn btn-error sm:btn-sm btn-outline gap-2"
+										onclick={() => declineInvite(invite)}
 									>
-								</label>
-								<label class="filter-option">
-									<input
-										type="radio"
-										name="status_filter"
-										class="radio radio-primary"
-										checked={statusFilter === 'completed'}
-										onchange={() => updateFilter('status', 'completed')}
-									/>
-									<span class="text-sm leading-snug min-w-0">✓ {$t('adventures.completed')}</span>
-								</label>
-							</div>
-						</div>
-
-						<!-- Sort Form - Updated to use URL navigation -->
-						<div class="card bg-base-200/50 p-4">
-							<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
-								<Sort class="w-5 h-5" />
-								{$t(`adventures.sort`)}
-							</h3>
-
-							<div class="space-y-4">
-								<div>
-									<p class="text-sm font-medium mb-2">{$t(`adventures.order_direction`)}</p>
-									<div class="join w-full">
-										<button
-											class="join-item btn btn-sm flex-1 {orderDirection === 'asc'
-												? 'btn-primary shadow-md'
-												: 'btn-ghost text-base-content/70'}"
-											onclick={() => updateSort(orderBy, 'asc')}
-										>
-											{$t(`adventures.ascending`)}
-										</button>
-										<button
-											class="join-item btn btn-sm flex-1 {orderDirection === 'desc'
-												? 'btn-primary shadow-md'
-												: 'btn-ghost text-base-content/70'}"
-											onclick={() => updateSort(orderBy, 'desc')}
-										>
-											{$t(`adventures.descending`)}
-										</button>
-									</div>
-								</div>
-
-								<div>
-									<p class="text-sm font-medium mb-2">{$t('adventures.order_by')}</p>
-									<div class="flex flex-col">
-										<label class="filter-option">
-											<input
-												type="radio"
-												name="order_by_radio"
-												class="radio radio-primary"
-												checked={orderBy === 'updated_at'}
-												onchange={() => updateSort('updated_at', orderDirection)}
-											/>
-											<span class="text-sm leading-snug min-w-0">{$t('adventures.updated')}</span>
-										</label>
-										<label class="filter-option">
-											<input
-												type="radio"
-												name="order_by_radio"
-												class="radio radio-primary"
-												checked={orderBy === 'start_date'}
-												onchange={() => updateSort('start_date', orderDirection)}
-											/>
-											<span class="text-sm leading-snug min-w-0">{$t('adventures.start_date')}</span
-											>
-										</label>
-										<label class="filter-option">
-											<input
-												type="radio"
-												name="order_by_radio"
-												class="radio radio-primary"
-												checked={orderBy === 'status'}
-												onchange={() => updateSort('status', orderDirection)}
-											/>
-											<span class="text-sm leading-snug min-w-0"
-												>{$t('adventures.status_label')}</span
-											>
-										</label>
-										<label class="filter-option">
-											<input
-												type="radio"
-												name="order_by_radio"
-												class="radio radio-primary"
-												checked={orderBy === 'name'}
-												onchange={() => updateSort('name', orderDirection)}
-											/>
-											<span class="text-sm leading-snug min-w-0">{$t('adventures.name')}</span>
-										</label>
-									</div>
+										<CloseIcon class="w-4 h-4" />
+										{$t('invites.decline')}
+									</button>
 								</div>
 							</div>
 						</div>
-					{/if}
-				</div>
-			</div>
-		</div>
-	</div>
-
-	<!-- Floating Action Button -->
-	{#if activeView === 'owned'}
-		<div class="fixed bottom-6 right-6 z-50">
-			<div class="dropdown dropdown-top dropdown-end">
-				<div
-					tabindex="0"
-					role="button"
-					aria-haspopup="menu"
-					aria-label={$t('adventures.create_new')}
-					class="btn btn-primary btn-circle w-16 h-16 shadow-2xl hover:shadow-primary/25 transition-all duration-200"
-				>
-					<Plus class="w-8 h-8" />
-				</div>
-				<ul
-					tabindex="-1"
-					class="dropdown-content z-[1] menu p-4 shadow-2xl bg-base-100 rounded-2xl w-64 border border-base-300"
-				>
-					<div class="text-center mb-4">
-						<h3 class="font-bold text-lg">{$t(`adventures.create_new`)}</h3>
 					</div>
-					<button
-						class="btn btn-primary gap-2 w-full"
-						onclick={() => {
-							collectionToEdit = null;
-							isShowingCollectionModal = true;
-							newType = 'folder';
-						}}
-					>
-						<CollectionIcon class="w-5 h-5" />
-						{$t(`adventures.collection`)}
-					</button>
-					<div class="divider my-2"></div>
-					<button class="btn btn-neutral gap-2 w-full" onclick={triggerImport}>
-						<Archive class="w-5 h-5" />
-						{$t('adventures.import_from_file')}
-					</button>
-					<label
-						class="flex items-start gap-3 px-1 cursor-pointer"
-						title={$t('adventures.import_link_existing_help')}
-					>
-						<input
-							type="checkbox"
-							class="checkbox checkbox-primary checkbox-sm mt-0.5"
-							bind:checked={linkExistingPlaces}
-						/>
-						<span class="text-sm">{$t('adventures.import_link_existing')}</span>
-					</label>
-					<form
-						bind:this={importFormEl}
-						method="POST"
-						action="?/restoreData"
-						enctype="multipart/form-data"
-						use:enhance={({}) => {
-							return async ({ result }) => {
-								// The import runs in a background job: keep the dialog open until it finishes.
-								if (result?.type === 'success' && result.data?.jobId) {
-									try {
-										await waitForJob(result.data.jobId as string);
-										isImporting = false;
-										addToast('success', $t('adventures.import_success') || 'Imported collection');
-										setTimeout(() => {
-											window.location.reload();
-										}, 1000);
-									} catch (e) {
-										isImporting = false;
-										addToast('error', jobErrorMessage(e, $t('adventures.import_failed')));
-									}
-									return;
-								}
-								isImporting = false;
-								if (result?.type === 'success') {
-									addToast('success', $t('adventures.import_success') || 'Imported collection');
-									// Delay refresh by 1 second to let the success state be visible
-									setTimeout(() => {
-										window.location.reload();
-									}, 1000);
-								} else if (result?.type === 'failure') {
-									addToast('error', $t('adventures.import_failed') || 'Import failed');
-								}
-							};
-						}}
-					>
-						<input
-							type="hidden"
-							name="existing_locations"
-							value={linkExistingPlaces ? 'link' : 'create'}
-						/>
-						<input
-							bind:this={importInputEl}
-							type="file"
-							name="file"
-							accept=".zip"
-							class="hidden"
-							onchange={handleImportFileChange}
-						/>
-					</form>
-				</ul>
+				{/each}
 			</div>
+		{/if}
+	{:else if currentCollections.length === 0}
+		{#if activeFilterCount > 0}
+			<EmptyState icon={CollectionIcon} title={$t('adventures.no_matches')}>
+				<button class="btn btn-primary" onclick={clearFilters}>
+					{$t('worldtravel.clear_filters')}
+				</button>
+			</EmptyState>
+		{:else if activeView === 'owned'}
+			<EmptyState
+				icon={CollectionIcon}
+				title={$t('collection.no_collections_yet')}
+				text={$t('collection.create_first')}
+			>
+				<button class="btn btn-primary" onclick={openCreateForm}>
+					<Plus class="h-5 w-5" />
+					{$t('collection.create_new_collection')}
+				</button>
+			</EmptyState>
+		{:else if activeView === 'shared'}
+			<EmptyState
+				icon={Share}
+				title={$t('collection.no_shared_collections')}
+				text={$t('collection.make_sure_public')}
+			/>
+		{:else}
+			<EmptyState
+				icon={Archive}
+				title={$t('collection.no_archived_collections')}
+				text={$t('collection.archived_appear_here')}
+			/>
+		{/if}
+	{:else}
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3 2xl:grid-cols-4">
+			{#each currentCollections as collection (collection.id)}
+				<CollectionCard
+					{collection}
+					on:delete={deleteCollection}
+					on:edit={editCollection}
+					on:archive={archiveCollection}
+					on:unarchive={unarchiveCollection}
+					on:duplicate={duplicateCollectionInList}
+					user={data.user}
+					on:leave={(e) => {
+						collectionIdToLeave = e.detail;
+						isShowingConfirmLeaveModal = true;
+					}}
+				/>
+			{/each}
 		</div>
+
+		<!-- Pagination -->
+		{#if activeView === 'owned' && (next || previous)}
+			<div class="flex justify-center mt-8">
+				<div class="join bg-base-100 shadow-lg rounded-2xl p-2">
+					{#each Array.from({ length: totalPages }, (_, i) => i + 1) as page}
+						<button
+							class="join-item btn btn-sm {currentPage === page ? 'btn-primary' : 'btn-ghost'}"
+							onclick={() => goToPage(page)}
+						>
+							{page}
+						</button>
+					{/each}
+				</div>
+			</div>
+		{/if}
 	{/if}
-</div>
+</ListPage>
+
+{#snippet filters()}
+	{#if activeView === 'invites'}
+		<p class="text-sm text-base-content/70">{$t('invites.no_filters')}</p>
+	{:else}
+		{#if activeView === 'owned'}
+			<FilterSection title={$t('adventures.type_filter')} icon={CollectionIcon}>
+				<SegmentedControl
+					label={$t('adventures.type_filter')}
+					options={[
+						{ value: '', label: $t('adventures.all') },
+						{ value: 'folder', label: `📁 ${$t('adventures.folders')}` },
+						{ value: 'trip', label: `🧳 ${$t('adventures.trips')}` }
+					]}
+					value={typeFilter}
+					onChange={(value) => updateFilter('type', value)}
+				/>
+			</FilterSection>
+			<FilterSection title={$t('adventures.status_label')} icon={ProgressClock}>
+				<select
+					class="select w-full"
+					aria-label={$t('adventures.status_label')}
+					value={statusFilter}
+					onchange={(e) => updateFilter('status', e.currentTarget.value)}
+				>
+					<option value="">{$t('adventures.all')}</option>
+					<option value="upcoming">🚀 {$t('adventures.upcoming')}</option>
+					<option value="in_progress">🎯 {$t('adventures.in_progress')}</option>
+					<option value="completed">✓ {$t('adventures.completed')}</option>
+				</select>
+			</FilterSection>
+		{/if}
+		<FilterSection title={$t('adventures.sort')} icon={Sort}>
+			<select
+				class="select w-full"
+				aria-label={$t('adventures.order_by')}
+				value={orderBy}
+				onchange={(e) => updateSort(e.currentTarget.value, orderDirection)}
+			>
+				<option value="updated_at">{$t('adventures.updated')}</option>
+				<option value="start_date">{$t('adventures.start_date')}</option>
+				<option value="status">{$t('adventures.status_label')}</option>
+				<option value="name">{$t('adventures.name')}</option>
+			</select>
+			<SegmentedControl
+				label={$t('adventures.order_direction')}
+				options={[
+					{ value: 'asc', label: $t('adventures.ascending') },
+					{ value: 'desc', label: $t('adventures.descending') }
+				]}
+				value={orderDirection}
+				onChange={(direction) => updateSort(orderBy, direction)}
+			/>
+		</FilterSection>
+	{/if}
+{/snippet}

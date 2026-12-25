@@ -1,11 +1,12 @@
 <script lang="ts">
+	import Tabs from '#lib/components/shared/Tabs.svelte';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { createEventDispatcher, onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { addToast } from '#lib/toasts.js';
 	import { copyToClipboard } from '#lib/index.js';
 
 	import Share from '~icons/mdi/share-variant';
-	import Clear from '~icons/mdi/close';
 	import Download from '~icons/mdi/download';
 	import ContentCopy from '~icons/mdi/content-copy';
 	import LinkIcon from '~icons/mdi/link';
@@ -36,7 +37,6 @@
 
 	const aspects: Aspect[] = ['square', 'story', 'landscape'];
 
-	let modal: HTMLDialogElement;
 	let selectedAspect: Aspect = $state('square');
 	let previewLoading = $state(true);
 	let previewError = $state(false);
@@ -60,19 +60,8 @@
 	let previewUrl = $derived(cardUrl({ t: selectedAspect }));
 
 	onMount(() => {
-		modal = document.getElementById('social_share_modal') as HTMLDialogElement;
-		modal?.showModal();
 		canNativeShare = typeof navigator !== 'undefined' && !!navigator.share;
 	});
-
-	function close() {
-		dispatch('close');
-		modal?.close();
-	}
-
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') close();
-	}
 
 	function handlePreviewLoad() {
 		previewLoading = false;
@@ -178,31 +167,13 @@
 	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
-
-<dialog id="social_share_modal" class="modal backdrop-blur-xs">
-	<div class="modal-box w-11/12 max-w-3xl p-6 space-y-5">
-		<div class="flex items-center justify-between border-b border-base-300 pb-4">
-			<div class="flex items-center gap-3">
-				<div class="p-2 bg-primary/10 rounded-xl">
-					<Share class="w-6 h-6 text-primary" />
-				</div>
-				<div>
-					<h3 class="text-2xl font-bold text-primary">
-						{$t('social_share.share_externally')}
-					</h3>
-					<p class="text-sm text-base-content/70">{$t('social_share.modal_desc')}</p>
-				</div>
-			</div>
-			<button
-				class="btn btn-ghost btn-sm btn-square"
-				onclick={close}
-				aria-label={$t('about.close')}
-			>
-				<Clear class="w-5 h-5" />
-			</button>
-		</div>
-
+<AppDialog
+	icon={Share}
+	title={$t('social_share.share_externally')}
+	subtitle={name}
+	onClose={() => dispatch('close')}
+>
+	<div class="space-y-4">
 		{#if unlisted}
 			<div class="alert alert-info text-sm py-3">
 				<span>{$t('social_share.unlisted_notice_collection')}</span>
@@ -223,17 +194,12 @@
 			</div>
 		{/if}
 
-		<div role="tablist" class="tabs tabs-box bg-base-200">
-			{#each aspects as aspect}
-				<button
-					role="tab"
-					class="tab {selectedAspect === aspect ? 'tab-active' : ''}"
-					onclick={() => selectAspect(aspect)}
-				>
-					{aspectLabel(aspect)}
-				</button>
-			{/each}
-		</div>
+		<Tabs
+			label={$t('social_share.share_externally')}
+			tabs={aspects.map((aspect) => ({ id: aspect, label: aspectLabel(aspect) }))}
+			value={selectedAspect}
+			onChange={(aspect) => selectAspect(aspect as Aspect)}
+		/>
 
 		<div
 			class="relative flex items-center justify-center bg-base-200 rounded-xl overflow-hidden min-h-[180px]"
@@ -262,33 +228,32 @@
 				onerror={handlePreviewError}
 			/>
 		</div>
-
-		<div class="flex flex-wrap gap-2">
-			<button class="btn btn-primary gap-2" onclick={downloadImage}>
-				<Download class="w-4 h-4" />
-				{$t('social_share.download_image')}
-			</button>
-			<button class="btn btn-neutral gap-2" onclick={copyImage}>
-				<ContentCopy class="w-4 h-4" />
-				{$t('social_share.copy_image')}
-			</button>
-			{#if shareable}
-				<button class="btn btn-neutral gap-2" onclick={copyLink}>
-					{#if copiedLink}
-						<Check class="w-4 h-4 text-success" />
-						{$t('adventures.link_copied')}
-					{:else}
-						<LinkIcon class="w-4 h-4" />
-						{$t('adventures.copy_link')}
-					{/if}
-				</button>
-			{/if}
-			{#if canNativeShare}
-				<button class="btn btn-outline gap-2" onclick={nativeShare}>
-					<Share class="w-4 h-4" />
-					{$t('social_share.share_native')}
-				</button>
-			{/if}
-		</div>
 	</div>
-</dialog>
+	{#snippet footer()}
+		<button class="btn btn-outline" onclick={copyImage}>
+			<ContentCopy class="w-4 h-4" />
+			{$t('social_share.copy_image')}
+		</button>
+		{#if shareable}
+			<button class="btn btn-outline" onclick={copyLink}>
+				{#if copiedLink}
+					<Check class="w-4 h-4 text-success" />
+					{$t('adventures.link_copied')}
+				{:else}
+					<LinkIcon class="w-4 h-4" />
+					{$t('adventures.copy_link')}
+				{/if}
+			</button>
+		{/if}
+		{#if canNativeShare}
+			<button class="btn btn-outline gap-2" onclick={nativeShare}>
+				<Share class="w-4 h-4" />
+				{$t('social_share.share_native')}
+			</button>
+		{/if}
+		<button class="btn btn-primary gap-2" onclick={downloadImage}>
+			<Download class="w-4 h-4" />
+			{$t('social_share.download_image')}
+		</button>
+	{/snippet}
+</AppDialog>

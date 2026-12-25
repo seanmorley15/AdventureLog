@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { page } from '$app/state';
@@ -16,7 +17,6 @@
 
 	import Collections from '~icons/mdi/folder-multiple';
 	import Search from '~icons/mdi/magnify';
-	import Clear from '~icons/mdi/close';
 	import Share from '~icons/mdi/share-variant';
 
 	interface Props {
@@ -36,8 +36,6 @@
 		addedByCollaborator?: boolean;
 	}
 
-	const titleId = $props.id();
-
 	let {
 		locationId = '',
 		locationIds,
@@ -49,7 +47,6 @@
 		addedByCollaborator = false
 	}: Props = $props();
 
-	let dialog: HTMLDialogElement | undefined = $state();
 	let rows: CollectionMembership[] = $state([]);
 	let query = $state('');
 	let loading = $state(true);
@@ -110,7 +107,6 @@
 	}
 
 	onMount(() => {
-		dialog?.showModal();
 		load();
 		return () => clearTimeout(search);
 	});
@@ -318,84 +314,63 @@
 	{/if}
 {/snippet}
 
-<dialog bind:this={dialog} class="modal backdrop-blur-xs" aria-labelledby={titleId} {onclose}>
-	<div class="modal-box flex max-h-[85vh] w-11/12 max-w-lg flex-col p-0">
-		<div class="border-b border-base-300 p-4">
-			<div class="flex items-start justify-between gap-3">
-				<div class="flex min-w-0 items-center gap-3">
-					<div class="rounded-xl bg-primary/10 p-2">
-						<Collections class="h-6 w-6 text-primary" />
-					</div>
-					<div class="min-w-0">
-						<h2 id={titleId} class="text-lg font-bold">
-							{$t('collection.manage_collections')}
-						</h2>
-						{#if locationName}
-							<p class="truncate text-sm text-base-content/70">{locationName}</p>
-						{/if}
-					</div>
-				</div>
-				<button class="btn btn-ghost btn-sm btn-square" aria-label="close" onclick={onclose}>
-					<Clear class="h-5 w-5" />
-				</button>
-			</div>
-			{#if !multi}
-				<p class="mt-3 text-sm text-base-content/70">
-					{$t('collection.in_n_collections', { values: { count: linked.length } })}
-				</p>
-			{/if}
-			<div class="relative mt-3">
-				<Search
-					class="pointer-events-none absolute left-3 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/70"
-				/>
-				<input
-					type="text"
-					class="input input-sm w-full pl-9"
-					placeholder={$t('navbar.search')}
-					bind:value={query}
-					oninput={onSearch}
-				/>
-			</div>
-		</div>
+<AppDialog
+	icon={Collections}
+	title={$t('collection.manage_collections')}
+	subtitle={locationName}
+	onClose={onclose}
+>
+	{#snippet toolbar()}
+		{#if !multi}
+			<p class="mb-3 text-sm text-base-content/70">
+				{$t('collection.in_n_collections', { values: { count: linked.length } })}
+			</p>
+		{/if}
+		<label class="input w-full">
+			<Search class="h-4 w-4 opacity-60" />
+			<input
+				type="search"
+				placeholder={$t('navbar.search')}
+				bind:value={query}
+				oninput={onSearch}
+			/>
+		</label>
+	{/snippet}
 
-		<div class="flex-1 overflow-y-auto p-2">
-			{#if canCreate && !loading}
-				<button
-					class="btn btn-ghost btn-sm mb-2 w-full justify-start"
-					disabled={creating}
-					onclick={createAndLink}
-				>
-					{#if creating}<span class="loading loading-spinner loading-xs"></span>{/if}
-					{$t('collection.create_named', { values: { name: query.trim() } })}
-				</button>
-			{/if}
-			{#if loading && rows.length === 0}
-				<div class="flex justify-center py-12">
-					<span class="loading loading-spinner loading-lg text-primary"></span>
-				</div>
-			{:else if failed}
-				<p class="py-10 text-center text-error">
-					{$t('adventures.collection_link_location_error')}
-				</p>
-			{:else if rows.length === 0}
-				<p class="py-10 text-center text-base-content/70">
-					{query
-						? $t('collection.try_different_search')
-						: $t('adventures.no_collections_to_add_location')}
-				</p>
-			{:else}
-				{@render section($t('collection.in_these_collections'), linked)}
-				{@render section($t('adventures.my_collections'), ownOthers)}
-				{@render section($t('navbar.shared_with_me'), sharedOthers)}
-			{/if}
+	{#if canCreate && !loading}
+		<button
+			class="btn btn-ghost btn-sm mb-2 w-full justify-start"
+			disabled={creating}
+			onclick={createAndLink}
+		>
+			{#if creating}<span class="loading loading-spinner loading-xs"></span>{/if}
+			{$t('collection.create_named', { values: { name: query.trim() } })}
+		</button>
+	{/if}
+	{#if loading && rows.length === 0}
+		<div class="flex justify-center py-12">
+			<span class="loading loading-spinner loading-lg text-primary"></span>
 		</div>
+	{:else if failed}
+		<p class="py-10 text-center text-error">
+			{$t('adventures.collection_link_location_error')}
+		</p>
+	{:else if rows.length === 0}
+		<p class="py-10 text-center text-base-content/70">
+			{query
+				? $t('collection.try_different_search')
+				: $t('adventures.no_collections_to_add_location')}
+		</p>
+	{:else}
+		{@render section($t('collection.in_these_collections'), linked)}
+		{@render section($t('adventures.my_collections'), ownOthers)}
+		{@render section($t('navbar.shared_with_me'), sharedOthers)}
+	{/if}
 
-		<div class="flex justify-end border-t border-base-300 p-3">
-			<button class="btn btn-primary btn-sm" onclick={onclose}>{$t('adventures.done')}</button>
-		</div>
-	</div>
-	<form method="dialog" class="modal-backdrop"><button>close</button></form>
-</dialog>
+	{#snippet footer({ close })}
+		<button type="button" class="btn btn-primary" onclick={close}>{$t('adventures.done')}</button>
+	{/snippet}
+</AppDialog>
 
 {#if removing}
 	{@const row = removing}

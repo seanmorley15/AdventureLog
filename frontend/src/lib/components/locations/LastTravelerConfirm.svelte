@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import Alert from '~icons/mdi/alert';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { t } from 'svelte-i18n';
 
 	/**
@@ -12,38 +13,20 @@
 	}
 
 	let { onconfirm, onclose }: Props = $props();
-
-	let dialog: HTMLDialogElement;
-	const uid = $props.id();
-	const titleId = `last-traveler-${uid}`;
-	let confirmed = false;
-
-	onMount(() => dialog.showModal());
-
-	function confirm() {
-		confirmed = true;
-		dialog.close();
-	}
 </script>
 
-<!-- Closing (Cancel, Escape, the backdrop or the confirm) tells the parent which it was. -->
-<dialog
-	bind:this={dialog}
-	class="modal"
-	aria-labelledby={titleId}
-	onclose={() => (confirmed ? onconfirm() : onclose())}
+<AppDialog
+	size="sm"
+	tone="error"
+	icon={Alert}
+	title={$t('visits.delete_visit_title')}
+	onClose={onclose}
 >
-	<div class="modal-box max-w-md">
-		<h3 id={titleId} class="text-lg font-bold">{$t('visits.delete_visit_title')}</h3>
-		<p class="py-3 text-sm text-base-content/70">{$t('visits.last_traveler_warning')}</p>
-		<div class="modal-action">
-			<form method="dialog">
-				<button class="btn btn-outline">{$t('adventures.cancel')}</button>
-			</form>
-			<button type="button" class="btn btn-error" onclick={confirm}>
-				{$t('visits.remove_me_from_visit')}
-			</button>
-		</div>
-	</div>
-	<form method="dialog" class="modal-backdrop"><button>{$t('adventures.cancel')}</button></form>
-</dialog>
+	<p class="text-base-content/80">{$t('visits.last_traveler_warning')}</p>
+	{#snippet footer({ close })}
+		<button type="button" class="btn btn-outline" onclick={close}>{$t('adventures.cancel')}</button>
+		<button type="button" class="btn btn-error" onclick={onconfirm}>
+			{$t('visits.remove_me_from_visit')}
+		</button>
+	{/snippet}
+</AppDialog>

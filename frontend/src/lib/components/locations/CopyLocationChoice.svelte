@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import ContentCopy from '~icons/mdi/content-copy';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { t } from 'svelte-i18n';
 
 	/**
@@ -14,64 +15,47 @@
 
 	let { visitCount, onchoose, onclose }: Props = $props();
 
-	let dialog: HTMLDialogElement;
 	const uid = $props.id();
-	const titleId = `copy-location-${uid}`;
-	let choice: boolean | null = null;
-
-	onMount(() => dialog.showModal());
-
-	function choose(takeMyVisits: boolean) {
-		choice = takeMyVisits;
-		dialog.close();
-	}
 </script>
 
-<!-- Closing (a choice, Cancel, Escape or the backdrop) tells the parent which it was. -->
-<dialog
-	bind:this={dialog}
-	class="modal"
-	aria-labelledby={titleId}
-	onclose={() => (choice === null ? onclose() : onchoose(choice))}
+<AppDialog
+	size="sm"
+	icon={ContentCopy}
+	title={$t('adventures.copy_to_my_locations')}
+	onClose={onclose}
 >
-	<div class="modal-box max-w-md">
-		<h3 id={titleId} class="text-lg font-bold">{$t('adventures.copy_to_my_locations')}</h3>
-		<p class="py-3 text-sm text-base-content/70">
-			{$t('copy_location.you_have_visits', { values: { count: visitCount } })}
-		</p>
-		<div class="flex flex-col gap-3">
-			<div>
-				<button
-					type="button"
-					class="btn btn-primary w-full"
-					aria-describedby="{titleId}-only"
-					onclick={() => choose(false)}
-				>
-					{$t('copy_location.location_only')}
-				</button>
-				<p id="{titleId}-only" class="mt-1 text-xs text-base-content/70">
-					{$t('copy_location.location_only_hint')}
-				</p>
-			</div>
-			<div>
-				<button
-					type="button"
-					class="btn btn-outline btn-primary w-full"
-					aria-describedby="{titleId}-move"
-					onclick={() => choose(true)}
-				>
-					{$t('copy_location.move_visits')}
-				</button>
-				<p id="{titleId}-move" class="mt-1 text-xs text-base-content/70">
-					{$t('copy_location.move_visits_hint')}
-				</p>
-			</div>
+	<p class="mb-4 text-base-content/80">
+		{$t('copy_location.you_have_visits', { values: { count: visitCount } })}
+	</p>
+	<div class="flex flex-col gap-3">
+		<div>
+			<button
+				type="button"
+				class="btn btn-primary w-full"
+				aria-describedby="{uid}-only"
+				onclick={() => onchoose(false)}
+			>
+				{$t('copy_location.location_only')}
+			</button>
+			<p id="{uid}-only" class="mt-1 text-xs text-base-content/70">
+				{$t('copy_location.location_only_hint')}
+			</p>
 		</div>
-		<div class="modal-action">
-			<form method="dialog">
-				<button class="btn btn-ghost">{$t('adventures.cancel')}</button>
-			</form>
+		<div>
+			<button
+				type="button"
+				class="btn btn-outline w-full"
+				aria-describedby="{uid}-move"
+				onclick={() => onchoose(true)}
+			>
+				{$t('copy_location.move_visits')}
+			</button>
+			<p id="{uid}-move" class="mt-1 text-xs text-base-content/70">
+				{$t('copy_location.move_visits_hint')}
+			</p>
 		</div>
 	</div>
-	<form method="dialog" class="modal-backdrop"><button>{$t('adventures.cancel')}</button></form>
-</dialog>
+	{#snippet footer({ close })}
+		<button type="button" class="btn btn-outline" onclick={close}>{$t('adventures.cancel')}</button>
+	{/snippet}
+</AppDialog>

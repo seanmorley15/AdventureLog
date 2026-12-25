@@ -4,7 +4,8 @@
 	import type { ContentImage, Visit } from '#lib/types.js';
 	import { parseImmichIntegration } from '#lib/integrations.js';
 	import { visitLocalDates } from '#lib/visit-dates.js';
-	import EditorDialog from '#lib/components/shared/EditorDialog.svelte';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
+	import ImageMultiple from '~icons/mdi/image-multiple';
 	import ImageManagement from '#lib/components/ImageManagement.svelte';
 
 	interface Props {
@@ -38,7 +39,9 @@
 </script>
 
 <!-- Whoever can edit the visit adds and removes its photos; they are never a cover. -->
-<EditorDialog
+<AppDialog
+	size="lg"
+	icon={ImageMultiple}
 	title={$t('adventures.images')}
 	subtitle={[name, day].filter(Boolean).join(' · ')}
 	{onClose}
@@ -55,4 +58,4 @@
 		allowPrimary={false}
 		on:imagesUpdated={(event) => onchange(event.detail)}
 	/>
-</EditorDialog>
+</AppDialog>

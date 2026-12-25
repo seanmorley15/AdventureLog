@@ -1,21 +1,19 @@
 <script lang="ts">
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import type { Collection, Checklist, User, ChecklistItem } from '#lib/types.js';
 	import { createEventDispatcher } from 'svelte';
 	const dispatch = createEventDispatcher();
-	import { onMount, untrack } from 'svelte';
-	let modal: HTMLDialogElement;
+	import { untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 
 	import CheckboxIcon from '~icons/mdi/checkbox-multiple-marked-outline';
 	import DateInput from './shared/DateInput.svelte';
-	import DiscardConfirm from './shared/DiscardConfirm.svelte';
 	import { formSnapshot } from '#lib/form-draft.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import { addToast } from '#lib/toasts.js';
 	import InfoIcon from '~icons/mdi/information';
 	import CalendarIcon from '~icons/mdi/calendar';
-	import SaveIcon from '~icons/mdi/content-save';
-	import CloseIcon from '~icons/mdi/close';
 	import PlusIcon from '~icons/mdi/plus';
 	import DeleteIcon from '~icons/mdi/delete-outline';
 	import EyeIcon from '~icons/mdi/eye-outline';
@@ -133,20 +131,8 @@
 		}
 	}
 
-	onMount(() => {
-		modal = document.getElementById('my_modal_1') as HTMLDialogElement;
-		if (modal) {
-			modal.showModal();
-		}
-	});
-
-	let discard: ReturnType<typeof DiscardConfirm> | null = $state(null);
-	let confirmingDiscard = $state(false);
+	const uid = $props.id();
 	let isSaving = $state(false);
-
-	function requestClose() {
-		void discard?.requestClose();
-	}
 
 	function close() {
 		dispatch('close');
@@ -198,313 +184,209 @@
 	}
 </script>
 
-<dialog
-	id="my_modal_1"
-	class="modal modal-bottom md:modal-middle backdrop-blur-xs"
-	oncancel={(event) => discard?.handleCancel(event)}
+<AppDialog
+	size="lg"
+	icon={CheckboxIcon}
+	title={$t(
+		!checklist?.id
+			? 'checklist.new_checklist'
+			: isReadOnly
+				? 'checklist.checklist_viewer'
+				: 'checklist.editing_checklist'
+	)}
+	subtitle={initialName}
+	busy={isSaving}
+	{isDirty}
+	onClose={close}
 >
-	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<div
-		class="modal-box checklist-modal-box relative w-11/12 max-w-6xl bg-gradient-to-br from-base-100 via-base-100 to-base-200 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
-		role="dialog"
-		onkeydown={(event) => discard?.handleKeydown(event)}
-		tabindex="0"
-	>
-		<!-- Header Section -->
-		<div
-			class="shrink-0 bg-base-100/90 backdrop-blur-lg border-b border-base-300 px-4 md:px-6 py-3 md:py-4"
-			inert={confirmingDiscard}
-		>
-			<div class="flex items-center justify-between gap-3">
-				<div class="flex items-center gap-3 min-w-0">
-					<div class="p-2 bg-primary/10 rounded-xl">
-						<CheckboxIcon class="w-8 h-8 text-primary" />
-					</div>
-					<div>
-						<h1 class="text-3xl font-bold text-primary bg-clip-text">
-							{#if checklist?.id && !isReadOnly}
-								{$t('checklist.editing_checklist')}
-							{:else if !isReadOnly}
-								{$t('checklist.checklist_editor')}
-							{:else}
-								{$t('checklist.checklist_viewer')}
-							{/if}
-						</h1>
-						<p class="text-sm text-base-content/80">
-							{#if checklist?.id && !isReadOnly}
-								{$t('checklist.update_checklist_details')} "{initialName}"
-							{:else if !isReadOnly}
-								{$t('checklist.new_checklist')}
-							{:else}
-								{$t('checklist.viewing_checklist')} "{checklist?.name || ''}"
-							{/if}
-						</p>
+	<form id="{uid}-form" class="space-y-6" method="post" onsubmit={save}>
+		<section>
+			<div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">
+				<div class="space-y-4">
+					<div class="flex flex-col">
+						<label class="field-label" for="name">
+							{$t('adventures.name')}<span class="text-error ml-1">*</span>
+						</label>
+						<input
+							type="text"
+							id="name"
+							name="name"
+							readonly={isReadOnly}
+							bind:value={newChecklist.name}
+							class="input w-full"
+							placeholder={$t('checklist.enter_checklist_title')}
+							required
+						/>
 					</div>
 				</div>
 
-				<!-- Close Button -->
-				<button
-					type="button"
-					class="btn btn-ghost btn-square shrink-0"
-					aria-label={$t('about.close')}
-					title={$t('about.close')}
-					onclick={requestClose}
-				>
-					<CloseIcon class="w-5 h-5" />
-				</button>
-			</div>
-		</div>
-
-		<!-- Main Content -->
-		<div class="flex-1 min-h-0 overflow-hidden flex flex-col" inert={confirmingDiscard}>
-			<form class="h-full min-h-0 flex flex-col" method="post" onsubmit={save}>
-				<div
-					class="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 py-4 md:py-5 bg-gradient-to-br from-base-200/30 via-base-100 to-primary/5"
-				>
-					<div class="max-w-full mx-auto space-y-6">
-						<div class="card bg-base-100 border border-base-300 shadow-lg">
-							<div class="card-body p-6">
-								<div class="flex items-center gap-3 mb-6">
-									<div class="p-2 bg-primary/10 rounded-lg">
-										<InfoIcon class="w-5 h-5 text-primary" />
-									</div>
-									<h2 class="text-xl font-bold">{$t('adventures.basic_information')}</h2>
-								</div>
-
-								<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-									<div class="space-y-4">
-										<div class="flex flex-col">
-											<label class="field-label" for="name">
-												{$t('adventures.name')}<span class="text-error ml-1">*</span>
-											</label>
-											<input
-												type="text"
-												id="name"
-												name="name"
-												readonly={isReadOnly}
-												bind:value={newChecklist.name}
-												class="input w-full bg-base-100/80 focus:bg-base-100"
-												placeholder={$t('checklist.enter_checklist_title')}
-												required
-											/>
-										</div>
-									</div>
-
-									<div class="space-y-4">
-										<div class="flex flex-col">
-											<label class="field-label flex items-center gap-2" for="date">
-												<CalendarIcon class="w-4 h-4" />
-												{$t('adventures.date')}
-											</label>
-											{#if !isReadOnly && hasVisitDateSuggestion}
-												<div
-													class="flex flex-wrap items-center gap-2 mb-2 text-xs text-base-content/70"
-												>
-													<span class="badge badge-primary badge-soft">Itinerary day</span>
-													<span>Prefilled to match your selected day.</span>
-													<button type="button" class="btn btn-ghost btn-xs" onclick={useVisitDate}>
-														Reapply date
-													</button>
-												</div>
-											{/if}
-											{#if collection && collection.start_date && collection.end_date && !isReadOnly}
-												<label class="field-toggle mb-2">
-													<input
-														type="checkbox"
-														class="toggle toggle-primary toggle-sm"
-														id="constrain_dates"
-														name="constrain_dates"
-														bind:checked={constrainDates}
-													/>
-													<span class="text-sm text-base-content/70"
-														>{$t('adventures.date_constrain')}</span
-													>
-												</label>
-											{/if}
-											<DateInput
-												id="date"
-												name="date"
-												readonly={isReadOnly}
-												min={constrainDates ? collection.start_date || undefined : undefined}
-												max={constrainDates ? collection.end_date || undefined : undefined}
-												bind:value={newChecklist.date}
-												clearable={!isReadOnly}
-											/>
-										</div>
-									</div>
-								</div>
-							</div>
-						</div>
-
-						<div class="card bg-base-100 border border-base-300 shadow-lg">
-							<div class="card-body p-6">
-								<div class="flex items-center gap-3 mb-6">
-									<div class="p-2 bg-primary/10 rounded-lg">
-										<CheckboxIcon class="w-5 h-5 text-primary" />
-									</div>
-									<h2 class="text-xl font-bold">{$t('checklist.items')}</h2>
-									{#if items.length > 0}
-										<div class="badge badge-primary badge-sm">{items.length}</div>
-									{/if}
-								</div>
-
-								{#if !isReadOnly}
-									<div class="flex flex-col mb-6">
-										<label class="field-label" for="new-item">{$t('checklist.add_new_item')}</label>
-										<div class="flex gap-3 items-center">
-											<input
-												type="checkbox"
-												bind:checked={newStatus}
-												class="checkbox checkbox-primary"
-											/>
-											<div class="join flex-1">
-												<input
-													type="text"
-													id="new-item"
-													placeholder={$t('checklist.new_item')}
-													bind:value={newItem}
-													class="input join-item flex-1 bg-base-100/80 focus:bg-base-100"
-													onkeydown={(e) => {
-														if (e.key === 'Enter') {
-															e.preventDefault();
-															addItem();
-														}
-													}}
-												/>
-												<button
-													type="button"
-													class="btn btn-primary join-item gap-1"
-													onclick={addItem}
-												>
-													<PlusIcon class="w-4 h-4" />
-													{$t('adventures.add')}
-												</button>
-											</div>
-										</div>
-									</div>
-								{/if}
-
-								{#if items.length > 0}
-									<div class="space-y-3">
-										<div class="flex items-center justify-between">
-											<h3 class="text-lg font-semibold text-base-content/80">
-												{$t('checklist.current_items')}
-											</h3>
-											<div class="text-sm text-base-content/70">
-												{items.filter((item) => item.is_checked).length} / {items.length}
-												{$t('checklist.completed')}
-											</div>
-										</div>
-										<div class="space-y-2">
-											{#each items as item, i (item.id || `${item.name}-${i}`)}
-												<div
-													class="flex items-center gap-3 p-4 bg-base-200/50 rounded-xl border border-base-300/50 group hover:bg-base-200/70 transition-colors"
-												>
-													<input
-														type="checkbox"
-														bind:checked={item.is_checked}
-														class="checkbox checkbox-primary"
-														readonly={isReadOnly}
-													/>
-													<input
-														type="text"
-														bind:value={item.name}
-														class="input input-ghost flex-1 bg-transparent focus:bg-base-100/80 {item.is_checked
-															? 'line-through text-base-content/70'
-															: ''}"
-														readonly={isReadOnly}
-													/>
-													{#if !isReadOnly}
-														<button
-															type="button"
-															class="btn btn-ghost btn-sm btn-square {item.is_private
-																? 'text-primary'
-																: 'opacity-70'}"
-															aria-pressed={!!item.is_private}
-															aria-label={$t('share.private_from_story')}
-															title={$t('share.private_from_story')}
-															onclick={() => (item.is_private = !item.is_private)}
-														>
-															{#if item.is_private}
-																<EyeOffIcon class="w-4 h-4" />
-															{:else}
-																<EyeIcon class="w-4 h-4" />
-															{/if}
-														</button>
-														<button
-															type="button"
-															class="btn btn-ghost btn-sm text-error opacity-0 group-hover:opacity-100 transition-opacity"
-															aria-label={$t('adventures.remove')}
-															title={$t('adventures.remove')}
-															onclick={() => removeItem(i)}
-														>
-															<DeleteIcon class="w-4 h-4" />
-														</button>
-													{/if}
-												</div>
-											{/each}
-										</div>
-									</div>
-								{:else if !isReadOnly}
-									<div class="text-center py-12 text-base-content/70">
-										<CheckboxIcon class="w-16 h-16 mx-auto mb-4 opacity-50" />
-										<p class="text-lg font-medium">{$t('checklist.no_items_yet')}</p>
-										<p class="text-sm">{$t('checklist.add_your_first_item')}</p>
-									</div>
-								{/if}
-							</div>
-						</div>
-
-						{#if warning}
-							<div role="alert" class="alert alert-error rounded-xl border border-error/20">
-								<InfoIcon class="h-6 w-6 shrink-0" />
-								<span class="font-medium">{warning}</span>
+				<div class="space-y-4">
+					<div class="flex flex-col">
+						<label class="field-label flex items-center gap-2" for="date">
+							<CalendarIcon class="w-4 h-4" />
+							{$t('adventures.date')}
+						</label>
+						{#if !isReadOnly && hasVisitDateSuggestion}
+							<div class="flex flex-wrap items-center gap-2 mb-2 text-xs text-base-content/70">
+								<span class="badge badge-primary badge-soft">Itinerary day</span>
+								<span>Prefilled to match your selected day.</span>
+								<button type="button" class="btn btn-ghost btn-xs" onclick={useVisitDate}>
+									Reapply date
+								</button>
 							</div>
 						{/if}
+						{#if collection && collection.start_date && collection.end_date && !isReadOnly}
+							<label class="field-toggle mb-2">
+								<input
+									type="checkbox"
+									class="toggle toggle-primary toggle-sm"
+									id="constrain_dates"
+									name="constrain_dates"
+									bind:checked={constrainDates}
+								/>
+								<span class="text-sm text-base-content/70">{$t('adventures.date_constrain')}</span>
+							</label>
+						{/if}
+						<DateInput
+							id="date"
+							name="date"
+							readonly={isReadOnly}
+							min={constrainDates ? collection.start_date || undefined : undefined}
+							max={constrainDates ? collection.end_date || undefined : undefined}
+							bind:value={newChecklist.date}
+							clearable={!isReadOnly}
+						/>
 					</div>
 				</div>
+			</div>
+		</section>
 
-				<!-- Action Buttons -->
-				<div
-					class="shrink-0 border-t border-base-300 bg-base-100/90 backdrop-blur-lg px-4 md:px-6 py-3 md:py-4 flex gap-3 justify-end"
-				>
-					<button type="button" class="btn btn-ghost gap-2" onclick={requestClose}>
-						<CloseIcon class="w-4 h-4" />
-						{$t('about.close')}
-					</button>
-					{#if !isReadOnly}
-						<button type="submit" class="btn btn-primary gap-2" disabled={isSaving}>
-							{#if isSaving}
-								<span class="loading loading-spinner loading-sm"></span>
-							{:else}
-								<SaveIcon class="w-5 h-5" />
-							{/if}
-							{$t('notes.save')}
-						</button>
-					{/if}
+		<section>
+			<div class="flex items-center gap-3 mb-3">
+				<div class="p-2 bg-primary/10 rounded-lg">
+					<CheckboxIcon class="w-5 h-5 text-primary" />
 				</div>
-			</form>
-		</div>
+				<h2 class="text-lg font-bold">{$t('checklist.items')}</h2>
+				{#if items.length > 0}
+					<div class="badge badge-primary badge-sm">{items.length}</div>
+				{/if}
+			</div>
 
-		<DiscardConfirm bind:this={discard} bind:open={confirmingDiscard} {isDirty} onClose={close} />
-	</div>
-</dialog>
+			{#if !isReadOnly}
+				<div class="flex flex-col mb-6">
+					<label class="field-label" for="new-item">{$t('checklist.add_new_item')}</label>
+					<div class="flex gap-3 items-center">
+						<input type="checkbox" bind:checked={newStatus} class="checkbox checkbox-primary" />
+						<div class="join flex-1">
+							<input
+								type="text"
+								id="new-item"
+								placeholder={$t('checklist.new_item')}
+								bind:value={newItem}
+								class="input join-item flex-1"
+								onkeydown={(e) => {
+									if (e.key === 'Enter') {
+										e.preventDefault();
+										addItem();
+									}
+								}}
+							/>
+							<button type="button" class="btn btn-primary join-item gap-1" onclick={addItem}>
+								<PlusIcon class="w-4 h-4" />
+								{$t('adventures.add')}
+							</button>
+						</div>
+					</div>
+				</div>
+			{/if}
 
-<style>
-	.checklist-modal-box {
-		width: 100%;
-		max-width: 100%;
-		height: 100dvh;
-		max-height: 100dvh;
-	}
+			{#if items.length > 0}
+				<div class="space-y-3">
+					<div class="flex items-center justify-between">
+						<h3 class="text-lg font-semibold text-base-content/80">
+							{$t('checklist.current_items')}
+						</h3>
+						<div class="text-sm text-base-content/70">
+							{items.filter((item) => item.is_checked).length} / {items.length}
+							{$t('checklist.completed')}
+						</div>
+					</div>
+					<div class="space-y-2">
+						{#each items as item, i (item.id || `${item.name}-${i}`)}
+							<div
+								class="flex items-center gap-3 p-4 bg-base-200/50 rounded-xl border border-base-300/50 group hover:bg-base-200/70 transition-colors"
+							>
+								<input
+									type="checkbox"
+									bind:checked={item.is_checked}
+									class="checkbox checkbox-primary"
+									readonly={isReadOnly}
+								/>
+								<input
+									type="text"
+									bind:value={item.name}
+									class="input input-ghost flex-1 bg-transparent focus:bg-base-100/80 {item.is_checked
+										? 'line-through text-base-content/70'
+										: ''}"
+									readonly={isReadOnly}
+								/>
+								{#if !isReadOnly}
+									<button
+										type="button"
+										class="btn btn-ghost btn-sm btn-square {item.is_private
+											? 'text-primary'
+											: 'opacity-70'}"
+										aria-pressed={!!item.is_private}
+										aria-label={$t('share.private_from_story')}
+										title={$t('share.private_from_story')}
+										onclick={() => (item.is_private = !item.is_private)}
+									>
+										{#if item.is_private}
+											<EyeOffIcon class="w-4 h-4" />
+										{:else}
+											<EyeIcon class="w-4 h-4" />
+										{/if}
+									</button>
+									<button
+										type="button"
+										class="btn btn-ghost btn-sm text-error"
+										aria-label={$t('adventures.remove')}
+										title={$t('adventures.remove')}
+										onclick={() => removeItem(i)}
+									>
+										<DeleteIcon class="w-4 h-4" />
+									</button>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				</div>
+			{:else if !isReadOnly}
+				<EmptyState
+					compact
+					icon={CheckboxIcon}
+					title={$t('checklist.no_items_yet')}
+					text={$t('checklist.add_your_first_item')}
+				/>
+			{/if}
+		</section>
 
-	@media (min-width: 768px) {
-		.checklist-modal-box {
-			width: min(96vw, 72rem);
-			max-width: 72rem;
-			height: min(90dvh, 56rem);
-			max-height: 90dvh;
-		}
-	}
-</style>
+		{#if warning}
+			<div role="alert" class="alert alert-error rounded-xl border border-error/20">
+				<InfoIcon class="h-6 w-6 shrink-0" />
+				<span class="font-medium">{warning}</span>
+			</div>
+		{/if}
+	</form>
+	{#snippet footer({ close })}
+		<button type="button" class="btn btn-outline" onclick={close}>
+			{$t(isReadOnly ? 'about.close' : 'adventures.cancel')}
+		</button>
+		{#if !isReadOnly}
+			<button type="submit" form="{uid}-form" class="btn btn-primary" disabled={isSaving}>
+				{#if isSaving}<span class="loading loading-spinner loading-sm"></span>{/if}
+				{$t('notes.save')}
+			</button>
+		{/if}
+	{/snippet}
+</AppDialog>

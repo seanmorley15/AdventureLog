@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FilterSection from '#lib/components/shared/FilterSection.svelte';
 	import { run } from 'svelte/legacy';
 
 	import { DefaultMarker, Marker, GeoJSON, LineLayer, Popup } from 'svelte-maplibre';
@@ -1149,7 +1150,7 @@
 <div
 	bind:this={mapPageEl}
 	class={[
-		'map-page w-full h-[calc(100dvh-4rem)] min-h-[24rem] bg-base-200 overflow-hidden',
+		'map-page w-full h-[calc(100dvh-var(--navbar-height))] min-h-[24rem] bg-base-200 overflow-hidden',
 		sidebarCollapsed && 'sidebar-collapsed'
 	]}
 >
@@ -1494,7 +1495,7 @@
 				aria-hidden={!sidebarOpen}
 			></label>
 			<div
-				class="map-controls-panel w-80 h-full max-h-[calc(100dvh-4rem)] bg-base-100/95 backdrop-blur-xl flex flex-col overflow-hidden lg:overflow-visible border-base-300/80 lg:border"
+				class="map-controls-panel w-80 h-full max-h-[calc(100dvh-var(--navbar-height))] bg-base-100/95 backdrop-blur-xl flex flex-col overflow-hidden lg:overflow-visible border-base-300/80 lg:border"
 			>
 				<button
 					type="button"
@@ -1555,21 +1556,17 @@
 							<h2 class="text-xl font-bold">{$t('map.map_controls')}</h2>
 						</div>
 
-						<div class="flex-1 overflow-y-auto min-h-0 space-y-4">
-							<div class="card bg-base-200/50 p-3">
-								<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
-									<MapIcon class="w-5 h-5" />
-									{$t('map.stats')}
-								</h3>
+						<div class="flex-1 overflow-y-auto min-h-0 space-y-5">
+							<FilterSection title={$t('map.stats')} icon={MapIcon}>
 								<div class="grid grid-cols-3 gap-2">
 									<div class="text-center min-w-0">
-										<div class="text-[10px] uppercase tracking-wide text-base-content/70 truncate">
+										<div class="text-xs text-base-content/70 truncate">
 											{$t('locations.locations')}
 										</div>
 										<div class="text-lg font-bold leading-tight">{totalAdventures}</div>
 									</div>
 									<div class="text-center min-w-0">
-										<div class="text-[10px] uppercase tracking-wide text-base-content/70 truncate">
+										<div class="text-xs text-base-content/70 truncate">
 											{$t('adventures.visited')}
 										</div>
 										<div class="text-lg font-bold leading-tight text-success">
@@ -1577,7 +1574,7 @@
 										</div>
 									</div>
 									<div class="text-center min-w-0">
-										<div class="text-[10px] uppercase tracking-wide text-base-content/70 truncate">
+										<div class="text-xs text-base-content/70 truncate">
 											{$t('adventures.planned')}
 										</div>
 										<div class="text-lg font-bold leading-tight text-info">{plannedAdventures}</div>
@@ -1585,19 +1582,15 @@
 								</div>
 								{#if totalAdventures > 0}
 									<progress
-										class="progress progress-primary progress-xs w-full mt-2"
+										class="progress progress-primary w-full"
 										value={visitedAdventures}
 										max={totalAdventures}
 									></progress>
 								{/if}
-							</div>
+							</FilterSection>
 
 							{#if searchMode === 'nearby'}
-								<div class="card bg-base-200/50 p-4">
-									<h3 class="font-semibold mb-3 flex items-center gap-2">
-										<Compass class="w-5 h-5" />
-										{$t('map.nearby_controls')}
-									</h3>
+								<FilterSection title={$t('map.nearby_controls')} icon={Compass}>
 									<div class="space-y-3">
 										<div class="flex flex-col">
 											<label class="field-label text-xs" for="rec-category"
@@ -1693,22 +1686,14 @@
 											</ul>
 										{/if}
 									</div>
-								</div>
+								</FilterSection>
 							{/if}
 
-							<div class="card bg-base-200/50 p-4">
-								<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
-									<Tag class="w-5 h-5" />
-									{$t('adventures.categories')}
-								</h3>
+							<FilterSection title={$t('adventures.categories')} icon={Tag}>
 								<CategoryFilterDropdown bind:types={typeString} />
-							</div>
+							</FilterSection>
 
-							<div class="card bg-base-200/50 p-4">
-								<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
-									<Eye class="w-5 h-5" />
-									{$t('map.display_options')}
-								</h3>
+							<FilterSection title={$t('map.display_options')} icon={Eye}>
 								<div class="flex flex-col">
 									<label class="filter-option">
 										<input
@@ -1769,7 +1754,7 @@
 										<span class="text-sm leading-snug min-w-0">{$t('settings.activities')}</span>
 									</label>
 								</div>
-							</div>
+							</FilterSection>
 						</div>
 					{/if}
 				</div>

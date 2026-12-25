@@ -49,15 +49,13 @@
 	</div>
 
 	<span class="hidden xl:block text-sm text-base-content/70 truncate">
-		{country.subregion ?? '—'}
+		{country.subregion ?? ''}
 	</span>
 
-	<span class="hidden xl:inline-flex items-center gap-1.5 text-sm text-base-content/70 truncate">
+	<span class="hidden xl:flex min-w-0 items-center gap-1.5 text-sm text-base-content/70">
 		{#if country.capital}
 			<MapMarkerStar class="w-4 h-4 shrink-0 opacity-60" />
-			{country.capital}
-		{:else}
-			—
+			<span class="truncate" title={country.capital}>{country.capital}</span>
 		{/if}
 	</span>
 
@@ -84,7 +82,7 @@
 				{progressPct}%
 			</span>
 		{:else}
-			<span class="badge badge-ghost badge-sm hidden sm:inline-flex"
+			<span class="badge badge-ghost badge-sm hidden whitespace-nowrap sm:inline-flex"
 				>{$t('adventures.not_visited')}</span
 			>
 		{/if}
@@ -101,7 +99,7 @@
 	/* The full table, as its heading in the World Travel page, once every column fits. */
 	@media (min-width: 80rem) {
 		.country-row {
-			grid-template-columns: 3rem minmax(12rem, 1fr) 9rem 8rem 8rem 6rem 1.5rem;
+			grid-template-columns: 3rem minmax(12rem, 1fr) 9rem 9rem 8rem 7rem 1.5rem;
 		}
 	}
 </style>

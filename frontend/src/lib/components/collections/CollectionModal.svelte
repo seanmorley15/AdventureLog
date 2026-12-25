@@ -1,6 +1,7 @@
 <script lang="ts">
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { apiErrorCode, apiErrorMessage } from '#lib/api/index.js';
-	import { createEventDispatcher, untrack } from 'svelte';
+	import { createEventDispatcher, onMount, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import MarkdownEditor from '../MarkdownEditor.svelte';
 	import { addToast } from '#lib/toasts.js';
@@ -12,16 +13,13 @@
 	import TimezoneSelector from '../TimezoneSelector.svelte';
 	import CollectionShareSheet from './CollectionShareSheet.svelte';
 	import DeleteWarning from '../DeleteWarning.svelte';
-	import DiscardConfirm from '../shared/DiscardConfirm.svelte';
 	import { formSnapshot } from '#lib/form-draft.js';
 	import { normalizeLink } from '#lib/location-save.js';
 
 	// Icons
 	import CollectionIcon from '~icons/mdi/folder-multiple';
-	import InfoIcon from '~icons/mdi/information';
 	import CalendarIcon from '~icons/mdi/calendar';
 	import LinkIcon from '~icons/mdi/link';
-	import SaveIcon from '~icons/mdi/content-save';
 	import ShareIcon from '~icons/mdi/share-variant';
 	import CloseIcon from '~icons/mdi/close';
 	import ImageIcon from '~icons/mdi/image-multiple';
@@ -59,16 +57,13 @@
 	let coverImageId: string | null = $state(null);
 	let showCoverGrid = $state(false);
 
-	function openModal(node: HTMLDialogElement) {
-		node.showModal();
+	onMount(() => {
 		const frame = requestAnimationFrame(() => {
 			showCoverGrid = true;
 		});
-		return () => {
-			cancelAnimationFrame(frame);
-			if (node.open) node.close();
-		};
-	}
+		return () => cancelAnimationFrame(frame);
+	});
+	const uid = $props.id();
 	let planMode = $state<'dates' | 'days'>('dates');
 	let dayCount = $state<number | null>(null);
 	// Where the trip happens. New visits, stays and journeys in it start in this zone (#653, #801).
@@ -80,8 +75,6 @@
 	let isSaving = $state(false);
 	let linkError = $state('');
 	let linkInput: HTMLInputElement | undefined = $state();
-	let discard: ReturnType<typeof DiscardConfirm> | null = $state(null);
-	let confirmingDiscard = $state(false);
 	// What the form held on opening.
 	let untouched = '';
 	// A collection just made with "Save & share": the form gives way to its share sheet (#967).
@@ -192,10 +185,6 @@
 			tripTimezone,
 			coverImageId
 		};
-	}
-
-	function requestClose() {
-		void discard?.requestClose();
 	}
 
 	function selectCover(imageId: string | null) {
@@ -388,458 +377,360 @@
 {#if sharing}
 	<CollectionShareSheet bind:collection={sharing} initialTab="people" onClose={finishSharing} />
 {:else}
-	<dialog
-		{@attach openModal}
-		class="modal modal-bottom md:modal-middle backdrop-blur-xs"
-		aria-labelledby="collection-modal-title"
-		onkeydown={(event) => discard?.handleKeydown(event)}
-		oncancel={(event) => discard?.handleCancel(event)}
+	<AppDialog
+		size="lg"
+		icon={CollectionIcon}
+		title={collectionToEdit ? $t('adventures.edit_collection') : $t('collection.new_collection')}
+		subtitle={collectionToEdit?.name ?? $t('collection.create_new_collection')}
+		busy={isSaving}
+		isDirty={() => formSnapshot(draftFields()) !== untouched}
+		onClose={close}
 	>
-		<div
-			tabindex="-1"
-			class="modal-box collection-modal-box relative w-11/12 max-w-6xl bg-base-100 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
-		>
-			<div
-				class="shrink-0 bg-base-100 border-b border-base-300 px-4 md:px-6 py-3 md:py-4"
-				inert={confirmingDiscard}
-			>
-				<div class="flex items-center justify-between gap-3">
-					<div class="flex items-center gap-3 min-w-0">
-						<div class="p-2 bg-primary/10 rounded-xl shrink-0">
-							<CollectionIcon class="w-8 h-8 text-primary" />
+		<form id="{uid}-form" method="post" onsubmit={handleSubmit} class="space-y-6">
+			<!-- Basic Information Section -->
+			<section>
+				<div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">
+					<!-- Left Column -->
+					<div class="space-y-4">
+						<!-- Name Field -->
+						<div class="flex flex-col">
+							<label class="field-label" for="name">
+								{$t('adventures.name')}<span class="text-error ml-1">*</span>
+							</label>
+							<input
+								type="text"
+								id="name"
+								name="name"
+								bind:value={collection.name}
+								class="input w-full"
+								placeholder={$t('collection.enter_collection_name')}
+								required
+							/>
 						</div>
-						<div class="min-w-0">
-							<h1
-								id="collection-modal-title"
-								class="text-2xl md:text-3xl font-bold text-primary truncate"
-							>
-								{collectionToEdit
-									? $t('adventures.edit_collection')
-									: $t('collection.new_collection')}
-							</h1>
-							<p class="text-sm text-base-content/80 truncate">
-								{collectionToEdit
-									? $t('collection.update_collection_details')
-									: $t('collection.create_new_collection')}
-							</p>
+
+						<!-- Description Field -->
+						<div class="flex flex-col">
+							<label class="field-label" for="description">{$t('adventures.description')}</label>
+							<MarkdownEditor bind:text={collection.description} editor_height="h-32" />
 						</div>
-					</div>
 
-					<button
-						type="button"
-						class="btn btn-ghost btn-square shrink-0"
-						aria-label={$t('about.close')}
-						title={$t('about.close')}
-						onclick={requestClose}
-					>
-						<CloseIcon class="w-5 h-5" />
-					</button>
-				</div>
-			</div>
-
-			<form
-				method="post"
-				onsubmit={handleSubmit}
-				class="flex flex-1 min-h-0 flex-col"
-				inert={confirmingDiscard}
-			>
-				<div class="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 py-4 md:py-5 space-y-6">
-					<!-- Basic Information Section -->
-					<div class="card bg-base-100 border border-base-300">
-						<div class="card-body p-6">
-							<div class="flex items-center gap-3 mb-6">
-								<div class="p-2 bg-primary/10 rounded-lg">
-									<InfoIcon class="w-5 h-5 text-primary" />
-								</div>
-								<h2 class="text-xl font-bold text-base-content">
-									{$t('adventures.basic_information')}
-								</h2>
-							</div>
-
-							<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-								<!-- Left Column -->
-								<div class="space-y-4">
-									<!-- Name Field -->
-									<div class="flex flex-col">
-										<label class="field-label" for="name">
-											{$t('adventures.name')}<span class="text-error ml-1">*</span>
-										</label>
-										<input
-											type="text"
-											id="name"
-											name="name"
-											bind:value={collection.name}
-											class="input w-full"
-											placeholder={$t('collection.enter_collection_name')}
-											required
-										/>
-									</div>
-
-									<!-- Description Field -->
-									<div class="flex flex-col">
-										<label class="field-label" for="description"
-											>{$t('adventures.description')}</label
-										>
-										<MarkdownEditor bind:text={collection.description} editor_height="h-32" />
-									</div>
-
-									<!-- Link Field -->
-									<div class="flex flex-col">
-										<label class="field-label flex items-center gap-2" for="link">
-											<LinkIcon class="w-4 h-4" />
-											{$t('adventures.link')}
-										</label>
-										<input
-											type="text"
-											id="link"
-											name="link"
-											bind:this={linkInput}
-											bind:value={collection.link}
-											oninput={() => (linkError = '')}
-											class="input w-full"
-											class:input-error={linkError}
-											placeholder="https://example.com"
-											aria-invalid={linkError ? 'true' : undefined}
-											aria-describedby={linkError ? 'link-error' : undefined}
-										/>
-										{#if linkError}
-											<p id="link-error" class="mt-1 text-sm text-error" role="alert">
-												{linkError}
-											</p>
-										{/if}
-									</div>
-								</div>
-
-								<!-- Right Column -->
-								<div class="space-y-4">
-									<div class="flex flex-col gap-2">
-										<span class="field-label" id="collection-type-label">
-											{$t('adventures.collection_type')}
-										</span>
-										<div
-											class="join w-full"
-											role="radiogroup"
-											aria-labelledby="collection-type-label"
-										>
-											<button
-												type="button"
-												class="btn join-item flex-1 {collection.type === 'trip'
-													? 'btn-primary'
-													: ''}"
-												aria-pressed={collection.type === 'trip'}
-												onclick={() => (collection.type = 'trip')}
-											>
-												{$t('adventures.trip')}
-											</button>
-											<button
-												type="button"
-												class="btn join-item flex-1 {collection.type === 'folder'
-													? 'btn-primary'
-													: ''}"
-												aria-pressed={collection.type === 'folder'}
-												onclick={() => (collection.type = 'folder')}
-											>
-												{$t('adventures.folder')}
-											</button>
-										</div>
-										<p class="field-hint">
-											{collection.type === 'trip'
-												? $t('adventures.trip_type_hint')
-												: $t('adventures.folder_type_hint')}
-										</p>
-										{#if convertingToFolder}
-											<div class="alert alert-warning py-2 text-sm">
-												{$t('collection.convert_to_folder_warning')}
-											</div>
-										{/if}
-										{#if convertingFolder && !collectionToEdit?.day_count}
-											<p class="field-hint">{$t('collection.folder_to_trip_hint')}</p>
-										{/if}
-									</div>
-
-									{#if collection.type === 'trip' && canChoosePlanMode}
-										<div class="flex flex-col gap-2">
-											<span class="field-label" id="plan-mode-label"
-												>{$t('collection.plan_by')}</span
-											>
-											<div class="join w-full" role="radiogroup" aria-labelledby="plan-mode-label">
-												<button
-													type="button"
-													class="btn btn-sm join-item flex-1 {planMode === 'dates'
-														? 'btn-primary'
-														: ''}"
-													aria-pressed={planMode === 'dates'}
-													onclick={() => (planMode = 'dates')}
-												>
-													{$t('collection.plan_by_dates')}
-												</button>
-												<button
-													type="button"
-													class="btn btn-sm join-item flex-1 {planMode === 'days'
-														? 'btn-primary'
-														: ''}"
-													aria-pressed={planMode === 'days'}
-													onclick={() => (planMode = 'days')}
-												>
-													{$t('collection.plan_by_day_count')}
-												</button>
-											</div>
-										</div>
-									{/if}
-
-									{#if usesDayCount}
-										<div class="flex flex-col">
-											<label class="field-label" for="day_count">
-												{$t('collection.day_count')}
-												{#if !(convertingFolder && !collectionToEdit?.day_count)}
-													<span class="text-error ml-1">*</span>
-												{/if}
-											</label>
-											<input
-												type="number"
-												id="day_count"
-												name="day_count"
-												class="input w-full"
-												min="1"
-												bind:value={dayCount}
-												required={!(convertingFolder && !collectionToEdit?.day_count)}
-											/>
-											<p class="field-hint">
-												{$t('collection.day_count_hint')}
-											</p>
-										</div>
-									{/if}
-
-									<!-- Start Date -->
-									<div class="flex flex-col">
-										<label class="field-label flex items-center gap-2" for="start_date">
-											<CalendarIcon class="w-4 h-4" />
-											{usesDayCount
-												? $t('itinerary.start_date_optional')
-												: $t('adventures.start_date')}
-											{#if collection.type === 'trip' && !usesDayCount && !convertingFolder}
-												<span class="text-error">*</span>
-											{/if}
-										</label>
-										<DateInput
-											id="start_date"
-											name="start_date"
-											bind:value={collection.start_date}
-											clearable={true}
-										/>
-										{#if derivedEndDate}
-											<p class="field-hint">
-												{$t('collection.ends_on', {
-													values: { date: formatDisplayDate(derivedEndDate) }
-												})}
-											</p>
-										{/if}
-									</div>
-
-									{#if !usesDayCount}
-										<!-- End Date -->
-										<div class="flex flex-col">
-											<label class="field-label flex items-center gap-2" for="end_date">
-												<CalendarIcon class="w-4 h-4" />
-												{$t('adventures.end_date')}
-												{#if collection.type === 'trip'}
-													<span class="text-error">*</span>
-												{/if}
-											</label>
-											<DateInput
-												id="end_date"
-												name="end_date"
-												bind:value={collection.end_date}
-												clearable={true}
-											/>
-										</div>
-									{/if}
-
-									{#if collection.type === 'trip'}
-										<div class="flex flex-col">
-											<TimezoneSelector
-												bind:selectedTimezone={tripTimezone}
-												label={$t('collection.trip_timezone')}
-												onselect={() => (tripTimezonePicked = true)}
-											/>
-											<p class="field-hint">
-												{zonelessTrip && !tripTimezonePicked
-													? $t('collection.trip_timezone_unset')
-													: $t('collection.trip_timezone_hint')}
-											</p>
-										</div>
-									{/if}
-								</div>
-							</div>
-						</div>
-					</div>
-
-					<!-- Date Warning Alert -->
-					{#if editingDayPlan && collection.start_date !== (collectionToEdit?.start_date ?? null)}
-						<div role="alert" class="alert alert-info">
-							<CalendarIcon class="h-6 w-6 shrink-0" />
-							<span>{$t('collection.day_plan_date_hint')}</span>
-						</div>
-					{:else if !editingDayPlan && collection.id && collectionToEdit?.start_date && collectionToEdit?.end_date && (collection.start_date !== collectionToEdit.start_date || collection.end_date !== collectionToEdit.end_date)}
-						<div role="alert" class="alert alert-warning">
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								class="stroke-current shrink-0 h-6 w-6"
-								fill="none"
-								viewBox="0 0 24 24"
-							>
-								<path
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									stroke-width="2"
-									d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-								/>
-							</svg>
-							<div>
-								<div class="font-bold">{$t('collection.changing_date_title')}</div>
-								<div class="text-sm">
-									{$t('collection.changing_date_warning')}
-								</div>
-							</div>
-						</div>
-					{/if}
-
-					<!-- Cover Image Selection -->
-					{#if collection.id}
-						<div class="card bg-base-100 border border-base-300">
-							<div class="card-body p-6 space-y-4">
-								<div class="flex items-center gap-3">
-									<div class="p-2 bg-primary/10 rounded-lg">
-										<ImageIcon class="w-5 h-5 text-primary" />
-									</div>
-									<div>
-										<h3 class="text-lg font-semibold">
-											{$t('collection.cover_image') ?? 'Cover image'}
-										</h3>
-										<p class="text-sm text-base-content/70">
-											{$t('collection.cover_image_hint') ??
-												'Choose a cover from images in this collection.'}
-										</p>
-									</div>
-								</div>
-
-								{#if availableImages.length === 0}
-									<div class="alert alert-info shadow-xs">
-										<span>
-											{$t('collection.no_images_available') ??
-												'No images available from linked locations yet.'}
-										</span>
-									</div>
-								{:else if !showCoverGrid}
-									<div class="h-32 rounded-xl bg-base-200/60"></div>
-								{:else}
-									<div
-										class="grid max-h-80 grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3 lg:grid-cols-4"
-									>
-										{#each availableImages as image (image.id)}
-											<button
-												type="button"
-												class="relative group rounded-xl overflow-hidden border border-base-300 bg-base-200/30 hover:border-primary transition shadow-xs {coverImageId ===
-												image.id
-													? 'ring-2 ring-primary ring-offset-2 ring-offset-base-100'
-													: ''}"
-												onclick={() => selectCover(image.id)}
-												aria-pressed={coverImageId === image.id}
-											>
-												<img
-													src={image.image}
-													alt=""
-													loading="lazy"
-													decoding="async"
-													class="h-24 w-full object-cover"
-												/>
-												<div
-													class="absolute inset-0 bg-gradient-to-t from-base-300/60 to-transparent opacity-0 group-hover:opacity-100 transition"
-												></div>
-												{#if coverImageId === image.id}
-													<div class="absolute top-2 left-2 badge badge-primary gap-2 shadow-sm">
-														{$t('collection.cover') ?? 'Cover'}
-													</div>
-												{:else if image.is_primary}
-													<div class="absolute top-2 left-2 badge badge-ghost shadow-sm">
-														{$t('collection.location_primary') ?? 'Location cover'}
-													</div>
-												{/if}
-												<div
-													class="absolute bottom-2 right-2 btn btn-xs btn-ghost bg-base-100/90 shadow-sm"
-												>
-													{coverImageId === image.id
-														? ($t('collection.cover') ?? 'Cover')
-														: ($t('collection.set_cover') ?? 'Set cover')}
-												</div>
-											</button>
-										{/each}
-									</div>
-									<div class="flex justify-end">
-										<button
-											type="button"
-											class="btn btn-ghost btn-sm"
-											onclick={() => selectCover(null)}
-										>
-											<CloseIcon class="w-4 h-4" />
-											<span>{$t('collection.clear_cover') ?? 'Clear cover'}</span>
-										</button>
-									</div>
-								{/if}
-							</div>
-						</div>
-					{/if}
-				</div>
-
-				<div
-					class="shrink-0 border-t border-base-300 bg-base-100/90 backdrop-blur-lg px-4 md:px-6 py-3"
-				>
-					<div class="flex gap-3 justify-end">
-						<button
-							type="button"
-							class="btn btn-ghost gap-2"
-							onclick={requestClose}
-							disabled={isSaving}
-						>
-							<CloseIcon class="w-5 h-5" />
-							{$t('about.close')}
-						</button>
-						{#if !collection.id}
-							<button
-								type="submit"
-								data-intent="share"
-								class="btn btn-outline btn-primary gap-2"
-								disabled={isSaving || !collection.name.trim()}
-							>
-								<ShareIcon class="w-5 h-5" />
-								{$t('collection.save_and_share')}
-							</button>
-						{/if}
-						<button
-							type="submit"
-							class="btn btn-primary gap-2"
-							disabled={isSaving || !collection.name.trim()}
-						>
-							{#if isSaving}
-								<span class="loading loading-spinner loading-sm"></span>
-								{$t('adventures.processing')}...
-							{:else}
-								<SaveIcon class="w-5 h-5" />
-								{$t('notes.save')}
+						<!-- Link Field -->
+						<div class="flex flex-col">
+							<label class="field-label flex items-center gap-2" for="link">
+								<LinkIcon class="w-4 h-4" />
+								{$t('adventures.link')}
+							</label>
+							<input
+								type="text"
+								id="link"
+								name="link"
+								bind:this={linkInput}
+								bind:value={collection.link}
+								oninput={() => (linkError = '')}
+								class="input w-full"
+								class:input-error={linkError}
+								placeholder="https://example.com"
+								aria-invalid={linkError ? 'true' : undefined}
+								aria-describedby={linkError ? 'link-error' : undefined}
+							/>
+							{#if linkError}
+								<p id="link-error" class="mt-1 text-sm text-error" role="alert">
+									{linkError}
+								</p>
 							{/if}
-						</button>
+						</div>
+					</div>
+
+					<!-- Right Column -->
+					<div class="space-y-4">
+						<div class="flex flex-col gap-2">
+							<span class="field-label" id="collection-type-label">
+								{$t('adventures.collection_type')}
+							</span>
+							<div class="join w-full" role="radiogroup" aria-labelledby="collection-type-label">
+								<button
+									type="button"
+									class="btn join-item flex-1 {collection.type === 'trip' ? 'btn-primary' : ''}"
+									aria-pressed={collection.type === 'trip'}
+									onclick={() => (collection.type = 'trip')}
+								>
+									{$t('adventures.trip')}
+								</button>
+								<button
+									type="button"
+									class="btn join-item flex-1 {collection.type === 'folder' ? 'btn-primary' : ''}"
+									aria-pressed={collection.type === 'folder'}
+									onclick={() => (collection.type = 'folder')}
+								>
+									{$t('adventures.folder')}
+								</button>
+							</div>
+							<p class="field-hint">
+								{collection.type === 'trip'
+									? $t('adventures.trip_type_hint')
+									: $t('adventures.folder_type_hint')}
+							</p>
+							{#if convertingToFolder}
+								<div class="alert alert-warning py-2 text-sm">
+									{$t('collection.convert_to_folder_warning')}
+								</div>
+							{/if}
+							{#if convertingFolder && !collectionToEdit?.day_count}
+								<p class="field-hint">{$t('collection.folder_to_trip_hint')}</p>
+							{/if}
+						</div>
+
+						{#if collection.type === 'trip' && canChoosePlanMode}
+							<div class="flex flex-col gap-2">
+								<span class="field-label" id="plan-mode-label">{$t('collection.plan_by')}</span>
+								<div class="join w-full" role="radiogroup" aria-labelledby="plan-mode-label">
+									<button
+										type="button"
+										class="btn btn-sm join-item flex-1 {planMode === 'dates' ? 'btn-primary' : ''}"
+										aria-pressed={planMode === 'dates'}
+										onclick={() => (planMode = 'dates')}
+									>
+										{$t('collection.plan_by_dates')}
+									</button>
+									<button
+										type="button"
+										class="btn btn-sm join-item flex-1 {planMode === 'days' ? 'btn-primary' : ''}"
+										aria-pressed={planMode === 'days'}
+										onclick={() => (planMode = 'days')}
+									>
+										{$t('collection.plan_by_day_count')}
+									</button>
+								</div>
+							</div>
+						{/if}
+
+						{#if usesDayCount}
+							<div class="flex flex-col">
+								<label class="field-label" for="day_count">
+									{$t('collection.day_count')}
+									{#if !(convertingFolder && !collectionToEdit?.day_count)}
+										<span class="text-error ml-1">*</span>
+									{/if}
+								</label>
+								<input
+									type="number"
+									id="day_count"
+									name="day_count"
+									class="input w-full"
+									min="1"
+									bind:value={dayCount}
+									required={!(convertingFolder && !collectionToEdit?.day_count)}
+								/>
+								<p class="field-hint">
+									{$t('collection.day_count_hint')}
+								</p>
+							</div>
+						{/if}
+
+						<!-- Start Date -->
+						<div class="flex flex-col">
+							<label class="field-label flex items-center gap-2" for="start_date">
+								<CalendarIcon class="w-4 h-4" />
+								{usesDayCount ? $t('itinerary.start_date_optional') : $t('adventures.start_date')}
+								{#if collection.type === 'trip' && !usesDayCount && !convertingFolder}
+									<span class="text-error">*</span>
+								{/if}
+							</label>
+							<DateInput
+								id="start_date"
+								name="start_date"
+								bind:value={collection.start_date}
+								clearable={true}
+							/>
+							{#if derivedEndDate}
+								<p class="field-hint">
+									{$t('collection.ends_on', {
+										values: { date: formatDisplayDate(derivedEndDate) }
+									})}
+								</p>
+							{/if}
+						</div>
+
+						{#if !usesDayCount}
+							<!-- End Date -->
+							<div class="flex flex-col">
+								<label class="field-label flex items-center gap-2" for="end_date">
+									<CalendarIcon class="w-4 h-4" />
+									{$t('adventures.end_date')}
+									{#if collection.type === 'trip'}
+										<span class="text-error">*</span>
+									{/if}
+								</label>
+								<DateInput
+									id="end_date"
+									name="end_date"
+									bind:value={collection.end_date}
+									clearable={true}
+								/>
+							</div>
+						{/if}
+
+						{#if collection.type === 'trip'}
+							<div class="flex flex-col">
+								<TimezoneSelector
+									bind:selectedTimezone={tripTimezone}
+									label={$t('collection.trip_timezone')}
+									onselect={() => (tripTimezonePicked = true)}
+								/>
+								<p class="field-hint">
+									{zonelessTrip && !tripTimezonePicked
+										? $t('collection.trip_timezone_unset')
+										: $t('collection.trip_timezone_hint')}
+								</p>
+							</div>
+						{/if}
 					</div>
 				</div>
-			</form>
+			</section>
 
-			<DiscardConfirm
-				bind:this={discard}
-				bind:open={confirmingDiscard}
-				isDirty={() => formSnapshot(draftFields()) !== untouched}
-				onClose={close}
-			/>
-		</div>
-	</dialog>
+			<!-- Date Warning Alert -->
+			{#if editingDayPlan && collection.start_date !== (collectionToEdit?.start_date ?? null)}
+				<div role="alert" class="alert alert-info">
+					<CalendarIcon class="h-6 w-6 shrink-0" />
+					<span>{$t('collection.day_plan_date_hint')}</span>
+				</div>
+			{:else if !editingDayPlan && collection.id && collectionToEdit?.start_date && collectionToEdit?.end_date && (collection.start_date !== collectionToEdit.start_date || collection.end_date !== collectionToEdit.end_date)}
+				<div role="alert" class="alert alert-warning">
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						class="stroke-current shrink-0 h-6 w-6"
+						fill="none"
+						viewBox="0 0 24 24"
+					>
+						<path
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							stroke-width="2"
+							d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+						/>
+					</svg>
+					<div>
+						<div class="font-bold">{$t('collection.changing_date_title')}</div>
+						<div class="text-sm">
+							{$t('collection.changing_date_warning')}
+						</div>
+					</div>
+				</div>
+			{/if}
+
+			<!-- Cover Image Selection -->
+			{#if collection.id}
+				<section>
+					<div class="space-y-4">
+						<div class="flex items-center gap-3">
+							<div class="p-2 bg-primary/10 rounded-lg">
+								<ImageIcon class="w-5 h-5 text-primary" />
+							</div>
+							<div>
+								<h3 class="text-lg font-semibold">
+									{$t('collection.cover_image') ?? 'Cover image'}
+								</h3>
+								<p class="text-sm text-base-content/70">
+									{$t('collection.cover_image_hint') ??
+										'Choose a cover from images in this collection.'}
+								</p>
+							</div>
+						</div>
+
+						{#if availableImages.length === 0}
+							<div class="alert alert-info shadow-xs">
+								<span>
+									{$t('collection.no_images_available') ??
+										'No images available from linked locations yet.'}
+								</span>
+							</div>
+						{:else if !showCoverGrid}
+							<div class="h-32 rounded-xl bg-base-200/60"></div>
+						{:else}
+							<div
+								class="grid max-h-80 grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3 lg:grid-cols-4"
+							>
+								{#each availableImages as image (image.id)}
+									<button
+										type="button"
+										class="relative group rounded-xl overflow-hidden border border-base-300 bg-base-200/30 hover:border-primary transition shadow-xs {coverImageId ===
+										image.id
+											? 'ring-2 ring-primary ring-offset-2 ring-offset-base-100'
+											: ''}"
+										onclick={() => selectCover(image.id)}
+										aria-pressed={coverImageId === image.id}
+									>
+										<img
+											src={image.image}
+											alt=""
+											loading="lazy"
+											decoding="async"
+											class="h-24 w-full object-cover"
+										/>
+										<div
+											class="absolute inset-0 bg-gradient-to-t from-base-300/60 to-transparent opacity-0 group-hover:opacity-100 transition"
+										></div>
+										{#if coverImageId === image.id}
+											<div class="absolute top-2 left-2 badge badge-primary gap-2 shadow-sm">
+												{$t('collection.cover') ?? 'Cover'}
+											</div>
+										{:else if image.is_primary}
+											<div class="absolute top-2 left-2 badge badge-ghost shadow-sm">
+												{$t('collection.location_primary') ?? 'Location cover'}
+											</div>
+										{/if}
+										<div
+											class="absolute bottom-2 right-2 btn btn-xs btn-ghost bg-base-100/90 shadow-sm"
+										>
+											{coverImageId === image.id
+												? ($t('collection.cover') ?? 'Cover')
+												: ($t('collection.set_cover') ?? 'Set cover')}
+										</div>
+									</button>
+								{/each}
+							</div>
+							<div class="flex justify-end">
+								<button
+									type="button"
+									class="btn btn-ghost btn-sm"
+									onclick={() => selectCover(null)}
+								>
+									<CloseIcon class="w-4 h-4" />
+									<span>{$t('collection.clear_cover') ?? 'Clear cover'}</span>
+								</button>
+							</div>
+						{/if}
+					</div>
+				</section>
+			{/if}
+		</form>
+		{#snippet footer({ close })}
+			<button type="button" class="btn btn-outline" disabled={isSaving} onclick={close}
+				>{$t('adventures.cancel')}</button
+			>
+			{#if !collection.id}
+				<button
+					type="submit"
+					form="{uid}-form"
+					data-intent="share"
+					class="btn btn-outline btn-primary"
+					disabled={isSaving || !collection.name.trim()}
+				>
+					<ShareIcon class="h-5 w-5" />
+					{$t('collection.save_and_share')}
+				</button>
+			{/if}
+			<button
+				type="submit"
+				form="{uid}-form"
+				class="btn btn-primary"
+				disabled={isSaving || !collection.name.trim()}
+			>
+				{#if isSaving}<span class="loading loading-spinner loading-sm"></span>{/if}
+				{$t('notes.save')}
+			</button>
+		{/snippet}
+	</AppDialog>
 {/if}
 
 {#if confirmFolderOpen}
@@ -852,21 +743,3 @@
 		on:confirm={confirmTripToFolder}
 	/>
 {/if}
-
-<style>
-	.collection-modal-box {
-		width: 100%;
-		max-width: 100%;
-		height: 100dvh;
-		max-height: 100dvh;
-	}
-
-	@media (min-width: 768px) {
-		.collection-modal-box {
-			width: min(96vw, 72rem);
-			max-width: 72rem;
-			height: min(90dvh, 56rem);
-			max-height: 90dvh;
-		}
-	}
-</style>

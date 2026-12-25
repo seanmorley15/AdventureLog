@@ -1,4 +1,6 @@
 <script lang="ts">
+	import DeleteOutline from '~icons/mdi/delete-outline';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { run } from 'svelte/legacy';
 
 	import type {
@@ -703,21 +705,10 @@
 			await removeVisit(visit.id, forEveryone);
 		} finally {
 			isDeletingVisit = false;
-			closeDeleteDialog();
+			pendingDelete = null;
 		}
 		// Closing the confirm hands focus back to the button that opened it, which went with its row.
 		await focusVisitsListIfGone(visit.id);
-	}
-
-	// The confirm is a real modal on the top layer: focus moves into it, and Escape closes it alone.
-	let deleteDialog: HTMLDialogElement | undefined = $state();
-	$effect(() => {
-		if (pendingDelete && deleteDialog && !deleteDialog.open) deleteDialog.showModal();
-	});
-
-	function closeDeleteDialog() {
-		if (deleteDialog?.open) deleteDialog.close();
-		else pendingDelete = null;
 	}
 
 	/** A visit changed by joining or leaving it; null means leaving deleted it. */
@@ -1166,71 +1157,50 @@
 		{@const names = others.map(travelerName).join(', ')}
 		{@const isOwner = isLocationOwner}
 		{@const mine = onVisit(pendingDelete)}
-		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-		<dialog
-			bind:this={deleteDialog}
-			class="modal"
-			aria-labelledby="delete-visit-title"
-			onkeydown={(event) => {
-				// The editor around this closes on Escape too; this one is only the confirm's.
-				if (event.key === 'Escape') event.stopPropagation();
-			}}
-			oncancel={(event) => {
-				if (isDeletingVisit) event.preventDefault();
-			}}
-			onclose={() => (pendingDelete = null)}
+		<AppDialog
+			size="sm"
+			tone="error"
+			icon={DeleteOutline}
+			title={$t('visits.delete_visit_title')}
+			busy={isDeletingVisit}
+			onClose={() => (pendingDelete = null)}
 		>
-			<div class="modal-box max-w-md">
-				<h3 id="delete-visit-title" class="text-lg font-bold">{$t('visits.delete_visit_title')}</h3>
-				<p class="py-3 text-sm text-base-content/70">
-					{mine
-						? $t('visits.stays_for_others', { values: { names } })
-						: $t('visits.not_on_visit_owner', { values: { names } })}
+			<p class="text-base-content/80">
+				{mine
+					? $t('visits.stays_for_others', { values: { names } })
+					: $t('visits.not_on_visit_owner', { values: { names } })}
+			</p>
+			{#if isOwner}
+				<p class="mt-2 text-sm text-base-content/70">
+					{$t('visits.delete_for_everyone')}: {$t('visits.others_lose_it', { values: { names } })}
 				</p>
-				<div class="modal-action flex-wrap">
+			{/if}
+			{#snippet footer({ close })}
+				<button type="button" class="btn btn-outline" disabled={isDeletingVisit} onclick={close}
+					>{$t('adventures.cancel')}</button
+				>
+				{#if isOwner}
 					<button
 						type="button"
-						class="btn btn-outline"
+						class={['btn btn-error', mine && 'btn-outline']}
 						disabled={isDeletingVisit}
-						onclick={closeDeleteDialog}
+						onclick={() => confirmRemoveVisit(true)}
 					>
-						{$t('adventures.cancel')}
+						{$t('visits.delete_for_everyone')}
 					</button>
-					{#if isOwner}
-						<div class="flex flex-col items-end gap-1">
-							<button
-								type="button"
-								class="btn btn-error btn-outline"
-								disabled={isDeletingVisit}
-								onclick={() => confirmRemoveVisit(true)}
-							>
-								{$t('visits.delete_for_everyone')}
-							</button>
-							<span class="text-xs text-base-content/70">
-								{$t('visits.others_lose_it', { values: { names } })}
-							</span>
-						</div>
-					{/if}
-					{#if mine}
-						<button
-							type="button"
-							class="btn btn-primary"
-							disabled={isDeletingVisit}
-							onclick={() => confirmRemoveVisit(false)}
-						>
-							{$t('visits.remove_me_from_visit')}
-						</button>
-					{/if}
-				</div>
-			</div>
-			<button
-				type="button"
-				class="modal-backdrop"
-				aria-label={$t('adventures.cancel')}
-				disabled={isDeletingVisit}
-				onclick={closeDeleteDialog}
-			></button>
-		</dialog>
+				{/if}
+				{#if mine}
+					<button
+						type="button"
+						class="btn btn-primary"
+						disabled={isDeletingVisit}
+						onclick={() => confirmRemoveVisit(false)}
+					>
+						{$t('visits.remove_me_from_visit')}
+					</button>
+				{/if}
+			{/snippet}
+		</AppDialog>
 	{/if}
 
 	<div

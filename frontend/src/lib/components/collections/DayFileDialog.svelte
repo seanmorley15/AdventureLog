@@ -11,7 +11,10 @@
 	} from '#lib/types.js';
 	import { parseImmichIntegration } from '#lib/integrations.js';
 	import { defaultTimezone } from '#lib/dateUtils.js';
-	import EditorDialog from '#lib/components/shared/EditorDialog.svelte';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
+	import ImageMultiple from '~icons/mdi/image-multiple';
+	import MapMarkerPath from '~icons/mdi/map-marker-path';
+	import RunFast from '~icons/mdi/run-fast';
 	import TrailComposer from '#lib/components/trails/TrailComposer.svelte';
 	import ActivityComposer from '#lib/components/activities/ActivityComposer.svelte';
 	import ImageManagement from '#lib/components/ImageManagement.svelte';
@@ -113,7 +116,9 @@
 	});
 </script>
 
-<EditorDialog
+<AppDialog
+	size="lg"
+	icon={kind === 'trail' ? MapMarkerPath : kind === 'activity' ? RunFast : ImageMultiple}
 	title={kind === 'trail'
 		? $t('adventures.trails_management')
 		: kind === 'activity'
@@ -159,4 +164,4 @@
 			on:imagesUpdated={(event) => rememberPhotos(event.detail)}
 		/>
 	{/if}
-</EditorDialog>
+</AppDialog>

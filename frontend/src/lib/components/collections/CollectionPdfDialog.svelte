@@ -1,10 +1,10 @@
 <script lang="ts">
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { addToast } from '#lib/toasts.js';
 	import { jobErrorMessage, runExport } from '#lib/jobs.js';
 
-	import Clear from '~icons/mdi/close';
 	import AirplaneTakeoff from '~icons/mdi/airplane-takeoff';
 	import FolderOutline from '~icons/mdi/folder-outline';
 	import DownloadIcon from '~icons/mdi/download';
@@ -36,7 +36,6 @@
 	let photos = $state(true);
 	let journal = $state(false);
 	let busy = $state(false);
-	let modal: HTMLDialogElement | undefined;
 
 	onMount(() => {
 		// Letter for people on imperial units, and a folder is a workbook, so it starts with room
@@ -51,13 +50,7 @@
 		} catch {
 			// storage can be blocked or hold something else
 		}
-		modal?.showModal();
 	});
-
-	function close() {
-		modal?.close();
-		onClose();
-	}
 
 	function remember() {
 		try {
@@ -109,7 +102,7 @@
 				URL.revokeObjectURL(blobUrl);
 			}
 			addToast('success', $t('adventures.export_pdf_success'));
-			close();
+			onClose();
 		} catch (e) {
 			addToast('error', jobErrorMessage(e, $t('adventures.export_pdf_failed')));
 		} finally {
@@ -118,36 +111,14 @@
 	}
 </script>
 
-<svelte:window onkeydown={(event) => event.key === 'Escape' && !busy && close()} />
-
-<dialog bind:this={modal} class="modal backdrop-blur-xs" onclose={onClose}>
-	<div class="modal-box w-11/12 max-w-lg p-6 space-y-5">
-		<div class="flex items-start justify-between gap-4 border-b border-base-300 pb-4">
-			<div class="flex items-center gap-3">
-				<div class="p-2 bg-primary/10 rounded-xl">
-					{#if isTrip}
-						<AirplaneTakeoff class="w-6 h-6 text-primary" />
-					{:else}
-						<FolderOutline class="w-6 h-6 text-primary" />
-					{/if}
-				</div>
-				<div>
-					<h3 class="text-2xl font-bold text-primary">
-						{$t(isTrip ? 'pdf_export.title_trip' : 'pdf_export.title_folder')}
-					</h3>
-					<p class="text-sm text-base-content/70">{collection.name}</p>
-				</div>
-			</div>
-			<button
-				class="btn btn-ghost btn-sm btn-square"
-				onclick={close}
-				disabled={busy}
-				aria-label={$t('about.close')}
-			>
-				<Clear class="w-5 h-5" />
-			</button>
-		</div>
-
+<AppDialog
+	icon={isTrip ? AirplaneTakeoff : FolderOutline}
+	title={$t(isTrip ? 'pdf_export.title_trip' : 'pdf_export.title_folder')}
+	subtitle={collection.name}
+	{busy}
+	{onClose}
+>
+	<div class="space-y-5">
 		<p class="text-sm text-base-content/80">
 			{$t(isTrip ? 'pdf_export.description_trip' : 'pdf_export.description_folder')}
 		</p>
@@ -192,20 +163,24 @@
 		</div>
 
 		<p class="text-xs text-base-content/70">{$t('pdf_export.maps_note')}</p>
-
-		<div class="modal-action mt-2">
-			<button class="btn btn-ghost" onclick={close} disabled={busy}>{$t('about.close')}</button>
-			<button class="btn btn-primary gap-2" onclick={download} disabled={busy} aria-busy={busy}>
-				{#if busy}
-					<span class="loading loading-spinner loading-sm"></span>
-				{:else}
-					<DownloadIcon class="w-4 h-4" />
-				{/if}
-				{$t('pdf_export.download')}
-			</button>
-		</div>
 	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button aria-label={$t('about.close')} disabled={busy}>close</button>
-	</form>
-</dialog>
+	{#snippet footer({ close })}
+		<button type="button" class="btn btn-outline" disabled={busy} onclick={close}
+			>{$t('adventures.cancel')}</button
+		>
+		<button
+			type="button"
+			class="btn btn-primary"
+			onclick={download}
+			disabled={busy}
+			aria-busy={busy}
+		>
+			{#if busy}
+				<span class="loading loading-spinner loading-sm"></span>
+			{:else}
+				<DownloadIcon class="h-4 w-4" />
+			{/if}
+			{$t('pdf_export.download')}
+		</button>
+	{/snippet}
+</AppDialog>

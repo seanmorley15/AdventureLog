@@ -9,6 +9,6 @@
 	let { padding = 'p-8', className = '', id = undefined, children }: Props = $props();
 </script>
 
-<div {id} class="bg-base-100 rounded-2xl shadow-xl {padding} {className}">
+<div {id} class="rounded-box border border-base-300 bg-base-100 shadow-sm {padding} {className}">
 	{@render children?.()}
 </div>

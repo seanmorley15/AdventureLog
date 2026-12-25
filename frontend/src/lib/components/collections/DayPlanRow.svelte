@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Pencil from '~icons/mdi/pencil';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { t } from 'svelte-i18n';
 	import type { Attachment } from 'svelte/attachments';
 	import { dragHandle } from 'svelte-dnd-action';
@@ -942,14 +944,17 @@
 
 	<!-- Inside the row, so a drag-and-drop list still sees one element per row. -->
 	{#if editingVisit}
-		<dialog
-			class="modal"
-			aria-labelledby="{popoverId}-visit"
-			{@attach (node: HTMLDialogElement) => node.showModal()}
-			onclose={() => (editingVisit = false)}
+		<AppDialog
+			size="sm"
+			icon={Pencil}
+			title={$t('visits.add_visit_details')}
+			subtitle={name}
+			busy={savingVisit}
+			onClose={() => (editingVisit = false)}
 		>
 			<form
-				class="modal-box flex max-w-sm flex-col gap-3"
+				id="{popoverId}-visit"
+				class="flex flex-col gap-3"
 				onsubmit={(event) => {
 					event.preventDefault();
 					void saveVisit({
@@ -960,10 +965,6 @@
 					});
 				}}
 			>
-				<div>
-					<h3 id="{popoverId}-visit" class="text-lg font-bold">{$t('visits.add_visit_details')}</h3>
-					<p class="text-sm opacity-70">{name}</p>
-				</div>
 				<VisitDetailsFields
 					bind:notes={draftNotes}
 					bind:rating={draftRating}
@@ -979,33 +980,30 @@
 					<ImagePlus class="h-4 w-4" aria-hidden="true" />
 					{$t('visits.add_photos')}
 				</button>
-				<div class="modal-action mt-0">
-					<button
-						type="button"
-						class="btn btn-sm btn-ghost"
-						disabled={savingVisit}
-						onclick={() => (editingVisit = false)}
-					>
-						{$t('adventures.cancel')}
-					</button>
-					<button type="submit" class="btn btn-sm btn-primary" disabled={savingVisit}>
-						{#if savingVisit}
-							<span class="loading loading-spinner loading-xs"></span>
-						{/if}
-						{$t('notes.save')}
-					</button>
-				</div>
 			</form>
-			<!-- Inside the details dialog, which is in the top layer, so it shows above it. -->
-			{#if managingPhotos && visit}
-				<VisitPhotoDialog
-					{visit}
-					{name}
-					onchange={() => onVisitPhotos?.()}
-					onClose={() => (managingPhotos = false)}
-				/>
-			{/if}
-		</dialog>
+			{#snippet footer({ close })}
+				<button type="button" class="btn btn-outline" disabled={savingVisit} onclick={close}
+					>{$t('adventures.cancel')}</button
+				>
+				<button
+					type="submit"
+					form="{popoverId}-visit"
+					class="btn btn-primary"
+					disabled={savingVisit}
+				>
+					{#if savingVisit}<span class="loading loading-spinner loading-sm"></span>{/if}
+					{$t('notes.save')}
+				</button>
+			{/snippet}
+		</AppDialog>
+		{#if managingPhotos && visit}
+			<VisitPhotoDialog
+				{visit}
+				{name}
+				onchange={() => onVisitPhotos?.()}
+				onClose={() => (managingPhotos = false)}
+			/>
+		{/if}
 	{/if}
 	{#if confirmingLeave}
 		<LastTravelerConfirm

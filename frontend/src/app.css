@@ -91,26 +91,26 @@
 @plugin 'daisyui/theme' {
 	name: 'aestheticLight';
 	color-scheme: light;
-	--color-primary: #5a7c65;
-	--color-primary-content: #ffffff;
-	--color-secondary: #a8cfd7;
-	--color-secondary-content: #100f0f;
+	--color-primary: #48674f;
+	--color-primary-content: #f8f5f5;
+	--color-secondary: #3f6670;
+	--color-secondary-content: #f8f5f5;
 	--color-accent: #c78e8e;
-	--color-accent-content: #322020;
-	--color-neutral: #5c5757;
-	--color-neutral-content: #e9e7e7;
-	--color-base-100: #e9e7e7;
-	--color-base-200: #d1cccc;
-	--color-base-300: #b9b1b1;
-	--color-base-content: #100f0f;
-	--color-info: #1c92f2;
-	--color-info-content: #100f0f;
-	--color-success: #009485;
-	--color-success-content: #100f0f;
-	--color-warning: #c8c21e;
-	--color-warning-content: #2a2808;
-	--color-error: #ff5724;
-	--color-error-content: #100f0f;
+	--color-accent-content: #2a1a1a;
+	--color-neutral: #575151;
+	--color-neutral-content: #f8f5f5;
+	--color-base-100: #f3f0f0;
+	--color-base-200: #e5e0e0;
+	--color-base-300: #d2cbcb;
+	--color-base-content: #1c1919;
+	--color-info: #3f6288;
+	--color-info-content: #f8f5f5;
+	--color-success: #28685c;
+	--color-success-content: #f8f5f5;
+	--color-warning: #d3b24c;
+	--color-warning-content: #241f0a;
+	--color-error: #a14430;
+	--color-error-content: #f8f5f5;
 	--radius-box: 1rem;
 	--radius-field: 0.5rem;
 	--radius-selector: 1.9rem;
@@ -119,34 +119,31 @@
 	--border: 1px;
 	--depth: 1;
 	--noise: 0;
-	font-family:
-		ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
-		monospace;
 }
 
 @plugin 'daisyui/theme' {
 	name: 'aestheticDark';
 	color-scheme: dark;
-	--color-primary: #3e5747;
-	--color-primary-content: #e9e7e7;
-	--color-secondary: #547b82;
-	--color-secondary-content: #c1dfe5;
-	--color-accent: #8b6161;
-	--color-accent-content: #f2eaea;
-	--color-neutral: #2b2a2a;
-	--color-neutral-content: #e9e7e7;
-	--color-base-100: #121212;
-	--color-base-200: #1d1d1d;
-	--color-base-300: #292929;
-	--color-base-content: #e9e7e7;
-	--color-info: #3b7ecb;
-	--color-info-content: #eef5fc;
-	--color-success: #007766;
-	--color-success-content: #e8fffb;
-	--color-warning: #d4c111;
-	--color-warning-content: #2a2808;
-	--color-error: #e64a19;
-	--color-error-content: #fff4f0;
+	--color-primary: #7ba68b;
+	--color-primary-content: #121212;
+	--color-secondary: #7ea9b3;
+	--color-secondary-content: #121212;
+	--color-accent: #c59393;
+	--color-accent-content: #121212;
+	--color-neutral: #322f2f;
+	--color-neutral-content: #ece8e8;
+	--color-base-100: #141313;
+	--color-base-200: #1e1c1c;
+	--color-base-300: #2b2828;
+	--color-base-content: #ece8e8;
+	--color-info: #7ba3cc;
+	--color-info-content: #121212;
+	--color-success: #5aa996;
+	--color-success-content: #121212;
+	--color-warning: #d6b851;
+	--color-warning-content: #121212;
+	--color-error: #dc7f66;
+	--color-error-content: #121212;
 	--radius-box: 1rem;
 	--radius-field: 0.5rem;
 	--radius-selector: 1.9rem;
@@ -155,9 +152,6 @@
 	--border: 1px;
 	--depth: 1;
 	--noise: 0;
-	font-family:
-		ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
-		monospace;
 }
 
 @plugin 'daisyui/theme' {
@@ -191,6 +185,31 @@
 	--border: 1px;
 	--depth: 1;
 	--noise: 0;
+}
+
+/* Not in the theme blocks: daisyUI keeps only the last font of a list there, and browsers draw
+   everything smaller (13px, not 16px) when that is just `monospace`. */
+[data-theme='aestheticLight'],
+[data-theme='aestheticDark'] {
+	font-family:
+		ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+		monospace;
+}
+
+/* Map contour lines in the theme's color, strongest on the right, behind a page header. */
+@utility contours {
+	pointer-events: none;
+	background-color: var(--color-primary);
+	opacity: 0.32;
+	mask-image: url('./lib/assets/contours.svg'), linear-gradient(to left, #000 15%, transparent 80%);
+	mask-size:
+		max(56rem, 100%) auto,
+		100% 100%;
+	mask-position:
+		right 45%,
+		0 0;
+	mask-repeat: no-repeat;
+	mask-composite: intersect;
 }
 
 /* Compact full-width radio/checkbox rows for filter sidebars.
@@ -293,6 +312,11 @@
 /* Flip date/time/timezone popovers above the trigger when they would overflow. */
 .dropdown[popover] {
 	position-try-fallbacks: flip-block;
+}
+
+:root {
+	/* The sticky navbar. Anything that sticks below it, or fills the rest of the window, uses this. */
+	--navbar-height: 4rem;
 }
 
 /* The one surface for cards. */

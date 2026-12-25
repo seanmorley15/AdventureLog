@@ -69,7 +69,7 @@
 			<ImageFrame source={sortedImages[currentSlide].source} className="h-full w-full">
 				<img
 					src={sortedImages[currentSlide].image}
-					class="h-full w-full object-cover transition-[filter] group-hover:brightness-105"
+					class="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
 					alt={name || 'Image'}
 					loading="lazy"
 				/>

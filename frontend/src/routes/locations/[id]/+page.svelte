@@ -11,7 +11,7 @@
 	import { page } from '$app/state';
 	import { closeLocationDrawer, openLocationDrawer } from '#lib/location-drawer.svelte.js';
 	import { locationActions, type LocationAction } from '#lib/locations/actions.js';
-	import CardActionsMenu from '#lib/components/cards/parts/CardActionsMenu.svelte';
+	import Menu from '#lib/components/shared/Menu.svelte';
 	import CollectionPicker from '#lib/components/collections/CollectionPicker.svelte';
 	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
 	import { GeoJSON, LineLayer } from 'svelte-maplibre';
@@ -69,7 +69,7 @@
 	import DetailFact from '#lib/components/detail/DetailFact.svelte';
 	import LocationCollectionChips from '#lib/components/collections/LocationCollectionChips.svelte';
 	import DetailStat from '#lib/components/detail/DetailStat.svelte';
-	import DetailTabs, { type DetailTab } from '#lib/components/detail/DetailTabs.svelte';
+	import Tabs, { type Tab } from '#lib/components/shared/Tabs.svelte';
 	import DetailPhotos from '#lib/components/detail/DetailPhotos.svelte';
 	import DetailMapPanel from '#lib/components/detail/DetailMapPanel.svelte';
 	import CountryFlag from '#lib/components/shared/CountryFlag.svelte';
@@ -458,9 +458,9 @@
 				)
 			: false
 	);
-	let tabs = $derived.by((): DetailTab[] => {
+	let tabs = $derived.by((): Tab[] => {
 		if (!adventure) return [];
-		const list: DetailTab[] = [
+		const list: Tab[] = [
 			{ id: 'overview', label: $t('detail.overview'), icon: InformationOutline }
 		];
 		if (adventure.visits.length > 0) {
@@ -658,7 +658,7 @@
 				</button>
 			{/if}
 			{#if menuActions.length > 0}
-				<CardActionsMenu label={$t('detail.more')} busy={isLoadingDeletePreview}>
+				<Menu label={$t('detail.more')} busy={isLoadingDeletePreview}>
 					{#snippet children({ close })}
 						{#each menuActions as action (action)}
 							{#if action === 'manage_visits'}
@@ -734,14 +734,14 @@
 							{/if}
 						{/each}
 					{/snippet}
-				</CardActionsMenu>
+				</Menu>
 			{/if}
 		{/snippet}
 	</DetailHeader>
 
 	<div class="container mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-6">
 		<div class="mb-4 sm:mb-6">
-			<DetailTabs {tabs} value={activeTab} onChange={(id) => (tab = id)} label={adventure.name} />
+			<Tabs {tabs} value={activeTab} onChange={(id) => (tab = id)} label={adventure.name} />
 		</div>
 
 		<div class={['grid grid-cols-1 items-start gap-4 sm:gap-6', !embedded && 'lg:grid-cols-3']}>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import MapMarkerQuestion from '~icons/mdi/map-marker-question';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
@@ -709,39 +711,35 @@
 
 {#if duplicateAsk}
 	{@const ask = duplicateAsk}
-	<!-- Escape, the backdrop and Cancel close it. -->
-	<dialog
-		class="modal"
-		{@attach (node: HTMLDialogElement) => node.showModal()}
-		onclose={() => (duplicateAsk = null)}
+	<AppDialog
+		icon={MapMarkerQuestion}
+		tone="warning"
+		title={$t('adventures.already_saved_title')}
+		subtitle={ask.item.name ?? ''}
+		onClose={() => (duplicateAsk = null)}
 	>
-		<div class="modal-box max-w-lg">
-			<DuplicateLocationPrompt
-				matches={ask.matches}
-				{collection}
-				onLinked={(location) => void addedExisting(location)}
-				onOpenExisting={(match) => {
-					// Closed first: the drawer would sit behind this dialog.
-					duplicateAsk = null;
-					openLocationHref(`/locations/${match.id}`);
-				}}
-				onDifferent={() => {
-					// ``ask`` follows ``duplicateAsk``: read it before closing.
-					const { item, opts } = ask;
-					duplicateAsk = null;
-					void add(item, opts, true);
-				}}
-			/>
-			<div class="modal-action">
-				<button type="button" class="btn btn-ghost btn-sm" onclick={() => (duplicateAsk = null)}>
-					{$t('adventures.cancel')}
-				</button>
-			</div>
-		</div>
-		<form method="dialog" class="modal-backdrop">
-			<button aria-label={$t('adventures.cancel')} onclick={() => (duplicateAsk = null)}></button>
-		</form>
-	</dialog>
+		<DuplicateLocationPrompt
+			matches={ask.matches}
+			{collection}
+			onLinked={(location) => void addedExisting(location)}
+			onOpenExisting={(match) => {
+				// Closed first: the drawer would sit behind this dialog.
+				duplicateAsk = null;
+				openLocationHref(`/locations/${match.id}`);
+			}}
+			onDifferent={() => {
+				// ``ask`` follows ``duplicateAsk``: read it before closing.
+				const { item, opts } = ask;
+				duplicateAsk = null;
+				void add(item, opts, true);
+			}}
+		/>
+		{#snippet footer({ close })}
+			<button type="button" class="btn btn-outline" onclick={close}
+				>{$t('adventures.cancel')}</button
+			>
+		{/snippet}
+	</AppDialog>
 {/if}
 
 {#if lodgingToEdit}

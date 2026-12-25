@@ -1,12 +1,6 @@
-import Calendar from '~icons/mdi/calendar';
 import Cog from '~icons/mdi/cog';
-import ViewDashboard from '~icons/mdi/view-dashboard';
-import Earth from '~icons/mdi/earth';
-import FormatListBulletedSquare from '~icons/mdi/format-list-bulleted-square';
-import Map from '~icons/mdi/map';
-import MapMarker from '~icons/mdi/map-marker';
-import AccountMultiple from '~icons/mdi/account-multiple';
 import type { Component } from 'svelte';
+import { sectionIcons } from '#lib/icons.js';
 
 export type QuickNavAction = {
 	id: string;
@@ -23,7 +17,7 @@ export const quickNavActions: QuickNavAction[] = [
 		titleKey: 'search.actions.dashboard',
 		subtitleKey: 'search.actions.dashboard_desc',
 		url: '/dashboard',
-		icon: ViewDashboard,
+		icon: sectionIcons.home,
 		keywords: ['dashboard', 'home', 'overview']
 	},
 	{
@@ -31,7 +25,7 @@ export const quickNavActions: QuickNavAction[] = [
 		titleKey: 'search.actions.locations',
 		subtitleKey: 'search.actions.locations_desc',
 		url: '/locations',
-		icon: MapMarker,
+		icon: sectionIcons.locations,
 		keywords: ['adventures', 'locations', 'places']
 	},
 	{
@@ -39,7 +33,7 @@ export const quickNavActions: QuickNavAction[] = [
 		titleKey: 'search.actions.collections',
 		subtitleKey: 'search.actions.collections_desc',
 		url: '/collections',
-		icon: FormatListBulletedSquare,
+		icon: sectionIcons.collections,
 		keywords: ['collections', 'trips']
 	},
 	{
@@ -47,7 +41,7 @@ export const quickNavActions: QuickNavAction[] = [
 		titleKey: 'search.actions.map',
 		subtitleKey: 'search.actions.map_desc',
 		url: '/map',
-		icon: Map,
+		icon: sectionIcons.map,
 		keywords: ['map', 'pins']
 	},
 	{
@@ -55,7 +49,7 @@ export const quickNavActions: QuickNavAction[] = [
 		titleKey: 'search.actions.worldtravel',
 		subtitleKey: 'search.actions.worldtravel_desc',
 		url: '/worldtravel',
-		icon: Earth,
+		icon: sectionIcons.worldtravel,
 		keywords: ['countries', 'regions', 'cities', 'world']
 	},
 	{
@@ -63,7 +57,7 @@ export const quickNavActions: QuickNavAction[] = [
 		titleKey: 'search.actions.calendar',
 		subtitleKey: 'search.actions.calendar_desc',
 		url: '/calendar',
-		icon: Calendar,
+		icon: sectionIcons.calendar,
 		keywords: ['calendar', 'events', 'schedule']
 	},
 	{
@@ -71,7 +65,7 @@ export const quickNavActions: QuickNavAction[] = [
 		titleKey: 'search.actions.users',
 		subtitleKey: 'search.actions.users_desc',
 		url: '/users',
-		icon: AccountMultiple,
+		icon: sectionIcons.people,
 		keywords: ['users', 'profiles', 'community']
 	},
 	{

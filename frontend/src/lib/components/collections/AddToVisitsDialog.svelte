@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import AccountPlus from '~icons/mdi/account-plus';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
+	import { untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type { AddTravelersCandidate } from '#lib/traveler-impact.js';
 	import VisitChecklist from '#lib/components/locations/VisitChecklist.svelte';
@@ -18,9 +20,6 @@
 
 	let { name, candidates, onconfirm, onclose }: Props = $props();
 
-	let dialog: HTMLDialogElement;
-	const uid = $props.id();
-	const titleId = `add-to-visits-${uid}`;
 	let selected = $state<string[]>(
 		untrack(() => candidates.filter((visit) => !visit.already_on).map((visit) => visit.id))
 	);
@@ -34,37 +33,40 @@
 		}))
 	);
 
-	onMount(() => dialog.showModal());
-
 	async function confirm() {
 		if (busy || !selected.length) return;
 		busy = true;
 		try {
-			if (await onconfirm([...selected])) dialog?.close();
+			if (await onconfirm([...selected])) onclose();
 		} finally {
 			busy = false;
 		}
 	}
 </script>
 
-<dialog bind:this={dialog} class="modal" aria-labelledby={titleId} {onclose}>
-	<div class="modal-box max-w-md">
-		<h3 id={titleId} class="text-xl font-bold">{$t('share.add_to_visits_title')}</h3>
-		<p class="py-3 text-sm text-base-content/70">
-			{$t('share.add_to_visits_choose', { values: { name } })}
-		</p>
-		<VisitChecklist {visits} bind:selected legend={$t('share.add_to_visits_title')} />
-		<div class="modal-action">
-			<form method="dialog">
-				<button class="btn btn-ghost" disabled={busy}>{$t('adventures.cancel')}</button>
-			</form>
-			<button class="btn btn-primary" disabled={busy || selected.length === 0} onclick={confirm}>
-				{#if busy}
-					<span class="loading loading-spinner loading-xs"></span>
-				{/if}
-				{$t('share.add_to_n_visits', { values: { count: selected.length } })}
-			</button>
-		</div>
-	</div>
-	<form method="dialog" class="modal-backdrop"><button>close</button></form>
-</dialog>
+<AppDialog
+	size="sm"
+	icon={AccountPlus}
+	title={$t('share.add_to_visits_title')}
+	{busy}
+	onClose={onclose}
+>
+	<p class="mb-3 text-base-content/80">
+		{$t('share.add_to_visits_choose', { values: { name } })}
+	</p>
+	<VisitChecklist {visits} bind:selected legend={$t('share.add_to_visits_title')} />
+	{#snippet footer({ close })}
+		<button type="button" class="btn btn-outline" disabled={busy} onclick={close}
+			>{$t('adventures.cancel')}</button
+		>
+		<button
+			type="button"
+			class="btn btn-primary"
+			disabled={busy || selected.length === 0}
+			onclick={confirm}
+		>
+			{#if busy}<span class="loading loading-spinner loading-sm"></span>{/if}
+			{$t('share.add_to_n_visits', { values: { count: selected.length } })}
+		</button>
+	{/snippet}
+</AppDialog>

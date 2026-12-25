@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
+	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type { Collection, Pin } from '#lib/types.js';
 	import { objectsOfType, placementType, type PlanObjectType } from '#lib/collections/plan.js';
-	import Close from '~icons/mdi/close';
 	import Magnify from '~icons/mdi/magnify';
 	import MapMarker from '~icons/mdi/map-marker';
 	import Bed from '~icons/mdi/bed';
@@ -161,13 +161,7 @@
 		hasMore = pins.length < total;
 	}
 
-	function open(node: HTMLDialogElement) {
-		// Runs once per open: `untrack` stops later collection/scope updates re-running it.
-		return untrack(() => openDialog(node));
-	}
-
-	function openDialog(node: HTMLDialogElement) {
-		node.showModal();
+	onMount(() => {
 		let cancelled = false;
 		if (allowed.includes('location')) {
 			void loadPlaces()
@@ -183,9 +177,8 @@
 		return () => {
 			cancelled = true;
 			if (searchTimer) clearTimeout(searchTimer);
-			node.close();
 		};
-	}
+	});
 
 	function onQuery(value: string) {
 		query = value;
@@ -224,43 +217,15 @@
 	}
 </script>
 
-<dialog
-	class="modal modal-bottom backdrop-blur-xs md:modal-middle"
-	{@attach open}
-	onclose={onClose}
+<AppDialog
+	size="lg"
+	icon={MapMarker}
+	{title}
+	subtitle={$t('itinerary.add_existing_hint')}
+	{onClose}
 >
-	<div
-		class="link-items-modal modal-box flex flex-col overflow-hidden rounded-none border border-base-300 bg-base-100 p-0 shadow-2xl md:rounded-2xl"
-		role="dialog"
-		aria-labelledby="link-items-title"
-	>
-		<div class="shrink-0 border-b border-base-300 bg-base-100 px-4 py-3 md:px-6 md:py-4">
-			<div class="flex items-center justify-between gap-3">
-				<div class="flex min-w-0 items-center gap-3">
-					<div class="shrink-0 rounded-xl bg-primary/10 p-2 text-primary">
-						<MapMarker class="h-8 w-8" />
-					</div>
-					<div class="min-w-0">
-						<h1 id="link-items-title" class="truncate text-2xl font-bold text-primary md:text-3xl">
-							{title}
-						</h1>
-						<p class="truncate text-sm text-base-content/80">{$t('itinerary.add_existing_hint')}</p>
-					</div>
-				</div>
-				<button
-					type="button"
-					class="btn btn-ghost btn-square shrink-0"
-					aria-label={$t('about.close')}
-					onclick={onClose}
-				>
-					<Close class="h-5 w-5" />
-				</button>
-			</div>
-		</div>
-
-		<div
-			class="flex shrink-0 flex-col gap-3 border-b border-base-300 bg-base-200/40 px-4 py-3 md:px-6"
-		>
+	{#snippet toolbar()}
+		<div class="flex flex-col gap-3">
 			<label class="input input-md w-full bg-base-100">
 				<Magnify class="h-4 w-4 opacity-60" />
 				<input
@@ -299,125 +264,98 @@
 				{/if}
 			</div>
 		</div>
+	{/snippet}
 
-		<div class="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
-			{#if loading || searching}
-				<div class="flex justify-center py-16">
-					<span class="loading loading-spinner loading-lg text-primary"></span>
-				</div>
-			{:else if visible.length === 0}
-				<p class="py-16 text-center text-sm text-base-content/70">
-					{$t('itinerary.no_matching_items')}
-				</p>
-			{:else}
-				<div class="grid grid-cols-1 gap-2 md:grid-cols-2">
-					{#each visible as row (`${row.type}:${row.id}`)}
-						{@const key = `${row.type}:${row.id}`}
-						{@const where = placementLabel.get(row.id)}
-						{@const inCollection = row.type === 'location' && linkedIds.has(row.id)}
-						{@const done =
-							added.has(key) ||
-							(scope.kind === 'ideas' && plannedIds.has(row.id)) ||
-							(inCollection && scope.kind === 'collection')}
-						<div
-							class="flex items-center gap-3 rounded-xl border border-base-300 bg-base-100 px-3 py-2.5 transition-colors {done
-								? 'opacity-70'
-								: 'hover:border-primary/40 hover:bg-base-200/40'}"
-						>
-							<div
-								class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-lg text-primary"
-							>
-								{#if row.type === 'lodging'}
-									<Bed class="h-5 w-5" />
-								{:else if row.type === 'transportation'}
-									<Airplane class="h-5 w-5" />
-								{:else if row.type === 'note'}
-									<NoteText class="h-5 w-5" />
-								{:else if row.type === 'checklist'}
-									<ListChecks class="h-5 w-5" />
-								{:else if row.icon}
-									<span aria-hidden="true">{row.icon}</span>
-								{:else}
-									<MapMarker class="h-5 w-5" />
-								{/if}
-							</div>
-							<div class="min-w-0 flex-1">
-								<p class="truncate font-semibold">{row.name}</p>
-								<div class="flex flex-wrap items-center gap-1.5">
-									{#if row.detail}
-										<span class="min-w-0 truncate text-xs text-base-content/70">{row.detail}</span>
-									{/if}
-									{#if where}
-										{#each where as label, index (index)}
-											<span class="badge badge-outline badge-sm">{label}</span>
-										{/each}
-									{/if}
-								</div>
-							</div>
-							{#if done}
-								<span class="badge badge-success badge-soft gap-1 whitespace-nowrap">
-									<Check class="h-3.5 w-3.5" />
-									{added.has(key) ? $t('itinerary.added') : $t('itinerary.already_in_collection')}
-								</span>
-							{:else}
-								<button
-									type="button"
-									class="btn btn-sm btn-primary gap-1"
-									disabled={busyId !== null}
-									onclick={() => add(row)}
-								>
-									{#if busyId === key}
-										<span class="loading loading-spinner loading-xs"></span>
-									{:else}
-										<Plus class="h-4 w-4" />
-									{/if}
-									{$t('adventures.add')}
-								</button>
+	{#if loading || searching}
+		<div class="flex justify-center py-16">
+			<span class="loading loading-spinner loading-lg text-primary"></span>
+		</div>
+	{:else if visible.length === 0}
+		<p class="py-16 text-center text-sm text-base-content/70">
+			{$t('itinerary.no_matching_items')}
+		</p>
+	{:else}
+		<div class="grid grid-cols-1 gap-2 md:grid-cols-2">
+			{#each visible as row (`${row.type}:${row.id}`)}
+				{@const key = `${row.type}:${row.id}`}
+				{@const where = placementLabel.get(row.id)}
+				{@const inCollection = row.type === 'location' && linkedIds.has(row.id)}
+				{@const done =
+					added.has(key) ||
+					(scope.kind === 'ideas' && plannedIds.has(row.id)) ||
+					(inCollection && scope.kind === 'collection')}
+				<div
+					class="flex items-center gap-3 rounded-xl border border-base-300 bg-base-100 px-3 py-2.5 transition-colors {done
+						? 'opacity-70'
+						: 'hover:border-primary/40 hover:bg-base-200/40'}"
+				>
+					<div
+						class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-lg text-primary"
+					>
+						{#if row.type === 'lodging'}
+							<Bed class="h-5 w-5" />
+						{:else if row.type === 'transportation'}
+							<Airplane class="h-5 w-5" />
+						{:else if row.type === 'note'}
+							<NoteText class="h-5 w-5" />
+						{:else if row.type === 'checklist'}
+							<ListChecks class="h-5 w-5" />
+						{:else if row.icon}
+							<span aria-hidden="true">{row.icon}</span>
+						{:else}
+							<MapMarker class="h-5 w-5" />
+						{/if}
+					</div>
+					<div class="min-w-0 flex-1">
+						<p class="truncate font-semibold">{row.name}</p>
+						<div class="flex flex-wrap items-center gap-1.5">
+							{#if row.detail}
+								<span class="min-w-0 truncate text-xs text-base-content/70">{row.detail}</span>
+							{/if}
+							{#if where}
+								{#each where as label, index (index)}
+									<span class="badge badge-outline badge-sm">{label}</span>
+								{/each}
 							{/if}
 						</div>
-					{/each}
-				</div>
-				{#if hasMore && filter !== 'note' && filter !== 'checklist'}
-					<div class="flex justify-center pt-4">
-						<button type="button" class="btn btn-outline btn-sm" onclick={loadMore}>
-							{#if loadingMore}<span class="loading loading-spinner loading-xs"></span>{/if}
-							{$t('itinerary.load_more')}
-						</button>
 					</div>
-				{/if}
-			{/if}
+					{#if done}
+						<span class="badge badge-success badge-soft gap-1 whitespace-nowrap">
+							<Check class="h-3.5 w-3.5" />
+							{added.has(key) ? $t('itinerary.added') : $t('itinerary.already_in_collection')}
+						</span>
+					{:else}
+						<button
+							type="button"
+							class="btn btn-sm btn-primary gap-1"
+							disabled={busyId !== null}
+							onclick={() => add(row)}
+						>
+							{#if busyId === key}
+								<span class="loading loading-spinner loading-xs"></span>
+							{:else}
+								<Plus class="h-4 w-4" />
+							{/if}
+							{$t('adventures.add')}
+						</button>
+					{/if}
+				</div>
+			{/each}
 		</div>
+		{#if hasMore && filter !== 'note' && filter !== 'checklist'}
+			<div class="flex justify-center pt-4">
+				<button type="button" class="btn btn-outline btn-sm" onclick={loadMore}>
+					{#if loadingMore}<span class="loading loading-spinner loading-xs"></span>{/if}
+					{$t('itinerary.load_more')}
+				</button>
+			</div>
+		{/if}
+	{/if}
 
-		<div
-			class="flex shrink-0 items-center justify-between border-t border-base-300 px-4 py-3 md:px-6"
-		>
-			<span class="text-sm text-base-content/70">
-				{#if added.size}{$t('itinerary.added_n', { values: { n: added.size } })}{/if}
-			</span>
-			<button type="button" class="btn btn-primary" onclick={onClose}
-				>{$t('adventures.done')}</button
-			>
-		</div>
-	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button type="button" onclick={onClose}>{$t('about.close')}</button>
-	</form>
-</dialog>
-
-<style>
-	.link-items-modal {
-		width: 100%;
-		max-width: 100%;
-		height: 100dvh;
-		max-height: 100dvh;
-	}
-
-	@media (min-width: 768px) {
-		.link-items-modal {
-			width: min(96vw, 72rem);
-			max-width: 72rem;
-			height: min(90dvh, 56rem);
-			max-height: 90dvh;
-		}
-	}
-</style>
+	{#snippet footer()}
+		<span class="mr-auto self-center text-sm text-base-content/70">
+			{#if added.size}{$t('itinerary.added_n', { values: { n: added.size } })}{/if}
+		</span>
+		<button type="button" class="btn btn-primary" onclick={onClose}>{$t('adventures.done')}</button>
+	{/snippet}
+</AppDialog>

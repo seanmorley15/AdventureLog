@@ -249,10 +249,7 @@ test('plan a trip to Paris', async ({ page }) => {
 	});
 
 	await test.step('open and close the About dialog from the navbar menu', async () => {
-		await page
-			.locator('div.dropdown', { has: page.locator('button', { hasText: 'About AdventureLog' }) })
-			.locator('> button[aria-haspopup="menu"]')
-			.click();
+		await page.getByRole('button', { name: 'Account', exact: true }).click();
 		await page.getByRole('button', { name: 'About AdventureLog' }).click();
 		const about = page.getByRole('dialog').filter({ hasText: 'AdventureLog' }).last();
 		await expect(about).toBeVisible();

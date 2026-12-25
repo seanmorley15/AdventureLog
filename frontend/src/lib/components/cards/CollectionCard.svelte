@@ -47,7 +47,7 @@
 	import CollectionPdfDialog from '../collections/CollectionPdfDialog.svelte';
 	import CardCarousel from '../CardCarousel.svelte';
 	import UserAvatar from '../UserAvatar.svelte';
-	import CardActionsMenu from './parts/CardActionsMenu.svelte';
+	import Menu from '../shared/Menu.svelte';
 	import CardVisibility from './parts/CardVisibility.svelte';
 
 	const dispatch = createEventDispatcher();
@@ -252,11 +252,11 @@
 {/if}
 
 <div
-	class="card h-full flex flex-col rounded-2xl border border-base-300/60 bg-base-100 shadow-xs transition-colors hover:border-base-300"
+	class="group card h-full flex flex-col rounded-box border border-base-300 bg-base-100 shadow-sm transition-shadow duration-300 hover:shadow-xl"
 	aria-label="collection-card"
 >
 	<!-- The name sits on the cover, so a collection reads as a cover, not another place. -->
-	<div class="relative overflow-hidden rounded-t-2xl">
+	<div class="relative overflow-hidden rounded-t-box">
 		<CardCarousel
 			images={location_images}
 			name={collection.name}
@@ -301,7 +301,9 @@
 			{/if}
 			<a
 				href="/collections/{collection.id}"
-				class="pointer-events-auto line-clamp-2 text-lg font-semibold leading-snug hover:underline"
+				class="pointer-events-auto line-clamp-2 text-lg font-semibold leading-snug {hasCover
+					? 'group-hover:underline'
+					: 'transition-colors group-hover:text-primary'}"
 			>
 				{collection.name}
 			</a>
@@ -355,7 +357,7 @@
 				</button>
 
 				{#if !readOnly && actions.length > 0}
-					<CardActionsMenu label={$t('cards.collection_actions')}>
+					<Menu label={$t('cards.collection_actions')}>
 						{#snippet children({ close })}
 							{#each actions as action (action)}
 								{#if action === 'edit'}
@@ -501,7 +503,7 @@
 								{/if}
 							{/each}
 						{/snippet}
-					</CardActionsMenu>
+					</Menu>
 				{/if}
 			</div>
 		</div>

@@ -1,4 +1,6 @@
 <script lang="ts" module>
+	import DeleteIcon from '~icons/mdi/delete-outline';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { PreviewError, type ReleasePreview } from '#lib/traveler-impact.js';
 
 	/** The part of a preview every dialog needs, plus whatever it adds. */
@@ -6,7 +8,7 @@
 </script>
 
 <script lang="ts">
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import TravelerImpact from './TravelerImpact.svelte';
 	import AlertTriangle from '~icons/mdi/alert';
@@ -50,9 +52,8 @@
 		altAction
 	}: Props = $props();
 
-	let dialog: HTMLDialogElement;
-	const uid = $props.id();
-	const titleId = `impact-dialog-${uid}`;
+	// With a ``quiet`` rule it stays shut until the preview says it is needed.
+	let shown = $state(untrack(() => !quiet));
 	let preview = $state<ImpactPreview | null>(null);
 	let phase = $state<'loading' | 'ready' | 'error'>('loading');
 	// What the server said when the preview failed (a 403, a rate limit), if anything.
@@ -68,29 +69,19 @@
 			// Only the server's own words; a network failure gets the translated message.
 			previewError = error instanceof PreviewError ? error.message : '';
 			phase = 'error';
-			if (!dialog.open) dialog.showModal();
+			shown = true;
 			return;
 		}
 		phase = 'ready';
 		if (quiet?.(preview)) {
 			// Nothing to tell them: do it, with no dialog in the way.
-			if (!(await run())) finish();
+			if (!(await run())) onclose();
 			return;
 		}
-		if (!dialog.open) dialog.showModal();
+		shown = true;
 	}
 
-	// With a ``quiet`` rule the dialog stays shut until the preview says it is needed; without one it opens at once.
-	onMount(() => {
-		if (!quiet) dialog.showModal();
-		loadPreview();
-	});
-
-	/** Close whatever is open; the dialog's own close event tells the parent. A dialog that never opened tells it now. */
-	function finish() {
-		if (dialog?.open) dialog.close();
-		else onclose();
-	}
+	onMount(loadPreview);
 
 	/** True when the dialog is done (the action ran), false when it should stay or stop. */
 	async function run(): Promise<boolean> {
@@ -99,7 +90,7 @@
 		busy = true;
 		try {
 			const done = await onconfirm();
-			if (done) finish();
+			if (done) onclose();
 			return done;
 		} finally {
 			acting = false;
@@ -108,15 +99,16 @@
 	}
 </script>
 
-<dialog bind:this={dialog} class="modal" aria-labelledby={titleId} {onclose}>
-	<div class="modal-box max-w-md">
-		<h3 id={titleId} class="flex items-center gap-2 text-xl font-bold">
-			<AlertTriangle class="h-6 w-6 text-warning" />
-			{title}
-		</h3>
-		{#if description}
-			<p class="py-3 text-base-content/70">{description}</p>
-		{/if}
+{#if shown}
+	<AppDialog
+		size="sm"
+		tone={danger ? 'error' : 'warning'}
+		icon={danger ? DeleteIcon : AlertTriangle}
+		{title}
+		{busy}
+		onClose={onclose}
+	>
+		{#if description}<p class="mb-3 text-base-content/80">{description}</p>{/if}
 
 		{#if phase === 'loading'}
 			<p class="flex items-center gap-2 py-2 text-sm text-base-content/70">
@@ -140,19 +132,20 @@
 			/>
 		{/if}
 
-		<div class="modal-action flex-wrap">
+		{#snippet footer({ close })}
 			{@render altAction?.({ busy })}
-			<form method="dialog">
-				<button class="btn btn-outline" disabled={busy}>{$t('adventures.cancel')}</button>
-			</form>
+			<button type="button" class="btn btn-outline" disabled={busy} onclick={close}
+				>{$t('adventures.cancel')}</button
+			>
 			<button
-				class="btn {danger ? 'btn-error' : 'btn-warning'}"
+				type="button"
+				class="btn {danger ? 'btn-error' : 'btn-primary'}"
 				disabled={busy || phase !== 'ready'}
 				onclick={run}
 			>
+				{#if busy}<span class="loading loading-spinner loading-sm"></span>{/if}
 				{confirmLabel}
 			</button>
-		</div>
-	</div>
-	<form method="dialog" class="modal-backdrop"><button>close</button></form>
-</dialog>
+		{/snippet}
+	</AppDialog>
+{/if}

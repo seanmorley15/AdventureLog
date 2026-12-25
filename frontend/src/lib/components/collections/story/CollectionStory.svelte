@@ -359,7 +359,7 @@
 		<!-- Day navigator -->
 		{#if navChapters.length > 1}
 			<nav
-				class="sticky top-0 z-20 border-y border-base-300 bg-base-100/90 backdrop-blur"
+				class="sticky top-(--navbar-height) z-20 border-y border-base-300 bg-base-100/90 backdrop-blur"
 				aria-label={$t('story.days')}
 			>
 				<div class="flex gap-2 overflow-x-auto px-5 py-2 sm:px-8">

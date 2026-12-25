@@ -21,7 +21,7 @@
 	import DeleteWarning from '../DeleteWarning.svelte';
 	import CardCarousel from '../CardCarousel.svelte';
 	import TransportationRoutePreview from './TransportationRoutePreview.svelte';
-	import CardActionsMenu from './parts/CardActionsMenu.svelte';
+	import Menu from '../shared/Menu.svelte';
 	import CardEndpoints from './parts/CardEndpoints.svelte';
 	import CardRating from './parts/CardRating.svelte';
 	import CardVisibility from './parts/CardVisibility.svelte';
@@ -173,12 +173,12 @@
 {/if}
 
 <div
-	class="card h-full flex flex-col rounded-2xl border border-base-300/60 bg-base-100 shadow-xs transition-colors hover:border-base-300"
+	class="group card h-full flex flex-col rounded-box border border-base-300 bg-base-100 shadow-sm transition-shadow duration-300 hover:shadow-xl"
 	aria-label="transportation-card"
 >
 	<!-- A GPX route or photos get a media band; otherwise the card opens on the journey itself. -->
 	{#if hasMedia}
-		<div class="relative overflow-hidden rounded-t-2xl">
+		<div class="relative overflow-hidden rounded-t-box">
 			{#if routeGeojson}
 				<TransportationRoutePreview
 					geojson={routeGeojson}
@@ -205,7 +205,7 @@
 			<div class="min-w-0 flex-1">
 				<a
 					href="/transportations/{transportation.id}"
-					class="line-clamp-2 text-lg font-semibold leading-snug transition-colors hover:text-primary"
+					class="line-clamp-2 text-lg font-semibold leading-snug transition-colors group-hover:text-primary"
 				>
 					{transportation.name}
 				</a>
@@ -234,7 +234,7 @@
 					<Launch class="h-5 w-5" />
 				</button>
 				{#if canEdit}
-					<CardActionsMenu label={$t('cards.item_actions')}>
+					<Menu label={$t('cards.item_actions')}>
 						{#snippet children({ close })}
 							<li>
 								<button
@@ -302,7 +302,7 @@
 								</button>
 							</li>
 						{/snippet}
-					</CardActionsMenu>
+					</Menu>
 				{/if}
 			</div>
 		</div>

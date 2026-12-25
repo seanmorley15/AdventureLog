@@ -69,7 +69,7 @@
 
 <style>
 	.hero {
-		min-height: calc(100svh - 4rem);
+		min-height: calc(100svh - var(--navbar-height));
 		display: flex;
 		flex-direction: column;
 	}

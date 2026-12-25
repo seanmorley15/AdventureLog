@@ -1,4 +1,7 @@
 <script lang="ts">
+	import MoveStopsIcon from '~icons/mdi/calendar-arrow-right';
+	import DeleteDayIcon from '~icons/mdi/calendar-remove';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { t } from 'svelte-i18n';
 	import { page } from '$app/state';
@@ -1116,18 +1119,6 @@
 
 	/** A day with a name or description asks before it is deleted; an unnamed day goes at once. */
 	let confirmingDay = $state<CollectionItineraryDay | null>(null);
-	// A top-layer dialog, so the map's controls cannot draw over it. Opening focuses its first
-	// control (Cancel); removing it hands focus back to the trigger. A menu's trigger would reopen
-	// its menu on focus, so hold it shut as ``closeMenuAfterAction`` does (its listeners lift it).
-	function showAsModal(node: HTMLDialogElement) {
-		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-		node.showModal();
-		return () => {
-			opener?.closest('.dropdown')?.classList.add('dropdown-close');
-			node.close();
-			if (opener?.isConnected) opener.focus();
-		};
-	}
 	function requestDeleteDay(day: CollectionItineraryDay) {
 		if (day.name?.trim() || day.description?.trim()) confirmingDay = day;
 		else void deleteDay(day);
@@ -1591,13 +1582,7 @@
 	}
 </script>
 
-<svelte:document
-	onvisibilitychange={handleVisibilityChange}
-	onkeydown={(e) => {
-		// The dialog closes itself on Escape too, but after its focus return has flashed the day's menu.
-		if (e.key === 'Escape' && confirmingDay) confirmingDay = null;
-	}}
-/>
+<svelte:document onvisibilitychange={handleVisibilityChange} />
 
 {#snippet addMenu(target: CreateTarget)}
 	<div
@@ -2464,10 +2449,15 @@
 {/if}
 
 {#if destinationPrompt}
-	<dialog class="modal" {@attach showAsModal} onclose={() => (destinationPrompt = null)}>
-		<div class="modal-box max-w-md">
-			<h3 class="text-lg font-bold">{$t('itinerary.destination_title')}</h3>
-			<p class="mt-1 text-sm opacity-80">
+	<AppDialog
+		size="sm"
+		icon={MoveStopsIcon}
+		title={$t('itinerary.destination_title')}
+		busy={saving}
+		onClose={() => (destinationPrompt = null)}
+	>
+		<form id="destination-form" class="space-y-4" onsubmit={resolveDestination}>
+			<p class="text-base-content/80">
 				{destinationPrompt.kind === 'delete'
 					? $t('itinerary.destination_desc_day', { values: { count: destinationPrompt.count } })
 					: $t('itinerary.destination_desc_days', {
@@ -2478,68 +2468,57 @@
 							}
 						})}
 			</p>
-			<form class="mt-4 space-y-4" onsubmit={resolveDestination}>
-				<select class="select w-full" bind:value={destinationChoice}>
-					<option value="ideas">{$t('itinerary.ideas')}</option>
-					{#each destinationDays as day (day.id)}
-						<option value={day.id}>{dayTitle(day)}</option>
-					{/each}
-				</select>
-				<div class="modal-action">
-					<button type="button" class="btn btn-outline" onclick={() => (destinationPrompt = null)}>
-						{$t('about.close')}
-					</button>
-					<button type="submit" class="btn btn-primary" disabled={saving}>
-						{$t('itinerary.apply')}
-					</button>
-				</div>
-			</form>
-		</div>
-	</dialog>
+			<select
+				class="select w-full"
+				aria-label={$t('itinerary.destination_title')}
+				bind:value={destinationChoice}
+			>
+				<option value="ideas">{$t('itinerary.ideas')}</option>
+				{#each destinationDays as day (day.id)}
+					<option value={day.id}>{dayTitle(day)}</option>
+				{/each}
+			</select>
+		</form>
+		{#snippet footer({ close })}
+			<button type="button" class="btn btn-outline" disabled={saving} onclick={close}
+				>{$t('adventures.cancel')}</button
+			>
+			<button type="submit" form="destination-form" class="btn btn-primary" disabled={saving}>
+				{$t('itinerary.apply')}
+			</button>
+		{/snippet}
+	</AppDialog>
 {/if}
 
 {#if confirmingDay}
 	{@const day = confirmingDay}
-	<dialog
-		class="modal"
-		role="alertdialog"
-		aria-labelledby="delete-day-title"
-		{@attach showAsModal}
-		onclose={() => (confirmingDay = null)}
+	<AppDialog
+		size="sm"
+		tone="error"
+		icon={DeleteDayIcon}
+		title={$t('itinerary.delete_named_day_title', { values: { day: dayTitle(day) } })}
+		onClose={() => (confirmingDay = null)}
 	>
-		<div class="modal-box max-w-md">
-			<h3 id="delete-day-title" class="text-lg font-bold">
-				{$t('itinerary.delete_named_day_title', { values: { day: dayTitle(day) } })}
-			</h3>
-			<p class="py-3 text-sm text-base-content/70">
-				{[day.name, day.description].filter(Boolean).join(' · ')}
-			</p>
-			<p class="text-sm text-base-content/70">{$t('itinerary.delete_named_day_body')}</p>
-			<div class="modal-action">
-				<button type="button" class="btn btn-outline" onclick={() => (confirmingDay = null)}>
-					{$t('adventures.cancel')}
-				</button>
-				<button
-					type="button"
-					class="btn btn-error"
-					onclick={() => {
-						// ``day`` follows ``confirmingDay``: read it before closing.
-						const asked = day;
-						confirmingDay = null;
-						void deleteDay(asked);
-					}}
-				>
-					{$t('itinerary.delete_day')}
-				</button>
-			</div>
-		</div>
-		<button
-			type="button"
-			class="modal-backdrop"
-			aria-label={$t('adventures.cancel')}
-			onclick={() => (confirmingDay = null)}
-		></button>
-	</dialog>
+		{#if day.description?.trim()}<p class="mb-3">{day.description}</p>{/if}
+		<p class="text-base-content/80">{$t('itinerary.delete_named_day_body')}</p>
+		{#snippet footer({ close })}
+			<button type="button" class="btn btn-outline" onclick={close}
+				>{$t('adventures.cancel')}</button
+			>
+			<button
+				type="button"
+				class="btn btn-error"
+				onclick={() => {
+					// ``day`` follows ``confirmingDay``: read it before closing.
+					const asked = day;
+					confirmingDay = null;
+					void deleteDay(asked);
+				}}
+			>
+				{$t('itinerary.delete_day')}
+			</button>
+		{/snippet}
+	</AppDialog>
 {/if}
 
 {#if removingStop}

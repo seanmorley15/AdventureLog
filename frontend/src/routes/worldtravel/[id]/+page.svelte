@@ -13,15 +13,17 @@
 	import { t } from 'svelte-i18n';
 
 	// Icons
+	import FilterSection from '#lib/components/shared/FilterSection.svelte';
+	import ListPage from '#lib/components/shared/ListPage.svelte';
+	import Tabs from '#lib/components/shared/Tabs.svelte';
+	import TravelProgress from '#lib/components/worldtravel/TravelProgress.svelte';
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import MapMarker from '~icons/mdi/map-marker';
 	import Search from '~icons/mdi/magnify';
-	import Clear from '~icons/mdi/close';
-	import Filter from '~icons/mdi/filter-variant';
 	import Map from '~icons/mdi/map';
 	import Check from '~icons/mdi/check-circle';
 	import Info from '~icons/mdi/information-outline';
 	import Cancel from '~icons/mdi/cancel';
-	import Trophy from '~icons/mdi/trophy';
 	import Flag from '~icons/mdi/flag';
 	import { normalizeBasemapType } from '#lib';
 
@@ -41,14 +43,9 @@
 	let searchQuery: string = $state('');
 	let showGeo: boolean = true;
 	let showMap: boolean = $state(false);
-	let sidebarOpen = $state(false);
 	let filterOption: string = $state('all');
 
 	const country = $derived(data.props?.country || null);
-	$effect(() => {
-		console.log(data);
-	});
-
 	// Statistics
 	let numRegions: number = $derived(country?.num_regions || 0);
 	let localCountryName = $derived(country ? localName(country.name, country.native_name) : null);
@@ -76,9 +73,6 @@
 
 	let visitedCount = $derived(visitedRegions.length);
 	let notVisitedCount = $derived(regions.length - visitedCount);
-	let completionPercentage = $derived(
-		regions.length > 0 ? Math.round((visitedCount / regions.length) * 100) : 0
-	);
 
 	// Filter regions based on search and filter options
 	run(() => {
@@ -100,10 +94,6 @@
 			);
 		}
 	});
-
-	function toggleSidebar() {
-		sidebarOpen = !sidebarOpen;
-	}
 
 	function clearFilters() {
 		searchQuery = '';
@@ -275,343 +265,187 @@
 </script>
 
 <svelte:head>
-	<title>{data.props?.country?.name ?? $t('navbar.worldtravel')} · AdventureLog</title>
 	<meta
 		name="description"
 		content="View the regions in countries and mark them visited to track your world travel."
 	/>
 </svelte:head>
 
-<div class="min-h-screen bg-gradient-to-br from-base-200 via-base-100 to-base-200">
-	<div class="drawer lg:drawer-open">
-		<input id="regions-drawer" type="checkbox" class="drawer-toggle" bind:checked={sidebarOpen} />
+<ListPage
+	title="{$t('worldtravel.regions_in')} {country?.name ?? ''}"
+	icon={Flag}
+	image={country?.flag_url}
+	subtitle={[`${regions.length} ${$t('worldtravel.regions')}`, localCountryName]
+		.filter(Boolean)
+		.join(' · ')}
+	stats={[
+		{ label: $t('adventures.visited'), value: visitedCount, icon: Check, tone: 'text-success' },
+		{
+			label: $t('worldtravel.remaining'),
+			value: notVisitedCount,
+			icon: MapMarker,
+			tone: 'text-base-content/60'
+		}
+	]}
+	filterCount={searchQuery ? 1 : 0}
+	resultCount={filteredRegions.length}
+	onClearFilters={clearFilters}
+>
+	{#snippet actions()}
+		{#if hasMappableRegions}
+			<button
+				type="button"
+				class={['btn btn-sm max-sm:px-2.5', showMap ? 'btn-primary' : 'btn-outline bg-base-100']}
+				aria-label={showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
+				aria-pressed={showMap}
+				onclick={() => (showMap = !showMap)}
+			>
+				<Map class="h-5 w-5" />
+				<span class="max-sm:hidden">
+					{showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
+				</span>
+			</button>
+		{/if}
+	{/snippet}
 
-		<div class="drawer-content">
-			<!-- Header Section -->
-			<div class="sticky top-0 z-40 bg-base-100/80 backdrop-blur-lg border-b border-base-300">
-				<div class="container mx-auto px-4 sm:px-6 py-2 sm:py-4">
-					<div class="flex items-center justify-between">
-						<div class="flex items-center gap-2 sm:gap-4">
-							<button
-								class="btn btn-ghost btn-square lg:hidden"
-								aria-label={$t('adventures.filter')}
-								onclick={toggleSidebar}
-							>
-								<Filter class="w-5 h-5" />
-							</button>
-							<div class="flex items-center gap-3">
-								<div class="hidden sm:block p-2 bg-primary/10 rounded-xl overflow-hidden">
-									{#if country?.flag_url}
-										<img src={country.flag_url} alt="" class="w-8 h-8 object-cover rounded-lg" />
-									{:else}
-										<Flag class="w-8 h-8 text-primary" />
-									{/if}
-								</div>
-								<div>
-									<h1 class="text-xl sm:text-3xl font-bold bg-clip-text text-primary">
-										{$t('worldtravel.regions_in')}
-										{country?.name}
-										{#if localCountryName}
-											<span class="hidden sm:inline text-xl font-normal text-base-content/70"
-												>· {localCountryName}</span
-											>
-										{/if}
-									</h1>
-									<p class="hidden sm:block text-sm text-base-content/70">
-										{filteredRegions.length}
-										{$t('worldtravel.of')}
-										{regions.length} regions ·
-										<span class="text-success">{visitedCount} {$t('adventures.visited')}</span>
-									</p>
-								</div>
-							</div>
-						</div>
+	{#snippet controls()}
+		<Tabs
+			label={$t('adventures.status_filter')}
+			tabs={[
+				{ id: 'all', label: $t('adventures.all'), icon: MapMarker },
+				{ id: 'visited', label: $t('adventures.visited'), icon: Check },
+				{ id: 'not-visited', label: $t('adventures.not_visited'), icon: Cancel }
+			]}
+			value={filterOption}
+			onChange={(id) => (filterOption = id)}
+		/>
+	{/snippet}
 
-						<div class="hidden md:flex items-center gap-2">
-							{#if completionPercentage === 100}
-								<div class="badge badge-success gap-2 px-3">
-									<Trophy class="w-4 h-4" />
-									{$t('worldtravel.complete')}
-								</div>
-							{:else}
-								<div class="badge badge-primary gap-2 px-3">
-									{completionPercentage}%
-								</div>
-							{/if}
-						</div>
-					</div>
+	{#snippet filters()}
+		<FilterSection title={$t('navbar.search')} icon={Search}>
+			<input
+				type="search"
+				class="input w-full"
+				placeholder={$t('navbar.search')}
+				aria-label={$t('navbar.search')}
+				bind:value={searchQuery}
+			/>
+		</FilterSection>
+		<TravelProgress
+			visited={visitedCount}
+			total={regions.length}
+			completed={$t('worldtravel.country_completed')}
+		/>
+	{/snippet}
 
-					{#if description}
-						<details class="mt-3 group hidden sm:block">
-							<summary
-								class="text-sm text-base-content/70 cursor-pointer hover:text-primary flex items-center gap-2 list-none"
-							>
-								<Info class="w-4 h-4" />
-								{$t('worldtravel.about_country')}
-							</summary>
-							<p
-								class="text-sm text-base-content/70 mt-2 pl-6 leading-relaxed max-h-32 overflow-y-auto"
-							>
-								{description}
-							</p>
-						</details>
-					{/if}
+	<div class="space-y-4">
+		{#if description}
+			<details class="group">
+				<summary
+					class="flex w-fit cursor-pointer list-none items-center gap-2 text-sm text-base-content/70 hover:text-primary"
+				>
+					<Info class="h-4 w-4" />
+					{$t('worldtravel.about_country')}
+				</summary>
+				<p class="mt-2 max-w-prose text-sm leading-relaxed text-base-content/80">{description}</p>
+			</details>
+		{/if}
 
-					<!-- Search and Filters -->
-					<div class="mt-2 sm:mt-4 flex flex-col lg:flex-row lg:items-center gap-1.5 sm:gap-4">
-						<!-- Search Bar, with the map button beside it -->
-						<div class="flex flex-1 items-center gap-2">
-							<div class="relative flex-1 max-w-md">
-								<Search
-									class="pointer-events-none absolute left-3 z-10 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/70"
-								/>
-								<input
-									type="text"
-									placeholder={$t('navbar.search')}
-									class="input w-full pl-10 pr-10 bg-base-100/80"
-									bind:value={searchQuery}
-								/>
-								{#if searchQuery.length > 0}
-									<button
-										class="absolute right-3 top-1/2 z-10 -translate-y-1/2 text-base-content/70 hover:text-base-content"
-										aria-label={$t('adventures.clear_search')}
-										onclick={() => (searchQuery = '')}
-									>
-										<Clear class="w-4 h-4" />
-									</button>
-								{/if}
-							</div>
-
-							{#if hasMappableRegions}
-								<button
-									class="btn btn-outline gap-2 max-sm:btn-square {showMap ? 'btn-active' : ''}"
-									aria-label={showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
-									onclick={() => (showMap = !showMap)}
-								>
-									<Map class="w-4 h-4" />
-									<span class="hidden sm:inline">
-										{showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
-									</span>
-								</button>
-							{/if}
-						</div>
-
-						<!-- Filter Chips -->
-						<div class="flex flex-wrap items-center gap-2">
-							<span class="text-sm font-medium text-base-content/70 hidden sm:inline"
-								>{$t('worldtravel.filter_by')}:</span
-							>
-							<div class="tabs tabs-box bg-base-200">
-								<button
-									class="tab tab-sm gap-2 {filterOption === 'all' ? 'tab-active' : ''}"
-									onclick={() => (filterOption = 'all')}
-								>
-									<MapMarker class="w-3 h-3" />
-									{$t('adventures.all')}
-								</button>
-								<button
-									class="tab tab-sm gap-2 {filterOption === 'visited' ? 'tab-active' : ''}"
-									onclick={() => (filterOption = 'visited')}
-								>
-									<Check class="w-3 h-3" />
-									{$t('adventures.visited')}
-								</button>
-								<button
-									class="tab tab-sm gap-2 {filterOption === 'not-visited' ? 'tab-active' : ''}"
-									onclick={() => (filterOption = 'not-visited')}
-								>
-									<Cancel class="w-3 h-3" />
-									{$t('adventures.not_visited')}
-								</button>
-							</div>
-
-							{#if searchQuery || filterOption !== 'all'}
-								<button class="btn btn-ghost btn-xs gap-1" onclick={clearFilters}>
-									<Clear class="w-3 h-3" />
-									{$t('worldtravel.clear_all')}
-								</button>
-							{/if}
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Map Section -->
-			{#if showMap && hasMappableRegions}
-				<div class="container mx-auto px-6 py-4">
-					<div class="card bg-base-100 shadow-xl overflow-hidden">
-						<div
-							class="flex items-center justify-between px-4 py-3 bg-base-200/50 border-b border-base-300"
-						>
-							<span class="font-semibold flex items-center gap-2">
-								<Map class="w-5 h-5 text-primary" />
-								{$t('worldtravel.interactive_map')}
+		<!-- Map Section -->
+		{#if showMap && hasMappableRegions}
+			<div>
+				<div class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+					<div
+						class="flex items-center justify-between px-4 py-3 bg-base-200/50 border-b border-base-300"
+					>
+						<span class="font-semibold flex items-center gap-2">
+							<Map class="w-5 h-5 text-primary" />
+							{$t('worldtravel.interactive_map')}
+						</span>
+						<div class="flex items-center gap-4 text-sm text-base-content/70">
+							<span class="flex items-center gap-1.5">
+								<span class="w-3 h-3 bg-green-200 rounded-full border"></span>
+								{$t('adventures.visited')}
 							</span>
-							<div class="flex items-center gap-4 text-sm text-base-content/70">
-								<span class="flex items-center gap-1.5">
-									<span class="w-3 h-3 bg-green-200 rounded-full border"></span>
-									{$t('adventures.visited')}
-								</span>
-								<span class="flex items-center gap-1.5">
-									<span class="w-3 h-3 bg-red-200 rounded-full border"></span>
-									{$t('adventures.not_visited')}
-								</span>
-							</div>
+							<span class="flex items-center gap-1.5">
+								<span class="w-3 h-3 bg-red-200 rounded-full border"></span>
+								{$t('adventures.not_visited')}
+							</span>
 						</div>
-						<ClusterMap
-							geoJson={regionsGeoJson}
-							sourceId={REGION_SOURCE_ID}
-							clusterOptions={regionClusterOptions}
-							basemapType={normalizeBasemapType(data.user?.map_style)}
-							mapClass="aspect-[16/10] w-full"
-							fitLevel="region"
-							on:markerSelect={handleMarkerSelect}
-							{getMarkerProps}
-							markerClass={markerClassResolver}
-							markerLabel={markerLabelResolver}
+					</div>
+					<ClusterMap
+						geoJson={regionsGeoJson}
+						sourceId={REGION_SOURCE_ID}
+						clusterOptions={regionClusterOptions}
+						basemapType={normalizeBasemapType(data.user?.map_style)}
+						mapClass="aspect-[16/10] w-full"
+						fitLevel="region"
+						on:markerSelect={handleMarkerSelect}
+						{getMarkerProps}
+						markerClass={markerClassResolver}
+						markerLabel={markerLabelResolver}
+					/>
+				</div>
+			</div>
+		{/if}
+
+		{#if filteredRegions.length === 0}
+			<EmptyState
+				icon={MapMarker}
+				title={$t('worldtravel.no_regions_found')}
+				text={$t('worldtravel.no_countries_found_desc')}
+				><button class="btn btn-primary" onclick={clearFilters}>
+					{$t('worldtravel.clear_filters')}
+				</button></EmptyState
+			>
+		{:else}
+			<div class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+				<div
+					class="hidden sm:grid items-center gap-3 px-4 py-2.5 text-xs font-semibold text-base-content/70 bg-base-200/50 border-b border-base-300"
+					style="grid-template-columns: 2.5rem 1fr 7rem 5rem 8rem"
+				>
+					<span></span>
+					<span>{$t('map.regions')}</span>
+					<span>Country</span>
+					<span class="first-letter:uppercase">{$t('worldtravel.cities')}</span>
+					<span></span>
+				</div>
+				<div class="divide-y divide-base-300/50">
+					{#each filteredRegions as region (region.id)}
+						<RegionCard
+							{region}
+							visited={visitedRegions.some((visitedRegion) => visitedRegion.region === region.id)}
+							on:visit={(e) => {
+								visitedRegions = [...visitedRegions, e.detail];
+								numVisitedRegions++;
+							}}
+							on:remove={() => {
+								visitedRegions = visitedRegions.filter(
+									(visitedRegion) => visitedRegion.region !== region.id
+								);
+								numVisitedRegions--;
+							}}
 						/>
-					</div>
+					{/each}
 				</div>
+			</div>
+		{/if}
+
+		{#if locations.length > 0}
+			<h2 class="text-xl font-bold mt-10 mb-4">{$t('worldtravel.your_locations_here')}</h2>
+			<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+				{#each locations as adventure (adventure.id)}
+					<LocationCard user={data.user} {adventure} readOnly />
+				{/each}
+			</div>
+			{#if locationsCount > locations.length}
+				<a
+					class="btn btn-ghost btn-sm mt-4"
+					href="/locations?country={encodeURIComponent(country?.country_code ?? '')}"
+				>
+					{$t('worldtravel.see_all_locations', { values: { count: locationsCount } })}
+				</a>
 			{/if}
-
-			<!-- Main Content -->
-			<div class="container mx-auto px-6 py-6">
-				{#if filteredRegions.length === 0}
-					<div class="flex flex-col items-center justify-center py-16">
-						<div class="p-6 bg-base-200/50 rounded-2xl mb-6">
-							<MapMarker class="w-16 h-16 text-base-content/30" />
-						</div>
-						<h3 class="text-xl font-semibold text-base-content/70 mb-2">
-							{$t('worldtravel.no_regions_found')}
-						</h3>
-						<p class="text-base-content/70 text-center max-w-md mb-6">
-							{$t('worldtravel.no_countries_found_desc')}
-						</p>
-						<button class="btn btn-primary gap-2" onclick={clearFilters}>
-							<Clear class="w-4 h-4" />
-							{$t('worldtravel.clear_filters')}
-						</button>
-					</div>
-				{:else}
-					<div class="card bg-base-100 shadow-xl overflow-hidden">
-						<div
-							class="hidden sm:grid items-center gap-3 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-base-content/70 bg-base-200/50 border-b border-base-300"
-							style="grid-template-columns: 2.5rem 1fr 7rem 5rem 8rem"
-						>
-							<span></span>
-							<span>{$t('map.regions')}</span>
-							<span>Country</span>
-							<span>{$t('worldtravel.cities')}</span>
-							<span></span>
-						</div>
-						<div class="divide-y divide-base-300/50">
-							{#each filteredRegions as region (region.id)}
-								<RegionCard
-									{region}
-									visited={visitedRegions.some(
-										(visitedRegion) => visitedRegion.region === region.id
-									)}
-									on:visit={(e) => {
-										visitedRegions = [...visitedRegions, e.detail];
-										numVisitedRegions++;
-									}}
-									on:remove={() => {
-										visitedRegions = visitedRegions.filter(
-											(visitedRegion) => visitedRegion.region !== region.id
-										);
-										numVisitedRegions--;
-									}}
-								/>
-							{/each}
-						</div>
-					</div>
-				{/if}
-
-				{#if locations.length > 0}
-					<h2 class="text-xl font-bold mt-10 mb-4">{$t('worldtravel.your_locations_here')}</h2>
-					<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-						{#each locations as adventure (adventure.id)}
-							<LocationCard user={data.user} {adventure} readOnly />
-						{/each}
-					</div>
-					{#if locationsCount > locations.length}
-						<a
-							class="btn btn-ghost btn-sm mt-4"
-							href="/locations?country={encodeURIComponent(country?.country_code ?? '')}"
-						>
-							{$t('worldtravel.see_all_locations', { values: { count: locationsCount } })}
-						</a>
-					{/if}
-				{/if}
-			</div>
-		</div>
-
-		<!-- Sidebar -->
-		<div class="drawer-side z-50">
-			<label for="regions-drawer" class="drawer-overlay"></label>
-			<div class="w-80 min-h-full bg-base-100 shadow-2xl">
-				<div class="p-6">
-					<div class="flex items-center gap-3 mb-8">
-						<div class="p-2 bg-primary/10 rounded-lg">
-							<Filter class="w-6 h-6 text-primary" />
-						</div>
-						<h2 class="text-xl font-bold">{$t('worldtravel.progress_and_stats')}</h2>
-					</div>
-
-					<div class="card bg-base-200/50 p-4 mb-6">
-						<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
-							<Flag class="w-5 h-5" />
-							{country?.name}
-						</h3>
-
-						<div class="space-y-4">
-							<div class="stat p-0">
-								<div class="stat-title text-sm">{$t('worldtravel.total_regions')}</div>
-								<div class="stat-value text-2xl">{regions.length}</div>
-							</div>
-
-							<div class="grid grid-cols-2 gap-4">
-								<div class="stat p-0">
-									<div class="stat-title text-xs">{$t('adventures.visited')}</div>
-									<div class="stat-value text-lg text-success">{visitedCount}</div>
-								</div>
-								<div class="stat p-0">
-									<div class="stat-title text-xs">{$t('worldtravel.remaining')}</div>
-									<div class="stat-value text-lg text-error">{notVisitedCount}</div>
-								</div>
-							</div>
-
-							<div class="space-y-2">
-								<div class="flex justify-between text-sm">
-									<span>{$t('worldtravel.progress')}</span>
-									<span>{completionPercentage}%</span>
-								</div>
-								<progress
-									class="progress progress-primary w-full"
-									value={visitedCount}
-									max={regions.length || 1}
-								></progress>
-							</div>
-
-							{#if completionPercentage === 100}
-								<div class="alert alert-success py-2">
-									<Trophy class="w-4 h-4" />
-									<span class="text-sm">{$t('worldtravel.country_completed')}!</span>
-								</div>
-							{/if}
-						</div>
-					</div>
-
-					{#if hasMappableRegions}
-						<div class="space-y-3">
-							<button class="btn btn-outline w-full gap-2" onclick={() => (showMap = !showMap)}>
-								<Map class="w-4 h-4" />
-								{showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
-							</button>
-						</div>
-					{/if}
-				</div>
-			</div>
-		</div>
+		{/if}
 	</div>
-</div>
+</ListPage>

@@ -5,8 +5,8 @@ import { logIn, newCredentials, signUp } from '../support/accounts';
 test.use({ storageState: { cookies: [], origins: [] } });
 
 async function logOut(page: import('@playwright/test').Page) {
-	await page.locator('div[role="group"] [role="button"]').first().click();
-	await page.getByRole('button', { name: 'Logout' }).click();
+	await page.getByRole('button', { name: 'Account', exact: true }).click();
+	await page.getByRole('button', { name: 'Log out' }).click();
 	// Logging out lands on the public home page; the proof that the session is gone is below.
 	await expect(page).not.toHaveURL(/\/dashboard/);
 	await page.goto('/locations');

@@ -8,6 +8,7 @@
 	import { normalizeBasemapType } from '#lib';
 	import type { ProfilePin } from './types.js';
 
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import MapOff from '~icons/mdi/map-outline';
 
 	interface Props {
@@ -103,14 +104,7 @@
 </script>
 
 {#if pins.length === 0}
-	<div
-		class="flex flex-col items-center gap-3 rounded-box border border-base-300/60 bg-base-100 py-14 text-center"
-	>
-		<MapOff class="h-10 w-10 text-base-content/30" />
-		<p class="max-w-md text-base-content/70">
-			{isOwn ? $t('profile.map_empty_own') : $t('profile.map_empty')}
-		</p>
-	</div>
+	<EmptyState icon={MapOff} title={isOwn ? $t('profile.map_empty_own') : $t('profile.map_empty')} />
 {:else}
 	<div
 		class="profile-map overflow-hidden bg-base-100 {embedded

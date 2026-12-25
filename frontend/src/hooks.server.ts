@@ -106,13 +106,11 @@ export const themeHook: Handle = async ({ event, resolve }) => {
 	const candidate = event.url.searchParams.get('theme') || event.cookies.get('colortheme');
 	const theme = candidate && ALLOWED_THEME_NAMES.has(candidate) ? candidate : null;
 
-	if (theme) {
-		return await resolve(event, {
-			transformPageChunk: ({ html }) => html.replace('data-theme=""', `data-theme="${theme}"`)
-		});
-	}
-
-	return await resolve(event);
+	// Without a choice the attribute goes: light or dark then follows the visitor's system.
+	return await resolve(event, {
+		transformPageChunk: ({ html }) =>
+			html.replace(' data-theme=""', theme ? ` data-theme="${theme}"` : '')
+	});
 };
 
 export const i18nHook: Handle = async ({ event, resolve }) => {

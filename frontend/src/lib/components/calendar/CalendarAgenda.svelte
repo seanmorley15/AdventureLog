@@ -3,6 +3,7 @@
 	import { t } from 'svelte-i18n';
 	import type { CalendarDisplayEvent } from '#lib/calendar/types.js';
 	import { groupEventsByDay } from '#lib/calendar/events.js';
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import CalendarBlank from '~icons/mdi/calendar-blank';
 
 	interface Props {
@@ -18,10 +19,11 @@
 </script>
 
 {#if grouped.length === 0}
-	<div class="flex flex-col items-center justify-center py-16 text-center text-base-content/70">
-		<CalendarBlank class="w-12 h-12 mb-3 opacity-40" />
-		<p>{emptyMessage || $t('calendar.no_events_in_range')}</p>
-	</div>
+	<EmptyState
+		compact
+		icon={CalendarBlank}
+		title={emptyMessage || $t('calendar.no_events_in_range')}
+	/>
 {:else}
 	<div class="space-y-6">
 		{#each grouped as group (group.date)}

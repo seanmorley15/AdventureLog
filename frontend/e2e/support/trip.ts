@@ -8,14 +8,12 @@ export async function typeDate(field: Locator, value: string) {
 }
 
 /**
- * Open the New Collection form from My Collections. Uses the floating "Create New" button,
- * which is there whether or not the account has collections yet (the big "Create" button
- * only shows on an empty list).
+ * Open the New Collection form from My Collections. Uses the + button or, on an
+ * empty list, the one in the middle of the page: both open the form.
  */
 export async function openNewCollection(page: Page): Promise<Locator> {
 	await page.goto('/collections');
-	await page.getByRole('button', { name: 'Create New' }).click();
-	await page.getByRole('button', { name: 'Collection', exact: true }).click();
+	await page.getByRole('button', { name: 'New Collection' }).first().click();
 	const dialog = page.getByRole('dialog', { name: 'New Collection' });
 	await expect(dialog).toBeVisible();
 	return dialog;

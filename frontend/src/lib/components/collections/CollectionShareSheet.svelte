@@ -3,6 +3,8 @@
 </script>
 
 <script lang="ts">
+	import Tabs from '#lib/components/shared/Tabs.svelte';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import type {
 		AddTravelersCandidate,
@@ -26,8 +28,6 @@
 	import { copyToClipboard } from '#lib/index.js';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import ShareVariant from '~icons/mdi/share-variant';
-	import { openModal, stopEscape } from '#lib/modal-dialog.js';
-	import Close from '~icons/mdi/close';
 	import ContentCopy from '~icons/mdi/content-copy';
 	import EyeOutline from '~icons/mdi/eye-outline';
 	import LinkVariant from '~icons/mdi/link-variant';
@@ -42,7 +42,6 @@
 	import Plus from '~icons/mdi/plus';
 	import MapMarkerCheck from '~icons/mdi/map-marker-check-outline';
 	import DeleteWarning from '#lib/components/DeleteWarning.svelte';
-	import Check from '~icons/mdi/check';
 	import CommentMultiple from '~icons/mdi/comment-multiple-outline';
 	import BookOpenPageVariant from '~icons/mdi/book-open-page-variant-outline';
 	import LinkVariantRemove from '~icons/mdi/link-variant-remove';
@@ -513,641 +512,563 @@
 	</div>
 {/snippet}
 
-<dialog
-	class="modal modal-bottom md:modal-middle backdrop-blur-xs"
-	aria-labelledby="share-sheet-title"
-	onkeydown={stopEscape}
-	{@attach openModal(() => onClose())}
->
-	<div
-		class="modal-box flex max-h-[100dvh] w-full max-w-3xl flex-col overflow-hidden rounded-none border border-base-300 bg-base-100 p-0 shadow-2xl md:max-h-[90dvh] md:w-11/12 md:rounded-2xl"
-		tabindex="-1"
-	>
-		<!-- Header, as in the other collection modals -->
-		<div class="shrink-0 border-b border-base-300 bg-base-100 px-4 py-3 md:px-6 md:py-4">
-			<div class="flex items-center justify-between gap-3">
-				<div class="flex min-w-0 items-center gap-3">
-					<div class="shrink-0 rounded-xl bg-primary/10 p-2">
-						<ShareVariant class="h-8 w-8 text-primary" />
-					</div>
-					<div class="min-w-0">
-						<h1 id="share-sheet-title" class="truncate text-2xl font-bold text-primary md:text-3xl">
-							{$t('adventures.share')}
-						</h1>
-						<p class="truncate text-sm text-base-content/80">{collection.name}</p>
-					</div>
-				</div>
-				<button
-					type="button"
-					class="btn btn-ghost btn-square shrink-0"
-					aria-label={$t('about.close')}
-					title={$t('about.close')}
-					onclick={onClose}
-				>
-					<Close class="h-5 w-5" />
-				</button>
+<AppDialog icon={ShareVariant} title={$t('adventures.share')} subtitle={collection.name} {onClose}>
+	{#snippet toolbar()}
+		<Tabs
+			label={$t('adventures.share')}
+			tabs={[
+				{
+					id: 'people',
+					label: $t('share.people'),
+					icon: AccountMultiple,
+					count: sharing ? sharing.members.length + sharing.invites.length : 0
+				},
+				{
+					id: 'links',
+					label: $t('share.guest_links'),
+					icon: LinkVariant,
+					count: activeLinks.length
+				},
+				{
+					id: 'story',
+					label: $t('share.story'),
+					icon: BookOpenPageVariant,
+					note: $t(`share.visibility_${visibility}`)
+				}
+			]}
+			value={tab}
+			onChange={(id) => (tab = id as ShareSheetTab)}
+		/>
+	{/snippet}
+	<!-- Changes save as you make them. The height holds still between tabs. -->
+	<div class="space-y-5 sm:min-h-[55dvh]">
+		{#if loading || !sharing}
+			<div class="flex justify-center py-16">
+				<span class="loading loading-spinner loading-md"></span>
 			</div>
-		</div>
-
-		<div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
-			<div role="tablist" class="tabs tabs-box w-full bg-base-200">
-				<button
-					type="button"
-					role="tab"
-					aria-selected={tab === 'people'}
-					class="tab flex-1 gap-2 {tab === 'people' ? 'tab-active' : ''}"
-					onclick={() => (tab = 'people')}
-				>
-					<AccountMultiple class="h-4 w-4" />
-					{$t('share.people')}
-					{#if sharing && sharing.members.length + sharing.invites.length > 0}
-						<span class="badge badge-sm">{sharing.members.length + sharing.invites.length}</span>
-					{/if}
-				</button>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={tab === 'links'}
-					class="tab flex-1 gap-2 {tab === 'links' ? 'tab-active' : ''}"
-					onclick={() => (tab = 'links')}
-				>
-					<LinkVariant class="h-4 w-4" />
-					{$t('share.guest_links')}
-					{#if activeLinks.length > 0}
-						<span class="badge badge-sm">{activeLinks.length}</span>
-					{/if}
-				</button>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={tab === 'story'}
-					class="tab flex-1 gap-2 {tab === 'story' ? 'tab-active' : ''}"
-					onclick={() => (tab = 'story')}
-				>
-					<BookOpenPageVariant class="h-4 w-4" />
-					{$t('share.story')}
-					<span class="badge badge-sm {visibility === 'private' ? 'badge-ghost' : 'badge-success'}">
-						{$t(`share.visibility_${visibility}`)}
-					</span>
-				</button>
-			</div>
-
-			{#if loading || !sharing}
-				<div class="flex justify-center py-16">
-					<span class="loading loading-spinner loading-md"></span>
-				</div>
-			{:else if tab === 'people'}
-				<!-- PEOPLE: invite first, then who already has access -->
-				<div class="card border border-base-300 bg-base-100">
-					<div class="card-body gap-4 p-4 md:p-6">
-						{@render sectionHeading(AccountPlus, $t('share.invite'), $t('share.people_hint'))}
-						<form class="space-y-1" onsubmit={invite}>
-							<label class="field-label" for="share-invite-search"
-								>{$t('share.search_people')}</label
-							>
-							<div class="flex flex-wrap gap-2">
-								<div class="relative min-w-48 flex-1">
-									<input
-										id="share-invite-search"
-										type="search"
-										class="input w-full"
-										autocomplete="off"
-										placeholder={$t('share.search_people')}
-										role="combobox"
-										aria-expanded={searchResults.length > 0}
-										aria-controls="share-invite-results"
-										value={searchQuery}
-										oninput={(e) => onSearchInput(e.currentTarget.value)}
-									/>
-									{#if searchResults.length > 0}
-										<ul
-											id="share-invite-results"
-											role="listbox"
-											class="menu absolute top-full z-10 mt-1 max-h-64 w-full flex-nowrap overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
-										>
-											{#each searchResults as user (user.uuid)}
-												<li role="option" aria-selected={invitee?.uuid === user.uuid}>
-													<button
-														type="button"
-														class="flex items-center gap-2"
-														onclick={() => chooseInvitee(user)}
+		{:else if tab === 'people'}
+			<!-- PEOPLE: invite first, then who already has access -->
+			<div class="card border border-base-300 bg-base-100">
+				<div class="card-body gap-4 p-4 md:p-6">
+					{@render sectionHeading(AccountPlus, $t('share.invite'), $t('share.people_hint'))}
+					<form class="space-y-1" onsubmit={invite}>
+						<label class="field-label" for="share-invite-search">{$t('share.search_people')}</label>
+						<div class="flex flex-wrap gap-2">
+							<div class="relative min-w-48 flex-1">
+								<input
+									id="share-invite-search"
+									type="search"
+									class="input w-full"
+									autocomplete="off"
+									placeholder={$t('share.search_people')}
+									role="combobox"
+									aria-expanded={searchResults.length > 0}
+									aria-controls="share-invite-results"
+									value={searchQuery}
+									oninput={(e) => onSearchInput(e.currentTarget.value)}
+								/>
+								{#if searchResults.length > 0}
+									<ul
+										id="share-invite-results"
+										role="listbox"
+										class="menu absolute top-full z-10 mt-1 max-h-64 w-full flex-nowrap overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+									>
+										{#each searchResults as user (user.uuid)}
+											<li role="option" aria-selected={invitee?.uuid === user.uuid}>
+												<button
+													type="button"
+													class="flex items-center gap-2"
+													onclick={() => chooseInvitee(user)}
+												>
+													<UserAvatar
+														{user}
+														alt={displayName(user)}
+														className="w-6 h-6 shrink-0 rounded-full"
+														imgClass="object-cover"
+														textClass="text-[10px]"
+													/>
+													<span class="truncate">{displayName(user)}</span>
+													<span class="truncate text-xs text-base-content/70">@{user.username}</span
 													>
-														<UserAvatar
-															{user}
-															alt={displayName(user)}
-															className="w-6 h-6 shrink-0 rounded-full"
-															imgClass="object-cover"
-															textClass="text-[10px]"
-														/>
-														<span class="truncate">{displayName(user)}</span>
-														<span class="truncate text-xs text-base-content/70"
-															>@{user.username}</span
-														>
-													</button>
-												</li>
-											{/each}
-										</ul>
-									{/if}
-								</div>
-								<select class="select w-32" aria-label={$t('share.role')} bind:value={inviteRole}>
-									<option value="editor">{$t('share.role_editor')}</option>
-									<option value="viewer">{$t('share.role_viewer')}</option>
-								</select>
-								<button type="submit" class="btn btn-primary gap-2" disabled={busy || !invitee}>
-									<AccountPlus class="h-5 w-5" />
-									{$t('share.send_invite')}
-								</button>
-							</div>
-							<p class="field-hint">
-								{#if searching}
-									{$t('share.searching')}
-								{:else if searchQuery.trim().length >= SEARCH_MIN_LENGTH && !invitee && !searchResults.length}
-									{$t('share.no_people_found')}
-								{:else}
-									{$t(`share.role_${inviteRole}_hint`)}
+												</button>
+											</li>
+										{/each}
+									</ul>
 								{/if}
-							</p>
-						</form>
-					</div>
-				</div>
-
-				<div class="card border border-base-300 bg-base-100">
-					<div class="card-body gap-3 p-4 md:p-6">
-						{@render sectionHeading(AccountMultiple, $t('share.has_access'))}
-						<p class="text-xs text-base-content/70" data-testid="traveler-copy-note">
-							{$t('traveler_impact.share_note')}
+							</div>
+							<select class="select w-32" aria-label={$t('share.role')} bind:value={inviteRole}>
+								<option value="editor">{$t('share.role_editor')}</option>
+								<option value="viewer">{$t('share.role_viewer')}</option>
+							</select>
+							<button type="submit" class="btn btn-primary gap-2" disabled={busy || !invitee}>
+								<AccountPlus class="h-5 w-5" />
+								{$t('share.send_invite')}
+							</button>
+						</div>
+						<p class="field-hint">
+							{#if searching}
+								{$t('share.searching')}
+							{:else if searchQuery.trim().length >= SEARCH_MIN_LENGTH && !invitee && !searchResults.length}
+								{$t('share.no_people_found')}
+							{:else}
+								{$t(`share.role_${inviteRole}_hint`)}
+							{/if}
 						</p>
-						<ul class="divide-y divide-base-300">
-							<li class="flex items-center gap-3 py-2.5">
+					</form>
+				</div>
+			</div>
+
+			<div class="card border border-base-300 bg-base-100">
+				<div class="card-body gap-3 p-4 md:p-6">
+					{@render sectionHeading(AccountMultiple, $t('share.has_access'))}
+					<p class="text-xs text-base-content/70" data-testid="traveler-copy-note">
+						{$t('traveler_impact.share_note')}
+					</p>
+					<ul class="divide-y divide-base-300">
+						<li class="flex items-center gap-3 py-2.5">
+							<UserAvatar
+								user={sharing.owner}
+								alt={displayName(sharing.owner)}
+								className="w-9 h-9 shrink-0 rounded-full"
+								imgClass="object-cover"
+								textClass="text-xs"
+							/>
+							<span class="min-w-0 flex-1 truncate font-medium">{displayName(sharing.owner)}</span>
+							<span class="badge badge-ghost">{$t('share.you')}</span>
+						</li>
+						{#each sharing.members as person (person.uuid)}
+							<!-- The actions wrap under the name on a narrow screen, so it is never squeezed. -->
+							<li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
 								<UserAvatar
-									user={sharing.owner}
-									alt={displayName(sharing.owner)}
+									user={person}
+									alt={displayName(person)}
 									className="w-9 h-9 shrink-0 rounded-full"
 									imgClass="object-cover"
 									textClass="text-xs"
 								/>
-								<span class="min-w-0 flex-1 truncate font-medium">{displayName(sharing.owner)}</span
-								>
-								<span class="badge badge-ghost">{$t('share.you')}</span>
-							</li>
-							{#each sharing.members as person (person.uuid)}
-								<!-- The actions wrap under the name on a narrow screen, so it is never squeezed. -->
-								<li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
-									<UserAvatar
-										user={person}
-										alt={displayName(person)}
-										className="w-9 h-9 shrink-0 rounded-full"
-										imgClass="object-cover"
-										textClass="text-xs"
-									/>
-									<span class="min-w-0 flex-1 basis-32">
-										<span class="block truncate font-medium">{displayName(person)}</span>
-										<span class="block truncate text-xs text-base-content/70"
-											>@{person.username}</span
-										>
-									</span>
-									<div class="ml-auto flex flex-wrap items-center justify-end gap-1">
-										{@render roleSelect(person)}
-										{#if isTrip}
-											<button
-												type="button"
-												class="btn btn-ghost btn-sm gap-1"
-												disabled={busy}
-												aria-label={$t('share.add_person_to_visits', {
-													values: { name: displayName(person) }
-												})}
-												onclick={() => askAddToVisits(person)}
-											>
-												<MapMarkerCheck class="h-4 w-4" />
-												{$t('share.add_to_visits')}
-											</button>
-										{/if}
+								<span class="min-w-0 flex-1 basis-32">
+									<span class="block truncate font-medium">{displayName(person)}</span>
+									<span class="block truncate text-xs text-base-content/70">@{person.username}</span
+									>
+								</span>
+								<div class="ml-auto flex flex-wrap items-center justify-end gap-1">
+									{@render roleSelect(person)}
+									{#if isTrip}
 										<button
 											type="button"
-											class="btn btn-ghost btn-sm btn-square text-error"
+											class="btn btn-ghost btn-sm gap-1"
 											disabled={busy}
-											aria-label={$t('share.remove_person', {
+											aria-label={$t('share.add_person_to_visits', {
 												values: { name: displayName(person) }
 											})}
-											title={$t('share.remove')}
-											onclick={() => askRemoveMember(person)}
+											onclick={() => askAddToVisits(person)}
 										>
-											<TrashCanOutline class="h-4 w-4" />
+											<MapMarkerCheck class="h-4 w-4" />
+											{$t('share.add_to_visits')}
 										</button>
-									</div>
+									{/if}
+									<button
+										type="button"
+										class="btn btn-ghost btn-sm btn-square text-error"
+										disabled={busy}
+										aria-label={$t('share.remove_person', {
+											values: { name: displayName(person) }
+										})}
+										title={$t('share.remove')}
+										onclick={() => askRemoveMember(person)}
+									>
+										<TrashCanOutline class="h-4 w-4" />
+									</button>
+								</div>
+							</li>
+						{/each}
+					</ul>
+					{#if sharing.members.length === 0}
+						<p class="text-sm text-base-content/70">{$t('share.no_members_yet')}</p>
+					{/if}
+
+					{#if sharing.invites.length > 0}
+						<div class="divider my-0 text-xs text-base-content/70">
+							{$t('share.waiting_for_response')}
+						</div>
+						<ul class="divide-y divide-base-300">
+							{#each sharing.invites as person (person.uuid)}
+								<li class="flex items-center gap-3 py-2.5">
+									<span class="min-w-0 flex-1">
+										<span class="block truncate font-medium">{displayName(person)}</span>
+										<span class="badge badge-ghost badge-sm">{$t('share.pending')}</span>
+									</span>
+									{@render roleSelect(person)}
+									<button
+										type="button"
+										class="btn btn-ghost btn-sm"
+										disabled={busy}
+										onclick={() => revokeInvite(person)}
+									>
+										{$t('share.cancel_invite')}
+									</button>
 								</li>
 							{/each}
 						</ul>
-						{#if sharing.members.length === 0}
-							<p class="text-sm text-base-content/70">{$t('share.no_members_yet')}</p>
-						{/if}
-
-						{#if sharing.invites.length > 0}
-							<div class="divider my-0 text-xs text-base-content/70">
-								{$t('share.waiting_for_response')}
-							</div>
-							<ul class="divide-y divide-base-300">
-								{#each sharing.invites as person (person.uuid)}
-									<li class="flex items-center gap-3 py-2.5">
-										<span class="min-w-0 flex-1">
-											<span class="block truncate font-medium">{displayName(person)}</span>
-											<span class="badge badge-ghost badge-sm">{$t('share.pending')}</span>
-										</span>
-										{@render roleSelect(person)}
-										<button
-											type="button"
-											class="btn btn-ghost btn-sm"
-											disabled={busy}
-											onclick={() => revokeInvite(person)}
-										>
-											{$t('share.cancel_invite')}
-										</button>
-									</li>
-								{/each}
-							</ul>
+					{/if}
+				</div>
+			</div>
+		{:else if tab === 'links'}
+			<!-- GUEST LINKS: links for people without an account -->
+			<div class="card border border-base-300 bg-base-100">
+				<div class="card-body gap-4 p-4 md:p-6">
+					<div class="flex items-start justify-between gap-3">
+						{@render sectionHeading(
+							LinkVariant,
+							$t('share.guest_links'),
+							$t('share.guest_links_hint')
+						)}
+						{#if !showNewLink && activeLinks.length > 0 && sharing.allow_public_links}
+							<button
+								type="button"
+								class="btn btn-primary btn-sm shrink-0 gap-1"
+								onclick={() => (showNewLink = true)}
+							>
+								<Plus class="h-4 w-4" />
+								{$t('share.new_link')}
+							</button>
 						{/if}
 					</div>
-				</div>
-			{:else if tab === 'links'}
-				<!-- GUEST LINKS: links for people without an account -->
-				<div class="card border border-base-300 bg-base-100">
-					<div class="card-body gap-4 p-4 md:p-6">
-						<div class="flex items-start justify-between gap-3">
-							{@render sectionHeading(
-								LinkVariant,
-								$t('share.guest_links'),
-								$t('share.guest_links_hint')
-							)}
-							{#if !showNewLink && activeLinks.length > 0 && sharing.allow_public_links}
-								<button
-									type="button"
-									class="btn btn-primary btn-sm shrink-0 gap-1"
-									onclick={() => (showNewLink = true)}
-								>
-									<Plus class="h-4 w-4" />
-									{$t('share.new_link')}
-								</button>
-							{/if}
+
+					{#if !sharing.allow_public_links}
+						<div role="note" class="alert alert-warning alert-soft rounded-xl text-sm">
+							<InformationOutline class="h-5 w-5 shrink-0" />
+							<p>{$t('share.guest_links_off')}</p>
 						</div>
-
-						{#if !sharing.allow_public_links}
-							<div role="note" class="alert alert-warning alert-soft rounded-xl text-sm">
-								<InformationOutline class="h-5 w-5 shrink-0" />
-								<p>{$t('share.guest_links_off')}</p>
+					{:else if showNewLink || activeLinks.length === 0}
+						<form class="space-y-3 rounded-xl bg-base-200 p-4" onsubmit={createGuestLink}>
+							<div class="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+								<div>
+									<label class="field-label" for="guest-link-label">{$t('share.link_label')}</label>
+									<input
+										id="guest-link-label"
+										class="input w-full"
+										maxlength="100"
+										bind:value={guestLabel}
+										placeholder={$t('share.link_label_placeholder')}
+									/>
+								</div>
+								<div>
+									<label class="field-label" for="guest-link-role">{$t('share.role')}</label>
+									<select id="guest-link-role" class="select w-32" bind:value={guestRole}>
+										<option value="viewer">{$t('share.role_viewer')}</option>
+										<option value="editor">{$t('share.role_editor')}</option>
+									</select>
+								</div>
+								<div>
+									<label class="field-label" for="guest-link-expiry"
+										>{$t('share.expires_after')}</label
+									>
+									<select id="guest-link-expiry" class="select w-36" bind:value={guestExpiryDays}>
+										<option value={1}>{$t('share.days_count', { values: { count: 1 } })}</option>
+										<option value={7}>{$t('share.days_count', { values: { count: 7 } })}</option>
+										<option value={30}>{$t('share.days_count', { values: { count: 30 } })}</option>
+										<option value={0}>{$t('share.never_expires')}</option>
+									</select>
+								</div>
 							</div>
-						{:else if showNewLink || activeLinks.length === 0}
-							<form class="space-y-3 rounded-xl bg-base-200 p-4" onsubmit={createGuestLink}>
-								<div class="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
-									<div>
-										<label class="field-label" for="guest-link-label"
-											>{$t('share.link_label')}</label
-										>
-										<input
-											id="guest-link-label"
-											class="input w-full"
-											maxlength="100"
-											bind:value={guestLabel}
-											placeholder={$t('share.link_label_placeholder')}
-										/>
-									</div>
-									<div>
-										<label class="field-label" for="guest-link-role">{$t('share.role')}</label>
-										<select id="guest-link-role" class="select w-32" bind:value={guestRole}>
-											<option value="viewer">{$t('share.role_viewer')}</option>
-											<option value="editor">{$t('share.role_editor')}</option>
-										</select>
-									</div>
-									<div>
-										<label class="field-label" for="guest-link-expiry"
-											>{$t('share.expires_after')}</label
-										>
-										<select id="guest-link-expiry" class="select w-36" bind:value={guestExpiryDays}>
-											<option value={1}>{$t('share.days_count', { values: { count: 1 } })}</option>
-											<option value={7}>{$t('share.days_count', { values: { count: 7 } })}</option>
-											<option value={30}>{$t('share.days_count', { values: { count: 30 } })}</option
-											>
-											<option value={0}>{$t('share.never_expires')}</option>
-										</select>
-									</div>
+							<p class="field-hint">{$t(`share.role_${guestRole}_hint`)}</p>
+							{#if guestRole === 'editor'}
+								<div role="note" class="alert alert-warning alert-soft rounded-xl text-sm">
+									<InformationOutline class="h-5 w-5 shrink-0" />
+									<p>{$t('share.role_editor_warning')}</p>
 								</div>
-								<p class="field-hint">{$t(`share.role_${guestRole}_hint`)}</p>
-								{#if guestRole === 'editor'}
-									<div role="note" class="alert alert-warning alert-soft rounded-xl text-sm">
-										<InformationOutline class="h-5 w-5 shrink-0" />
-										<p>{$t('share.role_editor_warning')}</p>
-									</div>
-								{/if}
-								<div class="flex justify-end gap-2">
-									{#if activeLinks.length > 0}
-										<button
-											type="button"
-											class="btn btn-ghost"
-											onclick={() => (showNewLink = false)}
-										>
-											{$t('adventures.cancel')}
-										</button>
-									{/if}
-									<button type="submit" class="btn btn-primary gap-2" disabled={busy}>
-										<LinkVariant class="h-5 w-5" />
-										{$t('share.create_and_copy')}
+							{/if}
+							<div class="flex justify-end gap-2">
+								{#if activeLinks.length > 0}
+									<button type="button" class="btn btn-ghost" onclick={() => (showNewLink = false)}>
+										{$t('adventures.cancel')}
 									</button>
-								</div>
-							</form>
-						{/if}
+								{/if}
+								<button type="submit" class="btn btn-primary gap-2" disabled={busy}>
+									<LinkVariant class="h-5 w-5" />
+									{$t('share.create_and_copy')}
+								</button>
+							</div>
+						</form>
+					{/if}
 
-						{#if activeLinks.length > 0}
-							<ul class="divide-y divide-base-300">
-								{#each activeLinks as link (link.id)}
-									<li class="flex flex-wrap items-center gap-3 py-3">
-										<div class="shrink-0 rounded-lg bg-base-200 p-2">
-											<LinkVariant class="h-5 w-5 text-primary" />
-										</div>
-										<span class="min-w-0 flex-1">
-											<span class="block truncate font-medium"
-												>{link.label || $t('share.guest_link_full_plan')}</span
-											>
-											<span
-												class="flex flex-wrap items-center gap-1.5 text-xs text-base-content/70"
-											>
-												<span class="badge badge-ghost badge-sm">
-													{link.role === 'editor'
-														? $t('share.role_editor')
-														: $t('share.role_viewer')}
-												</span>
-												{formatExpiry(link.expires_at)}
+					{#if activeLinks.length > 0}
+						<ul class="divide-y divide-base-300">
+							{#each activeLinks as link (link.id)}
+								<li class="flex flex-wrap items-center gap-3 py-3">
+									<div class="shrink-0 rounded-lg bg-base-200 p-2">
+										<LinkVariant class="h-5 w-5 text-primary" />
+									</div>
+									<span class="min-w-0 flex-1">
+										<span class="block truncate font-medium"
+											>{link.label || $t('share.guest_link_full_plan')}</span
+										>
+										<span class="flex flex-wrap items-center gap-1.5 text-xs text-base-content/70">
+											<span class="badge badge-ghost badge-sm">
+												{link.role === 'editor' ? $t('share.role_editor') : $t('share.role_viewer')}
 											</span>
+											{formatExpiry(link.expires_at)}
 										</span>
-										<button
-											type="button"
-											class="btn btn-sm gap-1"
-											onclick={() => copy(guestUrl(link.token), 'share.guest_link_copied')}
-										>
-											<ContentCopy class="h-4 w-4" />
-											{$t('share.copy_link')}
-										</button>
-										<button
-											type="button"
-											class="btn btn-ghost btn-sm text-error"
-											disabled={busy}
-											onclick={() => revokeGuestLink(link.id)}
-										>
-											{$t('share.revoke')}
-										</button>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-						{#if inactiveLinkCount > 0}
-							<p class="field-hint">
-								{$t('share.inactive_links', { values: { count: inactiveLinkCount } })}
-							</p>
-						{/if}
+									</span>
+									<button
+										type="button"
+										class="btn btn-sm gap-1"
+										onclick={() => copy(guestUrl(link.token), 'share.guest_link_copied')}
+									>
+										<ContentCopy class="h-4 w-4" />
+										{$t('share.copy_link')}
+									</button>
+									<button
+										type="button"
+										class="btn btn-ghost btn-sm text-error"
+										disabled={busy}
+										onclick={() => revokeGuestLink(link.id)}
+									>
+										{$t('share.revoke')}
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					{#if inactiveLinkCount > 0}
+						<p class="field-hint">
+							{$t('share.inactive_links', { values: { count: inactiveLinkCount } })}
+						</p>
+					{/if}
+				</div>
+			</div>
+		{:else}
+			<!-- STORY: status and link, who can read it, then what it shows -->
+			{#if visibility === 'private'}
+				<div role="status" class="alert rounded-xl border border-base-300">
+					<LockOutline class="h-6 w-6 shrink-0" />
+					<div>
+						<h3 class="font-bold">{$t('share.story_is_private')}</h3>
+						<p class="text-sm">
+							{sharing.allow_public_links
+								? $t('share.story_private_next_step')
+								: $t('share.story_private_links_off')}
+						</p>
 					</div>
 				</div>
 			{:else}
-				<!-- STORY: status and link, who can read it, then what it shows -->
-				{#if visibility === 'private'}
-					<div role="status" class="alert rounded-xl border border-base-300">
-						<LockOutline class="h-6 w-6 shrink-0" />
-						<div>
-							<h3 class="font-bold">{$t('share.story_is_private')}</h3>
-							<p class="text-sm">
-								{sharing.allow_public_links
-									? $t('share.story_private_next_step')
-									: $t('share.story_private_links_off')}
-							</p>
-						</div>
+				<div
+					role="status"
+					class="alert alert-success alert-soft flex flex-col items-stretch gap-3 rounded-xl"
+				>
+					<div class="flex items-center gap-2">
+						<CheckCircle class="h-6 w-6 shrink-0" />
+						<h3 class="font-bold">{$t(`share.story_is_live_${visibility}`)}</h3>
 					</div>
-				{:else}
-					<div
-						role="status"
-						class="alert alert-success alert-soft flex flex-col items-stretch gap-3 rounded-xl"
-					>
-						<div class="flex items-center gap-2">
-							<CheckCircle class="h-6 w-6 shrink-0" />
-							<h3 class="font-bold">{$t(`share.story_is_live_${visibility}`)}</h3>
-						</div>
-						<div class="join w-full">
-							<input
-								class="input join-item min-w-0 flex-1 bg-base-100 font-mono text-sm text-base-content"
-								readonly
-								aria-label={$t('share.story_link_readonly')}
-								value={storyUrl}
-								onfocus={(e) => e.currentTarget.select()}
-							/>
+					<div class="join w-full">
+						<input
+							class="input join-item min-w-0 flex-1 bg-base-100 font-mono text-sm text-base-content"
+							readonly
+							aria-label={$t('share.story_link_readonly')}
+							value={storyUrl}
+							onfocus={(e) => e.currentTarget.select()}
+						/>
+						<button
+							type="button"
+							class="btn btn-primary join-item gap-2"
+							onclick={() => copy(storyUrl, 'share.story_link_copied')}
+						>
+							<ContentCopy class="h-4 w-4" />
+							{$t('share.copy')}
+						</button>
+					</div>
+					<div class="flex flex-wrap gap-2">
+						<a class="btn btn-sm gap-1" href={storyUrl} target="_blank" rel="noopener">
+							<OpenInNew class="h-4 w-4" />
+							{$t('share.open')}
+						</a>
+						<a
+							class="btn btn-sm gap-1"
+							href={`/collections/${collection.id}?preview=story`}
+							data-sveltekit-reload
+						>
+							<EyeOutline class="h-4 w-4" />
+							{$t('share.preview')}
+						</a>
+						{#if visibility === 'unlisted'}
 							<button
 								type="button"
-								class="btn btn-primary join-item gap-2"
-								onclick={() => copy(storyUrl, 'share.story_link_copied')}
-							>
-								<ContentCopy class="h-4 w-4" />
-								{$t('share.copy')}
-							</button>
-						</div>
-						<div class="flex flex-wrap gap-2">
-							<a class="btn btn-sm gap-1" href={storyUrl} target="_blank" rel="noopener">
-								<OpenInNew class="h-4 w-4" />
-								{$t('share.open')}
-							</a>
-							<a
 								class="btn btn-sm gap-1"
-								href={`/collections/${collection.id}?preview=story`}
-								data-sveltekit-reload
+								disabled={busy}
+								onclick={() => (askingReset = true)}
 							>
-								<EyeOutline class="h-4 w-4" />
-								{$t('share.preview')}
-							</a>
-							{#if visibility === 'unlisted'}
-								<button
-									type="button"
-									class="btn btn-sm gap-1"
-									disabled={busy}
-									onclick={() => (askingReset = true)}
-								>
-									<LinkVariantRemove class="h-4 w-4" />
-									{$t('share.reset_link')}
-								</button>
-							{/if}
-						</div>
-					</div>
-				{/if}
-
-				<div class="card border border-base-300 bg-base-100">
-					<div class="card-body gap-4 p-4 md:p-6">
-						<div id="share-who-can-read">
-							{@render sectionHeading(Earth, $t('share.who_can_read'), $t('share.story_hint'))}
-						</div>
-						<div
-							class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
-							role="radiogroup"
-							aria-labelledby="share-who-can-read"
-						>
-							{#each VISIBILITY_CHOICES as choice (choice.value)}
-								{@const current = visibility === choice.value}
-								{@const available = isAvailable(choice.value)}
-								<button
-									type="button"
-									role="radio"
-									aria-checked={current}
-									aria-disabled={!available}
-									class="flex flex-col items-start gap-1 rounded-xl border-2 p-3 text-left transition-colors {current
-										? 'border-primary bg-primary/10'
-										: available
-											? 'border-base-300 hover:border-primary/50 hover:bg-base-200'
-											: 'cursor-not-allowed border-base-300 opacity-50'}"
-									disabled={busy || !available}
-									onclick={() => setVisibility(choice.value)}
-								>
-									<span class="flex items-center gap-2 font-semibold">
-										<choice.icon class="h-5 w-5 {current ? 'text-primary' : ''}" />
-										{$t(`share.visibility_${choice.value}`)}
-									</span>
-									<span class="text-xs text-base-content/70">
-										{available
-											? $t(`share.visibility_${choice.value}_short`)
-											: $t('share.turned_off')}
-									</span>
-								</button>
-							{/each}
-						</div>
-						{#if !sharing.allow_public_links}
-							<div role="note" class="alert alert-warning alert-soft rounded-xl text-sm">
-								<InformationOutline class="h-5 w-5 shrink-0" />
-								<div>
-									<p class="font-semibold">{$t('share.public_links_off')}</p>
-									{#if sharing.is_admin}
-										<p>
-											{$t('share.public_links_admin_hint_before')}
-											<code class="rounded bg-base-100 px-1">ALLOW_PUBLIC_ACCESS=true</code>
-											{$t('share.public_links_admin_hint_after')}
-										</p>
-									{:else}
-										<p>{$t('share.public_links_ask_admin')}</p>
-									{/if}
-								</div>
-							</div>
-						{/if}
-					</div>
-				</div>
-
-				<div class="card border border-base-300 bg-base-100">
-					<div class="card-body gap-4 p-4 md:p-6">
-						<div class="flex items-start justify-between gap-3">
-							{@render sectionHeading(
-								EyeOutline,
-								$t('share.what_story_shows'),
-								visibility === 'private'
-									? `${$t('share.story_groups_hint')} ${$t('share.story_groups_private_hint')}`
-									: $t('share.story_groups_hint')
-							)}
-							<span class="badge badge-ghost shrink-0">
-								{$t('share.groups_on', {
-									values: { count: shownGroupCount, total: STORY_GROUPS.length }
-								})}
-							</span>
-						</div>
-						<p class="field-hint flex items-start gap-2">
-							<InformationOutline class="mt-0.5 h-4 w-4 shrink-0" />
-							{$t('share.story_always_included')}
-						</p>
-						{#each GROUP_SECTIONS as section (section.title)}
-							<div class="space-y-2">
-								<p class="text-xs font-semibold uppercase tracking-wide text-base-content/70">
-									{$t(section.title)}
-								</p>
-								{#each section.groups as group (group)}
-									<label class="field-toggle">
-										<input
-											type="checkbox"
-											class="toggle toggle-primary"
-											checked={Boolean(sharing.story_groups[group])}
-											disabled={busy}
-											onchange={() => toggleGroup(group)}
-										/>
-										<span>
-											<span class="font-semibold text-base-content"
-												>{$t(`share.group_${group}`)}</span
-											>
-											<p class="field-hint">{$t(`share.group_${group}_hint`)}</p>
-										</span>
-									</label>
-								{/each}
-							</div>
-						{/each}
-						<p class="field-hint flex items-start gap-2">
-							<InformationOutline class="mt-0.5 h-4 w-4 shrink-0" />
-							{$t('share.story_always_private')}
-						</p>
-					</div>
-				</div>
-
-				<div class="card border border-base-300 bg-base-100">
-					<div class="card-body gap-4 p-4 md:p-6">
-						{@render sectionHeading(
-							CommentMultiple,
-							$t('share.comments_title'),
-							visibility === 'private' ? $t('share.comments_need_story') : $t('share.comments_hint')
-						)}
-						<div
-							class="grid gap-2 sm:grid-cols-3"
-							role="radiogroup"
-							aria-label={$t('share.comments_title')}
-						>
-							{#each COMMENT_CHOICES as choice (choice)}
-								{@const current = sharing.comment_access === choice}
-								{@const available =
-									choice === 'off' ||
-									(visibility !== 'private' &&
-										(choice !== 'link_holders' || !!sharing.allow_public_links))}
-								<button
-									type="button"
-									role="radio"
-									aria-checked={current}
-									aria-disabled={!available}
-									class="flex flex-col items-start gap-1 rounded-xl border-2 p-3 text-left transition-colors {current
-										? 'border-primary bg-primary/10'
-										: available
-											? 'border-base-300 hover:border-primary/50 hover:bg-base-200'
-											: 'cursor-not-allowed border-base-300 opacity-50'}"
-									disabled={busy || !available}
-									onclick={() => setCommentAccess(choice)}
-								>
-									<span class="font-semibold">{$t(`share.comments_${choice}`)}</span>
-									<span class="text-xs text-base-content/70"
-										>{$t(`share.comments_${choice}_hint`)}</span
-									>
-								</button>
-							{/each}
-						</div>
-						{#if sharing.comment_access !== 'off'}
-							<p class="field-hint flex items-start gap-2">
-								<InformationOutline class="mt-0.5 h-4 w-4 shrink-0" />
-								{$t('share.comments_public_note')}
-							</p>
+								<LinkVariantRemove class="h-4 w-4" />
+								{$t('share.reset_link')}
+							</button>
 						{/if}
 					</div>
 				</div>
 			{/if}
-		</div>
 
-		<!-- Footer, as in the other collection modals. Changes save as you make them. -->
-		<div
-			class="shrink-0 border-t border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur-lg md:px-6"
-		>
-			<div class="flex items-center justify-end gap-3">
-				<span class="mr-auto hidden text-xs text-base-content/70 sm:inline"
-					>{$t('share.saved_automatically')}</span
-				>
-				<button type="button" class="btn btn-primary gap-2" onclick={onClose}>
-					<Check class="h-5 w-5" />
-					{$t('share.done')}
-				</button>
+			<div class="card border border-base-300 bg-base-100">
+				<div class="card-body gap-4 p-4 md:p-6">
+					<div id="share-who-can-read">
+						{@render sectionHeading(Earth, $t('share.who_can_read'), $t('share.story_hint'))}
+					</div>
+					<div
+						class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
+						role="radiogroup"
+						aria-labelledby="share-who-can-read"
+					>
+						{#each VISIBILITY_CHOICES as choice (choice.value)}
+							{@const current = visibility === choice.value}
+							{@const available = isAvailable(choice.value)}
+							<button
+								type="button"
+								role="radio"
+								aria-checked={current}
+								aria-disabled={!available}
+								class="flex flex-col items-start gap-1 rounded-xl border-2 p-3 text-left transition-colors {current
+									? 'border-primary bg-primary/10'
+									: available
+										? 'border-base-300 hover:border-primary/50 hover:bg-base-200'
+										: 'cursor-not-allowed border-base-300 opacity-50'}"
+								disabled={busy || !available}
+								onclick={() => setVisibility(choice.value)}
+							>
+								<span class="flex items-center gap-2 font-semibold">
+									<choice.icon class="h-5 w-5 {current ? 'text-primary' : ''}" />
+									{$t(`share.visibility_${choice.value}`)}
+								</span>
+								<span class="text-xs text-base-content/70">
+									{available
+										? $t(`share.visibility_${choice.value}_short`)
+										: $t('share.turned_off')}
+								</span>
+							</button>
+						{/each}
+					</div>
+					{#if !sharing.allow_public_links}
+						<div role="note" class="alert alert-warning alert-soft rounded-xl text-sm">
+							<InformationOutline class="h-5 w-5 shrink-0" />
+							<div>
+								<p class="font-semibold">{$t('share.public_links_off')}</p>
+								{#if sharing.is_admin}
+									<p>
+										{$t('share.public_links_admin_hint_before')}
+										<code class="rounded bg-base-100 px-1">ALLOW_PUBLIC_ACCESS=true</code>
+										{$t('share.public_links_admin_hint_after')}
+									</p>
+								{:else}
+									<p>{$t('share.public_links_ask_admin')}</p>
+								{/if}
+							</div>
+						</div>
+					{/if}
+				</div>
 			</div>
-		</div>
+
+			<div class="card border border-base-300 bg-base-100">
+				<div class="card-body gap-4 p-4 md:p-6">
+					<div class="flex items-start justify-between gap-3">
+						{@render sectionHeading(
+							EyeOutline,
+							$t('share.what_story_shows'),
+							visibility === 'private'
+								? `${$t('share.story_groups_hint')} ${$t('share.story_groups_private_hint')}`
+								: $t('share.story_groups_hint')
+						)}
+						<span class="badge badge-ghost shrink-0">
+							{$t('share.groups_on', {
+								values: { count: shownGroupCount, total: STORY_GROUPS.length }
+							})}
+						</span>
+					</div>
+					<p class="field-hint flex items-start gap-2">
+						<InformationOutline class="mt-0.5 h-4 w-4 shrink-0" />
+						{$t('share.story_always_included')}
+					</p>
+					{#each GROUP_SECTIONS as section (section.title)}
+						<div class="space-y-2">
+							<p class="text-xs font-semibold uppercase tracking-wide text-base-content/70">
+								{$t(section.title)}
+							</p>
+							{#each section.groups as group (group)}
+								<label class="field-toggle">
+									<input
+										type="checkbox"
+										class="toggle toggle-primary"
+										checked={Boolean(sharing.story_groups[group])}
+										disabled={busy}
+										onchange={() => toggleGroup(group)}
+									/>
+									<span>
+										<span class="font-semibold text-base-content">{$t(`share.group_${group}`)}</span
+										>
+										<p class="field-hint">{$t(`share.group_${group}_hint`)}</p>
+									</span>
+								</label>
+							{/each}
+						</div>
+					{/each}
+					<p class="field-hint flex items-start gap-2">
+						<InformationOutline class="mt-0.5 h-4 w-4 shrink-0" />
+						{$t('share.story_always_private')}
+					</p>
+				</div>
+			</div>
+
+			<div class="card border border-base-300 bg-base-100">
+				<div class="card-body gap-4 p-4 md:p-6">
+					{@render sectionHeading(
+						CommentMultiple,
+						$t('share.comments_title'),
+						visibility === 'private' ? $t('share.comments_need_story') : $t('share.comments_hint')
+					)}
+					<div
+						class="grid gap-2 sm:grid-cols-3"
+						role="radiogroup"
+						aria-label={$t('share.comments_title')}
+					>
+						{#each COMMENT_CHOICES as choice (choice)}
+							{@const current = sharing.comment_access === choice}
+							{@const available =
+								choice === 'off' ||
+								(visibility !== 'private' &&
+									(choice !== 'link_holders' || !!sharing.allow_public_links))}
+							<button
+								type="button"
+								role="radio"
+								aria-checked={current}
+								aria-disabled={!available}
+								class="flex flex-col items-start gap-1 rounded-xl border-2 p-3 text-left transition-colors {current
+									? 'border-primary bg-primary/10'
+									: available
+										? 'border-base-300 hover:border-primary/50 hover:bg-base-200'
+										: 'cursor-not-allowed border-base-300 opacity-50'}"
+								disabled={busy || !available}
+								onclick={() => setCommentAccess(choice)}
+							>
+								<span class="font-semibold">{$t(`share.comments_${choice}`)}</span>
+								<span class="text-xs text-base-content/70"
+									>{$t(`share.comments_${choice}_hint`)}</span
+								>
+							</button>
+						{/each}
+					</div>
+					{#if sharing.comment_access !== 'off'}
+						<p class="field-hint flex items-start gap-2">
+							<InformationOutline class="mt-0.5 h-4 w-4 shrink-0" />
+							{$t('share.comments_public_note')}
+						</p>
+					{/if}
+				</div>
+			</div>
+		{/if}
 	</div>
-	<button type="button" class="modal-backdrop" aria-label={$t('about.close')} onclick={onClose}
-	></button>
-</dialog>
+	{#snippet footer({ close })}
+		<span class="mr-auto self-center text-xs text-base-content/70 max-sm:hidden">
+			{$t('share.saved_automatically')}
+		</span>
+		<button type="button" class="btn btn-primary" onclick={close}>{$t('share.done')}</button>
+	{/snippet}
+</AppDialog>
 
 {#if pendingAction}
 	<DeleteWarning
