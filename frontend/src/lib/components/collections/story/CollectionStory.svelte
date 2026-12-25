@@ -211,6 +211,7 @@
 	<StoryMap
 		pins={story.pins}
 		tracks={story.tracks}
+		routes={story.routes}
 		{activeChapter}
 		{focusKey}
 		highlightKey={hoverEntry}
