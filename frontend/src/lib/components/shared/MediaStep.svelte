@@ -48,6 +48,7 @@
 
 	// Component state
 	let immichIntegration: boolean = $state(false);
+	let googleMaps: boolean = $state(false);
 	let copyImmichLocally: boolean = $state(false);
 	let importInProgress: boolean = $state(false);
 
@@ -78,6 +79,8 @@
 			if (res.ok) {
 				const data = await res.json();
 
+				googleMaps = Boolean(data.google_maps);
+
 				// Check Immich integration
 				const immich = parseImmichIntegration(data.immich);
 				if (immich.enabled) {
@@ -103,6 +106,7 @@
 			{contentType}
 			defaultSearchTerm={itemName}
 			{immichIntegration}
+			placePhotoSearch={googleMaps && (contentType === 'location' || contentType === 'lodging')}
 			{copyImmichLocally}
 			{defaultDate}
 			on:imagesUpdated={handleImagesUpdated}

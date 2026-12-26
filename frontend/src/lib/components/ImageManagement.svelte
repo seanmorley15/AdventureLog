@@ -1,9 +1,10 @@
 <script lang="ts">
 	import EditorSection from './shared/EditorSection.svelte';
 	import { apiErrorMessage } from '#lib/api/index.js';
-	import type { ContentImage, ImageSource } from '#lib/types.js';
+	import type { ContentImage, ImageSource, PlaceSearchResult } from '#lib/types.js';
 	import { normalizeContentImage } from '#lib/images.js';
-	import { createEventDispatcher, onMount } from 'svelte';
+	import { extractGooglePhotoUrls } from '#lib/map/places.js';
+	import { createEventDispatcher, onMount, untrack } from 'svelte';
 	import { t, locale } from 'svelte-i18n';
 	import { deserialize } from '$app/forms';
 
@@ -21,6 +22,7 @@
 	import { startJob, waitForJob } from '#lib/jobs.js';
 	import ImmichSelect from './ImmichSelect.svelte';
 	import ImageFrame from './ImageFrame.svelte';
+	import PlaceSearchField from './shared/PlaceSearchField.svelte';
 
 	// Component state
 	let fileInput: HTMLInputElement | undefined = $state();
@@ -131,6 +133,8 @@
 		timezone?: string | null;
 		/** Google photo URLs from place search; imported only when the user chooses. */
 		pendingGooglePhotoUrls?: string[];
+		/** Offer to find a place and its Google photos. */
+		placePhotoSearch?: boolean;
 		// Import temporary recommendation images (id starting with 'rec-') once objectId is available
 		importInProgress?: boolean;
 		/** Offer "Make primary" (not on a visit's photos, which are never a cover). */
@@ -147,9 +151,24 @@
 		defaultDate = '',
 		timezone = null,
 		pendingGooglePhotoUrls = $bindable([]),
+		placePhotoSearch = false,
 		importInProgress = $bindable(false),
 		allowPrimary = true
 	}: Props = $props();
+
+	const uid = $props.id();
+	// Prefilled with the item's name; searching waits for the person.
+	let placeQuery = $state(untrack(() => defaultSearchTerm));
+	let placeSearch: ReturnType<typeof PlaceSearchField> | undefined = $state();
+	let noPlacePhotos = $state(false);
+
+	function showPlacePhotos(place: PlaceSearchResult) {
+		placeQuery = place.name;
+		pendingGooglePhotoUrls = extractGooglePhotoUrls(place.photos);
+		deselectedGooglePhotoUrls = new Set();
+		googlePhotoError = '';
+		noPlacePhotos = pendingGooglePhotoUrls.length === 0;
+	}
 
 	// A location's gallery also holds its visits' photos; those are managed on their visit.
 	let shownImages = $derived(images.filter((image) => !image.visit));
@@ -646,6 +665,43 @@
 				</div>
 			{/if}
 		</div>
+
+		{#if placePhotoSearch}
+			<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
+				<h4 class="font-medium mb-3 text-base-content/70">
+					{$t('adventures.google_photos')}
+				</h4>
+				<div class="flex items-start gap-2">
+					<div class="min-w-0 flex-1">
+						<PlaceSearchField
+							bind:this={placeSearch}
+							id="{uid}-place"
+							bind:value={placeQuery}
+							label={$t('adventures.search_location')}
+							placeholder={$t('place_search.location_placeholder')}
+							onpick={showPlacePhotos}
+							onclear={() => {
+								placeQuery = '';
+								noPlacePhotos = false;
+							}}
+						/>
+					</div>
+					<button
+						type="button"
+						class="btn btn-primary h-12"
+						disabled={placeQuery.trim().length < 3}
+						onclick={() => placeSearch?.search()}
+					>
+						{$t('navbar.search')}
+					</button>
+				</div>
+				{#if noPlacePhotos}
+					<p class="mt-2 text-sm text-base-content/70" role="status">
+						{$t('adventures.google_photos_none_found')}
+					</p>
+				{/if}
+			</div>
+		{/if}
 
 		<!-- Immich Integration -->
 		{#if immichIntegration}

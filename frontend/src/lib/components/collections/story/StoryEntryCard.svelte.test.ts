@@ -27,7 +27,9 @@ describe('StoryEntryCard transportation photos', () => {
 			onPhotos
 		});
 
-		const buttons = page.getByRole('button', { name: en.story.open_photo.replace('{name}', 'Train') });
+		const buttons = page.getByRole('button', {
+			name: en.story.open_photo.replace('{name}', 'Train')
+		});
 		await expect.element(buttons.nth(1)).toBeVisible();
 		await buttons.nth(1).click();
 		expect(onPhotos).toHaveBeenCalledWith(images, 1, 'Train');

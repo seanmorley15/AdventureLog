@@ -90,8 +90,8 @@
 
 	let images = $derived(
 		entry.kind === 'location' ||
-		entry.kind === 'transportation' ||
-		(entry.kind === 'lodging' && !entry.continued)
+			entry.kind === 'transportation' ||
+			(entry.kind === 'lodging' && !entry.continued)
 			? (entry.object.images ?? []).filter((image) => image?.image)
 			: []
 	);

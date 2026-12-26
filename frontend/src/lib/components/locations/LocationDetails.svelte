@@ -7,9 +7,16 @@
 	import { formSnapshot } from '#lib/form-draft.js';
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
 	import { saveLocation } from '#lib/location-save.js';
+	import { enrichPlace, fillBlank } from '#lib/map/places.js';
 	import { DEFAULT_CURRENCY, toMoneyValue } from '#lib/money.js';
 	import { addToast } from '#lib/toasts.js';
-	import type { Category, Collection, DuplicateLocationMatch, User } from '#lib/types.js';
+	import type {
+		Category,
+		Collection,
+		DuplicateLocationMatch,
+		PlaceSearchResult,
+		User
+	} from '#lib/types.js';
 	import CategoryDropdown from '../CategoryDropdown.svelte';
 	import MarkdownEditor from '../MarkdownEditor.svelte';
 	import TagComplete from '../TagComplete.svelte';
@@ -180,6 +187,28 @@
 		void tick().then(() => (savedFields = formSnapshot(draftFields())));
 	});
 
+	// What the last pick filled in: the next one may replace that, never what was typed.
+	const filled = { description: '', link: '' };
+	// Only the latest pick may fill them.
+	let latestPick = 0;
+
+	async function handlePicked(place: PlaceSearchResult | undefined, onOpen: boolean) {
+		if (isNew) return onPhotosFound?.(place?.photos ?? []);
+		// Opening the editor is not picking a place.
+		if (onOpen) return;
+		const mine = ++latestPick;
+		const details = place && (await enrichPlace(place));
+		if (mine !== latestPick) return;
+		const found = {
+			description: details?.description,
+			link: details?.website || details?.google_maps_url
+		};
+		for (const field of ['description', 'link'] as const) {
+			const next = fillBlank(location[field], filled[field], found[field]);
+			if (next !== location[field]) location[field] = filled[field] = next;
+		}
+	}
+
 	async function handleSave() {
 		// Prevent double-clicks while saving
 		if (isSaving) return;
@@ -228,7 +257,7 @@
 			basemapType={normalizeBasemapType(currentUser?.map_style)}
 			{near}
 			onFilled={handlePlaceFilled}
-			onPicked={isNew ? onPhotosFound : undefined}
+			onPicked={handlePicked}
 		/>
 
 		<div class="grid items-start gap-4 lg:grid-cols-2">

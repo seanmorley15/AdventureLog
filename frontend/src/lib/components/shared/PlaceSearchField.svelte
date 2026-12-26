@@ -64,7 +64,8 @@
 		timer = setTimeout(search, 300);
 	}
 
-	async function search() {
+	/** Also for text that was filled in rather than typed. */
+	export async function search() {
 		const text = value.trim();
 		if (text.length < 3) return reset();
 		const mine = ++latest;

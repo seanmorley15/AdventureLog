@@ -395,6 +395,8 @@
 		"google_photos_import_success": "Google photos imported successfully",
 		"google_photos_import_error": "Could not import Google photos",
 		"google_photos_select_hint": "Select the photos you want to import, or import all at once.",
+		"google_photos": "Google photos",
+		"google_photos_none_found": "No photos found for this place.",
 		"attachment_management": "Files",
 		"upload_attachment": "Upload attachment",
 		"no_attachments_uploaded_yet": "No attachments uploaded yet",

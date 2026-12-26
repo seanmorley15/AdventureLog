@@ -136,6 +136,18 @@ export function exactAddress(found: string | null | undefined, area?: string | n
 	return ((known ? address : area?.trim()) || address).slice(0, 200);
 }
 
+/**
+ * What a form field holds once something was found for it: the finding only goes into an empty field,
+ * or over what was filled in the last time. What was typed stays.
+ */
+export function fillBlank(
+	current: string,
+	lastFilled: string,
+	found: string | null | undefined
+): string {
+	return !current || current === lastFilled ? (found ?? '') : current;
+}
+
 /** Where a trip goes: its locations, and where you sleep. */
 export function tripPoints(
 	trip: { locations?: Location[]; lodging?: Lodging[] } | null | undefined

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	coordinatePlaceholderName,
 	exactAddress,
+	fillBlank,
 	nameAtPoint,
 	placeFromSearchParams,
 	placeMapUrl,
@@ -91,6 +92,15 @@ describe('nameAtPoint', () => {
 		expect(nameAtPoint(here, 50.7, 6.1)).toBe('Markt');
 		expect(nameAtPoint({ display_name: 'Aachen, DE' }, 50.7, 6.1)).toBe('Aachen, DE');
 		expect(nameAtPoint(null, 50.7, 6.1)).toBe(coordinatePlaceholderName(50.7, 6.1));
+	});
+});
+
+describe('fillBlank', () => {
+	it('fills an empty field, replaces only its own earlier text, and keeps what was typed', () => {
+		expect(fillBlank('', '', 'From Google')).toBe('From Google');
+		expect(fillBlank('First', 'First', 'Second')).toBe('Second');
+		expect(fillBlank('First', 'First', null)).toBe('');
+		expect(fillBlank('My notes', '', 'From Google')).toBe('My notes');
 	});
 });
 

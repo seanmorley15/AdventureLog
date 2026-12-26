@@ -39,8 +39,11 @@
 		near?: [lng: number, lat: number][];
 		/** The address of the point it opened with has been filled in: not an edit. */
 		onFilled?: () => void;
-		/** Another place was picked: the photos known for it. */
-		onPicked?: (photos: string[]) => void;
+		/**
+		 * Another place was picked: what is known there, if anything. `onOpen`: the field looked up
+		 * the point it opened with, nobody picked it. Saving waits for what it returns.
+		 */
+		onPicked?: (place: PlaceSearchResult | undefined, onOpen: boolean) => void | Promise<void>;
 	}
 
 	let {
@@ -78,7 +81,7 @@
 	// Only the latest pick may fill the fields.
 	let latest = 0;
 
-	async function choose(lat: number, lng: number, found?: PlaceSearchResult) {
+	async function choose(lat: number, lng: number, found?: PlaceSearchResult, onOpen = false) {
 		const mine = ++latest;
 		locating = true;
 		[latitude, longitude] = [lat, lng];
@@ -92,8 +95,11 @@
 		const next = found?.name || nameAtPoint(here, lat, lng);
 		if (!name.trim() || name === foundName) name = foundName = next;
 		query = '';
-		onPicked?.((found ?? here?.place)?.photos ?? []);
-		locating = false;
+		try {
+			await onPicked?.(found ?? here?.place, onOpen);
+		} finally {
+			if (mine === latest) locating = false;
+		}
 	}
 
 	async function locate() {
@@ -108,7 +114,7 @@
 	}
 
 	onMount(() => {
-		if (onlyPoint && pin) void choose(pin.lat, pin.lng).then(onFilled);
+		if (onlyPoint && pin) void choose(pin.lat, pin.lng, undefined, true).then(onFilled);
 	});
 </script>
 
