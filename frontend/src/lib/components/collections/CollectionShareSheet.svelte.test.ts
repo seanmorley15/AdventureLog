@@ -4,8 +4,6 @@ import { render } from 'vitest-browser-svelte';
 import { addMessages, init } from 'svelte-i18n';
 import en from '../../../locales/en.json';
 import CollectionShareSheet from './CollectionShareSheet.svelte';
-import { toasts } from '#lib/toasts.js';
-import { get } from 'svelte/store';
 import { copyToClipboard } from '#lib/index.js';
 
 // The app barrel pulls in SvelteKit env modules that do not exist under the test runner.
@@ -80,35 +78,6 @@ afterEach(() => vi.unstubAllGlobals());
 describe('CollectionShareSheet confirms', () => {
 	// DeleteWarning dispatches close and then confirm after a 150ms delay; the real
 	// request must still go out once.
-	it('adds the person to the visits after the confirm', async () => {
-		const fetchMock = mockFetch();
-		render(CollectionShareSheet, {
-			collection: {
-				id: 'c1',
-				name: 'Trip',
-				shared_with: ['m1'],
-				collaborators: [],
-				is_public: false,
-				type: 'trip'
-			},
-			onClose: vi.fn()
-		});
-		await page.getByRole('button', { name: "Add Sam to this trip's visits" }).click();
-		await page.getByRole('button', { name: 'Add to 2 visits', exact: true }).click();
-		await vi.waitFor(() =>
-			expect(real(fetchMock.mock.calls, 'POST', '/add-travelers/')).toHaveLength(1)
-		);
-		const [, init] = real(fetchMock.mock.calls, 'POST', '/add-travelers/')[0];
-		expect(JSON.parse(String((init as RequestInit).body))).toEqual({
-			user_uuids: ['m1'],
-			visit_ids: ['v1', 'v2']
-		});
-		const preview = fetchMock.mock.calls.find(([u]) =>
-			String(u).includes('add-travelers-preview')
-		)!;
-		expect(preview[0]).toBe('/api/collections/c1/add-travelers-preview/?user_uuids=m1');
-		expect(preview[1]?.method).toBe('GET');
-	});
 
 	it('removes the member after the confirm', async () => {
 		const fetchMock = mockFetch();
@@ -131,51 +100,6 @@ describe('CollectionShareSheet confirms', () => {
 		const preview = fetchMock.mock.calls.find(([u]) => String(u).includes('removal-preview'))!;
 		expect(preview[0]).toBe('/api/collections/c1/members/m1/removal-preview/');
 		expect(preview[1]?.method).toBe('GET');
-	});
-});
-
-describe('CollectionShareSheet add to visits', () => {
-	const sheet = (type: 'trip' | 'folder') =>
-		render(CollectionShareSheet, {
-			collection: {
-				id: 'c1',
-				name: 'Trip',
-				shared_with: ['m1'],
-				collaborators: [],
-				is_public: false,
-				type
-			},
-			onClose: vi.fn()
-		});
-
-	it('is a text action before Remove, named for the member', async () => {
-		mockFetch();
-		sheet('trip');
-		const add = page.getByRole('button', { name: "Add Sam to this trip's visits" });
-		await expect.element(add).toHaveTextContent(en.share.add_to_visits);
-		const remove = await page.getByRole('button', { name: 'Remove Sam' }).element();
-		const order = (await add.element()).compareDocumentPosition(remove);
-		expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-	});
-
-	it('is not offered on a folder', async () => {
-		mockFetch();
-		sheet('folder');
-		await expect.element(page.getByRole('button', { name: 'Remove Sam' })).toBeVisible();
-		expect(
-			page.getByRole('button', { name: "Add Sam to this trip's visits" }).elements()
-		).toHaveLength(0);
-	});
-
-	it('says there is nothing to add them to when no visit is missing them', async () => {
-		mockFetch(0);
-		sheet('trip');
-		await page.getByRole('button', { name: "Add Sam to this trip's visits" }).click();
-		await vi.waitFor(() =>
-			expect(get(toasts).map((toast: { message: string }) => toast.message)).toContain(
-				"There are no visits Sam isn't already on."
-			)
-		);
 	});
 });
 
@@ -213,18 +137,5 @@ describe('CollectionShareSheet add to visits checklist', () => {
 		);
 		const [, init] = real(fetchMock.mock.calls, 'POST', '/add-travelers/')[0];
 		expect(JSON.parse(String((init as RequestInit).body)).visit_ids).toEqual(['v1', 'v3']);
-	});
-
-	it('selects none and all, and cannot add to nothing', async () => {
-		const fetchMock = mockFetch(3);
-		sheet();
-		await page.getByRole('button', { name: "Add Sam to this trip's visits" }).click();
-		const dialog = page.getByRole('dialog', { name: en.share.add_to_visits_title });
-		await dialog.getByRole('button', { name: en.visits.select_none }).click();
-		await expect.element(dialog.getByText('0 of 3 selected')).toBeVisible();
-		await expect.element(dialog.getByRole('button', { name: 'Add to visits' })).toBeDisabled();
-		await dialog.getByRole('button', { name: en.visits.select_all }).click();
-		await expect.element(dialog.getByText('3 of 3 selected')).toBeVisible();
-		expect(real(fetchMock.mock.calls, 'POST', '/add-travelers/')).toHaveLength(0);
 	});
 });

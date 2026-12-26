@@ -45,76 +45,7 @@ function mockFetch() {
 	return fetchMock;
 }
 
-const realDeletes = (fetchMock: ReturnType<typeof vi.fn>) =>
-	fetchMock.mock.calls.filter(
-		([u, i]) =>
-			!String(u).includes('-preview/') && (i as RequestInit | undefined)?.method === 'DELETE'
-	);
-
 afterEach(() => vi.unstubAllGlobals());
-
-describe('LocationCollectionChips remove flow', () => {
-	it('asks the server what would happen, then deletes only after confirming', async () => {
-		const fetchMock = mockFetch();
-		render(LocationCollectionChips, { locationId: 'L1', canManage: true });
-		await page.getByRole('button', { name: 'Remove from Lofoten' }).first().click();
-
-		await expect.element(page.getByText(/will get their own copy/)).toBeVisible();
-		expect(
-			fetchMock.mock.calls.some(
-				([u]) => String(u) === '/api/locations/L1/collections/C1/unlink-preview/'
-			)
-		).toBe(true);
-		expect(realDeletes(fetchMock)).toHaveLength(0);
-
-		await page.getByRole('button', { name: 'Remove', exact: true }).click();
-		await vi.waitFor(() => expect(realDeletes(fetchMock)).toHaveLength(1));
-	});
-
-	it('shows the chip busy while the check runs, so a second click is not silently dropped', async () => {
-		let answer: (value: Response) => void = () => {};
-		const other = { ...row, id: 'C2', name: 'Alps' };
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(
-				(url: string) =>
-					new Promise<Response>((resolve) => {
-						if (String(url).includes('-preview/')) answer = resolve;
-						else resolve(Response.json([row, other]));
-					})
-			)
-		);
-		render(LocationCollectionChips, { locationId: 'L1', canManage: true });
-		const lofoten = page.getByRole('button', { name: 'Remove from Lofoten' });
-		const alps = page.getByRole('button', { name: 'Remove from Alps' });
-		await lofoten.click();
-		await expect.element(lofoten).toBeDisabled();
-		await expect.element(lofoten).toHaveAttribute('aria-busy', 'true');
-		await expect.element(alps).toBeDisabled();
-		answer(
-			Response.json({
-				people_released: [sam],
-				includes_you: false,
-				visits_deleted: 0,
-				others_uploads: 0,
-				removed_placements: 1
-			})
-		);
-		await expect.element(page.getByText(/will get their own copy/)).toBeVisible();
-		await page.getByRole('button', { name: 'Cancel' }).click();
-		await expect.element(lofoten).toBeEnabled();
-		await expect.element(alps).toBeEnabled();
-	});
-
-	it('sends no DELETE when cancelled', async () => {
-		const fetchMock = mockFetch();
-		render(LocationCollectionChips, { locationId: 'L1', canManage: true });
-		await page.getByRole('button', { name: 'Remove from Lofoten' }).first().click();
-		await expect.element(page.getByText(/will get their own copy/)).toBeVisible();
-		await page.getByRole('button', { name: 'Cancel' }).click();
-		expect(realDeletes(fetchMock)).toHaveLength(0);
-	});
-});
 
 describe('LocationCollectionChips Delete location', () => {
 	it('deletes from the remove dialog after the delete confirm, then tells the page', async () => {

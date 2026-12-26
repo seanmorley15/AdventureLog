@@ -22,69 +22,40 @@ class ContentObjectResolutionTests(APITestCase):
     def _post(self, url, **data):
         return self.client.post(url, data, format='json')
 
-    # ---- images: allow 8 types, and the id must be a UUID
+    def assert_refused(self, url, cases):
+        """Each case: the request, the status, and the field or (key, value) the answer names."""
+        for data, status, named in cases:
+            with self.subTest(url=url, **data):
+                response = self._post(url, **data)
+                self.assertEqual(response.status_code, status, response.content)
+                if isinstance(named, tuple):
+                    self.assertEqual(response.json()[named[0]], named[1])
+                else:
+                    self.assertEqual(set(response.json()['fields']), {named})
 
-    def test_images_reject_unknown_content_type_and_list_the_allowed_ones(self):
-        response = self._post('/api/images/', content_type='bogus', object_id=str(self.private.id))
-
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(set(response.json()['fields']), {'content_type'})
-
-    def test_images_reject_undefined_object_id(self):
-        response = self._post('/api/images/', content_type='location', object_id='undefined')
-
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(set(response.json()['fields']), {'object_id'})
-
-    def test_images_reject_malformed_object_id(self):
-        response = self._post('/api/images/', content_type='location', object_id='not-a-uuid')
-
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(set(response.json()['fields']), {'object_id'})
-
-    def test_images_report_missing_records(self):
-        response = self._post('/api/images/', content_type='location', object_id=str(uuid.uuid4()))
-
-        self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()['detail'], 'location not found.')
-
-    def test_images_refuse_someone_elses_private_record(self):
-        response = self._post('/api/images/', content_type='location', object_id=str(self.private.id))
-
-        self.assertEqual(response.status_code, 403)
-        self.assertEqual(response.json()['code'], 'permission_denied')
+    def test_images_refuse_a_bad_missing_or_private_target(self):
+        private = str(self.private.id)
+        self.assert_refused('/api/images/', [
+            ({'content_type': 'bogus', 'object_id': private}, 400, 'content_type'),
+            ({'content_type': 'location', 'object_id': 'undefined'}, 400, 'object_id'),
+            ({'content_type': 'location', 'object_id': 'not-a-uuid'}, 400, 'object_id'),
+            ({'content_type': 'location', 'object_id': str(uuid.uuid4())}, 404, ('detail', 'location not found.')),
+            ({'content_type': 'location', 'object_id': private}, 403, ('code', 'permission_denied')),
+        ])
 
     def test_import_from_urls_uses_the_same_validation(self):
-        response = self._post(
-            '/api/images/import-from-urls/',
-            content_type='bogus', object_id=str(self.private.id), urls=['https://example.com/a.jpg'],
-        )
+        self.assert_refused('/api/images/import-from-urls/', [
+            (
+                {'content_type': 'bogus', 'object_id': str(self.private.id), 'urls': ['https://example.com/a.jpg']},
+                400, 'content_type',
+            ),
+        ])
 
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(set(response.json()['fields']), {'content_type'})
-
-    # ---- attachments: allow 5 types
-
-    def test_attachments_reject_types_that_only_images_accept(self):
-        response = self._post('/api/attachments/', content_type='trail', object_id=str(uuid.uuid4()))
-
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(set(response.json()['fields']), {'content_type'})
-
-    def test_attachments_report_missing_records(self):
-        response = self._post('/api/attachments/', content_type='note', object_id=str(uuid.uuid4()))
-
-        self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.json()['detail'], 'note not found.')
-
-    def test_attachments_refuse_someone_elses_private_record(self):
-        response = self._post('/api/attachments/', content_type='location', object_id=str(self.private.id))
-
-        self.assertEqual(response.status_code, 403)
-        self.assertEqual(response.json()['code'], 'permission_denied')
-
-    def test_attachments_still_require_both_fields(self):
-        response = self._post('/api/attachments/', content_type='location')
-
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(set(response.json()['fields']), {'object_id'})
+    def test_attachments_refuse_a_bad_missing_or_private_target(self):
+        self.assert_refused('/api/attachments/', [
+            # Images accept a trail; attachments do not.
+            ({'content_type': 'trail', 'object_id': str(uuid.uuid4())}, 400, 'content_type'),
+            ({'content_type': 'location'}, 400, 'object_id'),
+            ({'content_type': 'note', 'object_id': str(uuid.uuid4())}, 404, ('detail', 'note not found.')),
+            ({'content_type': 'location', 'object_id': str(self.private.id)}, 403, ('code', 'permission_denied')),
+        ])

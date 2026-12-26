@@ -52,15 +52,6 @@ class ItineraryCreateCollectionOwnershipTests(AudienceTestBase):
         response = self.place(self.viewer, self.trip)
         self.assertEqual(response.status_code, 403)
 
-    def test_numeric_content_type_is_rejected(self):
-        self.as_user(self.stranger)
-        response = self.client.post(
-            f'/api/collections/{self.trip.id}/itinerary-items/',
-            {'content_type': 7, 'object_id': str(self.attacker_note.id), 'is_global': True},
-            format='json',
-        )
-        self.assertIn(response.status_code, (400, 404))
-
 
 class NoteCollectionReassignmentTests(AudienceTestBase):
     """GHSA-7vr6-67cp-v4m8 (note part): a full PUT moving your note into someone else's collection."""

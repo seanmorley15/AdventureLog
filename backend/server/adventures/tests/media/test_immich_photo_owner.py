@@ -35,6 +35,10 @@ class ImmichPhotoOwnerTests(TempMedia, TravelerTestBase):
         for user in (self.owner, self.editor):
             ImmichIntegration.objects.create(user=user, server_url=f'http://{user.username}.example/api', api_key=f'key-{user.username}')
         self.day = get_day_by_index(self.trip, 1)
+        # Linking a photo asks Immich where it was taken; the servers here do not exist.
+        coordinates = patch('adventures.views.images.fetch_immich_coordinates', return_value=None)
+        self.fetch_coordinates = coordinates.start()
+        self.addCleanup(coordinates.stop)
 
     def add(self, content_type, target, **extra):
         return self.client.post(
@@ -75,12 +79,11 @@ class ImmichPhotoOwnerTests(TempMedia, TravelerTestBase):
 
     def test_copied_locally_photo_reads_coordinates_from_the_uploaders_immich(self):
         self.as_user(self.editor)
-        with patch('adventures.views.images.fetch_immich_coordinates', return_value=None) as fetch:
-            response = self.add(
-                'collectionitineraryday', self.day,
-                image=SimpleUploadedFile('p.png', PNG, content_type='image/png'),
-            )
+        response = self.add(
+            'collectionitineraryday', self.day,
+            image=SimpleUploadedFile('p.png', PNG, content_type='image/png'),
+        )
 
         self.assertEqual(response.status_code, 201, response.content)
-        self.assertEqual(fetch.call_args.args[0].user, self.editor)
+        self.assertEqual(self.fetch_coordinates.call_args.args[0].user, self.editor)
         self.assertEqual(ContentImage.objects.get(pk=response.data['id']).user, self.owner)

@@ -128,34 +128,17 @@ class CollectionReassignmentMixin:
         self.assertEqual(self.record.name, 'Renamed by editor')
         self.assertEqual(self.record.collection, self.collection)
 
-    def test_editor_put_cannot_move_record_into_their_own_collection(self):
+    def test_editor_cannot_move_or_detach_the_record(self):
         self.client.force_authenticate(user=self.editor)
-        payload = {**self.put_payload, 'name': 'Stolen', 'collection': str(self.editor_collection.id)}
-        response = self.client.put(self.detail, payload, format='json')
-
-        self.assertEqual(response.status_code, 403, response.content)
+        for collection in (str(self.editor_collection.id), None):
+            for method, payload in (
+                (self.client.patch, {'collection': collection}),
+                (self.client.put, {**self.put_payload, 'name': 'Stolen', 'collection': collection}),
+            ):
+                response = method(self.detail, payload, format='json')
+                self.assertEqual(response.status_code, 403, response.content)
         self.record.refresh_from_db()
-        self.assertEqual(self.record.collection, self.collection)
-        self.assertEqual(self.record.name, 'Shared record')
-
-    def test_editor_patch_cannot_move_record_into_their_own_collection(self):
-        self.client.force_authenticate(user=self.editor)
-        response = self.client.patch(self.detail, {'collection': str(self.editor_collection.id)}, format='json')
-
-        self.assertEqual(response.status_code, 403, response.content)
-        self.record.refresh_from_db()
-        self.assertEqual(self.record.collection, self.collection)
-
-    def test_editor_cannot_remove_record_from_collection(self):
-        self.client.force_authenticate(user=self.editor)
-        for method, payload in (
-            (self.client.patch, {'collection': None}),
-            (self.client.put, {**self.put_payload, 'name': 'Detached', 'collection': None}),
-        ):
-            response = method(self.detail, payload, format='json')
-            self.assertEqual(response.status_code, 403, response.content)
-        self.record.refresh_from_db()
-        self.assertEqual(self.record.collection, self.collection)
+        self.assertEqual((self.record.collection, self.record.name), (self.collection, 'Shared record'))
 
     def test_owner_can_move_record_between_own_collections_with_put_or_patch(self):
         self.client.force_authenticate(user=self.owner)

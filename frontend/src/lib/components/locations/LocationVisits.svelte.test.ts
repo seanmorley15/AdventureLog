@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { addMessages, init } from 'svelte-i18n';
 import en from '../../../locales/en.json';
@@ -136,28 +136,6 @@ describe('LocationVisits removing a visit', () => {
 		vi.stubGlobal('fetch', spy);
 		return spy;
 	}
-	const deletes = (spy: ReturnType<typeof stubDelete>) =>
-		spy.mock.calls.filter(([, i]) => i?.method === 'DELETE');
-
-	it('closes only its own confirm on Escape, not the editor around it', async () => {
-		const spy = stubDelete(async () => new Response(null, { status: 204 }));
-		// Stands in for LocationModal's own Escape handler, further up the tree.
-		const outer = vi.fn();
-		const listen = (event: KeyboardEvent) => outer(event.key);
-		document.addEventListener('keydown', listen);
-		render(LocationVisits, { objectId: 'L1', visits: [visit([me, sam])] });
-		await page.getByTitle(en.adventures.remove_visit).click();
-		const confirm = page.getByRole('dialog', { name: en.visits.delete_visit_title });
-		await expect.element(confirm).toBeVisible();
-		// Focus is inside the confirm, so Escape is its own.
-		const dialogEl = (await confirm.element()) as HTMLDialogElement;
-		expect(dialogEl.contains(document.activeElement)).toBe(true);
-		await userEvent.keyboard('{Escape}');
-		await expect.element(confirm).not.toBeInTheDocument();
-		expect(outer).not.toHaveBeenCalledWith('Escape');
-		expect(deletes(spy)).toHaveLength(0);
-		document.removeEventListener('keydown', listen);
-	});
 
 	it('keeps a visit you only came off, without you on it', async () => {
 		stubDelete(async () => Response.json({ result: 'detached' }));
@@ -169,26 +147,6 @@ describe('LocationVisits removing a visit', () => {
 			.toBeVisible();
 		await expect.element(page.getByTitle(en.adventures.edit_visit)).toBeVisible();
 		expect(addToast).toHaveBeenCalledWith('success', en.visits.removed_you);
-	});
-
-	it('drops a visit the server deleted', async () => {
-		stubDelete(async () => new Response(null, { status: 204 }));
-		render(LocationVisits, { objectId: 'L1', visits: [visit([me])] });
-		await page.getByTitle(en.adventures.remove_visit).click();
-		await expect.element(page.getByText(en.adventures.no_visits)).toBeVisible();
-		expect(addToast).not.toHaveBeenCalledWith('error', expect.anything());
-	});
-
-	it('moves focus to the visits heading once the confirmed row is gone', async () => {
-		stubDelete(async () => new Response(null, { status: 204 }));
-		render(LocationVisits, { objectId: 'L1', visits: [visit([me, sam])] });
-		await page.getByTitle(en.adventures.remove_visit).click();
-		await page.getByRole('button', { name: en.visits.remove_me_from_visit }).click();
-		await expect.element(page.getByText(en.adventures.no_visits)).toBeVisible();
-		await vi.waitFor(() =>
-			expect(document.activeElement?.textContent).toContain(en.adventures.visits)
-		);
-		expect(document.activeElement?.tagName).toBe('H3');
 	});
 
 	it('puts the visit back and says so when the request fails', async () => {

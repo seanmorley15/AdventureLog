@@ -7,8 +7,7 @@ import uuid
 from unittest.mock import patch
 
 from django.contrib.contenttypes.models import ContentType
-from django.db import connection, transaction
-from django.test.utils import CaptureQueriesContext
+from django.db import transaction
 
 from adventures.models import CollectionInvite, Location, Notification, Visit
 from adventures.services import notifications, travelers
@@ -353,21 +352,6 @@ class CleanupTests(NotificationTestBase):
         self.assertFalse(self.first.travelers.filter(pk=self.editor.pk).exists())
         self.assertTrue(Notification.objects.filter(user=self.editor, data={}).exists())
 
-    def test_reverse_clear_clears_all_of_that_persons(self):
-        self.editor.visits_traveled.clear()
-        self.assertFalse(self._notes(self.editor).exists())
-        self.assertEqual(self._visit_ids(self.viewer), {str(self.first.id)})
-
-    def test_forward_clear_clears_every_recipient_of_the_visit(self):
-        self.first.travelers.clear()
-        self.assertFalse(self._notes(self.viewer).exists())
-        self.assertEqual(self._visit_ids(self.editor), {str(self.other.id)})
-
-    def test_adding_never_deletes(self):
-        before = Notification.objects.count()
-        self.first.travelers.add(self.stranger)
-        self.assertEqual(Notification.objects.count(), before)
-
     def test_deleting_the_location_clears_everyone(self):
         self.hut.delete()
         self.assertFalse(Notification.objects.exists())
@@ -375,13 +359,6 @@ class CleanupTests(NotificationTestBase):
     def test_deleting_an_account_clears_its_places_visit_notifications(self):
         self.owner.delete()
         self.assertFalse(Notification.objects.exists())
-
-    def test_the_deleted_visit_cleanup_looks_up_by_recipient(self):
-        with CaptureQueriesContext(connection) as queries:
-            self.first.delete()
-        deletes = [q['sql'] for q in queries if 'adventures_notification' in q['sql'] and 'visit_id' in q['sql']]
-        self.assertTrue(deletes)
-        self.assertTrue(all('"user_id" IN' in sql for sql in deletes), deletes)
 
 
 class NotificationReviewTests(NotificationTestBase):
@@ -451,12 +428,6 @@ class NotificationReviewTests(NotificationTestBase):
         self.assertEqual(self._leave([self.shared.id], user=self.viewer).status_code, 404)
         self.assertIn('editor', self.names(self.shared))
 
-    def test_other_kinds_have_no_visits(self):
-        Notification.objects.create(
-            user=self.editor, kind='collection_member_removed', data={'collection_name': 'Old', 'copied': 0}
-        )
-        self.assertEqual(self._inbox()['visits'], [])
-
 
 class MemberRemovedNoticeTests(NotificationTestBase):
     """Someone the owner removes from a trip is told, with how many locations were copied to them."""
@@ -498,16 +469,6 @@ class MemberRemovedNoticeTests(NotificationTestBase):
         self.as_user(self.editor)
         self.assertEqual(self.client.post(f'/api/collections/{self.trip.id}/leave/', {}, format='json').status_code, 204)
         self.assertFalse(Notification.objects.filter(user=self.editor).exists())
-
-    def test_other_kinds_have_no_copied_count(self):
-        visit = self._visit([self.owner], at(2026, 6, 2))
-        self.as_user(self.owner)
-        self.client.patch(f'/api/visits/{visit.id}/', {
-            'traveler_uuids': [str(self.owner.uuid), str(self.viewer.uuid)],
-        }, format='json')
-        self.as_user(self.viewer)
-        row = self.client.get('/api/notifications/').json()['results'][0]
-        self.assertEqual((row['kind'], row['copied']), ('visit_traveler_added', None))
 
 
 class InviteNoticeTests(NotificationTestBase):

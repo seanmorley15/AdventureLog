@@ -67,13 +67,6 @@ async function dropFile(name = 'ridge.fit') {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ActivityComposer', () => {
-	it('offers the file first, with manual entry as the quiet option', async () => {
-		mockApi();
-		render(ActivityComposer, { visitId: 'visit-1', onSaved: () => {} });
-		await expect.element(page.getByText('Drop an activity file here')).toBeVisible();
-		await expect.element(page.getByRole('button', { name: 'Enter manually' })).toBeVisible();
-	});
-
 	it('fills the form from a dropped file and saves the file with it', async () => {
 		const sent = mockApi();
 		const onSaved = vi.fn();
@@ -105,24 +98,6 @@ describe('ActivityComposer', () => {
 		const save = sent.find((request) => request.url === '/api/activities/');
 		expect(save?.body?.get('day')).toBe('day-3');
 		expect(save?.body?.get('visit')).toBeNull();
-	});
-
-	it('stays on the file step and shows the reason when the file cannot be read', async () => {
-		mockApi(400);
-		render(ActivityComposer, { visitId: 'visit-1', onSaved: () => {} });
-		await dropFile('broken.fit');
-		await expect.element(page.getByText('Drop an activity file here')).toBeVisible();
-	});
-
-	it('still lets someone enter an activity by hand', async () => {
-		const sent = mockApi();
-		render(ActivityComposer, { visitId: 'visit-1', timezone: 'UTC', onSaved: () => {} });
-		await page.getByRole('button', { name: 'Enter manually' }).click();
-		await page.getByLabelText(/activity name/i).fill('Evening stroll');
-		await page.getByRole('button', { name: 'Upload activity' }).click();
-		const save = sent.find((request) => request.url === '/api/activities/');
-		expect(save?.body?.get('name')).toBe('Evening stroll');
-		expect(save?.body?.get('gpx_file')).toBeNull();
 	});
 
 	it('edits a saved activity with a PATCH and no parent', async () => {

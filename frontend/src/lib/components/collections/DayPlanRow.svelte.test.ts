@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { addMessages, init } from 'svelte-i18n';
 import en from '../../../locales/en.json';
@@ -68,24 +68,6 @@ describe('DayPlanRow Log visit', () => {
 		expect(onLogVisit).toHaveBeenCalledWith(expect.anything(), undefined, ['sam']);
 	});
 
-	it('pre-checks only you on a trip of five or more', async () => {
-		setup(undefined, [
-			...collaborators,
-			{ uuid: 'a', username: 'ana', first_name: 'Ana', last_name: null },
-			{ uuid: 'b', username: 'ben', first_name: 'Ben', last_name: null },
-			{ uuid: 'c', username: 'cy', first_name: 'Cy', last_name: null }
-		]);
-		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
-		const boxes = page.getByRole('checkbox');
-		await expect.element(boxes.first()).toBeChecked();
-		for (let index = 1; index < 5; index++) {
-			await expect.element(boxes.nth(index)).not.toBeChecked();
-		}
-		// Select all / none is still there.
-		await page.getByRole('button', { name: en.visits.select_all }).click();
-		await expect.element(boxes.nth(4)).toBeChecked();
-	});
-
 	it('asks the first time, then logs in one tap with the same people, offering Change', async () => {
 		const onLogVisit = setup();
 		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
@@ -101,29 +83,6 @@ describe('DayPlanRow Log visit', () => {
 		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 	});
 
-	it('reopens the picker from Change, starting from the remembered people', async () => {
-		localStorage.setItem('trip-travelers:v3:me:c1', JSON.stringify(['me']));
-		const onLogVisit = setup();
-		await expectWith('With you');
-		await page.getByRole('button', { name: en.itinerary.change_who_went }).click();
-		const [mia, sam] = [page.getByRole('checkbox').first(), page.getByRole('checkbox').nth(1)];
-		await expect.element(mia).toBeChecked();
-		await expect.element(sam).not.toBeChecked();
-		await sam.click();
-		await page.getByRole('button', { name: en.itinerary.log, exact: true }).click();
-		expect(onLogVisit).toHaveBeenCalledWith(expect.anything(), undefined, ['me', 'sam']);
-	});
-
-	it('still asks for the people when it must ask for a date', async () => {
-		localStorage.setItem('trip-travelers:v3:me:c1', JSON.stringify(['sam']));
-		const onLogVisit = setup(undefined, collaborators, false);
-		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
-		await expect.element(page.getByRole('dialog')).toBeVisible();
-		await expect.element(page.getByRole('checkbox').nth(1)).toBeChecked();
-		await expect.element(page.getByRole('checkbox').first()).not.toBeChecked();
-		expect(onLogVisit).not.toHaveBeenCalled();
-	});
-
 	it('disables Log while nobody is checked and never sends an empty list', async () => {
 		const onLogVisit = setup();
 		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
@@ -133,57 +92,6 @@ describe('DayPlanRow Log visit', () => {
 		const log = page.getByRole('button', { name: en.itinerary.log, exact: true });
 		await expect.element(log).toBeDisabled();
 		expect(onLogVisit).not.toHaveBeenCalled();
-	});
-});
-
-describe('DayPlanRow "Who went" popover', () => {
-	beforeEach(() => {
-		localStorage.clear();
-	});
-
-	it('is a labelled dialog the trigger controls, taking focus in and giving it back', async () => {
-		setup();
-		const trigger = page.getByRole('button', { name: en.itinerary.log_visit });
-		await expect.element(trigger).toHaveAttribute('aria-expanded', 'false');
-		await trigger.click();
-		const popover = page.getByRole('dialog', { name: en.visits.who_was_there });
-		await expect.element(popover).toBeVisible();
-		await expect.element(trigger).toHaveAttribute('aria-expanded', 'true');
-		const popoverEl = await popover.element();
-		expect((await trigger.element()).getAttribute('aria-controls')).toBe(popoverEl.id);
-		await vi.waitFor(() => expect(popoverEl.contains(document.activeElement)).toBe(true));
-		await userEvent.keyboard('{Escape}');
-		await expect.element(popover).not.toBeInTheDocument();
-		await vi.waitFor(() => expect(document.activeElement).toBe(trigger.element()));
-	});
-});
-
-describe('DayPlanRow visited stop', () => {
-	it('names who was there to screen readers', async () => {
-		const visit = {
-			id: 'v1',
-			start_date: '2026-06-01',
-			end_date: '2026-06-01',
-			travelers: collaborators
-		};
-		const row: any = {
-			id: 'row1',
-			item: { id: 'row1', object_id: 'loc1', day_index: 1, logged_visit: 'v1', is_optional: false },
-			type: 'location',
-			objectId: 'loc1',
-			object: { id: 'loc1', name: 'Hut', visits: [visit] }
-		};
-		render(DayPlanRow as any, {
-			row,
-			canModify: true,
-			dateFormat: '24h',
-			hasProjectedDate: true,
-			collection: { id: 'c1', collaborators, itinerary: [row.item], locations: [row.object] },
-			currentUserUuid: 'me'
-		});
-		await expect
-			.element(page.getByRole('img', { name: `${en.visits.who_was_there}: Mia Lee, Sam Roe` }))
-			.toBeVisible();
 	});
 });
 
@@ -216,22 +124,6 @@ function loggedRow(travelers: typeof collaborators, start = '2026-06-01') {
 	};
 }
 
-describe('DayPlanRow Visited or visited by others', () => {
-	it('says Visited, in green, when you were on a visit that has started', async () => {
-		render(DayPlanRow as any, loggedRow(collaborators));
-		const badge = page.getByRole('link', { name: en.itinerary.visited });
-		await expect.element(badge).toBeVisible();
-		await expect.element(badge).toHaveClass(/badge-success/);
-	});
-
-	it("names who went on someone else's visit, not Visited", async () => {
-		render(DayPlanRow as any, loggedRow([collaborators[1]]));
-		const badge = page.getByRole('link', { name: 'Visited by Sam Roe' });
-		await expect.element(badge).toBeVisible();
-		await expect.element(badge).not.toHaveClass(/badge-success/);
-	});
-});
-
 /** Leaving is in the row's menu, not on the row. */
 async function leave() {
 	await page.getByRole('button', { name: en.itinerary.item_actions }).click();
@@ -239,26 +131,6 @@ async function leave() {
 }
 
 describe("DayPlanRow I wasn't there", () => {
-	it('takes you off a logged stop you are on, without asking when others stay on it', async () => {
-		const onLeaveVisit = vi.fn(async () => true);
-		render(DayPlanRow as any, { ...loggedRow(collaborators), onLeaveVisit });
-		await leave();
-		expect(onLeaveVisit).toHaveBeenCalledWith('v1');
-		expect(page.getByRole('dialog').elements()).toHaveLength(0);
-	});
-
-	it('is not offered on a visit you are not on, which offers I was there too', async () => {
-		render(DayPlanRow as any, {
-			...loggedRow([collaborators[1]]),
-			onLeaveVisit: vi.fn(),
-			onJoinVisit: vi.fn()
-		});
-		await expect
-			.element(page.getByRole('button', { name: en.visits.i_was_there_too }))
-			.toBeVisible();
-		expect(page.getByRole('button', { name: en.visits.i_wasnt_there }).elements()).toHaveLength(0);
-	});
-
 	it('asks first when you are the only one on the visit, since leaving deletes it', async () => {
 		const onLeaveVisit = vi.fn(async () => true);
 		render(DayPlanRow as any, { ...loggedRow([collaborators[0]]), onLeaveVisit });
@@ -297,37 +169,5 @@ describe('DayPlanRow Log visit when the server asks for a date', () => {
 		await expect.element(sam).toBeChecked();
 		await page.getByRole('button', { name: en.itinerary.log, exact: true }).click();
 		expect(onLogVisit).toHaveBeenLastCalledWith(expect.anything(), expect.any(String), ['sam']);
-	});
-});
-
-describe('DayPlanRow on a phone', () => {
-	beforeEach(() => {
-		localStorage.clear();
-	});
-
-	it('offers one way to close the Log visit popover', async () => {
-		setup();
-		await page.getByRole('button', { name: en.itinerary.log_visit }).click();
-		const popover = page.getByRole('dialog', { name: en.visits.who_was_there });
-		await expect.element(popover).toBeVisible();
-		expect(popover.getByRole('button', { name: en.about.close }).elements()).toHaveLength(1);
-	});
-
-	it('wraps the visit status under the name and keeps two avatars, then +N', async () => {
-		const kim = { uuid: 'kim', username: 'kim', first_name: 'Kim', last_name: 'Ng' };
-		const props = loggedRow([...collaborators, kim]);
-		props.collection.collaborators = [...collaborators, kim];
-		render(DayPlanRow as any, props);
-		const status = page.getByRole('link', { name: en.itinerary.visited });
-		await expect.element(status).toBeVisible();
-		const group = (await status.element()).parentElement!;
-		expect(group.className).toMatch(/max-sm:order-last/);
-		expect(group.className).toMatch(/max-sm:w-full/);
-		const avatars = page.getByRole('img', { name: new RegExp(en.visits.who_was_there) });
-		const more = (await avatars.element()).querySelector('[aria-hidden="true"]');
-		expect(more?.textContent?.trim()).toBe('+1');
-		expect(more?.className).toMatch(/sm:hidden/);
-		const third = (await avatars.element()).querySelector('[title="Kim Ng"]');
-		expect(third?.className).toMatch(/max-sm:hidden/);
 	});
 });

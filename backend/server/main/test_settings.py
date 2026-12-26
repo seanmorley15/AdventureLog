@@ -21,6 +21,10 @@ ACCOUNT_PASSWORD_MIN_LENGTH = 10
 AUTH_PASSWORD_VALIDATORS_ENABLED = False
 AUTH_PASSWORD_VALIDATORS = []
 
+# Nearly every test creates users. The production hasher is slow on purpose (over 0.1 s a password),
+# which made up more than half of the suite's running time.
+PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+
 # Location.save starts a geocode thread that outlives the test transaction.
 DISABLE_BACKGROUND_GEOCODE = True
 

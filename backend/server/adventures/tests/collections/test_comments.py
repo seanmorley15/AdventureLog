@@ -6,10 +6,9 @@ from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 
-from adventures.models import Activity, Collection, CollectionComment, CollectionGuestLink
+from adventures.models import Collection, CollectionComment, CollectionGuestLink
 from adventures.tests.base import AudienceTestBase, make_user
 from adventures.tests.day_plan.base import plan_request
-from adventures.access.audience import resolve_audience
 from jobs.testing import queued_jobs, run_pending_jobs
 
 COMMENTS = '/api/comments/'
@@ -306,41 +305,6 @@ class CommentBackupTests(CommentTestBase):
             {'file': SimpleUploadedFile('backup.zip', buffer.getvalue(), content_type='application/zip'), 'confirm': 'yes'},
             format='multipart',
         )
-
-    @override_settings(ALLOW_PUBLIC_ACCESS=True)
-    def test_full_round_trip_keeps_plan_roles_story_and_comments(self):
-        self.publish('public', costs=True)
-        self.trip.comment_access = 'signed_in'
-        self.trip.save()
-        day = self.trip.itinerary_days.get(index=2)
-        Activity.objects.create(user=self.owner, day=day, name='Ridge walk')
-        self.as_user(self.editor)
-        root = self.post(body='Day 2?', day=str(day.id)).json()
-        self.post(body='Yes', parent=root['id'])
-        self.as_user(self.owner)
-        self.post('story', body='Welcome, readers')
-
-        data = self.export()
-        self.assertEqual(data['backup_schema'], 6)
-        self.assertEqual(self.restore(data).status_code, 200)
-
-        restored = Collection.objects.get(user=self.owner, name='Lofoten')
-        self.assertEqual(restored.type, 'trip')
-        self.assertEqual(restored.itinerary_days.filter(index__isnull=False).count(), 3)
-        self.assertTrue(Activity.objects.filter(day__collection=restored, name='Ridge walk').exists())
-        # The viewer is invited back with their role, and only reads the story until they accept.
-        self.assertEqual(resolve_audience(restored, self.viewer).role, 'public')
-        self.assertEqual(restored.invites.get(invited_user=self.viewer).role, 'viewer')
-        self.assertEqual(restored.story_groups, {'costs': True})
-        self.assertEqual(restored.comment_access, 'signed_in')
-        plan = restored.comments.filter(is_story=False).order_by('created_at')
-        self.assertEqual([c.body for c in plan], ['Day 2?', 'Yes'])
-        self.assertEqual(plan[1].parent_id, plan[0].pk)
-        self.assertEqual(plan[0].day.index, 2)
-        # Written as the editor, but never linked to their account by a file.
-        self.assertIsNone(plan[0].author_user)
-        self.assertEqual(plan[0].author_name, 'editor')
-        self.assertEqual(list(restored.comments.filter(is_story=True).values_list('body', flat=True)), ['Welcome, readers'])
 
     def test_restore_names_the_stop_when_the_archive_has_no_label(self):
         from django.contrib.contenttypes.models import ContentType

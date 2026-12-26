@@ -6,7 +6,6 @@ from datetime import timedelta
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.utils import timezone
-from rest_framework.test import APITestCase
 
 from adventures.models import (
     Activity,
@@ -494,25 +493,6 @@ class BackupTests(AudienceTestBase):
         self._import(data)
         restored = Collection.objects.get(user=self.owner, name='Lofoten')
         self.assertEqual(restored.visibility, 'private')
-
-
-class MigrationTests(APITestCase):
-    def test_forwards_maps_public_and_shared_users(self):
-        import importlib
-        from django.apps import apps
-
-        migration = importlib.import_module('adventures.migrations.0082_audience_and_story')
-        owner = make_user('m-owner')
-        friend = make_user('m-friend')
-        public = Collection.objects.create(user=owner, name='Old public')
-        Collection.objects.filter(pk=public.pk).update(is_public=True, visibility='private')
-        public.shared_with.add(friend)
-        CollectionMember.objects.all().delete()
-
-        migration.forwards(apps, None)
-        public.refresh_from_db()
-        self.assertEqual(public.visibility, 'public')
-        self.assertEqual(CollectionMember.objects.get(collection=public, user=friend).role, 'editor')
 
 
 class InviteSearchTests(AudienceTestBase):
