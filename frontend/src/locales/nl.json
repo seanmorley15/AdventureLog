@@ -1212,7 +1212,9 @@
 		"review_marked": "{count, plural, one {# locatie} other {# locaties}} gemarkeerd als bezocht.",
 		"review_skipped_no_day": "{count, plural, one {# locatie} other {# locaties}} zonder dag in het plan overgeslagen.",
 		"review_who_went": "Iedereen die u kiest gaat op het bezoek aan elk van de {count, plural, one {# locatie} other {# locaties}} die u markeert.",
-		"review_mark_failed": "Kon {name} niet markeren als bezocht: {error}"
+		"review_mark_failed": "Kon {name} niet markeren als bezocht: {error}",
+		"trip_timezone_unset": "Voor deze reis is nog geen tijdzone ingesteld dus geplande tijden tonen voor iedereen dezelfde klok. Kies er een om die in te stellen.",
+		"existing_place_added": "Uw bestaande {name} is toegevoegd aan deze collectie"
 	},
 	"notes": {
 		"content": "Inhoud",
@@ -1268,7 +1270,8 @@
 		"departure_code": "Vertrekcode",
 		"departure_date": "Vertrekdatum",
 		"departure_timezone": "Vertrektijdzone",
-		"codes": "Codes"
+		"codes": "Codes",
+		"save_failed": "Kon het transport niet opslaan. Probeer opnieuw."
 	},
 	"search": {
 		"cities": "Steden",
@@ -1291,7 +1294,9 @@
 			"users": "Ga naar Gebruikers",
 			"users_desc": "Blader door openbare profielen",
 			"worldtravel": "Ga naar Wereldreizen",
-			"worldtravel_desc": "Volg landen, regio's en steden"
+			"worldtravel_desc": "Volg landen, regio's en steden",
+			"dashboard": "Ga naar Dashboard",
+			"dashboard_desc": "Bekijk uw reizen en statistieken in een oogopslag"
 		},
 		"close": "Dichtbij",
 		"empty_prompt_desc": "Vind locaties, collecties, notities, transport, wereldreisbestemmingen en gebruikers vanaf één plek.",
@@ -1410,7 +1415,8 @@
 		"show_controls": "Toon kaartbesturing",
 		"hide_image_pins": "Verberg speld afbeeldingen",
 		"show_image_pins": "Toon speld afbeeldingen",
-		"new_location_here": "Nieuwe locatie hier"
+		"new_location_here": "Nieuwe locatie hier",
+		"activity_tracks": "Activiteitsporen"
 	},
 	"share": {
 		"no_users_shared": "Er zijn geen gebruikers gedeeld",
@@ -1569,7 +1575,16 @@
 		"role_editor_warning": "Iedereen met deze link kan het plan wijzigen.",
 		"add_to_visits_choose": "Kies de bezoeken waaraan {name} deelnam. Ze ontvangen een melding en kunnen zichzelf wissen.",
 		"already_on_visit": "{name} neemt al deel",
-		"add_to_n_visits": "{count, plural, =0 {Toevoegen aan bezoeken} one {Voeg toe aan # bezoek} other {Voeg toe aan # bezoeken}}"
+		"add_to_n_visits": "{count, plural, =0 {Toevoegen aan bezoeken} one {Voeg toe aan # bezoek} other {Voeg toe aan # bezoeken}}",
+		"group_visit_notes_hint": "Notities van de bezoeken van deze reis waaraan u deelnam. Lezers zien ze alleen als ze uw profiel kunnen zien.",
+		"role_chip_editor": "Bewerker",
+		"role_chip_viewer": "Kijker · kan lezen en deelnemen aan bezoeken",
+		"reset_link": "Link opnieuw maken",
+		"reset_link_title": "De ongenoemde link opnieuw maken?",
+		"reset_link_warning": "Mensen met de huidige link zullen toegang verliezen.",
+		"link_reset_done": "Nieuwe link klaar. De oude link werkt niet meer.",
+		"story_always_included": "Altijd inclusief: foto's, verblijf- en transportnamen en -datums en dagnotities.",
+		"group_visit_notes": "Bezoeknotities"
 	},
 	"profile": {
 		"member_since": "Lid sinds",
@@ -1719,7 +1734,7 @@
 		"personal_record": "Persoonlijke recordafstand",
 		"quick_links": "Snelle links",
 		"recently_updated": "Recent geüpdated",
-		"stats_error": "We konden uw dashboarddata niet laden. Probeer de pagina te verversen.",
+		"stats_error": "We konden uw dashboardgegevens niet laden. Probeer de pagina te verversen.",
 		"no_upcoming_trips": "Nog geen aankomende reizen gepland.",
 		"no_active_trip": "Geen reis onderweg op dit moment.",
 		"no_recent_locations": "Nog geen bezochte locaties.",
@@ -1728,7 +1743,9 @@
 		"pending_invites": "Uitnodigingen in afwachting",
 		"my_collections": "Mijn Collecties",
 		"view_profile": "Bekijk profiel",
-		"hero_trip_empty_desc": "Zet een collectie op poten en begin met plannen maken voor uw volgende vakantie om aan alles te ontsnappen"
+		"hero_trip_empty_desc": "Zet een collectie op poten en begin met plannen maken voor uw volgende vakantie om aan alles te ontsnappen",
+		"new_trip": "Nieuwe reis",
+		"explore_map": "Ontdek de kaart"
 	},
 	"immich": {
 		"api_key": "Immich API-sleutel",
@@ -1881,7 +1898,10 @@
 		"export_error": "Kalender kon niet geëxporteerd worden.",
 		"more_events": "+{count} meer",
 		"type_stop": "Stoppunten op deze reis",
-		"type_activity": "Activiteiten op deze reis"
+		"type_activity": "Activiteiten op deze reis",
+		"download_trip_ics": "Download kalender (.ics)",
+		"trip_timezone": "Tijdzone van reis",
+		"trip_timezone_desc": "Elke gebeurtenis wordt getoond in de tijdzone van de reis ({timezone})."
 	},
 	"locations": {
 		"location": "Locatie",
@@ -1890,7 +1910,11 @@
 		"my_locations": "Mijn locaties",
 		"best_happened_at": "Het beste gebeurde om",
 		"name_required": "Een naam is vereist",
-		"owned_by_collection_owner": "{owner} zal deze locatie bezitten"
+		"owned_by_collection_owner": "{owner} zal deze locatie bezitten",
+		"save_failed": "Locatie opslaan mislukt",
+		"add_to_collection_optional": "Voeg toe aan collectie (optioneel)",
+		"no_collection": "Niet in een collectie",
+		"public_owner_only": "Alleen {owner} kan wijzigen of deze locatie openbaar is."
 	},
 	"invites": {
 		"accept": "Accepteren",
@@ -1946,7 +1970,9 @@
 		"trip_costs": "Reiskosten",
 		"no_items": "Nog geen items in deze collectie",
 		"search_items": "Doorzoek locaties, verblijfplaatsen, notities...",
-		"day_numbers": "Dagnummers"
+		"day_numbers": "Dagnummers",
+		"cost_actual": "Uitgegeven",
+		"cost_expected": "Verwacht"
 	},
 	"common": {
 		"show_less": "Verberg details",
@@ -2109,7 +2135,34 @@
 		"you_lowercase": "u",
 		"log_with": "Met {names}",
 		"change": "Wijzigen",
-		"change_who_went": "Wijzig wie is gegaan"
+		"change_who_went": "Wijzig wie is gegaan",
+		"night_of": "Nacht {n} van {totaal}",
+		"visited_by_others": "Bezocht door anderen",
+		"visited_by": "Bezocht door {names}",
+		"visit_planned": "Gepland",
+		"ask_editor_to_mark": "Vraag een bewerker om het als bezocht te markeren",
+		"remove_stop_title": "Wis {name} uit het plan?",
+		"remove_stop_keeps_visit_with": "Het bezoek op {date} ({who}) blijft in de geschiedenis van de reis.",
+		"remove_stop_keeps_visit": "Het bezoek op {date} blijft in de geschiedenis van de reis.",
+		"remove_stop_keeps_visit_undated": "Dit bijbehorende bezoek blijft in de geschiedenis van de reis.",
+		"remove_stop_delete_visit": "Verwijder ook het bezoek, de bijbehorende foto's, notities en activiteiten",
+		"remove_stop_and_visit": "Wis en verwijder bezoek",
+		"visit_undo_too_late": "Het is niet meer mogelijk dit ongedaan te maken. Alleen de eigenaar van de locatie kan hhet bezoek nog verwijderen.",
+		"booked_not_on_day": "{when} geboekt · niet op een dag",
+		"moved_records": "Verplaatst: {names}",
+		"moved_records_more": "Verplaatst: {names} + nog {count}",
+		"day_n_after_trip": "Dag {n} · na de reis",
+		"all_day": "Hele dag",
+		"move_to_day": "Verplaats naar dag…",
+		"move_to_today": "Verplaats naar vandaag",
+		"position_in_day": "Positie op de dag",
+		"position_first": "Eerste op de dag",
+		"position_last": "Laatste op de dag",
+		"delete_named_day_title": "Verwijder {day}?",
+		"delete_named_day_body": "Deze dag heeft een naam of beschrijving die ermee verloren zal gaan.",
+		"directions": "Routebeschrijving",
+		"added_outside_trip": "Opgeslagen in Ideeën, niet op een dag. Het start niet op de dagen van de reis.",
+		"added_not_placed": "Toegevoegd aan Ideeën maar kon het niet plaatsen op Dag {n}. U kan het vanaf Ideeën verplaatsen."
 	},
 	"api_keys": {
 		"copied": "Gekopieerd!",
@@ -2151,7 +2204,8 @@
 		"share_externally": "Extern delen",
 		"share_image_failed": "Kan gedeelde afbeelding niet genereren",
 		"share_native": "Deel…",
-		"share_native_failed": "Delen is mislukt"
+		"share_native_failed": "Delen is mislukt",
+		"unlisted_notice_collection": "Deze collectie staat niet op lijsten. Iedereen met deze link of QR code kan het verhaal lezen."
 	},
 	"images": {
 		"map_pin_title": "Fotolocatie",
@@ -2344,7 +2398,8 @@
 		"tab_private_title": "Dit is een voorbeeldweergave van het verhaal",
 		"tab_private_owner": "Het is privé. Publiceer het om een link te krijgen die iedereen kan openen. Locaties blijven privé. Alleen wat u inschakeld wordt getoond.",
 		"tab_private_member": "Het is privé. De eigenaar kan het publiceren als een deelbare pagina.",
-		"load_failed": "Het verhaal kon niet geladen worden."
+		"load_failed": "Het verhaal kon niet geladen worden.",
+		"visit_on": "Bezoek op {date}"
 	},
 	"comments": {
 		"tab": "Discussie",
@@ -2386,7 +2441,10 @@
 		"on_plan": "in het plan",
 		"inbox_title": "Inbox",
 		"inbox_empty": "Niets nieuws. Opmerkingen op uw reizen en bezoeken waaraan u bent toegevoegd worden hier getoond.",
-		"inbox_load_failed": "Kon opmerkingen niet laden."
+		"inbox_load_failed": "Kon opmerkingen niet laden.",
+		"anchor_removed": "{name} (gewist)",
+		"removed_suffix": "(gewist)",
+		"load_more": "Meer laden"
 	},
 	"activity": {
 		"title": "Activiteit",
@@ -2528,7 +2586,9 @@
 		"save_changes": "Wijzigingen opslaan",
 		"started": "Gestart",
 		"edit_activity": "Activiteit bewerken",
-		"delete_activity": "Activiteit verwijderen"
+		"delete_activity": "Activiteit verwijderen",
+		"load_more": "Meer laden",
+		"reconnect_strava": "Herverbinden met Strava"
 	},
 	"merge_copies": {
 		"dismiss": "Afwijzen",
@@ -2550,7 +2610,9 @@
 		"reason_other_travelers": "Iemand anders heeft deelgenomen aan deze bezoeken.",
 		"reason_changed_notes": "U wijzigde de notities op één van deze bezoeken.",
 		"reason_own_files": "Het bevat eigen foto's, bestanden of sporen.",
-		"reason_in_collections": "Het is in één van uw collecties."
+		"reason_in_collections": "Het is in één van uw collecties.",
+		"reason_changed_rating": "U heeft een van de bijbehorende bezoeken anders gewaardeerd.",
+		"reason_changed_cost": "U heeft een andere prijs voor een van de bijbehorende bezoeken geregistreerd."
 	},
 	"traveler_impact": {
 		"checking": "Controleren voor wie dit gevolgen heeft…",
@@ -2578,7 +2640,8 @@
 		"privacy_invites": "{count, plural, one {# uitnodiging die u nog niet heeft beantwoord wordt geannuleerd.} other {# uitnodigingen die u nog niet heeft beantwoord worden geannuleerd.}}",
 		"privacy_visits_deleted": "{count, plural, one {# bezoek waar alleen u mee reisde is verwijderd van de originele plaats.} other {# bezoeken waar alleen u mee reisde is verwijderd van de originele plaats.}}",
 		"privacy_confirm": "Uw profiel privé maken?",
-		"others_keep_visits": "Alle anderen behouden de bezoeken waaraan ze deelnamen."
+		"others_keep_visits": "Alle anderen behouden de bezoeken waaraan ze deelnamen.",
+		"account_collection_copies": "Collecties waarvan u een lid bent behouden {count, plural, one {# kopie} other {kopiën}} van uw locaties samen met de bezoeken van anderen."
 	},
 	"notifications": {
 		"removed_you_from_unnamed": "{copied, plural, =0 {{name} heeft u verwijderd uit een reis.} een {{name} heeft u verwijderd uit een reis. # locatie is gekopieerd naar uw account.} other {{name} heeft u verwijderd uit een reis. # locaties zijn gekopieerd naar uw account.}}",
@@ -2622,7 +2685,11 @@
 		"remove_me_from_selected": "Verwijder mij uit het geselecteerde",
 		"only_traveler_warning": "Uzelf verwijderen verwijdert ook dit bezoek",
 		"left_visits": "{count, plural, one {U bent uit # bezoek weg.} other {U bent uit # bezoeken weg.}}",
-		"deleted_visits": "{count, plural, one {# bezoek waaraan alleen u deelnam is verwijderd.} other {# bezoeken waaraan alleen u deelnam zijn verwijderd.}}"
+		"deleted_visits": "{count, plural, one {# bezoek waaraan alleen u deelnam is verwijderd.} other {# bezoeken waaraan alleen u deelnam zijn verwijderd.}}",
+		"deleted_trip": "{name} heeft {trip} verwijderd",
+		"accepted_invite": "{name} heeft uw uitnodiging voor {trip} geaccepteerd",
+		"declined_invite": "{name} heeft uit uitnodiging voor {trip} afgeslagen",
+		"left_trip": "{name} heeft {trip} verlaten"
 	},
 	"copy_location": {
 		"move_visits_hint": "Uw bezoeken verplaatsen naar uw kopie, samen met uw foto's en activiteiten, en u wordt weggehaald van het origineel. Een bezoek waaraan niemand anders deel name wordt verwijderd uit het origineel.",
@@ -2653,7 +2720,17 @@
 		"companions_hint": "Samen met iemand reizen die geen account heeft? Benoem ze in de bezoeknotities.",
 		"selected_count": "{count} van {total} geselecteerd",
 		"did_you_go": "U bent toegevoegd aan dit bezoek voordat het plaatsvond. Bent u gegaan?",
-		"not_confirmed": "not niet bevestigd"
+		"not_confirmed": "not niet bevestigd",
+		"marked_from_plan": "Bezoeken op deze reis zijn gemarkeerd op het reisplan.",
+		"from_trip": "Van {trip}",
+		"rated_visits": "{count, plural, one {# bezoek} other {# bezoeken}}",
+		"visit_rating": "Uw waardering van dit bezoek",
+		"visit_cost": "Wat het kostte",
+		"rate_stars": "{count, plural, one {# ster} other {# sterren}}",
+		"add_visit_details": "Voeg bezoekdetails toe",
+		"add_photos": "Voeg foto's toe",
+		"visit_photo": "Bezoekfoto {number}",
+		"photo_from_visit": "Van het bezoek op {date}"
 	},
 	"api_errors": {
 		"visit_has_travelers": "Anderen namen ook deel aan dit bezoek. Verwijder het voor iedereen om het te verwijderen.",
@@ -2666,6 +2743,7 @@
 		"traveler_removal_not_allowed": "Alleen de locatie-eigenaar of wie het bezoek heeft gemarkeers kan er andere mensen uit zetten. U kan uzelf uit het bezoek zetten.",
 		"visit_not_editable": "U kan dit bezoek niet wijzigen: u kan niemand zien die eraan deelnam.",
 		"not_pending": "Er is niets om te bevestigen tijdens dit bezoek.",
-		"visit_not_in_trip": "Één van de gekozen bezoeken is geen onderdeel van deze reis."
+		"visit_not_in_trip": "Één van de gekozen bezoeken is geen onderdeel van deze reis.",
+		"owner_not_in_collection": "Deze locatie is van iemand die geen deel neemt aan deze collectie en kan dus niet worden toegevoegd."
 	}
 }
