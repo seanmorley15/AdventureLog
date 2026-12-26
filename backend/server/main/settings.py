@@ -250,18 +250,36 @@ SESSION_COOKIE_NAME = 'sessionid'
 SESSION_COOKIE_SECURE = FRONTEND_URL.startswith('https')
 CSRF_COOKIE_SECURE = FRONTEND_URL.startswith('https')
 
-# Dynamically determine cookie domain to support subdomains while avoiding IPs
-hostname = urlparse(FRONTEND_URL).hostname
-is_ip_address = hostname.replace('.', '').isdigit()
-is_single_label = '.' not in hostname  # single-label hostnames (e.g., "localhost")
+def _cookie_domain(frontend_url):
+    """
+    The Domain attribute of the session and CSRF cookies, chosen by COOKIE_DOMAIN.
 
-if is_ip_address or is_single_label:
-    SESSION_COOKIE_DOMAIN = None
-    CSRF_COOKIE_DOMAIN = None
-else:
+    - unset or empty (default): the registrable parent domain of FRONTEND_URL, so the
+      cookies reach a frontend and backend on different subdomains. IPs and single-label
+      hostnames get host-only cookies.
+    - host: host-only cookies. Use it when other apps run on sibling subdomains, or when
+      the parent domain is a non-public TLD or a public suffix.
+    - any other value: used as the Domain attribute as given (e.g. .example.com).
+
+    The frontend reads the same variable, so set it on both containers.
+    """
+    override = getenv('COOKIE_DOMAIN', '').strip()
+    if override.lower() == 'host':
+        return None
+    if override:
+        return override
+
+    hostname = urlparse(frontend_url).hostname
+    is_ip_address = hostname.replace('.', '').isdigit()
+    is_single_label = '.' not in hostname  # single-label hostnames (e.g., "localhost")
+    if is_ip_address or is_single_label:
+        return None
     cookie_domain = get_sld(hostname)
-    SESSION_COOKIE_DOMAIN = f".{cookie_domain}" if cookie_domain else hostname
-    CSRF_COOKIE_DOMAIN = SESSION_COOKIE_DOMAIN
+    return f".{cookie_domain}" if cookie_domain else hostname
+
+
+SESSION_COOKIE_DOMAIN = _cookie_domain(FRONTEND_URL)
+CSRF_COOKIE_DOMAIN = SESSION_COOKIE_DOMAIN
 
 
 # ---------------------------------------------------------------------------
