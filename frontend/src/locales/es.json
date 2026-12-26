@@ -628,7 +628,8 @@
 		"transport_end": "Llegada",
 		"delete_location_short": "Eliminar ubicación",
 		"location_delete_failed": "No se ha podido eliminar esta ubicación.",
-		"leave_take_uploads_on": "Se mueven a tus copias y mantienen las visitas que has compartido. Las fotos y archivos que otros usuarios han añadido se mantienen donde están."
+		"leave_take_uploads_on": "Se mueven a tus copias y mantienen las visitas que has compartido. Las fotos y archivos que otros usuarios han añadido se mantienen donde están.",
+		"show": "Mostrar"
 	},
 	"worldtravel": {
 		"no_countries_found": "No se encontraron países",
