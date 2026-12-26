@@ -15,9 +15,8 @@ export function resolveThemeColor(cssVarName: string, fallback: string): string 
 	el.style.left = '-99999px';
 	el.style.top = '-99999px';
 
-	// DaisyUI v5 theme vars are typically like: `--color-primary: oklch(...);`
-	// If we ever get a raw OKLCH triplet, wrap it.
-	const candidate = raw.includes('(') ? raw : `oklch(${raw})`;
+	// daisyUI's themes use `oklch(...)`, ours also hex codes. A bare OKLCH triplet needs wrapping.
+	const candidate = /^[\d.]+%?\s/.test(raw) ? `oklch(${raw})` : raw;
 	el.style.color = candidate;
 
 	document.body.appendChild(el);

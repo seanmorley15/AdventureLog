@@ -1,28 +1,31 @@
 <script lang="ts">
-	import { run } from 'svelte/legacy';
-
 	import { goto } from '$app/navigation';
 	import CountryCard from '#lib/components/cards/CountryCard.svelte';
-	import { matchesName } from '#lib/worldtravel.js';
+	import {
+		ROWS,
+		countryStatus,
+		groupBySubregion,
+		localName,
+		matchesName,
+		toPoints
+	} from '#lib/worldtravel.js';
 	import ClusterMap from '#lib/components/ClusterMap.svelte';
 	import type { Country } from '#lib/types.js';
 	import type { PageData } from './$types';
 	import { t } from 'svelte-i18n';
-	import type { ClusterOptions } from 'svelte-maplibre';
 
 	// Icons
 	import FilterSection from '#lib/components/shared/FilterSection.svelte';
 	import ListPage from '#lib/components/shared/ListPage.svelte';
-	import Tabs from '#lib/components/shared/Tabs.svelte';
-	import TravelProgress from '#lib/components/worldtravel/TravelProgress.svelte';
+	import ListControls from '#lib/components/worldtravel/ListControls.svelte';
+	import ShowMore from '#lib/components/worldtravel/ShowMore.svelte';
 	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import Dice from '~icons/mdi/dice-multiple';
 	import Globe from '~icons/mdi/earth';
-	import Search from '~icons/mdi/magnify';
+	import ChevronRight from '~icons/mdi/chevron-right';
 	import Map from '~icons/mdi/map';
 	import Pin from '~icons/mdi/map-marker';
 	import Check from '~icons/mdi/check-circle';
-	import Progress from '~icons/mdi/progress-check';
 	import Cancel from '~icons/mdi/cancel';
 	import { normalizeBasemapType } from '#lib';
 
@@ -31,211 +34,76 @@
 	}
 
 	let { data }: Props = $props();
-	let searchQuery: string = $state('');
-	let filteredCountries: Country[] = $state([]);
 	const allCountries: Country[] = $derived(data.props?.countries || []);
-	let worldSubregions: string[] = $derived(
-		[
-			...new Set(
-				allCountries
-					.map((country) => country.subregion)
-					.filter((subregion): subregion is string => subregion !== null)
-			)
-		].filter((subregion) => subregion !== '')
+	const worldSubregions = $derived(
+		[...new Set(allCountries.map(({ subregion }) => subregion || ''))].filter(Boolean).sort()
 	);
-	let showMap: boolean = $state(false);
-	let showGlobeSpin: boolean = $state(false);
 
-	type VisitStatus = 'not_visited' | 'partial' | 'complete';
+	let query = $state('');
+	let tab = $state('all');
+	let subregion = $state('');
+	let limit = $state(ROWS);
+	/** The parts of the world that are unfolded. */
+	let openGroups: string[] = $state([]);
+	let showMap = $state(false);
+	let showGlobeSpin = $state(false);
 
-	type CountryFeatureProperties = {
-		id: string;
-		name: string;
-		country_code: string;
-		visitStatus: VisitStatus;
-		num_visits: number;
-		num_regions: number;
-	};
+	const withStatus = (status: string) =>
+		allCountries.filter((country) => countryStatus(country) === status);
+	const complete = $derived(withStatus('complete'));
+	const partial = $derived(withStatus('partial'));
+	const visitedCount = $derived(complete.length + partial.length);
 
-	type CountryFeature = {
-		type: 'Feature';
-		geometry: {
-			type: 'Point';
-			coordinates: [number, number];
-		};
-		properties: CountryFeatureProperties;
-	};
-
-	type CountryFeatureCollection = {
-		type: 'FeatureCollection';
-		features: CountryFeature[];
-	};
-	const COUNTRY_SOURCE_ID = 'worldtravel-countries';
-	const countryClusterOptions: ClusterOptions = {
-		radius: 300,
-		maxZoom: 5,
-		minPoints: 1
-	};
-
-	let countriesGeoJson: CountryFeatureCollection = $state({
-		type: 'FeatureCollection',
-		features: []
-	});
-
-	function parseCoordinate(value: number | string | null | undefined): number | null {
-		if (value === null || value === undefined) {
-			return null;
-		}
-
-		const numeric = typeof value === 'number' ? value : Number(value);
-		return Number.isFinite(numeric) ? numeric : null;
-	}
-
-	function getCountryCoordinates(country: Country): [number, number] | null {
-		const latitude = parseCoordinate(country.latitude);
-		const longitude = parseCoordinate(country.longitude);
-
-		if (latitude === null || longitude === null) {
-			return null;
-		}
-
-		return [longitude, latitude];
-	}
-
-	function getVisitStatus(country: Country): VisitStatus {
-		if (country.num_visits === 0) {
-			return 'not_visited';
-		}
-		if (country.num_regions > 0 && country.num_visits >= country.num_regions) {
-			return 'complete';
-		}
-		return 'partial';
-	}
-
-	function countryToFeature(country: Country, coordinates: [number, number]): CountryFeature {
-		const visitStatus = getVisitStatus(country);
-		return {
-			type: 'Feature',
-			geometry: {
-				type: 'Point',
-				coordinates
-			},
-			properties: {
-				id: country.country_code,
-				name: country.name,
-				country_code: country.country_code,
-				visitStatus,
-				num_visits: country.num_visits,
-				num_regions: country.num_regions
-			}
-		};
-	}
-
-	function getVisitStatusClass(status: VisitStatus): string {
-		switch (status) {
-			case 'not_visited':
-				return 'bg-red-200';
-			case 'complete':
-				return 'bg-green-200';
-			default:
-				return 'bg-blue-200';
-		}
-	}
-
-	function getMarkerProps(feature: any): CountryFeatureProperties | null {
-		if (!feature) {
-			return null;
-		}
-
-		return feature.properties ?? null;
-	}
-
-	function markerClassResolver(props: { visitStatus?: string } | null): string {
-		if (!props?.visitStatus) {
-			return '';
-		}
-
-		if (
-			props.visitStatus === 'not_visited' ||
-			props.visitStatus === 'partial' ||
-			props.visitStatus === 'complete'
-		) {
-			return getVisitStatusClass(props.visitStatus);
-		}
-
-		return '';
-	}
-
-	function handleMarkerSelect(event: CustomEvent<{ countryCode?: string }>) {
-		const countryCode = event.detail.countryCode;
-		if (!countryCode) {
-			return;
-		}
-
-		goto(`/worldtravel/${countryCode}`);
-	}
-
-	let filterOption: string = $state('all');
-	let subRegionOption: string = $state('');
-
-	// Statistics
-	let totalCountries = $derived(allCountries.length);
-	let visitedCountries = $derived(allCountries.filter((country) => country.num_visits > 0).length);
-	let completeCountries = $derived(
-		allCountries.filter((country) => country.num_visits === country.num_regions).length
-	);
-	let partialCountries = $derived(
+	const matching = $derived(
 		allCountries.filter(
-			(country) => country.num_visits > 0 && country.num_visits < country.num_regions
-		).length
+			(country) =>
+				(tab === 'all' || countryStatus(country) === tab) &&
+				(!subregion || country.subregion === subregion) &&
+				(!query.trim() || matchesName(query.trim(), country.name, country.native_name))
+		)
 	);
-	let notVisitedCountries = $derived(
-		allCountries.filter((country) => country.num_visits === 0).length
+	const visited = $derived(matching.filter(({ num_visits }) => num_visits > 0));
+	const notVisited = $derived(matching.filter(({ num_visits }) => num_visits === 0));
+	// Looking for something shows it at once; otherwise what is left waits folded, by part of the world.
+	const searching = $derived(Boolean(query.trim() || subregion));
+	const rows = $derived(searching ? [...visited, ...notVisited] : visited);
+	const groups = $derived(
+		searching ? [] : groupBySubregion(notVisited, $t('worldtravel.elsewhere'))
 	);
 
-	run(() => {
-		if (searchQuery === '') {
-			filteredCountries = allCountries;
-		} else {
-			filteredCountries = allCountries.filter((country) =>
-				matchesName(searchQuery, country.name, country.native_name)
-			);
-		}
+	// Where you have been, unless you ask for more or have not been anywhere yet.
+	const points = $derived(
+		toPoints(searching || visited.length === 0 ? matching : visited, (country) => ({
+			name: country.name,
+			country_code: country.country_code,
+			flag_url: country.flag_url,
+			visited: country.num_visits > 0
+		}))
+	);
 
-		if (filterOption === 'partial') {
-			filteredCountries = filteredCountries.filter(
-				(country) => country.num_visits > 0 && country.num_visits < country.num_regions
-			);
-		} else if (filterOption === 'complete') {
-			filteredCountries = filteredCountries.filter(
-				(country) => country.num_visits === country.num_regions
-			);
-		} else if (filterOption === 'not') {
-			filteredCountries = filteredCountries.filter((country) => country.num_visits === 0);
-		}
+	function show(change: { tab?: string; query?: string; subregion?: string }) {
+		tab = change.tab ?? tab;
+		query = change.query ?? query;
+		subregion = change.subregion ?? subregion;
+		limit = ROWS;
+	}
 
-		if (subRegionOption !== '') {
-			filteredCountries = filteredCountries.filter(
-				(country) => country.subregion === subRegionOption
-			);
-		}
-	});
+	function clearFilters() {
+		show({ tab: 'all', query: '', subregion: '' });
+	}
 
-	run(() => {
-		countriesGeoJson = {
-			type: 'FeatureCollection',
-			features: filteredCountries
-				.map((country) => {
-					const coordinates = getCountryCoordinates(country);
-					if (!coordinates) {
-						return null;
-					}
-
-					return countryToFeature(country, coordinates);
-				})
-				.filter((feature): feature is CountryFeature => feature !== null)
-		};
-	});
+	// Going back from a country finds the list as it was left.
+	export const snapshot = {
+		capture: () => ({ query, tab, subregion, limit, openGroups, showMap }),
+		restore: (was: {
+			query: string;
+			tab: string;
+			subregion: string;
+			limit: number;
+			openGroups: string[];
+			showMap: boolean;
+		}) => ({ query, tab, subregion, limit, openGroups, showMap } = was)
+	};
 
 	// when isGlobeSpin is enabled, fetch /api/globe-spin/
 	type GlobeSpinData = {
@@ -269,12 +137,6 @@
 			isLoadingGlobeSpin = false;
 		}
 	}
-
-	function clearFilters() {
-		searchQuery = '';
-		filterOption = 'all';
-		subRegionOption = '';
-	}
 </script>
 
 <svelte:head>
@@ -284,18 +146,18 @@
 <ListPage
 	title={$t('navbar.worldtravel')}
 	icon={Globe}
-	subtitle="{totalCountries} {$t('worldtravel.countries')}"
+	subtitle={$t('worldtravel.n_countries', { values: { count: allCountries.length } })}
 	stats={[
-		{ label: $t('adventures.visited'), value: visitedCountries, icon: Check, tone: 'text-success' },
+		{ label: $t('adventures.visited'), value: visitedCount, icon: Check, tone: 'text-success' },
 		{
 			label: $t('worldtravel.remaining'),
-			value: notVisitedCountries,
+			value: allCountries.length - visitedCount,
 			icon: Globe,
 			tone: 'text-base-content/60'
 		}
 	]}
-	filterCount={(searchQuery ? 1 : 0) + (subRegionOption ? 1 : 0)}
-	resultCount={filteredCountries.length}
+	filterCount={subregion ? 1 : 0}
+	resultCount={matching.length}
 	onClearFilters={clearFilters}
 >
 	{#snippet actions()}
@@ -334,40 +196,20 @@
 	{/snippet}
 
 	{#snippet controls()}
-		<Tabs
-			label={$t('adventures.status_filter')}
+		<ListControls
 			tabs={[
-				{ id: 'all', label: $t('adventures.all'), icon: Globe },
-				{
-					id: 'complete',
-					label: $t('worldtravel.complete'),
-					icon: Check,
-					count: completeCountries
-				},
-				{
-					id: 'partial',
-					label: $t('worldtravel.partial'),
-					icon: Progress,
-					count: partialCountries
-				},
-				{ id: 'not', label: $t('adventures.not_visited'), icon: Cancel }
+				{ id: 'all', label: $t('adventures.all') },
+				{ id: 'complete', label: $t('worldtravel.complete'), count: complete.length },
+				{ id: 'partial', label: $t('worldtravel.partial'), count: partial.length },
+				{ id: 'none', label: $t('adventures.not_visited') }
 			]}
-			value={filterOption}
-			onChange={(id) => (filterOption = id)}
+			bind:tab={() => tab, (tab) => show({ tab })}
+			bind:query={() => query, (query) => show({ query })}
+			placeholder={$t('worldtravel.search_countries')}
 		/>
 	{/snippet}
 
 	{#snippet filters()}
-		<FilterSection title={$t('navbar.search')} icon={Search}>
-			<input
-				type="search"
-				class="input w-full"
-				placeholder={$t('navbar.search')}
-				aria-label={$t('navbar.search')}
-				bind:value={searchQuery}
-			/>
-		</FilterSection>
-		<TravelProgress visited={visitedCountries} total={totalCountries} />
 		<FilterSection title={$t('adventures.region')} icon={Pin}>
 			<div class="flex flex-col">
 				<label class="filter-option">
@@ -375,21 +217,21 @@
 						type="radio"
 						name="region"
 						class="radio radio-primary"
-						checked={subRegionOption === ''}
-						onchange={() => (subRegionOption = '')}
+						checked={subregion === ''}
+						onchange={() => show({ subregion: '' })}
 					/>
 					<span class="text-sm leading-snug min-w-0">{$t('worldtravel.all_regions')}</span>
 				</label>
-				{#each worldSubregions as subregion}
+				{#each worldSubregions as part (part)}
 					<label class="filter-option">
 						<input
 							type="radio"
 							name="region"
 							class="radio radio-primary"
-							checked={subRegionOption === subregion}
-							onchange={() => (subRegionOption = subregion)}
+							checked={subregion === part}
+							onchange={() => show({ subregion: part })}
 						/>
-						<span class="text-sm leading-snug min-w-0">{subregion}</span>
+						<span class="text-sm leading-snug min-w-0">{part}</span>
 					</label>
 				{/each}
 			</div>
@@ -397,28 +239,36 @@
 	{/snippet}
 
 	<div class="space-y-4">
-		{#if visitedCountries === 0}
+		{#if visitedCount === 0}
 			<p class="text-sm text-base-content/70">{$t('worldtravel.no_visits_hint')}</p>
 		{/if}
 
 		<!-- Map Section -->
 		{#if showMap}
-			<div>
-				<div class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
-					<div class="card-body p-4">
-						<ClusterMap
-							geoJson={countriesGeoJson}
-							sourceId={COUNTRY_SOURCE_ID}
-							clusterOptions={countryClusterOptions}
-							basemapType={normalizeBasemapType(data.user?.map_style)}
-							mapClass="aspect-[16/10] w-full rounded-lg"
-							fitLevel="country"
-							on:markerSelect={handleMarkerSelect}
-							{getMarkerProps}
-							markerClass={markerClassResolver}
-						/>
-					</div>
-				</div>
+			<div class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+				<ClusterMap
+					geoJson={points}
+					sourceId="worldtravel-countries"
+					clusterOptions={{ radius: 550, maxZoom: 4, minPoints: 2 }}
+					basemapType={normalizeBasemapType(data.user?.map_style)}
+					mapClass="h-[min(28rem,60dvh)] w-full"
+					fitLevel="country"
+					on:markerSelect={({ detail }) => goto(`/worldtravel/${detail.countryCode}`)}
+				>
+					{#snippet marker({ markerProps })}
+						<button
+							type="button"
+							class={[
+								'block h-6 w-9 cursor-pointer overflow-hidden rounded-sm border-2 border-white shadow-md',
+								!markerProps.visited && 'opacity-60'
+							]}
+							title={markerProps.name}
+							aria-label={markerProps.name}
+						>
+							<img src={markerProps.flag_url} alt="" class="h-full w-full object-cover" />
+						</button>
+					{/snippet}
+				</ClusterMap>
 			</div>
 		{/if}
 
@@ -549,7 +399,7 @@
 			</div>
 		{/if}
 
-		{#if filteredCountries.length === 0}
+		{#if matching.length === 0}
 			<EmptyState
 				icon={Globe}
 				title={$t('worldtravel.no_countries_found')}
@@ -576,26 +426,124 @@
 					</div>
 				{/if}</EmptyState
 			>
-		{:else}
-			<div class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
-				<div
-					class="hidden xl:grid items-center gap-4 px-4 py-2.5 text-xs font-semibold text-base-content/70 bg-base-200/50 border-b border-base-300"
-					style="grid-template-columns: 3rem minmax(12rem, 1fr) 9rem 9rem 8rem 7rem 1.5rem"
-				>
-					<span></span>
-					<span class="first-letter:uppercase">{$t('worldtravel.countries')}</span>
-					<span>{$t('adventures.region')}</span>
-					<span>Capital</span>
-					<span>{$t('worldtravel.progress')}</span>
-					<span>{$t('adventures.visited')}</span>
-					<span></span>
+		{/if}
+
+		{#if rows.length > 0}
+			<section>
+				{#if !searching && tab === 'all'}
+					<div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+						<h2 class="text-xl font-bold">{$t('worldtravel.your_countries')}</h2>
+						<div class="flex min-w-40 flex-1 items-center gap-3 sm:max-w-xs">
+							<progress
+								class="progress h-2 flex-1 progress-primary"
+								value={visitedCount}
+								max={allCountries.length}
+								aria-label={$t('worldtravel.progress')}
+							></progress>
+							<span class="text-sm font-semibold text-primary">
+								{Math.round((visitedCount / allCountries.length) * 100)}%
+							</span>
+						</div>
+					</div>
+				{/if}
+				<div class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+					<div
+						class="hidden xl:grid items-center gap-4 px-4 py-2.5 text-xs font-semibold text-base-content/70 bg-base-200/50 border-b border-base-300"
+						style="grid-template-columns: 3rem minmax(12rem, 1fr) 9rem 9rem 8rem 7rem 1.5rem"
+					>
+						<span></span>
+						<span class="first-letter:uppercase">{$t('worldtravel.countries')}</span>
+						<span>{$t('adventures.region')}</span>
+						<span>{$t('worldtravel.capital')}</span>
+						<span>{$t('worldtravel.progress')}</span>
+						<span>{$t('adventures.visited')}</span>
+						<span></span>
+					</div>
+					<div class="divide-y divide-base-300/50">
+						{#each rows.slice(0, limit) as country (country.country_code)}
+							<CountryCard {country} />
+						{/each}
+					</div>
 				</div>
-				<div class="divide-y divide-base-300/50">
-					{#each filteredCountries as country (country.country_code)}
-						<CountryCard {country} />
+				<ShowMore bind:limit total={rows.length} />
+			</section>
+		{/if}
+
+		{#if groups.length > 0}
+			<section class={rows.length > 0 ? 'pt-4' : ''}>
+				{#if tab === 'all'}
+					<h2 class="mb-3 text-xl font-bold">{$t('worldtravel.other_countries')}</h2>
+				{/if}
+				<div
+					class="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm"
+				>
+					{#each groups as group (group.name)}
+						{@const open = openGroups.includes(group.name)}
+						<div>
+							<h3>
+								<button
+									type="button"
+									class="flex min-h-13 w-full cursor-pointer items-center gap-3 px-4 py-2 text-start hover:bg-base-200/60"
+									aria-expanded={open}
+									onclick={() =>
+										(openGroups = open
+											? openGroups.filter((name) => name !== group.name)
+											: [...openGroups, group.name])}
+								>
+									<ChevronRight
+										class={[
+											'h-5 w-5 shrink-0 text-base-content/60 transition-transform',
+											open ? 'rotate-90' : 'rtl:rotate-180'
+										]}
+									/>
+									<span class="min-w-0 flex-1 font-semibold wrap-anywhere">{group.name}</span>
+									{#if !open}
+										<span class="flex gap-1 max-sm:hidden" aria-hidden="true">
+											{#each group.countries.slice(0, 5) as country (country.country_code)}
+												<img
+													src={country.flag_url}
+													alt=""
+													loading="lazy"
+													class="h-4 w-6 rounded-xs border border-base-300/50 object-cover"
+												/>
+											{/each}
+										</span>
+									{/if}
+									<span
+										class="shrink-0 text-sm text-base-content/70 tabular-nums sm:w-24 sm:text-end"
+									>
+										{$t('worldtravel.n_countries', { values: { count: group.countries.length } })}
+									</span>
+								</button>
+							</h3>
+							{#if open}
+								<ul class="grid gap-x-4 px-2 pb-3 sm:grid-cols-2 xl:grid-cols-3">
+									{#each group.countries as country (country.country_code)}
+										{@const local = localName(country.name, country.native_name)}
+										<li>
+											<a
+												href="/worldtravel/{country.country_code}"
+												class="flex min-h-12 items-center gap-3 rounded-field px-3 py-2 hover:bg-base-200"
+											>
+												<img
+													src={country.flag_url}
+													alt=""
+													loading="lazy"
+													class="h-6 w-9 shrink-0 rounded-xs border border-base-300/50 object-cover"
+												/>
+												<span class="min-w-0 wrap-anywhere">
+													<span class="font-medium">{country.name}</span>
+													{#if local}<span class="text-sm text-base-content/70">{local}</span>{/if}
+												</span>
+											</a>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</div>
 					{/each}
 				</div>
-			</div>
+			</section>
 		{/if}
 	</div>
 </ListPage>

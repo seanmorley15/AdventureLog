@@ -8,6 +8,8 @@
 
 	interface Props {
 		title: string;
+		/** The pages above this one, outermost first. */
+		trail?: { label: string; href: string }[];
 		icon?: Component<any>;
 		image?: string | null;
 		subtitle?: string;
@@ -30,6 +32,7 @@
 
 	let {
 		title,
+		trail,
 		icon,
 		image,
 		subtitle,
@@ -57,7 +60,7 @@
 		onClear={onClearFilters}
 		{filters}
 	>
-		<PageHeader {title} {icon} {image} {subtitle} {stats} children={controls}>
+		<PageHeader {title} {trail} {icon} {image} {subtitle} {stats} children={controls}>
 			{#snippet actions()}
 				{@render headerActions?.()}
 				{#if filters}<button

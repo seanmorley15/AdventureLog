@@ -1,5 +1,6 @@
 import { goto } from '$app/navigation';
 import { addToast } from '#lib/toasts.js';
+import type { Country } from '#lib/types.js';
 
 /** One of your visits that keeps a region or city marked visited. */
 export type ExplainingVisit = { location: string; date: string | null; url: string };
@@ -73,4 +74,54 @@ export function localName(name: string, native?: string | null): string | null {
 export function matchesName(term: string, name: string, native?: string | null): boolean {
 	const wanted = term.toLowerCase();
 	return name.toLowerCase().includes(wanted) || (native ?? '').toLowerCase().includes(wanted);
+}
+
+/** How many rows a list starts with, and how many "Show more" adds. */
+export const ROWS = 30;
+
+/** How much of a country was visited. A country without regions cannot be complete. */
+export function countryStatus(
+	country: Pick<Country, 'num_visits' | 'num_regions'>
+): 'none' | 'partial' | 'complete' {
+	if (country.num_visits === 0) return 'none';
+	return country.num_visits >= country.num_regions ? 'complete' : 'partial';
+}
+
+/** Countries by part of the world, both in alphabetical order. Those without one come last, as `other`. */
+export function groupBySubregion(
+	countries: Country[],
+	other: string
+): { name: string; countries: Country[] }[] {
+	const groups = new Map<string, Country[]>();
+	for (const country of countries) {
+		const name = country.subregion || '';
+		groups.set(name, [...(groups.get(name) ?? []), country]);
+	}
+	return [...groups]
+		.sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b))
+		.map(([name, members]) => ({
+			name: name || other,
+			countries: members.toSorted((a, b) => a.name.localeCompare(b.name))
+		}));
+}
+
+type Mappable = { latitude: number | string | null; longitude: number | string | null };
+
+/** The items that have a position, as points for the map. (0, 0) is how a missing one was stored. */
+export function toPoints<T extends Mappable, P>(items: T[], properties: (item: T) => P) {
+	return {
+		type: 'FeatureCollection' as const,
+		features: items.flatMap((item) => {
+			if (item.latitude === null || item.longitude === null) return [];
+			const at: [number, number] = [Number(item.longitude), Number(item.latitude)];
+			if (!at.every(Number.isFinite) || (at[0] === 0 && at[1] === 0)) return [];
+			return [
+				{
+					type: 'Feature' as const,
+					geometry: { type: 'Point' as const, coordinates: at },
+					properties: properties(item)
+				}
+			];
+		})
+	};
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Country } from '#lib/types.js';
-	import { localName } from '#lib/worldtravel.js';
+	import { countryStatus, localName } from '#lib/worldtravel.js';
 	import { t } from 'svelte-i18n';
 
 	import MapMarkerStar from '~icons/mdi/map-marker-star';
@@ -15,13 +15,7 @@
 	let { country }: Props = $props();
 
 	let local = $derived(localName(country.name, country.native_name));
-	let visitStatus = $derived(
-		country.num_visits === 0
-			? 'none'
-			: country.num_visits >= country.num_regions
-				? 'complete'
-				: 'partial'
-	);
+	let visitStatus = $derived(countryStatus(country));
 	let progressPct = $derived(
 		country.num_regions > 0 ? Math.round((country.num_visits / country.num_regions) * 100) : 0
 	);
@@ -39,13 +33,12 @@
 	/>
 
 	<div class="min-w-0">
-		<span class="font-semibold truncate block group-hover:text-primary transition-colors">
+		<span class="block font-semibold wrap-anywhere group-hover:text-primary transition-colors">
 			{country.name}
 		</span>
 		{#if local}
 			<span class="text-sm text-base-content/70 truncate block">{local}</span>
 		{/if}
-		<span class="text-sm text-base-content/70 font-mono xl:hidden">{country.country_code}</span>
 	</div>
 
 	<span class="hidden xl:block text-sm text-base-content/70 truncate">
@@ -81,14 +74,10 @@
 				<ProgressIcon class="w-3.5 h-3.5" />
 				{progressPct}%
 			</span>
-		{:else}
-			<span class="badge badge-ghost badge-sm hidden whitespace-nowrap sm:inline-flex"
-				>{$t('adventures.not_visited')}</span
-			>
 		{/if}
 	</div>
 
-	<ChevronRight class="w-5 h-5 text-base-content/30 group-hover:text-primary" />
+	<ChevronRight class="w-5 h-5 text-base-content/50 group-hover:text-primary rtl:rotate-180" />
 </a>
 
 <style>

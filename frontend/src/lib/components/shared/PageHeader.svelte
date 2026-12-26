@@ -6,9 +6,12 @@
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { number, t } from 'svelte-i18n';
 
 	interface Props {
 		title: string;
+		/** The pages above this one, outermost first. */
+		trail?: { label: string; href: string }[];
 		/** The browser tab's name, when it is not the title. */
 		tabTitle?: string;
 		icon?: Component<any>;
@@ -28,6 +31,7 @@
 
 	let {
 		title,
+		trail = [],
 		tabTitle = title,
 		icon: Icon,
 		image,
@@ -56,23 +60,33 @@
 			</div>
 		{/if}
 		<div class="min-w-0 flex-1">
+			{#if trail.length > 0}
+				<nav aria-label={$t('worldtravel.trail')} class="text-sm text-base-content/70">
+					{#each trail as page, index (page.href)}
+						{#if index > 0}<span aria-hidden="true" class="mx-1.5">/</span>{/if}<a
+							class="link-hover link inline-block py-1"
+							href={page.href}>{page.label}</a
+						>
+					{/each}
+				</nav>
+			{/if}
 			<h1 class="text-2xl font-bold text-primary wrap-anywhere sm:text-3xl">{title}</h1>
 			{#if subtitle}
 				<p class="text-sm text-base-content/70">
-					{subtitle}{#each stats as stat (stat.label)}<span class="md:hidden">
-							{' · '}{stat.value} {stat.label}</span
+					{subtitle}{#each stats as stat (stat.label)}<span class="xl:hidden">
+							{' · '}{$number(stat.value)} {stat.label}</span
 						>{/each}
 				</p>
 			{/if}
 		</div>
 		{#if stats.length > 0}
 			<dl
-				class="order-last flex divide-x divide-base-300 rounded-box border border-base-300 bg-base-100 max-md:hidden"
+				class="order-last flex divide-x divide-base-300 rounded-box border border-base-300 bg-base-100 max-xl:hidden"
 			>
 				{#each stats as stat (stat.label)}
 					<div class="flex items-center gap-4 px-4 py-1.5">
 						<div class="flex flex-col-reverse">
-							<dd class="text-xl leading-tight font-bold">{stat.value}</dd>
+							<dd class="text-xl leading-tight font-bold">{$number(stat.value)}</dd>
 							<dt class="text-xs text-base-content/70">{stat.label}</dt>
 						</div>
 						<stat.icon class="h-6 w-6 {stat.tone}" />
