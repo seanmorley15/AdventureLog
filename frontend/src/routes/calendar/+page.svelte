@@ -309,9 +309,7 @@
 									date: formatDisplayDate(day, dateFormat)
 								}
 							})}
-							<ArrowRight
-								class={['h-4 w-4 shrink-0', nearest.isNext ? 'rtl:rotate-180' : 'ltr:rotate-180']}
-							/>
+							<ArrowRight class={['h-4 w-4 shrink-0', !nearest.isNext && 'rotate-180']} />
 						</button>
 					{:else if filterCount === 0}
 						{@render start()}

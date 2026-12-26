@@ -107,7 +107,7 @@
 		title={$t('settings.restore_confirm_title')}
 		onClose={() => (askingRestore = false)}
 	>
-		<ul class="list-disc space-y-2 pl-5 text-base-content/80">
+		<ul class="list-disc space-y-2 ps-5 text-base-content/80">
 			<li>{$t('settings.restore_confirm_replaces')}</li>
 			<li>{$t('settings.restore_confirm_members')}</li>
 			<li>{$t('settings.restore_confirm_shared')}</li>

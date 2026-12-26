@@ -78,7 +78,7 @@
 		</div>
 
 		{#if !readOnly}
-			<div class="ml-2 flex gap-1">
+			<div class="ms-2 flex gap-1">
 				{#if onEdit}
 					<button
 						type="button"

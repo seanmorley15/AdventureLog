@@ -353,7 +353,7 @@
 	{/if}
 
 	{#snippet footer()}
-		<span class="mr-auto self-center text-sm text-base-content/70">
+		<span class="me-auto self-center text-sm text-base-content/70">
 			{#if added.size}{$t('itinerary.added_n', { values: { n: added.size } })}{/if}
 		</span>
 		<button type="button" class="btn btn-primary" onclick={onClose}>{$t('adventures.done')}</button>

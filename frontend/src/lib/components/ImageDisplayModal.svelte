@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isRightToLeft } from '#lib/i18n-locales.js';
 	import { createEventDispatcher, onMount, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type { ContentImage } from '#lib/types.js';
@@ -38,8 +39,8 @@
 
 	function handleKeydown(event: KeyboardEvent) {
 		if (!several) return;
-		if (event.key === 'ArrowLeft') step(-1);
-		else if (event.key === 'ArrowRight') step(1);
+		if (event.key === 'ArrowLeft') step(isRightToLeft() ? 1 : -1);
+		else if (event.key === 'ArrowRight') step(isRightToLeft() ? -1 : 1);
 	}
 
 	// A sideways swipe turns the page; anything steeper or shorter is not one.
@@ -112,8 +113,8 @@
 				<ImageSourceBadge source={defaultImageSource(image.source)} />
 			{/if}
 			{#if several}
-				{@render arrow(-1, $t('images.previous'), 'left-3')}
-				{@render arrow(1, $t('images.next'), 'right-3')}
+				{@render arrow(-1, $t('images.previous'), 'start-3')}
+				{@render arrow(1, $t('images.next'), 'end-3')}
 			{/if}
 		</div>
 

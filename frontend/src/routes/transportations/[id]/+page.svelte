@@ -510,7 +510,7 @@
 							/>
 						{/if}
 						{#if duration || showLocalTripTime}
-							<p class="-mt-1 pl-12 text-sm text-base-content/70">
+							<p class="-mt-1 ps-12 text-sm text-base-content/70">
 								{duration ?? ''}
 								{#if showLocalTripTime}
 									{duration ? ' · ' : ''}{$t('adventures.local_time') ?? 'Local time'}: {localTravelWindow}

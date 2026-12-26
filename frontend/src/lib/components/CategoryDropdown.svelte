@@ -257,7 +257,7 @@
 		type="button"
 		{id}
 		bind:this={triggerRef}
-		class="input w-full h-12 min-h-12 flex justify-between items-center gap-2 cursor-pointer font-normal text-left"
+		class="input w-full h-12 min-h-12 flex justify-between items-center gap-2 cursor-pointer font-normal text-start"
 		aria-haspopup="listbox"
 		aria-expanded={isOpen}
 		onclick={toggleDropdown}
@@ -335,7 +335,7 @@
 								type="button"
 								role="option"
 								aria-selected={chosen}
-								class="flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors {chosen
+								class="flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-start transition-colors {chosen
 									? 'bg-primary/10'
 									: 'hover:bg-base-200'}"
 								onclick={() => selectCategory(category)}

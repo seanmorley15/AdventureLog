@@ -56,17 +56,17 @@
 	<!-- The profile panel floats over the map, so opening and closing it never resizes the map. -->
 	{#if open}
 		<aside
-			class="absolute left-3 top-3 z-20 flex max-h-[calc(100%-4.5rem)] w-[min(18rem,calc(100%-1.5rem))] flex-col gap-4 overflow-y-auto rounded-box border border-base-300 bg-base-100/95 p-4 shadow-xl backdrop-blur"
+			class="absolute start-3 top-3 z-20 flex max-h-[calc(100%-4.5rem)] w-[min(18rem,calc(100%-1.5rem))] flex-col gap-4 overflow-y-auto rounded-box border border-base-300 bg-base-100/95 p-4 shadow-xl backdrop-blur"
 		>
 			<button
-				class="btn btn-circle btn-ghost btn-xs absolute right-2 top-2"
+				class="btn btn-circle btn-ghost btn-xs absolute end-2 top-2"
 				aria-label={$t('profile.embed_hide_profile')}
 				onclick={() => (open = false)}
 			>
 				<ChevronLeft class="h-4 w-4" />
 			</button>
 
-			<div class="flex items-center gap-3 pr-6">
+			<div class="flex items-center gap-3 pe-6">
 				<!-- A fixed box: a photo ignores size classes on the image and would fill the row. -->
 				<div
 					class="h-16 w-16 shrink-0 overflow-hidden rounded-full ring-2 ring-primary/40 ring-offset-2 ring-offset-base-100"
@@ -122,7 +122,7 @@
 		</aside>
 	{:else}
 		<button
-			class="btn btn-sm absolute left-3 top-3 z-20 gap-2 border-base-300 bg-base-100 shadow-md"
+			class="btn btn-sm absolute start-3 top-3 z-20 gap-2 border-base-300 bg-base-100 shadow-md"
 			aria-label={$t('profile.embed_show_profile')}
 			onclick={() => (open = true)}
 		>
@@ -134,13 +134,13 @@
 
 	<!-- Bottom-left: the map's own attribution sits bottom-right, across the whole width on a phone. -->
 	<div
-		class="pointer-events-none absolute bottom-16 left-3 z-10 sm:bottom-3 flex max-w-[calc(100%-7rem)] items-center gap-2"
+		class="pointer-events-none absolute bottom-16 start-3 z-10 sm:bottom-3 flex max-w-[calc(100%-7rem)] items-center gap-2"
 	>
 		<a
 			href="https://adventurelog.app"
 			target="_blank"
 			rel="noopener"
-			class="group pointer-events-auto inline-flex h-8 shrink-0 items-center gap-2 rounded-full border border-base-300 bg-base-100 py-1 pl-1.5 pr-3 text-xs text-base-content/70 shadow-md transition hover:border-primary/40 hover:text-base-content"
+			class="group pointer-events-auto inline-flex h-8 shrink-0 items-center gap-2 rounded-full border border-base-300 bg-base-100 py-1 ps-1.5 pe-3 text-xs text-base-content/70 shadow-md transition hover:border-primary/40 hover:text-base-content"
 		>
 			<img src="/adventurelog.svg" alt="" class="h-5 w-5 rounded-md" />
 			<span>

@@ -42,7 +42,7 @@
 {#if onclick}
 	<button
 		type="button"
-		class="flex w-full items-center gap-3 rounded-lg px-1 py-2 text-left transition-colors hover:bg-base-200"
+		class="flex w-full items-center gap-3 rounded-lg px-1 py-2 text-start transition-colors hover:bg-base-200"
 		{onclick}>{@render content()}</button
 	>
 {:else}

@@ -19,7 +19,10 @@
 	];
 </script>
 
-<div class="sky {part} pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+<div
+	class="sky {part} pointer-events-none absolute inset-0 overflow-hidden rtl:-scale-x-100"
+	aria-hidden="true"
+>
 	{#if part === 'night'}
 		{#each stars as [left, top, size] (left)}
 			<span

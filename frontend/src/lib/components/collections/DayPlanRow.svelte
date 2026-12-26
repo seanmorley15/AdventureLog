@@ -558,7 +558,7 @@
 		{#if draggable && canModify}
 			<span
 				use:dragHandle
-				class="relative z-10 -ml-1 flex h-10 w-6 shrink-0 items-center justify-center rounded text-base-content/40 hover:text-base-content"
+				class="relative z-10 -ms-1 flex h-10 w-6 shrink-0 items-center justify-center rounded text-base-content/40 hover:text-base-content"
 				aria-label={$t('itinerary.drag_to_reorder')}
 				title={$t('itinerary.drag_to_reorder')}
 			>
@@ -605,7 +605,7 @@
 			{/if}
 			{#if stopNumber}
 				<span
-					class="absolute -top-1.5 -left-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] leading-none font-bold text-white ring-2 ring-base-100"
+					class="absolute -top-1.5 -start-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] leading-none font-bold text-white ring-2 ring-base-100"
 					style:background={dayPinColor(dayIndex ?? item?.day_index ?? 1)}
 				>
 					{stopNumber}
@@ -620,7 +620,7 @@
 				{:else if (onViewObject || onEditObject) && row.object}
 					<button
 						type="button"
-						class="{TITLE} cursor-pointer text-left"
+						class="{TITLE} cursor-pointer text-start"
 						onclick={() => (onViewObject ?? onEditObject)?.(row)}
 					>
 						{name}
@@ -776,7 +776,7 @@
 						<span class={[!oneTap && 'max-sm:hidden']}>{$t('itinerary.log_visit')}</span>
 					</button>
 					{#if oneTap && !askingDate}
-						<span class="ml-1 text-xs text-base-content/70">
+						<span class="ms-1 text-xs text-base-content/70">
 							{$t('itinerary.log_with', { values: { names: rememberedNames } })}
 							<span aria-hidden="true">·</span>
 							<button
@@ -796,7 +796,7 @@
 							role="dialog"
 							aria-labelledby="{popoverId}-title"
 							tabindex="-1"
-							class="absolute right-0 top-full z-[250] mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-lg"
+							class="absolute end-0 top-full z-[250] mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-lg"
 							{@attach focusFirstField}
 						>
 							<form class="flex flex-col gap-3" onsubmit={confirmDate}>
@@ -813,7 +813,7 @@
 								{#if !hasProjectedDate || dateRequired}
 									<input
 										type="date"
-										class="input input-sm w-full pr-3"
+										class="input input-sm w-full pe-3"
 										bind:value={visitDate}
 										min={tripStart ?? undefined}
 										max={maxVisitDate}
@@ -850,7 +850,7 @@
 		</div>
 	{/if}
 
-	<div class="ml-auto flex shrink-0 items-center gap-1">
+	<div class="ms-auto flex shrink-0 items-center gap-1">
 		{#if showMenu && inIdeas && !isLogged}
 			<button
 				type="button"

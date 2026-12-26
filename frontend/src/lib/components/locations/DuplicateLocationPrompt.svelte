@@ -134,7 +134,7 @@
 					<p class="text-xs text-error" role="alert">{linkError}</p>
 				{/if}
 			</div>
-			<div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+			<div class="ms-auto flex flex-wrap items-center justify-end gap-2">
 				{#if canAddToTrip && collection}
 					<button
 						type="button"

@@ -598,7 +598,7 @@
 				</p>
 			{/if}
 			<div
-				class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-base-content/70 [&>span+span+span]:before:mr-2 [&>span+span+span]:before:text-base-content/40 [&>span+span+span]:before:content-['·']"
+				class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-base-content/70 [&>span+span+span]:before:me-2 [&>span+span+span]:before:text-base-content/40 [&>span+span+span]:before:content-['·']"
 			>
 				{#if adventure?.is_visited}
 					<span class="badge badge-success gap-1">

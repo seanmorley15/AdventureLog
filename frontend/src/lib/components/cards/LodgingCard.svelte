@@ -141,7 +141,7 @@
 	{#if hasPhotos}
 		<div class="relative overflow-hidden rounded-t-box">
 			<CardCarousel images={lodging.images} icon={TypeIcon} name={lodging.name} />
-			<div class="absolute right-2 top-2">
+			<div class="absolute end-2 top-2">
 				<CardVisibility visibility={lodging.is_public ? 'public' : 'private'} />
 			</div>
 		</div>
@@ -165,7 +165,7 @@
 				<p class="text-sm text-base-content/70">{$t(`lodging.${lodging.type}`)}</p>
 			</div>
 
-			<div class="-mr-1 -mt-1 flex shrink-0 items-center">
+			<div class="-me-1 -mt-1 flex shrink-0 items-center">
 				{#if !hasPhotos}
 					<CardVisibility visibility={lodging.is_public ? 'public' : 'private'} onPhoto={false} />
 				{/if}

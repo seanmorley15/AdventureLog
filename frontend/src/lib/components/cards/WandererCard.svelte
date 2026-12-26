@@ -154,7 +154,7 @@
 		</div>
 
 		<!-- button to link trail to activity -->
-		<div class="shrink-0 ml-4">
+		<div class="shrink-0 ms-4">
 			<button
 				class="btn btn-primary btn-xs tooltip tooltip-top"
 				onclick={() => dispatch('link', trail)}

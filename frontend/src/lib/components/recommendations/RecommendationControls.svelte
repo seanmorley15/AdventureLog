@@ -210,7 +210,7 @@
 	</div>
 
 	<div
-		class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible *:shrink-0 max-sm:pr-8 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)] max-sm:[scrollbar-width:none]"
+		class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible *:shrink-0 max-sm:pe-8 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)] max-sm:[scrollbar-width:none]"
 	>
 		{#each RECOMMENDATION_CATEGORIES as option (option.key)}
 			<FilterChip active={category === option.key} onclick={() => (category = option.key)}>
@@ -225,7 +225,7 @@
 			{$t('map.recommendation_radius')}
 		</p>
 		<div
-			class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible *:shrink-0 max-sm:pr-8 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)] max-sm:[scrollbar-width:none]"
+			class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible *:shrink-0 max-sm:pe-8 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)] max-sm:[scrollbar-width:none]"
 		>
 			{#each radiusOptions as option (option.value)}
 				<FilterChip active={radius === option.value} onclick={() => (radius = option.value)}>

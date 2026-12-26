@@ -97,9 +97,11 @@
 {:else}
 	<a
 		href="/profile/{user.username}"
-		class="group card w-full overflow-hidden rounded-box border border-base-300 bg-base-100 text-left shadow-sm transition-shadow duration-300 hover:shadow-xl"
+		class="group card w-full overflow-hidden rounded-box border border-base-300 bg-base-100 text-start shadow-sm transition-shadow duration-300 hover:shadow-xl"
 	>
-		<div class="relative h-16 bg-gradient-to-r from-primary/15 via-secondary/10 to-accent/10">
+		<div
+			class="relative h-16 bg-gradient-to-r rtl:bg-gradient-to-l from-primary/15 via-secondary/10 to-accent/10"
+		>
 			<div class="contours absolute inset-0"></div>
 		</div>
 

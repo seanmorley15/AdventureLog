@@ -263,7 +263,7 @@
 			href="/collections/{collection.id}"
 		/>
 
-		<div class="absolute left-2 top-2">
+		<div class="absolute start-2 top-2">
 			<div
 				class="tooltip tooltip-right"
 				data-tip={collection.type === 'trip' ? $t('adventures.trip') : $t('adventures.folder')}
@@ -282,7 +282,7 @@
 			</div>
 		</div>
 
-		<div class="absolute right-2 top-2">
+		<div class="absolute end-2 top-2">
 			<CardVisibility {visibility} />
 		</div>
 
@@ -342,7 +342,7 @@
 				</p>
 			</div>
 
-			<div class="-mr-1 -mt-1 flex shrink-0 items-center">
+			<div class="-me-1 -mt-1 flex shrink-0 items-center">
 				{#if !readOnly && actions.length > 0}
 					<Menu label={$t('cards.collection_actions')}>
 						{#snippet children({ close })}
@@ -510,7 +510,7 @@
 					{/each}
 				</div>
 				{#if sharedWith.length > 4}
-					<span class="ml-2 text-xs text-base-content/70">+{sharedWith.length - 4}</span>
+					<span class="ms-2 text-xs text-base-content/70">+{sharedWith.length - 4}</span>
 				{/if}
 			</div>
 		{/if}

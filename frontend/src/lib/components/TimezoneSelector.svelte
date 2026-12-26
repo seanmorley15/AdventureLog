@@ -105,7 +105,7 @@
 		onkeydown={handleTriggerKeydown}
 	>
 		<EarthIcon class={iconClass} />
-		<span class="truncate min-w-0 flex-1 text-left">{selectedTimezone}</span>
+		<span class="truncate min-w-0 flex-1 text-start">{selectedTimezone}</span>
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
 			class="w-4 h-4 shrink-0 opacity-60"

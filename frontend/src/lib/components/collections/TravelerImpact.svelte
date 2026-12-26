@@ -50,7 +50,7 @@
 			<p>{$t('traveler_impact.people_copy', { values: { count: others.length } })}</p>
 			<ul class="flex flex-wrap gap-2">
 				{#each others as person (person.uuid)}
-					<li class="flex items-center gap-1.5 rounded-full bg-base-200 py-0.5 pr-2.5 pl-0.5">
+					<li class="flex items-center gap-1.5 rounded-full bg-base-200 py-0.5 pe-2.5 ps-0.5">
 						<UserAvatar
 							user={person}
 							className="h-6 w-6 shrink-0 rounded-full"

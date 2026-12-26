@@ -130,7 +130,7 @@
 				<p class="text-sm text-base-content/70">{$t('adventures.note')}</p>
 			</div>
 
-			<div class="-mr-1 -mt-1 flex shrink-0 items-center">
+			<div class="-me-1 -mt-1 flex shrink-0 items-center">
 				<button
 					class="btn btn-ghost btn-square btn-sm"
 					onclick={() => (isDetailsOpen = true)}

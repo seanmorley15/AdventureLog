@@ -188,7 +188,7 @@
 			{:else}
 				<CardCarousel images={transportation.images} icon={ModeIcon} name={transportation.name} />
 			{/if}
-			<div class="absolute right-2 top-2">
+			<div class="absolute end-2 top-2">
 				<CardVisibility visibility={transportation.is_public ? 'public' : 'private'} />
 			</div>
 		</div>
@@ -219,7 +219,7 @@
 				</p>
 			</div>
 
-			<div class="-mr-1 -mt-1 flex shrink-0 items-center">
+			<div class="-me-1 -mt-1 flex shrink-0 items-center">
 				{#if !hasMedia}
 					<CardVisibility
 						visibility={transportation.is_public ? 'public' : 'private'}

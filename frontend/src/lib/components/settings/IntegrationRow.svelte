@@ -60,7 +60,7 @@
 			</p>
 			{#if detail}<p class="mt-1 text-sm break-all">{detail}</p>{/if}
 		</div>
-		{#if actions}<div class="flex flex-wrap gap-2 max-sm:w-full max-sm:pl-14">
+		{#if actions}<div class="flex flex-wrap gap-2 max-sm:w-full max-sm:ps-14">
 				{@render actions()}
 			</div>{/if}
 	</div>

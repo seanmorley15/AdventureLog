@@ -252,7 +252,7 @@
 				<span class="truncate">
 					{#if file}
 						{file.name}
-						<span class="badge badge-ghost badge-sm ml-1 uppercase">{analysis?.format}</span>
+						<span class="badge badge-ghost badge-sm ms-1 uppercase">{analysis?.format}</span>
 					{:else if activity?.gpx_file}
 						{$t('activities.current_track')}
 					{:else}

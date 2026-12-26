@@ -190,7 +190,7 @@
 				<div
 					class="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-box border border-primary/40 bg-base-100 p-3 shadow-lg"
 				>
-					<p class="mr-auto text-sm font-medium" role="status">{$t('settings.unsaved_changes')}</p>
+					<p class="me-auto text-sm font-medium" role="status">{$t('settings.unsaved_changes')}</p>
 					<button type="button" class="btn btn-outline" disabled={saving} onclick={reset}>
 						{$t('adventures.cancel')}
 					</button>

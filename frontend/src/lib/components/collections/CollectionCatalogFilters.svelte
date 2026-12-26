@@ -211,7 +211,7 @@
 			$t('adventures.planned'),
 			'info'
 		)}
-		<span class="ml-auto flex items-center gap-2 text-xs text-base-content/70">
+		<span class="ms-auto flex items-center gap-2 text-xs text-base-content/70">
 			{#if matchedCount !== totalCount}
 				<span class="whitespace-nowrap">
 					{matchedCount}

@@ -1,6 +1,6 @@
 import { sequence, type Handle, type HandleServerError } from '@sveltejs/kit/hooks';
 import { themes } from '#lib';
-import { supportedLocale } from '#lib/i18n-locales.js';
+import { supportedLocale, textDirection } from '#lib/i18n-locales.js';
 import {
 	clearSessionCookie,
 	getServerEndpoint,
@@ -120,7 +120,10 @@ export const i18nHook: Handle = async ({ event, resolve }) => {
 		return await resolve(event);
 	}
 	event.locals.locale = locale;
-	return await resolve(event);
+	return await resolve(event, {
+		transformPageChunk: ({ html }) =>
+			html.replace('<html lang="en"', `<html lang="${locale}" dir="${textDirection(locale)}"`)
+	});
 };
 
 export const handle = sequence(authHook, embedHook, themeHook, i18nHook);

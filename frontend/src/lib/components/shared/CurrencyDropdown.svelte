@@ -253,7 +253,7 @@
 								<button
 									type="button"
 									class={[
-										'flex w-full flex-col items-start gap-1 rounded-lg px-3 py-2 text-left transition-colors',
+										'flex w-full flex-col items-start gap-1 rounded-lg px-3 py-2 text-start transition-colors',
 										value === option.code
 											? 'bg-primary/10 font-semibold text-primary'
 											: 'hover:bg-base-200/80'

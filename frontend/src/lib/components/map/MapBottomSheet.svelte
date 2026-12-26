@@ -24,7 +24,7 @@
      above it stays put while the details load. -->
 <div
 	class={[
-		'absolute inset-x-0 bottom-0 z-30 flex h-[45%] flex-col overflow-hidden rounded-t-3xl border-t border-base-300 bg-base-100 shadow-2xl lg:hidden short:right-auto short:h-full short:w-80 short:rounded-none short:border-t-0 short:border-r',
+		'absolute inset-x-0 bottom-0 z-30 flex h-[45%] flex-col overflow-hidden rounded-t-3xl border-t border-base-300 bg-base-100 shadow-2xl lg:hidden short:end-auto short:h-full short:w-80 short:rounded-none short:border-t-0 short:border-e',
 		pull.pulled === 0 && 'transition-[translate] duration-200 motion-reduce:transition-none'
 	]}
 	style:translate={pull.pulled ? `0 ${pull.pulled}px` : undefined}
@@ -41,7 +41,7 @@
 	</div>
 	<button
 		type="button"
-		class="btn btn-circle btn-ghost btn-sm absolute top-3 right-3 z-10 bg-base-200"
+		class="btn btn-circle btn-ghost btn-sm absolute top-3 end-3 z-10 bg-base-200"
 		aria-label={$t('about.close')}
 		onclick={onclose}
 	>

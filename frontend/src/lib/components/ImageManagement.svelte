@@ -625,7 +625,7 @@
 									/>
 								</figure>
 								<div class="card-body p-2">
-									<h4 class="text-xs font-medium line-clamp-1 text-left" title={result.title}>
+									<h4 class="text-xs font-medium line-clamp-1 text-start" title={result.title}>
 										{result.title}
 									</h4>
 									<div class="text-xs text-base-content/70 flex items-center justify-between gap-1">
@@ -709,7 +709,7 @@
 							/>
 							{#if !deselectedGooglePhotoUrls.has(url)}
 								<div
-									class="absolute top-1 right-1 bg-primary text-primary-content rounded-full p-0.5"
+									class="absolute top-1 end-1 bg-primary text-primary-content rounded-full p-0.5"
 								>
 									<CheckIcon class="h-3 w-3" />
 								</div>
@@ -784,7 +784,7 @@
 							<div>
 								{#if image.is_primary}
 									<div
-										class="absolute top-2 left-2 bg-warning text-warning-content rounded-full p-1 shadow-lg"
+										class="absolute top-2 start-2 bg-warning text-warning-content rounded-full p-1 shadow-lg"
 									>
 										<Crown class="h-4 w-4" />
 									</div>

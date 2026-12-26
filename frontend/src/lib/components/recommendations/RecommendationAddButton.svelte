@@ -51,7 +51,7 @@
 <div class="flex gap-px" bind:this={root}>
 	<button
 		type="button"
-		class="btn btn-primary btn-sm gap-1 rounded-r-none"
+		class="btn btn-primary btn-sm gap-1 rounded-e-none"
 		disabled={busy}
 		onclick={onAdd}
 	>
@@ -67,7 +67,7 @@
 	<div class="relative">
 		<button
 			type="button"
-			class="btn btn-primary btn-sm rounded-l-none px-2"
+			class="btn btn-primary btn-sm rounded-s-none px-2"
 			aria-label={$t('recomendations.more_options')}
 			aria-haspopup="menu"
 			aria-expanded={open}
@@ -76,9 +76,7 @@
 			<ChevronDown class="h-4 w-4" />
 		</button>
 		{#if open}
-			<ul
-				class="menu absolute right-0 top-full z-30 mt-1 w-56 rounded-box bg-base-100 p-2 shadow-xl"
-			>
+			<ul class="menu absolute end-0 top-full z-30 mt-1 w-56 rounded-box bg-base-100 p-2 shadow-xl">
 				{#each days as day (day.date)}
 					<li>
 						<button type="button" disabled={busy} onclick={() => pick(() => onAddToDay(day.date))}>

@@ -1063,7 +1063,7 @@
 							{newLatitude?.toFixed(4)}, {newLongitude?.toFixed(4)}
 						</span>
 					</div>
-					<div class="flex gap-2 sm:ml-auto">
+					<div class="flex gap-2 sm:ms-auto">
 						<button type="button" class="btn btn-primary btn-xs" onclick={openCreateModal}>
 							<Plus class="w-3 h-3 sm:w-4 sm:h-4" />
 							{$t('adventures.add_here')}
@@ -1210,7 +1210,7 @@
 								<a
 									href={`/locations/${pin.objectId}#visit-${pin.visitId}`}
 									class={[
-										'absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full text-[10px]',
+										'absolute -end-1 -top-1 grid h-4 w-4 place-items-center rounded-full text-[10px]',
 										pin.visited
 											? 'bg-success text-success-content'
 											: 'bg-base-300 text-base-content'
@@ -1267,7 +1267,7 @@
 												{$t('itinerary.add_to_day_label')}
 											</p>
 											<div
-												class="grid max-h-28 grid-cols-6 gap-1 overflow-y-auto overscroll-contain pr-1"
+												class="grid max-h-28 grid-cols-6 gap-1 overflow-y-auto overscroll-contain pe-1"
 												onwheel={(e) => e.stopPropagation()}
 											>
 												{#each planDays as day (day.id)}
@@ -1402,7 +1402,7 @@
 
 	{#if canModify}
 		<div
-			class="absolute left-3 top-3 z-30 flex max-h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] flex-col sm:w-[min(20rem,calc(100%-17rem))]"
+			class="absolute start-3 top-3 z-30 flex max-h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] flex-col sm:w-[min(20rem,calc(100%-17rem))]"
 		>
 			<PlaceSearchAdd
 				bind:this={placeSearch}
@@ -1421,7 +1421,7 @@
 
 	{#if canModify && embedded && newMarker}
 		<div
-			class="absolute bottom-8 left-3 z-20 flex items-center gap-2 rounded-box border border-base-300 bg-base-100/95 p-2 pl-3 shadow-lg backdrop-blur-lg"
+			class="absolute bottom-8 start-3 z-20 flex items-center gap-2 rounded-box border border-base-300 bg-base-100/95 p-2 ps-3 shadow-lg backdrop-blur-lg"
 		>
 			<PinIcon class="h-4 w-4 shrink-0 text-primary" />
 			<span class="text-xs tabular-nums text-base-content/70">
@@ -1443,7 +1443,7 @@
 	{/if}
 
 	{#if selectedDay != null}
-		<div class={['pointer-events-none absolute left-3 z-20', canModify ? 'top-14' : 'top-3']}>
+		<div class={['pointer-events-none absolute start-3 z-20', canModify ? 'top-14' : 'top-3']}>
 			<button
 				type="button"
 				class={[
@@ -1462,7 +1462,7 @@
 
 	{#if pinStyleToggle && planPins.length > 0}
 		<!-- On a phone it is under Filter, with the other things the map can show. -->
-		<div class="pointer-events-none absolute right-3 top-16 z-20 max-sm:hidden">
+		<div class="pointer-events-none absolute end-3 top-16 z-20 max-sm:hidden">
 			<button
 				type="button"
 				class={[

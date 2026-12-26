@@ -89,7 +89,7 @@
 				role={open ? 'dialog' : 'region'}
 				aria-modal={open || undefined}
 				aria-labelledby="{uid}-title"
-				class="flex h-full w-80 max-w-[85vw] outline-none flex-col border-base-300 bg-base-100 lg:border-r"
+				class="flex h-full w-80 max-w-[85vw] outline-none flex-col border-base-300 bg-base-100 lg:border-e"
 			>
 				<div class="flex items-center justify-between gap-2 px-5 pt-4 pb-2">
 					<h2 id="{uid}-title" class="flex items-center gap-3 text-xl font-bold">

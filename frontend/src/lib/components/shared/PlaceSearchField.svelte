@@ -144,7 +144,7 @@
 				<li>
 					<button
 						type="button"
-						class="flex w-full items-start gap-3 rounded-field px-2 py-2.5 text-left hover:bg-base-200"
+						class="flex w-full items-start gap-3 rounded-field px-2 py-2.5 text-start hover:bg-base-200"
 						onclick={() => pick(result)}
 					>
 						<PinIcon class="mt-0.5 h-5 w-5 shrink-0 text-primary" />

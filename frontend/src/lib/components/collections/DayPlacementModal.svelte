@@ -247,7 +247,7 @@
 							style="--day-color: {color}; border-color: {color}; {selected
 								? `background-color: color-mix(in oklab, ${color} 18%, transparent); box-shadow: 0 0 0 2px ${color};`
 								: ''}"
-							class="relative flex min-w-0 flex-col items-start rounded-xl border-2 text-left transition hover:bg-base-200 {dense
+							class="relative flex min-w-0 flex-col items-start rounded-xl border-2 text-start transition hover:bg-base-200 {dense
 								? 'px-2 py-1.5'
 								: 'px-3 py-2'} {selected ? '' : 'bg-base-100 opacity-80 hover:opacity-100'}"
 							onclick={() => pick(`day:${day.index}`)}
@@ -264,7 +264,7 @@
 								<span class="w-full truncate text-xs text-base-content/70">{day.name}</span>
 							{/if}
 							{#if selected}
-								<Check class="absolute top-1.5 right-1.5 h-4 w-4" style="color: {color}" />
+								<Check class="absolute top-1.5 end-1.5 h-4 w-4" style="color: {color}" />
 							{/if}
 						</button>
 					{/each}
@@ -373,7 +373,7 @@
 		{/if}
 	</form>
 	{#snippet footer({ close })}
-		<p class="mr-auto min-w-0 self-center truncate text-sm text-base-content/70 max-sm:hidden">
+		<p class="me-auto min-w-0 self-center truncate text-sm text-base-content/70 max-sm:hidden">
 			{summary}
 		</p>
 		<button type="button" class="btn btn-outline" disabled={saving} onclick={close}

@@ -177,7 +177,7 @@
 						class="checkbox mt-0.5 checkbox-primary"
 						required
 					/>
-					<span class="text-left leading-snug text-base-content">
+					<span class="text-start leading-snug text-base-content">
 						{$t('auth.agree_to_prefix')}
 						{#if legal.terms_of_service_url}
 							<a

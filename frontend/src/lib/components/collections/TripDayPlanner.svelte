@@ -2017,7 +2017,7 @@
 								{$t('itinerary.times_in', { values: { zone: collection.timezone } })}
 							</span>
 						{/if}
-						<div class="ml-auto flex shrink-0 items-center">
+						<div class="ms-auto flex shrink-0 items-center">
 							{#if saving}
 								<span class="loading loading-spinner loading-xs opacity-70"></span>
 							{/if}
@@ -2273,7 +2273,7 @@
 									{#if planning && day.name}
 										<button
 											type="button"
-											class="cursor-pointer text-left hover:text-primary"
+											class="cursor-pointer text-start hover:text-primary"
 											title={$t('itinerary.rename_day')}
 											onclick={() => openDayField(day.id, 'name')}
 										>
@@ -2297,7 +2297,7 @@
 						</div>
 
 						{#if canModify}
-							<div class="ml-auto flex shrink-0 items-center gap-1">
+							<div class="ms-auto flex shrink-0 items-center gap-1">
 								{#if planning && outOfTimeOrder(rows)}
 									<button
 										type="button"

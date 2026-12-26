@@ -233,7 +233,7 @@
 					{#each recent as earlier (earlier)}
 						<button
 							type="button"
-							class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-base-200"
+							class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start hover:bg-base-200"
 							onclick={(event) => {
 								query = earlier;
 								search();

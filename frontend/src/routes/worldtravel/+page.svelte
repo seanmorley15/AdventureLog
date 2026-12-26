@@ -492,7 +492,7 @@
 									<ChevronRight
 										class={[
 											'h-5 w-5 shrink-0 text-base-content/60 transition-transform',
-											open ? 'rotate-90' : 'rtl:rotate-180'
+											open && 'rotate-90 rtl:-rotate-90'
 										]}
 									/>
 									<span class="min-w-0 flex-1 font-semibold wrap-anywhere">{group.name}</span>

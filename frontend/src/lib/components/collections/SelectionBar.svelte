@@ -41,7 +41,7 @@
 		{$t('collection.n_selected', { values: { count } })}
 	</span>
 	{#if onselectall}
-		<button type="button" class="btn btn-ghost btn-sm max-sm:ml-auto" onclick={onselectall}>
+		<button type="button" class="btn btn-ghost btn-sm max-sm:ms-auto" onclick={onselectall}>
 			{selectAllLabel ?? $t('collection.select_all')}
 		</button>
 	{/if}

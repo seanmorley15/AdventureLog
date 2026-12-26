@@ -63,7 +63,7 @@
 						{/each}
 						<!-- The stars say it; only an average needs its number. -->
 						{#if visitCount > 1}
-							<span class="ml-1 text-xs text-base-content/70">
+							<span class="ms-1 text-xs text-base-content/70">
 								{rating} · {$t('visits.rated_visits', { values: { count: visitCount } })}
 							</span>
 						{/if}
@@ -72,7 +72,7 @@
 				{#if chips}
 					<!-- Long values (an address) wrap inside their badge instead of overflowing. -->
 					<div
-						class="mt-2 flex flex-wrap items-center gap-2 [&_.badge]:h-auto [&_.badge]:max-w-full [&_.badge]:whitespace-normal [&_.badge]:py-1 [&_.badge]:text-left"
+						class="mt-2 flex flex-wrap items-center gap-2 [&_.badge]:h-auto [&_.badge]:max-w-full [&_.badge]:whitespace-normal [&_.badge]:py-1 [&_.badge]:text-start"
 					>
 						{@render chips()}
 					</div>

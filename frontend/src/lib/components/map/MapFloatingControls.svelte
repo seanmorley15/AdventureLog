@@ -112,7 +112,7 @@
 <div
 	class:absolute={!embedded}
 	class:top-3={!embedded}
-	class:right-3={!embedded}
+	class:end-3={!embedded}
 	class:z-20={!embedded}
 	class:pointer-events-none={!embedded}
 	class="flex items-center"

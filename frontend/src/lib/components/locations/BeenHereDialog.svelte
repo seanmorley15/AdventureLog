@@ -94,7 +94,7 @@
 						<li>
 							<button
 								type="button"
-								class="flex w-full cursor-pointer items-center gap-3 rounded-box p-2 text-left hover:bg-base-200"
+								class="flex w-full cursor-pointer items-center gap-3 rounded-box p-2 text-start hover:bg-base-200"
 								onclick={() => (picked = location)}
 							>
 								<MapMarkerOutline class="icon-tile text-primary" />

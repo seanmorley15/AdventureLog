@@ -298,7 +298,7 @@
 
 	{#if showDropdown}
 		<ul
-			class="menu absolute left-0 right-0 top-full z-[1100] mt-1 max-h-72 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-xl"
+			class="menu absolute start-0 end-0 top-full z-[1100] mt-1 max-h-72 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-xl"
 		>
 			{#if searching && results.length === 0}
 				<li class="menu-disabled px-3 py-2 text-sm opacity-70">
@@ -313,7 +313,7 @@
 			{:else}
 				{#each results as place (place.id)}
 					<li>
-						<button type="button" class="items-start gap-2 text-left" onclick={() => pick(place)}>
+						<button type="button" class="items-start gap-2 text-start" onclick={() => pick(place)}>
 							<MapMarker class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
 							<span class="min-w-0">
 								<span class="block truncate font-medium">{place.name}</span>

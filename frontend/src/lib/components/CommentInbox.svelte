@@ -218,7 +218,7 @@
 		onclick={toggle}
 	>
 		{#if unread > 0}
-			<span class="absolute -top-1 -right-1 badge badge-primary badge-xs" aria-hidden="true"
+			<span class="absolute -top-1 -end-1 badge badge-primary badge-xs" aria-hidden="true"
 				>{unread > 99 ? '99+' : unread}</span
 			>
 		{/if}
@@ -302,7 +302,7 @@
 											{#if item.mentions_me}
 												<span class="badge badge-primary badge-xs">@</span>
 											{/if}
-											<span class="ml-auto shrink-0 text-xs text-base-content/70"
+											<span class="ms-auto shrink-0 text-xs text-base-content/70"
 												>{when(item.created_at)}</span
 											>
 										</span>

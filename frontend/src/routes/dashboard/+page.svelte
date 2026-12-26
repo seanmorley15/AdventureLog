@@ -137,7 +137,7 @@
 	<div class="mb-3 flex items-center justify-between gap-3">
 		<h2 class="text-lg font-bold">{title}</h2>
 		{#if href}
-			<a {href} class="btn btn-ghost btn-sm -mr-2">
+			<a {href} class="btn btn-ghost btn-sm -me-2">
 				{$t('dashboard.view_all')}
 				<ChevronRight class="h-4 w-4" />
 			</a>
@@ -267,10 +267,12 @@
 									</span>
 									<span class="min-w-0">
 										<span class="block text-2xl leading-tight font-bold sm:text-3xl">
-											{format(number.value)}{#if number.total}<span
-													class="text-sm font-normal text-base-content/70"
-													>/{format(number.total)}</span
-												>{/if}
+											<span dir="ltr"
+												>{format(number.value)}{#if number.total}<span
+														class="text-sm font-normal text-base-content/70"
+														>/{format(number.total)}</span
+													>{/if}</span
+											>
 										</span>
 										<span class="block text-sm text-base-content/70">{number.label}</span>
 									</span>

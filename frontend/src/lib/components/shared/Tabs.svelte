@@ -13,6 +13,7 @@
 </script>
 
 <script lang="ts">
+	import { isRightToLeft } from '#lib/i18n-locales.js';
 	interface Props {
 		tabs: Tab[];
 		value: string;
@@ -61,9 +62,10 @@
 			0,
 			tabs.findIndex((tab) => tab.id === value)
 		);
+		const forward = isRightToLeft() ? -1 : 1;
 		const next = {
-			ArrowRight: at + 1,
-			ArrowLeft: at - 1,
+			ArrowRight: at + forward,
+			ArrowLeft: at - forward,
 			Home: 0,
 			End: tabs.length - 1
 		}[event.key];

@@ -29,7 +29,7 @@
 <DialogBody fill {footer}>
 	<div class="relative flex min-h-full flex-col sm:block sm:h-full">
 		<div
-			class="z-10 flex flex-col gap-4 p-4 sm:absolute sm:top-4 sm:left-4 sm:max-h-[calc(100%-2rem)] sm:w-96 sm:overflow-y-auto sm:rounded-box sm:border sm:border-base-300 sm:bg-base-100 sm:p-5 sm:shadow-lg"
+			class="z-10 flex flex-col gap-4 p-4 sm:absolute sm:top-4 sm:start-4 sm:max-h-[calc(100%-2rem)] sm:w-96 sm:overflow-y-auto sm:rounded-box sm:border sm:border-base-300 sm:bg-base-100 sm:p-5 sm:shadow-lg"
 		>
 			{@render children()}
 			{#if day}

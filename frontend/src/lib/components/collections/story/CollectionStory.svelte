@@ -223,7 +223,7 @@
 		{mapClass}
 	/>
 	<span
-		class="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-base-100/90 px-3 py-1 text-xs font-semibold shadow"
+		class="pointer-events-none absolute start-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-base-100/90 px-3 py-1 text-xs font-semibold shadow"
 	>
 		<span
 			class="h-2.5 w-2.5 rounded-full"
@@ -246,7 +246,7 @@
 			{/if}
 			<button
 				type="button"
-				class="btn btn-xs absolute bottom-2 right-2 z-10 gap-1 shadow"
+				class="btn btn-xs absolute bottom-2 end-2 z-10 gap-1 shadow"
 				onclick={() => (mobileMapOpen = !mobileMapOpen)}
 			>
 				<MapIcon class="h-3.5 w-3.5" />
@@ -416,7 +416,7 @@
 					{/if}
 					{#if chapter.entries.length}
 						<ol
-							class="relative space-y-6 border-l-2 pl-6 sm:pl-8"
+							class="relative space-y-6 border-s-2 ps-6 sm:ps-8"
 							style="border-color: {chapter.color}33"
 						>
 							{#each chapter.entries as entry (entry.key)}
@@ -428,7 +428,7 @@
 									onfocusin={() => (hoverEntry = entry.key)}
 								>
 									<span
-										class="absolute -left-[1.95rem] top-6 h-3.5 w-3.5 rounded-full border-2 border-base-100 sm:-left-[2.45rem]"
+										class="absolute -start-[1.95rem] top-6 h-3.5 w-3.5 rounded-full border-2 border-base-100 sm:-start-[2.45rem]"
 										style="background-color: {chapter.color}"
 										aria-hidden="true"
 									></span>
@@ -511,7 +511,7 @@
 	</div>
 
 	{#if mounted && isWide && hasMap}
-		<aside class="relative hidden min-h-0 flex-1 border-l border-base-300 lg:block">
+		<aside class="relative hidden min-h-0 flex-1 border-s border-base-300 lg:block">
 			{@render map('h-full w-full')}
 		</aside>
 	{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isRightToLeft } from '#lib/i18n-locales.js';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { preloadData } from '$app/navigation';
 	import { tick } from 'svelte';
@@ -37,7 +38,9 @@
 	const PHONE = '(max-width: 767px)';
 	/** Up from the bottom on a phone, in from the side elsewhere. */
 	const slide = () => ({
-		...(window.matchMedia(PHONE).matches ? { y: '100%' } : { x: '110%' }),
+		...(window.matchMedia(PHONE).matches
+			? { y: '100%' }
+			: { x: isRightToLeft() ? '-110%' : '110%' }),
 		opacity: 1,
 		duration: prefersReducedMotion.current ? 0 : 280
 	});
@@ -137,7 +140,7 @@
 
 		<div
 			class={[
-				'absolute inset-x-0 top-10 bottom-0 overflow-hidden rounded-t-3xl bg-base-100 shadow-2xl focus:outline-none md:inset-y-3 md:right-3 md:left-auto md:w-[min(40rem,92vw)] md:rounded-3xl md:border md:border-base-300',
+				'absolute inset-x-0 top-10 bottom-0 overflow-hidden rounded-t-3xl bg-base-100 shadow-2xl focus:outline-none md:inset-y-3 md:end-3 md:start-auto md:w-[min(40rem,92vw)] md:rounded-3xl md:border md:border-base-300',
 				pull.pulled === 0 && 'transition-[translate] duration-200 motion-reduce:transition-none'
 			]}
 			style:translate={pull.pulled ? `0 ${pull.pulled}px` : undefined}

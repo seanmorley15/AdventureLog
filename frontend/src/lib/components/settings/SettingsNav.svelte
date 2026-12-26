@@ -14,7 +14,7 @@
 	let { activeSection, isStaff = false, onAbout }: Props = $props();
 
 	const rowClass =
-		'flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:py-2.5';
+		'flex w-full items-center gap-3 rounded-xl px-3 py-3 text-start transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:py-2.5';
 	const tileClass = 'shrink-0 rounded-xl bg-primary/10 p-2 text-primary lg:bg-transparent lg:p-0';
 </script>
 
@@ -34,7 +34,7 @@
 					<span class="block font-semibold">{$t(section.label)}</span>
 					<span class="block text-sm text-base-content/70 lg:hidden">{$t(section.hint)}</span>
 				</span>
-				<ChevronRight class="h-5 w-5 shrink-0 text-base-content/50 lg:hidden rtl:rotate-180" />
+				<ChevronRight class="h-5 w-5 shrink-0 text-base-content/50 lg:hidden" />
 			</a>
 		{/each}
 		<div class="mx-3 my-1 border-t border-base-300"></div>

@@ -42,11 +42,11 @@
 		highlighted && 'ring-2 ring-primary'
 	]}
 >
-	<div class="flex items-center gap-1 p-2 pr-2.5">
+	<div class="flex items-center gap-1 p-2 pe-2.5">
 		<h3 class="min-w-0 flex-1">
 			<button
 				type="button"
-				class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg text-left"
+				class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg text-start"
 				aria-expanded={open}
 				aria-controls="plan-drawer-{id}"
 				title={hint}
@@ -56,7 +56,7 @@
 				<span class="min-w-0 leading-snug font-bold">{title}</span>
 				{#if count > 0}<span class="badge badge-sm bg-base-100 font-medium">{count}</span>{/if}
 				<ChevronDown
-					class={['ml-auto h-5 w-5 shrink-0 opacity-60 transition-transform', open && 'rotate-180']}
+					class={['ms-auto h-5 w-5 shrink-0 opacity-60 transition-transform', open && 'rotate-180']}
 				/>
 			</button>
 		</h3>

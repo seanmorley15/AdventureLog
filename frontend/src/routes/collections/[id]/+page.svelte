@@ -1258,7 +1258,7 @@
 					</span>
 				{/if}
 				<a
-					class="btn btn-ghost btn-xs ml-auto"
+					class="btn btn-ghost btn-xs ms-auto"
 					href={`/collections/${collection.id}`}
 					data-sveltekit-reload
 				>
@@ -1301,7 +1301,7 @@
 				<div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
 					<img src={coverImage.image} alt="" class="h-full w-full object-cover opacity-40" />
 					<div
-						class="absolute inset-0 bg-gradient-to-r from-base-100 from-25% via-base-100/90 to-base-100/65"
+						class="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-base-100 from-25% via-base-100/90 to-base-100/65"
 					></div>
 				</div>
 			{:else}
@@ -1319,7 +1319,7 @@
 						<img src={coverImage.image} alt="" class="h-full w-full object-cover" />
 						{#if heroImages.length > 1}
 							<span
-								class="absolute right-1 bottom-1 flex items-center gap-1 rounded-full bg-black/65 px-1.5 text-xs font-medium text-white tabular-nums"
+								class="absolute end-1 bottom-1 flex items-center gap-1 rounded-full bg-black/65 px-1.5 text-xs font-medium text-white tabular-nums"
 							>
 								<ImageMultiple class="h-3 w-3" />{heroImages.length}
 							</span>
@@ -1349,9 +1349,9 @@
 						{/if}
 						<p class="text-sm text-base-content/70">
 							{#each facts as fact, index (fact.text)}<span class={fact.wide ? 'max-sm:hidden' : ''}
-									>{index > 0 ? ' · ' : ''}{fact.text}</span
+									>{index > 0 ? ' · ' : ''}<span>{fact.text}</span></span
 								>{/each}{#if statusLabel}<span class="sm:hidden"
-									>{facts.length > 0 ? ' · ' : ''}{statusLabel}</span
+									>{facts.length > 0 ? ' · ' : ''}<span>{statusLabel}</span></span
 								>{/if}
 						</p>
 						<!-- Alone on a trip, your own picture says nothing. -->

@@ -47,7 +47,7 @@
 	>
 		{#if !['.jpg', '.jpeg', '.png', '.gif', '.webp'].some((ext) => attachment.file.endsWith(ext))}
 			<div
-				class="flex justify-center items-center w-full h-full text-white text-lg font-bold bg-gradient-to-r from-secondary via-base to-primary text-center"
+				class="flex justify-center items-center w-full h-full text-white text-lg font-bold bg-gradient-to-r rtl:bg-gradient-to-l from-secondary via-base to-primary text-center"
 			>
 				<p>
 					{attachment.name} <br />
@@ -60,12 +60,12 @@
 
 	<!-- Attachment Label -->
 	<div
-		class="absolute top-0 right-0 bg-primary text-white px-3 py-1 text-sm font-medium rounded-bl-lg shadow-md"
+		class="absolute top-0 end-0 bg-primary text-white px-3 py-1 text-sm font-medium rounded-es-lg shadow-md"
 	>
 		{$t('adventures.attachment')}
 	</div>
 	<div
-		class="absolute top-0 left-0 bg-secondary text-white px-2 py-1 text-sm font-medium rounded-br-lg shadow-md"
+		class="absolute top-0 start-0 bg-secondary text-white px-2 py-1 text-sm font-medium rounded-ee-lg shadow-md"
 	>
 		{attachment.extension}
 	</div>

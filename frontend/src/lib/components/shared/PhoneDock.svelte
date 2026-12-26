@@ -32,7 +32,7 @@
 	const map = { path: '/map', icon: sectionIcons.map, label: 'navbar.map' };
 
 	const rowClass =
-		'flex w-full cursor-pointer items-center gap-3 rounded-box p-2 text-left hover:bg-base-200';
+		'flex w-full cursor-pointer items-center gap-3 rounded-box p-2 text-start hover:bg-base-200';
 	const additions = [
 		{
 			href: '/locations?new=1',
@@ -70,7 +70,7 @@
 			<item.icon class="h-6 w-6" />
 			{#if invites}
 				<span
-					class="absolute -top-0.5 -right-1 h-2.5 w-2.5 rounded-full bg-error ring-2 ring-base-100"
+					class="absolute -top-0.5 -end-1 h-2.5 w-2.5 rounded-full bg-error ring-2 ring-base-100"
 				></span>
 			{/if}
 		</span>

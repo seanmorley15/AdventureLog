@@ -195,7 +195,7 @@
 				<p class="text-sm text-base-content/70">{$t('adventures.checklist')}</p>
 			</div>
 
-			<div class="-mr-1 -mt-1 flex shrink-0 items-center">
+			<div class="-me-1 -mt-1 flex shrink-0 items-center">
 				<button
 					class="btn btn-ghost btn-square btn-sm"
 					onclick={() => (isDetailsOpen = true)}
@@ -303,7 +303,7 @@
 								type="button"
 								onclick={() => toggleItemStatus(item.id)}
 								disabled={updatingItemId === item.id}
-								class="flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-sm text-base-content/80 transition-colors hover:bg-base-200 disabled:opacity-60"
+								class="flex w-full items-center gap-2 rounded-lg px-2 py-1 text-start text-sm text-base-content/80 transition-colors hover:bg-base-200 disabled:opacity-60"
 							>
 								{#if updatingItemId === item.id}
 									<span class="loading loading-spinner loading-xs text-primary"></span>
@@ -338,7 +338,7 @@
 						{/if}
 					{/each}
 					{#if checklist.items.length > 3}
-						<p class="pl-8 text-sm text-base-content/70">
+						<p class="ps-8 text-sm text-base-content/70">
 							+{checklist.items.length - 3}
 							{$t('checklist.more_items')}
 						</p>

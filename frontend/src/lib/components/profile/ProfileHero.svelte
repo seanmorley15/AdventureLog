@@ -60,7 +60,9 @@
 		class="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-secondary/10"
 	></div>
 	<div class="relative mx-auto max-w-6xl px-4 pb-6 pt-8 sm:px-6 sm:pt-12">
-		<div class="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-end sm:text-left">
+		<div
+			class="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-end sm:text-start"
+		>
 			<!-- A fixed box: a photo ignores size classes on the image itself. -->
 			<div
 				class="h-24 w-24 shrink-0 overflow-hidden rounded-full shadow-lg ring-2 ring-primary/70 ring-offset-4 ring-offset-base-100 sm:h-28 sm:w-28"

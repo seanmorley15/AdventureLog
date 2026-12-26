@@ -310,17 +310,17 @@
 							<input
 								type="text"
 								value={code}
-								class="input input-sm w-full font-mono text-center pr-10"
+								class="input input-sm w-full font-mono text-center pe-10"
 								readonly
 							/>
 							<button
-								class="absolute right-2 top-1/2 -translate-y-1/2 btn btn-ghost btn-xs"
+								class="absolute end-2 top-1/2 -translate-y-1/2 btn btn-ghost btn-xs"
 								onclick={() => copyToClipboard(code)}
 							>
 								<Copy class="w-3 h-3" />
 							</button>
 							<span
-								class="absolute -top-2 -left-2 bg-base-content text-base-100 rounded-full w-5 h-5 text-xs flex items-center justify-center font-bold"
+								class="absolute -top-2 -start-2 bg-base-content text-base-100 rounded-full w-5 h-5 text-xs flex items-center justify-center font-bold"
 							>
 								{index + 1}
 							</span>

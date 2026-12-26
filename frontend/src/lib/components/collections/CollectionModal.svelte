@@ -440,7 +440,7 @@
 				<!-- Name Field -->
 				<div class="flex flex-col">
 					<label class="field-label" for="name">
-						{$t('adventures.name')}<span class="text-error ml-1">*</span>
+						{$t('adventures.name')}<span class="text-error ms-1">*</span>
 					</label>
 					<input
 						type="text"
@@ -467,7 +467,7 @@
 							<button
 								type="button"
 								class={[
-									'flex items-start gap-3 rounded-box border p-3 text-left transition-colors',
+									'flex items-start gap-3 rounded-box border p-3 text-start transition-colors',
 									chosen
 										? 'border-primary bg-primary/10 ring-1 ring-primary'
 										: 'border-base-300 bg-base-100 hover:border-primary/50'
@@ -580,7 +580,7 @@
 						<label class="field-label" for="day_count">
 							{$t('collection.day_count')}
 							{#if !(convertingFolder && !collectionToEdit?.day_count)}
-								<span class="text-error ml-1">*</span>
+								<span class="text-error ms-1">*</span>
 							{/if}
 						</label>
 						<input
@@ -759,16 +759,16 @@
 											class="absolute inset-0 bg-gradient-to-t from-base-300/60 to-transparent opacity-0 group-hover:opacity-100 transition"
 										></div>
 										{#if coverImageId === image.id}
-											<div class="absolute top-2 left-2 badge badge-primary gap-2 shadow-sm">
+											<div class="absolute top-2 start-2 badge badge-primary gap-2 shadow-sm">
 												{$t('collection.cover') ?? 'Cover'}
 											</div>
 										{:else if image.is_primary}
-											<div class="absolute top-2 left-2 badge badge-ghost shadow-sm">
+											<div class="absolute top-2 start-2 badge badge-ghost shadow-sm">
 												{$t('collection.location_primary') ?? 'Location cover'}
 											</div>
 										{/if}
 										<div
-											class="absolute bottom-2 right-2 btn btn-xs btn-ghost bg-base-100/90 shadow-sm"
+											class="absolute bottom-2 end-2 btn btn-xs btn-ghost bg-base-100/90 shadow-sm"
 										>
 											{coverImageId === image.id
 												? ($t('collection.cover') ?? 'Cover')

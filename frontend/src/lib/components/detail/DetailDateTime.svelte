@@ -38,7 +38,7 @@
 	</span>
 	{#if !allDay}
 		<span
-			class="badge badge-ghost badge-sm ml-1 align-middle"
+			class="badge badge-ghost badge-sm ms-1 align-middle"
 			class:tooltip={Boolean(zone.tip)}
 			data-tip={zone.tip ?? undefined}
 		>

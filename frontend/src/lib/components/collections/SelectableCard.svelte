@@ -23,7 +23,7 @@
 		>
 			<input
 				type="checkbox"
-				class="checkbox checkbox-primary absolute top-3 left-3 bg-base-100 checked:bg-primary"
+				class="checkbox checkbox-primary absolute top-3 start-3 bg-base-100 checked:bg-primary"
 				aria-label={$t('collection.select_location_named', { values: { name } })}
 				{checked}
 				onchange={ontoggle}

@@ -4,7 +4,7 @@
 	import { untrack } from 'svelte';
 	import { register, init, locale, t, waitLocale } from 'svelte-i18n';
 	import { UmamiAnalyticsEnv } from '@lukulent/svelte-umami';
-	import { localeFromCookie, supportedLocale } from '#lib/i18n-locales.js';
+	import { localeFromCookie, supportedLocale, textDirection } from '#lib/i18n-locales.js';
 
 	// Register your translations for each locale
 	register('en', () => import('../locales/en.json'));
@@ -63,6 +63,12 @@
 		)
 	);
 
+	$effect(() => {
+		if (!$locale) return;
+		document.documentElement.lang = $locale;
+		document.documentElement.dir = textDirection($locale);
+	});
+
 	let main: HTMLElement | undefined = $state();
 
 	function skipToContent(event: MouseEvent) {
@@ -103,7 +109,7 @@
 	{:else}
 		<a
 			href="#main"
-			class="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-60"
+			class="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-60"
 			onclick={skipToContent}>{$t('navbar.skip_to_content')}</a
 		>
 		<NavigationProgress />

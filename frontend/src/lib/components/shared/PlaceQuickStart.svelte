@@ -499,7 +499,7 @@
 			{#snippet empty()}
 				<button
 					type="button"
-					class="btn btn-ghost btn-sm mt-2 -ml-2 justify-start text-primary"
+					class="btn btn-ghost btn-sm mt-2 -ms-2 justify-start text-primary"
 					onclick={useCurrentLocation}
 				>
 					<LocationIcon class="h-4 w-4" />

@@ -14,7 +14,7 @@
 
 {#if label}
 	<span
-		class="pointer-events-none absolute bottom-1.5 left-1.5 z-10 rounded-sm bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white"
+		class="pointer-events-none absolute bottom-1.5 start-1.5 z-10 rounded-sm bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white"
 		title={$t('visits.photo_from_visit', { values: { date: label } })}
 	>
 		{label}

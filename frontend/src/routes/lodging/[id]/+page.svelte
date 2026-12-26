@@ -309,7 +309,7 @@
 							/>
 						{/if}
 						{#if showLocalStayTime || nights}
-							<p class="-mt-1 pl-12 text-sm text-base-content/70">
+							<p class="-mt-1 ps-12 text-sm text-base-content/70">
 								{#if nights}
 									{$t('detail.nights', { values: { count: nights } })}
 								{/if}

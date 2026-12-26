@@ -90,7 +90,7 @@
 		<item.icon class="h-5 w-5" />
 		{#if item.path === '/collections' && pendingInviteCount > 0}
 			<span
-				class="absolute top-0 right-0 h-2 w-2 translate-x-1/3 -translate-y-1/3 rounded-full bg-error ring-2 ring-base-100"
+				class="absolute top-0 end-0 h-2 w-2 translate-x-1/3 rtl:-translate-x-1/3 -translate-y-1/3 rounded-full bg-error ring-2 ring-base-100"
 				aria-hidden="true"
 			></span>
 		{/if}
@@ -177,7 +177,7 @@
 	{/if}
 
 	<!-- With the links in the middle, they do the pushing. -->
-	<div class={['ml-auto flex shrink-0 items-center gap-1 sm:gap-2', showFullNav && 'lg:ml-0']}>
+	<div class={['ms-auto flex shrink-0 items-center gap-1 sm:gap-2', showFullNav && 'lg:ms-0']}>
 		{#if showFullNav}
 			<button
 				type="button"
@@ -190,7 +190,7 @@
 			</button>
 			<button
 				type="button"
-				class="input hidden w-52 cursor-pointer items-center gap-2 text-left 2xl:flex"
+				class="input hidden w-52 cursor-pointer items-center gap-2 text-start 2xl:flex"
 				onclick={openSearch}
 			>
 				<Magnify class="h-4 w-4 shrink-0 text-base-content/70" />

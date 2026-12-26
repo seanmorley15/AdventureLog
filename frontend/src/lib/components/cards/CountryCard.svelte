@@ -23,7 +23,7 @@
 
 <a
 	href="/worldtravel/{country.country_code}"
-	class="w-full grid items-center gap-4 px-4 py-3 text-left text-inherit no-underline hover:bg-base-200/60 active:bg-base-200 transition-colors group country-row"
+	class="w-full grid items-center gap-4 px-4 py-3 text-start text-inherit no-underline hover:bg-base-200/60 active:bg-base-200 transition-colors group country-row"
 >
 	<img
 		src={country.flag_url}
@@ -77,7 +77,7 @@
 		{/if}
 	</div>
 
-	<ChevronRight class="w-5 h-5 text-base-content/50 group-hover:text-primary rtl:rotate-180" />
+	<ChevronRight class="w-5 h-5 text-base-content/50 group-hover:text-primary" />
 </a>
 
 <style>

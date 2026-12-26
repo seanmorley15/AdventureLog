@@ -73,8 +73,8 @@
 			<h1 class="text-2xl font-bold text-primary wrap-anywhere sm:text-3xl">{title}</h1>
 			{#if subtitle}
 				<p class="text-sm text-base-content/70">
-					{subtitle}{#each stats as stat (stat.label)}<span class="xl:hidden">
-							{' · '}{$number(stat.value)} {stat.label}</span
+					<span>{subtitle}</span>{#each stats as stat (stat.label)}<span class="xl:hidden"
+							>{' · '}<span>{$number(stat.value)} {stat.label}</span></span
 						>{/each}
 				</p>
 			{/if}

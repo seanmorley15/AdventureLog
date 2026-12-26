@@ -124,7 +124,7 @@
 			{@const meta = categories[key] ?? categories.other_sports}
 			<div class="rounded-box border border-base-300/60 bg-base-100">
 				<button
-					class="flex w-full items-center gap-4 p-4 text-left"
+					class="flex w-full items-center gap-4 p-4 text-start"
 					aria-expanded={!!open[key]}
 					onclick={() => (open[key] = !open[key])}
 				>
@@ -136,7 +136,7 @@
 							{$t('adventures.activities_text')}
 						</div>
 					</div>
-					<div class="text-right">
+					<div class="text-end">
 						<div class="font-bold">{formatDistance(system, data.total_distance)}</div>
 						<div class="text-xs text-base-content/70">
 							{$t('profile.elevation_gain_label', {

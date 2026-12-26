@@ -203,11 +203,56 @@
 /* Where the bottom bar (`PhoneDock`) is shown. Not on a phone on its side: too low to give up a row. */
 @custom-variant with-dock (@media (min-height: 500px) and (width < 64rem));
 
+/* Arrows that point along the text (marked in vite.config.ts). */
+svg[data-directional]:dir(rtl) {
+	scale: -1 1;
+}
+
+/* Names, notes and numbers in another script keep their own word order in a right-to-left page, and
+   still line up with the text around them. A row of several pieces keeps the page's order: only the
+   pieces have their own. */
+[dir='rtl'] {
+	text-align: right;
+	&
+		:where(
+			p,
+			h1,
+			h2,
+			h3,
+			h4,
+			li,
+			dt,
+			dd,
+			td,
+			th,
+			a,
+			button,
+			label,
+			legend,
+			summary,
+			option,
+			span
+		):not(:has(> :not(svg))),
+	& .prose :where(p, li, h1, h2, h3, h4, td, th) {
+		unicode-bidi: plaintext;
+	}
+	& .text-start,
+	& .menu li > * {
+		text-align: right;
+	}
+	& .text-end {
+		text-align: left;
+	}
+}
+
 /* Map contour lines in the theme's color, strongest on the right, behind a page header. */
 @utility contours {
 	pointer-events: none;
 	background-color: var(--color-primary);
 	opacity: 0.32;
+	&:dir(rtl) {
+		scale: -1 1;
+	}
 	mask-image: url('./lib/assets/contours.svg'), linear-gradient(to left, #000 15%, transparent 80%);
 	mask-size:
 		max(56rem, 100%) auto,

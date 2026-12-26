@@ -96,7 +96,7 @@
 						e.stopPropagation();
 						changeSlide('prev');
 					}}
-					class="btn btn-circle btn-xs absolute left-2 top-1/2 -translate-y-1/2 border-none bg-base-100/85 text-base-content shadow-sm backdrop-blur-sm"
+					class="btn btn-circle btn-xs absolute start-2 top-1/2 -translate-y-1/2 border-none bg-base-100/85 text-base-content shadow-sm backdrop-blur-sm"
 					aria-label="Previous image"
 				>
 					<ChevronLeft class="h-4 w-4" />
@@ -109,7 +109,7 @@
 						e.stopPropagation();
 						changeSlide('next');
 					}}
-					class="btn btn-circle btn-xs absolute right-2 top-1/2 -translate-y-1/2 border-none bg-base-100/85 text-base-content shadow-sm backdrop-blur-sm"
+					class="btn btn-circle btn-xs absolute end-2 top-1/2 -translate-y-1/2 border-none bg-base-100/85 text-base-content shadow-sm backdrop-blur-sm"
 					aria-label="Next image"
 				>
 					<ChevronRight class="h-4 w-4" />
@@ -117,7 +117,7 @@
 			{/if}
 			{#if showCount}
 				<span
-					class="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-base-100/85 px-2 py-0.5 text-xs font-medium text-base-content shadow-xs backdrop-blur-sm"
+					class="pointer-events-none absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-full bg-base-100/85 px-2 py-0.5 text-xs font-medium text-base-content shadow-xs backdrop-blur-sm"
 				>
 					<ImageMultipleOutline class="h-3.5 w-3.5" />
 					{currentSlide + 1}/{sortedImages.length}

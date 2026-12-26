@@ -82,7 +82,7 @@
 				<li>
 					<button
 						type="button"
-						class="w-full cursor-pointer rounded-field px-3 py-2 text-left hover:bg-base-200"
+						class="w-full cursor-pointer rounded-field px-3 py-2 text-start hover:bg-base-200"
 						onclick={() => {
 							inputVal = item;
 							addActivity();
@@ -100,7 +100,7 @@
 	<ul class="mt-2 flex flex-wrap gap-2">
 		{#each tags as tag (tag)}
 			<li
-				class="flex max-w-full items-center gap-1 rounded-field border border-base-300 bg-base-200 pl-3 text-sm"
+				class="flex max-w-full items-center gap-1 rounded-field border border-base-300 bg-base-200 ps-3 text-sm"
 			>
 				<span class="truncate">{tag}</span>
 				<button

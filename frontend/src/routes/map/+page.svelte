@@ -1333,7 +1333,7 @@
 			>
 				<button
 					type="button"
-					class="map-controls-toggle hidden lg:grid place-items-center h-10 w-8 bg-base-100/95 backdrop-blur-xl border border-base-300/80 border-l-0 rounded-r-xl text-base-content/70 hover:text-base-content hover:bg-base-200/80"
+					class="map-controls-toggle hidden lg:grid place-items-center h-10 w-8 bg-base-100/95 backdrop-blur-xl border border-base-300/80 border-s-0 rounded-e-xl text-base-content/70 hover:text-base-content hover:bg-base-200/80"
 					onclick={() => (sidebarCollapsed = !sidebarCollapsed)}
 					aria-expanded={!sidebarCollapsed}
 					aria-controls="map-controls-panel-body"
@@ -1511,7 +1511,7 @@
 			<!-- Floating map toolbar -->
 			<div
 				bind:clientHeight={toolbarHeight}
-				class="map-ui-left absolute top-3 left-3 right-3 z-20 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 lg:grid-cols-[minmax(0,36rem)_auto] lg:justify-between pointer-events-none"
+				class="map-ui-left absolute top-3 start-3 end-3 z-20 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 lg:grid-cols-[minmax(0,36rem)_auto] lg:justify-between pointer-events-none"
 			>
 				<div class="col-span-2 flex min-w-0 items-start gap-1.5 lg:col-span-1">
 					<button
@@ -1524,7 +1524,7 @@
 					>
 						<Filter class="w-5 h-5" />
 						{#if activeFilterCount > 0}
-							<span class="badge badge-primary badge-xs absolute -top-1 -right-1"
+							<span class="badge badge-primary badge-xs absolute -top-1 -end-1"
 								>{activeFilterCount}</span
 							>
 						{/if}
@@ -1830,7 +1830,7 @@
 
 			{#if showActivities && trackSportTypes.length > 0}
 				<div
-					class="absolute bottom-6 left-3 z-10 pointer-events-auto card card-sm bg-base-100 shadow-md border border-base-300"
+					class="absolute bottom-6 start-3 z-10 pointer-events-auto card card-sm bg-base-100 shadow-md border border-base-300"
 				>
 					<div class="card-body p-3 gap-1">
 						<span class="text-xs font-semibold">{$t('map.activity_tracks')}</span>
@@ -1952,7 +1952,7 @@
 				<button
 					type="button"
 					class={[
-						'flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-base-300/60',
+						'flex w-full items-center gap-2.5 rounded-lg p-2 text-start transition-colors hover:bg-base-300/60',
 						selectedRecId === rec.id && 'bg-warning/20 ring-1 ring-warning/50 ring-inset',
 						addedRecIds.has(rec.id) && 'opacity-60'
 					]}
@@ -2031,8 +2031,14 @@
 <style>
 	.map-page {
 		--map-float-inset: 0.75rem;
+		/* The side panel is on the side the text starts. */
+		--map-side: 1;
 		--map-float-width: 20rem;
 		--map-float-gutter: calc(var(--map-float-inset) + var(--map-float-width) + 0.75rem);
+	}
+
+	.map-page:dir(rtl) {
+		--map-side: -1;
 	}
 
 	.map-page:fullscreen,
@@ -2080,13 +2086,13 @@
 
 		.sheet-open .map-free-area,
 		.sheet-open .map-ui-left {
-			left: calc(20rem + 0.75rem);
+			inset-inline-start: calc(20rem + 0.75rem);
 		}
 	}
 
 	@media (min-width: 1024px) {
 		.map-free-area {
-			left: var(--map-float-gutter);
+			inset-inline-start: var(--map-float-gutter);
 		}
 
 		.map-page-drawer {
@@ -2132,22 +2138,24 @@
 		.map-controls-toggle {
 			position: absolute;
 			top: 50%;
-			right: 0;
-			translate: 100% -50%;
+			inset-inline-end: 0;
+			translate: calc(100% * var(--map-side)) -50%;
 			z-index: 2;
 		}
 
 		.map-ui-left,
 		.map-ui-center {
-			transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+			transition-property: left, right;
+			transition-duration: 0.28s;
+			transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 		}
 
 		.map-ui-left {
-			left: var(--map-float-gutter);
+			inset-inline-start: var(--map-float-gutter);
 		}
 
 		.map-ui-center {
-			left: calc(50% + (var(--map-float-gutter) / 2));
+			left: calc(50% + (var(--map-float-gutter) / 2 * var(--map-side)));
 		}
 
 		.sidebar-collapsed {
@@ -2155,13 +2163,13 @@
 		}
 
 		.sidebar-collapsed .drawer-side > .map-controls-panel {
-			translate: calc(-1 * (var(--map-float-width) + var(--map-float-inset)));
+			translate: calc(-1 * var(--map-side) * (var(--map-float-width) + var(--map-float-inset)));
 		}
 
 		.sidebar-collapsed .map-controls-toggle {
-			border-left-width: 1px;
-			border-top-left-radius: 0.75rem;
-			border-bottom-left-radius: 0.75rem;
+			border-inline-start-width: 1px;
+			border-start-start-radius: 0.75rem;
+			border-end-start-radius: 0.75rem;
 		}
 	}
 

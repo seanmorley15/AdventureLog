@@ -95,7 +95,7 @@
 	{/snippet}
 
 	{#if reference || showAdminHelp || onAuthPage}
-		<div class="space-y-3 text-left">
+		<div class="space-y-3 text-start">
 			{#if showAdminHelp}
 				<div class="rounded-box border border-base-300 bg-base-100/80 p-4 text-sm">
 					<div class="font-semibold">{$t('errors.admin_help_title')}</div>

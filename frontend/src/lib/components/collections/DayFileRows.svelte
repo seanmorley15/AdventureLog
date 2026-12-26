@@ -410,7 +410,7 @@
 						{#if planning}
 							<button
 								type="button"
-								class="btn btn-xs btn-circle btn-ghost absolute -right-1 -top-1 bg-base-100"
+								class="btn btn-xs btn-circle btn-ghost absolute -end-1 -top-1 bg-base-100"
 								aria-label={$t('itinerary.remove')}
 								onclick={() => removePhoto(photo.id)}
 							>

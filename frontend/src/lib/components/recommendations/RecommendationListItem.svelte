@@ -66,7 +66,7 @@
 	onmouseenter={() => onHover?.(true)}
 	onmouseleave={() => onHover?.(false)}
 >
-	<button type="button" class="flex w-full items-start gap-3 text-left" onclick={onSelect}>
+	<button type="button" class="flex w-full items-start gap-3 text-start" onclick={onSelect}>
 		{#if item.photos?.[0]}
 			<img
 				src={placePhotoThumbnail(item.photos[0])}

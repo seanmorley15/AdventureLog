@@ -57,7 +57,7 @@
 		</button>
 	{:else}
 		<div class="mb-4 alert alert-soft text-sm alert-error">
-			<ul class="list-disc space-y-1 pl-4">
+			<ul class="list-disc space-y-1 ps-4">
 				<li>{$t('settings.delete_account_warning')}</li>
 				<li>{$t('settings.delete_account_travelers_keep')}</li>
 				<li>{$t('settings.delete_account_stripe_warning')}</li>

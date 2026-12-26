@@ -54,7 +54,7 @@
 </script>
 
 <div
-	class="flex flex-col gap-4 rounded-box border border-base-300 bg-gradient-to-r from-primary/15 to-base-100 to-60% p-4 shadow-sm sm:flex-row sm:items-center sm:p-5"
+	class="flex flex-col gap-4 rounded-box border border-base-300 bg-gradient-to-r rtl:bg-gradient-to-l from-primary/15 to-base-100 to-60% p-4 shadow-sm sm:flex-row sm:items-center sm:p-5"
 >
 	<div class="flex min-w-0 flex-1 items-start gap-3">
 		<div class="shrink-0 rounded-xl bg-primary/10 p-2 text-primary">

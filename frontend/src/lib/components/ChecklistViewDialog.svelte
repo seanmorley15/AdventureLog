@@ -117,7 +117,7 @@
 								type="button"
 								onclick={() => toggle(item.id)}
 								disabled={updatingItemId === item.id}
-								class="flex w-full items-center gap-3 rounded-lg bg-base-200/60 p-2.5 text-left transition-colors hover:bg-base-200 disabled:opacity-70"
+								class="flex w-full items-center gap-3 rounded-lg bg-base-200/60 p-2.5 text-start transition-colors hover:bg-base-200 disabled:opacity-70"
 							>
 								{@render itemBody(item.name, item.is_checked, updatingItemId === item.id)}
 							</button>

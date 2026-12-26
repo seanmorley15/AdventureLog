@@ -111,7 +111,7 @@
 			</div>
 
 			<div
-				class="hidden items-center justify-center border-l border-base-300 bg-linear-to-b from-primary/5 to-primary/20 p-12 lg:flex"
+				class="hidden items-center justify-center border-s border-base-300 bg-linear-to-b from-primary/5 to-primary/20 p-12 lg:flex"
 			>
 				{#if quote?.quote}
 					<figure class="max-w-sm">
@@ -128,7 +128,7 @@
 	{#if photo}
 		<button
 			type="button"
-			class="btn fixed right-4 bottom-4 z-20 btn-circle border-base-300 bg-base-100/80 btn-sm max-lg:hidden"
+			class="btn fixed end-4 bottom-4 z-20 btn-circle border-base-300 bg-base-100/80 btn-sm max-lg:hidden"
 			aria-label={$t('settings.about_this_background')}
 			title={$t('settings.about_this_background')}
 			onclick={() => (showPhoto = true)}

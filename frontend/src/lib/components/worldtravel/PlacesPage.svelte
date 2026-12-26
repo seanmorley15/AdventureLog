@@ -318,7 +318,7 @@
 										</span>
 									{/if}
 									<ChevronRight
-										class="h-5 w-5 shrink-0 text-base-content/50 group-hover:text-primary rtl:rotate-180"
+										class="h-5 w-5 shrink-0 text-base-content/50 group-hover:text-primary"
 									/>
 								</a>
 							{:else}

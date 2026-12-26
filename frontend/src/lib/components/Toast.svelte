@@ -99,7 +99,10 @@
 			animate:flip={{ duration: time }}
 		>
 			<div
-				class={['flex items-center gap-3 bg-gradient-to-r to-transparent to-60% p-2.5', look.wash]}
+				class={[
+					'flex items-center gap-3 bg-gradient-to-r rtl:bg-gradient-to-l to-transparent to-60% p-2.5',
+					look.wash
+				]}
 			>
 				<div class={['shrink-0 rounded-xl p-2', look.tile]}>
 					<look.icon class="h-5 w-5" aria-hidden="true" />

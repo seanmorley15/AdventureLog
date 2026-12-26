@@ -94,7 +94,7 @@
 		<!-- Out of the way of an open menu, which can reach the corner it sits in. -->
 		<button
 			type="button"
-			class="btn btn-primary btn-circle fixed right-6 bottom-6 z-30 h-14 w-14 shadow-xl transition-shadow hover:shadow-2xl group-has-[.dropdown-open]/list:hidden with-dock:hidden"
+			class="btn btn-primary btn-circle fixed end-6 bottom-6 z-30 h-14 w-14 shadow-xl transition-shadow hover:shadow-2xl group-has-[.dropdown-open]/list:hidden with-dock:hidden"
 			aria-label={add.label}
 			title={add.label}
 			onclick={add.onclick}

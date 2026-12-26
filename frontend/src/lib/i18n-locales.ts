@@ -48,6 +48,16 @@ export function supportedLocale(value: unknown): SupportedLocale | null {
 	return SUPPORTED_LOCALES.find((loc) => loc === wanted) ?? null;
 }
 
+/** Which way a language reads. */
+export function textDirection(locale: string | null | undefined): 'ltr' | 'rtl' {
+	return locale === 'ar' ? 'rtl' : 'ltr';
+}
+
+/** The page is in a right-to-left language: "next" is to the left. */
+export function isRightToLeft(): boolean {
+	return document.documentElement.dir === 'rtl';
+}
+
 /** The value of the `locale` cookie in a `document.cookie` string, if it is a supported language. */
 export function localeFromCookie(cookies: string): SupportedLocale | null {
 	const entry = cookies

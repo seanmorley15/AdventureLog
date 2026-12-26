@@ -281,7 +281,7 @@
 					</p>
 				{/if}
 			</div>
-			<div class="mt-0.5 flex gap-1 pl-2">
+			<div class="mt-0.5 flex gap-1 ps-2">
 				{#if !isReply && data?.can_post}
 					<button
 						type="button"
@@ -342,7 +342,7 @@
 			></textarea>
 			{#if mentionMatches.length}
 				<ul
-					class="menu absolute left-0 top-full z-20 -mt-1 w-64 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+					class="menu absolute start-0 top-full z-20 -mt-1 w-64 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
 					role="listbox"
 				>
 					{#each mentionMatches as member (member.username)}
@@ -365,7 +365,7 @@
 				</span>
 				<button
 					type="submit"
-					class="btn btn-primary btn-sm ml-auto gap-1"
+					class="btn btn-primary btn-sm ms-auto gap-1"
 					disabled={posting || !body.trim()}
 				>
 					<Send class="h-4 w-4" />
@@ -404,7 +404,7 @@
 				<li class="space-y-3">
 					{@render comment(item, false)}
 					{#if item.replies?.length || replyTo?.id === item.id}
-						<div class="ml-12 space-y-3 border-l-2 border-base-300 pl-3">
+						<div class="ms-12 space-y-3 border-s-2 border-base-300 ps-3">
 							{#each item.replies ?? [] as reply (reply.id)}
 								{@render comment(reply, true)}
 							{/each}

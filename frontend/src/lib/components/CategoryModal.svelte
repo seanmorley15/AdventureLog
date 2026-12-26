@@ -493,7 +493,7 @@
 	</div>
 	{#snippet footer({ close })}
 		{#if isChanged}
-			<p class="mr-auto flex items-center gap-2 text-sm text-base-content/70">
+			<p class="me-auto flex items-center gap-2 text-sm text-base-content/70">
 				<InfoIcon class="h-4 w-4 shrink-0 text-info" />
 				{$t('categories.location_update_after_refresh')}
 			</p>

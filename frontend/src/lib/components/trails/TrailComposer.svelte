@@ -266,14 +266,14 @@
 					<input
 						type="text"
 						placeholder={$t('adventures.search_trails_placeholder') + '...'}
-						class="input w-full pr-20"
+						class="input w-full pe-20"
 						bind:value={searchQuery}
 						oninput={debouncedSearch}
 						onkeydown={(event) =>
 							event.key === 'Enter' &&
 							fetchWandererTrails(searchQuery.trim() ? `name~"${searchQuery}"` : '')}
 					/>
-					<div class="absolute right-2 top-1/2 flex -translate-y-1/2 gap-1">
+					<div class="absolute end-2 top-1/2 flex -translate-y-1/2 gap-1">
 						{#if searchQuery}
 							<button
 								type="button"

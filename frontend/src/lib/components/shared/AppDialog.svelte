@@ -122,7 +122,7 @@
 	>
 		<div class="flex min-h-0 flex-1 flex-col" inert={asking}>
 			<header
-				class="shrink-0 border-b border-base-300 bg-gradient-to-r to-transparent to-70% px-4 py-3 sm:px-6 sm:py-4 {washes[
+				class="shrink-0 border-b border-base-300 bg-gradient-to-r rtl:bg-gradient-to-l to-transparent to-70% px-4 py-3 sm:px-6 sm:py-4 {washes[
 					tone
 				]}"
 			>

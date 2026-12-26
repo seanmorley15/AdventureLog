@@ -109,7 +109,7 @@
 						<span class="text-base-content/70">({type.num_locations})</span>
 						{#if type.read_only}
 							<span
-								class="badge badge-ghost badge-xs align-middle ml-1"
+								class="badge badge-ghost badge-xs align-middle ms-1"
 								title={$t('categories.not_your_category')}
 							>
 								{$t('share.shared')}
@@ -122,7 +122,7 @@
 		{#if sortedAdventureTypes.length > SHOWN_AT_FIRST}
 			<button
 				type="button"
-				class="btn btn-ghost btn-sm mt-1 -ml-2 px-2"
+				class="btn btn-ghost btn-sm mt-1 -ms-2 px-2"
 				aria-expanded={showAll}
 				onclick={() => (showAll = !showAll)}
 			>

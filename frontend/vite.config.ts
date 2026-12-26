@@ -30,7 +30,15 @@ export default defineConfig({
 			// See https://kit.svelte.dev/docs/adapters for more information about adapters.
 			adapter: adapter()
 		}),
-		Icons({ compiler: 'svelte' })
+		Icons({
+			compiler: 'svelte',
+			// Arrows that point along the text turn around in a right-to-left language (see app.css).
+			iconCustomizer(_collection, icon, props) {
+				if (/(arrow|chevron)-(left|right)|^(login|logout|send|open-in-new|exit-run)$/.test(icon)) {
+					props['data-directional'] = '';
+				}
+			}
+		})
 	],
 	ssr: {
 		// LayerChart ships Svelte source. Vite must compile it during server render.

@@ -25,7 +25,7 @@
 			<div
 				class="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/45 to-transparent"
 			></div>
-			<div class="absolute bottom-2 left-2">
+			<div class="absolute bottom-2 start-2">
 				<span class="badge badge-sm border-0 bg-black/55 text-white gap-1">
 					<CameraIcon class="h-3.5 w-3.5" aria-hidden="true" />
 					{$t('map.photos')}

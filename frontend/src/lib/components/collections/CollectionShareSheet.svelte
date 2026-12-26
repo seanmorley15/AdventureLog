@@ -679,7 +679,7 @@
 									>
 								</span>
 								<div
-									class="flex flex-wrap items-center gap-1 max-sm:order-last max-sm:w-full max-sm:pl-12"
+									class="flex flex-wrap items-center gap-1 max-sm:order-last max-sm:w-full max-sm:ps-12"
 								>
 									{@render roleSelect(person)}
 									{#if isTrip}
@@ -823,7 +823,7 @@
 											{formatExpiry(link.expires_at)}
 										</span>
 									</span>
-									<div class="flex gap-1 max-sm:w-full max-sm:pl-12">
+									<div class="flex gap-1 max-sm:w-full max-sm:ps-12">
 										<button
 											type="button"
 											class="btn btn-sm gap-1"
@@ -941,7 +941,7 @@
 								role="radio"
 								aria-checked={current}
 								aria-disabled={!available}
-								class="flex flex-col items-start gap-1 rounded-xl border-2 p-3 text-left transition-colors {current
+								class="flex flex-col items-start gap-1 rounded-xl border-2 p-3 text-start transition-colors {current
 									? 'border-primary bg-primary/10'
 									: available
 										? 'border-base-300 hover:border-primary/50 hover:bg-base-200'
@@ -1054,7 +1054,7 @@
 								role="radio"
 								aria-checked={current}
 								aria-disabled={!available}
-								class="flex flex-col items-start gap-1 rounded-xl border-2 p-3 text-left transition-colors {current
+								class="flex flex-col items-start gap-1 rounded-xl border-2 p-3 text-start transition-colors {current
 									? 'border-primary bg-primary/10'
 									: available
 										? 'border-base-300 hover:border-primary/50 hover:bg-base-200'
@@ -1082,7 +1082,7 @@
 	{#snippet footer({ close })}
 		<button
 			type="button"
-			class="btn btn-ghost mr-auto whitespace-nowrap max-sm:gap-1 max-sm:px-1"
+			class="btn btn-ghost me-auto whitespace-nowrap max-sm:gap-1 max-sm:px-1"
 			onclick={() => (makingImage = true)}
 		>
 			<ImageOutline class="h-5 w-5" />

@@ -311,7 +311,7 @@
 				: 'scrollbar-slim -mx-6 min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-6'}
 		>
 			{#if !hideHeading}
-				<div class={[compact && 'pr-10']}>
+				<div class={[compact && 'pe-10']}>
 					<h2 class="text-lg font-bold leading-tight">{title}</h2>
 					{#if subtitle}
 						<p class="text-sm text-base-content/70 mt-1 leading-snug">{subtitle}</p>
@@ -441,7 +441,7 @@
 									{#snippet overlays()}
 										<div>
 											{#if image.is_primary}
-												<span class="badge badge-primary badge-xs absolute top-1 right-1"
+												<span class="badge badge-primary badge-xs absolute top-1 end-1"
 													>{$t('settings.primary')}</span
 												>
 											{/if}

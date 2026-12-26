@@ -20,6 +20,6 @@
 		{label}
 	</p>
 	<p class="mt-0.5 text-2xl font-bold leading-tight">
-		{value}{#if unit}<span class="ml-1 text-sm font-medium text-base-content/70">{unit}</span>{/if}
+		{value}{#if unit}<span class="ms-1 text-sm font-medium text-base-content/70">{unit}</span>{/if}
 	</p>
 </div>

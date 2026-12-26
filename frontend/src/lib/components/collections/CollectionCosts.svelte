@@ -43,7 +43,7 @@
 								<span class="text-base-content/70">
 									{category.label} ({category.count})
 									{#if category.kind}
-										<span class="badge badge-xs ml-1">
+										<span class="badge badge-xs ms-1">
 											{category.kind === 'actual'
 												? $t('collections.cost_actual')
 												: $t('collections.cost_expected')}

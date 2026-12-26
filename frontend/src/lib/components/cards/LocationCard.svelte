@@ -463,7 +463,7 @@
 	<div class="relative overflow-hidden rounded-t-box">
 		<CardCarousel images={adventure.images} icon={adventure.category?.icon} name={adventure.name} />
 
-		<div class="absolute right-2 top-2">
+		<div class="absolute end-2 top-2">
 			<CardVisibility visibility={adventure.is_public ? 'public' : 'private'} />
 		</div>
 
@@ -472,7 +472,7 @@
 			<svelte:element
 				this={user ? 'a' : 'span'}
 				href={user ? `/locations?types=${adventure.category.name}` : undefined}
-				class="absolute bottom-2 left-2 inline-flex max-w-[60%] items-center gap-1.5 rounded-full bg-base-100/85 px-2.5 py-1 text-xs font-medium text-base-content shadow-xs backdrop-blur-sm {user
+				class="absolute bottom-2 start-2 inline-flex max-w-[60%] items-center gap-1.5 rounded-full bg-base-100/85 px-2.5 py-1 text-xs font-medium text-base-content shadow-xs backdrop-blur-sm {user
 					? 'transition-colors hover:bg-base-100'
 					: ''}"
 			>
@@ -493,7 +493,7 @@
 				{adventure.name}
 			</a>
 
-			<div class="-mr-1 -mt-1 flex shrink-0 items-center">
+			<div class="-me-1 -mt-1 flex shrink-0 items-center">
 				{#if !readOnly}
 					{#if hasMenuItems}
 						<Menu
