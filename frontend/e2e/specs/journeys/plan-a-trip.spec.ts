@@ -29,7 +29,7 @@ test('plan a trip to Paris', async ({ page }) => {
 	await test.step('sign up and land on an empty dashboard', async () => {
 		await signUp(page, newCredentials('traveller'));
 		await expect(page).toHaveURL(/\/dashboard/);
-		await expect(page.getByText('Your travel journal is empty')).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Start your travel log' })).toBeVisible();
 	});
 
 	await test.step('add three places to my locations', async () => {

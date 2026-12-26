@@ -16681,6 +16681,16 @@ components:
           - $ref: '#/components/schemas/UltraSlimCollection'
           nullable: true
           description: The trip happening today, if any.
+        today_events:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarEvent'
+          description: What `active_trip` has planned today, in its time zone.
+        recent_trip:
+          allOf:
+          - $ref: '#/components/schemas/UltraSlimCollection'
+          nullable: true
+          description: The trip that ended last, if that was in the past 14 days.
         upcoming_events:
           type: array
           items:
@@ -16692,7 +16702,9 @@ components:
       - active_trip
       - invite_count
       - recent_locations
+      - recent_trip
       - stats
+      - today_events
       - upcoming_events
       - upcoming_trips
     DateFormatEnum:

@@ -8,8 +8,9 @@
 	import type { Snippet } from 'svelte';
 
 	interface Props {
-		/** Also names the browser tab. */
 		title: string;
+		/** The browser tab's name, when it is not the title. */
+		tabTitle?: string;
 		icon?: Component<any>;
 		/** Shown in place of the icon, e.g. a flag. */
 		image?: string | null;
@@ -17,23 +18,36 @@
 		subtitle?: string;
 		/** At the right edge on wide screens, after the total on others. */
 		stats?: HeaderStat[];
+		/** Behind the header, in place of the map lines. */
+		backdrop?: Snippet;
 		/** Buttons on the right, before the stats. */
 		actions?: Snippet;
 		/** One row of controls under the title: tabs or a search field. */
 		children?: Snippet;
 	}
 
-	let { title, icon: Icon, image, subtitle, stats = [], actions, children }: Props = $props();
+	let {
+		title,
+		tabTitle = title,
+		icon: Icon,
+		image,
+		subtitle,
+		stats = [],
+		backdrop,
+		actions,
+		children
+	}: Props = $props();
 </script>
 
 <svelte:head>
-	<title>{title} · AdventureLog</title>
+	<title>{tabTitle} · AdventureLog</title>
 </svelte:head>
 
 <header
 	class="relative border-b border-base-300 bg-base-100 px-4 py-2 sm:px-6 sm:py-4 lg:sticky lg:top-(--navbar-height) lg:z-20"
 >
-	<div class="contours absolute inset-0" aria-hidden="true"></div>
+	{#if backdrop}{@render backdrop()}
+	{:else}<div class="contours absolute inset-0" aria-hidden="true"></div>{/if}
 	<div class="relative flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-4">
 		{#if Icon}
 			<div class="shrink-0 rounded-xl bg-primary/10 p-2 max-sm:hidden">

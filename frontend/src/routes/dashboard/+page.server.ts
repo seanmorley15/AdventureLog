@@ -10,6 +10,8 @@ const emptyDashboard: DashboardData = {
 	recent_locations: [],
 	upcoming_trips: [],
 	active_trip: null,
+	today_events: [],
+	recent_trip: null,
 	upcoming_events: [],
 	invite_count: 0
 };
@@ -45,8 +47,12 @@ export const load = (async (event) => {
 			recentLocations: dashboard.recent_locations ?? [],
 			upcomingTrips: dashboard.upcoming_trips ?? [],
 			activeTrip: dashboard.active_trip,
+			todayEvents: dashboard.today_events ?? [],
+			recentTrip: dashboard.recent_trip ?? null,
 			upcomingEvents: dashboard.upcoming_events ?? [],
 			inviteCount: dashboard.invite_count ?? 0,
+			// The server's clock, until the browser says its own.
+			hour: new Date().getHours(),
 			loadError
 		}
 	};

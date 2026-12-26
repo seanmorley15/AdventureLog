@@ -129,6 +129,7 @@ export function buildEventTimes({
 			start: startDate,
 			end: endDateObj.toISOString().split('T')[0],
 			formattedStart: formatAllDayDate(start, dateFormat),
+			formattedTime: undefined,
 			formattedEnd: formatAllDayDate(end || start, dateFormat),
 			timezoneUsed: targetTimezone,
 			timezoneLabel:
@@ -154,6 +155,7 @@ export function buildEventTimes({
 		start: startConverted.toISO() || start,
 		end: endOnGrid.toISO() || end || start,
 		formattedStart: startConverted.toFormat('ccc, LLL d • t ZZZZ'),
+		formattedTime: startConverted.toFormat('t ZZZZ'),
 		formattedEnd: endConverted.toFormat('ccc, LLL d • t ZZZZ'),
 		// The block sits on the start's clock; when the end is told on another, the block's label says
 		// so instead of the grid's own "start - end" on one clock.
@@ -215,6 +217,7 @@ export function apiEventToDisplayEvent(
 			timezoneMode: mode,
 			isAllDay: times.isAllDay,
 			formattedStart: times.formattedStart,
+			formattedTime: times.formattedTime,
 			formattedEnd: times.formattedEnd,
 			gridTimeText: times.gridTimeText,
 			location: event.location_label,

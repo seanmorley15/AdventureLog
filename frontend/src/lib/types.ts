@@ -1148,6 +1148,10 @@ export type DashboardData = {
 	recent_locations: Location[];
 	upcoming_trips: SlimCollection[];
 	active_trip: SlimCollection | null;
+	/** What the active trip has planned today. */
+	today_events: CalendarApiEvent[];
+	/** The trip that ended last, for its first two weeks at home. */
+	recent_trip: SlimCollection | null;
 	upcoming_events: CalendarApiEvent[];
 	invite_count: number;
 };

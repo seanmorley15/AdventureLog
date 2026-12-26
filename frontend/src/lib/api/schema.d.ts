@@ -5467,6 +5467,10 @@ export interface components {
             upcoming_trips: components["schemas"]["UltraSlimCollection"][];
             /** @description The trip happening today, if any. */
             active_trip: components["schemas"]["UltraSlimCollection"] | null;
+            /** @description What `active_trip` has planned today, in its time zone. */
+            today_events: components["schemas"]["CalendarEvent"][];
+            /** @description The trip that ended last, if that was in the past 14 days. */
+            recent_trip: components["schemas"]["UltraSlimCollection"] | null;
             upcoming_events: components["schemas"]["CalendarEvent"][];
             /** @description Collection invites waiting for an answer. */
             invite_count: number;

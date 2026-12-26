@@ -218,7 +218,7 @@
 	<div class="space-y-4">
 		<PlaceField
 			label={$t('adventures.location')}
-			placeholder={$t('locations.area_example')}
+			placeholder="Lincoln, New Hampshire, US"
 			bind:address={location.location}
 			bind:name={location.name}
 			bind:latitude={location.latitude}
