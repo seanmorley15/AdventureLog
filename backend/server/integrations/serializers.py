@@ -20,19 +20,18 @@ class WandererIntegrationSerializer(serializers.ModelSerializer):
 
 
 class EndurainIntegrationSerializer(serializers.ModelSerializer):
+    # Sent as a header, so nothing a header can't carry.
+    api_key = serializers.RegexField(
+        r'^[!-~]+$', max_length=512, write_only=True,
+        error_messages={'invalid': "This API key contains spaces or characters it can't have. Copy it again."},
+        help_text='An Endurain API key with the `activities:read` scope.',
+    )
+
     class Meta:
         model = EndurainIntegration
-        fields = ['id', 'server_url', 'username', 'auth_method', 'endurain_user_id']
-        read_only_fields = ['id', 'username', 'auth_method', 'endurain_user_id']
-
-    def to_representation(self, instance):
-        return {
-            'id': str(instance.id),
-            'server_url': instance.server_url,
-            'username': instance.username,
-            'auth_method': instance.auth_method,
-            'endurain_user_id': instance.endurain_user_id,
-        }
+        fields = ['id', 'server_url', 'api_key']
+        read_only_fields = ['id']
+        extra_kwargs = {'server_url': {'help_text': 'Your Endurain address.'}}
 
 
 class ImmichIntegrationSerializer(serializers.ModelSerializer):

@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase, TestCase
 
-from integrations.errors import IntegrationError, MfaRequired
+from integrations.errors import IntegrationError
 from integrations.facade import (
     immich_integration_for,
     immich_integrations_by_user,
@@ -27,12 +27,6 @@ class IntegrationErrorTests(SimpleTestCase):
         error = IntegrationError('Gone', status_code=404, code='x.gone')
 
         self.assertEqual((error.status_code, error.code, error.status), (404, 'x.gone', 404))
-
-    def test_mfa_required_is_an_integration_error_carrying_the_username(self):
-        error = MfaRequired('sam')
-
-        self.assertIsInstance(error, IntegrationError)
-        self.assertEqual((error.username, error.code), ('sam', 'endurain.mfa_required'))
 
 
 class FacadeLookupTests(TestCase):

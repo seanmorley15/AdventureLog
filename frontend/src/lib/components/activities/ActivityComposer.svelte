@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
-	import { apiErrorMessage } from '#lib/api/index.js';
+	import { apiErrorCode, apiErrorMessage } from '#lib/api/index.js';
 	import { getActivityLabel } from '#lib';
 	import { localTimeZone } from '#lib/dateUtils.js';
 	import { addToast } from '#lib/toasts.js';
@@ -140,6 +140,11 @@
 	/** Fetch the activity's track from AdventureLog (which builds it), read it, then lay the provider's totals over it. */
 	async function importActivity(imported: StravaActivity) {
 		importingId = String(imported.id);
+		// Nothing of an earlier import may end up in this one.
+		draft = emptyDraft(zone);
+		sources = {};
+		analysis = null;
+		file = null;
 		try {
 			const response = await fetch(imported.export_gpx);
 			if (response.ok) {
@@ -148,6 +153,11 @@
 				});
 				await readFile(track);
 			} else {
+				const body = await response.json().catch(() => null);
+				if (apiErrorCode(body) !== `${provider}.gpx_unavailable`) {
+					addToast('error', apiErrorMessage(body, $t('activities.read_failed')));
+					return;
+				}
 				addToast('info', $t('activities.no_track_summary_only'));
 			}
 			const merged = applyProviderActivity(draft, sources, imported, context);

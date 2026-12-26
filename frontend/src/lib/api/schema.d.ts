@@ -2202,7 +2202,7 @@ export interface paths {
         };
         /**
          * Download an activity's GPX track
-         * @description Built from the activity's GPS stream, for attaching to an AdventureLog activity.
+         * @description The file Endurain writes for the activity, for attaching to an AdventureLog activity.
          */
         get: operations["endurain_activity_gpx"];
         put?: never;
@@ -2224,31 +2224,10 @@ export interface paths {
         put?: never;
         /**
          * Connect Endurain
-         * @description Signs in to your Endurain server with your username and password and keeps the tokens
-         *     it returns. When the account uses two-factor sign-in, answers 202 and you finish with
-         *     `mfa/`.
+         * @description Needs Endurain 0.22 or newer and an API key with the `activities:read` scope. Checks
+         *     them against the server before saving.
          */
         post: operations["endurain_connect"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/integrations/endurain/mfa/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Finish connecting with a two-factor code
-         * @description Completes a `connect/` that answered 202.
-         */
-        post: operations["endurain_mfa"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4593,11 +4572,6 @@ export interface components {
             legal_links: components["schemas"]["_LegalLinks"];
             social_providers: components["schemas"]["_SocialProvider"][];
         };
-        /**
-         * @description * `password` - Password
-         * @enum {string}
-         */
-        AuthMethodEnum: "password";
         AutoGenerateResult: {
             items: components["schemas"]["CollectionItineraryItem"][];
         };
@@ -5770,34 +5744,17 @@ export interface components {
             page: number;
             per_page: number;
         };
-        EndurainConnectRequest: {
-            /** @description Your Endurain address. */
-            server_url: string;
-            username: string;
-            /** @description Used once to get tokens; never stored. */
-            password: string;
-        };
         EndurainIntegration: {
             /** Format: uuid */
             readonly id: string;
+            /** @description Your Endurain address. */
             server_url: string;
-            readonly username: string;
-            readonly auth_method: components["schemas"]["AuthMethodEnum"];
-            readonly endurain_user_id: number;
         };
-        EndurainMfaRequest: {
-            /** @description From the 202 answer of `connect/`. */
-            mfa_token: string;
-            /** @description The code from your authenticator app. */
-            mfa_code: string;
-        };
-        EndurainMfaRequired: {
-            mfa_required: boolean;
-            /** @description Send with the code to `mfa/`. */
-            mfa_token: string;
-            username: string;
+        EndurainIntegrationRequest: {
+            /** @description Your Endurain address. */
             server_url: string;
-            message: string;
+            /** @description An Endurain API key with the `activities:read` scope. */
+            api_key: string;
         };
         Error: {
             /** @description A message that can be shown to the user. */
@@ -16602,14 +16559,12 @@ export interface operations {
                     "application/json": components["schemas"]["EndurainActivityList"];
                 };
             };
-            /** @description The request was not valid. `fields` lists the problems for each input. */
+            /** @description Endurain refused the API key (`endurain.reconnect_required`, `endurain.missing_scope`), is not version 0.22 or newer (`endurain.invalid_response`) or could not be reached (`endurain.connection_failed`, `endurain.invalid_server_url`). */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ValidationError"];
-                };
+                content?: never;
             };
             /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
             401: {
@@ -16627,8 +16582,15 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Endurain answered with an error (`endurain.fetch_failed`, `endurain.reconnect_required`). */
+            /** @description Endurain answered with an error (`endurain.fetch_failed`). */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Endurain is busy or finishing an upgrade (`endurain.unavailable`). */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16642,7 +16604,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The Endurain activity id. */
-                activity_id: number;
+                activity_id: string;
             };
             cookie?: never;
         };
@@ -16655,6 +16617,13 @@ export interface operations {
                 content: {
                     "application/json": Record<string, never>;
                 };
+            };
+            /** @description Endurain refused the API key (`endurain.reconnect_required`, `endurain.missing_scope`), is not version 0.22 or newer (`endurain.invalid_response`) or could not be reached (`endurain.connection_failed`, `endurain.invalid_server_url`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
             401: {
@@ -16681,8 +16650,15 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Endurain answered with an error (`endurain.fetch_failed`, `endurain.reconnect_required`). */
+            /** @description Endurain answered with an error (`endurain.fetch_failed`). */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Endurain is busy or finishing an upgrade (`endurain.unavailable`). */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16696,7 +16672,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description The Endurain activity id. */
-                activity_id: number;
+                activity_id: string;
             };
             cookie?: never;
         };
@@ -16710,6 +16686,13 @@ export interface operations {
                 content: {
                     "application/gpx+xml": string;
                 };
+            };
+            /** @description Endurain refused the API key (`endurain.reconnect_required`, `endurain.missing_scope`), is not version 0.22 or newer (`endurain.invalid_response`) or could not be reached (`endurain.connection_failed`, `endurain.invalid_server_url`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
             401: {
@@ -16736,8 +16719,15 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Endurain answered with an error (`endurain.fetch_failed`, `endurain.reconnect_required`). */
+            /** @description Endurain answered with an error (`endurain.fetch_failed`). */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Endurain is busy or finishing an upgrade (`endurain.unavailable`). */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16754,9 +16744,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EndurainConnectRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["EndurainConnectRequest"];
-                "multipart/form-data": components["schemas"]["EndurainConnectRequest"];
+                "application/json": components["schemas"]["EndurainIntegrationRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["EndurainIntegrationRequest"];
+                "multipart/form-data": components["schemas"]["EndurainIntegrationRequest"];
             };
         };
         responses: {
@@ -16768,16 +16758,7 @@ export interface operations {
                     "application/json": components["schemas"]["EndurainIntegration"];
                 };
             };
-            /** @description The account uses two-factor sign-in: finish with `mfa/`. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EndurainMfaRequired"];
-                };
-            };
-            /** @description Wrong details or unreachable server (`endurain.invalid_credentials`, `endurain.connection_failed`, `endurain.invalid_server_url`). */
+            /** @description Endurain refused the API key (`endurain.reconnect_required`, `endurain.missing_scope`), is not version 0.22 or newer (`endurain.invalid_response`) or could not be reached (`endurain.connection_failed`, `endurain.invalid_server_url`). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -16816,58 +16797,15 @@ export interface operations {
                 };
                 content?: never;
             };
-        };
-    };
-    endurain_mfa: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EndurainMfaRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["EndurainMfaRequest"];
-                "multipart/form-data": components["schemas"]["EndurainMfaRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EndurainIntegration"];
-                };
-            };
-            /** @description Wrong or expired code (`endurain.mfa_failed`). */
-            400: {
+            /** @description Endurain answered with an error (`endurain.fetch_failed`). */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description You can see this resource but may not do this to it (`permission_denied`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Already connected (`endurain.integration_exists`). */
-            409: {
+            /** @description Endurain is busy or finishing an upgrade (`endurain.unavailable`). */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -431,7 +431,7 @@ RATE_LIMIT_RATES = {
     'add_travelers': getenv('RATE_LIMIT_ADD_TRAVELERS', '30/minute'),
     # POST /api/notifications/{id}/leave-visits/ (see LeaveVisitsThrottle).
     'leave_visits': getenv('RATE_LIMIT_LEAVE_VISITS', '30/minute'),
-    # Always applied on Endurain connect/MFA (see EndurainAuthThrottle).
+    # Always applied on Endurain connect (see EndurainAuthThrottle).
     'endurain_auth': getenv('RATE_LIMIT_ENDURAIN_AUTH', '10/minute'),
     # Always applied on the mobile app's sign-in code exchange (see MobileAuthThrottle).
     'mobile_auth': getenv('RATE_LIMIT_MOBILE_AUTH', '20/minute'),

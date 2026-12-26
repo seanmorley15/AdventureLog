@@ -2054,18 +2054,10 @@
 		"disconnected": "Endurain disconnected",
 		"disconnect_error": "Error disconnecting Endurain",
 		"server_url": "Server URL",
-		"server_url_required": "Server URL is required",
-		"username": "Username",
-		"password": "Password",
-		"localhost_note": "The Endurain server must be reachable from the AdventureLog server (localhost may not work in Docker).",
-		"credentials_required": "Server URL, username, and password are required",
-		"mfa_required": "Enter your MFA code to complete sign-in",
-		"mfa_code": "MFA code",
-		"mfa_code_required": "MFA code is required",
-		"verify_mfa": "Verify MFA",
-		"continue": "Continue",
-		"change_server": "Change server",
-		"connected_as": "Connected as {username}"
+		"api_key": "API Key",
+		"api_key_placeholder": "endurain_...",
+		"api_key_hint": "In Endurain, go to Settings → Security → Sessions & access → API keys and create a key with the activities:read scope. Needs Endurain 0.22 or newer.",
+		"localhost_note": "The Endurain server must be reachable from the AdventureLog server (localhost may not work in Docker)."
 	},
 	"itinerary": {
 		"remove_from_itinerary": "Remove from Day",

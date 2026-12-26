@@ -7302,12 +7302,9 @@ paths:
                 $ref: '#/components/schemas/EndurainActivityList'
           description: ''
         '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ValidationError'
-          description: The request was not valid. `fields` lists the problems for
-            each input.
+          description: Endurain refused the API key (`endurain.reconnect_required`,
+            `endurain.missing_scope`), is not version 0.22 or newer (`endurain.invalid_response`)
+            or could not be reached (`endurain.connection_failed`, `endurain.invalid_server_url`).
         '401':
           content:
             application/json:
@@ -7318,7 +7315,9 @@ paths:
         '404':
           description: You have not connected Endurain (`endurain.not_authorized`).
         '502':
-          description: Endurain answered with an error (`endurain.fetch_failed`, `endurain.reconnect_required`).
+          description: Endurain answered with an error (`endurain.fetch_failed`).
+        '503':
+          description: Endurain is busy or finishing an upgrade (`endurain.unavailable`).
   /api/integrations/endurain/activities/{activity_id}/:
     get:
       operationId: endurain_activity_detail
@@ -7327,7 +7326,8 @@ paths:
       - in: path
         name: activity_id
         schema:
-          type: integer
+          type: string
+          format: uuid
         description: The Endurain activity id.
         required: true
       tags:
@@ -7346,6 +7346,10 @@ paths:
                 description: An activity normalized from Endurain, in the same units
                   as Strava activities, with `export_gpx`.
           description: ''
+        '400':
+          description: Endurain refused the API key (`endurain.reconnect_required`,
+            `endurain.missing_scope`), is not version 0.22 or newer (`endurain.invalid_response`)
+            or could not be reached (`endurain.connection_failed`, `endurain.invalid_server_url`).
         '401':
           content:
             application/json:
@@ -7362,18 +7366,21 @@ paths:
         '404':
           description: You have not connected Endurain (`endurain.not_authorized`).
         '502':
-          description: Endurain answered with an error (`endurain.fetch_failed`, `endurain.reconnect_required`).
+          description: Endurain answered with an error (`endurain.fetch_failed`).
+        '503':
+          description: Endurain is busy or finishing an upgrade (`endurain.unavailable`).
   /api/integrations/endurain/activities/{activity_id}/gpx/:
     get:
       operationId: endurain_activity_gpx
-      description: Built from the activity's GPS stream, for attaching to an AdventureLog
-        activity.
+      description: The file Endurain writes for the activity, for attaching to an
+        AdventureLog activity.
       summary: Download an activity's GPX track
       parameters:
       - in: path
         name: activity_id
         schema:
-          type: integer
+          type: string
+          format: uuid
         description: The Endurain activity id.
         required: true
       tags:
@@ -7391,6 +7398,10 @@ paths:
                 type: string
                 format: binary
           description: The GPX track.
+        '400':
+          description: Endurain refused the API key (`endurain.reconnect_required`,
+            `endurain.missing_scope`), is not version 0.22 or newer (`endurain.invalid_response`)
+            or could not be reached (`endurain.connection_failed`, `endurain.invalid_server_url`).
         '401':
           content:
             application/json:
@@ -7407,14 +7418,15 @@ paths:
         '404':
           description: No such activity, or it has no GPS data (`endurain.gpx_unavailable`).
         '502':
-          description: Endurain answered with an error (`endurain.fetch_failed`, `endurain.reconnect_required`).
+          description: Endurain answered with an error (`endurain.fetch_failed`).
+        '503':
+          description: Endurain is busy or finishing an upgrade (`endurain.unavailable`).
   /api/integrations/endurain/connect/:
     post:
       operationId: endurain_connect
       description: |-
-        Signs in to your Endurain server with your username and password and keeps the tokens
-        it returns. When the account uses two-factor sign-in, answers 202 and you finish with
-        `mfa/`.
+        Needs Endurain 0.22 or newer and an API key with the `activities:read` scope. Checks
+        them against the server before saving.
       summary: Connect Endurain
       tags:
       - Integrations
@@ -7422,13 +7434,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EndurainConnectRequest'
+              $ref: '#/components/schemas/EndurainIntegrationRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/EndurainConnectRequest'
+              $ref: '#/components/schemas/EndurainIntegrationRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/EndurainConnectRequest'
+              $ref: '#/components/schemas/EndurainIntegrationRequest'
         required: true
       security:
       - ApiKeyAuth: []
@@ -7442,15 +7454,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/EndurainIntegration'
           description: ''
-        '202':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EndurainMfaRequired'
-          description: 'The account uses two-factor sign-in: finish with `mfa/`.'
         '400':
-          description: Wrong details or unreachable server (`endurain.invalid_credentials`,
-            `endurain.connection_failed`, `endurain.invalid_server_url`).
+          description: Endurain refused the API key (`endurain.reconnect_required`,
+            `endurain.missing_scope`), is not version 0.22 or newer (`endurain.invalid_response`)
+            or could not be reached (`endurain.connection_failed`, `endurain.invalid_server_url`).
         '401':
           content:
             application/json:
@@ -7468,54 +7475,10 @@ paths:
           description: Already connected (`endurain.integration_exists`).
         '429':
           description: Too many attempts. This limit is always on.
-  /api/integrations/endurain/mfa/:
-    post:
-      operationId: endurain_mfa
-      description: Completes a `connect/` that answered 202.
-      summary: Finish connecting with a two-factor code
-      tags:
-      - Integrations
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/EndurainMfaRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/EndurainMfaRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/EndurainMfaRequest'
-        required: true
-      security:
-      - ApiKeyAuth: []
-      - ApiKeyAuthorization: []
-      - SessionTokenAuth: []
-      - cookieAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EndurainIntegration'
-          description: ''
-        '400':
-          description: Wrong or expired code (`endurain.mfa_failed`).
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: No valid credentials were sent (`not_authenticated`), or an
-            API key was rejected (`authentication_failed`).
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: You can see this resource but may not do this to it (`permission_denied`).
-        '409':
-          description: Already connected (`endurain.integration_exists`).
+        '502':
+          description: Endurain answered with an error (`endurain.fetch_failed`).
+        '503':
+          description: Endurain is busy or finishing an upgrade (`endurain.unavailable`).
   /api/integrations/immich/:
     get:
       operationId: integrations_immich_retrieve
@@ -14630,11 +14593,6 @@ components:
       - password_policy
       - registration
       - social_providers
-    AuthMethodEnum:
-      enum:
-      - password
-      type: string
-      description: '* `password` - Password'
     AutoGenerateResult:
       type: object
       properties:
@@ -17332,25 +17290,6 @@ components:
       - count
       - page
       - per_page
-    EndurainConnectRequest:
-      type: object
-      properties:
-        server_url:
-          type: string
-          minLength: 1
-          description: Your Endurain address.
-        username:
-          type: string
-          minLength: 1
-        password:
-          type: string
-          writeOnly: true
-          minLength: 1
-          description: Used once to get tokens; never stored.
-      required:
-      - password
-      - server_url
-      - username
     EndurainIntegration:
       type: object
       properties:
@@ -17360,57 +17299,29 @@ components:
           readOnly: true
         server_url:
           type: string
+          description: Your Endurain address.
           maxLength: 255
-        username:
-          type: string
-          readOnly: true
-        auth_method:
-          allOf:
-          - $ref: '#/components/schemas/AuthMethodEnum'
-          readOnly: true
-        endurain_user_id:
-          type: integer
-          readOnly: true
       required:
-      - auth_method
-      - endurain_user_id
       - id
       - server_url
-      - username
-    EndurainMfaRequest:
+    EndurainIntegrationRequest:
       type: object
       properties:
-        mfa_token:
-          type: string
-          minLength: 1
-          description: From the 202 answer of `connect/`.
-        mfa_code:
-          type: string
-          minLength: 1
-          description: The code from your authenticator app.
-      required:
-      - mfa_code
-      - mfa_token
-    EndurainMfaRequired:
-      type: object
-      properties:
-        mfa_required:
-          type: boolean
-        mfa_token:
-          type: string
-          description: Send with the code to `mfa/`.
-        username:
-          type: string
         server_url:
           type: string
-        message:
+          minLength: 1
+          description: Your Endurain address.
+          maxLength: 255
+        api_key:
           type: string
+          writeOnly: true
+          minLength: 1
+          description: An Endurain API key with the `activities:read` scope.
+          maxLength: 512
+          pattern: ^[!-~]+$
       required:
-      - message
-      - mfa_required
-      - mfa_token
+      - api_key
       - server_url
-      - username
     Error:
       type: object
       properties:

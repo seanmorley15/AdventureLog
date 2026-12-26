@@ -579,9 +579,6 @@ export type WandererIntegration = {
 export type EndurainIntegration = {
 	id: string;
 	server_url: string;
-	username?: string;
-	auth_method?: 'password';
-	endurain_user_id?: number;
 };
 
 export type APIKey = {
@@ -698,7 +695,7 @@ export type Trail = {
 };
 
 export type StravaActivity = {
-	id: string | number; // Strava sends a string (64-bit ids); Endurain a number
+	id: string; // Strava's 64-bit number as a string; Endurain's UUID
 	name: string;
 	type: string;
 	sport_type: string;

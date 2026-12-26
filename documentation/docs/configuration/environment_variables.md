@@ -125,7 +125,7 @@ Related guides: [Social Auth](social_auth.md), [Disable Registration](disable_re
 | `RATE_LIMIT_ACCOUNT_PREVIEW`          | No       | Account deletion and privacy previews, per user.                                          | `30/minute`  |
 | `RATE_LIMIT_SHARING_PREVIEW`          | No       | Collection and location previews (unlink, delete, leave, removal, add travelers), per user. | `60/minute`  |
 | `RATE_LIMIT_ADD_TRAVELERS`            | No       | Adding people to a trip's visits (`add-travelers`), per user.                             | `30/minute`  |
-| `RATE_LIMIT_ENDURAIN_AUTH`            | No       | Endurain connect and MFA attempts. Always applied, even when `ENABLE_RATE_LIMITS` is off. | `10/minute`  |
+| `RATE_LIMIT_ENDURAIN_AUTH`            | No       | Attempts to connect Endurain. Always applied, even when `ENABLE_RATE_LIMITS` is off.      | `10/minute`  |
 | `RATE_LIMIT_MOBILE_AUTH`              | No       | The mobile app's sign-in code exchange. Always applied.                                   | `20/minute`  |
 
 See [Advanced Configuration](advanced_configuration.md) for usage notes.

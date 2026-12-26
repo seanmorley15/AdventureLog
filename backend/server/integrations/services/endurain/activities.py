@@ -8,62 +8,20 @@ from adventures.services.activities import normalize_sport_type
 from .connection import format_server_url
 
 
+# The Endurain activity types whose names ``normalize_sport_type`` doesn't know.
 ACTIVITY_TYPE_MAP = {
-    1: 'Run',
-    2: 'Run',
-    3: 'Run',
-    4: 'Ride',
-    5: 'Ride',
-    6: 'Ride',
-    7: 'Ride',
-    8: 'Swim',
-    9: 'Swim',
-    10: 'Workout',
-    11: 'Walk',
-    12: 'Hike',
-    13: 'Rowing',
-    14: 'Yoga',
-    15: 'AlpineSki',
-    16: 'NordicSki',
-    17: 'Snowboard',
-    18: 'Transition',
-    19: 'Workout',
-    20: 'Crossfit',
-    21: 'Tennis',
-    22: 'TableTennis',
-    23: 'Badminton',
-    24: 'Squash',
-    25: 'Racquetball',
-    26: 'Pickleball',
-    27: 'Ride',
-    28: 'Ride',
-    29: 'Ride',
-    30: 'Windsurf',
-    31: 'Walk',
-    32: 'StandUpPaddling',
-    33: 'Surf',
-    34: 'Run',
-    35: 'Ride',
-    36: 'Ride',
-    37: 'IceSkate',
-    38: 'Soccer',
-    39: 'Padel',
-    40: 'Run',
-    41: 'Workout',
-    42: 'Kayaking',
-    43: 'Sailing',
-    44: 'Snowshoe',
-    45: 'InlineSkate',
-    46: 'HIIT',
-    47: 'JumpRope',
+    'track_run': 'Run',
+    'treadmill_run': 'Run',
+    'mtb_ride': 'MountainBikeRide',
+    'commuting_ride': 'Ride',
+    'mixed_surface_ride': 'Ride',
+    'indoor_ride': 'Ride',
+    'ebike_mountain_ride': 'EMountainBikeRide',
+    'open_water_swimming': 'Swim',
+    'indoor_walk': 'Walk',
+    'cardio_training': 'Workout',
+    'jump_rope': 'Workout',
 }
-
-
-def _sport_type_name(activity_type: int | None) -> str:
-    """The ``SPORT_TYPE_CHOICES`` key for an Endurain activity type, ``General`` when it has none."""
-    if activity_type is None:
-        return normalize_sport_type(None)
-    return normalize_sport_type(ACTIVITY_TYPE_MAP.get(int(activity_type)))
 
 
 def _local_start_time(start_time: str, timezone_name: str | None) -> str | None:
@@ -99,16 +57,11 @@ def normalize_activity(activity: dict, server_url: str) -> dict:
     if elevation_loss is not None:
         elevation_loss = float(elevation_loss)
     activity_type = activity.get('activity_type')
-    sport_type = _sport_type_name(activity_type)
+    sport_type = normalize_sport_type(ACTIVITY_TYPE_MAP.get(activity_type, activity_type))
 
-    start_date = activity.get('start_time') or activity.get('start_time_tz_applied') or ''
-    # v0.20 dropped start_time_tz_applied. start_time is UTC; timezone is the
-    # IANA zone the activity was recorded in.
-    start_date_local = (
-        activity.get('start_time_tz_applied')
-        or _local_start_time(str(start_date), activity.get('timezone'))
-        or start_date
-    )
+    start_date = activity.get('start_time') or ''
+    # start_time is UTC; timezone is the IANA zone the activity was recorded in.
+    start_date_local = _local_start_time(start_date, activity.get('timezone')) or start_date
 
     pace_per_km = None
     pace_per_mile = None

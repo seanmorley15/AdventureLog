@@ -66,20 +66,11 @@
 			newWandererIntegration = wandererIntegration
 				? { ...wandererIntegration, api_key: '' }
 				: { server_url: '', api_key: '', id: '' };
-		} else resetEndurainForm();
+		} else {
+			newEndurainIntegration = { server_url: '', api_key: '' };
+		}
 		editing = service;
 	}
-
-	let endurainServerUrl = $state('');
-	let endurainUsername = $state('');
-	let endurainPassword = $state('');
-	let endurainMfaCode = $state('');
-	let endurainMfaRequired = $state(false);
-	let endurainMfaUsername = '';
-	let endurainMfaServerUrl = '';
-	let endurainMfaToken = '';
-	let endurainConnecting = $state(false);
-	let endurainAuthStep = $state(false);
 
 	let newImmichIntegration: ImmichIntegration = $state({
 		server_url: '',
@@ -93,6 +84,8 @@
 		api_key: '',
 		id: ''
 	});
+
+	let newEndurainIntegration = $state({ server_url: '', api_key: '' });
 
 	const builtinIcons = {
 		osm: MapIcon,
@@ -219,99 +212,13 @@
 		}
 	}
 
-	function resetEndurainForm() {
-		endurainServerUrl = '';
-		endurainUsername = '';
-		endurainPassword = '';
-		endurainMfaCode = '';
-		endurainMfaRequired = false;
-		endurainMfaUsername = '';
-		endurainMfaServerUrl = '';
-		endurainMfaToken = '';
-		endurainAuthStep = false;
-	}
-
-	function confirmEndurainServerUrl() {
-		if (!endurainServerUrl.trim()) {
-			addToast('error', $t('endurain.server_url_required'));
-			return;
-		}
-		try {
-			new URL(endurainServerUrl.trim());
-		} catch {
-			addToast('error', $t('endurain.server_url_required'));
-			return;
-		}
-		endurainAuthStep = true;
-	}
-
-	function backToEndurainUrlStep() {
-		endurainAuthStep = false;
-		endurainMfaRequired = false;
-		endurainMfaCode = '';
-		endurainMfaToken = '';
-		endurainUsername = '';
-		endurainPassword = '';
-	}
-
-	async function connectEndurainPassword() {
-		if (!endurainServerUrl || !endurainUsername || !endurainPassword) {
-			addToast('error', $t('endurain.credentials_required'));
-			return;
-		}
-		endurainConnecting = true;
+	async function connectEndurain() {
+		saving = true;
 		try {
 			const res = await fetch('/api/integrations/endurain/connect/', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					server_url: endurainServerUrl.trim(),
-					username: endurainUsername,
-					password: endurainPassword
-				})
-			});
-			const data = await res.json();
-			if (res.status === 202 && data.mfa_required) {
-				endurainMfaRequired = true;
-				endurainMfaUsername = data.username || endurainUsername;
-				endurainMfaServerUrl = data.server_url || endurainServerUrl.trim();
-				endurainMfaToken = data.mfa_token || '';
-				addToast('info', $t('endurain.mfa_required'));
-				return;
-			}
-			if (res.ok) {
-				addToast('success', $t('endurain.connected'));
-				endurainIntegration = data;
-				endurainEnabled = true;
-				editing = null;
-			} else {
-				addToast('error', apiErrorMessage(data, $t('endurain.connection_error')));
-			}
-		} catch {
-			addToast('error', $t('endurain.connection_error'));
-		} finally {
-			endurainConnecting = false;
-		}
-	}
-
-	async function verifyEndurainMfa() {
-		if (!endurainMfaCode) {
-			addToast('error', $t('endurain.mfa_code_required'));
-			return;
-		}
-		if (!endurainMfaToken) {
-			addToast('error', $t('endurain.connection_error'));
-			return;
-		}
-		endurainConnecting = true;
-		try {
-			const res = await fetch('/api/integrations/endurain/mfa/', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					mfa_token: endurainMfaToken,
-					mfa_code: endurainMfaCode
-				})
+				body: JSON.stringify(newEndurainIntegration)
 			});
 			const data = await res.json();
 			if (res.ok) {
@@ -325,7 +232,7 @@
 		} catch {
 			addToast('error', $t('endurain.connection_error'));
 		} finally {
-			endurainConnecting = false;
+			saving = false;
 		}
 	}
 
@@ -338,7 +245,6 @@
 			addToast('success', $t('endurain.disconnected'));
 			endurainEnabled = false;
 			endurainIntegration = null;
-			resetEndurainForm();
 		} else {
 			addToast('error', $t('endurain.disconnect_error'));
 		}
@@ -527,9 +433,7 @@
 		class="space-y-4"
 		onsubmit={(e) => {
 			e.preventDefault();
-			if (!endurainAuthStep) confirmEndurainServerUrl();
-			else if (endurainMfaRequired) void verifyEndurainMfa();
-			else void connectEndurainPassword();
+			void connectEndurain();
 		}}
 	>
 		<div>
@@ -540,69 +444,27 @@
 				required
 				class="input w-full"
 				placeholder="https://endurain.example.com"
-				bind:value={endurainServerUrl}
-				disabled={endurainAuthStep}
+				bind:value={newEndurainIntegration.server_url}
 			/>
-			{#if isLocal(endurainServerUrl)}
+			{#if isLocal(newEndurainIntegration.server_url)}
 				<p class="mt-1 text-sm text-caution">{$t('endurain.localhost_note')}</p>
 			{/if}
-			{#if endurainAuthStep}
-				<button
-					type="button"
-					class="mt-1 link text-sm link-primary"
-					onclick={backToEndurainUrlStep}
-					disabled={endurainConnecting}
-				>
-					{$t('endurain.change_server')}
-				</button>
-			{/if}
 		</div>
-		{#if endurainMfaRequired}
-			<div>
-				<label class="field-label" for="endurain-mfa-code">{$t('endurain.mfa_code')}</label>
-				<input
-					id="endurain-mfa-code"
-					type="text"
-					inputmode="numeric"
-					autocomplete="one-time-code"
-					class="input w-full"
-					placeholder="123456"
-					bind:value={endurainMfaCode}
-				/>
-			</div>
-		{:else if endurainAuthStep}
-			<div>
-				<label class="field-label" for="endurain-username">{$t('endurain.username')}</label>
-				<input
-					id="endurain-username"
-					type="text"
-					class="input w-full"
-					autocomplete="off"
-					bind:value={endurainUsername}
-				/>
-			</div>
-			<div>
-				<label class="field-label" for="endurain-password">{$t('endurain.password')}</label>
-				<input
-					id="endurain-password"
-					type="password"
-					class="input w-full"
-					autocomplete="off"
-					bind:value={endurainPassword}
-				/>
-			</div>
-		{/if}
-		{@render formButtons(
-			$t(
-				!endurainAuthStep
-					? 'endurain.continue'
-					: endurainMfaRequired
-						? 'endurain.verify_mfa'
-						: 'settings.integrations_hub.connect'
-			),
-			!endurainServerUrl.trim(),
-			endurainConnecting
-		)}
+		<div>
+			<label class="field-label" for="endurain-api-key">{$t('endurain.api_key')}</label>
+			<input
+				id="endurain-api-key"
+				type="password"
+				required
+				class="input w-full"
+				placeholder={$t('endurain.api_key_placeholder')}
+				autocomplete="off"
+				aria-describedby="endurain-api-key-hint"
+				bind:value={newEndurainIntegration.api_key}
+			/>
+			<p id="endurain-api-key-hint" class="field-hint">{$t('endurain.api_key_hint')}</p>
+		</div>
+		{@render formButtons($t('settings.integrations_hub.connect'), false, saving)}
 	</form>
 {/snippet}
 
@@ -647,11 +509,7 @@
 				description={$t('endurain.endurain_integration_desc')}
 				docs="{DOCS}/endurain_integration.html"
 				on={endurainEnabled}
-				detail={endurainIntegration
-					? `${$t('endurain.connected_as', {
-							values: { username: endurainIntegration.username || '—' }
-						})}, ${endurainIntegration.server_url}`
-					: undefined}
+				detail={endurainIntegration?.server_url}
 				children={editing === 'endurain' ? endurainForm : undefined}
 			>
 				{#snippet actions()}

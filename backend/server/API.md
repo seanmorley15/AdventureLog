@@ -64,7 +64,7 @@ Paths and their non-standard names come from `main/api_urls.py`, `adventures/url
 | 202             | The work was queued; poll the job in `Location` (see [Background jobs](#background-jobs)).                                    |
 | 410             | A job's file expired and was deleted (`job_expired`).                                                                         |
 | 413             | An upload would exceed the owner's media storage.                                                                             |
-| 429             | Rate limited (only when `ENABLE_RATE_LIMITS` is on, except Endurain sign-in, which is always limited).                        |
+| 429             | Rate limited (only when `ENABLE_RATE_LIMITS` is on, except connecting Endurain, which is always limited).                     |
 | 502 / 503 / 504 | An outside service failed, is not configured, or timed out.                                                                   |
 
 ### Errors
