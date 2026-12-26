@@ -826,7 +826,7 @@
 		"cover_image": "Imagem da capa",
 		"cover_image_hint": "Escolha uma capa entre as imagens desta coleção.",
 		"create": "Criar",
-		"create_first": "Crie sua primeira coleção para organizar suas aventuras e memórias.",
+		"create_first": "Crie sua primeira coleção para organizar suas localizações e memórias.",
 		"create_new_collection": "Criar nova coleção",
 		"enter_collection_name": "Insira o nome da coleção",
 		"error_creating_collection": "Erro ao criar coleção",
@@ -915,7 +915,10 @@
 		"select_all": "Selecionar todos",
 		"review_marked": "Marcada {count, plural, one {# localização} other {# localizações}} visitadas.",
 		"review_mark_failed": "Não pude marcar {name} visitado: {error}",
-		"existing_place_added": "Adicionado o seu {name} existente a esta coleção"
+		"existing_place_added": "Adicionado o seu {name} existente a esta coleção",
+		"review_skipped_no_day": "Saltada {count, plural, one {# localização} other {# localizações}} com nenhum dia no plano.",
+		"review_who_went": "Todos os que você escolher vão na visita a cada uma da {count, plural, one {# localização} other {# localixações}} que você marca.",
+		"trip_timezone_unset": "Esta viagem ainda não tem fuso horário, assim as horas planeadas mostram o mesmo horário para todos. Escolha um para o definir."
 	},
 	"collections": {
 		"all_items": "Todos os itens",
@@ -933,7 +936,9 @@
 		"trip_costs": "Custos da Viagem",
 		"no_items": "Ainda nenhuns items nesta coleção",
 		"day_numbers": "Números de dia",
-		"search_items": "Procurar localizações, alojamento, notas..."
+		"search_items": "Procurar localizações, alojamento, notas...",
+		"cost_actual": "Gasto",
+		"cost_expected": "Esperado"
 	},
 	"common": {
 		"show_less": "Ocultar detalhes",
@@ -980,7 +985,7 @@
 		"hero_trip_on_the_road": "Na estrada",
 		"hero_trip_coming_up": "Em breve",
 		"page_title": "Painel de controle",
-		"page_description": "A sua página inicial de viagens - estatísticas, viagens em breve, e aventuras recentes em relance.",
+		"page_description": "A sua página inicial de viagens - estatísticas, viagens em breve, e localizações recentes em relance.",
 		"whats_next": "O que vem a seguir",
 		"upcoming_trips": "Próximas viagens",
 		"active_trip": "Viagem actual",
@@ -1052,7 +1057,7 @@
 		"declined": "Convite recusado",
 		"invited_on": "Convidado para",
 		"no_invites": "Nenhum convite",
-		"no_invites_desc": "Certifique-se de que seu perfil seja público para que os utilizadores possam convidá-lo.",
+		"no_invites_desc": "Defina a visibilidade do seu perfil para 'Utilizadores com sessão iniciada' nas Definições para que as pessoas possam convidá-lo.",
 		"pending_invites": "Convites pendentes",
 		"title": "Convites",
 		"fetch_failed": "Não pude carregar os seus convites."
@@ -1089,7 +1094,7 @@
 		"trip_context_info": "Os itens de contexto da viagem aplicam-se a toda a viagem — por exemplo, locais que são o próprio destino, notas gerais ou listas de bagagens que são importantes para toda a viagem.",
 		"unscheduled_items": "Itens não programados",
 		"unscheduled_items_desc": "Esses itens estão vinculados a esta viagem, mas ainda não foram adicionados a um dia específico.",
-		"day_logged": "Logged {count, plural, one {# visita} other {# visitas}}",
+		"day_logged": "Marcado {count, plural, one {# paragem} other {# paragens}} visitadas",
 		"destination_desc_day": "{count, plural, one {# item é} other {# items são}} deste dia. Escolha para onde movê {count, plural, one {-lo} other {-los}}.",
 		"add_to_folder": "Adicionar a esta pasta",
 		"day_n": "Dia {n}",
@@ -1098,12 +1103,12 @@
 		"trip_wide": "Toda-a-viagem",
 		"optional": "Opcional",
 		"visited": "Visitado",
-		"log_visit": "Registar visita",
-		"log_day": "Registar dia",
+		"log_visit": "Marcar como visitado",
+		"log_day": "Marcar o dia como visitado",
 		"visit_date": "Data da visita",
-		"log": "Registo",
-		"visit_logged": "Visita registada",
-		"nothing_to_log": "Cada paragem neste dia já está registada.",
+		"log": "Salvar",
+		"visit_logged": "Marcado como visitado",
+		"nothing_to_log": "Cada paragem neste dia já está marcada como visitada.",
 		"span": "Dia {start} → {end}",
 		"insert_day_before": "Inserir dia antes",
 		"insert_day_after": "Inserir dia depois",
@@ -1164,7 +1169,7 @@
 		"continues_trail": "Continua a partir de Dia {n}",
 		"destination_desc_days": "{count, plural, one {# dia} other {# dias}} vão ser removidos. {stopCount, plural, one {Dia {days} tem} other {Dias {days} têm}} paragens — escolha onde eles vão.",
 		"start_date_optional": "Data de inicio (opcional)",
-		"shift_dates_hint": "Dias, ordem e horas de relógio permanecem. O alojamento e transporte movem com os seus dias. As visitas registadas não se movem.",
+		"shift_dates_hint": "Dias, ordem e horas de relógio permanecem. O alojamento, transporte e paragens visitadas movem com os seus dias.",
 		"plan_by_days_desc": "Esta viagem cobre {days} dias u usa o planeador baseado em data. Plane-o por dias para obter Ideias, permanências de vários dias, e Registe a visita.",
 		"edit_placement": "Editar colocação",
 		"link_location": "Ligar uma localização",
@@ -1204,16 +1209,47 @@
 		"you_lowercase": "você",
 		"log_with": "Com {names}",
 		"change": "Mudar",
-		"change_who_went": "Mudar quem esteve lá"
+		"change_who_went": "Mudar quem foi",
+		"night_of": "Noite {n} de {total}",
+		"visited_by_others": "Visitado por outros",
+		"visit_planned": "Planeado",
+		"ask_editor_to_mark": "Pedir a um editor para marcar como visitado",
+		"remove_stop_keeps_visit_undated": "Esta visita fica na história desta viagem.",
+		"remove_stop_delete_visit": "Apagar também a visita e as suas fotos, notas e atividades",
+		"remove_stop_and_visit": "Remover e apagar visita",
+		"moved_records_more": "Movido: {names} +{count} mais",
+		"all_day": "Todo o dia",
+		"move_to_day": "Mover para dia…",
+		"move_to_today": "Mover para hoje",
+		"position_in_day": "Posição no dia",
+		"position_first": "Primeiro no dia",
+		"position_last": "Último no dia",
+		"delete_named_day_title": "Apagar {day}?",
+		"directions": "Direções",
+		"visited_by": "Visitado por {names}",
+		"remove_stop_title": "Remover {name} do plano?",
+		"remove_stop_keeps_visit_with": "A visita em {date} ({who}) permanece na história desta viagem.",
+		"remove_stop_keeps_visit": "A visita em {date} permanece na história desta viagem.",
+		"visit_undo_too_late": "É demasiado tarde para desfazer isto. Agora apenas o dono da localização pode apagar a visita.",
+		"booked_not_on_day": "Reservado {when} · não num dia",
+		"moved_records": "Movido: {names}",
+		"day_n_after_trip": "Dia {n} · após a viagem",
+		"delete_named_day_body": "Este dia tem um nome ou uma descrição, o qual vai ser perdido como ele.",
+		"added_outside_trip": "Salvo para Ideias, não para um dia: fica fora das datas da viagem.",
+		"added_not_placed": "Adicionado a Ideias, mas não pude colocar no Dia {n}. Você pode mover isto de Ideias."
 	},
 	"locations": {
 		"best_happened_at": "O melhor aconteceu em",
 		"location": "Localização",
 		"locations": "Localizações",
-		"locations_lower": "Localizações",
+		"locations_lower": "localizações",
 		"my_locations": "Meus locais",
 		"name_required": "Um nome é obrigatório",
-		"owned_by_collection_owner": "{owner} vai ser dono desta localização"
+		"owned_by_collection_owner": "{owner} vai ser dono desta localização",
+		"save_failed": "Falhou ao salvar localização",
+		"add_to_collection_optional": "Adicionar a uma coleção (opcional)",
+		"no_collection": "Não numa coleção",
+		"public_owner_only": "Apenas {owner} pode mudar se esta localização é pública."
 	},
 	"lodging": {
 		"apartment": "Apartamento",
@@ -1313,7 +1349,8 @@
 		"show_controls": "Mostrar controles de mapa",
 		"hide_image_pins": "Esconder pinos da imagem",
 		"show_image_pins": "Mostrar pinos da imagem",
-		"new_location_here": "Nova localização aqui"
+		"new_location_here": "Nova localização aqui",
+		"activity_tracks": "Pistas de atividade"
 	},
 	"notes": {
 		"content": "Contente",
@@ -1577,7 +1614,7 @@
 		"data_override_acknowledge": "Reconheço que isso substituirá todos os meus dados existentes",
 		"data_override_acknowledge_desc": "Esta ação é irreversível e substituirá todos os locais, coleções, e visitas da sua conta.",
 		"data_override_warning": "Aviso de substituição de dados",
-		"data_override_warning_desc": "A restauração dos dados vai substituir completamente todos os dados existentes (incluídos no backup) na sua conta. Esta ação não pode ser desfeita.",
+		"data_override_warning_desc": "Restaurar substitui tudo na sua conta que a salvaguarda contém, e isso não pode ser desfeito. As suas coleções voltam como estão no ficheiro: o que os membros adicionaram torna-se seu, e tudo o que o ficheiro não tem é apagado, incluindo as adições dos membros, que as salvaguardas mais antigas deixavam de fora. Os membros perdem acesso e são convidados outra vez se o perfil deles o permitir; eles voltam a juntar-se quando aceitarem. As ligações de convidado recebem novos endereços, assim os antigos deixam de funcionar. O que você adicionou a coleções que outros partilharam consigo permanece, e eles mantêm uma cópia das suas localizações.",
 		"debug_information": "Informações de depuração",
 		"disable_mfa": "Desativar MFA",
 		"disabled": "Desabilitado",
@@ -1935,7 +1972,7 @@
 		"sheet_desc": "Escolha quem pode trabalhar neste plano e o que uma história publicada mostra.",
 		"people_hint": "As pessoas e ligações de convidado aqui vêm o plano privado completo, incluindo custos, números de confirmação, e ficheiros.",
 		"search_people_hint": "Escreva pelo menos 2 caracteres para encontrar alguém com um perfil público.",
-		"no_people_found": "Ninguém encontrado. As pessoas já na coleção ou já convidadas não são listadas, e os outros podem ser convidados assim que a sua visibilidade de Perfil for definida para utilizadores com Sessão Iniciada.",
+		"no_people_found": "Ninguém encontrado. As pessoas já na coleção ou já convidadas não são listadas. Eles precisam ter o seu perfil definido para 'utilizadores com Sessão Iniciada' para serem convidados.",
 		"link_label_placeholder": "Família, grupo de viagem…",
 		"create_link": "Criar ligação",
 		"visibility_private_hint": "Apenas você e as pessoas de cima podem abrir esta coleção.",
@@ -1991,14 +2028,17 @@
 		"remove_member_keeps": "{name} mantém a sua própria cópia da {count, plural, one {# localização} other {# localizações}} que visitou.",
 		"role_editor_warning": "Qualquer pessoa com esta ligação pode alterar o plano.",
 		"add_to_visits_choose": "Escolha as visitas em que {name} esteve. Elas são notificadas e podem remover-se a elas próprias.",
-		"add_to_visits_none": "Não existem visitas registadas {name} ainda não está ligado.",
+		"add_to_visits_none": "Não existem visitas {name} ainda não está ligado.",
 		"remove_member_uploads": "{count, plural, one {# foto, ficheiro ou atividade} other {# fotos, ficheiros ou atividades}} adicionados por outras pessoas vão ser apagados com as visitas {name} era o único lá.",
 		"role_chip_editor": "Editor",
 		"reset_link": "Reiniciar ligação",
 		"reset_link_title": "Reiniciar a ligação não listada?",
 		"group_visit_notes": "Notas da visita",
 		"role_chip_viewer": "Visualizador · pode ler e juntar visitas",
-		"link_reset_done": "Nova ligação pronta. A ligação antiga não funciona mais."
+		"link_reset_done": "Nova ligação pronta. A ligação antiga não funciona mais.",
+		"group_visit_notes_hint": "Notas desta visitas da viagem onde você esteve. Os leitores só as vêem se puderem ver o seu perfil.",
+		"reset_link_warning": "Pessoas com a ligação atual vão perder o acesso.",
+		"story_always_included": "Sempre incluído: fotos, nomes e datas de estadia a transporte, notas do dia."
 	},
 	"social_share": {
 		"aspect_landscape": "Paisagem",
@@ -2016,7 +2056,8 @@
 		"share_externally": "Partilhar externamente",
 		"share_image_failed": "Falha ao gerar imagem partilhada",
 		"share_native": "Partilhar…",
-		"share_native_failed": "Falha na partilha"
+		"share_native_failed": "Falha na partilha",
+		"unlisted_notice_collection": "Esta coleção não está listada. Qualquer pessoa com esta ligação ou código QR pode ler a sua história."
 	},
 	"strava": {
 		"authorization_error": "Erro ao redirecionar para URL de autorização do Strava",
@@ -2202,7 +2243,7 @@
 		"self_hosted_title": "Faturação da Cloud não está ativa",
 		"self_hosted_description": "Esta instância está a correr em modo de auto-hospedado. Todas as funcionalidades estão desbloqueadas sem uma subscrição.",
 		"alert_trial_ended_title": "O seu tempo de avaliação acabou",
-		"alert_trial_ended_description": "Subscreva para restaurar o acesso e manter as suas aventuras sincronizadas entre dispositivos.",
+		"alert_trial_ended_description": "Subscreva para restaurar o acesso e manter as suas localizações sincronizadas entre dispositivos.",
 		"alert_past_due_title": "Pagamento falhou",
 		"alert_past_due_description": "O seu último pagamento não pôde ser processado. Atualize o seu método de pagamento para restaurar acesso.",
 		"alert_canceled_title": "Subscrição cancelada",
@@ -2227,7 +2268,7 @@
 		"banner_subscribe": "Subescrever",
 		"banner_manage_billing": "Gerir faturação",
 		"plan_title": "AdventureLog Cloud",
-		"plan_description": "Tudo o que precisa para seguir e partilhar as suas aventuras.",
+		"plan_description": "Tudo o que precisa para seguir e partilhar as suas viagens.",
 		"monthly_price": "Mensal",
 		"trial_badge": "Avaliação de 30 dias",
 		"unlimited_usage": "Utilização sem limites",
@@ -2542,7 +2583,9 @@
 		"delete_activity": "Apagar atividade",
 		"save_changes": "Salvar alterações",
 		"warning_no_elevation": "Este ficheiro não tem dados de elevação, assim as subidas e descidas não puderam ser trabalhadas.",
-		"warning_no_timestamps": "Este ficheiro não tem marcas temporais, assim o tempo e velocidade não puderam ser trabalhados. Insira-os se os conhecer."
+		"warning_no_timestamps": "Este ficheiro não tem marcas temporais, assim o tempo e velocidade não puderam ser trabalhados. Insira-os se os conhecer.",
+		"load_more": "Carregar mais",
+		"reconnect_strava": "Re-ligar o Strava"
 	},
 	"traveler_impact": {
 		"checking": "A verificar quem isto afeta…",
@@ -2570,7 +2613,8 @@
 		"privacy_visits_deleted": "{count, plural, one {# visita em que apenas você viajou é apagada do lugar original.} other {# visitas em que apenas você viajou são apagadas do lugar original.}}",
 		"visits_deleted": "{count, plural, one {# visita onde apenas eles tiveram é movida para a cópia deles e sai desta localização.} other {# visitas onde apenas eles tiveram são movidas para as cópias deles e sai desta localização.}}",
 		"account_visits_deleted": "{count, plural, one {# visita ao lugar de outra pessoa que apenas você viajou é apagada.} other {# visitas aos lugares de outras pessoas que apenas você viajou são apagadas.}}",
-		"privacy_copies": "{count, plural, one {Você mantém a sua própria cópia de # localização que viajou para lá, com as suas vistas.} other {Você mantém as suas próprias cópias de # localizações que viajou para lá, com as suas vistas.}}"
+		"privacy_copies": "{count, plural, one {Você mantém a sua própria cópia de # localização que viajou para lá, com as suas vistas.} other {Você mantém as suas próprias cópias de # localizações que viajou para lá, com as suas vistas.}}",
+		"account_collection_copies": "As coleções das quais você é membro mantêm {count, plural, one {# cópia} other {# cópias}} das suas localizações, com as visitas das utras pessoas."
 	},
 	"copy_location": {
 		"location_only": "Copiar apenas a localização",
@@ -2618,9 +2662,10 @@
 		"traveler_not_allowed": "Alguém que você escolheu não pode estar nesta visita. Apenas pessoas nas viagens a esta localização podem ser adicionadas.",
 		"not_a_traveler": "Apenas o dono da localização ou alguém que esteve nessa visita pode fazer isso.",
 		"media_quota_exceeded": "Isso iria ultrapassar o limite de armazenamento.",
-		"traveler_removal_not_allowed": "Apenas o dono da localização pode retirar outras pessoas de uma visita. Você pode retirar-se a si.",
+		"traveler_removal_not_allowed": "Apenas o dono da localização ou quem marcou a visita pode retirar outras pessoas dela. Você pode retirar-se a si.",
 		"visit_not_editable": "Você não pode mudar esta visita: você não pode ver ninguém que lá tenha estado.",
-		"visit_not_in_trip": "Uma das visitas escolhidas não faz parte desta viagem."
+		"visit_not_in_trip": "Uma das visitas escolhidas não faz parte desta viagem.",
+		"owner_not_in_collection": "Esta localização pertence a alguém que não está nesta coleção, assim não pode ser adicionada."
 	},
 	"visits": {
 		"who_was_there": "Quem foi",
@@ -2650,7 +2695,9 @@
 		"rate_stars": "{count, plural, one {# estrela} other {# estrelas}}",
 		"add_photos": "Adicionar fotos",
 		"marked_from_plan": "As visitas nesta viagem são marcadas a partir do plano da viagem.",
-		"add_visit_details": "Adicionar detalhes da visita"
+		"add_visit_details": "Adicionar detalhes da visita",
+		"photo_from_visit": "Desde a visita até {date}",
+		"visit_photo": "Foto de visita {number}"
 	},
 	"merge_copies": {
 		"review": "Revisão",
@@ -2672,6 +2719,8 @@
 		"reason_not_found": "Já não é mais uma das suas cópias de uma localização nesta viagem.",
 		"visits": "{mine, plural, one {# visita das suas} other {# visitas das suas}} · {matching, plural, =0 {nenhuma nas mesmas datas aqui} other {# nas mesmas datas aqui}}",
 		"unmatched": "{count, plural, one {# das suas visitas não tem visita nas mesmas datas aqui, assim esta cópia não pode ser fundida.} other {# das suas visitas não tem visita nas mesmas datas aqui, assim esta cópia não pode ser fundida.}}",
-		"will_join": "{count, plural, =0 {Fusões. Você já esta nas suas visitas aqui.} one {Funde e coloca-o de volta em # visita.} other {Funde e coloca-o de volta em # visitas.}}"
+		"will_join": "{count, plural, =0 {Fusões. Você já esta nas suas visitas aqui.} one {Funde e coloca-o de volta em # visita.} other {Funde e coloca-o de volta em # visitas.}}",
+		"reason_changed_cost": "Você gravou um custo diferente para uma das suas visitas.",
+		"reason_changed_rating": "Você classificou uma das sua visitas de maneira diferente."
 	}
 }
