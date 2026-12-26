@@ -547,10 +547,10 @@
 				/>
 				<button
 					class="btn btn-primary btn-sm"
-					class:loading={isLoading}
 					disabled={isLoading || !url.trim()}
 					onclick={handleUrlUpload}
 				>
+					{#if isLoading}<span class="loading loading-spinner loading-xs"></span>{/if}
 					{$t('adventures.fetch_image')}
 				</button>
 			</div>
@@ -576,10 +576,10 @@
 				/>
 				<button
 					class="btn btn-primary btn-sm"
-					class:loading={isLoading}
 					disabled={isLoading || !imageSearch.trim()}
 					onclick={handleWikiImageSearch}
 				>
+					{#if isLoading}<span class="loading loading-spinner loading-xs"></span>{/if}
 					{$t('navbar.search')}
 				</button>
 			</div>

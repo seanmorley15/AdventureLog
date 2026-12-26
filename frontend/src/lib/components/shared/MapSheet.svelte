@@ -73,7 +73,10 @@
 	<div
 		class={[
 			'overflow-hidden rounded-box transition-[visibility] duration-200 lg:col-start-2 lg:row-start-1 lg:h-full lg:min-h-0 short:h-48',
-			switchable ? 'h-full' : 'h-[calc(25%+1rem)]',
+			// The sheet covers the last 1rem of the map: the credits stay above it.
+			switchable
+				? 'h-full'
+				: 'h-[calc(25%+1rem)] max-lg:[&_.maplibregl-ctrl-bottom-right]:bottom-4 short:[&_.maplibregl-ctrl-bottom-right]:bottom-0',
 			(switchable ? !showMap : full && dragTop == null) && 'max-lg:invisible short:visible'
 		]}
 	>

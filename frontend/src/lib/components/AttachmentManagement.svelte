@@ -237,10 +237,10 @@
 				/>
 				<button
 					class="btn btn-primary btn-sm md:btn-md"
-					class:loading={isAttachmentLoading}
 					disabled={isAttachmentLoading || !selectedFile || !attachmentName.trim()}
 					onclick={uploadAttachment}
 				>
+					{#if isAttachmentLoading}<span class="loading loading-spinner loading-sm"></span>{/if}
 					{$t('adventures.upload')}
 				</button>
 			</div>

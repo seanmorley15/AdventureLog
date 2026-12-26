@@ -294,10 +294,10 @@
 		<button
 			type="submit"
 			class="btn btn-primary btn-sm"
-			class:loading
 			disabled={loading || !immichSearchValue.trim()}
 			onclick={searchImmich}
 		>
+			{#if loading}<span class="loading loading-spinner loading-xs"></span>{/if}
 			{$t('navbar.search')}
 		</button>
 	</div>

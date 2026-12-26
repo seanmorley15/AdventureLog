@@ -148,12 +148,15 @@
 		<button
 			type="button"
 			class={btnClass}
-			class:loading={locating}
 			disabled={locating}
 			onclick={locateUser}
 			aria-label={$t('map.locate_me')}
 		>
-			<CrosshairsGpsIcon class="w-5 h-5" />
+			{#if locating}
+				<span class="loading loading-spinner loading-sm"></span>
+			{:else}
+				<CrosshairsGpsIcon class="w-5 h-5" />
+			{/if}
 		</button>
 		<button
 			type="button"

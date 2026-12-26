@@ -218,6 +218,12 @@
 
 /* Compact full-width radio/checkbox rows for filter sidebars.
    DaisyUI 5 `.label` is inline-flex + nowrap, which nests poorly in these lists. */
+/* A slim scrollbar in the theme's color, for panels and menus. */
+@utility scrollbar-slim {
+	scrollbar-width: thin;
+	scrollbar-color: color-mix(in oklab, var(--color-base-content) 25%, transparent) transparent;
+}
+
 @utility filter-option {
 	display: flex;
 	width: 100%;

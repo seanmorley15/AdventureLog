@@ -7,13 +7,18 @@
 	import {
 		closeLocationDrawer,
 		currentDrawerTarget,
-		openLocationHref
+		openLocationHref,
+		type LocationDrawerTarget
 	} from '#lib/location-drawer.svelte.js';
+	import { PullToClose } from '#lib/utils/pullToClose.svelte.js';
 	import Close from '~icons/mdi/close';
 	import OpenInNew from '~icons/mdi/open-in-new';
 	import type { PageData as LocationPageData } from '../../../routes/locations/[id]/$types';
 
 	let target = $derived(currentDrawerTarget());
+	// It still shows the location while it slides away.
+	let lastTarget: LocationDrawerTarget | null = null;
+	let shown = $derived((lastTarget = target ?? lastTarget));
 
 	async function loadLocation(id: string, hash: string) {
 		// SvelteKit keeps the last preload for a URL, so a unique query makes every open read fresh data.
@@ -38,27 +43,7 @@
 	});
 
 	// On a phone the bar at the top pulls the sheet down, and far enough closes it.
-	const CLOSE_AFTER_PX = 120;
-	let grabbedAt: number | null = null;
-	let pulled = $state(0);
-
-	function grab(event: PointerEvent) {
-		if (!window.matchMedia(PHONE).matches) return;
-		if (event.target instanceof Element && event.target.closest('a, button')) return;
-		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-		grabbedAt = event.clientY;
-	}
-
-	function pull(event: PointerEvent) {
-		if (grabbedAt !== null) pulled = Math.max(0, event.clientY - grabbedAt);
-	}
-
-	function letGo(event: PointerEvent) {
-		if (grabbedAt === null) return;
-		grabbedAt = null;
-		if (event.type === 'pointerup' && pulled > CLOSE_AFTER_PX) closeLocationDrawer();
-		else pulled = 0;
-	}
+	const pull = new PullToClose(closeLocationDrawer, () => window.matchMedia(PHONE).matches);
 
 	let dialogEl: HTMLDivElement | undefined = $state();
 	let opener: HTMLElement | null = null;
@@ -67,7 +52,7 @@
 	let isOpen = $derived(!!target);
 	$effect(() => {
 		if (isOpen) {
-			pulled = 0;
+			pull.pulled = 0;
 			opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 			tick().then(() => dialogEl?.focus());
 			return () => {
@@ -140,7 +125,7 @@
 
 <svelte:window onkeydowncapture={onKeydown} onclickcapture={interceptLocationLink} />
 
-{#if target}
+{#if target && shown}
 	<div class="fixed inset-0 z-[1100]">
 		<button
 			type="button"
@@ -153,9 +138,9 @@
 		<div
 			class={[
 				'absolute inset-x-0 top-10 bottom-0 overflow-hidden rounded-t-3xl bg-base-100 shadow-2xl focus:outline-none md:inset-y-3 md:right-3 md:left-auto md:w-[min(40rem,92vw)] md:rounded-3xl md:border md:border-base-300',
-				pulled === 0 && 'transition-[translate] duration-200 motion-reduce:transition-none'
+				pull.pulled === 0 && 'transition-[translate] duration-200 motion-reduce:transition-none'
 			]}
-			style:translate={pulled ? `0 ${pulled}px` : undefined}
+			style:translate={pull.pulled ? `0 ${pull.pulled}px` : undefined}
 			role="dialog"
 			aria-modal="true"
 			tabindex="-1"
@@ -169,10 +154,7 @@
 				<div
 					class="sticky top-0 z-30 flex items-center justify-between gap-2 bg-base-100/90 px-3 pt-4 pb-2 backdrop-blur max-md:touch-none md:pt-2"
 					role="presentation"
-					onpointerdown={grab}
-					onpointermove={pull}
-					onpointerup={letGo}
-					onpointercancel={letGo}
+					{...pull.handlers}
 				>
 					<span
 						class="absolute top-2 left-1/2 h-1.5 w-12 -translate-x-1/2 rounded-full bg-base-content/25 md:hidden"
@@ -188,7 +170,7 @@
 					</button>
 					<a
 						class="btn btn-sm gap-1.5 rounded-full"
-						href="/locations/{target.id}{target.hash}"
+						href="/locations/{shown.id}{shown.hash}"
 						data-location-drawer="ignore"
 					>
 						<OpenInNew class="h-4 w-4" />
@@ -196,15 +178,15 @@
 					</a>
 				</div>
 
-				{#key target.id + target.hash}
-					{#await loadLocation(target.id, target.hash)}
+				{#key shown}
+					{#await loadLocation(shown.id, shown.hash)}
 						<div class="flex min-h-[50vh] items-center justify-center">
 							<span class="loading loading-spinner h-16 w-16 text-primary"></span>
 						</div>
 					{:then [result, pageModule]}
 						{#if result.type === 'loaded'}
 							{@const LocationPage = pageModule.default}
-							<LocationPage data={result.data} embedded scrollHash={target.hash} />
+							<LocationPage data={result.data} embedded scrollHash={shown.hash} />
 						{:else}
 							<div class="p-8 text-center">
 								<p class="text-lg">{$t('adventures.location_not_found')}</p>

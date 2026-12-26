@@ -5,7 +5,8 @@
 	import { DefaultMarker, Marker, GeoJSON, LineLayer, Popup } from 'svelte-maplibre';
 	import type { Map as MapLibreMap } from 'maplibre-gl';
 	import MapNearbyRadiusLayer from '#lib/components/map/MapNearbyRadiusLayer.svelte';
-	import { onDestroy, onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { browser } from '$app/env';
 	import { t } from 'svelte-i18n';
 	import type {
@@ -23,7 +24,7 @@
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
 	import { createEmptyLocation } from '#lib/location-draft.js';
 	import type { ClusterOptions } from 'svelte-maplibre';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto, pushState } from '$app/navigation';
 	import { openLocationDrawer, openLocationHref } from '#lib/location-drawer.svelte.js';
 	import {
 		formatDistance,
@@ -40,6 +41,9 @@
 	import { safeMapResize } from '#lib/map/renderGuard.js';
 	import {
 		enrichPlace,
+		fetchFormattedLocation,
+		nameAtPoint,
+		type FormattedLocationData,
 		placeFromSearchParams,
 		fetchRecommendations,
 		nearbyRadiusOptions,
@@ -70,6 +74,7 @@
 		isLodgingRecommendation,
 		type RecommendationCategory
 	} from '#lib/recommendations/categories.js';
+	import MapBottomSheet from '#lib/components/map/MapBottomSheet.svelte';
 	import MapDetailPanel from '#lib/components/map/MapDetailPanel.svelte';
 	import MapRecommendationsLayer from '#lib/components/map/MapRecommendationsLayer.svelte';
 	import ImageMapPinPopup from '#lib/components/map/ImageMapPinPopup.svelte';
@@ -84,6 +89,7 @@
 	import CollectionPicker from '#lib/components/collections/CollectionPicker.svelte';
 	import CategoryFilterDropdown from '#lib/components/CategoryFilterDropdown.svelte';
 	import Compass from '~icons/mdi/compass';
+	import ListIcon from '~icons/mdi/format-list-bulleted';
 	import Tag from '~icons/mdi/tag';
 	import ChevronLeft from '~icons/mdi/chevron-left';
 	import ChevronRight from '~icons/mdi/chevron-right';
@@ -103,7 +109,9 @@
 	let showCities = $state(false);
 	let sidebarOpen = $state(false);
 	let sidebarCollapsed = $state(false);
-	let sidebarMode: 'controls' | 'preview' = $state('controls');
+	// Below 1024 px details and nearby results are a sheet under the map, not the side panel.
+	const narrowScreen = new MediaQuery('(width < 64rem)', false);
+	let narrow = $derived(narrowScreen.current);
 
 	let basemapType: string = $state(normalizeBasemapType(undefined));
 	$effect.pre(() => {
@@ -162,7 +170,9 @@
 	/** When true, center/zoom props drive FullMap. Disabled after load so pan/zoom is not fought by easeTo. */
 	let syncViewportFromProps = $state(true);
 	let mapInstance: MapLibreMap | undefined = $state(undefined);
-	let mapViewportEl: HTMLElement | null = $state(null);
+	/** The part of the map no panel, sheet or toolbar covers. */
+	let freeAreaEl: HTMLElement | null = $state(null);
+	let toolbarHeight = $state(0);
 	let mapPageEl: HTMLElement | null = $state(null);
 	let updateUrlTimeout: NodeJS.Timeout | null = null;
 
@@ -196,7 +206,7 @@
 	let showVisited = $state(true);
 	let showPlanned = $state(true);
 	let typeString = $state('');
-	let searchMode: MapSearchMode = $state('my');
+	let searchMode = $state<MapSearchMode>('my');
 	let searchQuery = $state('');
 	let selected = $state<MapSelection | null>(null);
 	let selectedPlace: PlaceSearchResult | null = $state(null);
@@ -208,6 +218,8 @@
 	let recLoading = $state(false);
 	let recError: string | null = $state(null);
 	let showSearchThisArea = $state(false);
+	/** On phones: whether the nearby results are open under the map. */
+	let resultsOpen = $state(false);
 	let hoveredRecId = $state<string | null>(null);
 
 	function recEmoji(rec: Recommendation): string {
@@ -533,16 +545,16 @@
 		return request;
 	}
 
-	function revealSidebar() {
-		sidebarOpen = true;
-		sidebarCollapsed = false;
+	function revealDetails() {
+		newMarker = null;
+		sidebarOpen = false;
+		if (!narrow) sidebarCollapsed = false;
 	}
 
 	async function loadPreviewForPin(pinId: string) {
 		selected = { kind: 'pin', pinId };
 		selectedPlace = null;
-		sidebarMode = 'preview';
-		revealSidebar();
+		revealDetails();
 
 		const cached = locationCache.get(pinId) ?? null;
 		previewLocation = cached;
@@ -591,12 +603,12 @@
 		previewLocation = null;
 		previewError = null;
 		previewLoading = false;
-		sidebarMode = 'controls';
 	}
 
 	function handlePinClick(pinId: string, setActive: (v: boolean) => void) {
 		setActive(true);
 		loadPreviewForPin(pinId);
+		void keepPinInView(pinId);
 	}
 
 	function handleClusteredPinClick(
@@ -614,6 +626,7 @@
 			setActive(true);
 			const imageProps = clusteredToImagePinProps(props);
 			if (imageProps) selectImagePin(imageProps);
+			void keepPinInView(String(props.id));
 			return;
 		}
 		handlePinClick(String(props.id), setActive);
@@ -630,8 +643,7 @@
 		previewLocation = null;
 		previewError = null;
 		previewLoading = false;
-		sidebarMode = 'preview';
-		revealSidebar();
+		revealDetails();
 	}
 
 	function handleViewImageParent(event: CustomEvent<{ href: string }>) {
@@ -646,7 +658,7 @@
 			(center) => {
 				viewportCenter = center;
 			},
-			mapViewportEl
+			freeAreaEl
 		);
 	}
 
@@ -666,9 +678,58 @@
 		queueMicrotask(refreshMapLayout);
 	}
 
+	/** Where the uncovered part of the map is, in the map's own pixels. */
+	function freeArea() {
+		const map = mapInstance?.getContainer().getBoundingClientRect();
+		const free = freeAreaEl?.getBoundingClientRect();
+		if (!map || !free) return null;
+		const [left, top] = [free.left - map.left, free.top - map.top];
+		return {
+			left,
+			top,
+			right: left + free.width,
+			bottom: top + free.height,
+			/** From the middle of the map to the middle of its uncovered part. */
+			offset: [left + (free.width - map.width) / 2, top + (free.height - map.height) / 2] as [
+				number,
+				number
+			]
+		};
+	}
+
+	/** A pin the details would cover moves to the middle of what is left of the map. */
+	async function keepPinInView(pinId: string) {
+		const pin = clusteredMapPins.find((item) => item.id === pinId);
+		await tick();
+		const free = freeArea();
+		if (!pin || !mapInstance || !free) return;
+		const at = mapInstance.project([pin.longitude, pin.latitude]);
+		const EDGE_PX = 32;
+		if (
+			at.x > free.left + EDGE_PX &&
+			at.x < free.right - EDGE_PX &&
+			at.y > free.top + EDGE_PX &&
+			at.y < free.bottom - EDGE_PX
+		)
+			return;
+		mapInstance.easeTo({
+			center: [pin.longitude, pin.latitude],
+			offset: free.offset,
+			duration: 400
+		});
+	}
+
 	function flyTo(lat: number, lng: number, zoom = 14) {
 		if (mapInstance) {
-			mapInstance.easeTo({ center: [lng, lat], zoom, duration: 600 });
+			// The details open in the same moment: aim for what they leave free.
+			void tick().then(() =>
+				mapInstance?.easeTo({
+					center: [lng, lat],
+					zoom,
+					offset: freeArea()?.offset ?? [0, 0],
+					duration: 600
+				})
+			);
 			return;
 		}
 		mapCenter = [lng, lat];
@@ -695,7 +756,7 @@
 		const lat = parseCoordinate(pin.latitude);
 		const lng = parseCoordinate(pin.longitude);
 		if (lat === null || lng === null) return;
-		revealSidebar();
+		sidebarOpen = false;
 		flyTo(lat, lng);
 		await loadPreviewForPin(pin.id);
 	}
@@ -707,8 +768,7 @@
 	async function selectPlace(place: PlaceSearchResult) {
 		selectedPlace = place;
 		selected = { kind: 'place', place };
-		sidebarMode = 'preview';
-		revealSidebar();
+		revealDetails();
 		flyTo(place.lat, place.lng);
 		if (place.place_id) {
 			place = await enrichPlace(place);
@@ -719,8 +779,7 @@
 
 	function selectRecommendation(item: Recommendation) {
 		selected = { kind: 'recommendation', item };
-		sidebarMode = 'preview';
-		revealSidebar();
+		revealDetails();
 		flyTo(item.latitude, item.longitude, 15);
 	}
 
@@ -738,7 +797,7 @@
 
 	async function searchThisArea() {
 		if (!mapInstance) return;
-		const { lat, lng } = getMapViewportCenter(mapInstance, mapViewportEl);
+		const { lat, lng } = getMapViewportCenter(mapInstance, freeAreaEl);
 		if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
 		recLoading = true;
@@ -754,6 +813,16 @@
 				category: recCategory
 			});
 			recommendations = data.results || [];
+			resultsOpen = recommendations.length > 0;
+			if (narrow && resultsOpen) {
+				// The list covers the lower part: move what was searched into what is left.
+				await tick();
+				mapInstance?.easeTo({
+					center: [lng, lat],
+					offset: freeArea()?.offset ?? [0, 0],
+					duration: 400
+				});
+			}
 			if (recommendations.length === 0) {
 				recError = $t('map.recommendations_empty');
 			}
@@ -766,12 +835,12 @@
 	}
 
 	function handleMapMove(e: CustomEvent<{ center: { lng: number; lat: number }; zoom: number }>) {
-		const { zoom } = e.detail;
-		const center = mapInstance ? getMapViewportCenter(mapInstance, mapViewportEl) : e.detail.center;
+		const { zoom, center: mapMiddle } = e.detail;
+		const center = mapInstance ? getMapViewportCenter(mapInstance, freeAreaEl) : e.detail.center;
 		viewportCenter = { lng: center.lng, lat: center.lat };
 		// Do not update mapCenter/mapZoom here — that re-triggers FullMap easeTo and locks the map.
-		persistMapView(center.lat, center.lng, zoom);
-		updateUrlParams(center.lat, center.lng, zoom);
+		persistMapView(mapMiddle.lat, mapMiddle.lng, zoom);
+		updateUrlParams(mapMiddle.lat, mapMiddle.lng, zoom);
 
 		if (searchMode === 'nearby') {
 			const prev = lastRecSearchCenter;
@@ -786,15 +855,45 @@
 	}
 
 	function addMarker(e: CustomEvent<{ lngLat: { lng: number; lat: number } }>) {
+		if (narrow && selected) return clearSelection();
 		if (selected?.kind === 'place' || selected?.kind === 'recommendation') return;
 		newMarker = { lngLat: e.detail.lngLat };
+		lookUpMarker(e.detail.lngLat);
 		newLongitude = e.detail.lngLat.lng;
 		newLatitude = e.detail.lngLat.lat;
 	}
 
+	let markerInfo: FormattedLocationData | null = $state(null);
+	let markerLooking = $state(false);
+	let markerTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/** What is at the clicked point. It waits a moment, so clicking around does not look up each one. */
+	function lookUpMarker({ lat, lng }: { lat: number; lng: number }) {
+		clearTimeout(markerTimer);
+		markerInfo = null;
+		markerLooking = true;
+		const marker = newMarker;
+		markerTimer = setTimeout(async () => {
+			const found = await fetchFormattedLocation(lat, lng);
+			if (newMarker !== marker) return;
+			markerInfo = found;
+			markerLooking = false;
+		}, 600);
+	}
+
 	function newAdventure() {
 		initialLatLng = { lat: newLatitude!, lng: newLongitude! };
-		modalLocationPrefill = null;
+		modalLocationPrefill = markerInfo
+			? locationDraft(
+					placeToLocationPrefill({
+						...(markerInfo.place ?? { id: '' }),
+						name: nameAtPoint(markerInfo, newLatitude!, newLongitude!),
+						location: markerInfo.display_name ?? '',
+						lat: newLatitude!,
+						lng: newLongitude!
+					})
+				)
+			: null;
 		modalSkipQuickStart = Boolean(initialLatLng);
 		createModalOpen = true;
 	}
@@ -828,6 +927,20 @@
 		duplicates.schedule(input, 80);
 	});
 
+	function locationDraft(prefill: Partial<Location>): Location {
+		return {
+			...prefill,
+			visits: [],
+			collections: [],
+			user: data.user ?? null,
+			category: null,
+			attachments: [],
+			trails: [],
+			is_public: false,
+			is_visited: false
+		} as unknown as Location;
+	}
+
 	async function openModalFromSelection() {
 		initialLatLng = null;
 		if (selected?.kind === 'place') {
@@ -837,29 +950,9 @@
 				selectedPlace = place;
 				selected = { kind: 'place', place };
 			}
-			modalLocationPrefill = {
-				...placeToLocationPrefill(place),
-				visits: [],
-				collections: [],
-				user: data.user ?? null,
-				category: null,
-				attachments: [],
-				trails: [],
-				is_public: false,
-				is_visited: false
-			} as Location;
+			modalLocationPrefill = locationDraft(placeToLocationPrefill(place));
 		} else if (selected?.kind === 'recommendation') {
-			modalLocationPrefill = {
-				...recommendationToLocationPrefill(selected.item),
-				visits: [],
-				collections: [],
-				user: data.user ?? null,
-				category: null,
-				attachments: [],
-				trails: [],
-				is_public: false,
-				is_visited: false
-			} as Location;
+			modalLocationPrefill = locationDraft(recommendationToLocationPrefill(selected.item));
 		} else {
 			return;
 		}
@@ -884,7 +977,7 @@
 					: recommendationToQuickAddPayload(selected.item, placeCategory.current);
 			const resolved = await resolveQuickAddPayload(payload);
 			const created = await quickAddLocation(resolved);
-			addToast('success', $t('map.quick_add'), undefined, {
+			addToast('success', $t('map.location_added'), undefined, {
 				label: $t('collection.save_to_collection'),
 				run: () => {
 					pickerFor = { id: created.id, name: created.name };
@@ -980,6 +1073,8 @@
 		if (typeof window === 'undefined') return;
 		if (updateUrlTimeout) clearTimeout(updateUrlTimeout);
 		updateUrlTimeout = setTimeout(() => {
+			// The sheet's entry keeps the URL it was opened with, and the view is written when it closes.
+			if (page.state.mapSheet) return;
 			const url = new URL(window.location.href);
 			url.searchParams.set('lat', lat.toFixed(6));
 			url.searchParams.set('lng', lng.toFixed(6));
@@ -1007,15 +1102,59 @@
 			clearSelection();
 			queueMicrotask(refreshMapLayout);
 		} else {
+			if (selected?.kind === 'recommendation') clearSelection();
 			recommendations = [];
 			recError = null;
+			resultsOpen = false;
 			showSearchThisArea = false;
 		}
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape') clearSelection();
+		if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+		if (narrow && sidebarOpen) sidebarOpen = false;
+		else stepBack();
 	}
+
+	/** Closes the details, and after them the nearby results on a phone. */
+	function stepBack() {
+		if (selected) clearSelection();
+		else resultsOpen = false;
+	}
+
+	let showResults = $derived(searchMode === 'nearby' && recommendations.length > 0);
+	let sheetOpen = $derived(narrow && (!!selected || (showResults && resultsOpen)));
+
+	// An open sheet has its own history entry, so Back closes it. The location drawer opens on top
+	// with an entry of its own and gives this one back when it closes.
+	let sheetHadEntry = false;
+	let addingEntry = false;
+	$effect(() => {
+		const hasEntry = !!page.state.mapSheet;
+		if (page.state.locationDrawer) return;
+		void sheetOpen;
+		untrack(() => {
+			if (hasEntry) sheetHadEntry = true;
+			else if (sheetHadEntry) {
+				sheetHadEntry = false;
+				if (sheetOpen) stepBack();
+			}
+			if (sheetOpen && !hasEntry && !addingEntry) {
+				addingEntry = true;
+				// The page's own URL: with another one, coming back to this entry loads the page again.
+				pushState(page.url.href, { mapSheet: true })
+					// The router has not started yet: the sheet works, only Back leaves the page.
+					.catch(() => {})
+					.finally(() => (addingEntry = false));
+			} else if (!sheetOpen && hasEntry) {
+				sheetHadEntry = false;
+				history.back();
+			} else if (!sheetOpen && mapInstance) {
+				const { lat, lng } = mapInstance.getCenter();
+				updateUrlParams(lat, lng, mapInstance.getZoom());
+			}
+		});
+	});
 
 	// A place named in the URL (Ctrl+K) opens, whether we just arrived or were already on /map.
 	afterNavigate(() => {
@@ -1033,6 +1172,7 @@
 	onMount(() => {
 		return () => {
 			if (updateUrlTimeout) clearTimeout(updateUrlTimeout);
+			clearTimeout(markerTimer);
 		};
 	});
 
@@ -1135,9 +1275,13 @@
 	$effect(() => {
 		void sidebarOpen;
 		void sidebarCollapsed;
+		void sheetOpen;
 		if (syncViewportFromProps || !mapInstance) return;
 		queueMicrotask(refreshMapLayout);
 	});
+	let activeFilterCount = $derived(
+		categoryFilterNames.length + (showVisited ? 0 : 1) + (showPlanned ? 0 : 1)
+	);
 </script>
 
 <svelte:head>
@@ -1150,17 +1294,20 @@
 <div
 	bind:this={mapPageEl}
 	class={[
-		'map-page w-full h-[calc(100dvh-var(--navbar-height))] min-h-[24rem] bg-base-200 overflow-hidden',
-		sidebarCollapsed && 'sidebar-collapsed'
+		'map-page w-full h-[calc(100dvh-var(--navbar-height))] min-h-72 bg-base-200 overflow-hidden',
+		sidebarCollapsed && 'sidebar-collapsed',
+		sheetOpen && 'sheet-open'
 	]}
 >
 	<div class="drawer map-page-drawer h-full w-full">
 		<input id="map-drawer" type="checkbox" class="drawer-toggle" bind:checked={sidebarOpen} />
 
-		<div
-			class="drawer-content relative h-full min-h-0 w-full overflow-hidden"
-			bind:this={mapViewportEl}
-		>
+		<div class="drawer-content relative h-full min-h-0 w-full overflow-hidden">
+			<div
+				bind:this={freeAreaEl}
+				class="map-free-area invisible absolute inset-0"
+				style:top="{toolbarHeight + 12}px"
+			></div>
 			<!-- Map (behind UI); pointer-events pass through toolbar gaps -->
 			<div class="absolute inset-0 z-0">
 				<FullMap
@@ -1237,7 +1384,7 @@
 										<ImageMapPinPopup props={imagePinProps} visible={isActive || isSelected} />
 									{:else}
 										<div
-											class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 pointer-events-none group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-200 z-[9999]"
+											class="map-pin-popup absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 pointer-events-none group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-200 z-[9999]"
 											class:opacity-100={isActive || isSelected}
 										>
 											<div
@@ -1374,10 +1521,10 @@
 
 			{#if newMarker}
 				<div
-					class="map-ui-center absolute bottom-6 left-1/2 -translate-x-1/2 z-20 w-[calc(100%-1.5rem)] max-w-sm pointer-events-auto"
+					class="map-ui-center absolute bottom-12 left-1/2 -translate-x-1/2 z-20 w-[calc(100%-1.5rem)] max-w-sm pointer-events-auto"
 				>
 					<div
-						class="bg-base-100/95 backdrop-blur-lg rounded-2xl shadow-xl border border-base-300 p-3 flex items-center gap-3"
+						class="bg-base-100/95 backdrop-blur-lg rounded-2xl shadow-xl border border-base-300 p-3 flex flex-wrap items-center gap-3"
 						role="dialog"
 						aria-label={$t('map.new_location_here')}
 					>
@@ -1385,14 +1532,24 @@
 							<PinIcon class="w-5 h-5 text-primary" />
 						</div>
 						<div class="min-w-0 flex-1">
-							<p class="text-sm font-semibold leading-tight">{$t('map.new_location_here')}</p>
-							<p class="text-xs text-base-content/70 font-mono truncate">
-								{newMarker.lngLat.lat.toFixed(5)}, {newMarker.lngLat.lng.toFixed(5)}
+							<p class="line-clamp-2 text-sm leading-tight font-semibold">
+								{markerInfo
+									? nameAtPoint(markerInfo, newMarker.lngLat.lat, newMarker.lngLat.lng)
+									: $t('map.new_location_here')}
+							</p>
+							<p class="mt-0.5 truncate text-xs text-base-content/70" aria-live="polite">
+								{#if markerLooking}
+									{$t('map.searching')}
+								{:else}
+									{markerInfo?.address ||
+										markerInfo?.display_name ||
+										`${newMarker.lngLat.lat.toFixed(5)}, ${newMarker.lngLat.lng.toFixed(5)}`}
+								{/if}
 							</p>
 						</div>
 						<button
 							type="button"
-							class="btn btn-primary btn-sm gap-1 shrink-0"
+							class="btn btn-primary btn-sm order-last w-full gap-1"
 							onclick={newAdventure}
 						>
 							<Plus class="w-4 h-4" />
@@ -1412,20 +1569,21 @@
 
 			<!-- Floating map toolbar -->
 			<div
-				class="map-ui-left absolute top-3 left-3 right-3 z-20 flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-start pointer-events-none min-w-0"
+				bind:clientHeight={toolbarHeight}
+				class="map-ui-left absolute top-3 left-3 right-3 z-20 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 lg:grid-cols-[minmax(0,36rem)_auto] lg:justify-between pointer-events-none"
 			>
-				<div
-					class="relative z-10 flex items-start gap-1.5 lg:gap-2 min-w-0 w-full lg:flex-1 lg:max-w-xl pointer-events-none"
-				>
+				<div class="col-span-2 flex min-w-0 items-start gap-1.5 lg:col-span-1">
 					<button
 						type="button"
-						class="btn btn-ghost btn-square btn-sm bg-base-100/90 shadow-md pointer-events-auto lg:hidden shrink-0 mt-0 relative"
+						class="btn btn-ghost btn-square btn-sm relative shrink-0 bg-base-100/90 shadow-md pointer-events-auto lg:hidden"
 						onclick={() => (sidebarOpen = !sidebarOpen)}
-						aria-label={$t('map.map_controls')}
+						aria-label={$t('adventures.filters')}
 					>
 						<Filter class="w-5 h-5" />
-						{#if categoryFilterNames.length > 0}
-							<span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-primary"></span>
+						{#if activeFilterCount > 0}
+							<span class="badge badge-primary badge-xs absolute -top-1 -right-1"
+								>{activeFilterCount}</span
+							>
 						{/if}
 					</button>
 
@@ -1437,53 +1595,112 @@
 							bind:query={searchQuery}
 							{filteredPins}
 							randomDisabled={randomEligiblePins.length === 0}
+							on:random={selectRandomLocation}
 							on:modeChange={(e) => handleSearchModeChange(e.detail)}
 							on:queryChange={(e) => (searchQuery = e.detail)}
 							on:selectPin={handleSelectPin}
 							on:selectPlace={handleSelectPlace}
-							on:random={selectRandomLocation}
-						/>
-					</div>
-					{#if searchMode === 'nearby'}
-						<div
-							class="absolute top-full left-1/2 -translate-x-1/2 mt-2 pointer-events-none flex justify-center"
 						>
-							{#if recLoading}
-								<div
-									class="bg-base-100/95 backdrop-blur-md rounded-full px-4 py-2 shadow-lg border border-base-300/80 flex items-center gap-2.5 whitespace-nowrap"
-								>
-									<span class="loading loading-spinner loading-sm text-primary"></span>
-									<span class="text-sm font-medium text-base-content"
-										>{$t('map.searching_nearby')}</span
+							{#snippet nearby()}
+								<div class="flex gap-1.5">
+									<select
+										class="select select-sm min-w-0 flex-1"
+										aria-label={$t('map.recommendation_category')}
+										bind:value={recCategory}
+										onchange={() => (showSearchThisArea = true)}
 									>
+										{#each RECOMMENDATION_CATEGORIES as option (option.key)}
+											<option value={option.key}>{option.emoji} {$t(option.labelKey)}</option>
+										{/each}
+									</select>
+									<select
+										class="select select-sm w-24 shrink-0"
+										aria-label={$t('map.recommendation_radius')}
+										bind:value={recRadius}
+										onchange={() => (showSearchThisArea = true)}
+									>
+										{#each recRadiusOptions as opt}
+											<option value={opt.value}>{opt.label}</option>
+										{/each}
+									</select>
 								</div>
-							{:else if showSearchThisArea}
+							{/snippet}
+						</MapSearchBar>
+					</div>
+				</div>
+
+				<div class="col-start-2 pointer-events-auto lg:row-start-1">
+					<MapFloatingControls
+						embedded
+						map={mapInstance}
+						bind:basemapType
+						fullscreenTarget={mapPageEl}
+					/>
+				</div>
+
+				{#if searchMode === 'nearby'}
+					<div
+						class="col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-2 lg:justify-center"
+					>
+						{#if recLoading}
+							<div
+								class="flex items-center gap-2 rounded-full border border-base-300/80 bg-base-100/95 px-3 py-2 shadow-lg backdrop-blur-md"
+							>
+								<span class="loading loading-spinner loading-sm text-primary"></span>
+								<span class="text-sm font-medium">{$t('map.searching_nearby')}</span>
+							</div>
+						{:else}
+							{#if showSearchThisArea && !(narrow && selected)}
 								<button
 									type="button"
-									class="btn btn-primary btn-sm shadow-lg pointer-events-auto gap-2 whitespace-nowrap"
+									class="btn btn-primary btn-sm h-auto min-h-9 gap-2 px-3 shadow-lg pointer-events-auto"
 									onclick={searchThisArea}
 								>
 									<Compass class="w-4 h-4" />
 									{$t('map.search_this_area')}
 								</button>
 							{/if}
+							{#if narrow && showResults && !sheetOpen}
+								<button
+									type="button"
+									class="btn btn-sm min-h-9 gap-2 px-3 shadow-lg pointer-events-auto"
+									onclick={() => (resultsOpen = true)}
+								>
+									<ListIcon class="w-4 h-4" />
+									{$t('map.list')}
+									<span class="badge badge-sm">{recommendations.length}</span>
+								</button>
+							{/if}
+							{#if recError}
+								<div
+									role="status"
+									class="rounded-xl border border-base-300 bg-base-100/95 px-3 py-2 text-sm shadow-lg"
+								>
+									{recError}
+								</div>
+							{/if}
+						{/if}
+					</div>
+				{/if}
+			</div>
+
+			{#if sheetOpen}
+				<MapBottomSheet
+					label={selected ? $t('map.preview_panel') : $t('map.nearby_controls')}
+					onclose={stepBack}
+				>
+					{#if selected}
+						{@render details()}
+					{:else}
+						<p class="px-4 pb-2 font-bold">
+							{$t('map.recommendations_count', { values: { count: recommendations.length } })}
+						</p>
+						<div class="scrollbar-slim min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+							{@render nearbyResults()}
 						</div>
 					{/if}
-				</div>
-
-				<div
-					class="flex items-center gap-2 justify-end w-full lg:w-auto lg:ml-auto pointer-events-none shrink-0"
-				>
-					<div class="pointer-events-auto shrink-0">
-						<MapFloatingControls
-							embedded
-							map={mapInstance}
-							bind:basemapType
-							fullscreenTarget={mapPageEl}
-						/>
-					</div>
-				</div>
-			</div>
+				</MapBottomSheet>
+			{/if}
 		</div>
 
 		<!-- Sidebar: overlay drawer on mobile, floating panel on desktop -->
@@ -1495,7 +1712,7 @@
 				aria-hidden={!sidebarOpen}
 			></label>
 			<div
-				class="map-controls-panel w-80 h-full max-h-[calc(100dvh-var(--navbar-height))] bg-base-100/95 backdrop-blur-xl flex flex-col overflow-hidden lg:overflow-visible border-base-300/80 lg:border"
+				class="map-controls-panel w-80 h-full bg-base-100/95 backdrop-blur-xl flex flex-col overflow-hidden lg:overflow-visible border-base-300/80 lg:border"
 			>
 				<button
 					type="button"
@@ -1515,48 +1732,46 @@
 					id="map-controls-panel-body"
 					class="p-6 flex-1 min-h-0 h-full flex flex-col overflow-hidden lg:rounded-[inherit]"
 				>
-					{#if sidebarMode === 'preview'}
+					{#if selected && !narrow}
 						<div class="flex items-center gap-2 mb-4 shrink-0">
 							<div class="p-2 bg-primary/10 rounded-lg">
 								<PinIcon class="w-5 h-5 text-primary" />
 							</div>
 							<h2 class="text-lg font-bold">{$t('map.preview_panel')}</h2>
 						</div>
-						<div class="flex-1 min-h-0 overflow-hidden flex flex-col min-w-0">
-							<MapDetailPanel
-								selectionKind={selected?.kind ?? null}
-								location={previewLocation}
-								place={selected?.kind === 'place' ? selected.place : null}
-								recommendation={selected?.kind === 'recommendation' ? selected.item : null}
-								imagePin={previewImagePin}
-								pinName={selectedPin?.name ?? ''}
-								pinVisitStatus={selectedPin?.is_visited ? 'visited' : 'planned'}
-								pinCategoryIcon={selectedPin?.category?.icon ?? ''}
-								loading={previewLoading}
-								error={previewError}
-								{isQuickAdding}
-								{showLodgingAdd}
-								{isMetric}
-								duplicateMatches={duplicates.matches}
-								isCheckingDuplicates={duplicates.checking}
-								showDuplicatePrompt={duplicates.visible}
-								on:back={backToControls}
-								on:viewFull={handleViewFull}
-								on:viewImageParent={handleViewImageParent}
-								on:quickAdd={handleQuickAdd}
-								on:addDetails={openModalFromSelection}
-								on:addLodging={openLodgingFromRecommendation}
-							/>
+						<div class="flex-1 min-h-0 flex flex-col min-w-0">
+							{@render details()}
 						</div>
 					{:else}
 						<div class="flex items-center gap-3 mb-6 shrink-0">
 							<div class="p-2 bg-primary/10 rounded-lg">
 								<Filter class="w-6 h-6 text-primary" />
 							</div>
-							<h2 class="text-xl font-bold">{$t('map.map_controls')}</h2>
+							<h2 class="flex-1 text-xl font-bold">{$t('adventures.filters')}</h2>
+							<button
+								type="button"
+								class="btn btn-square btn-ghost btn-sm lg:hidden"
+								aria-label={$t('about.close')}
+								onclick={() => (sidebarOpen = false)}
+							>
+								<Clear class="h-5 w-5" />
+							</button>
 						</div>
 
-						<div class="flex-1 overflow-y-auto min-h-0 space-y-5">
+						<div
+							class="scrollbar-slim -mx-6 min-h-0 flex-1 space-y-5 overflow-x-hidden overflow-y-auto px-6"
+						>
+							{#if showResults && !narrow}
+								<FilterSection title={$t('map.nearby_controls')} icon={Compass}>
+									<p class="text-xs text-base-content/70">
+										{$t('map.recommendations_count', {
+											values: { count: recommendations.length }
+										})}
+									</p>
+									{@render nearbyResults()}
+								</FilterSection>
+							{/if}
+
 							<FilterSection title={$t('map.stats')} icon={MapIcon}>
 								<div class="grid grid-cols-3 gap-2">
 									<div class="text-center min-w-0">
@@ -1588,106 +1803,6 @@
 									></progress>
 								{/if}
 							</FilterSection>
-
-							{#if searchMode === 'nearby'}
-								<FilterSection title={$t('map.nearby_controls')} icon={Compass}>
-									<div class="space-y-3">
-										<div class="flex flex-col">
-											<label class="field-label text-xs" for="rec-category"
-												>{$t('map.recommendation_category')}</label
-											>
-											<select
-												id="rec-category"
-												class="select select-sm w-full"
-												bind:value={recCategory}
-											>
-												{#each RECOMMENDATION_CATEGORIES as option (option.key)}
-													<option value={option.key}>{option.emoji} {$t(option.labelKey)}</option>
-												{/each}
-											</select>
-										</div>
-										<div class="flex flex-col">
-											<label class="field-label text-xs" for="rec-radius"
-												>{$t('map.recommendation_radius')}</label
-											>
-											<select
-												id="rec-radius"
-												class="select select-sm w-full"
-												bind:value={recRadius}
-											>
-												{#each recRadiusOptions as opt}
-													<option value={opt.value}>{opt.label}</option>
-												{/each}
-											</select>
-										</div>
-										<button
-											type="button"
-											class="btn btn-primary btn-sm w-full"
-											disabled={recLoading}
-											onclick={searchThisArea}
-										>
-											{$t('map.search_this_area')}
-										</button>
-										{#if recError}
-											<div class="alert alert-warning alert-soft py-2 text-xs">{recError}</div>
-										{:else if recommendations.length > 0}
-											<p class="text-xs text-base-content/70">
-												{$t('map.recommendations_count', {
-													values: { count: recommendations.length }
-												})}
-											</p>
-											<ul class="flex flex-col gap-1 max-h-[22rem] overflow-y-auto -mx-1 px-1">
-												{#each recommendations as rec (rec.id)}
-													<li>
-														<button
-															type="button"
-															class="w-full flex items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-base-300/60 {selectedRecId ===
-															rec.id
-																? 'bg-warning/20 ring-1 ring-warning/50'
-																: 'bg-base-100'} {addedRecIds.has(rec.id) ? 'opacity-60' : ''}"
-															onmouseenter={() => (hoveredRecId = rec.id)}
-															onmouseleave={() => (hoveredRecId = null)}
-															onfocus={() => (hoveredRecId = rec.id)}
-															onblur={() => (hoveredRecId = null)}
-															onclick={() => selectRecommendation(rec)}
-														>
-															<span
-																class="grid place-items-center w-8 h-8 rounded-full bg-accent/20 text-base shrink-0"
-																>{recEmoji(rec)}</span
-															>
-															<span class="min-w-0 flex-1">
-																<span class="block text-sm font-medium leading-tight truncate"
-																	>{rec.name}</span
-																>
-																<span
-																	class="flex items-center gap-1.5 text-xs text-base-content/70 truncate"
-																>
-																	{#if rec.rating != null}
-																		<span class="font-medium text-base-content"
-																			>{rec.rating.toFixed(1)} ★</span
-																		>
-																	{/if}
-																	{#if rec.distance_km != null}
-																		<span
-																			>{formatDistance(
-																				data.user?.measurement_system,
-																				rec.distance_km * 1000
-																			)}</span
-																		>
-																	{/if}
-																	{#if rec.address}
-																		<span class="truncate">{rec.address}</span>
-																	{/if}
-																</span>
-															</span>
-														</button>
-													</li>
-												{/each}
-											</ul>
-										{/if}
-									</div>
-								</FilterSection>
-							{/if}
 
 							<FilterSection title={$t('adventures.categories')} icon={Tag}>
 								<CategoryFilterDropdown bind:types={typeString} />
@@ -1756,12 +1871,88 @@
 								</div>
 							</FilterSection>
 						</div>
+						<button
+							type="button"
+							class="btn btn-primary mt-4 shrink-0 lg:hidden"
+							onclick={() => (sidebarOpen = false)}
+						>
+							{$t('adventures.show_results', { values: { count: filteredPins.length } })}
+						</button>
 					{/if}
 				</div>
 			</div>
 		</div>
 	</div>
 </div>
+
+{#snippet details()}
+	<MapDetailPanel
+		embedded={narrow}
+		compact={narrow}
+		selectionKind={selected?.kind ?? null}
+		location={previewLocation}
+		place={selected?.kind === 'place' ? selected.place : null}
+		recommendation={selected?.kind === 'recommendation' ? selected.item : null}
+		imagePin={previewImagePin}
+		pinName={selectedPin?.name ?? ''}
+		pinVisitStatus={selectedPin?.is_visited ? 'visited' : 'planned'}
+		pinCategoryIcon={selectedPin?.category?.icon ?? ''}
+		loading={previewLoading}
+		error={previewError}
+		{isQuickAdding}
+		{showLodgingAdd}
+		{isMetric}
+		duplicateMatches={duplicates.matches}
+		isCheckingDuplicates={duplicates.checking}
+		showDuplicatePrompt={duplicates.visible}
+		on:back={backToControls}
+		on:viewFull={handleViewFull}
+		on:viewImageParent={handleViewImageParent}
+		on:quickAdd={handleQuickAdd}
+		on:addDetails={openModalFromSelection}
+		on:addLodging={openLodgingFromRecommendation}
+	/>
+{/snippet}
+
+{#snippet nearbyResults()}
+	<ul class="flex flex-col gap-1">
+		{#each recommendations as rec (rec.id)}
+			<li>
+				<button
+					type="button"
+					class={[
+						'flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-base-300/60',
+						selectedRecId === rec.id && 'bg-warning/20 ring-1 ring-warning/50 ring-inset',
+						addedRecIds.has(rec.id) && 'opacity-60'
+					]}
+					onmouseenter={() => (hoveredRecId = rec.id)}
+					onmouseleave={() => (hoveredRecId = null)}
+					onfocus={() => (hoveredRecId = rec.id)}
+					onblur={() => (hoveredRecId = null)}
+					onclick={() => selectRecommendation(rec)}
+				>
+					<span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent/20 text-base"
+						>{recEmoji(rec)}</span
+					>
+					<span class="min-w-0 flex-1">
+						<span class="block truncate text-sm leading-tight font-medium">{rec.name}</span>
+						<span class="flex items-center gap-1.5 truncate text-xs text-base-content/70">
+							{#if rec.rating != null}
+								<span class="font-medium text-base-content">{rec.rating.toFixed(1)} ★</span>
+							{/if}
+							{#if rec.distance_km != null}
+								<span>{formatDistance(data.user?.measurement_system, rec.distance_km * 1000)}</span>
+							{/if}
+							{#if rec.address}
+								<span class="truncate">{rec.address}</span>
+							{/if}
+						</span>
+					</span>
+				</button>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
 
 {#if pickerFor}
 	<CollectionPicker
@@ -1830,7 +2021,43 @@
 		height: 100%;
 	}
 
+	/* Without a mouse a tap opens the details, and the label would stay behind on the map. */
+	@media (hover: none) {
+		.map-page :global(.map-pin-popup) {
+			display: none;
+		}
+	}
+
+	/* With the sheet open: the pin's own label would only repeat it, and the credits sit above it. */
+	.sheet-open :global(.map-pin-popup) {
+		display: none;
+	}
+
+	.sheet-open .map-free-area {
+		bottom: 45%;
+	}
+
+	.sheet-open :global(.maplibregl-ctrl-bottom-right) {
+		bottom: 45%;
+	}
+
+	@media (max-height: 599px) and (max-width: 1023.98px) {
+		.sheet-open .map-free-area,
+		.sheet-open :global(.maplibregl-ctrl-bottom-right) {
+			bottom: 0;
+		}
+
+		.sheet-open .map-free-area,
+		.sheet-open .map-ui-left {
+			left: calc(20rem + 0.75rem);
+		}
+	}
+
 	@media (min-width: 1024px) {
+		.map-free-area {
+			left: var(--map-float-gutter);
+		}
+
 		.map-page-drawer {
 			display: block;
 			position: relative;

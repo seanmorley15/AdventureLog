@@ -244,12 +244,12 @@
 					<button
 						type="button"
 						class="btn btn-accent btn-sm"
-						class:loading={isTrailLoading}
 						disabled={isTrailLoading ||
 							!trailName.trim() ||
 							(!trailLink.trim() && !trailWandererId)}
 						onclick={createTrail}
 					>
+						{#if isTrailLoading}<span class="loading loading-spinner loading-xs"></span>{/if}
 						{$t('adventures.create_trail')}
 					</button>
 				</div>

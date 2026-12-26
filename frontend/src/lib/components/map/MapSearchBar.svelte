@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { run } from 'svelte/legacy';
 
-	import { createEventDispatcher, onMount } from 'svelte';
+	import { createEventDispatcher, onMount, type Snippet } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type { MapSearchMode, Pin, PlaceSearchResult } from '#lib/types.js';
 	import { searchPlaces } from '#lib/map/places.js';
+	import DiceIcon from '~icons/mdi/dice-5';
 	import SearchIcon from '~icons/mdi/magnify';
 	import ClearIcon from '~icons/mdi/close';
 	import MapMarkerIcon from '~icons/mdi/map-marker';
 	import PlaceIcon from '~icons/mdi/map-search';
 	import NearbyIcon from '~icons/mdi/compass-outline';
-	import DiceIcon from '~icons/mdi/dice-5';
 
 	interface Props {
 		mode?: MapSearchMode;
@@ -19,6 +19,8 @@
 		isSearching?: boolean;
 		searchError?: string | null;
 		randomDisabled?: boolean;
+		/** What to look for and how far, in place of the search field. */
+		nearby: Snippet;
 	}
 
 	let {
@@ -27,7 +29,8 @@
 		filteredPins = [],
 		isSearching = $bindable(false),
 		searchError = $bindable(null),
-		randomDisabled = false
+		randomDisabled = false,
+		nearby
 	}: Props = $props();
 
 	const dispatch = createEventDispatcher<{
@@ -134,16 +137,12 @@
 		dispatch('selectPlace', { place });
 	}
 
-	function handleRandomClick() {
-		dispatch('random');
-	}
-
 	onMount(() => () => clearTimeout(searchTimeout));
 </script>
 
 <div class="flex flex-col gap-1.5 sm:gap-2 w-full min-w-0">
 	<div
-		class="grid grid-cols-3 gap-0.5 sm:gap-1 w-full min-w-0 rounded-lg bg-base-200/60 p-0.5 sm:p-1"
+		class="flex w-full min-w-0 gap-0.5 rounded-lg bg-base-200/60 p-0.5 sm:gap-1 sm:p-1"
 		role="tablist"
 		aria-label={$t('map.search_locations')}
 	>
@@ -152,26 +151,20 @@
 				type="button"
 				role="tab"
 				aria-selected={mode === m.id}
-				class="btn btn-xs sm:btn-sm min-w-0 h-8 sm:h-9 px-1.5 sm:px-2 gap-0.5 sm:gap-1 {mode ===
-				m.id
-					? 'btn-primary'
-					: 'btn-ghost bg-base-100/80'}"
+				class={[
+					'btn btn-sm h-auto min-h-9 min-w-0 flex-auto gap-1.5 px-2 py-1 text-xs leading-tight sm:text-sm',
+					mode === m.id ? 'btn-primary' : 'btn-ghost'
+				]}
 				onclick={() => handleModeChange(m.id)}
 			>
-				<m.icon class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-				<span
-					class="truncate text-[10px] min-[380px]:text-[11px] sm:text-sm leading-none max-[379px]:sr-only"
-				>
-					{$t(m.labelKey)}
-				</span>
+				<m.icon class="hidden h-4 w-4 shrink-0 min-[420px]:block" />
+				{$t(m.labelKey)}
 			</button>
 		{/each}
 	</div>
 
 	{#if mode === 'nearby'}
-		<p class="px-1 text-xs text-base-content/70 leading-snug">
-			{$t('map.nearby_search_hint')}
-		</p>
+		{@render nearby()}
 	{:else}
 		<div class="relative w-full flex items-center gap-1.5">
 			<div class="relative flex-1 min-w-0">
@@ -205,7 +198,7 @@
 
 				{#if showDropdown}
 					<ul
-						class="absolute top-full left-0 right-0 z-50 mt-1 menu w-full flex-nowrap bg-base-100 rounded-box shadow-xl border border-base-300 max-h-64 overflow-y-auto p-1 [&>li]:w-full"
+						class="absolute top-full left-0 right-0 z-50 mt-1 menu w-full flex-nowrap bg-base-100 rounded-box shadow-xl border border-base-300 scrollbar-slim max-h-64 overflow-y-auto p-1 [&>li]:w-full"
 						role="listbox"
 					>
 						{#if mode === 'my'}
@@ -250,13 +243,13 @@
 			{#if mode === 'my'}
 				<button
 					type="button"
-					class="btn btn-ghost btn-square btn-sm shrink-0 bg-base-100/95 border border-base-300 shadow-xs"
-					disabled={randomDisabled}
-					onclick={handleRandomClick}
+					class="tooltip tooltip-left btn btn-square btn-sm shrink-0"
+					data-tip={$t('map.random_location')}
 					aria-label={$t('map.random_location')}
-					title={$t('map.random_location')}
+					disabled={randomDisabled}
+					onclick={() => dispatch('random')}
 				>
-					<DiceIcon class="w-4 h-4" />
+					<DiceIcon class="h-5 w-5 text-primary" />
 				</button>
 			{/if}
 		</div>

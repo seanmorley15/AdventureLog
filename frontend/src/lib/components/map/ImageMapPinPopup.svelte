@@ -12,7 +12,7 @@
 </script>
 
 <div
-	class="absolute bottom-full left-1/2 z-[9999] mb-2 w-max max-w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 pointer-events-none opacity-0 transition-all duration-200 group-hover:opacity-100 group-focus-within:opacity-100"
+	class="map-pin-popup absolute bottom-full left-1/2 z-[9999] mb-2 w-max max-w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 pointer-events-none opacity-0 transition-all duration-200 group-hover:opacity-100 group-focus-within:opacity-100"
 	class:opacity-100={visible}
 	role="tooltip"
 	aria-label={title}

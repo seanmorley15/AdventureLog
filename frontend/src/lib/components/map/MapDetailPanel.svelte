@@ -56,6 +56,8 @@
 		showDuplicatePrompt?: boolean;
 		/** Sit inside another card instead of filling a map drawer. */
 		embedded?: boolean;
+		/** Embedded in a low sheet: the photos are one row and the buttons are small. */
+		compact?: boolean;
 		/** The surrounding modal already shows the name and address. */
 		hideHeading?: boolean;
 	}
@@ -78,6 +80,7 @@
 		isCheckingDuplicates = false,
 		showDuplicatePrompt = false,
 		embedded = false,
+		compact = false,
 		hideHeading = false
 	}: Props = $props();
 
@@ -301,16 +304,23 @@
 	{:else}
 		<div
 			class={embedded
-				? 'min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 md:px-6'
-				: 'min-h-0 flex-1 space-y-4 overflow-y-auto pr-1'}
+				? [
+						'scrollbar-slim min-h-0 flex-1 overflow-y-auto px-4 md:px-6',
+						compact ? 'space-y-3 pb-4' : 'space-y-4 py-4'
+					]
+				: 'scrollbar-slim -mx-6 min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-6'}
 		>
 			{#if !hideHeading}
-				<div>
+				<div class={[compact && 'pr-10']}>
 					<h2 class="text-lg font-bold leading-tight">{title}</h2>
 					{#if subtitle}
 						<p class="text-sm text-base-content/70 mt-1 leading-snug">{subtitle}</p>
 					{/if}
 				</div>
+			{/if}
+
+			{#if compact && showDuplicatePrompt && (selectionKind === 'place' || selectionKind === 'recommendation')}
+				<DuplicateLocationPrompt matches={duplicateMatches} checking={isCheckingDuplicates} />
 			{/if}
 
 			{#if selectionKind === 'image' && imagePin}
@@ -409,12 +419,21 @@
 
 			{#if selectionKind === 'pin' && locationImages.length > 0}
 				<div>
-					<h3 class="text-sm font-semibold mb-2">{$t('adventures.images')}</h3>
-					<div class="grid grid-cols-2 gap-2">
+					{#if !compact}
+						<h3 class="text-sm font-semibold mb-2">{$t('adventures.images')}</h3>
+					{/if}
+					<div
+						class={compact
+							? 'flex gap-2 overflow-x-auto [scrollbar-width:none]'
+							: 'grid grid-cols-2 gap-2'}
+					>
 						{#each locationImages as image, i}
 							<button
 								type="button"
-								class="aspect-square rounded-lg overflow-hidden border border-base-300 hover:ring-2 ring-primary relative w-full"
+								class={[
+									'relative aspect-square overflow-hidden rounded-lg border border-base-300 ring-primary ring-inset hover:ring-2',
+									compact ? 'w-24 shrink-0' : 'w-full'
+								]}
 								onclick={() => openLocationImages(locationImages, title || '', subtitle || '', i)}
 							>
 								<ImageFrame source={image.source} className="w-full h-full">
@@ -435,12 +454,21 @@
 				</div>
 			{:else if externalPhotoUrls.length > 0}
 				<div>
-					<h3 class="text-sm font-semibold mb-2">{$t('adventures.images')}</h3>
-					<div class="grid grid-cols-2 gap-2">
+					{#if !compact}
+						<h3 class="text-sm font-semibold mb-2">{$t('adventures.images')}</h3>
+					{/if}
+					<div
+						class={compact
+							? 'flex gap-2 overflow-x-auto [scrollbar-width:none]'
+							: 'grid grid-cols-2 gap-2'}
+					>
 						{#each externalPhotoUrls.slice(0, 6) as photo, i}
 							<button
 								type="button"
-								class="aspect-square rounded-lg overflow-hidden border border-base-300 hover:ring-2 ring-primary w-full"
+								class={[
+									'aspect-square overflow-hidden rounded-lg border border-base-300 ring-primary ring-inset hover:ring-2',
+									compact ? 'w-24 shrink-0' : 'w-full'
+								]}
 								onclick={() => openPhotoUrls(externalPhotoUrls, title || '', subtitle || '', i)}
 							>
 								<ImageFrame source="google" className="w-full h-full">
@@ -480,7 +508,7 @@
 									<span>
 										{#if visit.start_date}
 											{formatDate(visit.start_date)}
-											{#if visit.end_date && visit.end_date !== visit.start_date}
+											{#if formatDate(visit.end_date) && formatDate(visit.end_date) !== formatDate(visit.start_date)}
 												– {formatDate(visit.end_date)}
 											{/if}
 										{:else}
@@ -620,7 +648,12 @@
 
 		<div
 			class={embedded
-				? 'flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-base-300 px-4 py-3 md:px-6'
+				? [
+						'flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-base-300 px-4 md:px-6',
+						compact
+							? 'py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] [&>.btn]:h-auto [&>.btn]:min-h-10 [&>.btn]:flex-1 [&>.btn]:px-2 [&>.btn>svg]:hidden'
+							: 'py-3'
+					]
 				: 'mt-4 shrink-0 space-y-2 border-t border-base-300 pt-4'}
 		>
 			{#if selectionKind === 'pin' && location?.id}
@@ -644,7 +677,7 @@
 			{/if}
 
 			{#if selectionKind === 'place' || selectionKind === 'recommendation'}
-				{#if showDuplicatePrompt}
+				{#if showDuplicatePrompt && !compact}
 					<DuplicateLocationPrompt matches={duplicateMatches} checking={isCheckingDuplicates} />
 				{/if}
 				{#if embedded && showLodgingAdd && selectionKind === 'recommendation'}
@@ -666,11 +699,14 @@
 				<button
 					type="button"
 					class="btn btn-primary gap-2 {embedded ? '' : 'w-full'}"
-					class:loading={isQuickAdding}
-					disabled={isQuickAdding}
-					onclick={() => dispatch('quickAdd')}
+					aria-busy={isQuickAdding}
+					onclick={() => !isQuickAdding && dispatch('quickAdd')}
 				>
-					<LightningIcon class="w-4 h-4" />
+					{#if isQuickAdding}
+						<span class="loading loading-spinner h-4 w-4"></span>
+					{:else}
+						<LightningIcon class="w-4 h-4" />
+					{/if}
 					{$t('map.quick_add')}
 				</button>
 				{#if !embedded}

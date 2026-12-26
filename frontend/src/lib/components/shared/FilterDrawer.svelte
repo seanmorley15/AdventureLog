@@ -99,7 +99,7 @@
 					</button>
 				</div>
 
-				<div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pt-2 pb-5">
+				<div class="scrollbar-slim min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pt-2 pb-5">
 					{@render filters()}
 				</div>
 

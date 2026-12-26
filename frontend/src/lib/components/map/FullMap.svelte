@@ -360,7 +360,10 @@
 	});
 </script>
 
-<div class="fullmap-root relative h-full w-full min-h-[inherit]" bind:this={mapRootEl}>
+<div
+	class={['fullmap-root relative h-full w-full min-h-[inherit]', isDarkUi && 'fullmap-dark']}
+	bind:this={mapRootEl}
+>
 	<MapLibre
 		bind:map
 		style={resolvedStyle}
@@ -495,6 +498,20 @@
 	:global(.maplibregl-marker.map-pin-active),
 	:global(.mapboxgl-marker.map-pin-active) {
 		z-index: 2147483000 !important;
+	}
+
+	/* The credits follow the theme, not a white box on a dark page. */
+	:global(.fullmap-root .maplibregl-ctrl-attrib) {
+		background-color: color-mix(in oklab, var(--color-base-100) 85%, transparent);
+		color: var(--color-base-content);
+	}
+
+	:global(.fullmap-root .maplibregl-ctrl-attrib a) {
+		color: inherit;
+	}
+
+	:global(.fullmap-dark .maplibregl-ctrl-attrib-button) {
+		filter: invert(1);
 	}
 
 	:global(.fullmap-root .fullmap-map),

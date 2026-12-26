@@ -102,7 +102,7 @@
 				</p>
 			</div>
 
-			<div class="max-h-64 overflow-y-auto overscroll-contain py-1">
+			<div class="scrollbar-slim max-h-70 overflow-y-auto overscroll-contain py-1">
 				{#each categoryOrder as category (category)}
 					{#if groupedOptions[category]?.length}
 						<div class="px-2 pt-2 pb-0.5 first:pt-1">
