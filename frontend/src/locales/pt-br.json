@@ -746,7 +746,6 @@
 		"n_locations_added_to": "{count, plural, one {# local adicionado à {name}.} other {# locais adicionados à {name}.}}",
 		"n_locations_partly_added": "{count, plural, one {{added} de # local adicionado à {name}.} other {{added} de # locais adicionados à {name}.}}",
 		"n_locations_removed": "{count, plural, one {# local removido desta coleção.} other {# locais removidos desta coleção.}}",
-		"create_named": "+ Nova coleção \"{name}\"",
 		"save_to_collection": "Salvar na coleção…",
 		"shorten_has_stops": "Alguns dos dias que você está removendo têm paradas. Encurte a viagem do controle de dias do planejador para escolher para onde eles vão.",
 		"removing_named": "Removendo do {name}…",

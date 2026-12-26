@@ -58,4 +58,7 @@
 		allowPrimary={false}
 		on:imagesUpdated={(event) => onchange(event.detail)}
 	/>
+	{#snippet footer({ close })}
+		<button type="button" class="btn btn-primary" onclick={close}>{$t('adventures.done')}</button>
+	{/snippet}
 </AppDialog>

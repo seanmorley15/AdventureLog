@@ -7,6 +7,7 @@
 	import NoteCard from '#lib/components/cards/NoteCard.svelte';
 	import ChecklistCard from '#lib/components/cards/ChecklistCard.svelte';
 	import CollectionCatalogFilters from './CollectionCatalogFilters.svelte';
+	import SelectableCard from './SelectableCard.svelte';
 	import SelectionBar from './SelectionBar.svelte';
 	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
 	import CollectionPicker from './CollectionPicker.svelte';
@@ -543,39 +544,26 @@
 
 				<div class="grid auto-rows-fr grid-cols-1 items-stretch gap-4 sm:grid-cols-2">
 					{#each sortedLocations as location (location.id)}
-						<div id={`catalog-location-${location.id}`} class="relative h-full">
-							{#if selecting}
-								<!-- Covers the card, so a click ticks it instead of opening it. -->
-								<label
-									class="absolute inset-0 z-10 cursor-pointer rounded-box ring-2 ring-offset-2 ring-offset-base-200 {selected.has(
-										String(location.id)
-									)
-										? 'bg-primary/10 ring-primary'
-										: 'ring-transparent hover:ring-primary/40'}"
-								>
-									<input
-										type="checkbox"
-										class="checkbox checkbox-primary absolute left-3 top-3"
-										aria-label={$t('collection.select_location_named', {
-											values: { name: location.name }
-										})}
-										checked={selected.has(String(location.id))}
-										onchange={() => toggleSelected(String(location.id))}
-									/>
-								</label>
-							{/if}
-							<LocationCard
-								adventure={location}
-								{user}
-								{collection}
-								on:delete={(e) => handleItemDelete('locations', e.detail)}
-								on:edit={(e) => handleItemEdit('locations', e.detail)}
-								on:editVisits={(e) => handleLocationEditVisits(e.detail)}
-								on:visitAdded={(e) => handleLocationVisitAdded(e.detail)}
-								on:duplicate={(e) => handleLocationDuplicate(e.detail)}
-								on:unlink={(e) => handleItemDelete('locations', e.detail)}
-								on:relink={(e) => handleLocationRelink(e.detail)}
-							/>
+						<div id={`catalog-location-${location.id}`} class="h-full">
+							<SelectableCard
+								{selecting}
+								checked={selected.has(String(location.id))}
+								name={location.name}
+								ontoggle={() => toggleSelected(String(location.id))}
+							>
+								<LocationCard
+									adventure={location}
+									{user}
+									{collection}
+									on:delete={(e) => handleItemDelete('locations', e.detail)}
+									on:edit={(e) => handleItemEdit('locations', e.detail)}
+									on:editVisits={(e) => handleLocationEditVisits(e.detail)}
+									on:visitAdded={(e) => handleLocationVisitAdded(e.detail)}
+									on:duplicate={(e) => handleLocationDuplicate(e.detail)}
+									on:unlink={(e) => handleItemDelete('locations', e.detail)}
+									on:relink={(e) => handleLocationRelink(e.detail)}
+								/>
+							</SelectableCard>
 						</div>
 					{/each}
 				</div>

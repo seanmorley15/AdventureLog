@@ -1142,7 +1142,6 @@
 		"n_locations_not_restored": "{count, plural, one {{failed} van # locatie kon niet worden teruggeplaatst.} other {{failed} van # locaties konden niet worden teruggeplaatst.}}",
 		"n_locations_partly_added": "{count, plural, one {{added} van # locatie toegevoegd aan {name}.} other {{added} van # locaties toegevoegd aan {name}.}}",
 		"n_locations_removed": "{count, plural, one {# locatie verwijderd vanuit deze collectie.} other { # locaties verwijderd vanuit deze collectie.}}",
-		"create_named": "+ Nieuwe collectie \"{name}\"",
 		"save_to_collection": "Opslaan naar collectie…",
 		"shorten_has_stops": "Sommige van de dagen die u verwijderd hebben stops. Verkort de trip vanuit de Dagen controle in de planne om te kiezen waar ze heen gaan.",
 		"removing_named": "Verwijderen vanuit {name}…",

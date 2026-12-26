@@ -64,11 +64,20 @@ class ImmichSearchQuerySerializer(serializers.Serializer):
         return attrs
 
 
+class ImmichAssetQuerySerializer(serializers.Serializer):
+    size = serializers.ChoiceField(
+        choices=['preview', 'thumbnail'], default='preview',
+        help_text='`thumbnail` is small, for grids; `preview` is large enough to view.',
+    )
+
+
 class ImmichAssetSerializer(serializers.Serializer):
     """An Immich asset as Immich returns it, plus the address to show it through AdventureLog."""
 
     id = serializers.CharField()
-    image_url = serializers.URLField(help_text='A preview served through this server, usable in `<img>`.')
+    image_url = serializers.URLField(help_text=(
+        'A small thumbnail served through this server, usable in `<img>`. Drop `size` for a larger preview.'
+    ))
     originalFileName = serializers.CharField(required=False)
     fileCreatedAt = serializers.DateTimeField(required=False)
     exifInfo = serializers.DictField(required=False)

@@ -1142,7 +1142,6 @@
 		"n_locations_not_restored": "{count, plural, one {{failed} av # plats kunde inte läggas tillbaka.} other {{failed} av # platser kunde inte läggas tillbaka.}}",
 		"n_locations_partly_added": "{count, plural, one {{added} av # plats lades till i {name}.} other {{added} av # platser lades till i {name}.}}",
 		"n_locations_removed": "{count, plural, one {# plats togs bort från samlingen.} other {# platser togs bort från samlingen.}}",
-		"create_named": "+ Ny samling ”{name}”",
 		"save_to_collection": "Spara i samling…",
 		"shorten_has_stops": "Några av dagarna du tar bort har stopp. Korta resan med kontrollen Dagar i planeraren för att välja vart de ska flyttas.",
 		"removing_named": "Tar bort från {name}…",

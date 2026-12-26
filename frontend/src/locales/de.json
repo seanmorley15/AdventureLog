@@ -1153,7 +1153,6 @@
 		"n_locations_not_restored": "{count, plural, one {{failed} von # Ort konnte nicht wiederhergestellt werden.} other {{failed} von # Orten konnten nicht wiederhergestellt werden.}}",
 		"n_locations_partly_added": "{count, plural, one {{added} von # Ort wurde zu {name} hinzugefügt.} other {{added} von # Orten wurden zu {name} hinzugefügt.}}",
 		"n_locations_removed": "{count, plural, one {# Ort wurde aus dieser Sammlung entfernt.} other {# Orte wurden aus dieser Sammlung entfernt.}}",
-		"create_named": "+ Neue Sammlung „{name}“",
 		"wrapup_unvisited": "{count, plural, one {# geplanter Ort wurde nicht besucht} other {# geplante Orte wurden nicht besucht}}",
 		"wrapup_view_story": "Reisebericht ansehen",
 		"wrapup_dismiss": "Ausblenden"

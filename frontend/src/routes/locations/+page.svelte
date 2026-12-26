@@ -8,6 +8,10 @@
 	import { createEmptyLocation } from '#lib/location-draft.js';
 	import type { Location, Visit } from '#lib/types.js';
 	import { t } from 'svelte-i18n';
+	import { SvelteSet } from 'svelte/reactivity';
+	import CollectionPicker from '#lib/components/collections/CollectionPicker.svelte';
+	import SelectableCard from '#lib/components/collections/SelectableCard.svelte';
+	import SelectionBar from '#lib/components/collections/SelectionBar.svelte';
 
 	import Plus from '~icons/mdi/plus';
 	import Eye from '~icons/mdi/eye';
@@ -16,6 +20,7 @@
 	import Filter from '~icons/mdi/filter-variant';
 	import Sort from '~icons/mdi/sort';
 	import Tag from '~icons/mdi/tag';
+	import CheckboxMultiple from '~icons/mdi/checkbox-multiple-marked-outline';
 	import Compass from '~icons/mdi/compass';
 	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import FilterSection from '#lib/components/shared/FilterSection.svelte';
@@ -265,6 +270,49 @@
 			(includeCollections ? 0 : 1)
 	);
 
+	// Select mode: tick locations, on as many pages as you like, then add them all to a collection.
+	let selecting = $state(false);
+	let addingToCollection = $state(false);
+	const selected = new SvelteSet<string>();
+	/** What an add left behind, once one was tried: it stays picked when the picker closes. */
+	let notAdded: string[] | null = null;
+
+	function toggleSelecting() {
+		selecting = !selecting;
+		selected.clear();
+	}
+
+	function toggleSelected(id: string) {
+		if (!selected.delete(id)) selected.add(id);
+	}
+
+	function pickerClosed() {
+		addingToCollection = false;
+		if (!notAdded) return;
+		selected.clear();
+		for (const id of notAdded) selected.add(id);
+		if (selected.size === 0) selecting = false;
+		notAdded = null;
+		void refreshAfterEdit();
+	}
+
+	// Another filter shows other locations: none may stay picked out of sight.
+	const filterKey = $derived(
+		JSON.stringify([
+			searchText,
+			countryFilter,
+			regionFilter,
+			categoryTypes,
+			ownershipFilter,
+			isVisitedFilter,
+			includeCollections
+		])
+	);
+	$effect(() => {
+		void filterKey;
+		untrack(() => selected.clear());
+	});
+
 	async function clearFilters() {
 		const url = new URL(page.url.href);
 		for (const key of [
@@ -302,6 +350,15 @@
 	/>
 {/if}
 
+{#if addingToCollection}
+	<CollectionPicker
+		locationIds={[...selected]}
+		locationName={$t('collection.n_selected', { values: { count: selected.size } })}
+		onadded={(failed) => (notAdded = failed)}
+		onclose={pickerClosed}
+	/>
+{/if}
+
 {#if is_category_modal_open}
 	<CategoryModal
 		on:close={() => {
@@ -333,7 +390,10 @@
 	filterCount={activeFilterCount}
 	resultCount={count}
 	onClearFilters={clearFilters}
-	add={{ label: $t('adventures.create_new_location'), onclick: openCreateForm }}
+	{actions}
+	add={selecting
+		? undefined
+		: { label: $t('adventures.create_new_location'), onclick: openCreateForm }}
 >
 	{#if adventures.length === 0}
 		{#if activeFilterCount > 0}
@@ -361,19 +421,26 @@
 			class="grid scroll-mt-24 grid-cols-1 gap-4 outline-none sm:grid-cols-2 sm:gap-6 xl:grid-cols-3 2xl:grid-cols-4"
 		>
 			{#each adventures as adventure (adventure.id)}
-				<LocationCard
-					user={data.user}
-					{adventure}
-					isEditLoading={editingLocationId === adventure.id}
-					on:delete={deleteAdventure}
-					on:edit={editAdventure}
-					on:editVisits={editVisits}
-					on:visitAdded={visitAdded}
-					on:duplicate={(e) => {
-						// Add the new location to the beginning of the list
-						adventures = [e.detail, ...adventures];
-					}}
-				/>
+				<SelectableCard
+					{selecting}
+					checked={selected.has(adventure.id)}
+					name={adventure.name}
+					ontoggle={() => toggleSelected(adventure.id)}
+				>
+					<LocationCard
+						user={data.user}
+						{adventure}
+						isEditLoading={editingLocationId === adventure.id}
+						on:delete={deleteAdventure}
+						on:edit={editAdventure}
+						on:editVisits={editVisits}
+						on:visitAdded={visitAdded}
+						on:duplicate={(e) => {
+							// Add the new location to the beginning of the list
+							adventures = [e.detail, ...adventures];
+						}}
+					/>
+				</SelectableCard>
 			{/each}
 		</div>
 
@@ -404,7 +471,35 @@
 			</nav>
 		{/if}
 	{/if}
+
+	{#if selecting}
+		<div class="sticky bottom-4 z-20 mt-6">
+			<SelectionBar
+				count={selected.size}
+				onselectall={() => adventures.forEach((adventure) => selected.add(adventure.id))}
+				selectAllLabel={totalPages > 1 ? $t('collection.select_page') : undefined}
+				onadd={() => (addingToCollection = true)}
+				oncancel={toggleSelecting}
+			/>
+		</div>
+	{/if}
 </ListPage>
+
+{#snippet actions()}
+	{#if adventures.length > 0}
+		<button
+			type="button"
+			class="btn btn-outline btn-sm bg-base-100 max-lg:px-2.5"
+			aria-pressed={selecting}
+			aria-label={$t('collection.select_locations')}
+			title={$t('collection.select_locations')}
+			onclick={toggleSelecting}
+		>
+			<CheckboxMultiple class="h-5 w-5" />
+			<span class="max-lg:hidden">{$t('collection.select_locations')}</span>
+		</button>
+	{/if}
+{/snippet}
 
 {#snippet filters()}
 	<FilterSection title={$t('navbar.search')} icon={Magnify}>

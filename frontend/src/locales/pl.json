@@ -1080,7 +1080,6 @@
 		"trip_timezone": "Strefa czasowa podróży",
 		"trip_timezone_hint": "Nowe wizyty, noclegi i przejazdy w tej podróży zaczynają się w tej strefie czasowej.",
 		"save_and_share": "Zapisz i udostępnij",
-		"create_named": "+ Nowa kolekcja „{name}”",
 		"save_to_collection": "Zapisz w kolekcji…",
 		"shorten_has_stops": "Niektóre z usuwanych dni mają przystanki. Skróć podróż za pomocą opcji Dni w planerze, aby wybrać, dokąd je przenieść.",
 		"remove_from_named": "Usuń z „{name}”",

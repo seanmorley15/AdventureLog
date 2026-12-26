@@ -231,13 +231,16 @@
 		imageError = '';
 
 		try {
+			let uploaded = 0;
 			for (const file of files) {
 				const newImage = await uploadImageToServer(file);
 				if (newImage) {
 					updateImagesList(newImage);
+					uploaded++;
 				}
 			}
-			addToast('success', $t('adventures.image_upload_success'));
+			// A refused file has already said why.
+			if (uploaded > 0) addToast('success', $t('adventures.image_upload_success'));
 		} catch (error) {
 			addToast('error', $t('adventures.image_upload_error'));
 			imageError = $t('adventures.image_upload_error');

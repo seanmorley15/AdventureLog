@@ -1119,7 +1119,6 @@
 		"n_locations_not_restored": "{count, plural, one {{failed} z # miesta sa nepodarilo vrátiť späť.} other {{failed} z # miest sa nepodarilo vrátiť späť.}}",
 		"n_locations_partly_added": "{count, plural, one {{added} z # miesta pridaného do {name}.} other {{added} z # miest pridaných do {name}.}}",
 		"n_locations_removed": "{count, plural, one {# lokalita odstránená z tejto zbierky.} other {# lokality odstránené z tejto zbierky.}}",
-		"create_named": "+ Nová zbierka „{name}“",
 		"save_to_collection": "Uložiť do zbierky…",
 		"shorten_has_stops": "Niektoré dni, ktoré odstraňujete, obsahujú zastávky. Skráťte trasu pomocou ovládacieho prvku „Dni“ v plánovači, aby ste mohli určiť, kam vedú.",
 		"removing_named": "Odstraňovanie z {name}…",

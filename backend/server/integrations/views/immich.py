@@ -6,7 +6,10 @@ from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_sche
 from rest_framework import serializers, status, viewsets
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
-from integrations.serializers import ImmichAssetSerializer, ImmichIntegrationSerializer, ImmichSearchQuerySerializer
+from rest_framework.utils.urls import remove_query_param, replace_query_param
+from integrations.serializers import (
+    ImmichAssetQuerySerializer, ImmichAssetSerializer, ImmichIntegrationSerializer, ImmichSearchQuerySerializer,
+)
 from core.net import self_hosted_session
 from integrations.errors import IntegrationError
 from integrations.services import server_urls
@@ -28,7 +31,6 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-IMMICH_SEARCH_SIZE = 1000
 IMMICH_SEARCH_VISIBILITY = 'timeline'
 # Seconds to wait on the user's Immich server for list/search calls; large libraries can be slow.
 IMMICH_REQUEST_TIMEOUT = 30
@@ -53,7 +55,9 @@ def _no_items(code='immich.no_items_found'):
 
 
 _ASSET_PAGE = inline_serializer('PaginatedImmichAssetList', fields={
-    'count': serializers.IntegerField(),
+    'count': serializers.IntegerField(
+        allow_null=True, help_text='How many there are, or null while Immich has more pages (it does not say).',
+    ),
     'next': serializers.URLField(allow_null=True),
     'previous': serializers.URLField(allow_null=True),
     'results': ImmichAssetSerializer(many=True),
@@ -263,13 +267,18 @@ class ImmichViewSet(viewsets.GenericViewSet):
             'takenBefore': utc_midnight(selected_date + timedelta(days=1)),
         }
 
-    def _paginate_immich_assets(self, integration, request, items):
+    @staticmethod
+    def _add_image_urls(integration, items):
         public_url = get_public_url()
         for item in items:
-            item['image_url'] = f'{public_url}/api/integrations/immich/assets/{integration.id}/{item["id"]}/'
+            item['image_url'] = (
+                f'{public_url}/api/integrations/immich/assets/{integration.id}/{item["id"]}/?size=thumbnail'
+            )
 
+    def _paginate_immich_assets(self, integration, request, items):
         paginator = self.pagination_class()
         result_page = paginator.paginate_queryset(items, request)
+        self._add_image_urls(integration, result_page)
         return paginator.get_paginated_response(result_page)
 
     def _fetch_immich_search_assets(
@@ -280,63 +289,60 @@ class ImmichViewSet(viewsets.GenericViewSet):
         search_type='metadata',
         not_found_code='immich.no_items_found',
     ):
-        url = f'{integration.server_url}/search/{search_type}'
-        items = []
-        page = 1
+        """
+        One page of a search, as one page of Immich's own search.
 
-        while True:
-            try:
-                immich_fetch = immich_post(
-                    url,
-                    headers={'x-api-key': integration.api_key},
-                    json={
-                        'size': IMMICH_SEARCH_SIZE,
-                        'page': page,
-                        'visibility': IMMICH_SEARCH_VISIBILITY,
-                        **arguments,
-                    },
-                    timeout=IMMICH_REQUEST_TIMEOUT,
-                )
-                res = immich_fetch.json()
-            except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
-                raise _server_down()
+        Never read further pages to count them: smart search ranks the whole library, so any
+        text "matches" every photo in it.
+        """
+        paginator = self.pagination_class()
+        page_param = paginator.page_query_param
+        size = paginator.get_page_size(request)
+        try:
+            page = int(request.query_params.get(page_param, 1))
+        except ValueError:
+            page = 0
+        if page < 1:
+            raise NotFound('Invalid page.')
 
-            if not immich_fetch.ok:
-                logger.warning(
-                    'Immich search request failed: status=%s response=%s',
-                    immich_fetch.status_code,
-                    res,
-                )
-                raise _no_items(not_found_code)
+        try:
+            immich_fetch = immich_post(
+                f'{integration.server_url}/search/{search_type}',
+                headers={'x-api-key': integration.api_key},
+                json={'size': size, 'page': page, 'visibility': IMMICH_SEARCH_VISIBILITY, **arguments},
+                timeout=IMMICH_REQUEST_TIMEOUT,
+            )
+            res = immich_fetch.json()
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
+            raise _server_down()
 
-            assets = res.get('assets')
-            if not isinstance(assets, dict):
-                break
+        if not immich_fetch.ok:
+            logger.warning(
+                'Immich search request failed: status=%s response=%s',
+                immich_fetch.status_code,
+                res,
+            )
+            raise _no_items(not_found_code)
 
-            page_items = assets.get('items') or []
-            if page_items:
-                items.extend(page_items)
+        assets = res.get('assets')
+        items = (assets.get('items') or []) if isinstance(assets, dict) else []
+        if not items:
+            raise _no_items(not_found_code)
 
-            next_page = assets.get('nextPage')
-            if next_page:
-                try:
-                    page = int(next_page)
-                    continue
-                except (TypeError, ValueError):
-                    logger.warning(
-                        'Immich search returned invalid nextPage value: %s',
-                        next_page,
-                    )
-
-            if len(page_items) < IMMICH_SEARCH_SIZE:
-                break
-
-            page += 1
-
-        if items:
-            return self._paginate_immich_assets(integration, request, items)
-
-        raise _no_items(not_found_code)
+        self._add_image_urls(integration, items)
+        has_next = bool(assets.get('nextPage'))
+        url = request.build_absolute_uri()
+        previous = None
+        if page == 2:
+            previous = remove_query_param(url, page_param)
+        elif page > 2:
+            previous = replace_query_param(url, page_param, page - 1)
+        return Response({
+            'count': None if has_next else (page - 1) * size + len(items),
+            'next': replace_query_param(url, page_param, page + 1) if has_next else None,
+            'previous': previous,
+            'results': items,
+        })
 
     @extend_schema(
         parameters=[ImmichSearchQuerySerializer],
@@ -406,9 +412,11 @@ class ImmichViewSet(viewsets.GenericViewSet):
             OpenApiParameter('integration_id', OpenApiTypes.UUID, OpenApiParameter.PATH,
                              description='The Immich connection the photo comes from.'),
             OpenApiParameter('asset_id', str, OpenApiParameter.PATH, description='The Immich asset id.'),
+            ImmichAssetQuerySerializer,
         ],
         responses={
-            (200, 'image/*'): OpenApiResponse(response=bytes, description='A preview-sized image.'),
+            (200, 'image/*'): OpenApiResponse(response=bytes, description='The image, in the size asked for.'),
+            400: OpenApiResponse(description='Unknown `size`.'),
             403: OpenApiResponse(description='The photo is on records you cannot see (`immich.permission_denied`).'),
             404: OpenApiResponse(description='Unknown connection, or the photo is not on any record (`immich.not_found`).'),
             502: OpenApiResponse(description='Immich did not return an image (`immich.invalid_content`).'),
@@ -428,6 +436,7 @@ class ImmichViewSet(viewsets.GenericViewSet):
         is on can load it, also without signing in for public records; the owner can load
         any photo from their server.
         """
+        size = validated(ImmichAssetQuerySerializer, request.query_params)['size']
         integration = ImmichIntegration.objects.filter(id=as_uuid(integration_id)).first() \
             if as_uuid(integration_id) else None
         if integration is None:
@@ -449,7 +458,7 @@ class ImmichViewSet(viewsets.GenericViewSet):
 
         try:
             immich_response = immich_get(
-                f'{integration.server_url}/assets/{asset_id}/thumbnail?size=preview',
+                f'{integration.server_url}/assets/{asset_id}/thumbnail?size={size}',
                 headers={'x-api-key': integration.api_key},
                 timeout=5,
             )

@@ -32,6 +32,8 @@
 	let showEmojiPickerAdd = $state(false);
 	let showEmojiPickerEdit = $state(false);
 	let searchTerm = $state('');
+	/** On phones the form opens from "New category", so the list comes first; wider screens show both. */
+	let showAdd = $state(false);
 
 	let filteredCategories = $derived(
 		categories
@@ -127,6 +129,7 @@
 				isChanged = true;
 				newCategory = { display_name: '', icon: '' };
 				showEmojiPickerAdd = false;
+				showAdd = false;
 			}
 		} catch (err) {
 			console.error('Failed to create category:', err);
@@ -218,13 +221,25 @@
 
 	<div class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-8">
 		<section class="order-2 min-w-0 md:order-1" aria-labelledby="existing-categories-heading">
-			<div class="mb-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-				<h3 id="existing-categories-heading" class="flex items-center gap-2 text-lg font-bold">
-					{$t('adventures.categories')}
-					{#if hasLoaded}<span class="badge badge-sm">{categories.length}</span>{/if}
-				</h3>
+			<div class="mb-3 flex flex-col gap-3">
+				<div class="flex min-h-8 items-center justify-between gap-2">
+					<h3 id="existing-categories-heading" class="flex items-center gap-2 text-lg font-bold">
+						{$t('adventures.categories')}
+						{#if hasLoaded}<span class="badge badge-sm">{categories.length}</span>{/if}
+					</h3>
+					{#if !showAdd}
+						<button
+							type="button"
+							class="btn btn-primary btn-sm md:hidden"
+							onclick={() => (showAdd = true)}
+						>
+							<PlusIcon class="h-4 w-4" />
+							{$t('categories.new_category')}
+						</button>
+					{/if}
+				</div>
 				{#if hasLoaded && categories.length > 0}
-					<label class="input input-sm flex items-center gap-2 w-full md:w-56 md:shrink-0">
+					<label class="input flex w-full items-center gap-2">
 						<SearchIcon class="w-4 h-4 opacity-50 shrink-0" />
 						<input
 							type="search"
@@ -396,11 +411,13 @@
 		</section>
 
 		<section
-			class="order-1 min-w-0 self-start md:sticky md:top-0 md:order-2"
+			class="order-1 min-w-0 self-start md:sticky md:top-0 md:order-2 {showAdd
+				? ''
+				: 'max-md:hidden'}"
 			aria-labelledby="add-category-heading"
 		>
 			<h3 id="add-category-heading" class="mb-3 text-lg font-bold">
-				{$t('categories.add_new_category')}
+				{$t('categories.new_category')}
 			</h3>
 			<form onsubmit={createCategory} class="space-y-4 w-full min-w-0 box-border">
 				<div class="flex flex-col min-w-0 w-full">
@@ -450,14 +467,27 @@
 					</div>
 				{/if}
 
-				<button
-					type="submit"
-					class="btn btn-primary w-full gap-2"
-					disabled={!newCategory.display_name.trim()}
-				>
-					<PlusIcon class="w-4 h-4" />
-					{$t('collection.create')}
-				</button>
+				<div class="flex gap-2">
+					<button
+						type="button"
+						class="btn btn-outline flex-1 md:hidden"
+						onclick={() => {
+							showAdd = false;
+							showEmojiPickerAdd = false;
+							newCategory = { display_name: '', icon: '' };
+						}}
+					>
+						{$t('adventures.cancel')}
+					</button>
+					<button
+						type="submit"
+						class="btn btn-primary flex-1 gap-2"
+						disabled={!newCategory.display_name.trim()}
+					>
+						<PlusIcon class="w-4 h-4" />
+						{$t('collection.create')}
+					</button>
+				</div>
 			</form>
 		</section>
 	</div>

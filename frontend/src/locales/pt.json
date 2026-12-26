@@ -850,7 +850,6 @@
 		"n_selected": "{count} selecionado",
 		"add_to_collection_ellipsis": "Adicionar À coleção…",
 		"remove_from_this_collection": "Remover desta coleção",
-		"create_named": "+ Nova coleção \"{name}\"",
 		"save_to_collection": "Salvar para coleção…",
 		"shorten_has_stops": "Alguns dos dias que está a remover têm paragens. Encurte a viagem a partir do controle de Dias do planeador para escolher onde elas vão.",
 		"removing_named": "A remover de {name}…",

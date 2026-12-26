@@ -7766,6 +7766,20 @@ paths:
           format: uuid
         description: The Immich connection the photo comes from.
         required: true
+      - in: query
+        name: size
+        schema:
+          enum:
+          - preview
+          - thumbnail
+          type: string
+          default: preview
+          minLength: 1
+        description: |-
+          `thumbnail` is small, for grids; `preview` is large enough to view.
+
+          * `preview` - preview
+          * `thumbnail` - thumbnail
       tags:
       - Integrations
       security:
@@ -7781,7 +7795,9 @@ paths:
               schema:
                 type: string
                 format: binary
-          description: A preview-sized image.
+          description: The image, in the size asked for.
+        '400':
+          description: Unknown `size`.
         '403':
           description: The photo is on records you cannot see (`immich.permission_denied`).
         '404':
@@ -17792,7 +17808,8 @@ components:
         image_url:
           type: string
           format: uri
-          description: A preview served through this server, usable in `<img>`.
+          description: A small thumbnail served through this server, usable in `<img>`.
+            Drop `size` for a larger preview.
         originalFileName:
           type: string
         fileCreatedAt:
@@ -20226,6 +20243,9 @@ components:
       properties:
         count:
           type: integer
+          nullable: true
+          description: How many there are, or null while Immich has more pages (it
+            does not say).
         next:
           type: string
           format: uri

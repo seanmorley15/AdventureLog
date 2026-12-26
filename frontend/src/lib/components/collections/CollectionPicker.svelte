@@ -16,6 +16,7 @@
 	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
 
 	import Collections from '~icons/mdi/folder-multiple';
+	import Plus from '~icons/mdi/plus';
 	import Search from '~icons/mdi/magnify';
 	import Share from '~icons/mdi/share-variant';
 
@@ -29,6 +30,11 @@
 		excludeCollectionId?: string;
 		locationName?: string;
 		onchange?: (collectionIds: string[]) => void;
+		/**
+		 * Several locations: an add finished. `failed` holds those still missing from a collection they
+		 * were added to, so the caller can keep them picked.
+		 */
+		onadded?: (failed: string[]) => void;
 		onclose: () => void;
 		/** Your uuid, so the unlink dialog says "you" for your own copy. */
 		meUuid?: string | null;
@@ -42,6 +48,7 @@
 		excludeCollectionId,
 		locationName = '',
 		onchange,
+		onadded,
 		onclose,
 		meUuid = null,
 		addedByCollaborator = false
@@ -130,16 +137,29 @@
 		emit();
 	}
 
+	/** By collection: the targets that did not go in at the last try. */
+	const notAdded = new Map<string, string[]>();
+
 	/** Add every target to a collection, carrying on past failures. Says what happened; true when all went in. */
 	async function linkAll(collectionId: string, name: string): Promise<boolean> {
-		let added = 0;
+		const failed: string[] = [];
 		let firstError: unknown = null;
 		for (const id of targets) {
 			const change = await linkLocationToCollection(id, collectionId);
-			if (change.ok) added++;
-			else firstError ??= change.error;
+			if (change.ok) continue;
+			failed.push(id);
+			firstError ??= change.error;
 		}
-		if (added === targets.length) return true;
+		notAdded.set(collectionId, failed);
+		onadded?.([...new Set([...notAdded.values()].flat())]);
+		const added = targets.length - failed.length;
+		if (failed.length === 0) {
+			addToast(
+				'info',
+				$t('collection.n_locations_added_to', { values: { count: targets.length, name } })
+			);
+			return true;
+		}
 		addToast(
 			'error',
 			added === 0
@@ -156,12 +176,6 @@
 		busy[row.id] = true;
 		if (await linkAll(row.id, row.name)) {
 			row.is_linked = true;
-			addToast(
-				'info',
-				$t('collection.n_locations_added_to', {
-					values: { count: targets.length, name: row.name }
-				})
-			);
 			emit();
 		}
 		busy[row.id] = false;
@@ -193,13 +207,28 @@
 	}
 
 	let creating = $state(false);
-	let canCreate = $derived(
-		query.trim() !== '' &&
-			!rows.some((r) => r.name.trim().toLowerCase() === query.trim().toLowerCase())
-	);
+	/** The name being typed for a new collection, or null while that form is closed. */
+	let newName: string | null = $state(null);
+	const focusHere = (node: HTMLElement) => node.focus();
 
-	async function createAndLink() {
-		const name = query.trim();
+	/** Starts with what was searched for, unless a collection already has that name. */
+	function openCreate() {
+		const typed = query.trim();
+		const taken = rows.some((r) => r.name.trim().toLowerCase() === typed.toLowerCase());
+		newName = taken ? '' : typed;
+	}
+
+	/** Escape in the form closes the form, not the dialog. */
+	function createEscape(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || creating) return;
+		event.preventDefault();
+		event.stopPropagation();
+		newName = null;
+	}
+
+	async function createAndLink(event: SubmitEvent) {
+		event.preventDefault();
+		const name = (newName ?? '').trim();
 		if (creating || !name) return;
 		creating = true;
 		try {
@@ -214,9 +243,7 @@
 			}
 			const made = await res.json();
 			if (multi) {
-				if (await linkAll(made.id, name)) {
-					addToast('success', $t('collection.collection_created'));
-				}
+				await linkAll(made.id, name);
 			} else {
 				const change = await linkLocationToCollection(locationId, made.id);
 				if (!change.ok) {
@@ -228,6 +255,7 @@
 					addToast('success', $t('collection.collection_created'));
 				}
 			}
+			newName = null;
 			query = '';
 			await load();
 			emit();
@@ -316,7 +344,7 @@
 
 <AppDialog
 	icon={Collections}
-	title={$t('collection.manage_collections')}
+	title={multi ? $t('adventures.add_to_collection') : $t('collection.manage_collections')}
 	subtitle={locationName}
 	onClose={onclose}
 >
@@ -337,16 +365,6 @@
 		</label>
 	{/snippet}
 
-	{#if canCreate && !loading}
-		<button
-			class="btn btn-ghost btn-sm mb-2 w-full justify-start"
-			disabled={creating}
-			onclick={createAndLink}
-		>
-			{#if creating}<span class="loading loading-spinner loading-xs"></span>{/if}
-			{$t('collection.create_named', { values: { name: query.trim() } })}
-		</button>
-	{/if}
 	{#if loading && rows.length === 0}
 		<div class="flex justify-center py-12">
 			<span class="loading loading-spinner loading-lg text-primary"></span>
@@ -366,6 +384,48 @@
 		{@render section($t('adventures.my_collections'), ownOthers)}
 		{@render section($t('navbar.shared_with_me'), sharedOthers)}
 	{/if}
+
+	<!-- The last row, kept in sight however long the list is. -->
+	<div
+		class="sticky -bottom-4 z-10 -mx-4 -mb-4 border-t border-base-300 bg-base-100 px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6"
+	>
+		{#if newName === null}
+			<button
+				type="button"
+				class="btn btn-ghost w-full justify-start gap-3 px-3 text-primary"
+				onclick={openCreate}
+			>
+				<Plus class="h-5 w-5" />
+				{$t('collection.new_collection')}
+			</button>
+		{:else}
+			<form class="flex flex-wrap gap-2" onsubmit={createAndLink}>
+				<input
+					type="text"
+					class="input min-w-32 flex-1"
+					aria-label={$t('collection.new_collection_name')}
+					placeholder={$t('collection.new_collection_name')}
+					maxlength="200"
+					bind:value={newName}
+					disabled={creating}
+					onkeydown={createEscape}
+					{@attach focusHere}
+				/>
+				<button
+					type="button"
+					class="btn btn-outline"
+					disabled={creating}
+					onclick={() => (newName = null)}
+				>
+					{$t('adventures.cancel')}
+				</button>
+				<button type="submit" class="btn btn-primary" disabled={creating || !newName.trim()}>
+					{#if creating}<span class="loading loading-spinner loading-xs"></span>{/if}
+					{$t('collection.create')}
+				</button>
+			</form>
+		{/if}
+	</div>
 
 	{#snippet footer({ close })}
 		<button type="button" class="btn btn-primary" onclick={close}>{$t('adventures.done')}</button>
