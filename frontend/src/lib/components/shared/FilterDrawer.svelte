@@ -26,6 +26,14 @@
 	}: Props = $props();
 
 	const uid = $props.id();
+	let panel: HTMLElement | null = $state(null);
+
+	/** Opens the drawer; beside the list, where it is always open, goes to its first control. */
+	export function show() {
+		if (window.matchMedia('(min-width: 64rem)').matches) panel?.focus();
+		else open = true;
+	}
+
 	let closeButton: HTMLButtonElement | null = $state(null);
 	let opener: HTMLElement | null = null;
 
@@ -76,10 +84,12 @@
 				onclick={() => (open = false)}
 			></button>
 			<div
+				bind:this={panel}
+				tabindex="-1"
 				role={open ? 'dialog' : 'region'}
 				aria-modal={open || undefined}
 				aria-labelledby="{uid}-title"
-				class="flex h-full w-80 max-w-[85vw] flex-col border-base-300 bg-base-100 lg:border-r"
+				class="flex h-full w-80 max-w-[85vw] outline-none flex-col border-base-300 bg-base-100 lg:border-r"
 			>
 				<div class="flex items-center justify-between gap-2 px-5 pt-4 pb-2">
 					<h2 id="{uid}-title" class="flex items-center gap-3 text-xl font-bold">

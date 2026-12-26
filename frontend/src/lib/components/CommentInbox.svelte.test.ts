@@ -28,7 +28,7 @@ describe('CommentInbox', () => {
 			})
 		);
 		render(CommentInbox, {});
-		const bell = page.getByRole('button', { name: 'Inbox' });
+		const bell = page.getByRole('button', { name: /^Inbox/ });
 		await bell.click();
 		await expect.element(page.getByText('3', { exact: true })).toBeVisible();
 		await bell.click();
@@ -81,7 +81,7 @@ describe('CommentInbox as a dialog', () => {
 	it('takes focus in on open, closes on Escape and gives focus back to the button', async () => {
 		stubFetch(204);
 		render(CommentInbox, {});
-		const bell = page.getByRole('button', { name: en.comments.inbox_title });
+		const bell = page.getByRole('button', { name: /^Inbox/ });
 		await bell.click();
 		const panel = page.getByRole('dialog', { name: en.comments.inbox_title });
 		await expect.element(panel).toBeVisible();
@@ -99,7 +99,7 @@ describe('CommentInbox notifications', () => {
 	it('drops the row after Remove me succeeds', async () => {
 		stubFetch(204);
 		render(CommentInbox, { initialCommentUnread: 1 });
-		await page.getByRole('button', { name: en.comments.inbox_title }).click();
+		await page.getByRole('button', { name: /^Inbox/ }).click();
 		await expect.element(page.getByText('Mia Lee added you to a visit at Hut')).toBeVisible();
 		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		await vi.waitFor(() =>
@@ -110,7 +110,7 @@ describe('CommentInbox notifications', () => {
 	it('keeps the row when Remove me fails', async () => {
 		stubFetch(500);
 		render(CommentInbox, { initialCommentUnread: 1 });
-		await page.getByRole('button', { name: en.comments.inbox_title }).click();
+		await page.getByRole('button', { name: /^Inbox/ }).click();
 		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		await expect.element(page.getByText('Mia Lee added you to a visit at Hut')).toBeVisible();
 	});
@@ -118,7 +118,7 @@ describe('CommentInbox notifications', () => {
 	it('lowers the badge by one when an unread row is removed', async () => {
 		stubFetch(204);
 		render(CommentInbox, {});
-		await page.getByRole('button', { name: en.comments.inbox_title }).click();
+		await page.getByRole('button', { name: /^Inbox/ }).click();
 		await expect.element(page.getByText('3', { exact: true })).toBeVisible();
 		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		await expect.element(page.getByText('2', { exact: true })).toBeVisible();
@@ -127,7 +127,7 @@ describe('CommentInbox notifications', () => {
 	it('leaves the badge alone when the removed row was already read', async () => {
 		stubFetch(204, { ...note, read: true }, 0);
 		render(CommentInbox, {});
-		await page.getByRole('button', { name: en.comments.inbox_title }).click();
+		await page.getByRole('button', { name: /^Inbox/ }).click();
 		await expect.element(page.getByText('1', { exact: true })).toBeVisible();
 		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		await vi.waitFor(() =>
@@ -139,7 +139,7 @@ describe('CommentInbox notifications', () => {
 	it('leaves the badge alone when Remove me fails', async () => {
 		stubFetch(500);
 		render(CommentInbox, {});
-		await page.getByRole('button', { name: en.comments.inbox_title }).click();
+		await page.getByRole('button', { name: /^Inbox/ }).click();
 		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
 		await expect.element(page.getByText('Mia Lee added you to a visit at Hut')).toBeVisible();
 		await expect.element(page.getByText('3', { exact: true })).toBeVisible();
@@ -161,7 +161,7 @@ describe('CommentInbox marking notifications read', () => {
 		});
 		vi.stubGlobal('fetch', spy);
 		render(CommentInbox, {});
-		await page.getByRole('button', { name: en.comments.inbox_title }).click();
+		await page.getByRole('button', { name: /^Inbox/ }).click();
 		await vi.waitFor(() =>
 			expect(spy.mock.calls.some(([u]) => u === '/api/notifications/mark-read/')).toBe(true)
 		);
@@ -185,7 +185,7 @@ describe('CommentInbox marking notifications read', () => {
 		});
 		vi.stubGlobal('fetch', spy);
 		render(CommentInbox, {});
-		await page.getByRole('button', { name: en.comments.inbox_title }).click();
+		await page.getByRole('button', { name: /^Inbox/ }).click();
 		await page.getByRole('button', { name: en.comments.mark_read }).click();
 		await vi.waitFor(() =>
 			expect(spy.mock.calls.filter(([u]) => u === '/api/notifications/mark-read/')).toHaveLength(1)
@@ -208,7 +208,7 @@ describe('CommentInbox marking notifications read', () => {
 		});
 		vi.stubGlobal('fetch', spy);
 		render(CommentInbox, {});
-		await page.getByRole('button', { name: en.comments.inbox_title }).click();
+		await page.getByRole('button', { name: /^Inbox/ }).click();
 		await expect.element(page.getByText('5', { exact: true })).toBeVisible();
 		await page.getByRole('button', { name: en.comments.mark_read }).click();
 		// The notifications were marked; the 3 comments still count.
@@ -233,7 +233,7 @@ describe('CommentInbox when the comments request fails', () => {
 		stub(new Response(null, { status: 500 }));
 		render(CommentInbox, { initialCommentUnread: 1, initialNotificationUnread: 2 });
 		await expect.element(page.getByText('3', { exact: true })).toBeVisible();
-		await page.getByRole('button', { name: en.comments.inbox_title }).click();
+		await page.getByRole('button', { name: /^Inbox/ }).click();
 		await expect.element(page.getByText('Mia Lee added you to a visit at Hut')).toBeVisible();
 		await expect.element(page.getByText('3', { exact: true })).toBeVisible();
 	});
@@ -241,7 +241,7 @@ describe('CommentInbox when the comments request fails', () => {
 	it('shows the notifications it marks read, not a spinner', async () => {
 		const spy = stub();
 		render(CommentInbox, { initialCommentUnread: 1, initialNotificationUnread: 2 });
-		await page.getByRole('button', { name: en.comments.inbox_title }).click();
+		await page.getByRole('button', { name: /^Inbox/ }).click();
 		await expect.element(page.getByText('Mia Lee added you to a visit at Hut')).toBeVisible();
 		await vi.waitFor(() =>
 			expect(spy.mock.calls.some(([u]) => u === '/api/notifications/mark-read/')).toBe(true)
@@ -266,7 +266,7 @@ describe('CommentInbox removing a row it already marked read', () => {
 			})
 		);
 		render(CommentInbox, {});
-		await page.getByRole('button', { name: en.comments.inbox_title }).click();
+		await page.getByRole('button', { name: /^Inbox/ }).click();
 		await expect.element(page.getByText('3', { exact: true })).toBeVisible();
 		await page.getByRole('button', { name: en.visits.i_wasnt_there }).first().click();
 		await vi.waitFor(() =>
@@ -280,7 +280,7 @@ describe('CommentInbox panel', () => {
 	it('is a labelled dialog, not a menu', async () => {
 		stubFetch(204);
 		render(CommentInbox, {});
-		const bell = page.getByRole('button', { name: en.comments.inbox_title });
+		const bell = page.getByRole('button', { name: /^Inbox/ });
 		await bell.click();
 		await expect.element(page.getByRole('dialog', { name: en.comments.inbox_title })).toBeVisible();
 		await expect.element(bell).toHaveAttribute('aria-haspopup', 'dialog');
@@ -327,7 +327,7 @@ describe('CommentInbox summary review', () => {
 			return new Response(null, { status: 500 });
 		});
 		render(CommentInbox, {});
-		await page.getByRole('button', { name: en.comments.inbox_title }).click();
+		await page.getByRole('button', { name: /^Inbox/ }).click();
 		await page.getByRole('button', { name: en.notifications.review }).click();
 		await page.getByRole('checkbox', { name: /Hut/ }).click();
 		await page.getByRole('button', { name: en.notifications.remove_me_from_selected }).click();

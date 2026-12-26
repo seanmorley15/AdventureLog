@@ -34,8 +34,9 @@
 	<div
 		class="flex items-center justify-center font-semibold select-none leading-none aspect-square {textClass} {className}"
 		style="background: {gradient}; color: #fff;"
-		role="img"
-		aria-label={alt || initials}
+		role={alt ? 'img' : undefined}
+		aria-label={alt || undefined}
+		aria-hidden={!alt}
 	>
 		{initials}
 	</div>

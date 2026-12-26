@@ -80,19 +80,19 @@
 			{/if}
 		</div>
 		{#if stats.length > 0}
-			<dl
+			<ul
 				class="order-last flex divide-x divide-base-300 rounded-box border border-base-300 bg-base-100 max-xl:hidden"
 			>
 				{#each stats as stat (stat.label)}
-					<div class="flex items-center gap-4 px-4 py-1.5">
-						<div class="flex flex-col-reverse">
-							<dd class="text-xl leading-tight font-bold">{$number(stat.value)}</dd>
-							<dt class="text-xs text-base-content/70">{stat.label}</dt>
+					<li class="flex items-center gap-4 px-4 py-1.5">
+						<div>
+							<p class="text-xl leading-tight font-bold">{$number(stat.value)}</p>
+							<p class="text-xs text-base-content/70">{stat.label}</p>
 						</div>
 						<stat.icon class="h-6 w-6 {stat.tone}" />
-					</div>
+					</li>
 				{/each}
-			</dl>
+			</ul>
 		{/if}
 		{#if actions}<div class="flex shrink-0 items-center gap-2">{@render actions()}</div>{/if}
 	</div>

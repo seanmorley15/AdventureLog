@@ -230,17 +230,17 @@
 				aria-label={$t('settings.media_storage')}
 			></progress>
 		{/if}
-		<dl class="grid gap-3 sm:grid-cols-3">
+		<ul class="grid gap-3 sm:grid-cols-3">
 			{#each parts as part (part.label)}
-				<div class="flex items-center gap-3 rounded-xl bg-base-200 p-3">
+				<li class="flex items-center gap-3 rounded-xl bg-base-200 p-3">
 					<part.icon class="h-6 w-6 shrink-0 text-primary" />
-					<div class="flex min-w-0 flex-col-reverse">
-						<dd class="text-lg leading-tight font-bold">{formatBytes(part.bytes)}</dd>
-						<dt class="text-sm text-base-content/70">{part.label}</dt>
+					<div class="min-w-0">
+						<p class="text-lg leading-tight font-bold">{formatBytes(part.bytes)}</p>
+						<p class="text-sm text-base-content/70">{part.label}</p>
 					</div>
-				</div>
+				</li>
 			{/each}
-		</dl>
+		</ul>
 	</SettingsCard>
 
 	<SettingsCard

@@ -124,11 +124,11 @@
 			</div>
 
 			<div class="mt-3 min-w-0">
-				<h3
+				<h2
 					class="text-lg font-bold leading-tight truncate group-hover:text-primary transition-colors"
 				>
 					{displayName}
-				</h3>
+				</h2>
 				<p class="text-sm text-base-content/70 truncate">@{user.username}</p>
 			</div>
 

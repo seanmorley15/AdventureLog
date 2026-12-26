@@ -58,10 +58,9 @@
 
 	// The main pages have the bottom bar on phones; the pages of one thing, and Settings, do not.
 	const hasDock = $derived(
-		Boolean(data.user) &&
-			/^\/(dashboard|locations|collections|map|calendar|search|users)$|^\/(worldtravel|profile)(\/|$)/.test(
-				page.url.pathname
-			)
+		/^\/(dashboard|locations|collections|map|calendar|search|users)$|^\/(worldtravel|profile)(\/|$)/.test(
+			page.url.pathname
+		)
 	);
 
 	let main: HTMLElement | undefined = $state();
@@ -117,7 +116,10 @@
 		<main id="main" tabindex="-1" bind:this={main} class="pb-(--dock-h) outline-none">
 			{@render children?.()}
 		</main>
-		{#if hasDock}<PhoneDock pendingInviteCount={data.pendingInviteCount} />{/if}
+		{#if hasDock && data.user}<PhoneDock
+				user={data.user}
+				pendingInviteCount={data.pendingInviteCount}
+			/>{/if}
 	{/if}
 {/await}
 

@@ -48,12 +48,14 @@
 	}: Props = $props();
 
 	let drawerOpen = $state(false);
+	let drawer: FilterDrawer | undefined = $state();
 </script>
 
 <div
 	class="group/list min-h-[calc(100dvh-var(--navbar-height)-var(--dock-h))] bg-gradient-to-br from-base-200 via-base-100 to-base-200"
 >
 	<FilterDrawer
+		bind:this={drawer}
 		bind:open={drawerOpen}
 		activeCount={filterCount}
 		resultsLabel={$t('adventures.show_results', { values: { count: resultCount } })}
@@ -63,13 +65,15 @@
 		<PageHeader {title} {trail} {icon} {image} {subtitle} {stats} children={controls}>
 			{#snippet actions()}
 				{@render headerActions?.()}
+				<!-- Beside the list on wide screens, but after it for the keyboard: there this shows on
+				     focus and goes to them. -->
 				{#if filters}<button
 						type="button"
-						class="btn btn-outline btn-sm bg-base-100 max-sm:px-2.5 lg:hidden"
+						class="btn btn-outline btn-sm bg-base-100 max-sm:px-2.5 lg:not-focus:sr-only"
 						aria-label={$t('adventures.filters')}
 						title={$t('adventures.filters')}
 						aria-expanded={drawerOpen}
-						onclick={() => (drawerOpen = true)}
+						onclick={() => drawer?.show()}
 					>
 						<FilterIcon class="h-5 w-5" />
 						<span class="max-sm:hidden">{$t('adventures.filters')}</span>

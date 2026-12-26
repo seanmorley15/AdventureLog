@@ -108,6 +108,14 @@
 	let showImagePins = $state(false);
 	let showCities = $state(false);
 	let sidebarOpen = $state(false);
+	let filtersButton: HTMLButtonElement | undefined = $state();
+	let closeFilters: HTMLButtonElement | undefined = $state();
+	// Over the map on a phone: focus goes in, and back to its button when it closes.
+	$effect(() => {
+		if (!sidebarOpen) return;
+		void tick().then(() => closeFilters?.focus());
+		return () => filtersButton?.focus();
+	});
 	let sidebarCollapsed = $state(false);
 	// Below 1024 px details and nearby results are a sheet under the map, not the side panel.
 	const narrowScreen = new MediaQuery('(width < 64rem)', false);
@@ -1299,8 +1307,200 @@
 		sheetOpen && 'sheet-open'
 	]}
 >
+	<h1 class="sr-only">{$t('navbar.map')}</h1>
 	<div class="drawer map-page-drawer h-full w-full">
-		<input id="map-drawer" type="checkbox" class="drawer-toggle" bind:checked={sidebarOpen} />
+		<input
+			id="map-drawer"
+			type="checkbox"
+			class="drawer-toggle"
+			tabindex="-1"
+			aria-hidden="true"
+			bind:checked={sidebarOpen}
+		/>
+
+		<!-- Sidebar: overlay drawer on mobile, floating panel on desktop. Before the map, so the keyboard
+		     reaches it without going through every pin. -->
+		<!-- Visible at once when it opens: focus cannot go into something still hidden. -->
+		<div class={['drawer-side z-40', sidebarOpen && 'visible transition-opacity']}>
+			<label
+				for="map-drawer"
+				class="drawer-overlay lg:hidden"
+				class:pointer-events-none={!sidebarOpen}
+				aria-hidden={!sidebarOpen}
+			></label>
+			<div
+				class="map-controls-panel w-80 h-full bg-base-100/95 backdrop-blur-xl flex flex-col overflow-hidden lg:overflow-visible border-base-300/80 lg:border"
+			>
+				<button
+					type="button"
+					class="map-controls-toggle hidden lg:grid place-items-center h-10 w-8 bg-base-100/95 backdrop-blur-xl border border-base-300/80 border-l-0 rounded-r-xl text-base-content/70 hover:text-base-content hover:bg-base-200/80"
+					onclick={() => (sidebarCollapsed = !sidebarCollapsed)}
+					aria-expanded={!sidebarCollapsed}
+					aria-controls="map-controls-panel-body"
+					aria-label={sidebarCollapsed ? $t('map.show_controls') : $t('map.hide_controls')}
+				>
+					{#if sidebarCollapsed}
+						<ChevronRight class="w-5 h-5" />
+					{:else}
+						<ChevronLeft class="w-5 h-5" />
+					{/if}
+				</button>
+				<div
+					id="map-controls-panel-body"
+					inert={!narrow && sidebarCollapsed}
+					class="p-6 flex-1 min-h-0 h-full flex flex-col overflow-hidden lg:rounded-[inherit]"
+				>
+					{#if selected && !narrow}
+						<div class="flex items-center gap-2 mb-4 shrink-0">
+							<div class="p-2 bg-primary/10 rounded-lg">
+								<PinIcon class="w-5 h-5 text-primary" />
+							</div>
+							<h2 class="text-lg font-bold">{$t('map.preview_panel')}</h2>
+						</div>
+						<div class="flex-1 min-h-0 flex flex-col min-w-0">
+							{@render details()}
+						</div>
+					{:else}
+						<div class="flex items-center gap-3 mb-6 shrink-0">
+							<div class="p-2 bg-primary/10 rounded-lg">
+								<Filter class="w-6 h-6 text-primary" />
+							</div>
+							<h2 class="flex-1 text-xl font-bold">{$t('adventures.filters')}</h2>
+							<button
+								type="button"
+								class="btn btn-square btn-ghost btn-sm lg:hidden"
+								aria-label={$t('about.close')}
+								bind:this={closeFilters}
+								onclick={() => (sidebarOpen = false)}
+							>
+								<Clear class="h-5 w-5" />
+							</button>
+						</div>
+
+						<div
+							class="scrollbar-slim -mx-6 min-h-0 flex-1 space-y-5 overflow-x-hidden overflow-y-auto px-6"
+						>
+							{#if showResults && !narrow}
+								<FilterSection title={$t('map.nearby_controls')} icon={Compass}>
+									<p class="text-xs text-base-content/70">
+										{$t('map.recommendations_count', {
+											values: { count: recommendations.length }
+										})}
+									</p>
+									{@render nearbyResults()}
+								</FilterSection>
+							{/if}
+
+							<FilterSection title={$t('map.stats')} icon={MapIcon}>
+								<div class="grid grid-cols-3 gap-2">
+									<div class="text-center min-w-0">
+										<div class="text-xs text-base-content/70 truncate">
+											{$t('locations.locations')}
+										</div>
+										<div class="text-lg font-bold leading-tight">{totalAdventures}</div>
+									</div>
+									<div class="text-center min-w-0">
+										<div class="text-xs text-base-content/70 truncate">
+											{$t('adventures.visited')}
+										</div>
+										<div class="text-lg font-bold leading-tight text-success">
+											{visitedAdventures}
+										</div>
+									</div>
+									<div class="text-center min-w-0">
+										<div class="text-xs text-base-content/70 truncate">
+											{$t('adventures.planned')}
+										</div>
+										<div class="text-lg font-bold leading-tight text-info">{plannedAdventures}</div>
+									</div>
+								</div>
+								{#if totalAdventures > 0}
+									<progress
+										class="progress progress-primary w-full"
+										value={visitedAdventures}
+										max={totalAdventures}
+									></progress>
+								{/if}
+							</FilterSection>
+
+							<FilterSection title={$t('adventures.categories')} icon={Tag}>
+								<CategoryFilterDropdown bind:types={typeString} />
+							</FilterSection>
+
+							<FilterSection title={$t('map.display_options')} icon={Eye}>
+								<div class="flex flex-col">
+									<label class="filter-option">
+										<input
+											type="checkbox"
+											bind:checked={showVisited}
+											class="checkbox checkbox-success"
+										/>
+										<span class="text-sm leading-snug min-w-0"
+											>{$t('adventures.visited')} ({visitedAdventures})</span
+										>
+									</label>
+									<label class="filter-option">
+										<input
+											type="checkbox"
+											bind:checked={showPlanned}
+											class="checkbox checkbox-info"
+										/>
+										<span class="text-sm leading-snug min-w-0"
+											>{$t('adventures.planned')} ({plannedAdventures})</span
+										>
+									</label>
+									<label class="filter-option">
+										<input
+											type="checkbox"
+											bind:checked={showRegions}
+											class="checkbox checkbox-accent"
+										/>
+										<span class="text-sm leading-snug min-w-0"
+											>{$t('profile.visited_regions')} ({totalRegions})</span
+										>
+									</label>
+									<label class="filter-option">
+										<input
+											type="checkbox"
+											bind:checked={showCities}
+											class="checkbox checkbox-warning"
+										/>
+										<span class="text-sm leading-snug min-w-0">{$t('map.show_visited_cities')}</span
+										>
+									</label>
+									<label class="filter-option">
+										<input
+											type="checkbox"
+											bind:checked={showImagePins}
+											class="checkbox checkbox-secondary"
+										/>
+										<span class="text-sm leading-snug min-w-0">
+											{$t('map.photos')}{#if imagePinsLoaded}
+												{' '}({imagePinCount}){/if}
+										</span>
+									</label>
+									<label class="filter-option">
+										<input
+											type="checkbox"
+											bind:checked={showActivities}
+											class="checkbox checkbox-error"
+										/>
+										<span class="text-sm leading-snug min-w-0">{$t('settings.activities')}</span>
+									</label>
+								</div>
+							</FilterSection>
+						</div>
+						<button
+							type="button"
+							class="btn btn-primary mt-4 shrink-0 lg:hidden"
+							onclick={() => (sidebarOpen = false)}
+						>
+							{$t('adventures.show_results', { values: { count: filteredPins.length } })}
+						</button>
+					{/if}
+				</div>
+			</div>
+		</div>
 
 		<div class="drawer-content relative h-full min-h-0 w-full overflow-hidden">
 			<div
@@ -1308,6 +1508,134 @@
 				class="map-free-area invisible absolute inset-0"
 				style:top="{toolbarHeight + 12}px"
 			></div>
+			<!-- Floating map toolbar -->
+			<div
+				bind:clientHeight={toolbarHeight}
+				class="map-ui-left absolute top-3 left-3 right-3 z-20 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 lg:grid-cols-[minmax(0,36rem)_auto] lg:justify-between pointer-events-none"
+			>
+				<div class="col-span-2 flex min-w-0 items-start gap-1.5 lg:col-span-1">
+					<button
+						type="button"
+						class="btn btn-ghost btn-square btn-sm relative shrink-0 bg-base-100/90 shadow-md pointer-events-auto lg:hidden"
+						bind:this={filtersButton}
+						onclick={() => (sidebarOpen = !sidebarOpen)}
+						aria-label={$t('adventures.filters')}
+						aria-expanded={sidebarOpen}
+					>
+						<Filter class="w-5 h-5" />
+						{#if activeFilterCount > 0}
+							<span class="badge badge-primary badge-xs absolute -top-1 -right-1"
+								>{activeFilterCount}</span
+							>
+						{/if}
+					</button>
+
+					<div
+						class="flex-1 min-w-0 pointer-events-auto bg-base-100/90 backdrop-blur-lg rounded-xl shadow-md border border-base-300 p-2 sm:p-2.5"
+					>
+						<MapSearchBar
+							mode={searchMode}
+							bind:query={searchQuery}
+							{filteredPins}
+							randomDisabled={randomEligiblePins.length === 0}
+							on:random={selectRandomLocation}
+							on:modeChange={(e) => handleSearchModeChange(e.detail)}
+							on:queryChange={(e) => (searchQuery = e.detail)}
+							on:selectPin={handleSelectPin}
+							on:selectPlace={handleSelectPlace}
+						>
+							{#snippet nearby()}
+								<div class="flex gap-1.5">
+									<select
+										class="select select-sm min-w-0 flex-1"
+										aria-label={$t('map.recommendation_category')}
+										bind:value={recCategory}
+										onchange={() => (showSearchThisArea = true)}
+									>
+										{#each RECOMMENDATION_CATEGORIES as option (option.key)}
+											<option value={option.key}>{option.emoji} {$t(option.labelKey)}</option>
+										{/each}
+									</select>
+									<select
+										class="select select-sm w-24 shrink-0"
+										aria-label={$t('map.recommendation_radius')}
+										bind:value={recRadius}
+										onchange={() => (showSearchThisArea = true)}
+									>
+										{#each recRadiusOptions as opt}
+											<option value={opt.value}>{opt.label}</option>
+										{/each}
+									</select>
+								</div>
+							{/snippet}
+						</MapSearchBar>
+					</div>
+				</div>
+
+				<div class="col-start-2 pointer-events-auto lg:row-start-1">
+					<MapFloatingControls
+						embedded
+						map={mapInstance}
+						bind:basemapType
+						fullscreenTarget={mapPageEl}
+					/>
+				</div>
+
+				{#if searchMode === 'nearby'}
+					<div
+						class="col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-2 lg:justify-center"
+					>
+						{#if recLoading}
+							<div
+								class="flex items-center gap-2 rounded-full border border-base-300/80 bg-base-100/95 px-3 py-2 shadow-lg backdrop-blur-md"
+							>
+								<span class="loading loading-spinner loading-sm text-primary"></span>
+								<span class="text-sm font-medium">{$t('map.searching_nearby')}</span>
+							</div>
+						{:else}
+							{#if showSearchThisArea && !(narrow && selected)}
+								<button
+									type="button"
+									class="btn btn-primary btn-sm h-auto min-h-9 gap-2 px-3 shadow-lg pointer-events-auto"
+									onclick={searchThisArea}
+								>
+									<Compass class="w-4 h-4" />
+									{$t('map.search_this_area')}
+								</button>
+							{/if}
+							{#if narrow && showResults && !sheetOpen}
+								<button
+									type="button"
+									class="btn btn-sm min-h-9 gap-2 px-3 shadow-lg pointer-events-auto"
+									onclick={() => (resultsOpen = true)}
+								>
+									<ListIcon class="w-4 h-4" />
+									{$t('map.list')}
+									<span class="badge badge-sm">{recommendations.length}</span>
+								</button>
+							{/if}
+							{#if recError}
+								<div
+									role="status"
+									class="rounded-xl border border-base-300 bg-base-100/95 px-3 py-2 text-sm shadow-lg"
+								>
+									{recError}
+								</div>
+							{/if}
+						{/if}
+					</div>
+				{:else if totalAdventures === 0 && !newMarker && !selected}
+					<div
+						class="pointer-events-auto col-start-1 row-start-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-box border border-base-300 bg-base-100/95 px-4 py-3 shadow-lg backdrop-blur-md lg:justify-self-center"
+					>
+						<p class="text-sm">{$t('map.empty')}</p>
+						<a href="/locations?new=1" class="btn btn-primary btn-sm">
+							{$t('dashboard.step_location')}
+						</a>
+					</div>
+				{/if}
+			</div>
+
 			<!-- Map (behind UI); pointer-events pass through toolbar gaps -->
 			<div class="absolute inset-0 z-0">
 				<FullMap
@@ -1567,132 +1895,6 @@
 				</div>
 			{/if}
 
-			<!-- Floating map toolbar -->
-			<div
-				bind:clientHeight={toolbarHeight}
-				class="map-ui-left absolute top-3 left-3 right-3 z-20 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 lg:grid-cols-[minmax(0,36rem)_auto] lg:justify-between pointer-events-none"
-			>
-				<div class="col-span-2 flex min-w-0 items-start gap-1.5 lg:col-span-1">
-					<button
-						type="button"
-						class="btn btn-ghost btn-square btn-sm relative shrink-0 bg-base-100/90 shadow-md pointer-events-auto lg:hidden"
-						onclick={() => (sidebarOpen = !sidebarOpen)}
-						aria-label={$t('adventures.filters')}
-					>
-						<Filter class="w-5 h-5" />
-						{#if activeFilterCount > 0}
-							<span class="badge badge-primary badge-xs absolute -top-1 -right-1"
-								>{activeFilterCount}</span
-							>
-						{/if}
-					</button>
-
-					<div
-						class="flex-1 min-w-0 pointer-events-auto bg-base-100/90 backdrop-blur-lg rounded-xl shadow-md border border-base-300 p-2 sm:p-2.5"
-					>
-						<MapSearchBar
-							mode={searchMode}
-							bind:query={searchQuery}
-							{filteredPins}
-							randomDisabled={randomEligiblePins.length === 0}
-							on:random={selectRandomLocation}
-							on:modeChange={(e) => handleSearchModeChange(e.detail)}
-							on:queryChange={(e) => (searchQuery = e.detail)}
-							on:selectPin={handleSelectPin}
-							on:selectPlace={handleSelectPlace}
-						>
-							{#snippet nearby()}
-								<div class="flex gap-1.5">
-									<select
-										class="select select-sm min-w-0 flex-1"
-										aria-label={$t('map.recommendation_category')}
-										bind:value={recCategory}
-										onchange={() => (showSearchThisArea = true)}
-									>
-										{#each RECOMMENDATION_CATEGORIES as option (option.key)}
-											<option value={option.key}>{option.emoji} {$t(option.labelKey)}</option>
-										{/each}
-									</select>
-									<select
-										class="select select-sm w-24 shrink-0"
-										aria-label={$t('map.recommendation_radius')}
-										bind:value={recRadius}
-										onchange={() => (showSearchThisArea = true)}
-									>
-										{#each recRadiusOptions as opt}
-											<option value={opt.value}>{opt.label}</option>
-										{/each}
-									</select>
-								</div>
-							{/snippet}
-						</MapSearchBar>
-					</div>
-				</div>
-
-				<div class="col-start-2 pointer-events-auto lg:row-start-1">
-					<MapFloatingControls
-						embedded
-						map={mapInstance}
-						bind:basemapType
-						fullscreenTarget={mapPageEl}
-					/>
-				</div>
-
-				{#if searchMode === 'nearby'}
-					<div
-						class="col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-2 lg:justify-center"
-					>
-						{#if recLoading}
-							<div
-								class="flex items-center gap-2 rounded-full border border-base-300/80 bg-base-100/95 px-3 py-2 shadow-lg backdrop-blur-md"
-							>
-								<span class="loading loading-spinner loading-sm text-primary"></span>
-								<span class="text-sm font-medium">{$t('map.searching_nearby')}</span>
-							</div>
-						{:else}
-							{#if showSearchThisArea && !(narrow && selected)}
-								<button
-									type="button"
-									class="btn btn-primary btn-sm h-auto min-h-9 gap-2 px-3 shadow-lg pointer-events-auto"
-									onclick={searchThisArea}
-								>
-									<Compass class="w-4 h-4" />
-									{$t('map.search_this_area')}
-								</button>
-							{/if}
-							{#if narrow && showResults && !sheetOpen}
-								<button
-									type="button"
-									class="btn btn-sm min-h-9 gap-2 px-3 shadow-lg pointer-events-auto"
-									onclick={() => (resultsOpen = true)}
-								>
-									<ListIcon class="w-4 h-4" />
-									{$t('map.list')}
-									<span class="badge badge-sm">{recommendations.length}</span>
-								</button>
-							{/if}
-							{#if recError}
-								<div
-									role="status"
-									class="rounded-xl border border-base-300 bg-base-100/95 px-3 py-2 text-sm shadow-lg"
-								>
-									{recError}
-								</div>
-							{/if}
-						{/if}
-					</div>
-				{:else if totalAdventures === 0 && !newMarker && !selected}
-					<div
-						class="pointer-events-auto col-start-1 row-start-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-box border border-base-300 bg-base-100/95 px-4 py-3 shadow-lg backdrop-blur-md lg:justify-self-center"
-					>
-						<p class="text-sm">{$t('map.empty')}</p>
-						<a href="/locations?new=1" class="btn btn-primary btn-sm">
-							{$t('dashboard.step_location')}
-						</a>
-					</div>
-				{/if}
-			</div>
-
 			{#if sheetOpen}
 				<MapBottomSheet
 					label={selected ? $t('map.preview_panel') : $t('map.nearby_controls')}
@@ -1710,186 +1912,6 @@
 					{/if}
 				</MapBottomSheet>
 			{/if}
-		</div>
-
-		<!-- Sidebar: overlay drawer on mobile, floating panel on desktop -->
-		<div class="drawer-side z-40">
-			<label
-				for="map-drawer"
-				class="drawer-overlay lg:hidden"
-				class:pointer-events-none={!sidebarOpen}
-				aria-hidden={!sidebarOpen}
-			></label>
-			<div
-				class="map-controls-panel w-80 h-full bg-base-100/95 backdrop-blur-xl flex flex-col overflow-hidden lg:overflow-visible border-base-300/80 lg:border"
-			>
-				<button
-					type="button"
-					class="map-controls-toggle hidden lg:grid place-items-center h-10 w-8 bg-base-100/95 backdrop-blur-xl border border-base-300/80 border-l-0 rounded-r-xl text-base-content/70 hover:text-base-content hover:bg-base-200/80"
-					onclick={() => (sidebarCollapsed = !sidebarCollapsed)}
-					aria-expanded={!sidebarCollapsed}
-					aria-controls="map-controls-panel-body"
-					aria-label={sidebarCollapsed ? $t('map.show_controls') : $t('map.hide_controls')}
-				>
-					{#if sidebarCollapsed}
-						<ChevronRight class="w-5 h-5" />
-					{:else}
-						<ChevronLeft class="w-5 h-5" />
-					{/if}
-				</button>
-				<div
-					id="map-controls-panel-body"
-					class="p-6 flex-1 min-h-0 h-full flex flex-col overflow-hidden lg:rounded-[inherit]"
-				>
-					{#if selected && !narrow}
-						<div class="flex items-center gap-2 mb-4 shrink-0">
-							<div class="p-2 bg-primary/10 rounded-lg">
-								<PinIcon class="w-5 h-5 text-primary" />
-							</div>
-							<h2 class="text-lg font-bold">{$t('map.preview_panel')}</h2>
-						</div>
-						<div class="flex-1 min-h-0 flex flex-col min-w-0">
-							{@render details()}
-						</div>
-					{:else}
-						<div class="flex items-center gap-3 mb-6 shrink-0">
-							<div class="p-2 bg-primary/10 rounded-lg">
-								<Filter class="w-6 h-6 text-primary" />
-							</div>
-							<h2 class="flex-1 text-xl font-bold">{$t('adventures.filters')}</h2>
-							<button
-								type="button"
-								class="btn btn-square btn-ghost btn-sm lg:hidden"
-								aria-label={$t('about.close')}
-								onclick={() => (sidebarOpen = false)}
-							>
-								<Clear class="h-5 w-5" />
-							</button>
-						</div>
-
-						<div
-							class="scrollbar-slim -mx-6 min-h-0 flex-1 space-y-5 overflow-x-hidden overflow-y-auto px-6"
-						>
-							{#if showResults && !narrow}
-								<FilterSection title={$t('map.nearby_controls')} icon={Compass}>
-									<p class="text-xs text-base-content/70">
-										{$t('map.recommendations_count', {
-											values: { count: recommendations.length }
-										})}
-									</p>
-									{@render nearbyResults()}
-								</FilterSection>
-							{/if}
-
-							<FilterSection title={$t('map.stats')} icon={MapIcon}>
-								<div class="grid grid-cols-3 gap-2">
-									<div class="text-center min-w-0">
-										<div class="text-xs text-base-content/70 truncate">
-											{$t('locations.locations')}
-										</div>
-										<div class="text-lg font-bold leading-tight">{totalAdventures}</div>
-									</div>
-									<div class="text-center min-w-0">
-										<div class="text-xs text-base-content/70 truncate">
-											{$t('adventures.visited')}
-										</div>
-										<div class="text-lg font-bold leading-tight text-success">
-											{visitedAdventures}
-										</div>
-									</div>
-									<div class="text-center min-w-0">
-										<div class="text-xs text-base-content/70 truncate">
-											{$t('adventures.planned')}
-										</div>
-										<div class="text-lg font-bold leading-tight text-info">{plannedAdventures}</div>
-									</div>
-								</div>
-								{#if totalAdventures > 0}
-									<progress
-										class="progress progress-primary w-full"
-										value={visitedAdventures}
-										max={totalAdventures}
-									></progress>
-								{/if}
-							</FilterSection>
-
-							<FilterSection title={$t('adventures.categories')} icon={Tag}>
-								<CategoryFilterDropdown bind:types={typeString} />
-							</FilterSection>
-
-							<FilterSection title={$t('map.display_options')} icon={Eye}>
-								<div class="flex flex-col">
-									<label class="filter-option">
-										<input
-											type="checkbox"
-											bind:checked={showVisited}
-											class="checkbox checkbox-success"
-										/>
-										<span class="text-sm leading-snug min-w-0"
-											>{$t('adventures.visited')} ({visitedAdventures})</span
-										>
-									</label>
-									<label class="filter-option">
-										<input
-											type="checkbox"
-											bind:checked={showPlanned}
-											class="checkbox checkbox-info"
-										/>
-										<span class="text-sm leading-snug min-w-0"
-											>{$t('adventures.planned')} ({plannedAdventures})</span
-										>
-									</label>
-									<label class="filter-option">
-										<input
-											type="checkbox"
-											bind:checked={showRegions}
-											class="checkbox checkbox-accent"
-										/>
-										<span class="text-sm leading-snug min-w-0"
-											>{$t('profile.visited_regions')} ({totalRegions})</span
-										>
-									</label>
-									<label class="filter-option">
-										<input
-											type="checkbox"
-											bind:checked={showCities}
-											class="checkbox checkbox-warning"
-										/>
-										<span class="text-sm leading-snug min-w-0">{$t('map.show_visited_cities')}</span
-										>
-									</label>
-									<label class="filter-option">
-										<input
-											type="checkbox"
-											bind:checked={showImagePins}
-											class="checkbox checkbox-secondary"
-										/>
-										<span class="text-sm leading-snug min-w-0">
-											{$t('map.photos')}{#if imagePinsLoaded}
-												{' '}({imagePinCount}){/if}
-										</span>
-									</label>
-									<label class="filter-option">
-										<input
-											type="checkbox"
-											bind:checked={showActivities}
-											class="checkbox checkbox-error"
-										/>
-										<span class="text-sm leading-snug min-w-0">{$t('settings.activities')}</span>
-									</label>
-								</div>
-							</FilterSection>
-						</div>
-						<button
-							type="button"
-							class="btn btn-primary mt-4 shrink-0 lg:hidden"
-							onclick={() => (sidebarOpen = false)}
-						>
-							{$t('adventures.show_results', { values: { count: filteredPins.length } })}
-						</button>
-					{/if}
-				</div>
-			</div>
 		</div>
 	</div>
 </div>

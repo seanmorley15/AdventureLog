@@ -256,7 +256,7 @@
 	let addingVisitTo: Location | null = $state(null);
 
 	// Links elsewhere (the dashboard's "Add location") open the form here with ?new=1, and
-	// "I've been here" in the bottom bar with ?new=visited.
+	// "I've been here" with ?new=visited when it is a new one.
 	$effect(() => {
 		const what = page.url.searchParams.get('new');
 		if (what !== '1' && what !== 'visited') return;

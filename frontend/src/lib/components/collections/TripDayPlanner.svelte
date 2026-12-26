@@ -742,6 +742,8 @@
 			flipDurationMs: FLIP_MS,
 			type: key === 'global' ? 'global' : 'plan',
 			dragDisabled: !planning,
+			// A stop for the keyboard only where something can be dropped.
+			zoneTabIndex: planning ? 0 : -1,
 			delayTouchStart: 250,
 			// Where the pointer is, not the middle of the wide row: that is what people aim with.
 			useCursorForDetection: true,
@@ -1949,7 +1951,14 @@
 	/>
 {/snippet}
 
-{#snippet zone(key: string, rows: PlanRow[], projected: boolean, emptyText: string, open = true)}
+{#snippet zone(
+	key: string,
+	label: string,
+	rows: PlanRow[],
+	projected: boolean,
+	emptyText: string,
+	open = true
+)}
 	<div class={['relative', !open && 'h-full']}>
 		<!-- Closed, the rows stay in the DOM: the zone needs its full list while dragging, and still
 		     takes a drop anywhere on its line. -->
@@ -1958,6 +1967,7 @@
 				'flex flex-col gap-2 rounded-box',
 				!open ? 'h-full overflow-hidden' : rows.length === 0 && 'min-h-9'
 			]}
+			aria-label={label}
 			use:dragHandleZone={zoneOptions(key, rows)}
 			onconsider={(e) => handleConsider(key, e)}
 			onfinalize={(e) => handleFinalize(key, e)}
@@ -2150,6 +2160,8 @@
 			</section>
 		{/if}
 
+		<h2 class="sr-only">{$t('collection.plan')}</h2>
+
 		<!-- What belongs to no day: one line each, so the days come first. -->
 		{#if planning || zones.global.length > 0 || ideasTotal > 0}
 			<div class="@container">
@@ -2169,6 +2181,7 @@
 							{/snippet}
 							{@render zone(
 								'global',
+								$t('itinerary.trip_wide'),
 								zones.global,
 								false,
 								$t(planning ? 'itinerary.trip_wide_empty' : 'itinerary.trip_wide_empty_read'),
@@ -2190,7 +2203,14 @@
 							{#snippet actions()}
 								{#if planning}{@render addMenu({ dayIndex: null, isGlobal: false })}{/if}
 							{/snippet}
-							{@render zone('ideas', zones.ideas, false, $t('itinerary.ideas_empty'), ideasOpen)}
+							{@render zone(
+								'ideas',
+								$t('itinerary.ideas'),
+								zones.ideas,
+								false,
+								$t('itinerary.ideas_empty'),
+								ideasOpen
+							)}
 							<div class={[!ideasOpen && 'hidden']}>
 								<DayFileRows
 									bind:collection
@@ -2493,6 +2513,7 @@
 
 					{@render zone(
 						key,
+						day.name || dayTitle(day),
 						rows,
 						anchored,
 						carried.length > 0 ? $t('itinerary.drop_plans_here') : $t('itinerary.no_plans_for_day')

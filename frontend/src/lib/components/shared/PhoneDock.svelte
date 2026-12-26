@@ -5,15 +5,18 @@
 <script lang="ts">
 	import { beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import type { Component } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import BeenHereDialog from '#lib/components/locations/BeenHereDialog.svelte';
 	import { sectionIcons } from '#lib/icons.js';
+	import type { User } from '#lib/types.js';
 	import AppDialog from './AppDialog.svelte';
 	import CalendarCheck from '~icons/mdi/calendar-check-outline';
 	import ChevronRight from '~icons/mdi/chevron-right';
 	import MapMarkerPlus from '~icons/mdi/map-marker-plus';
 	import Plus from '~icons/mdi/plus';
 
-	let { pendingInviteCount = 0 }: { pendingInviteCount?: number } = $props();
+	let { user, pendingInviteCount = 0 }: { user: User; pendingInviteCount?: number } = $props();
 
 	const home = { path: '/dashboard', icon: sectionIcons.home, label: 'navbar.home' };
 	const locations = {
@@ -28,13 +31,9 @@
 	};
 	const map = { path: '/map', icon: sectionIcons.map, label: 'navbar.map' };
 
+	const rowClass =
+		'flex w-full cursor-pointer items-center gap-3 rounded-box p-2 text-left hover:bg-base-200';
 	const additions = [
-		{
-			href: '/locations?new=visited',
-			icon: CalendarCheck,
-			label: 'visits.been_here',
-			hint: 'navbar.add_visited_hint'
-		},
 		{
 			href: '/locations?new=1',
 			icon: MapMarkerPlus,
@@ -50,8 +49,9 @@
 	];
 
 	let adding = $state(false);
+	let addingVisit = $state(false);
 	beforeNavigate(() => {
-		adding = false;
+		adding = addingVisit = false;
 	});
 </script>
 
@@ -78,6 +78,15 @@
 	</a>
 {/snippet}
 
+{#snippet addition(Icon: Component<any>, label: string, hint: string)}
+	<Icon class="icon-tile text-primary" />
+	<span class="min-w-0 flex-1">
+		<span class="block font-semibold">{$t(label)}</span>
+		<span class="block text-sm text-base-content/70">{$t(hint)}</span>
+	</span>
+	<ChevronRight class="h-5 w-5 shrink-0 text-base-content/50" />
+{/snippet}
+
 <nav
 	class="phone-dock dock z-30 hidden border-base-300 with-dock:flex"
 	aria-label={$t('navbar.navigation')}
@@ -101,18 +110,27 @@
 {#if adding}
 	<AppDialog size="sm" icon={Plus} title={$t('adventures.add')} onClose={() => (adding = false)}>
 		<ul class="-mx-2 flex flex-col gap-1 pb-[env(safe-area-inset-bottom)]">
+			<li>
+				<button
+					type="button"
+					class={rowClass}
+					onclick={() => {
+						adding = false;
+						addingVisit = true;
+					}}
+				>
+					{@render addition(CalendarCheck, 'visits.been_here', 'navbar.add_visited_hint')}
+				</button>
+			</li>
 			{#each additions as { href, icon: Icon, label, hint } (href)}
 				<li>
-					<a {href} class="flex items-center gap-3 rounded-box p-2 hover:bg-base-200">
-						<Icon class="icon-tile text-primary" />
-						<span class="min-w-0 flex-1">
-							<span class="block font-semibold">{$t(label)}</span>
-							<span class="block text-sm text-base-content/70">{$t(hint)}</span>
-						</span>
-						<ChevronRight class="h-5 w-5 shrink-0 text-base-content/50" />
-					</a>
+					<a {href} class={rowClass}>{@render addition(Icon, label, hint)}</a>
 				</li>
 			{/each}
 		</ul>
 	</AppDialog>
+{/if}
+
+{#if addingVisit}
+	<BeenHereDialog {user} onclose={() => (addingVisit = false)} />
 {/if}

@@ -141,6 +141,8 @@
 				background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100)) !important;
 			}
 			.ec-event {
+				/* The type's color a shade darker, so the white text on it can be read. */
+				background-image: linear-gradient(rgb(0 0 0 / 0.3) 0 0);
 				border-radius: 0.375rem !important;
 				padding: 0.2rem 0.45rem !important;
 				font-size: 0.72rem !important;

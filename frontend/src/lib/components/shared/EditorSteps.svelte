@@ -1,5 +1,6 @@
 <!-- Where you are in adding something: numbered steps, done ones ticked. Goes in a dialog's toolbar. -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import Check from '~icons/mdi/check';
 
 	interface Props {
@@ -10,9 +11,20 @@
 
 	let { steps, value, onChange }: Props = $props();
 	const at = $derived(steps.findIndex((step) => step.id === value));
+
+	let list: HTMLOListElement | undefined = $state();
+
+	// The button that led here is gone with its step: the keyboard goes on from the new step's name.
+	$effect(() => {
+		void value;
+		void tick().then(() => {
+			if (document.activeElement === document.body)
+				list?.querySelector<HTMLElement>('[aria-current="step"]')?.focus();
+		});
+	});
 </script>
 
-<ol class="flex items-center gap-1.5 sm:gap-3">
+<ol bind:this={list} class="flex items-center gap-1.5 sm:gap-3">
 	{#each steps as step, index (step.id)}
 		<li class={['flex min-w-0 items-center gap-1.5 sm:gap-3', index > 0 && 'flex-auto']}>
 			{#if index > 0}

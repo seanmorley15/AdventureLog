@@ -74,6 +74,7 @@
 	<button
 		type="button"
 		class="btn btn-sm btn-ghost gap-1.5 min-h-0 h-8 px-2 sm:px-3"
+		aria-label="{$t('map.map_style')}: {getBasemapLabel(basemapType)}"
 		aria-haspopup="menu"
 		aria-expanded={dropdownOpen}
 		onclick={toggleDropdown}

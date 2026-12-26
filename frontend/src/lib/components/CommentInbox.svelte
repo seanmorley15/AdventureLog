@@ -207,7 +207,9 @@
 	<button
 		type="button"
 		class="btn btn-ghost btn-square relative"
-		aria-label={$t('comments.inbox_title')}
+		aria-label={unread > 0
+			? $t('comments.inbox_unread', { values: { count: unread } })
+			: $t('comments.inbox_title')}
 		title={$t('comments.inbox_title')}
 		aria-haspopup="dialog"
 		aria-expanded={open}
@@ -216,7 +218,7 @@
 		onclick={toggle}
 	>
 		{#if unread > 0}
-			<span class="absolute -top-1 -right-1 badge badge-primary badge-xs"
+			<span class="absolute -top-1 -right-1 badge badge-primary badge-xs" aria-hidden="true"
 				>{unread > 99 ? '99+' : unread}</span
 			>
 		{/if}
