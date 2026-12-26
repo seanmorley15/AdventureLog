@@ -603,7 +603,48 @@
 		"leave_take_uploads": "{count, plural, one {Odstrániť moje vlastné nahrané položky z {kind, select, trip {tejto cesty} other {tejto zbierky}} (# fotografia, súbor alebo aktivita)} other {Odstrániť moje vlastné nahrané položky z {kind, select, trip {tejto cesty} other {tejto zbierky}} (# fotografií, súborov alebo aktivít)}}",
 		"leave_take_uploads_on": "Presunú sa do vašich kópií a zachovajú sa návštevy, ktoré ste zdieľali. Fotografie a súbory, ktoré pridali iní ľudia, zostanú na svojom mieste.",
 		"leave_take_uploads_off": "Zostávajú v zdieľaných priečinkoch a dostupné budú aj vo vašich kópiách. Fotografie a súbory, ktoré pridali iní používatelia, zostávajú tam, kde sú.",
-		"trip_totals": "Súhrnné údaje o ceste"
+		"trip_totals": "Súhrnné údaje o ceste",
+		"end_before_start": "Koniec nemôže byť pred začiatkom.",
+		"start_required_for_end": "Pridajte dátum začiatku pred dátum ukončenia.",
+		"add_existing_to_trip": "Pridať do {trip}",
+		"already_in_trip": "Už je v {trip}.",
+		"different_place": "Je to iné miesto",
+		"duplicate_link_failed": "Toto miesto sa nepodarilo pridať do cesty.",
+		"country_filter": "Krajina",
+		"all_countries": "Všetky krajiny",
+		"date_constrain_locked": "Návštevy, ktoré sem pridáte, spadajú do termínu cesty. Vlastník miesta môže zaznamenať iné dátumy.",
+		"location_rating_from_visits": "Zobrazené: priemer hodnotení vašich návštev ({average}). Ak chcete túto hodnotu nastaviť priamo, odstráňte hodnotenia návštev.",
+		"search_wikipedia_images": "Vyhľadať obrázky na Wikipédii",
+		"google_place_alt": "Miesto na Google",
+		"current_images": "Aktuálne obrázky",
+		"uploaded_content_alt": "Nahraný obsah",
+		"enter_location_name": "Zadajte názov miesta",
+		"invalid_link": "Zadajte webovú adresu, napríklad example.com alebo https://example.com.",
+		"discard_changes_title": "Zahodiť zmeny?",
+		"discard_changes_body": "Vaše zmeny v tomto mieste neboli uložené.",
+		"keep_editing": "Pokračovať v úpravách",
+		"discard": "Zahodiť",
+		"delete_collection_will_delete": "Spolu s tým sa vymaže aj toto:",
+		"delete_collection_lodging": "{count, plural, one {# rezervácia ubytovania} other {# rezervácie ubytovania}}",
+		"delete_collection_transportation": "{count, plural, one {# rezervácia prepravy} other {# rezervácie prepravy}}",
+		"delete_collection_notes": "{count, plural, one {# poznámka} other {# poznámky}}",
+		"delete_collection_checklists": "{count, plural, one {# kontrolný zoznam} other {# kontrolné zoznamy}}",
+		"delete_collection_day_files": "{count, plural, one {# súbor zo dňa (aktivita, trasa alebo fotografia)} other {# súbory zo dňa (aktivity, trasy a fotografie)}}",
+		"delete_collection_comments": "{count, plural, one {# komentár} other {# komentáre}}",
+		"step_n_of_total": "Krok {n} z {total} · {name}",
+		"step_state_done": "hotovo",
+		"step_state_current": "aktuálny",
+		"step_state_upcoming": "nadchádzajúci",
+		"image_make_primary": "Nastaviť ako primárny",
+		"image_remove": "Odstrániť",
+		"image_removed": "Obrázok odstránený",
+		"image_remove_failed": "Nepodarilo sa odstrániť obrázok",
+		"primary_image_updated": "Primárny obrázok bol aktualizovaný",
+		"primary_image_update_failed": "Nepodarilo sa aktualizovať primárny obrázok",
+		"no_matches": "Žiadne zhody",
+		"expected_price": "Očakávaná cena",
+		"trail_delete_title": "Odstrániť {name}?",
+		"trail_delete_keeps_activities": "{count, plural, =0 {S touto trasou nie sú prepojené žiadne aktivity.} one {# aktivita zostáva neprepojená s touto trasou.} other {# aktivít zostáva neprepojených s touto trasou.}}"
 	},
 	"worldtravel": {
 		"country_list": "Zoznam krajín",
@@ -668,7 +709,12 @@
 		"about_region": "O regióne",
 		"show_less": "Zobraziť menej",
 		"show_more": "Zobraziť viac",
-		"all_locations_visited": "Všetky navštívené miesta!"
+		"all_locations_visited": "Všetky navštívené miesta!",
+		"your_locations_here": "Vaše miesta tu",
+		"see_all_locations": "Zobraziť všetkých {count} miest",
+		"no_visits_hint": "Ak pridáte lokalitu spolu s návštevou, automaticky sa tu označí.",
+		"marked_because_of_visit": "Označené na základe vašej návštevy v {location} ({date})",
+		"open_visit": "Otvoriť návštevu"
 	},
 	"auth": {
 		"username": "Používateľské meno",
@@ -941,7 +987,10 @@
 			"summary_instance_desc": "Povolené správcom servera",
 			"summary_personal": "Vaše integrácie",
 			"summary_personal_desc": "Prepojené s vaším účtom",
-			"update": "Aktualizovať"
+			"update": "Aktualizovať",
+			"test_connection": "Otestovať pripojenie",
+			"test_ok": "Pripojenie funguje.",
+			"test_failed": "Pripojenie nefunguje."
 		},
 		"invalid_code": "Neplatný kód",
 		"preferred_date_format": "Preferovaný formát dátumu",
@@ -1032,7 +1081,10 @@
 		"delete_account_travelers_keep": "Každý, kto navštívil niektoré z vašich miest, si uchováva vlastnú kópiu s údajmi o svojich návštevách.",
 		"public_profile_kept_copies": "{count, plural, one {Teraz máte vlastný záznam o # mieste, na ktoré ste cestovali, vrátane vašich návštev.} other {Teraz máte vlastné záznamy o # miestach, na ktoré ste cestovali, vrátane vašich návštev.}}",
 		"trip_emails": "Posielať e-maily o aktivitách na ceste (pridanie návštev, komentáre)",
-		"trip_emails_desc": "Vypnuté, naďalej však vidíte všetko v priečinku „Doručené“, ale žiadny e-mail sa neodosiela."
+		"trip_emails_desc": "Vypnuté, naďalej však vidíte všetko v priečinku „Doručené“, ale žiadny e-mail sa neodosiela.",
+		"privacy_make_private": "Nastaviť ako súkromné",
+		"delete_account_done": "Váš účet bol odstránený. Boli ste odhlásení.",
+		"collections_shared_with_you": "Zbierky zdieľané s vami"
 	},
 	"collection": {
 		"collection_created": "Zbierka bola úspešne vytvorená!",
@@ -1132,7 +1184,14 @@
 		"wrapup_dismiss": "Odmietnuť",
 		"trip_to_folder_title": "Zmeniť na priečinok",
 		"trip_to_folder_button": "Zmeniť na priečinok",
-		"trip_to_folder_confirm": "Chcete túto cestu zmeniť na priečinok? Vaše dni zostanú zachované a vrátia sa, ak ho znova zmeníte na cestu."
+		"trip_to_folder_confirm": "Chcete túto cestu zmeniť na priečinok? Vaše dni zostanú zachované a vrátia sa, ak ho znova zmeníte na cestu.",
+		"select_all": "Vybrať všetko",
+		"review_marked": "Označene ako navštívené: {count, plural, one {# miesto} other {# miesta}}.",
+		"review_skipped_no_day": "Vynechané {count, plural, one {# miesto} other {# miesta}}, bez dňa v pláne.",
+		"review_who_went": "Každý, koho vyberiete, sa zúčastní návštevy každej z {count, plural, one {# miesta} other {# miest}}, ktoré označíte.",
+		"review_mark_failed": "Nepodarilo sa označiť {name} ako navštívené: {error}",
+		"trip_timezone_unset": "Táto cesta zatiaľ nemá časové pásmo, takže plánované časy zobrazujú všetkým rovnaké hodiny. Vyberte si časové pásmo a nastavte ho.",
+		"existing_place_added": "Váše existujúce miesto {name} bolo pridané do tejto zbierky"
 	},
 	"notes": {
 		"note_deleted": "Poznámka bola úspešne odstránená!",
@@ -1211,7 +1270,8 @@
 		"departure_code": "Kód odchodu",
 		"departure_date": "Dátum odchodu",
 		"departure_timezone": "Časové pásmo odletu",
-		"codes": "Kódy"
+		"codes": "Kódy",
+		"save_failed": "Nepodarilo sa uložiť prepravu. Skúste to znova."
 	},
 	"lodging": {
 		"new_lodging": "Nové ubytovanie",
@@ -1297,7 +1357,9 @@
 			"users": "Prejsť na užívateľov",
 			"users_desc": "Prehliadať verejné profily",
 			"settings": "Prejsť na Nastavenia",
-			"settings_desc": "Správa účtu a preferencií"
+			"settings_desc": "Správa účtu a preferencií",
+			"dashboard": "Prejsť na Ovládací panel",
+			"dashboard_desc": "Prehľad vašich ciest a štatistík"
 		},
 		"empty_prompt_title": "Hľadať vo vašom AdventureLogu"
 	},
@@ -1376,7 +1438,8 @@
 		"show_controls": "Zobraziť ovládacie prvky mapy",
 		"new_location_here": "Nové miesto tu",
 		"hide_image_pins": "Skryť značky fotografií",
-		"show_image_pins": "Zobraziť značky fotografií"
+		"show_image_pins": "Zobraziť značky fotografií",
+		"activity_tracks": "Trasy aktivít"
 	},
 	"share": {
 		"shared": "Zdieľané",
@@ -1411,7 +1474,7 @@
 		"share_name": "Zdieľať {name}",
 		"role_for": "Rola pre {name}",
 		"role_editor_hint": "Editori môžu upravovať dni, miesta, poznámky, rezervácie a súbory.",
-		"role_viewer_hint": "Čitatelia si môžu prečítať celý plán, nemôžu ho však meniť.",
+		"role_viewer_hint": "Diváci si môžu prečítať celý plán, nemôžu ho však meniť.",
 		"has_access": "Má prístup",
 		"you": "Vy",
 		"remove_person": "Odstrániť {name}",
@@ -1448,7 +1511,7 @@
 		"role": "Rola",
 		"role_owner": "Vlastník",
 		"role_editor": "Editor",
-		"role_viewer": "Čitateľ",
+		"role_viewer": "Divák",
 		"remove": "Odstrániť",
 		"invite": "Pozvať",
 		"search_people": "Vyhľadať podľa mena alebo používateľského mena",
@@ -1534,7 +1597,16 @@
 		"role_editor_warning": "Ktokoľvek s týmto odkazom môže zmeniť plán.",
 		"add_to_visits_choose": "Vyberte návštevy, ktorých sa {name} zúčastnil. Dotyčný bude upozornený a môže sa zo zoznamu sám odstrániť.",
 		"already_on_visit": "{name} je už na tejto návšteve",
-		"add_to_n_visits": "{count, plural, =0 {Pridať k návštevám} one {Pridať k # návšteve} other {Pridať k # návštevám}}"
+		"add_to_n_visits": "{count, plural, =0 {Pridať k návštevám} one {Pridať k # návšteve} other {Pridať k # návštevám}}",
+		"group_visit_notes_hint": "Poznámky z návštev, na ktorých ste boli počas tejto cesty. Čitatelia ich uvidia iba vtedy, ak si môžu zobraziť váš profil.",
+		"role_chip_editor": "Editor",
+		"role_chip_viewer": "Divák · môže čítať a pripájať sa k návštevám",
+		"reset_link": "Odkaz na obnovenie",
+		"reset_link_title": "Resetovať nezverejnený odkaz?",
+		"reset_link_warning": "Ľudia s aktuálnym odkazom stratia prístup.",
+		"link_reset_done": "Nový odkaz je pripravený. Starý odkaz už nefunguje.",
+		"story_always_included": "Vždy zahrnuté: fotografie, názvy a dátumy pobytov a dopravy, poznámky k jednotlivým dňom.",
+		"group_visit_notes": "Poznámky z návštevy"
 	},
 	"profile": {
 		"member_since": "Člen od",
@@ -1693,7 +1765,9 @@
 		"next_trip_in": "Ďalší výlet o {days} dní",
 		"pending_invites": "Čakajúce pozvánky",
 		"my_collections": "Moje zbierky",
-		"view_profile": "Zobraziť profil"
+		"view_profile": "Zobraziť profil",
+		"new_trip": "Nová cesta",
+		"explore_map": "Preskúmať mapu"
 	},
 	"immich": {
 		"immich": "Immich",
@@ -1823,7 +1897,10 @@
 		"export_error": "Kalendár sa nepodarilo exportovať.",
 		"more_events": "+{count} ďalšie",
 		"type_stop": "Zastávky na ceste",
-		"type_activity": "Aktivity počas cesty"
+		"type_activity": "Aktivity počas cesty",
+		"download_trip_ics": "Stiahnuť kalendár (.ics)",
+		"trip_timezone": "Časové pásmo cesty",
+		"trip_timezone_desc": "Každá udalosť sa zobrazuje v časovom pásme cesty ({timezone})."
 	},
 	"locations": {
 		"location": "Miesto",
@@ -1832,7 +1909,11 @@
 		"my_locations": "Moje miesta",
 		"best_happened_at": "Najlepšie sa stalo o",
 		"name_required": "Meno je povinné",
-		"owned_by_collection_owner": "{owner} bude vlastniť toto miesto"
+		"owned_by_collection_owner": "{owner} bude vlastniť toto miesto",
+		"save_failed": "Nepodarilo sa uložiť miesto",
+		"add_to_collection_optional": "Pridať do zbierky (voliteľné)",
+		"no_collection": "Nie je v zbierke",
+		"public_owner_only": "Iba {owner} môže zmeniť to, či je toto miesto verejné."
 	},
 	"invites": {
 		"accepted": "Pozvánka prijatá",
@@ -2051,7 +2132,34 @@
 		"you_lowercase": "vy",
 		"log_with": "S {names}",
 		"change": "Zmeniť",
-		"change_who_went": "Zmeniť, kto sa zúčastnil"
+		"change_who_went": "Zmeniť, kto sa zúčastnil",
+		"night_of": "Noc {n} z {total}",
+		"visited_by_others": "Navštívené inými",
+		"visited_by": "Navštívili: {names}",
+		"visit_planned": "Naplánované",
+		"ask_editor_to_mark": "Požiadajte editora, aby to označil ako navštívené",
+		"remove_stop_title": "Odstrániť {name} z plánu?",
+		"remove_stop_keeps_visit_with": "Návšteva zo dňa {date} ({who}) zostáva v histórii tejto cesty.",
+		"remove_stop_keeps_visit": "Návšteva zo dňa {date} zostane v histórii tejto cesty.",
+		"remove_stop_keeps_visit_undated": "Jeho návšteva zostane v histórii tejto cesty.",
+		"remove_stop_delete_visit": "Vymažte tiež návštevu a jej fotografie, poznámky a aktivity",
+		"remove_stop_and_visit": "Odstrániť a vymazať návštevu",
+		"visit_undo_too_late": "Je už príliš neskoro na to, aby sa to dalo vrátiť späť. Návštevu teraz môže odstrániť už len vlastník miesta.",
+		"booked_not_on_day": "Rezervované {when} · nie v konkrétny deň",
+		"moved_records": "Presunuté: {names}",
+		"moved_records_more": "Presunuté: {names} +{count} ďalšie",
+		"day_n_after_trip": "Deň {n} · po ceste",
+		"all_day": "Celý deň",
+		"move_to_day": "Presunúť na deň…",
+		"move_to_today": "Presunúť na dnešok",
+		"position_in_day": "Pozícia v rámci dňa",
+		"position_first": "Prvý v daný deň",
+		"position_last": "Posledný v daný deň",
+		"delete_named_day_title": "Odstrániť {day}?",
+		"delete_named_day_body": "Tento deň má meno alebo popis, ktorý sa s ním stratí.",
+		"directions": "Pokyny",
+		"added_outside_trip": "Uložené medzi nápady, nie na konkrétny deň: začína sa to mimo termínov cesty.",
+		"added_not_placed": "Pridané do Nápadov, ale nepodarilo sa to zaradiť do dňa {n}. Z Nápadov to môžete presunúť."
 	},
 	"api_keys": {
 		"copied": "Skopírované!",
@@ -2093,7 +2201,8 @@
 		"share_externally": "Zdieľať externe",
 		"share_image_failed": "Nepodarilo sa vytvoriť zdieľaný obrázok",
 		"share_native": "Zdieľať…",
-		"share_native_failed": "Zdieľanie zlyhalo"
+		"share_native_failed": "Zdieľanie zlyhalo",
+		"unlisted_notice_collection": "Táto zbierka nie je verejne prístupná. Každý, kto má tento odkaz alebo QR kód, si môže prečítať jej príbeh."
 	},
 	"images": {
 		"map_pin_title": "Poloha fotografie",
@@ -2219,7 +2328,14 @@
 		"importing": "Import prebieha na pozadí.",
 		"failed": "Úloha sa nepodarila.",
 		"timeout": "Trvá to trochu dlhšie. Na serveri to stále beží, takže to skúste neskôr.",
-		"download_ready": "Váš súbor je pripravený."
+		"download_ready": "Váš súbor je pripravený.",
+		"recent_exports": "Nedávne exporty",
+		"recent_exports_desc": "Súbory, ktoré ste nedávno exportovali, zostanú istý čas k dispozícii na stiahnutie.",
+		"download": "Stiahnuť",
+		"expires_on": "Dostupné do {date}",
+		"kind_account_export": "Záloha účtu",
+		"kind_collection_archive": "Archív zbierky",
+		"kind_collection_pdf": "PDF zbierky"
 	},
 	"pdf_export": {
 		"title_trip": "Cestovný denník",
@@ -2311,13 +2427,14 @@
 		"tab_private_title": "Toto je ukážka príbehu",
 		"tab_private_owner": "Je to súkromné. Zverejnite to a získate odkaz, ktorý môže otvoriť ktokoľvek. Polohy zostávajú súkromné; zobrazí sa len to, čo sami povolíte.",
 		"tab_private_member": "Je to súkromné. Vlastník to môže zverejniť ako stránku, ktorú možno zdieľať.",
-		"load_failed": "Príbeh sa nepodarilo načítať."
+		"load_failed": "Príbeh sa nepodarilo načítať.",
+		"visit_on": "Návšteva zo dňa {date}"
 	},
 	"comments": {
 		"tab": "Diskusia",
 		"plan_title": "Komentáre k plánu",
 		"plan_hint": "Vidieť ich môžu len ľudia na tomto výlete. Označte niekoho pomocou @používateľské_meno.",
-		"plan_hint_viewer": "Tieto príspevky vidia len účastníci tohto výletu. Čitatelia môžu príspevky čítať, ale nemôžu ich komentovať.",
+		"plan_hint_viewer": "Tieto príspevky vidia len účastníci tohto výletu. Diváci môžu príspevky čítať, ale nemôžu ich komentovať.",
 		"plan_placeholder": "Podeľte sa o nápad, otázku alebo zmenu…",
 		"story_placeholder": "Povedzte niečo o tomto výlete…",
 		"reply_placeholder": "Odpovedať užívateľovi {name}…",
@@ -2353,7 +2470,10 @@
 		"unread": "Neprečítané",
 		"on_story": "k príbehu",
 		"on_plan": "k plánu",
-		"inbox_load_failed": "Nepodarilo sa načítať komentáre."
+		"inbox_load_failed": "Nepodarilo sa načítať komentáre.",
+		"anchor_removed": "{name} (odstránené)",
+		"removed_suffix": "(odstránené)",
+		"load_more": "Načítať ďalšie"
 	},
 	"activity": {
 		"title": "Aktivita",
@@ -2491,7 +2611,8 @@
 		"privacy_invites": "{count, plural, one {# pozvánka, na ktorú ste neodpovedali, bude zrušená.} other {# pozvánky, na ktoré ste neodpovedali, budú zrušené.}}",
 		"privacy_visits_deleted": "{count, plural, one {# návšteva, ktorú ste absolvovali iba vy, bola z pôvodného miesta odstránená.} other {# návštevy, ktoré ste absolvovali iba vy, boli z pôvodného miesta odstránené.}}",
 		"privacy_confirm": "Nastaviť profil ako súkromný?",
-		"others_keep_visits": "Všetkým ostatným zostávajú návštevy, na ktorých boli."
+		"others_keep_visits": "Všetkým ostatným zostávajú návštevy, na ktorých boli.",
+		"account_collection_copies": "Zbierky, ktorých ste členom, obsahujú {count, plural, one {# kópiu} other {# kópie}} vašich miest spolu s návštevami iných ľudí."
 	},
 	"copy_location": {
 		"you_have_visits": "{count, plural, one {Máte tu # návštevu.} other {Máte tu # návštevy.}} Čo by mala vaša kópia obsahovať?",
@@ -2542,7 +2663,11 @@
 		"only_traveler_warning": "Ak sa odstránite, táto návšteva sa vymaže",
 		"left_visits": "{count, plural, one {Boli ste odobratý z # návštevy.} other {Boli ste odobratý z # návštev.}}",
 		"deleted_visits": "{count, plural, one {Bola odstránená # návšteva, na ktorej ste boli iba vy.} other {Boli odstránené # návštevy, na ktorých ste boli iba vy.}}",
-		"skipped_visits": "{count, plural, one {# návšteva sa už zmenila, preto bola vynechaná.} other {# návštevy sa už zmenili, preto boli vynechané.}}"
+		"skipped_visits": "{count, plural, one {# návšteva sa už zmenila, preto bola vynechaná.} other {# návštevy sa už zmenili, preto boli vynechané.}}",
+		"deleted_trip": "{name} odstránil/a {trip}",
+		"accepted_invite": "{name} prijal/a vaše pozvanie na {trip}",
+		"declined_invite": "{name} odmietol/odmietla vaše pozvanie na {trip}",
+		"left_trip": "{name} opustil/a {trip}"
 	},
 	"api_errors": {
 		"visit_has_travelers": "Na tejto návšteve sa zúčastnili aj ďalší ľudia. Ak to chcete odstrániť, vymažte to pre všetkých.",
@@ -2555,7 +2680,8 @@
 		"traveler_removal_not_allowed": "Z návštevy môžu ostatné osoby odstrániť iba vlastníci daného miesta. Sami seba môžete z návštevy odstrániť aj vy.",
 		"visit_not_editable": "Túto návštevu nemôžete zmeniť: nemôžete zobraziť nikoho, kto sa na nej zúčastnil.",
 		"not_pending": "Pri tejto návšteve nie je čo potvrdiť.",
-		"visit_not_in_trip": "Jedna zo zvolených návštev nie je súčasťou tejto cesty."
+		"visit_not_in_trip": "Jedna zo zvolených návštev nie je súčasťou tejto cesty.",
+		"owner_not_in_collection": "Toto miesto patrí niekomu, kto v tejto zbierke nie je, takže ho nemožno pridať."
 	},
 	"visits": {
 		"who_was_there": "Kto sa zúčastnil",
@@ -2579,7 +2705,17 @@
 		"companions_hint": "Cestujete s niekým, kto nemá účet? Uveďte ho v poznámkach k návšteve.",
 		"selected_count": "{count} z {total} vybraných",
 		"did_you_go": "Do tejto návštevy ste boli pridaní ešte predtým, než sa uskutočnila. Zúčastnili ste sa jej?",
-		"not_confirmed": "zatiaľ nepotvrdené"
+		"not_confirmed": "zatiaľ nepotvrdené",
+		"marked_from_plan": "Návštevy v rámci tejto cesty sú vyznačené podľa plánu cesty.",
+		"from_trip": "Z {trip}",
+		"rated_visits": "{count, plural, one {# návšteva} other {# návštevy}}",
+		"visit_rating": "Vaše hodnotenie tejto návštevy",
+		"visit_cost": "Koľko to stálo",
+		"rate_stars": "{count, plural, one {# hviezdička} other {# hviezdičky}}",
+		"add_visit_details": "Pridať podrobnosti návštevy",
+		"add_photos": "Pridať fotografie",
+		"visit_photo": "Fotografia návštevy {number}",
+		"photo_from_visit": "Z návštevy zo dňa {date}"
 	},
 	"merge_copies": {
 		"banner": "{count, plural, one {V tejto ceste už máte # kópiu miesta.} other {V tejto ceste už máte # kópie miest.}}",
