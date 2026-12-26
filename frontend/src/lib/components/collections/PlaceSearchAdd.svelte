@@ -47,6 +47,8 @@
 		onAdded?: (location: Location, item?: CollectionItineraryItem) => void;
 		/** Offer a day picker so the place lands on a day of the plan. */
 		dayPicker?: boolean;
+		/** The day picked to begin with. Default: today's during the trip, else Ideas. */
+		initialDay?: number;
 		/** The user wants the full form; receives a prefilled location to edit. Hidden when not provided. */
 		onDetails?: (prefill: Location) => void;
 		/** Recenter a nearby search on the place. Hidden when not provided. */
@@ -60,6 +62,7 @@
 		onSelect,
 		onAdded,
 		dayPicker = false,
+		initialDay,
 		onDetails,
 		onSearchNearby,
 		class: className = ''
@@ -80,7 +83,7 @@
 	let descExpanded = $state(false);
 	const DESC_LIMIT = 220;
 	// Today's day while the trip is in progress, else Ideas ('').
-	const defaultDay = $derived(defaultPlanDay(collection) ?? '');
+	const defaultDay = $derived(defaultPlanDay(collection) ?? initialDay ?? '');
 	let dayIndex = $state<number | ''>(untrack(() => defaultDay));
 	const days = $derived(indexedDays(collection));
 	const dateFormat = $derived(dateFormatFromUser(user));

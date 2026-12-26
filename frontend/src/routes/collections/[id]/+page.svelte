@@ -1567,17 +1567,19 @@
 				<MergeCopiesBanner collectionId={collection.id} onmerged={refreshCollection} />
 			{/key}
 		{/if}
-		{#key collection.id}
-			<TripWrapUpBanner
-				{collection}
-				canModify={canModifyCollection}
-				canArchive={isOwner}
-				canReview={canSelectItems}
-				onreview={reviewUnvisited}
-				onviewstory={() => switchView('story')}
-				onarchive={toggleArchived}
-			/>
-		{/key}
+		{#if activeTab === 'plan'}
+			{#key collection.id}
+				<TripWrapUpBanner
+					{collection}
+					canModify={canModifyCollection}
+					canArchive={isOwner}
+					canReview={canSelectItems}
+					onreview={reviewUnvisited}
+					onviewstory={() => switchView('story')}
+					onarchive={toggleArchived}
+				/>
+			{/key}
+		{/if}
 		<!-- Main content, isolated so the map's and plan's own layers stay under the header's menus. -->
 		<div
 			class="isolate min-h-0 w-full flex-1 overflow-hidden px-3 py-3 max-lg:pb-0 sm:px-4 short:overflow-visible"

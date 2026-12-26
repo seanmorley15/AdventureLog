@@ -55,10 +55,15 @@ export function planSection(page: Page, section: number | 'global' | 'ideas') {
 	return page.locator(`#plan-section-${section}`);
 }
 
+/** An entry of the menu that is open inside `scope`. */
+export function menuEntry(scope: Locator, name: string) {
+	return scope.locator('.dropdown-content').getByRole('button', { name, exact: true });
+}
+
 /** Choose an entry from a section's "+" menu. */
 async function chooseFromAddMenu(section: Locator, item: string) {
 	await section.getByRole('button', { name: 'Add', exact: true }).click();
-	await section.getByRole('menuitem', { name: item, exact: true }).click();
+	await menuEntry(section, item).click();
 }
 
 /**
@@ -262,5 +267,5 @@ export async function dragRow(page: Page, row: Locator, to: Locator) {
 /** Run an entry from a row's "Item actions" menu. */
 export async function itemAction(row: Locator, action: string) {
 	await row.getByRole('button', { name: 'Item actions' }).click();
-	await row.getByRole('menuitem', { name: action }).click();
+	await menuEntry(row, action).click();
 }

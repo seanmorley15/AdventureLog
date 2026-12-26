@@ -3,10 +3,12 @@
 	import DeleteDayIcon from '~icons/mdi/calendar-remove';
 	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
+	import { tick, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import { flip } from 'svelte/animate';
 	import type { Attachment } from 'svelte/attachments';
+	import type { Component } from 'svelte';
 	import {
 		dragHandleZone,
 		SHADOW_ITEM_MARKER_PROPERTY_NAME,
@@ -29,15 +31,19 @@
 	} from '#lib/types.js';
 	import { addToast, type ToastAction } from '#lib/toasts.js';
 	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
-	import RemoveStopConfirm from './RemoveStopConfirm.svelte';
+	import RemoveFromPlanDialog from './RemoveFromPlanDialog.svelte';
+	import PlanDrawer from './PlanDrawer.svelte';
+	import PlaceSearchAdd from './PlaceSearchAdd.svelte';
+	import Menu from '#lib/components/shared/Menu.svelte';
+	import { checkoutDay, outOfTimeOrder, sortedByTime } from '#lib/collections/plan-labels.js';
 	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 	import { localTimeZone } from '#lib/dateUtils.js';
-	import { applyDropdownFlip, closeMenuAfterAction } from '#lib/utils/flipDropdown.js';
 	import { addedByCollaborator } from '#lib/collection-membership.js';
 	import { createEmptyLocation } from '#lib/location-draft.js';
 	import {
 		addDays,
+		canUnlinkPlace,
 		dayLink,
 		daysBetween,
 		errorMessage,
@@ -46,6 +52,8 @@
 		indexedDays,
 		initialPlanDay,
 		recordedVisitId,
+		removeChoices,
+		type RemoveChoice,
 		recordedVisit,
 		keepTripVisit,
 		withMarkedVisits,
@@ -86,21 +94,20 @@
 	import NoteModal from '#lib/components/NoteModal.svelte';
 	import ChecklistModal from '#lib/components/ChecklistModal.svelte';
 	import Plus from '~icons/mdi/plus';
-	import ChevronDown from '~icons/mdi/chevron-down';
+	import SortClock from '~icons/mdi/sort-clock-ascending-outline';
+	import MapSearch from '~icons/mdi/map-search-outline';
 	import LinkVariant from '~icons/mdi/link-variant';
 	import MapMarkerOutline from '~icons/mdi/map-marker-outline';
 	import BedOutline from '~icons/mdi/bed-outline';
 	import CarOutline from '~icons/mdi/car-outline';
 	import NoteTextOutline from '~icons/mdi/note-text-outline';
+	import NotesIcon from '~icons/mdi/notebook-outline';
 	import CheckboxMarkedOutline from '~icons/mdi/checkbox-marked-outline';
 	import Hiking from '~icons/mdi/hiking';
 	import RunFast from '~icons/mdi/run-fast';
 	import ImageMultipleOutline from '~icons/mdi/image-multiple-outline';
-	import RenameOutline from '~icons/mdi/rename-outline';
-	import TextBoxOutline from '~icons/mdi/text-box-outline';
 	import DotsVertical from '~icons/mdi/dots-vertical';
 	import Lightbulb from '~icons/mdi/lightbulb-outline';
-	import Earth from '~icons/mdi/earth';
 	import CalendarEdit from '~icons/mdi/calendar-edit';
 	import CalendarArrowRight from '~icons/mdi/calendar-arrow-right';
 	import CheckAll from '~icons/mdi/check-all';
@@ -121,6 +128,8 @@
 		onSelectDay?: (dayIndex: number) => void;
 		onHighlightDay?: (dayIndex: number | null) => void;
 		onOpenLink?: (scope: LinkScope) => void;
+		/** Ideas are listed, not just counted. */
+		ideasOpen?: boolean;
 	}
 
 	let {
@@ -132,7 +141,8 @@
 		selectedDay = null,
 		onSelectDay,
 		onHighlightDay,
-		onOpenLink
+		onOpenLink,
+		ideasOpen = $bindable(false)
 	}: Props = $props();
 
 	const planning = $derived(canModify && !readMode);
@@ -193,40 +203,6 @@
 		return (a.item?.order ?? 0) - (b.item?.order ?? 0);
 	}
 
-	function buildZones(): Record<string, PlanRow[]> {
-		const result: Record<string, PlanRow[]> = { global: [], ideas: [] };
-		for (const day of days) result[dayZone(day.id)] = [];
-		for (const item of collection.itinerary ?? []) {
-			const row = toRow(item);
-			const key = item.day ? dayZone(String(item.day)) : null;
-			if (item.is_global) result.global.push(row);
-			else if (key && result[key]) result[key].push(row);
-			else result.ideas.push(row);
-		}
-		for (const rows of Object.values(result)) rows.sort(byOrder);
-		return result;
-	}
-
-	// Writable derived: drag previews assign to it, and it rebuilds whenever the plan changes.
-	let zones = $derived(buildZones());
-
-	const continuing = $derived.by(() => {
-		const map = new Map<number, PlanRow[]>();
-		const spans = (collection.itinerary ?? [])
-			.filter(
-				(item) => item.day_index && item.span_end_index && item.span_end_index > item.day_index
-			)
-			.sort((a, b) => (a.day_index ?? 0) - (b.day_index ?? 0) || a.order - b.order);
-		for (const item of spans) {
-			const row = toRow(item);
-			for (let index = (item.day_index ?? 0) + 1; index <= (item.span_end_index ?? 0); index++) {
-				if (!map.has(index)) map.set(index, []);
-				map.get(index)!.push(row);
-			}
-		}
-		return map;
-	});
-
 	const unplaced = $derived.by(() => {
 		const placed = new Set(
 			(collection.itinerary ?? []).map((item) => `${placementType(item)}:${item.object_id}`)
@@ -247,19 +223,51 @@
 		return rows;
 	});
 
-	// Ideas can get long, so only the first few show until the user asks for all of them.
-	// The budget is shared by the draggable ideas and the "not on plan" rows below them.
-	const IDEAS_PREVIEW = 5;
-	let ideasExpanded = $state(false);
-	// Every row the Ideas list shows: ideas, the Ideas-level trails and activities, and unplaced items.
+	function buildZones(): Record<string, PlanRow[]> {
+		const result: Record<string, PlanRow[]> = { global: [], ideas: [] };
+		for (const day of days) result[dayZone(day.id)] = [];
+		for (const item of collection.itinerary ?? []) {
+			const row = toRow(item);
+			const key = item.day ? dayZone(String(item.day)) : null;
+			if (item.is_global) result.global.push(row);
+			else if (key && result[key]) result[key].push(row);
+			else result.ideas.push(row);
+		}
+		for (const rows of Object.values(result)) rows.sort(byOrder);
+		// Things in the collection that are nowhere on the plan are ideas too.
+		result.ideas.push(...unplaced);
+		return result;
+	}
+
+	// Writable derived: drag previews assign to it, and it rebuilds whenever the plan changes.
+	let zones = $derived(buildZones());
+
+	const continuing = $derived.by(() => {
+		const map = new Map<number, PlanRow[]>();
+		const onDays = (collection.itinerary ?? [])
+			.filter((item) => item.day_index)
+			.sort((a, b) => (a.day_index ?? 0) - (b.day_index ?? 0) || a.order - b.order);
+		for (const item of onDays) {
+			const row = toRow(item);
+			// A stay is also on the day it is checked out of.
+			const last = checkoutDay(row.type, row.object, item) ?? item.span_end_index ?? 0;
+			for (let index = (item.day_index ?? 0) + 1; index <= last; index++) {
+				if (!map.has(index)) map.set(index, []);
+				map.get(index)!.push(row);
+			}
+		}
+		return map;
+	});
+
+	// Every row the Ideas list shows, with the trails and activities that belong to no day.
 	let ideasFileRows = $state(0);
-	const ideasTotal = $derived(zones.ideas.length + ideasFileRows + unplaced.length);
-	// Only ideas and unplaced rows are cut by the preview, so only they decide whether it collapses.
-	const ideasCollapsible = $derived(zones.ideas.length + unplaced.length > IDEAS_PREVIEW);
-	const ideasCollapsed = $derived(ideasCollapsible && !ideasExpanded);
-	const ideasZoneLimit = $derived(ideasCollapsed ? IDEAS_PREVIEW : Infinity);
-	const unplacedLimit = $derived(
-		ideasCollapsed ? Math.max(0, IDEAS_PREVIEW - zones.ideas.length) : Infinity
+	const ideasTotal = $derived(zones.ideas.length + ideasFileRows);
+	const scheduled = $derived((collection.itinerary ?? []).some((item) => item.day_index));
+	let notesOpen = $state(false);
+	// With nothing on a day yet, the ideas are the plan so far.
+	if (untrack(() => !scheduled && zones.ideas.length > 0)) ideasOpen = true;
+	const isEmpty = $derived(
+		!collection.itinerary?.length && unplaced.length === 0 && !collection.day_trails?.length
 	);
 
 	function dayTitle(day: CollectionItineraryDay): string {
@@ -335,7 +343,10 @@
 		jumpFrame = requestAnimationFrame(step);
 	}
 
-	function jumpTo(id: string) {
+	async function jumpTo(id: string) {
+		if (id === 'ideas') ideasOpen = true;
+		if (id === 'global') notesOpen = true;
+		await tick();
 		const section = document.getElementById(`plan-section-${id}`);
 		const scroller = sectionsRoot ? nearestScroller(sectionsRoot) : null;
 		if (!section) return;
@@ -414,11 +425,10 @@
 		};
 	};
 
-	// Day-rail buttons keep a 24 px dot on a 32 px pitch; a pseudo-element gives each a 32 x 44 px
-	// hit area, overlapping its neighbours' slightly.
+	// Day-rail buttons are 40 px on touch layouts and 32 px beside the map.
 	const RAIL_HIT =
-		"group relative flex h-8 w-6 shrink-0 items-center justify-center before:absolute before:-inset-y-1.5 before:-inset-x-1 before:content-['']";
-	const RAIL_DOT = 'grid h-6 w-6 place-items-center rounded-full';
+		'group relative flex h-10 w-10 shrink-0 items-center justify-center lg:h-8 lg:w-8';
+	const RAIL_DOT = 'grid h-7 w-7 place-items-center rounded-full lg:h-6 lg:w-6';
 
 	const fitRail: Attachment<HTMLElement> = (node) => {
 		jumpNav = node;
@@ -604,7 +614,7 @@
 		type: PlanObjectType,
 		objectId: string,
 		payload: Partial<PlacementPayload> = {}
-	): Promise<boolean> {
+	): Promise<CollectionItineraryItem | null> {
 		const res = await send(`/api/collections/${collection.id}/itinerary-items/`, 'POST', {
 			content_type: type,
 			object_id: objectId,
@@ -616,8 +626,9 @@
 			start_time: payload.start_time ?? null,
 			end_time: payload.end_time ?? null
 		});
-		if (res.ok) applyItemResponse(res.data);
-		return res.ok;
+		if (!res.ok) return null;
+		applyItemResponse(res.data);
+		return res.data;
 	}
 
 	// ---------------------------------------------------------------- drag and drop
@@ -658,21 +669,31 @@
 		}, 0);
 	}
 
-	async function saveZones() {
-		const keys = [...pendingZones];
+	/** Send the order of the zones that changed. False when it was not saved. */
+	async function saveZones(): Promise<boolean> {
+		// Read before anything is saved: each answer rebuilds the zones.
+		const lists = [...pendingZones].map((key) => ({ key, rows: zones[key] ?? [] }));
 		pendingZones.clear();
 		dragging = false;
-		const entries = keys.flatMap((key) =>
-			(zones[key] ?? [])
-				.filter((row) => row.item && !isShadow(row))
-				.map((row, order) => ({
-					id: row.id,
-					day_index: zoneDayIndex(key),
-					is_global: key === 'global',
-					order
-				}))
-		);
-		if (!entries.length) return;
+		const entries: { id: string; day_index: number | null; is_global: boolean; order: number }[] =
+			[];
+		for (const { key, rows } of lists) {
+			const dayIndex = zoneDayIndex(key);
+			let order = 0;
+			for (const row of rows) {
+				if (isShadow(row)) continue;
+				let id = row.item ? row.id : null;
+				// Dragged from Ideas without a stop of its own yet: it gets one on this day.
+				if (!id && dayIndex && row.type) {
+					const made = await createPlacement(row.type, row.objectId, { day_index: dayIndex });
+					if (!made) return false;
+					id = String(made.id);
+				}
+				if (id)
+					entries.push({ id, day_index: dayIndex, is_global: key === 'global', order: order++ });
+			}
+		}
+		if (!entries.length) return true;
 		const res = await send<{
 			items: CollectionItineraryItem[];
 			updated_objects: (Lodging | Transportation | null)[];
@@ -684,6 +705,24 @@
 		} else if (res.status !== 409) {
 			await refetch(false);
 		}
+		return res.ok;
+	}
+
+	/** Put a day's rows in this order. */
+	function reorderDay(key: string, rows: PlanRow[]): Promise<boolean> {
+		zones = { ...zones, [key]: rows };
+		pendingZones.add(key);
+		return saveZones();
+	}
+
+	async function sortDay(day: CollectionItineraryDay) {
+		const key = dayZone(day.id);
+		const before = zones[key] ?? [];
+		if (!(await reorderDay(key, sortedByTime(before)))) return;
+		addToast('success', $t('itinerary.sorted_by_time', { values: { n: day.index } }), undefined, {
+			label: $t('collection.undo'),
+			run: async () => void (await reorderDay(key, before))
+		});
 	}
 
 	function zoneOptions(key: string, rows: PlanRow[]) {
@@ -693,6 +732,8 @@
 			type: key === 'global' ? 'global' : 'plan',
 			dragDisabled: !planning,
 			delayTouchStart: 250,
+			// Where the pointer is, not the middle of the wide row: that is what people aim with.
+			useCursorForDetection: true,
 			dropTargetStyle: {},
 			dropTargetClasses: ['ring-2', 'ring-primary', 'rounded-lg']
 		};
@@ -887,25 +928,79 @@
 		return false;
 	}
 
-	async function toggleOptional(row: PlanRow) {
-		if (!row.item) return;
-		const res = await send(
-			`/api/collections/${collection.id}/itinerary-items/${row.id}/`,
-			'PATCH',
-			{
-				is_optional: !row.item.is_optional
+	/** Move a stop to Ideas, with Undo back to its day and place. */
+	async function moveToIdeas(row: PlanRow) {
+		const item = row.item;
+		if (!item) return;
+		const url = `/api/collections/${collection.id}/itinerary-items/${item.id}/`;
+		const res = await send(url, 'PATCH', { day_index: null, is_global: false });
+		if (!res.ok) return;
+		applyItemResponse(res.data);
+		if (item.logged_visit) followVisits();
+		addToast('success', $t('itinerary.moved_to_ideas'), undefined, {
+			label: $t('collection.undo'),
+			run: async () => {
+				const back = await send(url, 'PATCH', {
+					day_index: item.day_index,
+					is_global: item.is_global,
+					...(item.span_end_index ? { span_end_index: item.span_end_index } : {}),
+					order: item.order
+				});
+				if (!back.ok) return;
+				applyItemResponse(back.data);
+				await refetch(false);
 			}
-		);
-		if (res.ok) applyItemResponse(res.data);
+		});
 	}
 
-	// A stop that was marked visited, while the confirm asks whether its visit goes too.
-	let removingStop = $state<PlanRow | null>(null);
+	// ---------------------------------------------------------------- removing
 
-	function removePlacement(row: PlanRow) {
-		if (row.type === 'location' && row.item?.logged_visit) {
-			if (!removingStop) removingStop = row;
-		} else void deletePlacement(row, false);
+	/** The row "Remove…" was chosen for, while the dialog asks how far it should go. */
+	let removing = $state<PlanRow | null>(null);
+
+	/** Other days this row's object is planned on. */
+	function otherStops(row: PlanRow): CollectionItineraryItem[] {
+		return (collection.itinerary ?? []).filter(
+			(item) =>
+				String(item.id) !== row.id &&
+				String(item.object_id) === row.objectId &&
+				placementType(item) === row.type &&
+				item.day_index &&
+				item.day_index !== row.item?.day_index
+		);
+	}
+
+	function askRemove(row: PlanRow) {
+		const choices = removeChoices(collection, row, currentUserUuid);
+		// Nothing planned is lost by taking an idea out, and Undo brings it back.
+		if (choices.length === 1 && choices[0] === 'collection') unlinking = row;
+		else removing = row;
+	}
+
+	async function remove(row: PlanRow, choice: RemoveChoice, deleteVisit: boolean) {
+		if (choice === 'day') await deletePlacement(row, deleteVisit);
+		else if (choice === 'collection') unlinking = row;
+		else if (row.type === 'location') deletingLocation = row;
+		else await deleteObject(row);
+		removing = null;
+	}
+
+	/** Delete a stay, journey, note or checklist for good. The dialog asked. */
+	async function deleteObject(row: PlanRow) {
+		if (!row.type || row.type === 'location') return;
+		const list = OBJECT_LISTS[row.type];
+		const path = row.type === 'lodging' ? 'lodgings' : list;
+		const res = await send(`/api/${path}/${row.objectId}/`, 'DELETE');
+		if (!res.ok) return;
+		collection = {
+			...collection,
+			[list]: ((collection[list] as PlanObject[] | undefined) ?? []).filter(
+				(entry) => String(entry.id) !== row.objectId
+			),
+			itinerary: (collection.itinerary ?? []).filter(
+				(item) => String(item.object_id) !== row.objectId
+			)
+		};
 	}
 
 	async function deletePlacement(row: PlanRow, deleteVisit: boolean) {
@@ -918,23 +1013,35 @@
 		if (!res.ok) return;
 		removeItem(row.id);
 		if (deleteVisit && visitId) replaceVisit(visitId, null);
+		const item = row.item;
+		addToast(
+			'success',
+			$t('itinerary.removed_from_day', { values: { n: item?.day_index ?? 1 } }),
+			undefined,
+			// A new stop would not have the visit, so a visited one has no Undo.
+			visitId || !item || !row.type
+				? undefined
+				: { label: $t('collection.undo'), run: async () => void (await placeAgain(row)) }
+		);
+	}
+
+	/** A stop like the one that was removed, on the same day unless another is given. */
+	function placeAgain(row: PlanRow, dayIndex = row.item?.day_index ?? null) {
+		const item = row.item!;
+		return createPlacement(row.type!, row.objectId, {
+			day_index: dayIndex,
+			...(item.span_end_index ? { span_end_index: item.span_end_index } : {}),
+			is_optional: item.is_optional,
+			start_time: item.start_time,
+			end_time: item.end_time
+		});
 	}
 
 	// The place being taken out of the trip. The dialog asks who that affects first.
 	let unlinking = $state<PlanRow | null>(null);
 
-	function removeFromCollection(row: PlanRow) {
-		// One removal at a time: while the dialog checks one, its menu item spins and the others wait.
-		if (!unlinking) unlinking = row;
-	}
-
 	// The place being deleted for good (its owner or the collaborator who added it).
 	let deletingLocation = $state<PlanRow | null>(null);
-	let deletePreviewLoading = $state(false);
-
-	function deleteLocation(row: PlanRow) {
-		if (!deletingLocation && !unlinking) deletingLocation = row;
-	}
 
 	/** Take a deleted place off this page: its stops go with it. The confirm said so. */
 	function dropLocation(row: PlanRow) {
@@ -974,7 +1081,7 @@
 	}
 
 	let placementEdit = $state<{
-		mode: 'edit' | 'add' | 'move';
+		mode: 'edit' | 'add';
 		row: PlanRow;
 		dayIndex: number | null;
 	} | null>(null);
@@ -983,7 +1090,7 @@
 		const target = placementEdit;
 		if (!target?.row.type) return false;
 		if (target.mode === 'add') {
-			return createPlacement(target.row.type, target.row.objectId, payload);
+			return Boolean(await createPlacement(target.row.type, target.row.objectId, payload));
 		}
 		const item = target.row.item;
 		if (!item) return false;
@@ -1082,74 +1189,180 @@
 	}
 
 	/**
-	 * Say which bookings and visits a day change moved: up to three names, then "+N more".
-	 * `undo` runs the inverse change (delete the new day, move it back, shift back).
+	 * Say what a day change did, and which bookings and visits it moved: up to three names, then
+	 * "+N more". `undo` runs the inverse change (delete the new day, move it back, shift back).
 	 */
-	function reportMoved(moved: MovedRecord[] | undefined, undo?: () => Promise<unknown>) {
-		if (!moved?.length) return;
+	function reportChange(done: string, moved: MovedRecord[] | undefined, undo?: () => unknown) {
+		const message = [done, movedText(moved)].filter(Boolean).join('. ');
+		if (!message) return;
+		const action = undo
+			? { label: $t('collection.undo'), run: async () => void (await undo()) }
+			: undefined;
+		addToast(done ? 'success' : 'info', message, undefined, action);
+	}
+
+	function movedText(moved: MovedRecord[] | undefined): string {
+		if (!moved?.length) return '';
 		const names = moved
 			.slice(0, 3)
 			.map((record) => record.name)
 			.join(', ');
 		const more = moved.length - 3;
-		const message =
-			more > 0
-				? $t('itinerary.moved_records_more', { values: { names, count: more } })
-				: $t('itinerary.moved_records', { values: { names } });
-		const action = undo
-			? { label: $t('collection.undo'), run: async () => void (await undo()) }
-			: undefined;
-		addToast('info', message, undefined, action);
+		return more > 0
+			? $t('itinerary.moved_records_more', { values: { names, count: more } })
+			: $t('itinerary.moved_records', { values: { names } });
 	}
 
 	/** Run a day change and say what it moved; the inverse of an Undo offers no Undo itself. */
 	async function dayChange(action: string, body: Record<string, unknown>) {
 		const res = await dayAction(action, body);
-		if (res.ok) reportMoved(res.data.moved);
+		if (res.ok) reportChange('', res.data.moved);
 		return res;
 	}
 
-	async function insertDay(position?: number) {
-		const res = await dayAction('days/insert', position ? { position } : {});
+	/** A new day, empty or a copy: say where the trip ends now, offer Undo, and show it. */
+	async function addDay(action: 'days/insert' | 'days/duplicate', body: Record<string, unknown>) {
+		const res = await dayAction(action, body);
 		if (!res.ok) return;
 		const newDay = res.data.day;
-		reportMoved(res.data.moved, async () => {
-			const inserted = days.find((day) => day.id === newDay);
-			if (inserted) await deleteDay(inserted);
-		});
+		reportChange(
+			collection.end_date
+				? $t('itinerary.day_added_until', { values: { date: shortDayDate(collection.end_date) } })
+				: $t('itinerary.day_added'),
+			res.data.moved,
+			async () => {
+				const added = days.find((day) => day.id === newDay);
+				if (added) await deleteDay(added, 'ideas', false);
+			}
+		);
+		const added = days.find((day) => day.id === newDay);
+		if (added) void jumpTo(String(added.index));
 	}
 
-	function duplicateDay(day: CollectionItineraryDay) {
-		void dayChange('days/duplicate', { day: day.id });
+	function insertDay(position?: number) {
+		return addDay('days/insert', position ? { position } : {});
 	}
 
 	async function moveDay(day: CollectionItineraryDay, position: number) {
 		const from = day.index;
 		const res = await dayAction('days/move', { day: day.id, position });
 		if (!res.ok) return;
-		reportMoved(
+		reportChange(
+			'',
 			res.data.moved,
 			from ? () => dayChange('days/move', { day: day.id, position: from }) : undefined
 		);
 	}
 
-	/** A day with a name or description asks before it is deleted; an unnamed day goes at once. */
-	let confirmingDay = $state<CollectionItineraryDay | null>(null);
-	function requestDeleteDay(day: CollectionItineraryDay) {
-		if (day.name?.trim() || day.description?.trim()) confirmingDay = day;
-		else void deleteDay(day);
+	/** Stops of a day that are on another day too. They go with the day; the others need a new place. */
+	function copiesOn(day: CollectionItineraryDay): PlanRow[] {
+		return (zones[dayZone(day.id)] ?? []).filter(
+			(row) =>
+				row.item &&
+				!row.item.logged_visit &&
+				!((row.item.span_end_index ?? 0) > (day.index ?? 0)) &&
+				otherStops(row).length > 0
+		);
 	}
 
-	async function deleteDay(day: CollectionItineraryDay) {
-		const res = await dayAction('days/delete', { day: day.id }, true);
-		if (res.ok) reportMoved(res.data.moved);
-		if (res.ok || res.status === 409) return;
+	/** Trails, activities and photos that belong to the day itself. */
+	function dayFileCount(day: CollectionItineraryDay): number {
+		const own = [...(collection.day_activities ?? []), ...(collection.day_trails ?? [])];
+		return (
+			own.filter((file) => file.day === day.id).length +
+			(collection.day_images ?? []).filter((image) => image.object_id === day.id).length
+		);
+	}
+
+	/** A day with something to lose asks first; an empty, unnamed one goes at once, with Undo. */
+	function requestDeleteDay(day: CollectionItineraryDay) {
+		const rows = zones[dayZone(day.id)] ?? [];
+		// A stay or journey that starts here moves on to the next day by itself.
+		const staying = rows.filter((row) => !((row.item?.span_end_index ?? 0) > (day.index ?? 0)));
+		const count = staying.length - copiesOn(day).length + dayFileCount(day);
+		if (count > 0 || rows.length > 0 || day.name?.trim() || day.description?.trim()) {
+			destinationChoice = 'ideas';
+			destinationPrompt = { kind: 'delete', day, count: Math.max(count, 0) };
+		} else void deleteDay(day);
+	}
+
+	/**
+	 * How to bring a deleted day back, or undefined when that would not restore it: files, visits
+	 * and stays across the day do not come back with their stops.
+	 */
+	function dayUndo(day: CollectionItineraryDay): (() => Promise<void>) | undefined {
+		const index = day.index ?? 1;
+		const rows = zones[dayZone(day.id)] ?? [];
+		const copies = new Set(copiesOn(day).map((row) => row.id));
+		const across = (continuing.get(index) ?? []).some(
+			(row) => (row.item?.span_end_index ?? 0) >= index
+		);
+		if (
+			across ||
+			dayFileCount(day) > 0 ||
+			rows.some((row) => row.item?.logged_visit || row.item?.span_end_index)
+		)
+			return undefined;
+		return async () => {
+			const res = await dayAction('days/insert', {
+				position: index,
+				name: day.name,
+				description: day.description
+			});
+			if (!res.ok || !rows.length) return;
+			const items = [];
+			for (const [order, row] of rows.entries()) {
+				const id = copies.has(row.id) ? (await placeAgain(row, index))?.id : row.id;
+				if (id) items.push({ id: String(id), day_index: index, is_global: false, order });
+			}
+			await send(`/api/collections/${collection.id}/itinerary/reorder/`, 'POST', { items });
+			await refetch(false);
+		};
+	}
+
+	/** Delete a day; its stops go to `destination` ("ideas" or a day's id). True when it is done. */
+	async function deleteDay(
+		day: CollectionItineraryDay,
+		destination?: string,
+		announce = true
+	): Promise<boolean> {
+		const undo = announce ? dayUndo(day) : undefined;
+		for (const copy of copiesOn(day)) {
+			const res = await send(
+				`/api/collections/${collection.id}/itinerary-items/${copy.id}/`,
+				'DELETE'
+			);
+			if (!res.ok) return false;
+			removeItem(copy.id);
+		}
+		const res = await dayAction(
+			'days/delete',
+			{ day: day.id, ...(destination ? destinationOf(destination) : {}) },
+			true
+		);
+		if (res.ok) {
+			if (announce) {
+				reportChange(
+					$t('itinerary.day_deleted', { values: { n: day.index } }),
+					res.data.moved,
+					undo
+				);
+			}
+			return true;
+		}
 		if (res.data?.code === 'destination_required') {
 			destinationChoice = 'ideas';
 			destinationPrompt = { kind: 'delete', day, count: res.data.item_count ?? 0 };
-		} else {
+		} else if (res.status !== 409) {
 			addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
 		}
+		return false;
+	}
+
+	function destinationOf(choice: string): Record<string, unknown> {
+		return choice === 'ideas'
+			? { destination: 'ideas' }
+			: { destination: 'day', target_day: choice };
 	}
 
 	const destinationDays = $derived.by(() => {
@@ -1163,18 +1376,18 @@
 		event.preventDefault();
 		const prompt = destinationPrompt;
 		if (!prompt) return;
-		const extra =
-			destinationChoice === 'ideas'
-				? { destination: 'ideas' }
-				: { destination: 'day', target_day: destinationChoice };
-		const res =
-			prompt.kind === 'delete'
-				? await dayAction('days/delete', { day: prompt.day.id, ...extra })
-				: await dayAction('duration', { ...prompt.body, ...extra });
+		if (prompt.kind === 'delete') {
+			if (await deleteDay(prompt.day, destinationChoice)) destinationPrompt = null;
+			return;
+		}
+		const res = await dayAction('duration', {
+			...prompt.body,
+			...destinationOf(destinationChoice)
+		});
 		if (res.ok) {
 			destinationPrompt = null;
-			if (prompt.kind === 'duration') editingDuration = false;
-			reportMoved(res.data.moved);
+			editingDuration = false;
+			reportChange('', res.data.moved);
 		}
 	}
 
@@ -1221,7 +1434,7 @@
 		const res = await dayAction('shift', { days: shifted }, true);
 		if (res.ok) {
 			shiftingDates = false;
-			reportMoved(res.data.moved, () => dayChange('shift', { days: -shifted }));
+			reportChange('', res.data.moved, () => dayChange('shift', { days: -shifted }));
 		} else if (res.status !== 409) {
 			addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
 		}
@@ -1242,7 +1455,7 @@
 		const res = await dayAction('duration', body, true);
 		if (res.ok) {
 			editingDuration = false;
-			reportMoved(res.data.moved);
+			reportChange('', res.data.moved);
 		} else if (res.data?.code === 'destination_required') {
 			destinationChoice = 'ideas';
 			destinationPrompt = {
@@ -1469,13 +1682,25 @@
 	let transportationDraft = $state<Transportation>(createEmptyTransportation());
 	const placedFromModal = new Set<string>();
 
+	const FIRST_STEPS = [
+		{ type: 'lodging', label: 'adventures.lodging', icon: BedOutline },
+		{ type: 'transportation', label: 'adventures.transportation', icon: CarOutline }
+	] as const;
+
 	const createDate = $derived.by(() => {
 		const index = createTarget?.dayIndex;
 		if (!index) return null;
 		return days.find((day) => day.index === index)?.date ?? null;
 	});
 
+	/** Open the list something is about to be added to, so it is seen arriving. */
+	function revealTarget(target: CreateTarget) {
+		if (target.isGlobal) notesOpen = true;
+		else if (!target.dayIndex) ideasOpen = true;
+	}
+
 	function startCreate(type: PlanObjectType, target: CreateTarget) {
+		revealTarget(target);
 		createTarget = target;
 		locationToEdit = null;
 		lodgingToEdit = null;
@@ -1600,112 +1825,76 @@
 
 <svelte:document onvisibilitychange={handleVisibilityChange} />
 
+{#snippet menuItem(label: string, run: () => void, close: () => void, Icon?: Component<any>)}
+	<li>
+		<button
+			type="button"
+			onclick={() => {
+				close();
+				run();
+			}}
+		>
+			{#if Icon}<Icon class="h-4 w-4 opacity-70" />{/if}
+			{label}
+		</button>
+	</li>
+{/snippet}
+
 {#snippet addMenu(target: CreateTarget)}
-	<div
-		class="dropdown dropdown-end relative z-50 focus-within:z-[200]"
-		role="group"
-		onpointerdown={(e) => applyDropdownFlip(e.currentTarget)}
+	{@const create = (type: PlanObjectType) => () => startCreate(type, target)}
+	<Menu
+		label={$t('adventures.add')}
+		triggerClass={['btn btn-sm btn-square', target.dayIndex ? 'btn-outline' : 'btn-ghost'].join(
+			' '
+		)}
 	>
-		<div
-			tabindex="0"
-			role="button"
-			class="btn btn-sm btn-square btn-outline"
-			aria-haspopup="menu"
-			title={$t('adventures.add')}
-			aria-label={$t('adventures.add')}
-		>
-			<Plus class="h-5 w-5" />
-		</div>
-		<ul
-			tabindex="-1"
-			class="dropdown-content menu z-[9999] w-60 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg max-h-[min(28rem,calc(100vh-2rem))] overflow-y-auto"
-			role="menu"
-			use:closeMenuAfterAction
-		>
-			<li>
-				<button
-					type="button"
-					role="menuitem"
-					class="font-medium"
-					onclick={() =>
-						onOpenLink?.(
-							target.isGlobal
-								? { kind: 'global' }
-								: target.dayIndex
-									? { kind: 'day', index: target.dayIndex }
-									: { kind: 'ideas' }
-						)}
-				>
-					<LinkVariant class="h-4 w-4 opacity-70" />
-					{$t('itinerary.add_existing')}
-				</button>
-			</li>
+		{#snippet trigger()}<Plus class="h-5 w-5" />{/snippet}
+		{#snippet children({ close })}
+			{@render menuItem(
+				$t('itinerary.add_existing'),
+				() => {
+					revealTarget(target);
+					onOpenLink?.(
+						target.isGlobal
+							? { kind: 'global' }
+							: target.dayIndex
+								? { kind: 'day', index: target.dayIndex }
+								: { kind: 'ideas' }
+					);
+				},
+				close,
+				LinkVariant
+			)}
 			<li class="menu-title pt-2">{$t('collection.create_new')}</li>
 			{#if !target.isGlobal}
-				<li>
-					<button type="button" role="menuitem" onclick={() => startCreate('location', target)}>
-						<MapMarkerOutline class="h-4 w-4 opacity-70" />
-						{$t('adventures.location')}
-					</button>
-				</li>
-				<li>
-					<button type="button" role="menuitem" onclick={() => startCreate('lodging', target)}>
-						<BedOutline class="h-4 w-4 opacity-70" />
-						{$t('adventures.lodging')}
-					</button>
-				</li>
-				<li>
-					<button
-						type="button"
-						role="menuitem"
-						onclick={() => startCreate('transportation', target)}
-					>
-						<CarOutline class="h-4 w-4 opacity-70" />
-						{$t('adventures.transportation')}
-					</button>
-				</li>
+				{@render menuItem($t('adventures.location'), create('location'), close, MapMarkerOutline)}
+				{@render menuItem($t('adventures.lodging'), create('lodging'), close, BedOutline)}
+				{@render menuItem(
+					$t('adventures.transportation'),
+					create('transportation'),
+					close,
+					CarOutline
+				)}
 			{/if}
-			<li>
-				<button type="button" role="menuitem" onclick={() => startCreate('note', target)}>
-					<NoteTextOutline class="h-4 w-4 opacity-70" />
-					{$t('adventures.note')}
-				</button>
-			</li>
-			<li>
-				<button type="button" role="menuitem" onclick={() => startCreate('checklist', target)}>
-					<CheckboxMarkedOutline class="h-4 w-4 opacity-70" />
-					{$t('adventures.checklist')}
-				</button>
-			</li>
+			{@render menuItem($t('adventures.note'), create('note'), close, NoteTextOutline)}
+			{@render menuItem(
+				$t('adventures.checklist'),
+				create('checklist'),
+				close,
+				CheckboxMarkedOutline
+			)}
 			{#if target.dayIndex}
+				{@const file = (kind: 'trail' | 'activity' | 'photos') => () =>
+					openFile(kind, target.dayIndex)}
 				<li class="menu-title pt-2">
 					{$t('itinerary.day_n', { values: { n: target.dayIndex } })}
 				</li>
-				<li>
-					<button type="button" role="menuitem" onclick={() => openFile('trail', target.dayIndex)}>
-						<Hiking class="h-4 w-4 opacity-70" />
-						{$t('itinerary.day_trail')}
-					</button>
-				</li>
-				<li>
-					<button
-						type="button"
-						role="menuitem"
-						onclick={() => openFile('activity', target.dayIndex)}
-					>
-						<RunFast class="h-4 w-4 opacity-70" />
-						{$t('itinerary.day_activity')}
-					</button>
-				</li>
-				<li>
-					<button type="button" role="menuitem" onclick={() => openFile('photos', target.dayIndex)}>
-						<ImageMultipleOutline class="h-4 w-4 opacity-70" />
-						{$t('itinerary.day_photos')}
-					</button>
-				</li>
+				{@render menuItem($t('itinerary.day_trail'), file('trail'), close, Hiking)}
+				{@render menuItem($t('itinerary.day_activity'), file('activity'), close, RunFast)}
+				{@render menuItem($t('itinerary.day_photos'), file('photos'), close, ImageMultipleOutline)}
 			{/if}
-		</ul>
-	</div>
+		{/snippet}
+	</Menu>
 {/snippet}
 
 {#snippet planRow(
@@ -1736,55 +1925,43 @@
 		onEditObject={editObject}
 		onViewObject={viewObject}
 		onEditPlacement={(target) =>
-			(placementEdit = { mode: 'edit', row: target, dayIndex: target.item?.day_index ?? null })}
-		onToggleOptional={toggleOptional}
-		onMovePlacement={(target) =>
-			(placementEdit = { mode: 'move', row: target, dayIndex: target.item?.day_index ?? null })}
+			(placementEdit = {
+				mode: target.item ? 'edit' : 'add',
+				row: target,
+				dayIndex: target.item?.day_index ?? null
+			})}
 		onMoveToDay={moveToDay}
+		onMoveToIdeas={moveToIdeas}
 		onAddAgain={(target) => (placementEdit = { mode: 'add', row: target, dayIndex: null })}
-		onRemove={removePlacement}
-		onRemoveFromCollection={removeFromCollection}
-		removingFromCollection={unlinking
-			? String(unlinking.objectId) === String(row.objectId)
-				? 'this'
-				: 'other'
-			: null}
-		onDeleteLocation={deleteLocation}
-		deletingLocation={deletingLocation && deletePreviewLoading
-			? String(deletingLocation.objectId) === String(row.objectId)
-			: false}
-		onAddToPlan={(target) => (placementEdit = { mode: 'add', row: target, dayIndex: null })}
+		onRemove={removeChoices(collection, row, currentUserUuid).length ? askRemove : undefined}
 	/>
 {/snippet}
 
-{#snippet zone(
-	key: string,
-	rows: PlanRow[],
-	projected: boolean,
-	emptyText: string,
-	limit: number = Infinity
-)}
-	<div class="relative">
+{#snippet zone(key: string, rows: PlanRow[], projected: boolean, emptyText: string, open = true)}
+	<div class={['relative', !open && 'h-full']}>
+		<!-- Closed, the rows stay in the DOM: the zone needs its full list while dragging, and still
+		     takes a drop anywhere on its line. -->
 		<div
-			class={['flex flex-col gap-2', rows.length === 0 && 'min-h-14']}
+			class={[
+				'flex flex-col gap-2 rounded-box',
+				!open ? 'h-full overflow-hidden' : rows.length === 0 && 'min-h-9'
+			]}
 			use:dragHandleZone={zoneOptions(key, rows)}
 			onconsider={(e) => handleConsider(key, e)}
 			onfinalize={(e) => handleFinalize(key, e)}
 		>
-			{#each rows as row, index (row.id)}
-				<!-- Rows past the limit stay in the DOM so the zone keeps its full list while dragging.
-				     A drag placeholder is never hidden, so the drop position stays visible. -->
+			{#each rows as row (row.id)}
 				<div
 					animate:flip={{ duration: prefersReducedMotion.current ? 0 : FLIP_MS }}
-					class={[isShadow(row) && 'opacity-40', index >= limit && !isShadow(row) && 'hidden']}
+					class={[isShadow(row) ? (open ? 'opacity-40' : 'h-full opacity-0') : !open && 'hidden']}
 				>
 					{@render planRow(row, { draggable: planning, projected })}
 				</div>
 			{/each}
 		</div>
-		{#if rows.length === 0}
+		{#if open && rows.length === 0}
 			<p
-				class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
+				class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-base-300 px-3 text-center text-sm text-base-content/70"
 			>
 				{emptyText}
 			</p>
@@ -1793,7 +1970,7 @@
 {/snippet}
 
 <div class="flex gap-2">
-	<div class="plan-sections min-w-0 flex-1 space-y-4" {@attach trackSections}>
+	<div class="plan-sections min-w-0 flex-1 space-y-3" {@attach trackSections}>
 		<!-- About the trip, and how the plan is shown. The page header has the dates. -->
 		{#if canSwitch || showTimezone || collection.description || collection.link}
 			<div class="@container space-y-1.5 rounded-xl bg-base-200 px-3 py-2">
@@ -1924,87 +2101,99 @@
 			</div>
 		{/if}
 
-		<!-- Trip-wide notes and checklists -->
-		{#if zones.global.length > 0 || planning}
-			<section
-				id="plan-section-global"
-				data-plan-section="global"
-				class="card border border-base-300 bg-base-200"
-			>
-				<div class="card-body gap-3 p-4 sm:p-5">
-					<div class="flex items-center gap-3">
-						<Earth class="icon-tile text-primary" />
-						<div class="min-w-0 flex-1">
-							<h3 class="text-lg font-bold">{$t('itinerary.trip_wide')}</h3>
-							<p class="text-sm opacity-70">{$t('itinerary.trip_wide_desc')}</p>
-						</div>
-						{#if planning}
-							{@render addMenu({ dayIndex: null, isGlobal: true })}
-						{/if}
+		{#if planning && isEmpty}
+			<section class="rounded-box border border-primary/40 bg-primary/5 p-4 sm:p-5">
+				<div class="flex items-start gap-3">
+					<MapSearch class="icon-tile text-primary" />
+					<div class="min-w-0">
+						<h3 class="text-lg leading-tight font-bold">{$t('itinerary.first_stop_title')}</h3>
+						<p class="text-sm text-base-content/70">{$t('itinerary.first_stop_desc')}</p>
 					</div>
-					{@render zone('global', zones.global, false, $t('itinerary.no_trip_context_items'))}
+				</div>
+				<PlaceSearchAdd
+					{collection}
+					{user}
+					dayPicker
+					initialDay={1}
+					class="relative z-20 mt-3"
+					onAdded={(location, item) => {
+						upsertObject('location', location);
+						if (item) upsertItems([item]);
+						else ideasOpen = true;
+					}}
+				/>
+				<div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+					<span class="text-base-content/70">{$t('itinerary.first_stop_or')}</span>
+					{#each FIRST_STEPS as step (step.type)}
+						<button
+							type="button"
+							class="btn btn-outline btn-sm"
+							onclick={() => startCreate(step.type, { dayIndex: 1, isGlobal: false })}
+						>
+							<step.icon class="h-4 w-4" />
+							{$t(step.label)}
+						</button>
+					{/each}
 				</div>
 			</section>
 		{/if}
 
-		<!-- Ideas -->
-		<section
-			id="plan-section-ideas"
-			data-plan-section="ideas"
-			class="card border border-base-300 bg-base-200"
-			class:ring-2={highlightKey === 'ideas'}
-			class:ring-primary={highlightKey === 'ideas'}
-		>
-			<div class="card-body gap-3 p-4 sm:p-5">
-				<div class="flex items-center gap-3">
-					<Lightbulb class="icon-tile text-warning" />
-					<div class="min-w-0 flex-1">
-						<h3 class="flex items-center gap-2 text-lg font-bold">
-							{$t('itinerary.ideas')}
-							{#if ideasTotal > 0}
-								<span class="badge badge-sm bg-base-100 font-medium">{ideasTotal}</span>
-							{/if}
-						</h3>
-						<p class="text-sm opacity-70">{$t('itinerary.ideas_desc')}</p>
-					</div>
-					{#if planning}
-						{@render addMenu({ dayIndex: null, isGlobal: false })}
+		<!-- What belongs to no day: one line each, so the days come first. -->
+		{#if planning || zones.global.length > 0 || ideasTotal > 0}
+			<div class="@container">
+				<div class="grid gap-2 @lg:grid-cols-2">
+					{#if planning || zones.global.length > 0}
+						<PlanDrawer
+							id="global"
+							title={$t('itinerary.trip_wide')}
+							hint={$t('itinerary.trip_wide_desc')}
+							icon={NotesIcon}
+							iconClass="text-primary"
+							count={zones.global.length}
+							bind:open={notesOpen}
+						>
+							{#snippet actions()}
+								{#if planning}{@render addMenu({ dayIndex: null, isGlobal: true })}{/if}
+							{/snippet}
+							{@render zone(
+								'global',
+								zones.global,
+								false,
+								$t('itinerary.trip_wide_empty'),
+								notesOpen
+							)}
+						</PlanDrawer>
+					{/if}
+					{#if planning || ideasTotal > 0}
+						<PlanDrawer
+							id="ideas"
+							title={$t('itinerary.ideas')}
+							hint={$t('itinerary.ideas_desc')}
+							icon={Lightbulb}
+							iconClass="text-warning"
+							count={ideasTotal}
+							highlighted={highlightKey === 'ideas'}
+							bind:open={ideasOpen}
+						>
+							{#snippet actions()}
+								{#if planning}{@render addMenu({ dayIndex: null, isGlobal: false })}{/if}
+							{/snippet}
+							{@render zone('ideas', zones.ideas, false, $t('itinerary.ideas_empty'), ideasOpen)}
+							<div class={[!ideasOpen && 'hidden']}>
+								<DayFileRows
+									bind:collection
+									day={null}
+									{canModify}
+									{readMode}
+									{anchored}
+									bind:rowCount={ideasFileRows}
+								/>
+							</div>
+						</PlanDrawer>
 					{/if}
 				</div>
-				{@render zone('ideas', zones.ideas, false, $t('itinerary.ideas_empty'), ideasZoneLimit)}
-				<DayFileRows
-					bind:collection
-					day={null}
-					{canModify}
-					{readMode}
-					{anchored}
-					bind:rowCount={ideasFileRows}
-				/>
-				{#if unplaced.length > 0}
-					<div class="space-y-2 pt-2">
-						<h4 class="field-label">
-							{$t('itinerary.not_on_plan')}
-						</h4>
-						{#each unplaced.slice(0, unplacedLimit) as row (row.id)}
-							{@render planRow(row, { draggable: false, projected: false })}
-						{/each}
-					</div>
-				{/if}
-				{#if ideasCollapsible}
-					<button
-						type="button"
-						class="btn btn-ghost btn-sm self-center gap-1"
-						aria-expanded={ideasExpanded}
-						onclick={() => (ideasExpanded = !ideasExpanded)}
-					>
-						<ChevronDown class={['h-4 w-4 transition-transform', ideasExpanded && 'rotate-180']} />
-						{ideasExpanded
-							? $t('collection.show_less')
-							: $t('collection.show_all_n', { values: { count: ideasTotal } })}
-					</button>
-				{/if}
 			</div>
-		</section>
+		{/if}
 
 		<!-- Days -->
 		{#each days as day (day.id)}
@@ -2015,27 +2204,31 @@
 			<section
 				id={`plan-section-${day.index}`}
 				data-plan-section={String(day.index)}
-				class="card border border-base-300 bg-base-200"
+				class="card border border-base-300 bg-base-200 transition-shadow"
 				class:ring-2={highlightKey === key || selectedDay === day.index}
 				class:ring-primary={highlightKey === key || selectedDay === day.index}
 			>
-				<div class="card-body gap-3 p-4 sm:p-5">
-					<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-						<div class="flex min-w-[8rem] flex-1 flex-wrap items-baseline gap-x-1.5">
-							<h3 class="shrink-0 text-base font-bold">
-								<button
-									type="button"
-									class="hover:text-primary"
-									onclick={() => onSelectDay?.(day.index ?? 0)}
-								>
-									{dayTitle(day)}
-								</button>
-							</h3>
+				<div class="card-body gap-2.5 p-3 sm:p-4">
+					<div class="flex flex-wrap items-start gap-x-3 gap-y-1">
+						<!-- The day's color and number, as on its pins. -->
+						<button
+							type="button"
+							class="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-lg text-lg font-bold text-white transition hover:brightness-110"
+							style:background={dayPinColor(day.index ?? 1)}
+							aria-label={$t('itinerary.show_day_on_map', { values: { n: day.index } })}
+							title={$t('itinerary.show_day_on_map', { values: { n: day.index } })}
+							aria-pressed={selectedDay === day.index}
+							onclick={() => onSelectDay?.(day.index ?? 0)}
+						>
+							{day.index}
+						</button>
+						<div class="min-w-0 flex-1">
 							{#if planning && dayFieldEditing(day, 'name')}
 								<input
 									type="text"
-									class="input input-xs h-7 w-40 max-w-[40%] border-base-300 bg-base-100"
-									placeholder={$t('adventures.name')}
+									class="input input-sm w-full bg-base-100"
+									placeholder={$t('itinerary.name_day')}
+									aria-label={$t('itinerary.name_day')}
 									value={day.name ?? ''}
 									{@attach focusField}
 									onblur={(e) => commitDayField(day, 'name', e.currentTarget.value)}
@@ -2043,81 +2236,64 @@
 										if (e.key === 'Enter' && !e.isComposing) e.currentTarget.blur();
 									}}
 								/>
-							{:else if day.name}
-								<span class="text-base-content/25" aria-hidden="true">·</span>
-								{#if planning}
-									<button
-										type="button"
-										class="max-w-[34%] truncate text-left text-sm font-medium hover:text-primary"
-										title={day.name}
-										onclick={() => openDayField(day.id, 'name')}
-									>
-										{day.name}
-									</button>
-								{:else}
-									<span class="max-w-[34%] truncate text-sm font-medium" title={day.name}
-										>{day.name}</span
-									>
-								{/if}
+							{:else}
+								<h3 class="leading-tight font-bold wrap-anywhere">
+									{#if planning && day.name}
+										<button
+											type="button"
+											class="cursor-pointer text-left hover:text-primary"
+											title={$t('itinerary.rename_day')}
+											onclick={() => openDayField(day.id, 'name')}
+										>
+											{day.name}
+										</button>
+									{:else}
+										{day.name || dayTitle(day)}
+									{/if}
+								</h3>
 							{/if}
-							{#if day.date}
-								<span class="text-base-content/25" aria-hidden="true">·</span>
-								<span class="shrink-0 text-sm text-base-content/70">{shortDayDate(day.date)}</span>
-								{#if day.date === tripDate}
-									<span class="badge badge-primary badge-sm shrink-0 self-center">
-										{$t('calendar.today')}
-									</span>
-								{/if}
-							{/if}
-							{#if planning && dayFieldEditing(day, 'description')}
-								<input
-									type="text"
-									class="input input-xs h-7 min-w-0 flex-1 border-base-300 bg-base-100"
-									placeholder={$t('itinerary.add_description')}
-									value={day.description ?? ''}
-									{@attach focusField}
-									onblur={(e) => commitDayField(day, 'description', e.currentTarget.value)}
-									onkeydown={(e) => {
-										if (e.key === 'Enter' && !e.isComposing) e.currentTarget.blur();
-									}}
-								/>
-							{:else if day.description}
-								<span class="text-base-content/25" aria-hidden="true">·</span>
-								{#if planning}
-									<button
-										type="button"
-										class="min-w-0 flex-1 truncate text-left text-sm text-base-content/70 hover:text-primary"
-										title={day.description}
-										onclick={() => openDayField(day.id, 'description')}
-									>
-										{day.description.replace(/\s+/g, ' ')}
-									</button>
-								{:else}
-									<span
-										class="min-w-0 flex-1 truncate text-sm text-base-content/70"
-										title={day.description}
-									>
-										{day.description.replace(/\s+/g, ' ')}
-									</span>
-								{/if}
+							{#if day.name || day.date}
+								<p class="flex flex-wrap items-center gap-x-1.5 text-sm text-base-content/70">
+									{[day.name && dayTitle(day), day.date && shortDayDate(day.date)]
+										.filter(Boolean)
+										.join(' · ')}
+									{#if day.date === tripDate}
+										<span class="badge badge-primary badge-sm">{$t('calendar.today')}</span>
+									{/if}
+								</p>
 							{/if}
 						</div>
 
 						{#if canModify}
 							<div class="ml-auto flex shrink-0 items-center gap-1">
+								{#if planning && outOfTimeOrder(rows)}
+									<button
+										type="button"
+										class="btn btn-sm btn-ghost gap-1 max-sm:px-2"
+										aria-label={$t('itinerary.sort_by_time')}
+										title={$t('itinerary.sort_by_time')}
+										disabled={saving}
+										onclick={() => sortDay(day)}
+									>
+										<SortClock class="h-5 w-5 sm:h-4 sm:w-4" />
+										<span class="max-sm:hidden">{$t('itinerary.sort_by_time')}</span>
+									</button>
+								{/if}
 								{#if loggable > 0 && logDayPromptFor !== day.id}
 									<button
 										type="button"
-										class="btn btn-sm btn-ghost gap-1"
+										class="btn btn-sm btn-ghost gap-1 max-sm:px-2"
+										aria-label={$t('itinerary.log_day')}
+										title={$t('itinerary.log_day')}
 										disabled={loggingDay === day.id}
 										onclick={() => logDay(day)}
 									>
 										{#if loggingDay === day.id}
 											<span class="loading loading-spinner loading-xs"></span>
 										{:else}
-											<CheckAll class="h-4 w-4" />
+											<CheckAll class="h-5 w-5 sm:h-4 sm:w-4" />
 										{/if}
-										{$t('itinerary.log_day')}
+										<span class="max-sm:hidden">{$t('itinerary.log_day')}</span>
 									</button>
 									{#if oneTapDay}
 										<span class="text-xs text-base-content/70">
@@ -2140,136 +2316,97 @@
 									{/if}
 								{/if}
 								{#if planning}
-									{#if !day.name && !dayFieldEditing(day, 'name')}
-										<button
-											type="button"
-											class="btn btn-sm btn-square btn-ghost tooltip tooltip-bottom max-sm:hidden"
-											aria-label={$t('adventures.name')}
-											data-tip={$t('adventures.name')}
-											onclick={() => openDayField(day.id, 'name')}
-										>
-											<RenameOutline class="h-4 w-4" />
-										</button>
-									{/if}
-									{#if !day.description && !dayFieldEditing(day, 'description')}
-										<button
-											type="button"
-											class="btn btn-sm btn-square btn-ghost tooltip tooltip-bottom max-sm:hidden"
-											aria-label={$t('itinerary.add_description')}
-											data-tip={$t('itinerary.add_description')}
-											onclick={() => openDayField(day.id, 'description')}
-										>
-											<TextBoxOutline class="h-4 w-4" />
-										</button>
-									{/if}
 									{@render addMenu({ dayIndex: day.index ?? null, isGlobal: false })}
-									<div
-										class="dropdown dropdown-end relative z-50 focus-within:z-[200]"
-										role="group"
-										onpointerdown={(e) => applyDropdownFlip(e.currentTarget)}
-									>
-										<div
-											tabindex="0"
-											role="button"
-											class="btn btn-sm btn-square btn-ghost"
-											aria-label={$t('itinerary.day_actions')}
-											title={$t('itinerary.day_actions')}
-										>
-											<DotsVertical class="h-5 w-5" />
-										</div>
-										<ul
-											tabindex="-1"
-											class="dropdown-content menu z-[9999] w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg max-h-[min(24rem,calc(100vh-2rem))] overflow-y-auto"
-											role="menu"
-											use:closeMenuAfterAction
-										>
-											{#if !day.name && !dayFieldEditing(day, 'name')}
-												<li class="sm:hidden">
+									{@const index = day.index ?? 1}
+									<Menu label={$t('itinerary.day_actions')}>
+										{#snippet trigger()}<DotsVertical class="h-5 w-5" />{/snippet}
+										{#snippet children({ close })}
+											{@render menuItem(
+												$t(day.name ? 'itinerary.rename_day' : 'itinerary.name_day'),
+												() => openDayField(day.id, 'name'),
+												close
+											)}
+											{@render menuItem(
+												$t(
+													day.description
+														? 'itinerary.edit_description'
+														: 'itinerary.add_description'
+												),
+												() => openDayField(day.id, 'description'),
+												close
+											)}
+											<li class="my-1 h-px bg-base-300" role="separator"></li>
+											{@render menuItem(
+												$t('itinerary.insert_day_before'),
+												() => insertDay(index),
+												close
+											)}
+											{@render menuItem(
+												$t('itinerary.insert_day_after'),
+												() => insertDay(index + 1),
+												close
+											)}
+											{@render menuItem(
+												$t('itinerary.duplicate_day'),
+												() => addDay('days/duplicate', { day: day.id }),
+												close
+											)}
+											{#if index > 1}
+												{@render menuItem(
+													$t('itinerary.move_day_earlier'),
+													() => moveDay(day, index - 1),
+													close
+												)}
+											{/if}
+											{#if index < dayCount}
+												{@render menuItem(
+													$t('itinerary.move_day_later'),
+													() => moveDay(day, index + 1),
+													close
+												)}
+											{/if}
+											{@render menuItem(
+												$t('itinerary.copy_day_link'),
+												() => copyDayLink(day),
+												close
+											)}
+											{#if dayCount > 1}
+												<li class="my-1 h-px bg-base-300" role="separator"></li>
+												<li>
 													<button
 														type="button"
-														role="menuitem"
-														onclick={() => openDayField(day.id, 'name')}
+														class="text-error"
+														onclick={() => {
+															close();
+															requestDeleteDay(day);
+														}}
 													>
-														{$t('adventures.name')}
+														{$t('itinerary.delete_day')}…
 													</button>
 												</li>
 											{/if}
-											{#if !day.description && !dayFieldEditing(day, 'description')}
-												<li class="sm:hidden">
-													<button
-														type="button"
-														role="menuitem"
-														onclick={() => openDayField(day.id, 'description')}
-													>
-														{$t('itinerary.add_description')}
-													</button>
-												</li>
-											{/if}
-											<li>
-												<button
-													type="button"
-													role="menuitem"
-													onclick={() => insertDay(day.index ?? 1)}
-												>
-													{$t('itinerary.insert_day_before')}
-												</button>
-											</li>
-											<li>
-												<button
-													type="button"
-													role="menuitem"
-													onclick={() => insertDay((day.index ?? 0) + 1)}
-												>
-													{$t('itinerary.insert_day_after')}
-												</button>
-											</li>
-											<li>
-												<button type="button" role="menuitem" onclick={() => duplicateDay(day)}>
-													{$t('itinerary.duplicate_day')}
-												</button>
-											</li>
-											<li>
-												<button type="button" role="menuitem" onclick={() => copyDayLink(day)}>
-													{$t('itinerary.copy_day_link')}
-												</button>
-											</li>
-											<li>
-												<button
-													type="button"
-													role="menuitem"
-													disabled={day.index === 1}
-													onclick={() => moveDay(day, (day.index ?? 1) - 1)}
-												>
-													{$t('itinerary.move_day_earlier')}
-												</button>
-											</li>
-											<li>
-												<button
-													type="button"
-													role="menuitem"
-													disabled={day.index === dayCount}
-													onclick={() => moveDay(day, (day.index ?? 0) + 1)}
-												>
-													{$t('itinerary.move_day_later')}
-												</button>
-											</li>
-											<li>
-												<button
-													type="button"
-													role="menuitem"
-													class="text-error"
-													disabled={dayCount <= 1}
-													onclick={() => requestDeleteDay(day)}
-												>
-													{$t('itinerary.delete_day')}
-												</button>
-											</li>
-										</ul>
-									</div>
+										{/snippet}
+									</Menu>
 								{/if}
 							</div>
 						{/if}
 					</div>
+
+					{#if planning && dayFieldEditing(day, 'description')}
+						<textarea
+							class="textarea w-full bg-base-100"
+							rows="3"
+							placeholder={$t('itinerary.add_description')}
+							aria-label={$t('itinerary.add_description')}
+							value={day.description ?? ''}
+							{@attach focusField}
+							onblur={(e) => commitDayField(day, 'description', e.currentTarget.value)}
+						></textarea>
+					{:else if day.description}
+						<p class="text-sm whitespace-pre-line text-base-content/80 wrap-anywhere">
+							{day.description}
+						</p>
+					{/if}
 
 					{#if logDayPromptFor === day.id}
 						<form
@@ -2377,13 +2514,13 @@
 	</div>
 
 	{#if days.length > 0}
-		<div class="w-8 shrink-0">
+		<div class="w-10 shrink-0 lg:w-8">
 			<nav
-				class="day-rail sticky top-2 z-30 short:top-[calc(var(--navbar-height)+0.5rem)] flex w-8 flex-col items-center overflow-x-hidden overflow-y-auto rounded-full border border-base-300 bg-base-100/90 px-1 py-1.5 shadow-lg backdrop-blur-lg"
+				class="day-rail sticky top-2 z-30 short:top-[calc(var(--navbar-height)+0.5rem)] flex w-10 flex-col items-center overflow-x-hidden lg:w-8 overflow-y-auto rounded-full border border-base-300 bg-base-100/90 px-1 py-1.5 shadow-lg backdrop-blur-lg"
 				aria-label={$t('itinerary.jump_to_day')}
 				{@attach fitRail}
 			>
-				{#if zones.global.length > 0 || planning}
+				{#if planning || zones.global.length > 0}
 					<button
 						type="button"
 						data-jump="global"
@@ -2402,31 +2539,33 @@
 									: 'group-hover:bg-base-200'
 							]}
 						>
-							<Earth class="h-3.5 w-3.5" />
+							<NotesIcon class="h-3.5 w-3.5" />
 						</span>
 					</button>
 				{/if}
-				<button
-					type="button"
-					data-jump="ideas"
-					class={RAIL_HIT}
-					aria-current={activeSection === 'ideas' ? 'true' : undefined}
-					title={jumpLabel('ideas')}
-					onmousedown={(e) => e.preventDefault()}
-					onclick={() => jumpTo('ideas')}
-				>
-					<span
-						class={[
-							RAIL_DOT,
-							'text-warning',
-							activeSection === 'ideas'
-								? 'bg-warning/15 ring-2 ring-warning'
-								: 'group-hover:bg-base-200'
-						]}
+				{#if planning || ideasTotal > 0}
+					<button
+						type="button"
+						data-jump="ideas"
+						class={RAIL_HIT}
+						aria-current={activeSection === 'ideas' ? 'true' : undefined}
+						title={jumpLabel('ideas')}
+						onmousedown={(e) => e.preventDefault()}
+						onclick={() => jumpTo('ideas')}
 					>
-						<Lightbulb class="h-3.5 w-3.5" />
-					</span>
-				</button>
+						<span
+							class={[
+								RAIL_DOT,
+								'text-warning',
+								activeSection === 'ideas'
+									? 'bg-warning/15 ring-2 ring-warning'
+									: 'group-hover:bg-base-200'
+							]}
+						>
+							<Lightbulb class="h-3.5 w-3.5" />
+						</span>
+					</button>
+				{/if}
 				{#each days as day (day.id)}
 					{@const id = String(day.index)}
 					<button
@@ -2471,89 +2610,92 @@
 {#if destinationPrompt}
 	<AppDialog
 		size="sm"
-		icon={MoveStopsIcon}
-		title={$t('itinerary.destination_title')}
+		icon={destinationPrompt.kind === 'delete' ? DeleteDayIcon : MoveStopsIcon}
+		tone={destinationPrompt.kind === 'delete' ? 'error' : 'primary'}
+		title={destinationPrompt.kind === 'delete'
+			? $t('itinerary.delete_day_title', { values: { n: destinationPrompt.day.index } })
+			: $t('itinerary.destination_title')}
 		busy={saving}
 		onClose={() => (destinationPrompt = null)}
 	>
 		<form id="destination-form" class="space-y-4" onsubmit={resolveDestination}>
-			<p class="text-base-content/80">
-				{destinationPrompt.kind === 'delete'
-					? $t('itinerary.destination_desc_day', { values: { count: destinationPrompt.count } })
-					: $t('itinerary.destination_desc_days', {
-							values: {
-								count: destinationPrompt.removed,
-								stopCount: destinationPrompt.dayIndexes.length,
-								days: destinationPrompt.dayIndexes.join(', ')
-							}
-						})}
-			</p>
-			<select
-				class="select w-full"
-				aria-label={$t('itinerary.destination_title')}
-				bind:value={destinationChoice}
-			>
-				<option value="ideas">{$t('itinerary.ideas')}</option>
-				{#each destinationDays as day (day.id)}
-					<option value={day.id}>{dayTitle(day)}</option>
-				{/each}
-			</select>
+			{#if destinationPrompt.kind === 'duration'}
+				<p class="text-base-content/80">
+					{$t('itinerary.destination_desc_days', {
+						values: {
+							count: destinationPrompt.removed,
+							stopCount: destinationPrompt.dayIndexes.length,
+							days: destinationPrompt.dayIndexes.join(', ')
+						}
+					})}
+				</p>
+			{:else if destinationPrompt.day.name?.trim() || destinationPrompt.day.description?.trim()}
+				<p class="text-base-content/80">
+					{#if destinationPrompt.day.name}<strong>{destinationPrompt.day.name}</strong>.{/if}
+					{$t('itinerary.delete_day_text_lost')}
+				</p>
+			{/if}
+			{#if destinationPrompt.kind === 'delete' && copiesOn(destinationPrompt.day).length > 0}
+				<p class="text-base-content/80">{$t('itinerary.delete_day_copies')}</p>
+			{/if}
+			{#if destinationPrompt.kind === 'duration' || destinationPrompt.count > 0}
+				<label class="block">
+					{#if destinationPrompt.kind === 'delete'}
+						<span class="field-label">
+							{$t('itinerary.delete_day_move', { values: { count: destinationPrompt.count } })}
+						</span>
+					{/if}
+					<select
+						class="select w-full"
+						aria-label={destinationPrompt.kind === 'duration'
+							? $t('itinerary.destination_title')
+							: undefined}
+						bind:value={destinationChoice}
+					>
+						<option value="ideas">{$t('itinerary.ideas')}</option>
+						{#each destinationDays as day (day.id)}
+							<option value={day.id}>
+								{[dayTitle(day), day.date && shortDayDate(day.date), day.name]
+									.filter(Boolean)
+									.join(' · ')}
+							</option>
+						{/each}
+					</select>
+				</label>
+			{/if}
 		</form>
 		{#snippet footer({ close })}
 			<button type="button" class="btn btn-outline" disabled={saving} onclick={close}
 				>{$t('adventures.cancel')}</button
 			>
-			<button type="submit" form="destination-form" class="btn btn-primary" disabled={saving}>
-				{$t('itinerary.apply')}
-			</button>
-		{/snippet}
-	</AppDialog>
-{/if}
-
-{#if confirmingDay}
-	{@const day = confirmingDay}
-	<AppDialog
-		size="sm"
-		tone="error"
-		icon={DeleteDayIcon}
-		title={$t('itinerary.delete_named_day_title', { values: { day: dayTitle(day) } })}
-		onClose={() => (confirmingDay = null)}
-	>
-		{#if day.description?.trim()}<p class="mb-3">{day.description}</p>{/if}
-		<p class="text-base-content/80">{$t('itinerary.delete_named_day_body')}</p>
-		{#snippet footer({ close })}
-			<button type="button" class="btn btn-outline" onclick={close}
-				>{$t('adventures.cancel')}</button
-			>
 			<button
-				type="button"
-				class="btn btn-error"
-				onclick={() => {
-					// ``day`` follows ``confirmingDay``: read it before closing.
-					const asked = day;
-					confirmingDay = null;
-					void deleteDay(asked);
-				}}
+				type="submit"
+				form="destination-form"
+				class={['btn', destinationPrompt?.kind === 'delete' ? 'btn-error' : 'btn-primary']}
+				disabled={saving}
 			>
-				{$t('itinerary.delete_day')}
+				{destinationPrompt?.kind === 'delete' ? $t('itinerary.delete_day') : $t('itinerary.apply')}
 			</button>
 		{/snippet}
 	</AppDialog>
 {/if}
 
-{#if removingStop}
-	<RemoveStopConfirm
-		name={removingStop?.object?.name ?? ''}
-		visit={recordedVisit(collection, removingStop?.item)}
-		canDelete={Boolean(
-			currentUserUuid && (removingStop?.object as Location | null)?.user?.uuid === currentUserUuid
+{#if removing}
+	{@const row = removing}
+	<RemoveFromPlanDialog
+		name={row.object?.name ?? $t('itinerary.item_not_found')}
+		choices={removeChoices(collection, row, currentUserUuid)}
+		dayIndex={row.item?.day_index ?? null}
+		onOtherDays={otherStops(row).length > 0}
+		isLocation={row.type === 'location'}
+		visited={Boolean(row.item?.logged_visit)}
+		visit={recordedVisit(collection, row.item)}
+		canDeleteVisit={Boolean(
+			currentUserUuid && (row.object as Location | null)?.user?.uuid === currentUserUuid
 		)}
-		onconfirm={(deleteVisit) => {
-			const row = removingStop;
-			removingStop = null;
-			if (row) void deletePlacement(row, deleteVisit);
-		}}
-		oncancel={() => (removingStop = null)}
+		busy={saving}
+		onconfirm={(choice, deleteVisit) => void remove(row, choice, deleteVisit)}
+		onclose={() => (removing = null)}
 	/>
 {/if}
 
@@ -2573,7 +2715,8 @@
 				deletingLocation = row;
 				unlinking = null;
 			}}
-			quietPlacements={1}
+			quietPlacements={Infinity}
+			ideasOnly={!row.item?.day_index && otherStops(row).length === 0}
 			onunlinked={(_removed, undo) => unlinked(row, undo)}
 			onrelinked={() => relinked(row)}
 			onclose={() => (unlinking = null)}
@@ -2587,7 +2730,6 @@
 		<LocationDeleteConfirm
 			location={row.object as Location}
 			meUuid={currentUserUuid}
-			bind:loading={deletePreviewLoading}
 			ondeleted={() => dropLocation(row)}
 			onclose={() => (deletingLocation = null)}
 		/>
@@ -2603,6 +2745,11 @@
 		initialDayIndex={placementEdit.dayIndex}
 		onSave={savePlacement}
 		onClose={() => (placementEdit = null)}
+		onEditRecord={() => {
+			const row = placementEdit?.row;
+			placementEdit = null;
+			if (row) editObject(row);
+		}}
 	/>
 {/if}
 

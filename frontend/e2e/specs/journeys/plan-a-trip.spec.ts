@@ -140,9 +140,9 @@ test('plan a trip to Paris', async ({ page }) => {
 		);
 		await expect.poll(order).toEqual([before[1], before[0]]);
 
-		// Move the Eiffel Tower to day 3 through its "Edit placement" dialog.
-		await itemAction(planRow(planSection(page, 1), 'Eiffel Tower'), 'Edit placement');
-		const dialog = page.getByRole('dialog', { name: 'Edit placement' }).last();
+		// Move the Eiffel Tower to day 3 through its "Day and time" dialog.
+		await itemAction(planRow(planSection(page, 1), 'Eiffel Tower'), 'Day and time…');
+		const dialog = page.getByRole('dialog', { name: 'Day and time' }).last();
 		await dialog
 			.getByRole('radiogroup', { name: 'Jump to a day' })
 			.getByRole('radio', { name: /^Day 3\b/ })
@@ -155,7 +155,7 @@ test('plan a trip to Paris', async ({ page }) => {
 
 	await test.step('edit the checklist and the note', async () => {
 		// Tick two packing items.
-		await itemAction(planRow(planSection(page, 'global'), 'Packing'), 'Edit details');
+		await itemAction(planRow(planSection(page, 'global'), 'Packing'), 'Edit');
 		const checklist = page.getByRole('dialog').last();
 		await tickChecklistItem(checklist, 0);
 		await tickChecklistItem(checklist, 1);
@@ -164,7 +164,7 @@ test('plan a trip to Paris', async ({ page }) => {
 		await expect(planRow(planSection(page, 'global'), 'Packing')).toContainText('2/4');
 
 		// Rename the note.
-		await itemAction(planRow(planSection(page, 2), 'Book the Seine cruise'), 'Edit details');
+		await itemAction(planRow(planSection(page, 2), 'Book the Seine cruise'), 'Edit');
 		const note = page.getByRole('dialog').last();
 		await note.getByRole('textbox', { name: 'Name *' }).fill('Book the sunset cruise');
 		await note.getByRole('button', { name: 'Save' }).click();
@@ -174,7 +174,10 @@ test('plan a trip to Paris', async ({ page }) => {
 	});
 
 	await test.step('take a place out of the trip without losing it', async () => {
-		await itemAction(planRow(planSection(page, 2), 'Café de Flore'), 'Remove from Collection');
+		await itemAction(planRow(planSection(page, 2), 'Café de Flore'), 'Remove…');
+		const dialog = page.getByRole('dialog', { name: 'Remove Café de Flore?' });
+		await dialog.getByRole('radio', { name: 'Remove from Collection' }).check();
+		await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
 		await expect(planSection(page, 2)).not.toContainText('Café de Flore');
 
 		await page.goto('/locations');

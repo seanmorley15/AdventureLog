@@ -1,7 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { pickPointOnMap } from '../support/locations';
-import { expectNewCollectionPage, openNewCollection, planSection, typeDate } from '../support/trip';
+import {
+	expectNewCollectionPage,
+	menuEntry,
+	openNewCollection,
+	planSection,
+	typeDate
+} from '../support/trip';
 
 /** Choose a zone in the TimezoneSelector labelled `label`. */
 async function chooseZone(page: Page, scope: Locator, label: string, zone: string) {
@@ -34,7 +40,7 @@ test.describe('trip time zone', () => {
 		await expectNewCollectionPage(page, name);
 		const day1 = planSection(page, 1);
 		await day1.getByRole('button', { name: 'Add', exact: true }).click();
-		await day1.getByRole('menuitem', { name: 'Lodging', exact: true }).click();
+		await menuEntry(day1, 'Lodging').click();
 		const stay = page.getByRole('dialog').filter({ hasText: 'New Lodging' });
 		await pickPointOnMap(page, stay);
 		await stay.getByRole('button', { name: 'Continue' }).click();

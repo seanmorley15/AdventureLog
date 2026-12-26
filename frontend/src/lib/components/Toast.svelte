@@ -92,7 +92,7 @@
 				{#if action}
 					<button
 						type="button"
-						class="btn btn-sm btn-ghost shrink-0"
+						class="btn btn-sm btn-ghost shrink-0 text-inherit"
 						onclick={() => void runToastAction(id)}
 					>
 						{action.label}
@@ -101,7 +101,7 @@
 
 				<!-- Close Button -->
 				<button
-					class="btn btn-ghost btn-sm btn-circle opacity-70 hover:opacity-100 transition-opacity shrink-0 ml-auto -mr-1"
+					class="btn btn-ghost btn-sm btn-circle text-inherit opacity-70 hover:opacity-100 transition-opacity shrink-0 ml-auto -mr-1"
 					onclick={() => removeToast(id)}
 					aria-label="Close notification"
 				>

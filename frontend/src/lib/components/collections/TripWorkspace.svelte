@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { prefersReducedMotion } from 'svelte/motion';
-	import { onMount, untrack, type Snippet } from 'svelte';
+	import { onMount, tick, untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import type { Collection } from '#lib/types.js';
@@ -115,7 +115,13 @@
 	let selectedDay = $state<number | null>(untrack(() => (children ? null : openingDay())));
 	let highlightedDay = $state<number | null>(null);
 
-	function scrollToPin(type: string, objectId: string, dayIndex: number | null) {
+	let ideasOpen = $state(false);
+
+	async function scrollToPin(type: string, objectId: string, dayIndex: number | null) {
+		if (dayIndex === null) {
+			ideasOpen = true;
+			await tick();
+		}
 		const ids = [
 			`plan-${type}-${objectId}-day-${dayIndex ?? 'ideas'}`,
 			`catalog-${type}-${objectId}`
@@ -170,6 +176,7 @@
 			onSelectDay={(day) => (selectedDay = selectedDay === day ? null : day)}
 			onHighlightDay={(day) => (highlightedDay = day)}
 			{onOpenLink}
+			bind:ideasOpen
 		/>
 	{/if}
 </MapSheet>

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { CollectionItineraryDay } from '#lib/types.js';
 import {
 	canUnlinkPlace,
+	removeChoices,
 	dayLink,
 	initialPlanDay,
 	planPins,
@@ -323,6 +324,30 @@ describe('canUnlinkPlace', () => {
 		expect(canUnlinkPlace(collection, card, 'editor-uuid')).toBe(false);
 		expect(canUnlinkPlace(collection, card, 'owner-uuid')).toBe(true);
 		expect(canUnlinkPlace(collection, card, 'someone-else')).toBe(true);
+	});
+});
+
+describe('removeChoices', () => {
+	const trip = { user: 'me' } as any;
+	const row = (type: string, day_index: number | null, object: any = {}) =>
+		({ type, item: { day_index }, object }) as any;
+
+	it('offers the day, the collection and deleting for your own planned location', () => {
+		const mine = row('location', 2, { can_delete: true });
+		expect(removeChoices(trip, mine, 'me')).toEqual(['day', 'collection', 'delete']);
+	});
+
+	it('leaves an idea you may not delete with only the collection', () => {
+		expect(removeChoices(trip, row('location', null), 'me')).toEqual(['collection']);
+	});
+
+	it('keeps a collection choice from an editor who did not add the location', () => {
+		expect(removeChoices({ user: 'owner' } as any, row('location', 2), 'me')).toEqual(['day']);
+	});
+
+	it('deletes a stay for good only for someone signed in', () => {
+		expect(removeChoices(trip, row('lodging', 1), 'me')).toEqual(['day', 'delete']);
+		expect(removeChoices(trip, row('lodging', 1), null)).toEqual(['day']);
 	});
 });
 

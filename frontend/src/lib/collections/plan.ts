@@ -47,6 +47,23 @@ export function canUnlinkPlace(
 	return role === 'editor';
 }
 
+/** How far "Remove…" may take a row: off its day, out of the collection, or deleted for good. */
+export type RemoveChoice = 'day' | 'collection' | 'delete';
+
+export function removeChoices(
+	collection: Parameters<typeof canUnlinkPlace>[0],
+	row: Pick<PlanRow, 'type' | 'object' | 'item'>,
+	currentUserUuid: string | null | undefined
+): RemoveChoice[] {
+	const place = row.type === 'location';
+	const choices: RemoveChoice[] = [];
+	if (row.item?.day_index) choices.push('day');
+	if (place && canUnlinkPlace(collection, row, currentUserUuid)) choices.push('collection');
+	const mayDelete = place ? (row.object as Location | null)?.can_delete : currentUserUuid;
+	if (row.object && mayDelete) choices.push('delete');
+	return choices;
+}
+
 export type LogVisitResult = 'ok' | 'date_required' | 'error';
 
 /**

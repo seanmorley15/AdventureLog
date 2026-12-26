@@ -19,20 +19,29 @@
 	import LightbulbOutline from '~icons/mdi/lightbulb-outline';
 	import Earth from '~icons/mdi/earth';
 	import Check from '~icons/mdi/check';
-	import ChevronDown from '~icons/mdi/chevron-down';
 
 	interface Props {
-		/** `move` is an edit opened from "Move to day…": it also offers the position in the day. */
-		mode: 'edit' | 'add' | 'move';
+		mode: 'edit' | 'add';
 		row: PlanRow;
 		days: CollectionItineraryDay[];
 		dateFormat: DateFormatPreference;
 		initialDayIndex?: number | null;
 		onSave: (payload: PlacementPayload) => Promise<boolean>;
 		onClose: () => void;
+		/** Open the record's own editor, where a journey's arrival is changed. */
+		onEditRecord?: () => void;
 	}
 
-	let { mode, row, days, dateFormat, initialDayIndex = null, onSave, onClose }: Props = $props();
+	let {
+		mode,
+		row,
+		days,
+		dateFormat,
+		initialDayIndex = null,
+		onSave,
+		onClose,
+		onEditRecord
+	}: Props = $props();
 
 	const uid = $props.id();
 	let saving = $state(false);
@@ -120,6 +129,19 @@
 		return [title, date, day.name].filter(Boolean).join(' · ');
 	}
 
+	// A stay is chosen by the day it is checked out of, as the plan shows it: the one after its last
+	// night. `spanEnd` is that last night, null for a single one.
+	function checkoutLabel(lastNight: number): string {
+		const out = days.find((day) => day.index === lastNight + 1);
+		return [
+			out ? dayLabel(out) : $t('itinerary.day_n_after_trip', { values: { n: lastNight + 1 } }),
+			$t('itinerary.n_nights', { values: { count: lastNight - (dayIndex ?? lastNight) + 1 } })
+		].join(' · ');
+	}
+	const endName = $derived(
+		$t(row.type === 'lodging' ? 'itinerary.check_out' : 'itinerary.ends_on')
+	);
+
 	let previousIndex: number | null = initial.index;
 
 	// Moving keeps the length. A dated booking's end comes from its own dates and may fall past
@@ -156,7 +178,7 @@
 				is_optional: where === 'global' ? false : isOptional,
 				start_time: onDay && startTime ? startTime : null,
 				end_time: onDay && endTime ? endTime : null,
-				position: mode === 'move' && onDay ? position : null
+				position: mode === 'edit' && onDay ? position : null
 			});
 			if (ok) onClose();
 		} finally {
@@ -167,11 +189,7 @@
 
 <AppDialog
 	icon={CalendarPlus}
-	title={mode === 'add'
-		? $t('itinerary.add_to_plan')
-		: mode === 'move'
-			? $t('itinerary.move_to_day')
-			: $t('itinerary.edit_placement')}
+	title={mode === 'add' ? $t('itinerary.add_to_plan') : $t('itinerary.edit_placement')}
 	subtitle={name}
 	busy={saving}
 	{onClose}
@@ -252,7 +270,80 @@
 					{/each}
 				</div>
 			{/if}
-			{#if mode === 'move' && dayIndex !== null}
+		</section>
+
+		{#if canSpan && endOptions.fixed}
+			<!-- A dated journey's end is its arrival day, which the plan never changes. -->
+			<div class="flex flex-col">
+				<span class="field-label">{$t('itinerary.arrives')}</span>
+				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+					<span data-testid="placement-fixed-end">{fixedEndLabel}</span>
+					{#if onEditRecord}
+						<button type="button" class="btn btn-outline btn-sm" onclick={onEditRecord}>
+							{$t('itinerary.change_arrival')}
+						</button>
+					{/if}
+				</div>
+			</div>
+		{:else if canSpan}
+			<label class="flex flex-col" for="placement-end">
+				<span class="field-label">{endName}</span>
+				<select
+					id="placement-end"
+					class="select w-full"
+					bind:value={spanEnd}
+					onchange={() => (lengthChosen = true)}
+				>
+					<option value={null}>
+						{row.type === 'lodging' && dayIndex
+							? checkoutLabel(dayIndex)
+							: $t('itinerary.same_day')}
+					</option>
+					{#each laterDays as day (day.id)}
+						<option value={day.index}>
+							{row.type === 'lodging' && day.index ? checkoutLabel(day.index) : dayLabel(day)}
+						</option>
+					{/each}
+					{#each afterTripEnds as end (end)}
+						<option value={end}>
+							{row.type === 'lodging'
+								? checkoutLabel(end)
+								: $t('itinerary.day_n_after_trip', { values: { n: end } })}
+						</option>
+					{/each}
+				</select>
+			</label>
+		{/if}
+
+		{#if dayIndex !== null}
+			<div class="grid grid-cols-2 gap-3">
+				<label class="flex flex-col" for="placement-start">
+					<span class="field-label"
+						>{$t(row.type === 'lodging' ? 'itinerary.check_in_time' : 'itinerary.start_time')}</span
+					>
+					<input id="placement-start" type="time" class="input w-full" bind:value={startTime} />
+				</label>
+				<label class="flex flex-col" for="placement-end-time">
+					<span class="field-label"
+						>{$t(row.type === 'lodging' ? 'itinerary.check_out_time' : 'itinerary.end_time')}</span
+					>
+					<input id="placement-end-time" type="time" class="input w-full" bind:value={endTime} />
+				</label>
+			</div>
+			{#if startTime || endTime}
+				<button
+					type="button"
+					class="btn btn-ghost btn-sm"
+					onclick={() => {
+						startTime = '';
+						endTime = '';
+					}}>{$t('itinerary.all_day')}</button
+				>
+			{/if}
+		{/if}
+
+		{#if where !== 'global'}
+			{#if mode === 'edit' && dayIndex !== null}
 				<div
 					class="flex flex-wrap items-center gap-2"
 					role="group"
@@ -270,89 +361,15 @@
 					{/each}
 				</div>
 			{/if}
-		</section>
-
-		{#if where !== 'global'}
-			<details class="group rounded-xl border border-base-300 bg-base-200/40">
-				<summary
-					class="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold"
-				>
-					<span>{$t('itinerary.time_and_options')}</span>
-					<ChevronDown class="h-4 w-4 transition group-open:rotate-180" />
-				</summary>
-				<div class="space-y-4 px-4 pb-4">
-					{#if canSpan && endOptions.fixed}
-						<!-- A dated journey's end is its arrival day, which the plan never changes. -->
-						<div class="flex flex-col">
-							<span class="field-label">{$t('itinerary.ends_on')}</span>
-							<span class="py-2 text-sm" data-testid="placement-fixed-end">{fixedEndLabel}</span>
-						</div>
-					{:else if canSpan}
-						<label class="flex flex-col" for="placement-end">
-							<span class="field-label">{$t('itinerary.ends_on')}</span>
-							<select
-								id="placement-end"
-								class="select w-full"
-								bind:value={spanEnd}
-								onchange={() => (lengthChosen = true)}
-							>
-								<option value={null}>{$t('itinerary.same_day')}</option>
-								{#each laterDays as day (day.id)}
-									<option value={day.index}>{dayLabel(day)}</option>
-								{/each}
-								{#each afterTripEnds as end (end)}
-									<option value={end}>
-										{$t('itinerary.day_n_after_trip', { values: { n: end } })}
-									</option>
-								{/each}
-							</select>
-						</label>
-					{/if}
-
-					{#if dayIndex !== null}
-						<div class="grid grid-cols-2 gap-3">
-							<label class="flex flex-col" for="placement-start">
-								<span class="field-label">{$t('itinerary.start_time')}</span>
-								<input
-									id="placement-start"
-									type="time"
-									class="input w-full"
-									bind:value={startTime}
-								/>
-							</label>
-							<label class="flex flex-col" for="placement-end-time">
-								<span class="field-label">{$t('itinerary.end_time')}</span>
-								<input
-									id="placement-end-time"
-									type="time"
-									class="input w-full"
-									bind:value={endTime}
-								/>
-							</label>
-						</div>
-						{#if startTime || endTime}
-							<button
-								type="button"
-								class="btn btn-neutral btn-xs"
-								onclick={() => {
-									startTime = '';
-									endTime = '';
-								}}>{$t('itinerary.all_day')}</button
-							>
-						{/if}
-					{/if}
-
-					<label class="field-toggle" for="placement-optional">
-						<input
-							id="placement-optional"
-							type="checkbox"
-							class="toggle toggle-primary"
-							bind:checked={isOptional}
-						/>
-						<span class="font-semibold text-base-content">{$t('itinerary.mark_optional')}</span>
-					</label>
-				</div>
-			</details>
+			<label class="field-toggle" for="placement-optional">
+				<input
+					id="placement-optional"
+					type="checkbox"
+					class="toggle toggle-primary"
+					bind:checked={isOptional}
+				/>
+				<span class="font-semibold text-base-content">{$t('itinerary.optional')}</span>
+			</label>
 		{/if}
 	</form>
 	{#snippet footer({ close })}

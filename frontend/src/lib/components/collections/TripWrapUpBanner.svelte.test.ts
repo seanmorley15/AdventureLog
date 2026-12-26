@@ -20,7 +20,14 @@ const trip = (over: Record<string, unknown> = {}) =>
 		locations: [
 			{ id: 'a', is_visited: true },
 			{ id: 'b', is_visited: false },
-			{ id: 'c', is_visited: false }
+			{ id: 'c', is_visited: false },
+			{ id: 'idea', is_visited: false }
+		],
+		itinerary: [
+			{ object_id: 'a', day_index: 1 },
+			{ object_id: 'b', day_index: 1 },
+			{ object_id: 'c', day_index: 2 },
+			{ object_id: 'idea', day_index: null }
 		],
 		...over
 	}) as any;
@@ -39,10 +46,10 @@ beforeEach(() => localStorage.clear());
 afterEach(() => localStorage.clear());
 
 describe('TripWrapUpBanner', () => {
-	it('counts the locations this person has not visited and reviews exactly those', async () => {
+	it('counts what was planned on a day, not ideas, and reviews exactly what was missed', async () => {
 		const p = props();
 		render(TripWrapUpBanner, p);
-		await expect.element(page.getByText("2 planned locations weren't visited")).toBeVisible();
+		await expect.element(page.getByText('Trip finished. 1 of 3 locations visited')).toBeVisible();
 		await page.getByRole('button', { name: 'Review' }).click();
 		expect(p.onreview).toHaveBeenCalledWith(['b', 'c']);
 	});

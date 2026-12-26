@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
-	import type { Collection } from '#lib/types.js';
+	import type { Collection, Location } from '#lib/types.js';
 	import { tripVisitState } from '#lib/collections/plan.js';
 	import Close from '~icons/mdi/close';
 	import FlagCheckered from '~icons/mdi/flag-checkered';
 
 	/**
-	 * Shown to editors once a trip has ended: how many planned locations nobody on the trip
-	 * visited (with a review that ticks them), a way to the story, and Archive.
+	 * Shown to editors once a trip has ended: how many of its locations were visited (with a review
+	 * that ticks the others), a way to the story, and Archive.
 	 */
 	interface Props {
 		collection: Collection;
@@ -61,11 +61,17 @@
 		}
 	}
 
-	// Not visited on this trip by anyone on it (``tripVisitState``), the trip page's one meaning.
-	let unvisited = $derived(
-		(collection.locations ?? [])
-			.filter((loc) => !(tripVisitState(loc)?.anyone ?? loc.is_visited))
-			.map((loc) => String(loc.id))
+	// The locations the trip was about: planned on a day or visited anyway. Ideas nobody got to were
+	// never promised. Visited means by anyone on the trip (``tripVisitState``).
+	const wasVisited = (loc: Location) => tripVisitState(loc)?.anyone ?? loc.is_visited;
+	const planned = $derived(
+		new Set((collection.itinerary ?? []).filter((i) => i.day_index).map((i) => String(i.object_id)))
+	);
+	const counted = $derived(
+		(collection.locations ?? []).filter((loc) => planned.has(String(loc.id)) || wasVisited(loc))
+	);
+	const unvisited = $derived(
+		counted.filter((loc) => !wasVisited(loc)).map((loc) => String(loc.id))
 	);
 	let show = $derived(
 		mounted &&
@@ -80,12 +86,18 @@
 {#if show}
 	<div
 		role="status"
-		class="alert alert-info alert-soft mx-3 mb-2 flex flex-wrap py-2 text-sm sm:mx-4"
+		class="alert alert-success alert-soft mx-3 mb-2 flex flex-wrap py-2 text-sm sm:mx-4"
 	>
 		<FlagCheckered class="h-4 w-4 shrink-0" />
 		<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+			{#if counted.length > 0}
+				<span class="font-medium">
+					{$t('collection.wrapup_done', {
+						values: { visited: counted.length - unvisited.length, total: counted.length }
+					})}
+				</span>
+			{/if}
 			{#if canReview && unvisited.length > 0}
-				<span>{$t('collection.wrapup_unvisited', { values: { count: unvisited.length } })}</span>
 				<button type="button" class="btn btn-ghost btn-xs" onclick={() => onreview(unvisited)}>
 					{$t('collection.wrapup_review')}
 				</button>
