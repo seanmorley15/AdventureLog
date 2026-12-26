@@ -551,7 +551,6 @@
 		"totp_placeholder": "000000 o 12345678"
 	},
 	"calendar": {
-		"all_day_event": "Esdeveniment durant tot el dia",
 		"calendar_overview": "Visió general del calendari",
 		"day": "Dia",
 		"event timezone": "Zona horària de l'esdeveniment",
@@ -575,7 +574,6 @@
 		"page_title": "Calendari",
 		"search_placeholder": "Cerca esdeveniments, llocs, col·leccions...",
 		"sidebar_title": "Filtres",
-		"this_month": "Aquest mes",
 		"timezone_display": "Visualització del temps",
 		"type_checklist": "Llistes de verificació",
 		"type_collection": "Viatges",
@@ -583,7 +581,6 @@
 		"type_note": "Notes",
 		"type_transportation": "Transport",
 		"type_visit": "Visites",
-		"upcoming": "Properament",
 		"upcoming_agenda": "Pròxims esdeveniments",
 		"view_collection": "Veure col·lecció"
 	},

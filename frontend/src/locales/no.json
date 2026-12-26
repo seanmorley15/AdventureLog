@@ -1251,7 +1251,6 @@
 		"google_maps_integration_desc_no_staff": "Denne integrasjonen må først aktiveres av administratoren på denne serveren."
 	},
 	"calendar": {
-		"all_day_event": "Hele dagens arrangement",
 		"calendar_overview": "Kalenderoversikt",
 		"day": "Dag",
 		"events_scheduled": "hendelser planlagt",
@@ -1273,7 +1272,6 @@
 		"no_events_in_range": "Ingen hendelser i dette området.",
 		"no_upcoming_events": "Ingen kommende arrangementer samsvarer med filtrene dine.",
 		"sidebar_title": "Filtre",
-		"this_month": "Denne måneden",
 		"timezone_display": "Tidsvisning",
 		"type_checklist": "Sjekklister",
 		"type_collection": "Turer",
@@ -1281,7 +1279,6 @@
 		"type_note": "Notater",
 		"type_transportation": "Transportere",
 		"type_visit": "Besøk",
-		"upcoming": "Kommende",
 		"upcoming_agenda": "Kommende arrangementer",
 		"view_collection": "Se samlingen",
 		"page_title": "Kalender",

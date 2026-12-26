@@ -75,11 +75,4 @@ export type CalendarEventFilters = {
 	types: Set<CalendarEventType>;
 };
 
-export type CalendarStats = {
-	total: number;
-	byType: Record<CalendarEventType, number>;
-	upcoming: number;
-	thisMonth: number;
-};
-
 export type CalendarViewMode = 'dayGridMonth' | 'timeGridWeek' | 'agenda';

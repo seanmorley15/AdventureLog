@@ -495,7 +495,6 @@
 		"totp_placeholder": "000000 أو 12345678"
 	},
 	"calendar": {
-		"all_day_event": "الحدث طوال اليوم",
 		"calendar_overview": "نظرة عامة على التقويم",
 		"day": "يوم",
 		"events_scheduled": "الأحداث المجدولة",
@@ -519,7 +518,6 @@
 		"page_title": "تقويم",
 		"search_placeholder": "البحث عن الأحداث والأماكن والمجموعات...",
 		"sidebar_title": "المرشحات",
-		"this_month": "هذا الشهر",
 		"timezone_display": "عرض الوقت",
 		"type_checklist": "قوائم المراجعة",
 		"type_collection": "رحلات",
@@ -527,7 +525,6 @@
 		"type_note": "ملحوظات",
 		"type_transportation": "ينقل",
 		"type_visit": "الزيارات",
-		"upcoming": "القادمة",
 		"upcoming_agenda": "الأحداث القادمة",
 		"view_collection": "عرض المجموعة"
 	},

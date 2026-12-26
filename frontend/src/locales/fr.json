@@ -1504,7 +1504,6 @@
 		"google_maps_integration_desc_no_staff": "Cette intégration doit d'abord être activée par l'administrateur sur ce serveur."
 	},
 	"calendar": {
-		"all_day_event": "Événement toute la journée",
 		"calendar_overview": "Aperçu du calendrier",
 		"day": "Jour",
 		"events_scheduled": "événements prévus",
@@ -1528,8 +1527,6 @@
 		"type_note": "Notes",
 		"type_checklist": "Listes de contrôle",
 		"search_placeholder": "Rechercher des événements, des lieux, des collections...",
-		"upcoming": "Prochain",
-		"this_month": "Ce mois-ci",
 		"upcoming_agenda": "Événements à venir",
 		"no_upcoming_events": "Aucun événement à venir ne correspond à vos filtres.",
 		"no_events_in_range": "Aucun événement dans cette plage.",

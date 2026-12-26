@@ -974,7 +974,6 @@
 	},
 	"calendar": {
 		"agenda": "Rendi i ditës",
-		"all_day_event": "Ngjarje gjatë gjithë ditës",
 		"calendar_overview": "Përmbledhje e kalendarit",
 		"day": "Dita",
 		"event": "Ngjarje",
@@ -993,7 +992,6 @@
 		"page_title": "Kalendari",
 		"search_placeholder": "Kërko ngjarje, vende, koleksione...",
 		"sidebar_title": "Filtrat",
-		"this_month": "Këtë muaj",
 		"timezone_display": "Shfaqja e kohës",
 		"today": "Sot",
 		"total_events": "Totali i Ngjarjeve",
@@ -1003,7 +1001,6 @@
 		"type_note": "Shënime",
 		"type_transportation": "Transporti",
 		"type_visit": "Vizitat",
-		"upcoming": "E ardhme",
 		"upcoming_agenda": "Ngjarjet e ardhshme",
 		"view_collection": "Shiko koleksionin",
 		"week": "javë",

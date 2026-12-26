@@ -1778,7 +1778,6 @@
 		"google_maps_integration_desc_no_staff": "Diese Integration muss zunächst vom Administrator auf diesem Server aktiviert werden."
 	},
 	"calendar": {
-		"all_day_event": "Ganztägige Veranstaltung",
 		"calendar_overview": "Kalenderübersicht",
 		"day": "Tag",
 		"events_scheduled": "Veranstaltungen geplant",
@@ -1802,8 +1801,6 @@
 		"type_note": "Notizen",
 		"type_checklist": "Checklisten",
 		"search_placeholder": "Suche Ereignisse, Standorte, Sammlungen...",
-		"upcoming": "Bevorstehend",
-		"this_month": "Diesen Monat",
 		"upcoming_agenda": "Bevorstehende Ereignisse",
 		"no_upcoming_events": "Keine passenden bevorstehenden Ereignisse zu deinen Filtern.",
 		"no_events_in_range": "Keine Ereignisse in diesem Bereich.",

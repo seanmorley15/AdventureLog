@@ -561,7 +561,6 @@
 		"wrong_current_password": "Поточний пароль неправильний."
 	},
 	"calendar": {
-		"all_day_event": "Подія на весь день",
 		"calendar_overview": "Огляд календаря",
 		"day": "День",
 		"events_scheduled": "заплановані заходи",
@@ -585,7 +584,6 @@
 		"page_title": "Календар",
 		"search_placeholder": "Пошук подій, місць, колекцій...",
 		"sidebar_title": "Фільтри",
-		"this_month": "Цей місяць",
 		"timezone_display": "Відображення часу",
 		"type_checklist": "Контрольні списки",
 		"type_collection": "Поїздки",
@@ -593,7 +591,6 @@
 		"type_note": "Примітки",
 		"type_transportation": "Транспорт",
 		"type_visit": "Відвідування",
-		"upcoming": "Майбутні",
 		"upcoming_agenda": "Найближчі події",
 		"view_collection": "Переглянути колекцію"
 	},

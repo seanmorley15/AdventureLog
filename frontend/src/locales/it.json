@@ -1251,7 +1251,6 @@
 		"google_maps_integration_desc_no_staff": "Questa integrazione deve prima essere abilitata dall'amministratore su questo server."
 	},
 	"calendar": {
-		"all_day_event": "Evento per tutto il giorno",
 		"calendar_overview": "Panoramica del calendario",
 		"day": "Giorno",
 		"events_scheduled": "eventi programmati",
@@ -1275,7 +1274,6 @@
 		"page_title": "Calendario",
 		"search_placeholder": "Cerca eventi, luoghi, collezioni...",
 		"sidebar_title": "Filtri",
-		"this_month": "Questo mese",
 		"timezone_display": "Visualizzazione dell'ora",
 		"type_checklist": "Liste di controllo",
 		"type_collection": "Viaggi",
@@ -1283,7 +1281,6 @@
 		"type_note": "Note",
 		"type_transportation": "Trasporto",
 		"type_visit": "Visite",
-		"upcoming": "Prossimamente",
 		"upcoming_agenda": "Prossimi eventi",
 		"view_collection": "Visualizza la raccolta"
 	},

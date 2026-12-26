@@ -695,7 +695,6 @@
 		"invite_registered_desc": "Já existe uma conta para este email de convite. Inicie sessão em vez disto."
 	},
 	"calendar": {
-		"all_day_event": "Evento o dia todo",
 		"calendar_overview": "Visão geral do calendário",
 		"day": "Dia",
 		"event timezone": "Fuso horário do evento",
@@ -719,8 +718,6 @@
 		"type_note": "Notas",
 		"type_checklist": "Listas de verificação",
 		"search_placeholder": "Procurar eventos, localizações, coleções...",
-		"upcoming": "Próximos",
-		"this_month": "Este mês",
 		"upcoming_agenda": "Próximos eventos",
 		"no_upcoming_events": "Nenhuns próximos eventos correspondem aos seus filtros.",
 		"no_events_in_range": "Nenhuns eventos nesta gama.",

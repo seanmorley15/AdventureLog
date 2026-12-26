@@ -495,7 +495,6 @@
 		"totp_placeholder": "000000 または 12345678"
 	},
 	"calendar": {
-		"all_day_event": "終日イベント",
 		"calendar_overview": "カレンダーの概要",
 		"day": "日",
 		"events_scheduled": "スケジュールされたイベント",
@@ -519,7 +518,6 @@
 		"page_title": "カレンダー",
 		"search_placeholder": "イベント、場所、コレクションを検索...",
 		"sidebar_title": "フィルター",
-		"this_month": "今月",
 		"timezone_display": "時刻表示",
 		"type_checklist": "チェックリスト",
 		"type_collection": "旅行",
@@ -527,7 +525,6 @@
 		"type_note": "注意事項",
 		"type_transportation": "輸送",
 		"type_visit": "訪問",
-		"upcoming": "今後の予定",
 		"upcoming_agenda": "今後のイベント",
 		"view_collection": "コレクションを見る"
 	},

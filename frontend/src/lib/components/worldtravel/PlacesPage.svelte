@@ -6,14 +6,14 @@
 	import { t } from 'svelte-i18n';
 	import { normalizeBasemapType } from '#lib';
 	import { addToast } from '#lib/toasts.js';
-	import { ROWS, localName, matchesName, toPoints, toastVisitFailure } from '#lib/worldtravel.js';
+	import { localName, matchesName, toPoints, toastVisitFailure } from '#lib/worldtravel.js';
 	import type { City, Location, Region, User } from '#lib/types.js';
 	import ClusterMap from '#lib/components/ClusterMap.svelte';
 	import LocationCard from '#lib/components/cards/LocationCard.svelte';
 	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import ListPage from '#lib/components/shared/ListPage.svelte';
 	import ListControls from './ListControls.svelte';
-	import ShowMore from './ShowMore.svelte';
+	import ShowMore, { ROWS } from '#lib/components/shared/ShowMore.svelte';
 	import Check from '~icons/mdi/check-circle';
 	import ChevronRight from '~icons/mdi/chevron-right';
 	import Circle from '~icons/mdi/circle-outline';

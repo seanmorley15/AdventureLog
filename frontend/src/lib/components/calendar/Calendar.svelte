@@ -24,11 +24,18 @@
 
 	const dispatch = createEventDispatcher<{
 		eventClick: CalendarDisplayEvent;
-		datesSet: { start: Date; end: Date; view: string };
+		/** `start` to `end` is what is drawn; `from` to `to` the month or week itself, with its name. */
+		datesSet: { start: Date; end: Date; from: Date; to: Date; title: string };
 	}>();
 
 	let plugins = [TimeGrid, DayGrid];
 	let styleInjected = false;
+	let calendar = $state<ReturnType<typeof Calendar> | null>(null);
+
+	/** Move to the month or week of a day. */
+	export function goTo(day: string) {
+		(calendar as any)?.setOption('date', day);
+	}
 
 	let options = $derived({
 		view,
@@ -41,10 +48,14 @@
 			end: ''
 		},
 		buttonText: {
-			today: $t('calendar.today')
+			today: $t('calendar.today'),
+			prev: $t('adventures.previous'),
+			next: $t('adventures.next')
 		},
 		height,
 		eventDisplay: 'block',
+		// A weekday and its number fit seven columns on a phone; the title names the month.
+		views: { timeGridWeek: { dayHeaderFormat: { weekday: 'short', day: 'numeric' } as const } },
 		// Rows grow to fit their events; empty weeks stay short.
 		dayMaxEvents: false,
 		moreLinkText: (num: number) => $t('calendar.more_events', { values: { count: num } }),
@@ -55,7 +66,9 @@
 			dispatch('datesSet', {
 				start: info.start,
 				end: info.end,
-				view: info.view.type
+				from: info.view.currentStart,
+				to: info.view.currentEnd,
+				title: info.view.title
 			});
 		},
 		// A journey that lands on another clock: the time-grid block names the real arrival (with its
@@ -134,7 +147,23 @@
 				font-weight: 600 !important;
 				border-width: 0 !important;
 			}
+			.ec-toolbar .ec-title {
+				font-size: 1.125rem !important;
+				font-weight: 700 !important;
+			}
 			@media (max-width: 639px) {
+				/* Room for a word in a column a seventh of the screen wide. */
+				.ec-event {
+					padding: 0.15rem 0.2rem !important;
+					font-size: 0.65rem !important;
+				}
+				.ec-event .ec-event-title {
+					text-overflow: clip !important;
+				}
+				.ec-col-head,
+				.ec-time-grid .ec-sidebar {
+					font-size: 0.75rem;
+				}
 				/* The month on its own row, the buttons on one row under it. */
 				.ec-toolbar {
 					padding: 0.5rem !important;
@@ -151,7 +180,7 @@
 					flex-wrap: nowrap !important;
 				}
 				.ec-toolbar .ec-title {
-					font-size: 0.95rem !important;
+					font-size: 1rem !important;
 					white-space: nowrap;
 					overflow: hidden;
 					text-overflow: ellipsis;
@@ -173,9 +202,9 @@
 </script>
 
 {#if bare}
-	<Calendar {plugins} {options} />
+	<Calendar bind:this={calendar} {plugins} {options} />
 {:else}
 	<div class="rounded-2xl border border-base-300/60 bg-base-100 overflow-hidden">
-		<Calendar {plugins} {options} />
+		<Calendar bind:this={calendar} {plugins} {options} />
 	</div>
 {/if}

@@ -10,17 +10,25 @@
 	interface Props {
 		events?: CalendarDisplayEvent[];
 		emptyMessage?: string;
+		/** The first day listed: events already under way are on it. */
+		from?: string;
 		/** Each event opens its own page, instead of a `select` event. */
 		linked?: boolean;
 		/** Name the collection the events are in. Off on a collection's own page. */
 		showCollections?: boolean;
 	}
 
-	let { events = [], emptyMessage = '', linked = false, showCollections = true }: Props = $props();
+	let {
+		events = [],
+		emptyMessage = '',
+		from,
+		linked = false,
+		showCollections = true
+	}: Props = $props();
 
 	const dispatch = createEventDispatcher<{ select: CalendarDisplayEvent }>();
 
-	let grouped = $derived(groupEventsByDay(events));
+	let grouped = $derived(groupEventsByDay(events, from));
 
 	/** The collection all of a day's events are in: named once, under the day. */
 	function sharedCollection(dayEvents: CalendarDisplayEvent[]): string | null {

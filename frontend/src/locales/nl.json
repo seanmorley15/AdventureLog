@@ -1778,7 +1778,6 @@
 		"google_maps_integration_desc_no_staff": "Deze integratie moet eerst door de admin op deze server worden ingeschakeld."
 	},
 	"calendar": {
-		"all_day_event": "De hele dag evenement",
 		"calendar_overview": "Kalenderoverzicht",
 		"day": "Dag",
 		"events_scheduled": "geplande evenementen",
@@ -1802,8 +1801,6 @@
 		"type_note": "Notities",
 		"type_checklist": "Checklists",
 		"search_placeholder": "Zoek naar gebeurtenissen, locaties, collecties...",
-		"upcoming": "Aankomend",
-		"this_month": "Deze maand",
 		"upcoming_agenda": "Aankomende gebeurtenissen",
 		"no_upcoming_events": "Geen aankomende gebeurtenissen komen overeen met uw filters.",
 		"no_events_in_range": "Geen gebeurtenissen in dit tijdsbestek.",

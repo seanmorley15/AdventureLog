@@ -613,7 +613,6 @@
 		"social_login_error_title": "Login social falhou"
 	},
 	"calendar": {
-		"all_day_event": "Evento durante o dia todo",
 		"calendar_overview": "Visão Geral do Calendário",
 		"day": "Dia",
 		"events_scheduled": "eventos agendados",
@@ -637,7 +636,6 @@
 		"page_title": "Calendário",
 		"search_placeholder": "Pesquise eventos, lugares, coleções...",
 		"sidebar_title": "Filtros",
-		"this_month": "Este mês",
 		"timezone_display": "Exibição de hora",
 		"type_checklist": "Listas de verificação",
 		"type_collection": "Viagens",
@@ -645,7 +643,6 @@
 		"type_note": "Notas",
 		"type_transportation": "Transporte",
 		"type_visit": "Visitas",
-		"upcoming": "Por vir",
 		"upcoming_agenda": "Próximos eventos",
 		"view_collection": "Ver coleção",
 		"type_stop": "Paradas da viagem",

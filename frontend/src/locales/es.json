@@ -1320,7 +1320,6 @@
 		"google_maps_integration_desc_no_staff": "El administrador primero debe habilitar esta integración en este servidor."
 	},
 	"calendar": {
-		"all_day_event": "Evento todo el día",
 		"calendar_overview": "Descripción general del calendario",
 		"day": "Día",
 		"events_scheduled": "Eventos programados",
@@ -1344,8 +1343,6 @@
 		"type_checklist": "Casillas",
 		"search_placeholder": "Buscar eventos, lugares, colecciones…",
 		"type_collection": "Viajes",
-		"upcoming": "Próximo",
-		"this_month": "Este mes",
 		"upcoming_agenda": "Eventos pendientes",
 		"no_upcoming_events": "Ningún evento pendiente coincide con sus filtros.",
 		"no_events_in_range": "Sin eventos en este intervalo.",

@@ -1451,7 +1451,6 @@
 		"google_maps_integration_desc_no_staff": "이 통합은 먼저이 서버의 관리자가 활성화해야합니다."
 	},
 	"calendar": {
-		"all_day_event": "하루 종일 이벤트",
 		"calendar_overview": "캘린더 개요",
 		"day": "낮",
 		"events_scheduled": "예약 된 이벤트",
@@ -1475,7 +1474,6 @@
 		"page_title": "달력",
 		"search_placeholder": "이벤트, 장소, 컬렉션 검색...",
 		"sidebar_title": "필터",
-		"this_month": "이번 달",
 		"timezone_display": "시간 표시",
 		"type_checklist": "체크리스트",
 		"type_collection": "여행",
@@ -1483,7 +1481,6 @@
 		"type_note": "메모",
 		"type_transportation": "수송",
 		"type_visit": "방문",
-		"upcoming": "예정",
 		"upcoming_agenda": "다가오는 이벤트",
 		"view_collection": "컬렉션 보기"
 	},

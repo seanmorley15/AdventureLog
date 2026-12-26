@@ -1,7 +1,11 @@
 <!-- Under a list that shows only its first rows. -->
+<script lang="ts" module>
+	/** How many rows a list starts with, and how many the button adds. */
+	export const ROWS = 30;
+</script>
+
 <script lang="ts">
 	import { t } from 'svelte-i18n';
-	import { ROWS } from '#lib/worldtravel.js';
 
 	interface Props {
 		/** How many rows are shown now. */

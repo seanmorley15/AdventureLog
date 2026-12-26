@@ -1383,7 +1383,6 @@
 		"google_maps_integration_desc_no_staff": "该集成必须首先由该服务器上的管理员启用。"
 	},
 	"calendar": {
-		"all_day_event": "全天活动",
 		"calendar_overview": "日历概述",
 		"day": "天",
 		"events_scheduled": "预定事件",
@@ -1407,7 +1406,6 @@
 		"page_title": "日历",
 		"search_placeholder": "搜索事件、地点、收藏...",
 		"sidebar_title": "过滤器",
-		"this_month": "本月",
 		"timezone_display": "时间显示",
 		"type_checklist": "清单",
 		"type_collection": "行程",
@@ -1415,7 +1413,6 @@
 		"type_note": "笔记",
 		"type_transportation": "运输",
 		"type_visit": "访问量",
-		"upcoming": "即将推出",
 		"upcoming_agenda": "即将举行的活动",
 		"view_collection": "查看收藏"
 	},

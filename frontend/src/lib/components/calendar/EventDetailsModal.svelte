@@ -26,22 +26,29 @@
 	}: Props = $props();
 
 	let detailUrl = $derived(event?.extendedProps?.url || '');
-	let typeLabel = $derived(
-		event?.extendedProps?.type
-			? $t(`calendar.type_${event.extendedProps.type}`)
-			: $t('calendar.event')
+	const details = $derived(event?.extendedProps);
+	const title = $derived(details?.adventureName || event?.title || '');
+	// One word for what it is, and the collection it is in unless that is what it is.
+	const subtitle = $derived(
+		[
+			details?.type ? $t(`calendar.one_${details.type}`) : $t('calendar.event'),
+			details?.type !== 'collection' && details?.collectionName !== title
+				? details?.collectionName
+				: null
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
+	const collectionUrl = $derived(
+		details?.collectionId ? `/collections/${details.collectionId}` : null
 	);
 </script>
 
 {#if show && event}
 	<AppDialog
 		icon={CalendarIcon}
-		title={[event.extendedProps?.icon, event.extendedProps?.adventureName || event.title]
-			.filter(Boolean)
-			.join(' ')}
-		subtitle={[typeLabel, event.extendedProps?.category, event.extendedProps?.collectionName]
-			.filter(Boolean)
-			.join(' · ')}
+		title={[details?.icon, title].filter(Boolean).join(' ')}
+		{subtitle}
 		{onClose}
 	>
 		<div class="space-y-4">
@@ -52,20 +59,20 @@
 							<ClockIcon class="w-6 h-6 text-primary shrink-0" />
 							<div>
 								<div class="font-semibold">
-									{#if event.extendedProps?.isAllDay}
-										{$t('calendar.all_day_event')}
-									{:else}
-										{event.extendedProps.formattedStart}
-										{#if event.extendedProps.formattedEnd !== event.extendedProps.formattedStart}
-											→ {event.extendedProps.formattedEnd}
-										{/if}
+									{event.extendedProps.formattedStart}
+									{#if event.extendedProps.formattedEnd !== event.extendedProps.formattedStart}
+										→ {event.extendedProps.formattedEnd}
 									{/if}
 								</div>
 								<div class="text-xs text-base-content/70 mt-1">
-									{event.extendedProps?.timezoneLabel ||
-										(timezoneMode === 'local'
-											? `${$t('calendar.your timezone')} (${userTimezone})`
-											: `${$t('calendar.event timezone')} (${event.extendedProps?.timezone || userTimezone})`)}
+									{#if event.extendedProps.isAllDay}
+										{$t('calendar.all_day')}
+									{:else}
+										{event.extendedProps.timezoneLabel ||
+											(timezoneMode === 'local'
+												? `${$t('calendar.your timezone')} (${userTimezone})`
+												: `${$t('calendar.event timezone')} (${event.extendedProps.timezone || userTimezone})`)}
+									{/if}
 								</div>
 							</div>
 						</div>
@@ -101,8 +108,8 @@
 			{/if}
 		</div>
 		{#snippet footer()}
-			{#if event?.extendedProps?.collectionId}
-				<a href={`/collections/${event.extendedProps.collectionId}`} class="btn btn-outline">
+			{#if collectionUrl && collectionUrl !== detailUrl}
+				<a href={collectionUrl} class="btn btn-outline">
 					<FolderIcon class="h-4 w-4" />
 					{$t('calendar.view_collection')}
 				</a>

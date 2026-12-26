@@ -2,7 +2,6 @@
 	import { goto } from '$app/navigation';
 	import CountryCard from '#lib/components/cards/CountryCard.svelte';
 	import {
-		ROWS,
 		countryStatus,
 		groupBySubregion,
 		localName,
@@ -18,7 +17,7 @@
 	import FilterSection from '#lib/components/shared/FilterSection.svelte';
 	import ListPage from '#lib/components/shared/ListPage.svelte';
 	import ListControls from '#lib/components/worldtravel/ListControls.svelte';
-	import ShowMore from '#lib/components/worldtravel/ShowMore.svelte';
+	import ShowMore, { ROWS } from '#lib/components/shared/ShowMore.svelte';
 	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import Dice from '~icons/mdi/dice-multiple';
 	import Globe from '~icons/mdi/earth';

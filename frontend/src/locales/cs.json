@@ -667,7 +667,6 @@
 		"invite_registered_desc": "Pro e-mailovou adresu uvedenou v pozvánce již existuje účet. Přihlaste se k němu."
 	},
 	"calendar": {
-		"all_day_event": "Celodenní událost",
 		"calendar_overview": "Přehled kalendáře",
 		"day": "Den",
 		"event timezone": "Časové pásmo události",
@@ -691,7 +690,6 @@
 		"page_title": "Kalendář",
 		"search_placeholder": "Hledat události, místa, kolekce...",
 		"sidebar_title": "Filtry a možnosti",
-		"this_month": "Tento měsíc",
 		"timezone_display": "Zobrazení času",
 		"type_checklist": "Kontrolní seznamy",
 		"type_collection": "Cesty",
@@ -699,7 +697,6 @@
 		"type_note": "Poznámky",
 		"type_transportation": "Doprava",
 		"type_visit": "Návštěvy",
-		"upcoming": "Nadcházející",
 		"upcoming_agenda": "Nadcházející události",
 		"view_collection": "Zobrazit kolekci",
 		"type_stop": "Zastávky cesty",

@@ -609,7 +609,6 @@
 		"wrong_current_password": "Parola curentă este incorectă."
 	},
 	"calendar": {
-		"all_day_event": "Eveniment toată ziua",
 		"calendar_overview": "Prezentare generală a calendarului",
 		"day": "Zi",
 		"event timezone": "Fusul orar al evenimentului",
@@ -633,7 +632,6 @@
 		"page_title": "Calendaristic",
 		"search_placeholder": "Căutați evenimente, locuri, colecții...",
 		"sidebar_title": "Filtre",
-		"this_month": "Luna aceasta",
 		"timezone_display": "Afișare timp",
 		"type_checklist": "Liste de verificare",
 		"type_collection": "Excursii",
@@ -641,7 +639,6 @@
 		"type_note": "Note",
 		"type_transportation": "Transport",
 		"type_visit": "Vizite",
-		"upcoming": "În viitor",
 		"upcoming_agenda": "Evenimente viitoare",
 		"view_collection": "Vizualizați colecția"
 	},

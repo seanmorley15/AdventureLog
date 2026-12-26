@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
-	import type { CalendarEventType, CalendarStats } from '#lib/calendar/types.js';
+	import type { CalendarEventType } from '#lib/calendar/types.js';
 	import { CALENDAR_EVENT_COLORS, CALENDAR_EVENT_TYPES } from '#lib/calendar/events.js';
 	import FilterSection from '#lib/components/shared/FilterSection.svelte';
 	import SegmentedControl from '#lib/components/shared/SegmentedControl.svelte';
@@ -12,8 +12,8 @@
 		search: string;
 		timezoneMode: 'event' | 'local';
 		activeTypes: Set<CalendarEventType>;
-		/** Events per type, before any filter. */
-		counts: CalendarStats['byType'];
+		/** Events per type in what is shown, before any filter. */
+		counts: Partial<Record<CalendarEventType, number>>;
 		onToggleType: (type: CalendarEventType) => void;
 	}
 

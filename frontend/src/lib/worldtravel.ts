@@ -76,9 +76,6 @@ export function matchesName(term: string, name: string, native?: string | null):
 	return name.toLowerCase().includes(wanted) || (native ?? '').toLowerCase().includes(wanted);
 }
 
-/** How many rows a list starts with, and how many "Show more" adds. */
-export const ROWS = 30;
-
 /** How much of a country was visited. A country without regions cannot be complete. */
 export function countryStatus(
 	country: Pick<Country, 'num_visits' | 'num_regions'>

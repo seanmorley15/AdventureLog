@@ -1409,7 +1409,6 @@
 		"total_events": "Total நிகழ்வுகள்",
 		"calendar_overview": "காலண்டர் கண்ணோட்டம்",
 		"filtered_results": "வடிகட்டப்பட்ட முடிவுகள்",
-		"all_day_event": "அனைத்தும் நாள் Event",
 		"event timezone": "நிகழ்வு நேர மண்டலம்",
 		"your timezone": "உங்கள் நேர மண்டலம்",
 		"agenda": "நிகழ்ச்சி நிரல்",
@@ -1425,7 +1424,6 @@
 		"page_title": "நாட்காட்டி",
 		"search_placeholder": "நிகழ்வுகள், இடங்கள், சேகரிப்புகளைத் தேடு...",
 		"sidebar_title": "வடிப்பான்கள்",
-		"this_month": "இந்த மாதம்",
 		"timezone_display": "நேரக் காட்சி",
 		"type_checklist": "சரிபார்ப்பு பட்டியல்கள்",
 		"type_collection": "பயணங்கள்",
@@ -1433,7 +1431,6 @@
 		"type_note": "குறிப்புகள்",
 		"type_transportation": "போக்குவரத்து",
 		"type_visit": "வருகைகள்",
-		"upcoming": "வரவிருக்கிறது",
 		"upcoming_agenda": "வரவிருக்கும் நிகழ்வுகள்",
 		"view_collection": "தொகுப்பைக் காண்க"
 	},

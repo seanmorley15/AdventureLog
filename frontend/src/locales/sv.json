@@ -1777,7 +1777,6 @@
 		"google_maps_integration_desc_no_staff": "Denna integration måste först aktiveras av administratören på denna server."
 	},
 	"calendar": {
-		"all_day_event": "Hela dagen",
 		"calendar_overview": "Kalenderöversikt",
 		"day": "Dag",
 		"events_scheduled": "Händelser planerade",
@@ -1801,7 +1800,6 @@
 		"page_title": "Kalender",
 		"search_placeholder": "Sök efter evenemang, platser och samlingar...",
 		"sidebar_title": "Filter",
-		"this_month": "Denna månad",
 		"timezone_display": "Tidsvisning",
 		"type_checklist": "Checklistor",
 		"type_collection": "Resor",
@@ -1809,7 +1807,6 @@
 		"type_note": "Anteckningar",
 		"type_transportation": "Transport",
 		"type_visit": "Besök",
-		"upcoming": "Kommande",
 		"upcoming_agenda": "Kommande evenemang",
 		"view_collection": "Se samling",
 		"type_stop": "Resans stopp",

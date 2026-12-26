@@ -1383,7 +1383,6 @@
 		"your_location": "Ваше местоположение"
 	},
 	"calendar": {
-		"all_day_event": "Событие на весь день",
 		"calendar_overview": "Обзор календаря",
 		"day": "День",
 		"events_scheduled": "События запланированы",
@@ -1407,7 +1406,6 @@
 		"page_title": "Календарь",
 		"search_placeholder": "Поиск событий, мест, коллекций...",
 		"sidebar_title": "Фильтры",
-		"this_month": "В этом месяце",
 		"timezone_display": "Отображение времени",
 		"type_checklist": "Контрольные списки",
 		"type_collection": "Путешествия",
@@ -1415,7 +1413,6 @@
 		"type_note": "Примечания",
 		"type_transportation": "Транспорт",
 		"type_visit": "Посещения",
-		"upcoming": "Предстоящие",
 		"upcoming_agenda": "Предстоящие события",
 		"view_collection": "Посмотреть коллекцию"
 	},
