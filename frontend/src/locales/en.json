@@ -1494,7 +1494,7 @@
 		"group_checklist_text_hint": "The items on each checklist.",
 		"group_visit_notes_hint": "Notes from this trip's visits you were on. Readers see them only if they can see your profile.",
 		"group_attachments_hint": "Files attached to locations, stays, and transport.",
-		"group_gpx_hint": "Recorded tracks of day activities on the map.",
+		"group_gpx_hint": "Recorded tracks of day activities on the map, and attached GPX files when attachments are shown.",
 		"story_always_private": "Locations stay private. Turning a switch on only copies that detail into this story.",
 		"saved_automatically": "Changes are saved as you make them.",
 		"done": "Done",

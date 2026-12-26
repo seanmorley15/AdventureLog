@@ -64,7 +64,9 @@
 		) ?? null
 	);
 	let navChapters = $derived(story.chapters.filter((chapter) => chapter.index !== null));
-	let hasMap = $derived(story.pins.length > 0 || story.tracks.length > 0);
+	let hasMap = $derived(
+		story.pins.length > 0 || story.tracks.length > 0 || story.attachedTracks.length > 0
+	);
 
 	// Which day and stop the reader is on, from the scroll position. They drive the map.
 	let activeChapter = $state<string | null>(null);
@@ -217,6 +219,7 @@
 		pins={story.pins}
 		tracks={story.tracks}
 		routes={story.routes}
+		attachedTracks={story.attachedTracks}
 		{activeChapter}
 		{focusKey}
 		highlightKey={hoverEntry}

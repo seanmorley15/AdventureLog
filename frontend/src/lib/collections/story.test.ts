@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Collection, ContentImage, Transportation } from '#lib/types.js';
-import { buildStory } from './story.js';
+import { buildStory, storyPinLabel, type StoryPin } from './story.js';
 
 const leg = (id: string, over: Partial<Transportation> = {}) => ({
 	id,
@@ -70,4 +70,71 @@ it('includes transport photos in the story photos', () => {
 	const image = { id: 'p1', image: '/media/images/p1.jpg' } as ContentImage;
 	const story = buildStory(trip(leg('train', { images: [image] })));
 	expect(story.photos.map((photo) => photo.id)).toEqual(['p1']);
+});
+
+describe('story attached tracks', () => {
+	const track = {
+		type: 'Feature',
+		properties: {},
+		geometry: {
+			type: 'LineString',
+			coordinates: [
+				[2, 48],
+				[3, 49]
+			]
+		}
+	};
+
+	it('draws an attached track instead of the straight line', () => {
+		const story = buildStory(
+			trip(leg('drive', { attachments: [{ id: 'a', geojson: track }] as any }))
+		);
+		expect(story.routes).toEqual([]);
+		expect(story.attachedTracks).toEqual([track]);
+	});
+
+	it('keeps the straight line when the attachment holds no line', () => {
+		const attachments = [
+			{ id: 'pdf', geojson: null },
+			{ id: 'empty', geojson: { type: 'FeatureCollection', features: [] } }
+		] as any;
+		const story = buildStory(trip(leg('drive', { attachments })));
+		expect(story.routes).toHaveLength(1);
+		expect(story.attachedTracks).toEqual([]);
+	});
+
+	it('draws the track of a stay once, however many days it covers', () => {
+		const story = buildStory({
+			itinerary_days: [1, 2, 3].map((index) => ({ id: `d${index}`, index, date: null })),
+			itinerary: [
+				{
+					id: 'item-hut',
+					item: { type: 'lodging' },
+					object_id: 'hut',
+					day: 'd1',
+					day_index: 1,
+					span_end_index: 3,
+					order: 0
+				}
+			],
+			lodging: [
+				{
+					id: 'hut',
+					name: 'Hut',
+					attachments: [{ id: 'a', geojson: { type: 'FeatureCollection', features: [track] } }]
+				}
+			]
+		} as unknown as Collection);
+		expect(story.chapters.flatMap((chapter) => chapter.entries)).toHaveLength(3);
+		expect(story.attachedTracks).toEqual([track]);
+	});
+});
+
+it('numbers pins by day for the whole trip and by stop within a day', () => {
+	const pin = { chapter: 'day-2', label: '1', day: 2, kind: 'location' } as StoryPin;
+	expect(storyPinLabel(pin, null)).toBe('2');
+	expect(storyPinLabel(pin, 'day-1')).toBe('2');
+	expect(storyPinLabel(pin, 'day-2')).toBe('1');
+	expect(storyPinLabel({ ...pin, day: null }, null)).toBe('1');
+	expect(storyPinLabel({ ...pin, kind: 'lodging', label: '🛏' }, null)).toBe('🛏');
 });

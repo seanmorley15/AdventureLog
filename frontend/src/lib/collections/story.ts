@@ -59,6 +59,7 @@ export type StoryEntry =
 export type StoryPin = {
 	key: string; // entry key the pin belongs to
 	chapter: string;
+	day: number | null; // Day number, as on the chapter
 	label: string;
 	name: string;
 	lat: number;
@@ -85,6 +86,7 @@ export type Story = {
 	pins: StoryPin[];
 	tracks: Activity[];
 	routes: GeoJSON.Feature<GeoJSON.LineString>[];
+	attachedTracks: GeoJSON.Feature[]; // GPX files attached to locations, stays, and transport
 	photos: ContentImage[];
 	placeCount: number;
 	dayCount: number;
@@ -123,7 +125,12 @@ function entryFor(
 	return null;
 }
 
-function pinsFor(entries: StoryEntry[], chapterKey: string, color: string): StoryPin[] {
+function pinsFor({
+	entries,
+	key: chapter,
+	index: day,
+	color
+}: Omit<StoryChapter, 'pins'>): StoryPin[] {
 	const pins: StoryPin[] = [];
 	let number = 0;
 	for (const entry of entries) {
@@ -133,7 +140,8 @@ function pinsFor(entries: StoryEntry[], chapterKey: string, color: string): Stor
 				number += 1;
 				pins.push({
 					key: entry.key,
-					chapter: chapterKey,
+					chapter,
+					day,
 					label: String(number),
 					name,
 					lat: latitude,
@@ -147,7 +155,8 @@ function pinsFor(entries: StoryEntry[], chapterKey: string, color: string): Stor
 			if (isNumber(latitude) && isNumber(longitude)) {
 				pins.push({
 					key: entry.key,
-					chapter: chapterKey,
+					chapter,
+					day,
 					label: '🛏',
 					name,
 					lat: latitude,
@@ -161,7 +170,8 @@ function pinsFor(entries: StoryEntry[], chapterKey: string, color: string): Stor
 			if (isNumber(t.destination_latitude) && isNumber(t.destination_longitude)) {
 				pins.push({
 					key: entry.key,
-					chapter: chapterKey,
+					chapter,
+					day,
 					label: '✈',
 					name: t.to_location || t.name,
 					lat: t.destination_latitude,
@@ -173,6 +183,29 @@ function pinsFor(entries: StoryEntry[], chapterKey: string, color: string): Stor
 		}
 	}
 	return pins;
+}
+
+/** The lines of a converted GPX file. */
+export function trackLines(geojson: any): GeoJSON.Feature[] {
+	const features: GeoJSON.Feature[] =
+		geojson?.type === 'FeatureCollection'
+			? geojson.features
+			: geojson?.type === 'Feature'
+				? [geojson]
+				: [];
+	return features.filter((feature) => feature?.geometry?.type?.includes('LineString'));
+}
+
+/** The tracks attached to locations, stays, and transport. A stay on several days counts once. */
+function attachedTracks(entries: StoryEntry[]): GeoJSON.Feature[] {
+	const attachments = entries.flatMap((entry) =>
+		entry.kind === 'location' || entry.kind === 'lodging' || entry.kind === 'transportation'
+			? (entry.object.attachments ?? [])
+			: []
+	);
+	return [...new Map(attachments.map((file) => [file.id, file])).values()].flatMap((file) =>
+		trackLines(file.geojson)
+	);
 }
 
 /** Start to end of each transport, when the story carries both: a flight arcs. */
@@ -194,6 +227,8 @@ function transportRoutes(entries: StoryEntry[]): GeoJSON.Feature<GeoJSON.LineStr
 		) {
 			return [];
 		}
+		// An attached track already shows the actual route.
+		if (t.attachments?.some((file) => trackLines(file.geojson).length)) return [];
 		return [
 			routeLine(
 				[t.origin_longitude, t.origin_latitude],
@@ -225,7 +260,7 @@ function sortItems(items: CollectionItineraryItem[]) {
 }
 
 function finishChapter(chapter: Omit<StoryChapter, 'pins'>): StoryChapter {
-	return { ...chapter, pins: pinsFor(chapter.entries, chapter.key, chapter.color) };
+	return { ...chapter, pins: pinsFor(chapter) };
 }
 
 /** Day-based trips: one chapter per day, plus trip-wide notes first. */
@@ -421,6 +456,7 @@ export function buildStory(collection: Collection): Story {
 		pins: chapters.flatMap((chapter) => chapter.pins),
 		tracks,
 		routes: chapters.flatMap((chapter) => transportRoutes(chapter.entries)),
+		attachedTracks: attachedTracks(chapters.flatMap((chapter) => chapter.entries)),
 		photos,
 		placeCount: placeIds.size,
 		dayCount: chapters.filter((chapter) => chapter.index !== null).length,
@@ -429,6 +465,14 @@ export function buildStory(collection: Collection): Story {
 			0
 		)
 	};
+}
+
+/** A location's stop number in the day being read, else the number of its day. Other pins keep their icon. */
+export function storyPinLabel(pin: StoryPin, activeChapter: string | null): string {
+	if (pin.kind !== 'location' || pin.day === null || pin.chapter === activeChapter) {
+		return pin.label;
+	}
+	return String(pin.day);
 }
 
 /** Story groups the owner has left off, for the preview bar. */

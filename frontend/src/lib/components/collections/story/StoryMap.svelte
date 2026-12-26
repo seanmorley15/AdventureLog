@@ -2,13 +2,15 @@
 	import { GeoJSON, LineLayer, Marker } from 'svelte-maplibre';
 	import FullMap, { type FullMapFeatureCollection } from '#lib/components/map/FullMap.svelte';
 	import type { Activity } from '#lib/types.js';
-	import { pinBounds, type StoryPin } from '#lib/collections/story.js';
+	import { pinBounds, storyPinLabel, trackLines, type StoryPin } from '#lib/collections/story.js';
 
 	interface Props {
 		pins: StoryPin[];
 		tracks?: Activity[];
 		/** Transport lines, from start to end. */
 		routes?: GeoJSON.Feature<GeoJSON.LineString>[];
+		/** Tracks of attached GPX files. */
+		attachedTracks?: GeoJSON.Feature[];
 		/** The chapter being read: its pins stay bright and the map fits to them. */
 		activeChapter?: string | null;
 		/** The stop being read: the map flies to it. */
@@ -23,6 +25,7 @@
 		pins,
 		tracks = [],
 		routes = [],
+		attachedTracks = [],
 		activeChapter = null,
 		focusKey = null,
 		highlightKey = null,
@@ -56,16 +59,7 @@
 	});
 
 	let trackGeoJson = $derived.by(() => {
-		const features: GeoJSON.Feature[] = [];
-		for (const activity of tracks) {
-			const data = activity.geojson;
-			if (!data) continue;
-			const list =
-				data.type === 'FeatureCollection' ? data.features : data.type === 'Feature' ? [data] : [];
-			for (const feature of list) {
-				if (feature?.geometry?.type?.includes('LineString')) features.push(feature);
-			}
-		}
+		const features = tracks.flatMap((activity) => trackLines(activity.geojson));
 		return features.length
 			? ({ type: 'FeatureCollection', features } as GeoJSON.FeatureCollection)
 			: null;
@@ -159,7 +153,7 @@
 					aria-label={pin.name}
 					onclick={() => onPinClick?.(pin)}
 				>
-					{pin.label}
+					{storyPinLabel(pin, activeChapter)}
 				</button>
 			</Marker>
 		{/each}
@@ -185,6 +179,18 @@
 					id="story-transports-line"
 					layout={{ 'line-cap': 'round', 'line-join': 'round' }}
 					paint={{ 'line-color': '#f59e0b', 'line-width': 3, 'line-opacity': 0.9 }}
+				/>
+			</GeoJSON>
+		{/if}
+		{#if attachedTracks.length}
+			<GeoJSON
+				id="story-attached-tracks"
+				data={{ type: 'FeatureCollection', features: attachedTracks }}
+			>
+				<LineLayer
+					id="story-attached-tracks-line"
+					layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+					paint={{ 'line-color': '#60a5fa', 'line-width': 3 }}
 				/>
 			</GeoJSON>
 		{/if}

@@ -184,8 +184,8 @@ class AttachmentSerializer(CustomModelSerializer):
 
     @extend_schema_field(serializers.JSONField(allow_null=True))
     def get_geojson(self, obj):
-        # The story payload never carries attachment GeoJSON, so skip the work.
-        if self.context.get('story'):
+        # In the story, attached tracks are shown only when the owner turned on both of their groups.
+        if self.context.get('story') and not self.context.get('story_attachment_gpx'):
             return None
         if obj.file and obj.file.name.lower().endswith('.gpx'):
             return cached_gpx_geojson(obj.file)

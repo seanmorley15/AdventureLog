@@ -3,6 +3,8 @@ import json
 import zipfile
 from datetime import timedelta
 
+from django.conf import settings
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.utils import timezone
@@ -15,6 +17,7 @@ from adventures.models import (
     CollectionGuestLink,
     CollectionInvite,
     CollectionMember,
+    ContentAttachment,
     Location,
     Lodging,
     Note,
@@ -25,6 +28,7 @@ from adventures.services.exports.pdf import build_collection_pdf, get_collection
 from adventures.access.audience import resolve_audience
 from adventures.tests.day_plan.base import plan_request
 from adventures.tests.base import AudienceTestBase, make_user
+from adventures.tests.factories import GPX
 from users.models import CustomUser
 
 
@@ -371,6 +375,43 @@ class StoryTests(AudienceTestBase):
         self.publish('public', gpx=True)
         self.assertEqual(self.client.get(path).status_code, 200)
         self.assertIn('gpx_file', self.story().json()['day_activities'][0])
+
+    @override_settings(ALLOW_PUBLIC_ACCESS=True)
+    def test_attached_gpx_track_needs_the_attachments_and_gpx_groups(self):
+        for record in (self.hut, self.hotel, self.flight):
+            ContentAttachment.objects.create(
+                user=self.owner, content_object=record, name='Track', file=ContentFile(GPX, name='track.gpx'),
+            )
+
+        def attachments():
+            body = self.story().json()
+            return [body[kind][0]['attachments'] for kind in ('locations', 'lodging', 'transportations')]
+
+        self.publish('public', attachments=True, gpx=True)
+        for files in attachments():
+            line = files[0]['geojson']['features'][0]['geometry']
+            self.assertEqual(line['coordinates'][0][:2], [-71.0, 44.0])
+
+        self.publish('public', attachments=True)
+        for files in attachments():
+            self.assertEqual(len(files), 1)
+            self.assertNotIn('geojson', files[0])
+
+        self.publish('public', gpx=True)
+        self.assertEqual(attachments(), [[], [], []])
+
+    @override_settings(ALLOW_PUBLIC_ACCESS=True)
+    def test_a_missing_gpx_file_does_not_show_its_storage_path(self):
+        attachment = ContentAttachment.objects.create(
+            user=self.owner, content_object=self.flight, name='Track', file=ContentFile(GPX, name='track.gpx'),
+        )
+        path = attachment.file.path
+        attachment.file.storage.delete(attachment.file.name)
+        self.publish('public', attachments=True, gpx=True)
+        response = self.story()
+        self.assertTrue(response.json()['transportations'][0]['attachments'][0]['geojson']['error'])
+        self.assertNotContains(response, path)
+        self.assertNotContains(response, str(settings.MEDIA_ROOT))
 
     @override_settings(ALLOW_PUBLIC_ACCESS=True)
     def test_public_pdf_follows_the_groups_and_member_pdf_does_not(self):
