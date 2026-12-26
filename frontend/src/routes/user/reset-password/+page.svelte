@@ -1,49 +1,58 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
+	import AuthCard from '#lib/components/auth/AuthCard.svelte';
+	import AuthForm from '#lib/components/auth/AuthForm.svelte';
 	import { translateCode } from '#lib/translate-code.js';
+	import EmailOutline from '~icons/mdi/email-outline';
+	import LockReset from '~icons/mdi/lock-reset';
+
+	let { data } = $props();
 </script>
 
-<section class="flex flex-col items-center justify-center min-h-screen px-4 py-8 bg-base-100">
-	<h1 class="text-4xl font-bold text-center mb-6 text-primary">{$t('settings.reset_password')}</h1>
+<svelte:head>
+	<meta name="description" content="Reset your password for AdventureLog." />
+</svelte:head>
 
-	<div class="w-full max-w-md p-6 shadow-lg rounded-lg bg-base-200">
-		<form method="post" action="?/forgotPassword" class="flex flex-col space-y-4" use:enhance>
-			<div class="flex flex-col">
+{#snippet links()}
+	<a href="/login" class="link link-primary">{$t('auth.back_to_login')}</a>
+{/snippet}
+
+{#if page.form?.success}
+	<AuthCard
+		title={$t('auth.check_email')}
+		text={$t('settings.possible_reset')}
+		icon={EmailOutline}
+		tone="success"
+		scene={data.scene}
+		{links}
+	/>
+{:else}
+	<AuthCard
+		title={$t('settings.reset_password')}
+		text={$t('auth.reset_intro')}
+		icon={LockReset}
+		scene={data.scene}
+		notice={page.form?.message
+			? {
+					tone: 'error',
+					text: translateCode($t, page.form.message, 'settings.generic_error')
+				}
+			: null}
+		{links}
+	>
+		<AuthForm action="?/forgotPassword" submit={$t('auth.send_reset_link')}>
+			<div>
 				<label class="field-label" for="email">{$t('auth.email')}</label>
 				<input
 					name="email"
 					type="email"
 					id="email"
-					placeholder="Enter your email"
 					class="input w-full"
+					autocomplete="email"
 					required
 				/>
 			</div>
-
-			<div class="flex flex-col mt-4">
-				<button type="submit" class="btn btn-primary w-full">
-					{$t('settings.reset_password')}
-				</button>
-			</div>
-
-			{#if page.form?.message}
-				<div class="mt-4 text-center text-error">
-					{translateCode($t, page.form.message, 'settings.generic_error')}
-				</div>
-			{/if}
-
-			{#if page.form?.success}
-				<div class="mt-4 text-center text-success">
-					{$t('settings.possible_reset')}
-				</div>
-			{/if}
-		</form>
-	</div>
-</section>
-
-<svelte:head>
-	<title>{$t('settings.reset_password')} · AdventureLog</title>
-	<meta name="description" content="Reset your password for AdventureLog." />
-</svelte:head>
+		</AuthForm>
+	</AuthCard>
+{/if}

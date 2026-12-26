@@ -90,7 +90,7 @@
 			class="btn {retryable || kind === 'unauthorized' ? 'btn-ghost' : 'btn-primary'} gap-2"
 		>
 			<HomeOutline class="h-5 w-5" />
-			{$t('errors.go_home')}
+			{$t(page.data.user ? 'errors.go_dashboard' : 'errors.go_home')}
 		</a>
 	{/snippet}
 

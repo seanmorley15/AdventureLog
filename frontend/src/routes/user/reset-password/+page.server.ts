@@ -1,5 +1,9 @@
 import { csrfFail, djangoBrowserFetch, requireCsrf } from '#lib/index.server.js';
 import { fail, type Actions } from '@sveltejs/kit';
+import { authScene } from '#lib/server/auth-scene.js';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = ({ cookies }) => ({ scene: authScene(cookies) });
 
 export const actions: Actions = {
 	forgotPassword: async (event) => {

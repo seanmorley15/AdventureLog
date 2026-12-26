@@ -7,7 +7,6 @@
 	import ProfileHero from '#lib/components/profile/ProfileHero.svelte';
 	import ProfileLocations from '#lib/components/profile/ProfileLocations.svelte';
 	import ProfileMap from '#lib/components/profile/ProfileMap.svelte';
-	import ProfileEmbed from '#lib/components/profile/ProfileEmbed.svelte';
 	import ProfileStats from '#lib/components/profile/ProfileStats.svelte';
 	import ProfileActivity from '#lib/components/profile/ProfileActivity.svelte';
 	import Tabs from '#lib/components/shared/Tabs.svelte';
@@ -72,7 +71,14 @@
 </svelte:head>
 
 <div class="min-h-[calc(100dvh-var(--navbar-height))] bg-base-200">
-	<ProfileHero {profile} {viewer} stats={data.stats} {isOwn} />
+	<ProfileHero
+		{profile}
+		{viewer}
+		stats={data.stats}
+		locations={data.locations}
+		collectionCount={collections.length}
+		{isOwn}
+	/>
 
 	<div class="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
 		<div class="sticky top-(--navbar-height) z-10 -mx-4 bg-base-200 px-4 py-2 sm:mx-0 sm:px-0">
@@ -131,9 +137,6 @@
 							<EmptyState failed icon={AlertCircle} title={$t('profile.section_failed')} />
 						{/if}
 					{/await}
-					{#if isOwn}
-						<ProfileEmbed {profile} />
-					{/if}
 				</div>
 			{/if}
 

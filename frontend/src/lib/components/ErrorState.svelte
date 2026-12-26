@@ -75,12 +75,10 @@
 		</div>
 
 		{#if status}
-			<span class="badge badge-soft badge-sm mt-6 font-mono tracking-wider {look.chip}"
-				>{status}</span
-			>
+			<span class="badge badge-soft badge-sm mt-6 {look.chip}">{status}</span>
 		{/if}
 
-		<h1 class="font-bold tracking-tight {compact ? 'mt-3 text-xl' : 'mt-3 text-3xl sm:text-4xl'}">
+		<h1 class="font-bold tracking-tight {compact ? 'mt-3 text-xl' : 'mt-3 text-2xl sm:text-4xl'}">
 			{title}
 		</h1>
 		{#if description}

@@ -212,6 +212,12 @@
 	<meta name="description" content="View your travel calendar and upcoming adventures." />
 </svelte:head>
 
+{#snippet start()}
+	<a href="/collections?new=1" class="btn btn-sm btn-primary">
+		{$t('dashboard.step_collection')}
+	</a>
+{/snippet}
+
 <ListPage
 	title={$t('navbar.calendar')}
 	icon={CalendarIcon}
@@ -275,6 +281,9 @@
 						: $t('calendar.nothing_upcoming')}
 					on:select={(e) => (selectedEvent = e.detail)}
 				/>
+				{#if shownEvents.length === 0 && filterCount === 0 && !isLoading && !loadFailed}
+					<div class="text-center">{@render start()}</div>
+				{/if}
 				<ShowMore bind:limit={agendaLimit} total={shownEvents.length} />
 			</div>
 		{:else if viewMode}
@@ -304,6 +313,8 @@
 								class={['h-4 w-4 shrink-0', nearest.isNext ? 'rtl:rotate-180' : 'ltr:rotate-180']}
 							/>
 						</button>
+					{:else if filterCount === 0}
+						{@render start()}
 					{/if}
 				</div>
 			{/if}

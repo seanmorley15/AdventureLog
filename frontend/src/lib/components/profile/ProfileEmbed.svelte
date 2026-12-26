@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
 	import { addToast } from '#lib/toasts.js';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import type { User } from '#lib/types.js';
 
 	import CodeTags from '~icons/mdi/code-tags';
@@ -9,9 +10,10 @@
 
 	interface Props {
 		profile: User;
+		onClose: () => void;
 	}
 
-	let { profile }: Props = $props();
+	let { profile, onClose }: Props = $props();
 
 	let height = $state(450);
 	let theme = $state<'light' | 'dark'>('light');
@@ -35,13 +37,8 @@
 	}
 </script>
 
-<div class="collapse collapse-arrow mt-4 rounded-box border border-base-300/60 bg-base-100">
-	<input type="checkbox" aria-label={$t('profile.embed_title')} />
-	<div class="collapse-title flex items-center gap-2 font-semibold">
-		<CodeTags class="h-5 w-5 text-primary" />
-		{$t('profile.embed_title')}
-	</div>
-	<div class="collapse-content space-y-4">
+<AppDialog title={$t('profile.embed_title')} icon={CodeTags} size="md" {onClose}>
+	<div class="space-y-4">
 		{#if !embeddable}
 			<div class="flex items-start gap-3 rounded-lg bg-warning/10 p-3 text-sm">
 				<Lock class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
@@ -53,45 +50,46 @@
 		{:else}
 			<p class="text-sm text-base-content/70">{$t('profile.embed_hint')}</p>
 			<div class="flex flex-wrap gap-4">
-				<label class="form-control">
-					<span class="label-text mb-1 text-xs">{$t('profile.embed_height')}</span>
+				<label class="flex flex-col">
+					<span class="field-label">{$t('profile.embed_height')}</span>
 					<input
 						type="number"
 						min="200"
 						max="1200"
 						step="50"
-						class="input input-sm w-28"
+						class="input w-28"
 						bind:value={height}
 					/>
 				</label>
-				<label class="form-control">
-					<span class="label-text mb-1 text-xs">{$t('profile.embed_layout')}</span>
-					<select class="select select-sm" bind:value={layout}>
+				<label class="flex flex-col">
+					<span class="field-label">{$t('profile.embed_layout')}</span>
+					<select class="select w-36" bind:value={layout}>
 						<option value="open">{$t('profile.embed_layout_open')}</option>
 						<option value="collapsed">{$t('profile.embed_layout_collapsed')}</option>
 					</select>
 				</label>
-				<label class="form-control">
-					<span class="label-text mb-1 text-xs">{$t('profile.embed_theme')}</span>
-					<select class="select select-sm" bind:value={theme}>
+				<label class="flex flex-col">
+					<span class="field-label">{$t('profile.embed_theme')}</span>
+					<select class="select w-36" bind:value={theme}>
 						<option value="light">{$t('profile.embed_theme_light')}</option>
 						<option value="dark">{$t('profile.embed_theme_dark')}</option>
 					</select>
 				</label>
 			</div>
-			<div class="relative">
+			<div class="space-y-2">
 				<textarea
 					readonly
 					rows="4"
+					aria-label={$t('profile.embed_title')}
 					class="textarea w-full font-mono text-xs"
 					value={snippet}
 					onfocus={(e) => e.currentTarget.select()}
 				></textarea>
-				<button class="btn btn-sm btn-primary absolute right-2 top-2 gap-1" onclick={copy}>
-					<ContentCopy class="h-4 w-4" />
+				<button class="btn btn-primary gap-2" onclick={copy}>
+					<ContentCopy class="h-5 w-5" />
 					{$t('profile.embed_copy')}
 				</button>
 			</div>
 		{/if}
 	</div>
-</div>
+</AppDialog>

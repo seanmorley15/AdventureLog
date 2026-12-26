@@ -1,70 +1,79 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
-	import { translateCode } from '#lib/translate-code.js';
+	import AuthCard from '#lib/components/auth/AuthCard.svelte';
+	import AuthForm from '#lib/components/auth/AuthForm.svelte';
 	import PasswordRequirements from '#lib/components/auth/PasswordRequirements.svelte';
+	import { translateCode } from '#lib/translate-code.js';
+	import AlertCircle from '~icons/mdi/alert-circle-outline';
+	import LockReset from '~icons/mdi/lock-reset';
 
 	let { data } = $props();
 
 	let password = $state('');
-	let confirmPassword = $state('');
 </script>
 
-<section class="flex flex-col items-center justify-center min-h-screen px-4 py-8 bg-base-100">
-	<h1 class="text-4xl font-bold text-center mb-6 text-primary">
-		{$t('settings.change_password')}
-	</h1>
+<svelte:head>
+	<meta
+		name="description"
+		content="Confirm your password reset and create a new password for AdventureLog."
+	/>
+</svelte:head>
 
-	<div class="w-full max-w-md p-6 shadow-lg rounded-lg bg-base-200">
-		<form method="POST" use:enhance class="flex flex-col space-y-4">
-			<div class="flex flex-col">
+{#snippet links()}
+	<a href="/login" class="link link-primary">{$t('auth.back_to_login')}</a>
+{/snippet}
+
+{#if !data.keyWorks}
+	<AuthCard
+		title={$t('auth.link_expired')}
+		text={$t('auth.reset_link_expired')}
+		icon={AlertCircle}
+		tone="warning"
+		scene={data.scene}
+		{links}
+	>
+		<a href="/user/reset-password" class="btn w-full btn-primary">{$t('auth.new_link')}</a>
+	</AuthCard>
+{:else}
+	<AuthCard
+		title={$t('auth.choose_password')}
+		icon={LockReset}
+		scene={data.scene}
+		notice={page.form?.message
+			? {
+					tone: 'error',
+					text: translateCode($t, page.form.message, 'settings.generic_error', page.form.values)
+				}
+			: null}
+		{links}
+	>
+		<AuthForm submit={$t('auth.save_password')}>
+			<div>
 				<label class="field-label" for="password">{$t('auth.password')}</label>
 				<input
 					type="password"
 					id="password"
 					name="password"
-					placeholder={$t('auth.enter_password')}
+					autocomplete="new-password"
 					minlength={data.passwordPolicy.min_length}
 					bind:value={password}
 					required
 					class="input w-full"
 				/>
 			</div>
-
-			<div class="flex flex-col">
+			<PasswordRequirements policy={data.passwordPolicy} {password} />
+			<div>
 				<label class="field-label" for="confirm_password">{$t('auth.confirm_password')}</label>
 				<input
 					type="password"
 					id="confirm_password"
 					name="confirm_password"
-					placeholder={$t('auth.confirm_password')}
-					minlength={data.passwordPolicy.min_length}
-					bind:value={confirmPassword}
+					autocomplete="new-password"
 					required
 					class="input w-full"
 				/>
 			</div>
-
-			<PasswordRequirements policy={data.passwordPolicy} {password} />
-			<div class="flex flex-col mt-2">
-				<button type="submit" class="btn btn-primary w-full">{$t('settings.reset_password')}</button
-				>
-			</div>
-
-			{#if page.form?.message}
-				<div class="mt-2 text-center text-error">
-					{translateCode($t, page.form.message, 'settings.generic_error', page.form.values)}
-				</div>
-			{/if}
-		</form>
-	</div>
-</section>
-
-<svelte:head>
-	<title>{$t('settings.reset_password')} · AdventureLog</title>
-	<meta
-		name="description"
-		content="Confirm your password reset and create a new password for AdventureLog."
-	/>
-</svelte:head>
+		</AuthForm>
+	</AuthCard>
+{/if}

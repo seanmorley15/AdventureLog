@@ -136,7 +136,7 @@
 				{#if joinedLabel}
 					<span class="inline-flex items-center gap-1.5 min-w-0">
 						<Calendar class="w-4 h-4 shrink-0 text-primary/70" />
-						<span class="truncate">{$t('adventures.joined')} {joinedLabel}</span>
+						<span>{$t('adventures.joined')} {joinedLabel}</span>
 					</span>
 				{:else}
 					<span class="inline-flex items-center gap-1.5">

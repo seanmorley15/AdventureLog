@@ -492,10 +492,7 @@
 </script>
 
 {#if notFound}
-	<DetailNotFound
-		title={$t('adventures.location_not_found')}
-		description={$t('adventures.location_not_found_desc')}
-	/>
+	<DetailNotFound title={$t('adventures.location_not_found')} />
 {/if}
 
 {#if isEditModalOpen}

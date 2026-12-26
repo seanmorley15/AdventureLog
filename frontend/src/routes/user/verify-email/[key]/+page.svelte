@@ -1,37 +1,36 @@
 <script lang="ts">
-	import type { PageData } from './$types';
 	import { t } from 'svelte-i18n';
+	import AuthCard from '#lib/components/auth/AuthCard.svelte';
+	import AlertCircle from '~icons/mdi/alert-circle-outline';
+	import EmailCheck from '~icons/mdi/email-check-outline';
 
-	interface Props {
-		data: PageData;
-	}
-
-	let { data }: Props = $props();
+	let { data } = $props();
 </script>
 
-<section class="flex flex-col items-center justify-center min-h-screen px-4 py-8 bg-base-100">
-	<div class="w-full max-w-lg p-6 shadow-lg rounded-lg bg-base-200 text-center">
-		{#if data.verified}
-			<h1 class="text-4xl font-bold text-success mb-4">
-				{$t('settings.email_verified')}
-			</h1>
-			<p class="text-lg text-base-content mb-6">
-				{$t('settings.email_verified_success')}
-			</p>
-			<a href="/login" class="btn btn-primary">{$t('auth.login')}</a>
-		{:else}
-			<h1 class="text-4xl font-bold text-error mb-4">
-				{$t('settings.email_verified_error')}
-			</h1>
-			<p class="text-lg text-base-content mb-6">
-				{$t('settings.email_verified_erorr_desc')}
-			</p>
-			<a href="/login" class="btn btn-outline">{$t('auth.login')}</a>
-		{/if}
-	</div>
-</section>
-
 <svelte:head>
-	<title>{$t('settings.email_verification')} · AdventureLog</title>
 	<meta name="description" content="View your email verification status for AdventureLog." />
 </svelte:head>
+
+{#if data.verified}
+	<AuthCard
+		title={$t('settings.email_verified')}
+		text={$t('settings.email_verified_success')}
+		icon={EmailCheck}
+		tone="success"
+		scene={data.scene}
+	>
+		<a href="/login" class="btn w-full btn-primary">{$t('auth.login')}</a>
+	</AuthCard>
+{:else}
+	<AuthCard
+		title={$t('auth.link_expired')}
+		text={$t(data.user ? 'auth.verify_link_expired_settings' : 'auth.verify_link_expired')}
+		icon={AlertCircle}
+		tone="warning"
+		scene={data.scene}
+	>
+		<a href={data.user ? '/settings?tab=emails' : '/login'} class="btn w-full btn-primary">
+			{$t(data.user ? 'navbar.settings' : 'auth.login')}
+		</a>
+	</AuthCard>
+{/if}

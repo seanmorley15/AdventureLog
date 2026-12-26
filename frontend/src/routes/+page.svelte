@@ -89,7 +89,7 @@
 	}
 
 	.headline {
-		font-size: clamp(3rem, 8vw, 6.5rem);
+		font-size: clamp(2.5rem, 8vw, 6.5rem);
 		font-weight: 800;
 		line-height: 1;
 		letter-spacing: -0.02em;
@@ -101,6 +101,7 @@
 		max-width: 28rem;
 		font-size: 1.125rem;
 		line-height: 1.55;
+		text-wrap: balance;
 		color: rgb(255 255 255 / 0.88);
 		text-shadow: 0 1px 12px rgb(0 0 0 / 0.4);
 	}

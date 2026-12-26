@@ -125,8 +125,6 @@
 		"location_duplicate_success": "Succès - Plaz gouf duplizéiert!",
 		"location_duplicate_error": "Feeler - Plaz konnt net duplizéiert ginn.",
 		"location_not_found": "Plaz gouf net fonnt",
-		"location_not_found_desc": "D'Plaz no där s du gesicht hues, konnt net fonnt ginn. Sich eng aner Plaz oder probéier nach eng Kéier.",
-		"homepage": "Startsäit",
 		"collection": "Kollektioun",
 		"longitude": "Longitude",
 		"latitude": "Latitude",
@@ -593,12 +591,9 @@
 		"no_public_collections": "Keng ëffentlech Kollektioune fonnt",
 		"user_locations": "Benotzer-Plazen",
 		"user_collections": "Benotzer-Kollektiounen",
-		"enter_username": "Benotzernumm aginn",
-		"enter_password": "Passwuert aginn",
 		"totp": "Zwee-Faktor- oder Recuperatiounscode",
 		"totp_placeholder": "000000 oder 12345678",
-		"totp_hint": "E 6-stellege Authentificatiounscode oder en 8-stellege Recuperatiounscode aginn.",
-		"logging_in": "Aloggen"
+		"totp_hint": "E 6-stellege Authentificatiounscode oder en 8-stellege Recuperatiounscode aginn."
 	},
 	"users": {
 		"no_users_found": "Keng Benotzer mat ëffentleche Profiler fonnt.",
@@ -672,8 +667,6 @@
 		"authenticator_code": "Authentificatiouns-Code",
 		"email_verified": "Succès - Email gouf validéiert!",
 		"email_verified_success": "D'Email gouf validéiert. E Login ass lo méiglech.",
-		"email_verified_error": "Feeler beim Validéiere vun der Email",
-		"email_verified_erorr_desc": "D'Email konnt net validéiert ginn. W.e.g. nach eng Kéier probéieren.",
 		"administration": "Administratioun",
 		"region_updates": "Update vun de Regiounen",
 		"debug_information": "Informatiounen zur Feelerbehiewung",

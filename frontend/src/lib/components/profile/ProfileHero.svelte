@@ -5,8 +5,10 @@
 	import { addToast } from '#lib/toasts.js';
 	import type { User } from '#lib/types.js';
 	import { rankKey } from './format.js';
-	import type { ProfileStatsData } from './types.js';
+	import ProfileEmbed from './ProfileEmbed.svelte';
+	import type { LocationsPage, ProfileStatsData } from './types.js';
 
+	import CodeTags from '~icons/mdi/code-tags';
 	import Calendar from '~icons/mdi/calendar-month-outline';
 	import Award from '~icons/mdi/medal-outline';
 	import ShareVariant from '~icons/mdi/share-variant-outline';
@@ -22,10 +24,15 @@
 		viewer: User | null;
 		/** Resolves to null when the stats could not be loaded. */
 		stats: Promise<ProfileStatsData | null>;
+		/** What visitors see, to say so on your own profile. */
+		locations: Promise<LocationsPage | null>;
+		collectionCount: number;
 		isOwn: boolean;
 	}
 
-	let { profile, viewer, stats, isOwn }: Props = $props();
+	let embedding = $state(false);
+
+	let { profile, viewer, stats, locations, collectionCount, isOwn }: Props = $props();
 
 	const dateFormat = $derived(dateFormatFromUser(viewer));
 	const fullName = $derived(
@@ -108,12 +115,16 @@
 				</div>
 			</div>
 
-			<div class="flex shrink-0 gap-2">
+			<div class="flex shrink-0 flex-wrap justify-center gap-2">
 				<button class="btn btn-sm btn-ghost gap-2" onclick={share}>
 					<ShareVariant class="h-4 w-4" />
 					{$t('profile.share_profile')}
 				</button>
 				{#if isOwn}
+					<button class="btn btn-sm btn-ghost gap-2" onclick={() => (embedding = true)}>
+						<CodeTags class="h-4 w-4" />
+						{$t('profile.embed_map')}
+					</button>
 					<a href="/settings" class="btn btn-sm btn-primary gap-2">
 						<Pencil class="h-4 w-4" />
 						{$t('profile.edit_profile')}
@@ -124,17 +135,35 @@
 
 		<!-- At-a-glance numbers; they arrive with the stats, so they show placeholders first. -->
 		<div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-			{#await stats}
+			{#await Promise.all([stats, isOwn ? locations : null])}
 				{#each Array(4) as _}
 					<div class="skeleton h-[72px] rounded-box"></div>
 				{/each}
-			{:then s}
+			{:then [s, shown]}
 				{#if s}
 					{@const tiles = [
-						{ icon: MapMarker, value: s.location_count, label: $t('locations.locations') },
-						{ icon: Suitcase, value: s.trips_count, label: $t('navbar.collections') },
-						{ icon: Earth, value: s.visited_country_count, label: $t('profile.visited_countries') },
-						{ icon: City, value: s.visited_city_count, label: $t('profile.visited_cities') }
+						{
+							icon: MapMarker,
+							value: s.location_count,
+							label: $t('profile.locations_label', { values: { count: s.location_count } }),
+							shown: shown?.count
+						},
+						{
+							icon: Suitcase,
+							value: s.trips_count,
+							label: $t('profile.collections_label', { values: { count: s.trips_count } }),
+							shown: isOwn ? collectionCount : undefined
+						},
+						{
+							icon: Earth,
+							value: s.visited_country_count,
+							label: $t('profile.countries_label', { values: { count: s.visited_country_count } })
+						},
+						{
+							icon: City,
+							value: s.visited_city_count,
+							label: $t('profile.cities_label', { values: { count: s.visited_city_count } })
+						}
 					]}
 					{#each tiles as tile}
 						<div
@@ -145,7 +174,14 @@
 							</div>
 							<div class="min-w-0">
 								<div class="text-xl font-bold leading-tight">{tile.value.toLocaleString()}</div>
-								<div class="truncate text-xs text-base-content/70">{tile.label}</div>
+								<div class="text-xs text-base-content/70">
+									{tile.label}
+									{#if tile.shown !== undefined}
+										<span class="block">
+											{$t('profile.on_your_profile', { values: { count: tile.shown } })}
+										</span>
+									{/if}
+								</div>
 							</div>
 						</div>
 					{/each}
@@ -154,3 +190,7 @@
 		</div>
 	</div>
 </section>
+
+{#if embedding}
+	<ProfileEmbed {profile} onClose={() => (embedding = false)} />
+{/if}

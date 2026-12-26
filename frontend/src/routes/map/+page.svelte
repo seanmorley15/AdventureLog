@@ -1681,6 +1681,15 @@
 							{/if}
 						{/if}
 					</div>
+				{:else if totalAdventures === 0 && !newMarker && !selected}
+					<div
+						class="pointer-events-auto col-start-1 row-start-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-box border border-base-300 bg-base-100/95 px-4 py-3 shadow-lg backdrop-blur-md lg:justify-self-center"
+					>
+						<p class="text-sm">{$t('map.empty')}</p>
+						<a href="/locations?new=1" class="btn btn-primary btn-sm">
+							{$t('dashboard.step_location')}
+						</a>
+					</div>
 				{/if}
 			</div>
 

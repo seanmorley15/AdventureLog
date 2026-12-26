@@ -5,8 +5,8 @@ Show a map of your public locations on your own website, blog, or portfolio. The
 ## Get the code
 
 1. Set your profile to **Public** in **Settings**. Embedding is not available for profiles that are private or visible only to signed-in users.
-2. Open your profile and choose the **Map** tab.
-3. Open **Embed this map on your website**, pick a height, whether the profile panel starts open or collapsed, and a theme, and select **Copy**.
+2. Open your profile and select **Embed map**, next to **Share profile**.
+3. Pick a height, whether the profile panel starts open or collapsed, and a theme, and select **Copy**.
 4. Paste the code into your page.
 
 ```html

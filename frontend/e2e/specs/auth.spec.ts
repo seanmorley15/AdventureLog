@@ -34,7 +34,7 @@ test.describe('signed out', () => {
 			await page.locator('input[name="password"]').fill('not-the-password-123');
 			await page.locator('form button[type="submit"]').click();
 
-			await expect(page.getByText('Invalid credentials')).toBeVisible();
+			await expect(page.getByText('The username or password is not correct.')).toBeVisible();
 			await expect(page).toHaveURL(/\/login/);
 		});
 	});

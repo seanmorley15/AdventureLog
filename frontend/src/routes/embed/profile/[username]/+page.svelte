@@ -32,8 +32,8 @@
 			? [
 					{ value: stats.location_count, label: $t('locations.locations') },
 					{ value: stats.trips_count, label: $t('navbar.collections') },
-					{ value: stats.visited_country_count, label: $t('profile.visited_countries') },
-					{ value: stats.visited_city_count, label: $t('profile.visited_cities') }
+					{ value: stats.visited_country_count, label: $t('adventures.countries') },
+					{ value: stats.visited_city_count, label: $t('adventures.cities') }
 				]
 			: []
 	);
@@ -127,13 +127,14 @@
 			onclick={() => (open = true)}
 		>
 			<AccountIcon class="h-4 w-4" />
-			<span class="max-w-[10rem] truncate">{name}</span>
+			<!-- The map's own buttons need the room on a phone. -->
+			<span class="max-w-[10rem] truncate max-sm:hidden">{name}</span>
 		</button>
 	{/if}
 
-	<!-- Bottom-left: the map's own attribution sits bottom-right. -->
+	<!-- Bottom-left: the map's own attribution sits bottom-right, across the whole width on a phone. -->
 	<div
-		class="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-7rem)] items-center gap-2"
+		class="pointer-events-none absolute bottom-16 left-3 z-10 sm:bottom-3 flex max-w-[calc(100%-7rem)] items-center gap-2"
 	>
 		<a
 			href="https://adventurelog.app"
