@@ -399,7 +399,11 @@ export function buildStory(collection: Collection): Story {
 	addPhoto(collection.primary_image);
 	for (const chapter of chapters) {
 		for (const entry of chapter.entries) {
-			if (entry.kind === 'location' || entry.kind === 'lodging') {
+			if (
+				entry.kind === 'location' ||
+				entry.kind === 'lodging' ||
+				entry.kind === 'transportation'
+			) {
 				for (const image of entry.object.images ?? []) addPhoto(image);
 			}
 		}

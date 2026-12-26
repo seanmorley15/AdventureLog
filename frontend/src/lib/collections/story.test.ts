@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Collection, Transportation } from '#lib/types.js';
+import type { Collection, ContentImage, Transportation } from '#lib/types.js';
 import { buildStory } from './story.js';
 
 const leg = (id: string, over: Partial<Transportation> = {}) => ({
@@ -64,4 +64,10 @@ describe('story transport routes', () => {
 		const loop = leg('loop', { destination_latitude: 48.86, destination_longitude: 2.35 });
 		expect(lines(loop, leg('shown'))).toHaveLength(1);
 	});
+});
+
+it('includes transport photos in the story photos', () => {
+	const image = { id: 'p1', image: '/media/images/p1.jpg' } as ContentImage;
+	const story = buildStory(trip(leg('train', { images: [image] })));
+	expect(story.photos.map((photo) => photo.id)).toEqual(['p1']);
 });
