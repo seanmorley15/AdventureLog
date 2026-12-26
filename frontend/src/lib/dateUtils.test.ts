@@ -13,6 +13,7 @@ import {
 	nightsBetween,
 	toDateOnlyLocal,
 	toLocalDatetime,
+	formatVisitWhen,
 	toTimedLocalDefault,
 	toUTCDatetime,
 	validateDateRange,
@@ -352,5 +353,29 @@ describe('defaultTimezone with a device away from UTC', () => {
 		expect(defaultTimezone({ timezone: null, type: 'trip' })).toBe('Asia/Tokyo');
 		expect(defaultTimezone({ timezone: 'UTC', type: 'folder' })).toBe('Asia/Tokyo');
 		expect(defaultTimezone({ timezone: 'Europe/Paris', type: 'folder' })).toBe('Asia/Tokyo');
+	});
+});
+
+describe('formatVisitWhen says each date once', () => {
+	const when = (start_date: string, end_date: string, timezone: string | null = null) =>
+		formatVisitWhen({ start_date, end_date, timezone }, 'mdy').replace(/[\u202f\u2009]/g, ' ');
+
+	it('for whole days', () => {
+		expect(when('2025-06-14T00:00:00Z', '2025-06-14T00:00:00Z')).toBe('Jun 14, 2025');
+		expect(when('2025-06-14T00:00:00Z', '2025-06-14T23:59:59Z')).toBe('Jun 14, 2025');
+		expect(when('2025-06-14T00:00:00Z', '2025-06-16T00:00:00Z')).toBe('Jun 14 – 16, 2025');
+	});
+
+	it("for times, on the visit's own clock", () => {
+		const zone = 'America/New_York';
+		expect(when('2025-06-14T23:00:00Z', '2025-06-15T01:30:00Z', zone)).toBe(
+			'Jun 14, 2025, 7:00 PM – 9:30 PM'
+		);
+		expect(when('2025-06-14T23:00:00Z', '2025-06-14T23:00:00Z', zone)).toBe(
+			'Jun 14, 2025, 7:00 PM'
+		);
+		expect(when('2025-06-14T23:00:00Z', '2025-06-15T13:00:00Z', zone)).toBe(
+			'Jun 14, 2025, 7:00 PM – Jun 15, 2025, 9:00 AM'
+		);
 	});
 });

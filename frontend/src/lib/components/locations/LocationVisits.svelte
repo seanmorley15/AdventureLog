@@ -29,8 +29,7 @@
 		validateDateRange,
 		toDateOnlyLocal,
 		toTimedLocalDefault,
-		formatDateInTimezone,
-		formatAllDayDate
+		formatVisitWhen
 	} from '#lib/dateUtils.js';
 	import { dateFormatFromUser } from '#lib/dateFormat.js';
 	import { page } from '$app/state';
@@ -982,17 +981,10 @@
 							{:else}
 								<div class="flex items-start justify-between gap-3">
 									<div class="flex-1 min-w-0">
-										<div class="flex flex-wrap items-center gap-2 mb-1">
-											{#if isVisitAllDay(visit.start_date, visit.end_date)}
-												<span class="badge badge-outline badge-sm">{$t('adventures.all_day')}</span>
-											{:else}
-												<span class="badge badge-outline badge-sm gap-1">
-													<ClockIcon class="w-3 h-3" />
-													{$t('adventures.timed')}
-												</span>
-											{/if}
+										<p class="font-semibold break-words">{formatVisitWhen(visit, dateFormat)}</p>
+										<div class="mb-1 flex flex-wrap items-center gap-2 empty:hidden">
 											{#if visit.timezone && !isVisitAllDay(visit.start_date, visit.end_date)}
-												<span class="badge badge-ghost badge-sm">{visit.timezone}</span>
+												<span class="text-xs text-base-content/70">{visit.timezone}</span>
 											{/if}
 											<!-- The trip it was marked visited from, unless that is the one open here. -->
 											{#if visit.collection && visit.collection_name && String(visit.collection) !== String(collection?.id ?? '')}
@@ -1003,18 +995,6 @@
 												>
 													{$t('visits.from_trip', { values: { trip: visit.collection_name } })}
 												</a>
-											{/if}
-										</div>
-										<div class="text-base font-semibold truncate">
-											{#if isVisitAllDay(visit.start_date, visit.end_date)}
-												{formatAllDayDate(visit.start_date, dateFormat)}
-												– {formatAllDayDate(visit.end_date, dateFormat)}
-											{:else if visit.timezone}
-												{formatDateInTimezone(visit.start_date, visit.timezone, dateFormat)}
-												– {formatDateInTimezone(visit.end_date, visit.timezone, dateFormat)}
-											{:else}
-												{formatDateInTimezone(visit.start_date, null, dateFormat)}
-												– {formatDateInTimezone(visit.end_date, null, dateFormat)}
 											{/if}
 										</div>
 

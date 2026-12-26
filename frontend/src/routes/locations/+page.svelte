@@ -6,7 +6,7 @@
 	import CategoryFilterDropdown from '#lib/components/CategoryFilterDropdown.svelte';
 	import CategoryModal from '#lib/components/CategoryModal.svelte';
 	import { createEmptyLocation } from '#lib/location-draft.js';
-	import type { Location } from '#lib/types.js';
+	import type { Location, Visit } from '#lib/types.js';
 	import { t } from 'svelte-i18n';
 
 	import Plus from '~icons/mdi/plus';
@@ -192,6 +192,17 @@
 		resultsList?.scrollIntoView({ block: 'start' });
 	}
 
+	/** The card says Visited at once; the reload brings the counts and rating. */
+	function visitAdded(event: CustomEvent<{ locationId: string; visit: Visit }>) {
+		const { locationId, visit } = event.detail;
+		if (visit.you_went) {
+			adventures = adventures.map((adventure) =>
+				adventure.id === locationId ? { ...adventure, is_visited: true } : adventure
+			);
+		}
+		void refreshAfterEdit();
+	}
+
 	function deleteAdventure(event: CustomEvent<string>) {
 		adventures = adventures.filter((adventure) => adventure.id !== event.detail);
 	}
@@ -357,6 +368,7 @@
 					on:delete={deleteAdventure}
 					on:edit={editAdventure}
 					on:editVisits={editVisits}
+					on:visitAdded={visitAdded}
 					on:duplicate={(e) => {
 						// Add the new location to the beginning of the list
 						adventures = [e.detail, ...adventures];

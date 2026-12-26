@@ -71,8 +71,8 @@ test('going back from a location keeps the catalog search and scroll', async ({ 
 	const before = await pane.evaluate((el) => el.scrollTop);
 
 	await page.locator('a[href^="/locations/"]').first().click();
-	// A location opens in a drawer over the catalog; "View Details" goes to its full page.
-	await page.getByRole('link', { name: 'View Details' }).click();
+	// A location opens in a drawer over the catalog; "Open full page" goes to its own page.
+	await page.getByRole('link', { name: 'Open full page' }).click();
 	await page.waitForURL(/\/locations\//);
 	await page.goBack();
 

@@ -74,9 +74,9 @@
 {#if linked.length > 0 || canManage}
 	<div class="flex flex-wrap items-center gap-2">
 		{#each linked as row (row.id)}
-			<span class="badge badge-lg gap-1 pr-1">
-				<Folder class="h-4 w-4" />
-				<a href="/collections/{row.id}" class="link link-hover">{row.name}</a>
+			<span class="badge badge-lg h-auto gap-1 py-1 pr-1 text-left whitespace-normal">
+				<Folder class="h-4 w-4 shrink-0" />
+				<a href="/collections/{row.id}" class="link link-hover min-w-0 wrap-anywhere">{row.name}</a>
 				{#if row.can_unlink}
 					<!-- One removal at a time: while the dialog checks one, its chip spins and the others wait. -->
 					<button

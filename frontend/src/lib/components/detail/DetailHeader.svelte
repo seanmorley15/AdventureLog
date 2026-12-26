@@ -61,13 +61,12 @@
 								<StarOutline class="h-4 w-4 opacity-50" />
 							{/if}
 						{/each}
-						<span class="ml-1 text-xs text-base-content/70">
-							{#if visitCount > 0}
+						<!-- The stars say it; only an average needs its number. -->
+						{#if visitCount > 1}
+							<span class="ml-1 text-xs text-base-content/70">
 								{rating} · {$t('visits.rated_visits', { values: { count: visitCount } })}
-							{:else}
-								{rating}/5
-							{/if}
-						</span>
+							</span>
+						{/if}
 					</div>
 				{/if}
 				{#if chips}

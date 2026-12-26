@@ -20,8 +20,6 @@
 			<span class="text-base-content/70"
 				>· {$t('visits.rated_visits', { values: { count: visitCount } })}</span
 			>
-		{:else}
-			<span class="-ml-0.5 text-base-content/70">/5</span>
 		{/if}
 	</span>
 {/if}

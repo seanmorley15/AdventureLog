@@ -97,10 +97,17 @@
 			role="tab"
 			aria-selected={value === tab.id}
 			tabindex={tab.id === value || (index === 0 && noneChosen) ? 0 : -1}
-			class={['tab shrink-0 gap-2', value === tab.id && 'tab-active']}
+			class={[
+				'tab shrink-0 gap-2',
+				tabs.length > 3 && 'max-sm:gap-1 max-sm:px-1.5',
+				value === tab.id && 'tab-active'
+			]}
 			onclick={() => onChange(tab.id)}
 		>
-			{#if Icon}<Icon class="h-4 w-4" />{/if}
+			{#if Icon}
+				<!-- On a phone four labels need the room more. -->
+				<Icon class={['h-4 w-4', tabs.length > 3 && 'max-sm:hidden']} />
+			{/if}
 			{tab.label}
 			{#if tab.note}<span class="badge badge-sm">{tab.note}</span>{/if}
 			{#if tab.count}<span class="badge badge-sm">{tab.count}</span>{/if}

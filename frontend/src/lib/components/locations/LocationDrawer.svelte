@@ -139,7 +139,7 @@
 						data-location-drawer="ignore"
 					>
 						<OpenInNew class="h-4 w-4" />
-						{$t('map.view_details')}
+						{$t('adventures.open_full_page')}
 					</a>
 					<button
 						type="button"
@@ -186,8 +186,8 @@
 	}
 
 	.location-drawer :global(h1) {
-		font-size: 2.25rem;
-		line-height: 1.15;
+		font-size: 1.5rem;
+		line-height: 1.2;
 	}
 
 	.location-drawer :global(.min-h-screen) {

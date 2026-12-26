@@ -3,11 +3,9 @@
 	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { createEventDispatcher } from 'svelte';
 	import { duplicateErrorMessage } from '#lib/location-duplicate.js';
-	import { openLocationDrawer } from '#lib/location-drawer.svelte.js';
 	import type { Location, Collection, User, CollectionItineraryItem, Visit } from '#lib/types.js';
 	const dispatch = createEventDispatcher();
 
-	import Launch from '~icons/mdi/launch';
 	import FileDocumentEdit from '~icons/mdi/file-document-edit';
 	import ContentCopy from '~icons/mdi/content-copy';
 	import TrashCan from '~icons/mdi/trash-can-outline';
@@ -31,6 +29,7 @@
 	import { locationActions } from '#lib/locations/actions.js';
 	import { rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
 	import { localTimeZone } from '#lib/dateUtils.js';
+	import AddVisitDialog from '../locations/AddVisitDialog.svelte';
 	import TravelerPicker from '../locations/TravelerPicker.svelte';
 	import { addedByCollaborator } from '#lib/collection-membership.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
@@ -179,6 +178,7 @@
 
 	// The open trip, while the dialog asks who losing this place would affect.
 	let isUnlinking = $state(false);
+	let addingVisit = $state(false);
 
 	function removeFromThisCollection() {
 		if (collection?.id) isUnlinking = true;
@@ -437,6 +437,15 @@
 	</AppDialog>
 {/if}
 
+{#if addingVisit && user}
+	<AddVisitDialog
+		location={adventure}
+		currentUserUuid={user.uuid}
+		onadded={(visit) => dispatch('visitAdded', { locationId: adventure.id, visit })}
+		onclose={() => (addingVisit = false)}
+	/>
+{/if}
+
 {#if isSocialShareModalOpen}
 	<SocialShareModal
 		type="location"
@@ -481,13 +490,6 @@
 			</a>
 
 			<div class="-mr-1 -mt-1 flex shrink-0 items-center">
-				<button
-					class="btn btn-ghost btn-square btn-sm"
-					aria-label={$t('adventures.open_details')}
-					onclick={() => openLocationDrawer(adventure.id)}
-				>
-					<Launch class="h-5 w-5" />
-				</button>
 				{#if !readOnly}
 					{#if hasMenuItems}
 						<Menu
@@ -511,6 +513,18 @@
 													<CheckCircle class="h-4 w-4" />
 												{/if}
 												{$t('itinerary.log_visit')}
+											</button>
+										</li>
+									{:else if action === 'add_visit'}
+										<li>
+											<button
+												onclick={() => {
+													close();
+													addingVisit = true;
+												}}
+											>
+												<CheckCircle class="h-4 w-4" />
+												{adventure.is_visited ? $t('adventures.add_visit') : $t('visits.been_here')}
 											</button>
 										</li>
 									{:else if action === 'edit'}

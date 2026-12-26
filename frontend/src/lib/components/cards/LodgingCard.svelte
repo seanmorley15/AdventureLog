@@ -14,7 +14,6 @@
 	import CalendarRemove from '~icons/mdi/calendar-remove';
 	import Calendar from '~icons/mdi/calendar';
 	import CalendarRange from '~icons/mdi/calendar-range';
-	import Launch from '~icons/mdi/launch';
 	import Globe from '~icons/mdi/globe';
 	import MapMarkerOutline from '~icons/mdi/map-marker-outline';
 	import WeatherNight from '~icons/mdi/weather-night';
@@ -170,13 +169,6 @@
 				{#if !hasPhotos}
 					<CardVisibility visibility={lodging.is_public ? 'public' : 'private'} onPhoto={false} />
 				{/if}
-				<button
-					class="btn btn-ghost btn-square btn-sm"
-					aria-label={$t('adventures.open_details')}
-					onclick={() => goto(`/lodging/${lodging.id}`)}
-				>
-					<Launch class="h-5 w-5" />
-				</button>
 				{#if canEdit}
 					<Menu label={$t('cards.item_actions')}>
 						{#snippet children({ close })}

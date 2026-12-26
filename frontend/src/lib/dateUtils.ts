@@ -5,7 +5,9 @@ import { isAllDay, isVisitAllDay, allDayDatePart } from '#lib';
 import {
 	DEFAULT_DATE_FORMAT,
 	formatDisplayDate,
+	formatDateRange,
 	formatDisplayDateTime,
+	formatDisplayTime,
 	prefersHour12,
 	resolveDateFormatLocale,
 	type DateFormatPreference
@@ -190,6 +192,25 @@ export function formatDateInTimezone(
 	preference: DateFormatPreference = DEFAULT_DATE_FORMAT
 ): string {
 	return formatDisplayDateTime(utcDate, preference, timezone);
+}
+
+/** When a visit was, saying each date once: "Jun 14, 2025", "Jun 14 – 16, 2025", "Jun 14, 2025, 3:00 PM – 5:00 PM". */
+export function formatVisitWhen(
+	visit: Pick<Visit, 'start_date' | 'end_date' | 'timezone'>,
+	preference: DateFormatPreference = DEFAULT_DATE_FORMAT
+): string {
+	const { start_date: start, end_date: end } = visit;
+	if (isVisitAllDay(start, end)) {
+		return formatDateRange(start.slice(0, 10), (end || start).slice(0, 10), preference);
+	}
+	const local = (utc: string) => toLocalDatetime(utc, visit.timezone || undefined);
+	const [fromDay, fromTime] = local(start).split('T');
+	const [toDay, toTime] = local(end || start).split('T');
+	const from = `${formatDisplayDate(fromDay, preference)}, ${formatDisplayTime(fromTime, preference)}`;
+	if (fromDay !== toDay) {
+		return `${from} – ${formatDisplayDate(toDay, preference)}, ${formatDisplayTime(toTime, preference)}`;
+	}
+	return fromTime === toTime ? from : `${from} – ${formatDisplayTime(toTime, preference)}`;
 }
 
 /** The viewer's own IANA time zone. */

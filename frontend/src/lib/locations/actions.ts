@@ -8,6 +8,7 @@ import { visitCoversDay } from '#lib/visit-dates.js';
  * `ctx.collection`. Plan-row actions (change day, remove from the plan) stay with the plan.
  */
 export type LocationAction =
+	| 'add_visit'
 	| 'mark_visited'
 	| 'edit'
 	| 'manage_visits'
@@ -45,6 +46,8 @@ export function locationActions(loc: Location, ctx: LocationActionContext): Loca
 		!wentOn(loc, ctx.today ?? markableToday(null));
 
 	const shown: [LocationAction, boolean][] = [
+		// In a collection its folder or plan records visits, so that they belong to it.
+		['add_visit', canEdit && Boolean(me) && !collection],
 		['mark_visited', canMarkVisited],
 		['edit', canEdit],
 		['manage_visits', canEdit],

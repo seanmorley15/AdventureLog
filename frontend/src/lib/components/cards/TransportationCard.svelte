@@ -13,7 +13,6 @@
 	import TrashCanOutline from '~icons/mdi/trash-can-outline';
 	import CalendarRemove from '~icons/mdi/calendar-remove';
 	import Calendar from '~icons/mdi/calendar';
-	import Launch from '~icons/mdi/launch';
 	import Globe from '~icons/mdi/globe';
 	import Cash from '~icons/mdi/cash';
 	import TimerOutline from '~icons/mdi/timer-outline';
@@ -227,13 +226,6 @@
 						onPhoto={false}
 					/>
 				{/if}
-				<button
-					class="btn btn-ghost btn-square btn-sm"
-					aria-label={$t('adventures.open_details')}
-					onclick={() => goto(`/transportations/${transportation.id}`)}
-				>
-					<Launch class="h-5 w-5" />
-				</button>
 				{#if canEdit}
 					<Menu label={$t('cards.item_actions')}>
 						{#snippet children({ close })}
