@@ -10,7 +10,7 @@ from .errors import DayPlanError
 from .constants import SPAN_TYPES, TEMP_ORDER_OFFSET
 from .registry import get_day, has_legacy_dated_items, indexed_days, is_day_based, item_kind, require_day_based
 from .ordering import day_blocking_items, lock, next_order, place_after_existing, renumber, save_spans, spanning_items
-from .spans import clear_object_dates, rewrite_changed_spans, shift_spans, span_snapshot, sync_projection
+from .spans import clip_span, rewrite_changed_spans, shift_spans, span_snapshot, sync_projection
 from .conversion import build_days, convert_collection
 
 
@@ -69,6 +69,48 @@ def insert_day(collection, position=None, name=None, description=None):
         sync_projection(collection, days)
         rewrite_changed_spans(collection, before)
         return new_day
+
+def append_days(collection, days, count):
+    """
+    Add empty days after ``days`` until the trip has ``count``, in one go: nothing before them moves,
+    so unlike ``insert_day`` there is nothing to renumber.
+    """
+    from adventures.models import CollectionItineraryDay
+
+    before = span_snapshot(collection)
+    days = days + CollectionItineraryDay.objects.bulk_create(
+        CollectionItineraryDay(collection=collection, index=index) for index in range(len(days) + 1, count + 1)
+    )
+    sync_projection(collection, days)
+    rewrite_changed_spans(collection, before)
+
+def remove_empty_tail(collection, days, count):
+    """
+    Delete the empty days at the end of ``days`` (no stop, booking or file starts on them) in one go,
+    down to ``count``; spans that reach into them end earlier. Returns the days past ``count`` still there.
+    """
+    from adventures.models import CollectionItineraryDay, CollectionItineraryItem, Trail
+
+    from .files import days_with_files
+
+    used = days_with_files(days) | set(
+        CollectionItineraryItem.objects.filter(collection=collection, day__isnull=False).values_list('day_id', flat=True)
+    )
+    keep = max([count] + [day.index for day in days if day.pk in used])
+    kept, empty = days[:keep], days[keep:]
+    if not empty:
+        return kept[count:]
+    before = span_snapshot(collection)
+    items = spanning_items(collection)
+    trails = Trail.objects.filter(day__collection=collection, span_end_index__isnull=False).select_related('day')
+    for model, spans in ((CollectionItineraryItem, items), (Trail, list(trails))):
+        for span in spans:
+            span.span_end_index = clip_span(span.day.index, span.span_end_index, keep)
+        model.objects.bulk_update(spans, ['span_end_index'])
+    CollectionItineraryDay.objects.filter(pk__in=[day.pk for day in empty]).delete()
+    sync_projection(collection, kept)
+    rewrite_changed_spans(collection, before)
+    return kept[count:]
 
 def duplicate_day(collection, day_id):
     """Insert a copy of a day after it, with its location, note, and checklist stops."""
@@ -187,7 +229,8 @@ def delete_day(collection, day_id, destination=None, target_day_id=None):
             place_after_existing(collection, next_day, moved_starts)
         shrink_trail_spans(collection, removed, next_day)
 
-        ideas_moves = []
+        # The day each stop sat on, so a visited stop's visit can follow it to its new day.
+        dates_before = {item.pk: item.date for item in blocking}
         if blocking:
             for item in blocking:
                 item.span_end_index = None
@@ -203,7 +246,6 @@ def delete_day(collection, day_id, destination=None, target_day_id=None):
                     item.day = None
                     item.date = None
                     item.order = order + offset
-                    ideas_moves.append(item)
                 CollectionItineraryItem.objects.bulk_update(blocking, ['day', 'date', 'order'])
         if file_count:
             move_blocking_files(day, destination, target_day, collection)
@@ -211,9 +253,22 @@ def delete_day(collection, day_id, destination=None, target_day_id=None):
         day.delete()
         renumber(remaining)
         sync_projection(collection, remaining)
-        for item in ideas_moves:
-            clear_object_dates(item)
+        if destination == 'day' and blocking:
+            _follow_moved_stops(dates_before)
         rewrite_changed_spans(collection, before)
+
+def _follow_moved_stops(dates_before):
+    """Move the visits of stops that went to another day from the day they sat on (``follow_stop``)."""
+    from adventures.models import CollectionItineraryItem
+
+    from .visit_sync import follow_stop
+
+    items = CollectionItineraryItem.objects.filter(
+        pk__in=list(dates_before), logged_visit__isnull=False,
+    ).select_related('logged_visit__location', 'content_type')
+    for item in items:
+        follow_stop(item, dates_before[item.pk], item.date)
+
 
 def set_duration(collection, count, anchor=..., destination=None, target_day_id=None, timezone_name=None):
     """
@@ -245,7 +300,12 @@ def set_duration(collection, count, anchor=..., destination=None, target_day_id=
         if count < current:
             from .files import blocking_file_count
 
-            trailing = days[count:]
+            if destination == 'day':
+                target = get_day(collection, target_day_id)
+                if target.index > count:
+                    raise DayPlanError('Choose a day that is kept.')
+            # Usually most of the days going are empty; only the others need looking at and moving.
+            trailing = remove_empty_tail(collection, days, count)
             blocked = [d for d in trailing if day_blocking_items(collection, d) or blocking_file_count(d)]
             if blocked and destination not in ('day', 'ideas'):
                 raise DayPlanError(
@@ -253,15 +313,10 @@ def set_duration(collection, count, anchor=..., destination=None, target_day_id=
                     code='destination_required',
                     extra={'day_indexes': [d.index for d in blocked]},
                 )
-            if destination == 'day':
-                target = get_day(collection, target_day_id)
-                if target.index > count:
-                    raise DayPlanError('Choose a day that is kept.')
             for day in reversed(trailing):
                 delete_day(collection, day.pk, destination=destination, target_day_id=target_day_id)
         elif count > current:
-            for _ in range(count - current):
-                insert_day(collection)
+            append_days(collection, days, count)
 
         collection.refresh_from_db()
         if anchor is not ...:
@@ -272,7 +327,10 @@ def set_duration(collection, count, anchor=..., destination=None, target_day_id=
         return collection
 
 def set_anchor(collection, anchor, timezone_name=None):
-    """Set or clear the anchor and fill every lodging and transport date from its day."""
+    """
+    Set or clear the anchor and fill every lodging and transport date from its day. A trip that has
+    a zone takes ``timezone_name``; a trip with none keeps none.
+    """
     with transaction.atomic():
         collection = lock(collection)
         require_day_based(collection)
@@ -281,7 +339,9 @@ def set_anchor(collection, anchor, timezone_name=None):
         if collection.start_date != anchor:
             collection.start_date = anchor
             fields.append('start_date')
-        if timezone_name:
+        # A trip with no zone keeps none (Q24): its zone is set only by editing the trip, never as
+        # a side effect of dating its days (the planner sent the editor's device zone).
+        if timezone_name and collection.timezone:
             from core.timezones import validate_timezone
             from django.core.exceptions import ValidationError as DjangoValidationError
 
@@ -308,7 +368,7 @@ def shift_anchor(collection, days=None, start_date=None):
     Move an anchored trip by a civil-day delta, or to a new ``start_date``.
 
     Day indexes, order, and spans stay. Lodging and transport clocks move with
-    their days in their own timezones. Visits are not touched. This never runs
+    their days in their own timezones. A visited stop's visit moves with its day (``follow_stop``). This never runs
     the out-of-range cleanup that a collection PATCH runs.
     """
     with transaction.atomic():

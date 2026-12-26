@@ -11,7 +11,7 @@ from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models.fields.files import FieldFile
 
-from adventures.models import Activity, CollectionGuestLink, ContentAttachment, ContentImage, Location, Visit
+from adventures.models import Activity, ContentAttachment, ContentImage, Location, Visit
 from adventures.services.locations.copy import copy_location
 from adventures.services.user_stats import UserStatsService
 from adventures.tests.factories import GPX
@@ -81,18 +81,6 @@ class VisitActivityOwnerTests(UploadsBase):
         self.assertEqual(stats['activity_count'], 1)
         owner_stats = UserStatsService().build_user_stats(self.owner, self.owner, include_categories=False)
         self.assertEqual(owner_stats['activity_count'], 0)
-
-    def test_the_owners_upload_and_a_guest_links_upload_go_to_the_place_owner(self):
-        link = CollectionGuestLink.objects.create(collection=self.trip, role='editor')
-        for who, headers in (('owner', {}), ('guest link', {'HTTP_X_GUEST_TOKEN': link.token})):
-            with self.subTest(who):
-                if headers:
-                    self.as_anonymous()
-                else:
-                    self.as_user(self.owner)
-                response = self._upload(**headers)
-                self.assertEqual(response.status_code, 201, response.content)
-                self.assertEqual(Activity.objects.get(pk=response.data['id']).user, self.owner)
 
     def test_the_quota_is_still_the_place_owners(self):
         self.as_user(self.editor)

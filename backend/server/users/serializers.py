@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.db import transaction
 from adventures.models import Collection, CollectionInvite
-from adventures.services import travelers
+from adventures.services import notifications, travelers
 from core.public_url import build_media_url
 from core.visibility import ProfileVisibility
 from .basemaps import BASEMAP_IDS
@@ -100,10 +100,13 @@ class UserDetailsSerializer(serializers.ModelSerializer):
                 kept_copies = travelers.release_member_all(shared_collections, instance, keep_copies=True)
                 for collection in shared_collections:
                     collection.shared_with.remove(instance)
+                    notifications.member_left(collection, instance)
 
-            pending_invites = CollectionInvite.objects.filter(invited_user=instance)
-            invite_count = pending_invites.count()
-            pending_invites.delete()
+            pending_invites = list(CollectionInvite.objects.filter(invited_user=instance).select_related('collection'))
+            invite_count = len(pending_invites)
+            for invite in pending_invites:
+                notifications.invite_answered(invite.collection, instance, accepted=False)
+                invite.delete()
 
             self._sharing_impact = {
                 'left_shared_collections': left_count,
@@ -366,15 +369,26 @@ class UserStatsSerializer(serializers.Serializer):
     trips_count = serializers.IntegerField(
         help_text="Collections the user owns or is a member of. On someone else's profile, the collections it lists."
     )
-    visited_city_count = serializers.IntegerField()
+    visited_city_count = serializers.IntegerField(
+        help_text="Cities marked visited in World Travel. On someone else's profile, the cities of the listed "
+        'places they went to.'
+    )
     total_cities = serializers.IntegerField()
-    visited_region_count = serializers.IntegerField()
+    visited_region_count = serializers.IntegerField(
+        help_text="Regions marked visited in World Travel. On someone else's profile, the regions of the listed "
+        'places they went to.'
+    )
     total_regions = serializers.IntegerField()
-    visited_country_count = serializers.IntegerField()
+    visited_country_count = serializers.IntegerField(
+        help_text="Countries marked visited in World Travel. On someone else's profile, the countries of the "
+        'listed places they went to.'
+    )
     total_countries = serializers.IntegerField()
     activities_overall = serializers.DictField(
-        help_text='Totals over all activities: `total_count`, `total_distance` (m), '
-        '`total_moving_time` (s), `total_elevation_gain` (m) and more.'
+        help_text='Totals over the activities counted, each once: the ones the user added to a visit, and their '
+        'day and Ideas activities not logged onto a visit (a logged one counts as its copy). On someone '
+        "else's profile, only those on visits they went on to the listed places. `total_count`, "
+        '`total_distance` (m), `total_moving_time` (s), `total_elevation_gain` (m) and more.'
     )
     activity_distance = serializers.FloatField(help_text='Total distance in meters.')
     activity_moving_time = serializers.FloatField(help_text='Total moving time in seconds.')

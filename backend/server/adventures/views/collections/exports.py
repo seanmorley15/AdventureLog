@@ -22,14 +22,10 @@ from jobs.responses import accepted, wants_async
 from jobs.serializers import BackgroundJobSerializer
 from rest_framework.exceptions import NotAuthenticated
 from core.serializers import validated
-from adventures.access.audience import audience_for_request
+from adventures.access.audience import audience_for_request, story_secret_from_request
+from adventures.models import Collection
 from django.contrib.auth import get_user_model
-from adventures.services.exports.pdf import (
-    PdfOptions,
-    build_collection_pdf,
-    get_collection_for_pdf,
-    pdf_filename_for_collection,
-)
+from adventures.services.exports.pdf import collection_pdf_for
 from adventures.services.exports.share_image import (
     build_share_image,
     get_collection_for_share,
@@ -85,29 +81,25 @@ class ExportActionsMixin:
         """
         collection = self.get_object()
         audience = audience_for_request(request, collection)
+        reader = {'story': audience.is_public_reader, 'guest': audience.is_guest}
         if request.method == 'POST':
             if not request.user.is_authenticated:
                 raise NotAuthenticated()
             options = validated(CollectionPdfOptionsSerializer, request.data)
             job = start_job(
                 request.user, 'collection_pdf',
-                params={'collection_id': str(collection.id), 'story': audience.is_public_reader, 'options': dict(options)},
+                params={'collection_id': str(collection.id), 'options': dict(options), **reader},
             )
             return accepted(job)
-        options = PdfOptions.from_params(
-            validated(CollectionPdfOptionsSerializer, request.query_params),
-            user=request.user, collection=collection,
-        )
+        options = validated(CollectionPdfOptionsSerializer, request.query_params)
         try:
-            collection = get_collection_for_pdf(collection.id)
-            pdf_bytes = build_collection_pdf(collection, story=audience.is_public_reader, options=options,
-                                         viewer=request.user if request.user.is_authenticated else None)
+            pdf_bytes, filename = collection_pdf_for(request.user, collection.id, params=options, **reader)
         except Exception:
             logger.exception('Failed to generate PDF for collection %s', collection.id)
             raise APIError('The PDF could not be made. Please try again later.', code='server_error', status=500)
 
         response = HttpResponse(pdf_bytes, content_type='application/pdf')
-        response['Content-Disposition'] = f'attachment; filename="{pdf_filename_for_collection(collection)}"'
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
         return response
 
     @extend_schema(
@@ -120,12 +112,20 @@ class ExportActionsMixin:
         Get a share card
 
         A branded PNG for social media with the cover photo, name, dates and a link. Public
-        collections can be fetched without signing in.
+        collections can be fetched without signing in. For an unlisted collection the QR code
+        carries the `?s=` secret when the owner, or a reader who has the secret, asks for it.
         """
         collection = self.get_object()
+        audience = audience_for_request(request, collection)
+        path = f'/collections/{collection.id}'
+        # An unlisted story opens only with its secret. The owner, and anyone who sent the secret,
+        # get it in the QR code; members, who are never shown it, get the plain page.
+        has_secret = audience.is_owner or story_secret_from_request(request) == collection.share_secret
+        if collection.visibility == Collection.Visibility.UNLISTED and has_secret:
+            path += f'?s={collection.share_secret}'
         try:
             collection = get_collection_for_share(collection.id)
-            page_url = resolve_share_page_url(request, f'/collections/{collection.id}')
+            page_url = resolve_share_page_url(request, path)
             png_bytes = build_share_image(collection, aspect, page_url)
         except Exception:
             logger.exception('Failed to generate share image for collection %s', collection.id)

@@ -5,7 +5,9 @@ import { isAllDay, isVisitAllDay, allDayDatePart } from '#lib';
 import {
 	DEFAULT_DATE_FORMAT,
 	formatDisplayDate,
+	formatDateRange,
 	formatDisplayDateTime,
+	formatDisplayTime,
 	prefersHour12,
 	resolveDateFormatLocale,
 	type DateFormatPreference
@@ -82,22 +84,71 @@ export function toDateOnlyLocal(localDate: string): string {
 	return localDate.split('T')[0];
 }
 
-/** Add default start/end times when switching from all-day to timed inputs. */
-export function toTimedLocalDefault(localDate: string, end = false): string {
+/**
+ * Add default start/end times when switching from all-day to timed inputs: midnight and 23:59,
+ * or the given `clock` (HH:MM), as a lodging's hotel hours.
+ */
+export function toTimedLocalDefault(localDate: string, end = false, clock?: string): string {
 	if (!localDate) return '';
 	const datePart = toDateOnlyLocal(localDate);
-	return end ? `${datePart}T23:59` : `${datePart}T00:00`;
+	return `${datePart}T${clock ?? (end ? '23:59' : '00:00')}`;
+}
+
+/** Hotel hours (Q30): a new lodging checks in at 3 PM and out at 11 AM, in its own zone. */
+export const LODGING_CHECK_IN_CLOCK = '15:00';
+export const LODGING_CHECK_OUT_CLOCK = '11:00';
+
+/**
+ * The check-out a new stay gets from its check-in (a datetime-local value or a date): the next
+ * morning at 11 AM, or the next day for an all-day stay. Empty without a check-in.
+ */
+export function defaultLodgingCheckOut(localStart: string, allDay: boolean): string {
+	if (!localStart) return '';
+	const next = DateTime.fromISO(toDateOnlyLocal(localStart), { zone: 'UTC' }).plus({ days: 1 });
+	if (!next.isValid) return '';
+	const day = next.toISODate() ?? '';
+	return allDay ? day : `${day}T${LODGING_CHECK_OUT_CLOCK}`;
 }
 
 /**
- * Validate date ranges using UTC comparison
+ * The arrival a new journey gets from its departure (T11): its start date when all-day; when
+ * timed, the departure moment read in the arrival zone, so it is never before the departure.
+ * Empty without a departure.
+ */
+export function defaultTransportEnd(
+	localStart: string,
+	allDay: boolean,
+	departureZone: string,
+	arrivalZone: string
+): string {
+	if (!localStart) return '';
+	if (allDay) return toDateOnlyLocal(localStart);
+	const start = DateTime.fromISO(localStart, { zone: departureZone || 'UTC' });
+	if (!start.isValid) return '';
+	return start.setZone(arrivalZone || departureZone || 'UTC').toFormat("yyyy-MM-dd'T'HH:mm");
+}
+
+/**
+ * The date (YYYY-MM-DD) a date picker opens on (#757): its own value's, else `defaultView`'s (an
+ * end picker passes the start), else none, which opens on today.
+ */
+export function pickerViewDate(
+	value: string | null | undefined,
+	defaultView: string | null | undefined
+): string {
+	return toDateOnlyLocal(value || '') || toDateOnlyLocal(defaultView || '');
+}
+
+/**
+ * Whether an end may follow a start, comparing the two moments (so an arrival at an earlier
+ * local clock in another zone is fine). `error` is an i18n key for the form to show.
  */
 export function validateDateRange(
 	startDate: string,
 	endDate: string
 ): { valid: boolean; error?: string } {
 	if (endDate && !startDate) {
-		return { valid: false, error: 'Start date is required when end date is provided' };
+		return { valid: false, error: 'adventures.start_required_for_end' };
 	}
 	if (
 		startDate &&
@@ -105,9 +156,34 @@ export function validateDateRange(
 		DateTime.fromISO(startDate, { zone: 'utc' }).toMillis() >
 			DateTime.fromISO(endDate, { zone: 'utc' }).toMillis()
 	) {
-		return { valid: false, error: 'Start date must be before end date (based on UTC)' };
+		return { valid: false, error: 'adventures.end_before_start' };
 	}
 	return { valid: true };
+}
+
+/**
+ * The date-range error for a form's local entries, or '' when they may be saved: each end is read
+ * in its own zone (a journey lands in another), then ``validateDateRange``. Forms derive their
+ * error and their save button from this, so any edit (a date or a zone) re-decides it.
+ */
+export function validateLocalRange({
+	start,
+	end,
+	startZone,
+	endZone,
+	allDay
+}: {
+	start: string;
+	end: string;
+	startZone: string;
+	endZone: string;
+	allDay: boolean;
+}): string {
+	const result = validateDateRange(
+		toUTCDatetime(start, startZone, allDay) ?? '',
+		toUTCDatetime(end, endZone, allDay) ?? ''
+	);
+	return result.valid ? '' : result.error || 'adventures.invalid_date_range';
 }
 
 export function formatDateInTimezone(
@@ -118,6 +194,25 @@ export function formatDateInTimezone(
 	return formatDisplayDateTime(utcDate, preference, timezone);
 }
 
+/** When a visit was, saying each date once: "Jun 14, 2025", "Jun 14 – 16, 2025", "Jun 14, 2025, 3:00 PM – 5:00 PM". */
+export function formatVisitWhen(
+	visit: Pick<Visit, 'start_date' | 'end_date' | 'timezone'>,
+	preference: DateFormatPreference = DEFAULT_DATE_FORMAT
+): string {
+	const { start_date: start, end_date: end } = visit;
+	if (isVisitAllDay(start, end)) {
+		return formatDateRange(start.slice(0, 10), (end || start).slice(0, 10), preference);
+	}
+	const local = (utc: string) => toLocalDatetime(utc, visit.timezone || undefined);
+	const [fromDay, fromTime] = local(start).split('T');
+	const [toDay, toTime] = local(end || start).split('T');
+	const from = `${formatDisplayDate(fromDay, preference)}, ${formatDisplayTime(fromTime, preference)}`;
+	if (fromDay !== toDay) {
+		return `${from} – ${formatDisplayDate(toDay, preference)}, ${formatDisplayTime(toTime, preference)}`;
+	}
+	return fromTime === toTime ? from : `${from} – ${formatDisplayTime(toTime, preference)}`;
+}
+
 /** The viewer's own IANA time zone. */
 export function localTimeZone(): string {
 	return Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
@@ -125,12 +220,15 @@ export function localTimeZone(): string {
 
 /**
  * The zone a new visit, stay or journey starts in (#653, #801): the trip's time zone when it is
- * entered inside a collection that has one, otherwise this browser's. Collections store 'UTC'
- * until a zone is chosen, so 'UTC' counts as none.
+ * entered inside a trip that has one, otherwise this browser's. A trip's 'UTC' is a zone someone
+ * chose (Q24: the placeholder older trips held is cleared on the server). A folder has no zone of
+ * its own, whatever it stores.
  */
-export function defaultTimezone(collection?: { timezone?: string | null } | null): string {
-	const tripZone = collection?.timezone;
-	return tripZone && tripZone !== 'UTC' ? tripZone : localTimeZone();
+export function defaultTimezone(
+	collection?: { timezone?: string | null; type?: string | null } | null
+): string {
+	const tripZone = collection?.type === 'folder' ? null : collection?.timezone;
+	return tripZone || localTimeZone();
 }
 
 /**
@@ -368,11 +466,14 @@ export function getEntitiesOutsideDateRange<
 	return entities.filter((entity) => isEntityOutsideCollectionDateRange(entity, collection));
 }
 
+/** The zones the server accepts: a mirror of the backend's `TIMEZONES` (core/timezones.py). */
 export const VALID_TIMEZONES = [
+	'UTC',
 	'Africa/Abidjan',
 	'Africa/Accra',
 	'Africa/Addis_Ababa',
 	'Africa/Algiers',
+	'Africa/Asmara',
 	'Africa/Asmera',
 	'Africa/Bamako',
 	'Africa/Bangui',
@@ -426,7 +527,12 @@ export const VALID_TIMEZONES = [
 	'America/Anguilla',
 	'America/Antigua',
 	'America/Araguaina',
+	'America/Argentina/Buenos_Aires',
+	'America/Argentina/Catamarca',
+	'America/Argentina/Cordoba',
+	'America/Argentina/Jujuy',
 	'America/Argentina/La_Rioja',
+	'America/Argentina/Mendoza',
 	'America/Argentina/Rio_Gallegos',
 	'America/Argentina/Salta',
 	'America/Argentina/San_Juan',
@@ -435,6 +541,7 @@ export const VALID_TIMEZONES = [
 	'America/Argentina/Ushuaia',
 	'America/Aruba',
 	'America/Asuncion',
+	'America/Atikokan',
 	'America/Bahia',
 	'America/Bahia_Banderas',
 	'America/Barbados',
@@ -458,6 +565,7 @@ export const VALID_TIMEZONES = [
 	'America/Coral_Harbour',
 	'America/Cordoba',
 	'America/Costa_Rica',
+	'America/Coyhaique',
 	'America/Creston',
 	'America/Cuiaba',
 	'America/Curacao',
@@ -484,6 +592,7 @@ export const VALID_TIMEZONES = [
 	'America/Halifax',
 	'America/Havana',
 	'America/Hermosillo',
+	'America/Indiana/Indianapolis',
 	'America/Indiana/Knox',
 	'America/Indiana/Marengo',
 	'America/Indiana/Petersburg',
@@ -497,6 +606,7 @@ export const VALID_TIMEZONES = [
 	'America/Jamaica',
 	'America/Jujuy',
 	'America/Juneau',
+	'America/Kentucky/Louisville',
 	'America/Kentucky/Monticello',
 	'America/Kralendijk',
 	'America/La_Paz',
@@ -528,6 +638,7 @@ export const VALID_TIMEZONES = [
 	'America/North_Dakota/Beulah',
 	'America/North_Dakota/Center',
 	'America/North_Dakota/New_Salem',
+	'America/Nuuk',
 	'America/Ojinaga',
 	'America/Panama',
 	'America/Paramaribo',
@@ -603,6 +714,7 @@ export const VALID_TIMEZONES = [
 	'Asia/Famagusta',
 	'Asia/Gaza',
 	'Asia/Hebron',
+	'Asia/Ho_Chi_Minh',
 	'Asia/Hong_Kong',
 	'Asia/Hovd',
 	'Asia/Irkutsk',
@@ -613,7 +725,9 @@ export const VALID_TIMEZONES = [
 	'Asia/Kamchatka',
 	'Asia/Karachi',
 	'Asia/Katmandu',
+	'Asia/Kathmandu',
 	'Asia/Khandyga',
+	'Asia/Kolkata',
 	'Asia/Krasnoyarsk',
 	'Asia/Kuala_Lumpur',
 	'Asia/Kuching',
@@ -656,6 +770,7 @@ export const VALID_TIMEZONES = [
 	'Asia/Vientiane',
 	'Asia/Vladivostok',
 	'Asia/Yakutsk',
+	'Asia/Yangon',
 	'Asia/Yekaterinburg',
 	'Asia/Yerevan',
 	'Atlantic/Azores',
@@ -679,6 +794,32 @@ export const VALID_TIMEZONES = [
 	'Australia/Melbourne',
 	'Australia/Perth',
 	'Australia/Sydney',
+	'Etc/GMT+1',
+	'Etc/GMT+10',
+	'Etc/GMT+11',
+	'Etc/GMT+12',
+	'Etc/GMT+2',
+	'Etc/GMT+3',
+	'Etc/GMT+4',
+	'Etc/GMT+5',
+	'Etc/GMT+6',
+	'Etc/GMT+7',
+	'Etc/GMT+8',
+	'Etc/GMT+9',
+	'Etc/GMT-1',
+	'Etc/GMT-10',
+	'Etc/GMT-11',
+	'Etc/GMT-12',
+	'Etc/GMT-13',
+	'Etc/GMT-14',
+	'Etc/GMT-2',
+	'Etc/GMT-3',
+	'Etc/GMT-4',
+	'Etc/GMT-5',
+	'Etc/GMT-6',
+	'Etc/GMT-7',
+	'Etc/GMT-8',
+	'Etc/GMT-9',
 	'Europe/Amsterdam',
 	'Europe/Andorra',
 	'Europe/Astrakhan',
@@ -702,6 +843,7 @@ export const VALID_TIMEZONES = [
 	'Europe/Kaliningrad',
 	'Europe/Kiev',
 	'Europe/Kirov',
+	'Europe/Kyiv',
 	'Europe/Lisbon',
 	'Europe/Ljubljana',
 	'Europe/London',
@@ -752,6 +894,7 @@ export const VALID_TIMEZONES = [
 	'Pacific/Auckland',
 	'Pacific/Bougainville',
 	'Pacific/Chatham',
+	'Pacific/Chuuk',
 	'Pacific/Easter',
 	'Pacific/Efate',
 	'Pacific/Enderbury',
@@ -763,6 +906,7 @@ export const VALID_TIMEZONES = [
 	'Pacific/Guadalcanal',
 	'Pacific/Guam',
 	'Pacific/Honolulu',
+	'Pacific/Kanton',
 	'Pacific/Kiritimati',
 	'Pacific/Kosrae',
 	'Pacific/Kwajalein',
@@ -777,6 +921,7 @@ export const VALID_TIMEZONES = [
 	'Pacific/Palau',
 	'Pacific/Pitcairn',
 	'Pacific/Ponape',
+	'Pacific/Pohnpei',
 	'Pacific/Port_Moresby',
 	'Pacific/Rarotonga',
 	'Pacific/Saipan',
@@ -787,3 +932,10 @@ export const VALID_TIMEZONES = [
 	'Pacific/Wake',
 	'Pacific/Wallis'
 ];
+
+const KNOWN_TIMEZONES = new Set(VALID_TIMEZONES);
+
+/** Whether the server knows ``zone``, so a visit may record it (anything else it ignores or refuses). */
+export function isKnownTimezone(zone: string | null | undefined): boolean {
+	return Boolean(zone && KNOWN_TIMEZONES.has(zone));
+}

@@ -1,7 +1,7 @@
 from rest_framework import permissions
 from rest_framework.exceptions import PermissionDenied
 
-from adventures.access.audience import audience_for_request, can_edit, has_guest_token, is_member
+from adventures.access.audience import audience_for_request, can_edit, is_member
 from core.visibility import can_read_published
 
 class IsOwnerOrReadOnly(permissions.BasePermission):
@@ -43,13 +43,14 @@ class CollectionShared(permissions.BasePermission):
         if obj.__class__.__name__ != 'Collection':
             return False
 
-        if request.method in permissions.SAFE_METHODS:
+        action = getattr(view, 'action', None)
+        # Starting the PDF in the background gives the file its GET does, so it counts as a read.
+        if request.method in permissions.SAFE_METHODS or action == 'pdf':
             return audience_for_request(request, obj) is not None
 
         if not user or not user.is_authenticated:
             return False
 
-        action = getattr(view, 'action', None)
         if action in ('accept_invite', 'decline_invite'):
             return obj.invites.filter(invited_user=user).exists()
         if action in ('leave', 'unlink_locations'):
@@ -62,8 +63,8 @@ class IsOwnerOrSharedWithFullAccess(permissions.BasePermission):
     Records reached through a collection follow that collection's audience.
 
     - Owners of the record have full access.
-    - Collection owners, editors, and guest editors can change records in it.
-    - Viewers and guest viewers can read them and change nothing.
+    - Collection owners and editors can change records in it.
+    - Viewers and guest links can read them and change nothing.
     - ``is_public`` still opens a location (its own page) and records that are
       not in a collection. It does not open lodging, transport, notes, or
       checklists that belong to a collection, and it never grants a write.
@@ -96,13 +97,13 @@ class IsOwnerOrSharedWithFullAccess(permissions.BasePermission):
         if type(obj).__name__ == 'Trail':
             obj = obj.location
 
-        # A visit hidden from the requester (``services.visit_access``) is reached only the public way.
-        from adventures.services.visit_access import visit_visible
+        # A visit hidden from the requester (``services.visit_access``) is read only where its public
+        # place shows it to them (``visit_shown_publicly``).
+        from adventures.services.visit_access import visit_shown_publicly, visit_visible
 
         visit = obj.visit if type(obj).__name__ == 'Activity' and obj.visit_id else obj
         if type(visit).__name__ == 'Visit' and not visit_visible(request, visit):
-            location = visit.location
-            return is_safe_method and getattr(location, 'is_public', False) and can_read_published(user)
+            return is_safe_method and visit_shown_publicly(request, visit)
 
         if type(obj).__name__ == 'Activity':
             # Place activities are reached through the visit's location.
@@ -153,12 +154,10 @@ class IsOwnerOrSharedWithFullAccess(permissions.BasePermission):
                 obj.shared_with.filter(id=user.id).exists())
 
     def has_permission(self, request, view):
-        # Authenticated users, anonymous reads, and requests carrying a live guest link.
+        # Changing anything needs an account; a guest link only reads.
         # Object permissions decide the rest.
         return (request.user and request.user.is_authenticated) or \
-               request.method in permissions.SAFE_METHODS or \
-               has_guest_token(request)
-    
+               request.method in permissions.SAFE_METHODS
 
 class ContentImagePermission(IsOwnerOrSharedWithFullAccess):
     """

@@ -1,17 +1,22 @@
 <script lang="ts">
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { createEventDispatcher } from 'svelte';
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { t } from 'svelte-i18n';
-	import { copyrightYear, versionChangelog, appVersion } from '#lib/config.js';
+	import {
+		appCodename,
+		appTitle,
+		appVersion,
+		copyrightYear,
+		versionChangelog
+	} from '#lib/config.js';
 	import { copyToClipboard } from '#lib/index.js';
 	import { addToast } from '#lib/toasts.js';
-	import AppVersionDisplay from '#lib/components/shared/AppVersionDisplay.svelte';
 
-	import CloseIcon from '~icons/mdi/close';
 	import AccountIcon from '~icons/mdi/account-circle';
-	import TagIcon from '~icons/mdi/tag-outline';
+	import MapSearch from '~icons/mdi/map-search-outline';
+	import ScaleBalance from '~icons/mdi/scale-balance';
 	import InformationIcon from '~icons/mdi/information-outline';
-	import ScaleBalanceIcon from '~icons/mdi/scale-balance';
 	import GitHubIcon from '~icons/mdi/github';
 	import HeartIcon from '~icons/mdi/heart';
 	import BookOpenIcon from '~icons/mdi/book-open-page-variant';
@@ -21,18 +26,25 @@
 	import CheckIcon from '~icons/mdi/check';
 
 	const dispatch = createEventDispatcher();
-	let modal: HTMLDialogElement;
+
+	const links = [
+		{ href: 'https://adventurelog.app', icon: BookOpenIcon, label: 'navbar.documentation' },
+		{ href: 'https://discord.gg/wRbQ9Egr8C', icon: DiscordIcon, label: 'navbar.discord' },
+		{
+			href: 'https://github.com/seanmorley15/AdventureLog',
+			icon: GitHubIcon,
+			label: 'about.source_code'
+		},
+		{ href: 'https://seanmorley.com/sponsor', icon: HeartIcon, label: 'about.sponsor' }
+	];
+	// The heart in the sentence is drawn as an icon.
+	const madeWith = $derived($t('about.message').split(/❤\uFE0F?/u));
 
 	let integrations: Record<string, boolean> | null = $state(null);
 	let versionCopied = $state(false);
 	let copyResetTimeout: ReturnType<typeof setTimeout> | undefined;
 
 	onMount(() => {
-		modal = document.getElementById('about_modal') as HTMLDialogElement;
-		if (modal) {
-			modal.showModal();
-		}
-
 		void (async () => {
 			const response = await fetch('/api/integrations');
 			if (response.ok) {
@@ -46,22 +58,6 @@
 			if (copyResetTimeout) clearTimeout(copyResetTimeout);
 		};
 	});
-
-	function close() {
-		dispatch('close');
-	}
-
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			dispatch('close');
-		}
-	}
-
-	function handleBackdropClick(event: MouseEvent) {
-		if (event.target === modal) {
-			close();
-		}
-	}
 
 	async function copyVersion() {
 		try {
@@ -78,252 +74,142 @@
 	}
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events -->
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<dialog id="about_modal" class="modal backdrop-blur-xs" onclick={handleBackdropClick}>
-	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<div
-		class="modal-box w-11/12 max-w-2xl p-0 bg-base-100 border border-base-300 shadow-2xl max-h-[90vh] flex flex-col"
-		role="dialog"
-		onkeydown={handleKeydown}
-		tabindex="0"
-	>
-		<!-- Hero -->
-		<div
-			class="relative bg-gradient-to-r from-primary via-primary/90 to-secondary/80 text-primary-content px-6 pt-6 pb-5 shrink-0"
-		>
-			<button
-				type="button"
-				class="btn btn-ghost btn-sm btn-circle absolute top-4 right-4 text-primary-content hover:bg-base-100/20"
-				aria-label={$t('about.close')}
-				title={$t('about.close')}
-				onclick={close}
-			>
-				<CloseIcon class="w-5 h-5" />
-			</button>
-
-			<div class="flex items-start gap-4 pr-10">
-				<div
-					class="h-14 w-14 rounded-2xl bg-base-100/20 backdrop-blur-sm flex items-center justify-center shadow-inner shrink-0"
-				>
-					<img src="/favicon.png" alt="AdventureLog" class="w-9 h-9" />
-				</div>
-				<div class="min-w-0">
-					<p class="text-xs uppercase tracking-widest font-semibold opacity-75">
-						{$t('about.about')}
-					</p>
-					<h1 class="text-2xl font-bold leading-tight">AdventureLog</h1>
-				</div>
-			</div>
-		</div>
-
-		<!-- Body -->
-		<div class="p-6 space-y-5 overflow-y-auto flex-1">
-			<!-- Version -->
-			<div class="rounded-2xl border border-base-300/70 bg-base-200/40 p-4 space-y-3">
-				<div class="flex items-center gap-2 text-primary">
-					<TagIcon class="w-5 h-5 shrink-0" />
-					<h2 class="font-semibold text-sm">{$t('about.version')}</h2>
-				</div>
-
-				<AppVersionDisplay />
-
-				<div
-					class="flex items-center gap-2 rounded-xl border border-base-300/80 bg-base-100/80 px-3 py-2 mt-2"
-				>
-					<code class="flex-1 min-w-0 truncate font-mono text-sm text-base-content/80"
-						>{appVersion}</code
-					>
-					<button
-						type="button"
-						class="btn btn-ghost btn-xs btn-square shrink-0 {versionCopied
-							? 'text-success'
-							: 'text-base-content/60'}"
-						aria-label={$t('about.copy_version')}
-						title={$t('about.copy_version')}
-						onclick={copyVersion}
-					>
-						{#if versionCopied}
-							<CheckIcon class="w-4 h-4" />
-						{:else}
-							<ContentCopyIcon class="w-4 h-4" />
-						{/if}
-					</button>
-				</div>
-
-				<a
-					href={versionChangelog}
-					target="_blank"
-					rel="noopener noreferrer"
-					class="inline-flex items-center gap-1 text-sm link link-primary font-medium"
-				>
-					{$t('about.view_changelog')}
-					<OpenInNewIcon class="w-3.5 h-3.5" />
-				</a>
-			</div>
-
-			<!-- Developer -->
-			<div
-				class="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border border-base-300/70 bg-base-200/40 p-4"
-			>
-				<div class="flex items-center gap-3 min-w-0">
-					<div
-						class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0"
-					>
-						<AccountIcon class="w-5 h-5 text-primary" />
-					</div>
-					<div class="min-w-0">
-						<p class="text-xs font-semibold uppercase tracking-wider text-base-content/50 mb-0.5">
-							{$t('about.developer')}
-						</p>
-						<a
-							href="https://seanmorley.com"
-							target="_blank"
-							rel="noopener noreferrer"
-							class="font-semibold link link-primary truncate block"
-						>
-							Sean Morley
-						</a>
-					</div>
-				</div>
-				<p class="text-sm text-base-content/65 m-0 sm:ml-auto sm:text-right sm:max-w-[14rem]">
-					{$t('about.message')}
-				</p>
-			</div>
-
-			<!-- Info grid -->
-			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-				<div class="rounded-2xl border border-base-300/70 bg-base-200/40 p-4 space-y-3">
-					<div class="flex items-center gap-2 text-primary">
-						<InformationIcon class="w-5 h-5 shrink-0" />
-						<h2 class="font-semibold text-sm">{$t('about.attributions')}</h2>
-					</div>
-					<div class="space-y-2 text-sm text-base-content/70">
-						{#if integrations?.google_maps}
-							<p class="m-0">
-								{$t('about.nominatim_1')}
-								<a
-									href="https://developers.google.com/maps/terms"
-									target="_blank"
-									rel="noopener noreferrer"
-									class="link link-primary font-medium"
-								>
-									Google Maps Platform
-								</a>
-							</p>
-						{:else if integrations && !integrations.google_maps}
-							<p class="m-0">
-								{$t('about.nominatim_1')}
-								<a
-									href="https://operations.osmfoundation.org/policies/nominatim/"
-									target="_blank"
-									rel="noopener noreferrer"
-									class="link link-primary font-medium"
-								>
-									OpenStreetMap Nominatim
-								</a>
-							</p>
-						{:else}
-							<p class="m-0">{$t('about.generic_attributions')}</p>
-						{/if}
-						<p class="m-0 text-xs text-base-content/55">{$t('about.other_attributions')}</p>
-					</div>
-				</div>
-
-				<div class="rounded-2xl border border-base-300/70 bg-base-200/40 p-4 space-y-3">
-					<div class="flex items-center gap-2 text-primary">
-						<ScaleBalanceIcon class="w-5 h-5 shrink-0" />
-						<h2 class="font-semibold text-sm">{$t('about.license_info')}</h2>
-					</div>
-					<div class="space-y-2 text-sm text-base-content/70">
-						<p class="m-0">
-							© {copyrightYear}
-							<a
-								href="https://seanmorley.com"
-								target="_blank"
-								rel="noopener noreferrer"
-								class="link link-primary"
-							>
-								Sean Morley
-							</a>
-						</p>
-						<p class="m-0">{$t('about.license')}</p>
-						<a
-							href="https://github.com/seanmorley15/AdventureLog/blob/main/LICENSE"
-							target="_blank"
-							rel="noopener noreferrer"
-							class="inline-flex items-center gap-1 link link-primary text-sm font-medium"
-						>
-							{$t('about.view_license')}
-							<OpenInNewIcon class="w-3.5 h-3.5" />
-						</a>
-					</div>
-				</div>
-			</div>
-
-			<!-- Community links -->
-			<div class="space-y-3">
-				<p class="text-xs font-semibold uppercase tracking-wider text-base-content/50 m-0">
-					{$t('navbar.support')}
-				</p>
-				<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-					<a
-						href="https://github.com/seanmorley15/AdventureLog"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="group flex flex-col items-center gap-2 rounded-xl border border-base-300/70 bg-base-200/30 p-3 text-center transition-colors hover:bg-base-200 hover:border-primary/30"
-					>
-						<GitHubIcon
-							class="w-5 h-5 text-base-content/70 group-hover:text-primary transition-colors"
-						/>
-						<span class="text-xs font-medium">GitHub</span>
-					</a>
-					<a
-						href="https://seanmorley.com/sponsor"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="group flex flex-col items-center gap-2 rounded-xl border border-base-300/70 bg-base-200/30 p-3 text-center transition-colors hover:bg-base-200 hover:border-primary/30"
-					>
-						<HeartIcon
-							class="w-5 h-5 text-base-content/70 group-hover:text-primary transition-colors"
-						/>
-						<span class="text-xs font-medium">{$t('about.sponsor')}</span>
-					</a>
-					<a
-						href="https://adventurelog.app"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="group flex flex-col items-center gap-2 rounded-xl border border-base-300/70 bg-base-200/30 p-3 text-center transition-colors hover:bg-base-200 hover:border-primary/30"
-					>
-						<BookOpenIcon
-							class="w-5 h-5 text-base-content/70 group-hover:text-primary transition-colors"
-						/>
-						<span class="text-xs font-medium">{$t('navbar.documentation')}</span>
-					</a>
-					<a
-						href="https://discord.gg/wRbQ9Egr8C"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="group flex flex-col items-center gap-2 rounded-xl border border-base-300/70 bg-base-200/30 p-3 text-center transition-colors hover:bg-base-200 hover:border-primary/30"
-					>
-						<DiscordIcon
-							class="w-5 h-5 text-base-content/70 group-hover:text-primary transition-colors"
-						/>
-						<span class="text-xs font-medium">Discord</span>
-					</a>
-				</div>
-			</div>
-		</div>
-
-		<!-- Footer -->
-		<div
-			class="flex items-center justify-between gap-4 px-6 py-4 border-t border-base-300 shrink-0 bg-base-100/80"
-		>
-			<p class="text-sm text-base-content/60 m-0">{$t('about.thank_you')}</p>
-			<button class="btn btn-primary btn-sm" onclick={close}>
-				{$t('about.close')}
-			</button>
+{#snippet row(Icon: typeof AccountIcon, title: string, body: Snippet)}
+	<div class="flex gap-3 py-3 first:pt-0 last:pb-0">
+		<Icon class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+		<div class="min-w-0 text-sm">
+			<h3 class="font-semibold">{title}</h3>
+			<div class="text-base-content/70">{@render body()}</div>
 		</div>
 	</div>
-</dialog>
+{/snippet}
+
+{#snippet developer()}
+	<a
+		href="https://seanmorley.com"
+		target="_blank"
+		rel="noopener noreferrer"
+		class="link link-primary">Sean Morley</a
+	>
+{/snippet}
+
+{#snippet license()}
+	© {copyrightYear} Sean Morley. {$t('about.license')}
+	<a
+		href="https://github.com/seanmorley15/AdventureLog/blob/main/LICENSE"
+		target="_blank"
+		rel="noopener noreferrer"
+		class="link whitespace-nowrap link-primary">{$t('about.view_license')}</a
+	>
+{/snippet}
+
+{#snippet attributions()}
+	{#if integrations}
+		{@const google = integrations.google_maps}
+		{$t('about.nominatim_1')}
+		<a
+			href={google
+				? 'https://developers.google.com/maps/terms'
+				: 'https://operations.osmfoundation.org/policies/nominatim/'}
+			target="_blank"
+			rel="noopener noreferrer"
+			class="link link-primary">{google ? 'Google Maps Platform' : 'OpenStreetMap Nominatim'}</a
+		>.
+	{:else}
+		{$t('about.generic_attributions')}
+	{/if}
+	{$t('about.other_attributions')}
+{/snippet}
+
+<AppDialog icon={InformationIcon} title={$t('navbar.about')} onClose={() => dispatch('close')}>
+	<div class="space-y-5">
+		<div
+			class="cover relative overflow-hidden rounded-box border border-base-300 px-4 pt-6 pb-20 text-center"
+		>
+			<svg
+				viewBox="0 0 600 90"
+				preserveAspectRatio="none"
+				class="absolute inset-x-0 bottom-0 h-20 w-full text-primary"
+				fill="currentColor"
+				aria-hidden="true"
+			>
+				<path
+					opacity="0.18"
+					d="M0 52 C40 46 70 26 110 28 C150 30 170 46 210 40 C250 34 275 6 312 8 C350 10 372 36 410 34 C450 32 474 16 510 20 C545 24 570 40 600 44 V90 H0 Z"
+				/>
+				<path
+					opacity="0.3"
+					d="M0 70 C50 66 86 46 130 50 C176 54 204 70 250 64 C300 57 336 34 386 40 C432 46 456 66 502 62 C544 58 570 52 600 56 V90 H0 Z"
+				/>
+				<path opacity="0.45" d="M0 82 C90 72 170 80 260 78 C370 75 470 66 600 76 V90 H0 Z" />
+			</svg>
+			<div class="relative">
+				<img src="/favicon.png" alt="" class="mx-auto h-16 w-16" />
+				<p class="mt-2 text-3xl font-bold text-primary">{appTitle}</p>
+				<p class="text-xl font-semibold text-secondary">{appCodename}</p>
+				<div class="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+					<button
+						type="button"
+						class="btn bg-base-100 font-mono font-medium tabular-nums btn-sm"
+						title={$t('about.copy_version')}
+						aria-label="{$t('about.copy_version')}: {appVersion}"
+						onclick={copyVersion}
+					>
+						{appVersion}
+						{#if versionCopied}<CheckIcon class="h-4 w-4 text-success" />
+						{:else}<ContentCopyIcon class="h-4 w-4 text-base-content/60" />{/if}
+					</button>
+					<a
+						href={versionChangelog}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="inline-flex items-center gap-1 text-sm font-medium link link-primary"
+					>
+						{$t('about.view_changelog')}
+						<OpenInNewIcon class="h-4 w-4" />
+					</a>
+				</div>
+			</div>
+		</div>
+
+		<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+			{#each links as link (link.href)}
+				<a
+					href={link.href}
+					target="_blank"
+					rel="noopener noreferrer"
+					class="flex items-center gap-2 rounded-xl border border-base-300 p-3 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-base-200 sm:flex-col"
+				>
+					<link.icon class="h-5 w-5 shrink-0 text-primary" />
+					{$t(link.label)}
+				</a>
+			{/each}
+		</div>
+
+		<div class="divide-y divide-base-300">
+			{@render row(AccountIcon, $t('about.developer'), developer)}
+			{@render row(ScaleBalance, $t('about.license_info'), license)}
+			{@render row(MapSearch, $t('about.attributions'), attributions)}
+		</div>
+
+		<p class="text-center text-sm text-base-content/70">
+			{$t('about.thank_you')}
+			<span class="block">
+				{#each madeWith as part, index (index)}{#if index > 0}<HeartIcon
+							class="inline h-4 w-4 align-text-bottom text-error"
+						/>{/if}{part}{/each}
+			</span>
+		</p>
+	</div>
+</AppDialog>
+
+<style>
+	/* First light over the hills, soft enough for every theme. */
+	.cover {
+		background-image: linear-gradient(
+			to bottom,
+			light-dark(oklch(82% 0.07 225 / 0.35), oklch(60% 0.08 225 / 0.2)),
+			light-dark(oklch(88% 0.1 80 / 0.4), oklch(75% 0.1 70 / 0.18))
+		);
+	}
+</style>

@@ -9,7 +9,8 @@ export type CalendarEventType =
 	| 'activity'
 	| 'location';
 
-export type CalendarTimezoneMode = 'event' | 'local';
+// 'trip' is a collection calendar's: every event drawn in the trip's zone (#1458).
+export type CalendarTimezoneMode = 'event' | 'local' | 'trip';
 
 export type CalendarApiEvent = {
 	id: string;
@@ -19,6 +20,8 @@ export type CalendarApiEvent = {
 	end: string;
 	all_day: boolean;
 	timezone: string | null;
+	// The zone the event ends in: a journey's arrival zone, else the same as ``timezone``.
+	end_timezone?: string | null;
 	color: string;
 	icon: string;
 	category: string;
@@ -42,7 +45,11 @@ export type CalendarExtendedProps = {
 	timezoneMode?: CalendarTimezoneMode;
 	isAllDay: boolean;
 	formattedStart: string;
+	/** The start's time and zone, without the day. None for an all-day event. */
+	formattedTime?: string;
 	formattedEnd: string;
+	// The time-grid block's label when its end is on another clock than its start.
+	gridTimeText?: string;
 	location?: string;
 	description?: string;
 	route?: string;
@@ -68,11 +75,4 @@ export type CalendarEventFilters = {
 	types: Set<CalendarEventType>;
 };
 
-export type CalendarStats = {
-	total: number;
-	byType: Record<CalendarEventType, number>;
-	upcoming: number;
-	thisMonth: number;
-};
-
-export type CalendarViewMode = 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay' | 'agenda';
+export type CalendarViewMode = 'dayGridMonth' | 'timeGridWeek' | 'agenda';

@@ -172,7 +172,7 @@
 		{/if}
 	</svg>
 
-	<div class="absolute top-2 left-2 badge badge-primary badge-sm gap-1 shadow-sm">
+	<div class="absolute top-2 start-2 badge badge-primary badge-sm gap-1 shadow-sm">
 		<span class="text-xs font-semibold">GPX</span>
 		<span class="text-xs">Route</span>
 	</div>
@@ -181,7 +181,7 @@
 		<button
 			type="button"
 			onclick={stopPropagation(() => openImageModal(0))}
-			class="btn btn-xs btn-neutral absolute bottom-2 right-2 shadow-sm"
+			class="btn btn-xs btn-neutral absolute bottom-2 end-2 shadow-sm"
 		>
 			View photos ({sortedImages.length})
 		</button>

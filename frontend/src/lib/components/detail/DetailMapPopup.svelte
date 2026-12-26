@@ -28,7 +28,7 @@
 					<StarOutline class="h-4 w-4 text-gray-400" />
 				{/if}
 			{/each}
-			<span class="ml-1 text-xs text-black">({rating}/5)</span>
+			<span class="ms-1 text-xs text-black">({rating}/5)</span>
 		</div>
 	{/if}
 	{#if address}

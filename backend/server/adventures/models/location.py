@@ -6,6 +6,7 @@ from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.gis.db import models as gis_models
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from djmoney.models.fields import MoneyField
 
@@ -47,6 +48,21 @@ def _coordinate_key(point):
         return None
     return (round(point.x, 6), round(point.y, 6))
 
+def visit_counted_key(visit):
+    """The fields that decide whether and where a visit counts; None when one was not loaded."""
+    fields = ('start_date', 'end_date', 'timezone', 'location_id')
+    if any(name not in visit.__dict__ for name in fields):
+        return None
+    return tuple(visit.__dict__[name] for name in fields)
+
+
+def location_place_key(location):
+    """A location's region and city; None when one was not loaded."""
+    if 'region_id' not in location.__dict__ or 'city_id' not in location.__dict__:
+        return None
+    return (location.region_id, location.city_id)
+
+
 class Visit(models.Model):
     id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, primary_key=True)
     location = models.ForeignKey('Location', on_delete=models.CASCADE, related_name='visits')
@@ -54,7 +70,22 @@ class Visit(models.Model):
     end_date = models.DateTimeField(null=True, blank=True)
     timezone = models.CharField(max_length=50, choices=[(tz, tz) for tz in TIMEZONES], null=True, blank=True)
     notes = models.TextField(blank=True, null=True)
+    # One rating for the visit, shared by its travelers. A location shows the average of these.
+    rating = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0), MaxValueValidator(5)])
+    # What the visit cost, in its own currency; the location's price is what was expected.
+    cost = MoneyField(max_digits=12, decimal_places=2, null=True, blank=True)
     travelers = models.ManyToManyField(User, related_name='visits_traveled', blank=True)
+    # The trip it was marked visited from. Its members see it whatever happens to the plan later.
+    # None for a visit added outside any trip (and for older visits never logged from a plan).
+    collection = models.ForeignKey(
+        'Collection', on_delete=models.SET_NULL, null=True, blank=True, related_name='visits'
+    )
+    # Who marked it. They may change its travelers like the location owner, and undo it for everyone
+    # for a short while (``travelers.remove_or_delete``). Unset for visits from before it was recorded
+    # and for ones a guest link added.
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', editable=False
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -62,35 +93,20 @@ class Visit(models.Model):
     images = GenericRelation('ContentImage', related_query_name='visit')
     attachments = GenericRelation('ContentAttachment', related_query_name='visit')
 
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        # What decides whether it counts, as loaded, so a save that changes it can re-sync the
+        # visited regions of its travelers (``signals.resync_when_a_visit_moves``).
+        instance._counted_key = visit_counted_key(instance)
+        return instance
+
     def clean(self):
         if self.start_date and self.end_date and self.start_date > self.end_date:
             raise ValidationError('The start date must be before or equal to the end date.')
 
     def __str__(self):
         return f"{self.location.name} - {self.start_date} to {self.end_date}"
-
-class VisitTravelerPending(models.Model):
-    """
-    Someone another person named on a visit before it started. They are on the visit (and see
-    it), but it does not count as visited for them (no visited place, region or stats) until they
-    confirm they went (``POST /api/visits/{id}/confirm/``). Once the visit has started they are
-    asked once, in the app (``asked_at``). Leaving the visit drops the row.
-    """
-
-    visit = models.ForeignKey(Visit, on_delete=models.CASCADE, related_name='pending')
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
-    added_by = models.ForeignKey(User, on_delete=models.SET_NULL, related_name='+', blank=True, null=True)
-    # How to name who added them (a guest link has no account): kept for the "Did you go?" question.
-    added_by_name = models.CharField(max_length=150, blank=True, default='')
-    created_at = models.DateTimeField(auto_now_add=True)
-    asked_at = models.DateTimeField(blank=True, null=True)
-
-    class Meta:
-        constraints = [models.UniqueConstraint(fields=['visit', 'user'], name='unique_pending_visit_traveler')]
-
-    def __str__(self):
-        return f'{self.user_id} pending on {self.visit_id}'
-
 
 class Location(models.Model):
     id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, primary_key=True)
@@ -162,6 +178,9 @@ class Location(models.Model):
         # not been resolved, so it is left to be tried on its next save.
         if 'coordinates' in field_names and ('country_id' not in field_names or instance.country_id):
             instance._geocoded_key = _coordinate_key(instance.coordinates)
+        # The region and city as loaded, so moving the place re-syncs its travelers' visited
+        # regions (``signals.resync_when_a_location_moves``).
+        instance._place_key = location_place_key(instance)
         return instance
 
     def save(self, force_insert=False, force_update=False, using=None, update_fields=None, _skip_geocode=False, _skip_shared_validation=False):

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { apiErrorMessage } from '#lib/api/index.js';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
 	import type { CollectionComment, CommentThread, CommentThreadResponse } from '#lib/types.js';
@@ -209,11 +209,17 @@
 		return index ? $t('story.day_n', { values: { n: index } }) : null;
 	}
 
-	onMount(load);
+	onMount(async () => {
+		await load();
+		// The inbox links to #comment-<id>; the comments arrive after the page, so scroll once they are here.
+		if (!page.url.hash.startsWith('#comment-')) return;
+		await tick();
+		document.getElementById(page.url.hash.slice(1))?.scrollIntoView({ block: 'center' });
+	});
 </script>
 
 {#snippet comment(item: CollectionComment, isReply: boolean)}
-	<div class="flex gap-3">
+	<div id="comment-{item.id}" class="flex gap-3">
 		<PersonAvatar person={item.author} size={isReply ? 'sm' : 'md'} />
 		<div class="min-w-0 flex-1">
 			<div class="rounded-2xl bg-base-200 px-3 py-2">
@@ -225,8 +231,21 @@
 					{#if !isReply && dayLabel(item.day_index)}
 						<span class="badge badge-outline badge-xs">{dayLabel(item.day_index)}</span>
 					{/if}
+					{#if !isReply && item.anchor_label}
+						<span
+							class="badge badge-outline badge-xs max-w-48 gap-1"
+							title={item.anchor_removed
+								? $t('comments.anchor_removed', { values: { name: item.anchor_label } })
+								: item.anchor_label}
+						>
+							<span class="truncate">{item.anchor_label}</span>
+							{#if item.anchor_removed}
+								<span class="shrink-0">{$t('comments.removed_suffix')}</span>
+							{/if}
+						</span>
+					{/if}
 					<span
-						class="text-xs text-base-content/50"
+						class="text-xs text-base-content/70"
 						title={new Date(item.created_at).toLocaleString()}
 					>
 						{when(item.created_at)}{item.edited_at ? ` · ${$t('comments.edited')}` : ''}
@@ -262,7 +281,7 @@
 					</p>
 				{/if}
 			</div>
-			<div class="mt-0.5 flex gap-1 pl-2">
+			<div class="mt-0.5 flex gap-1 ps-2">
 				{#if !isReply && data?.can_post}
 					<button
 						type="button"
@@ -323,14 +342,14 @@
 			></textarea>
 			{#if mentionMatches.length}
 				<ul
-					class="menu absolute left-0 top-full z-20 -mt-1 w-64 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+					class="menu absolute start-0 top-full z-20 -mt-1 w-64 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
 					role="listbox"
 				>
 					{#each mentionMatches as member (member.username)}
 						<li>
 							<button type="button" onclick={() => insertMention(member)}>
 								<span class="font-medium">{member.name}</span>
-								<span class="text-xs text-base-content/60">@{member.username}</span>
+								<span class="text-xs text-base-content/70">@{member.username}</span>
 							</button>
 						</li>
 					{/each}
@@ -341,12 +360,12 @@
 					<!-- The day comes from the selector above the list. -->
 					<span class="badge badge-outline gap-1">{postingTo}</span>
 				{/if}
-				<span class="hidden text-xs text-base-content/50 sm:inline">
+				<span class="hidden text-xs text-base-content/70 sm:inline">
 					{thread === 'plan' ? $t('comments.mention_hint') : $t('comments.story_public_hint')}
 				</span>
 				<button
 					type="submit"
-					class="btn btn-primary btn-sm ml-auto gap-1"
+					class="btn btn-primary btn-sm ms-auto gap-1"
 					disabled={posting || !body.trim()}
 				>
 					<Send class="h-4 w-4" />
@@ -367,13 +386,13 @@
 	{/if}
 
 	{#if failed}
-		<p class="text-sm text-base-content/60">{$t('comments.load_failed')}</p>
+		<p class="text-sm text-base-content/70">{$t('comments.load_failed')}</p>
 	{:else if !data}
 		<div class="flex justify-center py-6">
 			<span class="loading loading-spinner loading-sm"></span>
 		</div>
 	{:else if comments.length === 0}
-		<div class="flex flex-col items-center gap-2 py-8 text-center text-base-content/60">
+		<div class="flex flex-col items-center gap-2 py-8 text-center text-base-content/70">
 			<CommentOutline class="h-8 w-8 opacity-50" />
 			<p class="text-sm">
 				{dayFilter ? $t('comments.none_for_day') : $t('comments.none_yet')}
@@ -385,7 +404,7 @@
 				<li class="space-y-3">
 					{@render comment(item, false)}
 					{#if item.replies?.length || replyTo?.id === item.id}
-						<div class="ml-12 space-y-3 border-l-2 border-base-300 pl-3">
+						<div class="ms-12 space-y-3 border-s-2 border-base-300 ps-3">
 							{#each item.replies ?? [] as reply (reply.id)}
 								{@render comment(reply, true)}
 							{/each}

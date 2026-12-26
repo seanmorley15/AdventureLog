@@ -27,6 +27,8 @@
 		addedByCollaborator?: boolean;
 		/** Stops on the plan the removal drops without asking, when nobody else is affected. */
 		quietPlacements?: number;
+		/** Its only stops are in Ideas, where Undo puts it back: nothing planned is lost. */
+		ideasOnly?: boolean;
 		/** Who owns the location. When a collaborator added it and you are not its owner, it lands on
 		 * the owner's account, so the dialog always asks. */
 		ownerUuid?: string | null;
@@ -53,6 +55,7 @@
 		meUuid = null,
 		addedByCollaborator = false,
 		quietPlacements = 0,
+		ideasOnly = false,
 		ownerUuid = null,
 		canDelete = false,
 		ondelete,
@@ -83,8 +86,11 @@
 			);
 			return false;
 		}
-		// Undo cannot bring back plan stops, so it is only offered when none went (by the server's count).
-		onunlinked(change.removed, wasQuiet && change.removed === 0 ? buildUndo() : undefined);
+		// Undo cannot bring back stops on days, so it is only offered when none went (by the server's count).
+		onunlinked(
+			change.removed,
+			wasQuiet && (change.removed === 0 || ideasOnly) ? buildUndo() : undefined
+		);
 		return true;
 	}
 

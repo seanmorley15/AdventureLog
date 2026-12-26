@@ -109,7 +109,7 @@ def _infer_addresstype(type_name: Optional[str]) -> Optional[str]:
     return mapping.get(type_name, None)
 
 
-def _normalize_google_search_results(places: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def normalize_google_places(places: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     normalized: List[Dict[str, Any]] = []
 
     for place in places or []:
@@ -313,7 +313,7 @@ def search_places(
         if google_payload.error:
             google_error = google_payload.error
         else:
-            google_results = _normalize_google_search_results(google_payload.data)
+            google_results = normalize_google_places(google_payload.data)
 
     if google_results is None or _should_compare_osm(normalized_query, google_results):
         providers_attempted.append("osm")

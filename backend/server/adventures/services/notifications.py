@@ -1,16 +1,19 @@
 """
 The notification inbox: things that happened to a person that they did not do themselves.
 
-There are two kinds. ``visit_traveler_added``: someone put you on a visit. It is written by the
+The visit kinds. ``visit_traveler_added``: someone put you on a visit. It is written by the
 rules in ``services/travelers.py`` with an explicit ``actor``; no actor means no notification, so
 copies made when someone leaves, joining yourself, the owner default, restores and imports stay silent.
 The one exception is a guest link (no account) logging a visit that names nobody: the owner default
-then puts the location owner on it, and they are told. ``collection_member_removed``: the owner took
-you out of a collection (``member_removed``), with how many locations were copied to your account; it
-sends no e-mail. ``visit_traveler_removed``: the location owner took you off visits
-(``travelers_removed``, batched like additions, no e-mail). ``visit_confirm``: "Did you go?" for a
-planned visit someone else put you on, asked once after it started (``ask_whether_they_went``, no
-e-mail). The visit kinds store ``visit_ids``, every visit they are about (``notification_review``).
+then puts the location owner on it, and they are told. ``visit_traveler_removed``: the location owner
+took you off visits (``travelers_removed``, batched like additions, no e-mail). The visit kinds store
+``visit_ids``, every visit they are about (``notification_review``).
+
+The collection kinds (``_collection_notice``), in the app only, each keeping the collection's name:
+the owner removed you (``collection_member_removed``, with how many locations were copied to your
+account), invited you (``collection_invite``) or deleted a collection you were in
+(``collection_deleted``); and, for the owner, someone accepted or declined an invitation
+(``invite_accepted``, ``invite_declined``) or left (``member_left``).
 
 Wrap a request that adds people to many visits in ``batch()`` and each person gets one notification
 with a count instead of one per visit. Each person gets at most one e-mail from the same actor about
@@ -19,9 +22,12 @@ removing someone, or adding them to visit after visit, cannot flood their inbox,
 trip is still e-mailed. A guest link is the same actor whichever page it writes from. The in-app notification is still written: a
 single-visit one went when they were removed (``clear_visit_notifications``), so there is only ever
 one of those per visit; summary ones are not removed, so repeating Log day or add-travelers adds
-another. That memory lives in the cache, so a server without a shared cache only forgets sooner. Writing never breaks the change it describes, and the e-mail
-(only when the server has SMTP) is queued in the same transaction, after the notification, so a queue
-error loses the e-mail and not the notification.
+another. Writing never breaks the change it describes, and the e-mail (only when the server has SMTP)
+is queued in the same transaction, after the notification, so a queue error loses the e-mail and not
+the notification. The e-mail waits ``MARK_VISITED_UNDO_SECONDS``, so undoing a mark cancels it, and is
+sent only to someone still on one of its visits. The hourly limit is applied then, when it is sent
+(``first_in_the_hour``): an undone mark's e-mail never counts, and a later one still goes. That memory
+lives in the cache, so a server without a shared cache only forgets sooner.
 """
 from __future__ import annotations
 
@@ -43,6 +49,10 @@ _batch = contextvars.ContextVar('notification_batch', default=None)
 
 # How long after e-mailing someone about an actor's additions that actor's next ones send no e-mail.
 REPEAT_SECONDS = 60 * 60
+
+# How long whoever marked a visit may undo it (delete it for everyone), and so how long the e-mail
+# to the people they put on it waits: Undo within it leaves no e-mail behind (Q8).
+MARK_VISITED_UNDO_SECONDS = 60
 
 
 class _Batch:
@@ -76,20 +86,7 @@ def travelers_added(visit, users, actor, collection=None):
     Tell ``users`` they were added to ``visit`` by ``actor`` (a user, a request, or None).
     Skips the actor and anyone not a person. Inside ``batch()`` it only collects.
     """
-    try:
-        if actor is None or not users:
-            return
-        current = _batch.get()
-        if current is not None:
-            for user in users:
-                current.added.setdefault(user.pk, (user, {}))[1][visit.pk] = visit
-            return
-        single = _Batch(actor, collection)
-        for user in users:
-            single.added[user.pk] = (user, {visit.pk: visit})
-        _flush(single)
-    except Exception:  # pragma: no cover - telling people must never break the change
-        logger.exception('Could not notify travelers added to visit %s', getattr(visit, 'pk', None))
+    _tell('added', visit, users, actor, collection)
 
 
 def travelers_removed(visit, users, actor, collection=None):
@@ -97,37 +94,22 @@ def travelers_removed(visit, users, actor, collection=None):
     Tell ``users`` that ``actor`` (not themselves) took them off ``visit``: in the app only, no
     e-mail. Inside ``batch()`` it only collects, so taking someone off several visits is one notification.
     """
+    _tell('removed', visit, users, actor, collection)
+
+
+def _tell(change, visit, users, actor, collection):
+    """Record ``users`` under ``change`` (``added`` or ``removed``) in the open batch, or tell them now."""
     try:
         if actor is None or not users:
             return
         current = _batch.get()
-        if current is not None:
-            for user in users:
-                current.removed.setdefault(user.pk, (user, {}))[1][visit.pk] = visit
-            return
-        single = _Batch(actor, collection)
+        batch_ = current or _Batch(actor, collection)
         for user in users:
-            single.removed[user.pk] = (user, {visit.pk: visit})
-        _flush(single)
+            getattr(batch_, change).setdefault(user.pk, (user, {}))[1][visit.pk] = visit
+        if current is None:
+            _flush(batch_)
     except Exception:  # pragma: no cover - telling people must never break the change
-        logger.exception('Could not notify travelers removed from visit %s', getattr(visit, 'pk', None))
-
-
-def _guest_link(request, collection, visits):
-    """
-    The guest link behind ``request``: the one acting on ``collection``, or, outside a trip (a visit
-    written from the place's own page), on a collection holding one of ``visits``' places.
-    """
-    from adventures.services.activity_log import guest_actor
-
-    if collection is not None:
-        return guest_actor(request, collection)
-    for visit in visits:
-        for holding in visit.location.collections.all():
-            link = guest_actor(request, holding)
-            if link is not None:
-                return link
-    return None
+        logger.exception('Could not notify travelers %s on visit %s', change, getattr(visit, 'pk', None))
 
 
 def _flush(current):
@@ -136,12 +118,6 @@ def _flush(current):
     try:
         actor_user, actor_name = actor_for(current.actor)
         actor_key = f'user:{actor_user.pk}' if actor_user is not None else None
-        if actor_user is None and hasattr(current.actor, 'META'):
-            visits = [v for group in (current.added, current.removed) for _, seen in group.values() for v in seen.values()]
-            link = _guest_link(current.actor, current.collection, visits)
-            if link is not None:
-                actor_name = link.label or 'Guest'
-                actor_key = f'link:{link.pk}'
     except Exception:  # pragma: no cover
         logger.exception('Could not name the actor of a notification')
         return
@@ -149,9 +125,8 @@ def _flush(current):
         if actor_user is not None and user.pk == actor_user.pk:
             continue
         visits = list(visits.values())
-        email, keys = _not_repeats(actor_key, user, _about(current.collection, visits))
-        if _create(user, actor_user, actor_name, visits, current.collection, email=email):
-            _remember(keys)
+        repeat_key = _pair_key(actor_key, user, _about(current.collection, visits)) if actor_key else None
+        _create(user, actor_user, actor_name, visits, current.collection, repeat_key=repeat_key)
     from adventures.models import Notification
 
     for user, visits in current.removed.values():
@@ -174,39 +149,31 @@ def _pair_key(actor_key, user, about):
     return f'traveler-added-email:{actor_key}:{user.pk}:{about}'
 
 
-def _not_repeats(actor_key, user, about):
+def first_in_the_hour(repeat_key):
     """
-    Whether to e-mail ``user`` about this actor's additions to ``about`` (``_about``): not when this
-    actor's last e-mail to them about it was within ``REPEAT_SECONDS``, and the cache keys to remember
-    it by, written only once the change commits (``_remember``). Without a known actor, or when the
-    cache fails, they are e-mailed.
+    Whether to send an e-mail now: not when one with the same ``repeat_key`` (``_pair_key``: this actor
+    to this person about this trip or place) was sent within ``REPEAT_SECONDS``. Remembers this one.
+    No key (no known actor), or a cache error, means send.
     """
-    if actor_key is None:
-        return True, {}
-    key = _pair_key(actor_key, user, about)
+    if not repeat_key:
+        return True
     try:
-        told = cache.get(key) is not None
+        return cache.add(repeat_key, True, REPEAT_SECONDS)
     except Exception:  # pragma: no cover - a cache outage must not silence anyone
-        logger.exception('Could not read the notification repeat cache')
-        told = False
-    return (False, {}) if told else (True, {key: True})
+        logger.exception('Could not use the notification repeat cache')
+        return True
 
 
-def _remember(keys):
-    """Remember who was e-mailed once the change is committed (a rolled-back change told nobody)."""
-    if not keys:
-        return
-
-    def store():
+def forget_sent(repeat_key):
+    """An e-mail ``first_in_the_hour`` let through could not be sent: its retry is not a repeat."""
+    if repeat_key:
         try:
-            cache.set_many(keys, REPEAT_SECONDS)
+            cache.delete(repeat_key)
         except Exception:  # pragma: no cover
-            logger.exception('Could not write the notification repeat cache')
-
-    transaction.on_commit(store)
+            logger.exception('Could not use the notification repeat cache')
 
 
-def _create(user, actor_user, actor_name, visits, collection, email=True, kind=None):
+def _create(user, actor_user, actor_name, visits, collection, email=True, kind=None, repeat_key=None):
     from adventures.models import Notification
 
     try:
@@ -227,24 +194,28 @@ def _create(user, actor_user, actor_name, visits, collection, email=True, kind=N
     # Its own savepoint, after the row exists: a queue error loses the e-mail, not the notification.
     try:
         with transaction.atomic():
-            _queue_email(note, user)
+            _queue_email(note, user, repeat_key)
     except Exception:
         logger.exception('Could not queue the e-mail for notification %s', note.pk)
     return True
 
 
-def _day(value, tz_name):
-    from adventures.services.day_plan.dates import local_date
+def _days(visit):
+    """A visit's first and last local dates as ISO strings (``visit_local_dates``)."""
+    from adventures.services.day_plan.dates import visit_local_dates
 
-    day = local_date(value, tz_name)
-    return day.isoformat() if day else None
+    return tuple(
+        day.isoformat() if day else None
+        for day in visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
+    )
 
 
 def _visit_data(visits, collection):
     visits = sorted(visits, key=lambda v: (v.start_date is None, v.start_date, str(v.pk)))
     locations = {v.location_id for v in visits}
-    starts = [d for d in (_day(v.start_date, v.timezone) for v in visits) if d]
-    ends = [d for d in (_day(v.end_date or v.start_date, v.timezone) for v in visits) if d]
+    spans = [_days(v) for v in visits]
+    starts = [first for first, _ in spans if first]
+    ends = [last for _, last in spans if last]
     first = visits[0]
     data = {
         'visit_ids': [str(v.pk) for v in visits],
@@ -282,16 +253,20 @@ def opt_out_footer():
     return ['', 'You can turn these emails off in Settings' + (f': {base}/settings' if base else '.')]
 
 
-def _queue_email(note, user):
+def _queue_email(note, user, repeat_key=None):
     """
     One e-mail job per notification, only when the server has SMTP, the person has an address and
-    has not turned these e-mails off (``wants_trip_emails``).
+    has not turned these e-mails off (``wants_trip_emails``). The job applies the hourly limit
+    (``first_in_the_hour`` with ``repeat_key``) when it sends.
     """
     if not smtp_configured() or not wants_trip_emails(user):
         return
     from adventures.tasks import send_traveler_added_email_task
 
-    send_traveler_added_email_task.defer(notification_id=str(note.pk), page_url=page_url_for(note))
+    # Held back while the visit can still be undone; the task checks again then (see ``tasks``).
+    send_traveler_added_email_task.configure(schedule_in={'seconds': MARK_VISITED_UNDO_SECONDS}).defer(
+        notification_id=str(note.pk), page_url=page_url_for(note), repeat_key=repeat_key
+    )
 
 
 def page_url_for(note):
@@ -318,10 +293,7 @@ def send_traveler_added_email(note, page_url=None, fail_silently=True):
     who = note.actor_name or 'Someone'
     count = data.get('count', 1)
     when = _when(data)
-    waiting = _waiting_visit_ids([note], note.user_id)
-    # Still ahead and unanswered: worded as planned, never as something that happened.
-    planned = bool(waiting) and (data.get('start_date') or '') > timezone.now().date().isoformat()
-    kind = 'planned visit' if planned else 'visit'
+    kind = 'visit'
     if count > 1:
         trip = data.get('collection_name')
         target = f'{count} {kind}s' + (f' on {trip}' if trip else '')
@@ -337,15 +309,10 @@ def send_traveler_added_email(note, page_url=None, fail_silently=True):
     lines = [first]
     if count > 1 and when:
         lines.append(f'Dates: {when}.')
-    if waiting:
-        what = 'This visit' if count == 1 else 'Visits that have not started'
-        lines.append(f'{what} will not count as visited until you confirm you went. AdventureLog will ask you.')
     lines += ['']
     if page_url:
         lines += [page_url, '']
-    if planned and count == 1:
-        lines.append('If you are not going, you can remove yourself from the visit on that page.')
-    elif count > 1:
+    if count > 1:
         # The link is the trip, which lists the places, not the visits: each is left from its own page.
         lines.append('If you were not there, open each location and choose "I wasn\'t there".')
     else:
@@ -360,10 +327,11 @@ def send_traveler_added_email(note, page_url=None, fail_silently=True):
     )
 
 
-def member_removed(collection, user, actor, copied):
+def _collection_notice(user, kind, actor, collection, **extra):
     """
-    Tell ``user`` that ``actor`` removed them from ``collection`` and ``copied`` locations were
-    copied to their account. In the app only. Never raises: it must not break the removal.
+    One in-app notice to ``user`` about ``collection``, by ``actor`` (a user or a request). It keeps
+    the collection's name, so it still reads right once ``user`` is out of it or it is deleted. No
+    e-mail. Never raises: it must not break the change it describes.
     """
     from adventures.models import Notification
     from adventures.services.activity_log import actor_for
@@ -373,36 +341,52 @@ def member_removed(collection, user, actor, copied):
         with transaction.atomic():
             Notification.objects.create(
                 user=user,
-                kind=Notification.Kind.COLLECTION_MEMBER_REMOVED,
+                kind=kind,
                 actor_user=actor_user,
                 actor_name=actor_name[:150],
-                data={'collection_id': str(collection.pk), 'collection_name': collection.name, 'copied': copied},
+                data={'collection_id': str(collection.pk), 'collection_name': collection.name, **extra},
             )
     except Exception:
-        logger.exception('Could not tell user %s they were removed', getattr(user, 'pk', None))
+        logger.exception('Could not send a %s notice to user %s', kind, getattr(user, 'pk', None))
+
+
+def member_removed(collection, user, actor, copied):
+    """Tell ``user`` that ``actor`` removed them from ``collection`` and ``copied`` locations were copied to them."""
+    from adventures.models import Notification
+
+    _collection_notice(user, Notification.Kind.COLLECTION_MEMBER_REMOVED, actor, collection, copied=copied)
 
 
 def collection_invited(invite):
-    """
-    Tell the invitee that the owner invited them to a collection. In the app only. Never raises:
-    it must not break the invitation.
-    """
+    """Tell the invitee that the owner invited them to a collection."""
     from adventures.models import Notification
-    from adventures.services.activity_log import actor_for
 
-    collection = invite.collection
-    try:
-        actor_user, actor_name = actor_for(collection.user)
-        with transaction.atomic():
-            Notification.objects.create(
-                user=invite.invited_user,
-                kind=Notification.Kind.COLLECTION_INVITE,
-                actor_user=actor_user,
-                actor_name=actor_name[:150],
-                data={'collection_id': str(collection.pk), 'collection_name': collection.name},
-            )
-    except Exception:
-        logger.exception('Could not tell user %s about an invitation', getattr(invite.invited_user, 'pk', None))
+    _collection_notice(
+        invite.invited_user, Notification.Kind.COLLECTION_INVITE, invite.collection.user, invite.collection
+    )
+
+
+def collection_deleted(collection, actor):
+    """Before ``collection`` is deleted by ``actor`` (its owner, who is never a member): tell each member."""
+    from adventures.models import Notification
+
+    for member in collection.shared_with.all():
+        _collection_notice(member, Notification.Kind.COLLECTION_DELETED, actor, collection)
+
+
+def invite_answered(collection, actor, accepted):
+    """Tell the owner that ``actor`` accepted (or declined) the invitation to ``collection``."""
+    from adventures.models import Notification
+
+    kind = Notification.Kind.INVITE_ACCEPTED if accepted else Notification.Kind.INVITE_DECLINED
+    _collection_notice(collection.user, kind, actor, collection)
+
+
+def member_left(collection, actor):
+    """Tell the owner that ``actor`` left ``collection``."""
+    from adventures.models import Notification
+
+    _collection_notice(collection.user, Notification.Kind.MEMBER_LEFT, actor, collection)
 
 
 def clear_invite_notification(collection_id, user_id):
@@ -448,23 +432,12 @@ def _added_visit_ids(note):
     return {str(pk) for pk in ids if pk}
 
 
-def _waiting_visit_ids(notes, user_id):
-    """Which of the visits ``notes`` added them to they have yet to confirm, in one query."""
-    from adventures.models import VisitTravelerPending
-
-    ids = set().union(*[_added_visit_ids(note) for note in notes])
-    if not ids:
-        return set()
-    rows = VisitTravelerPending.objects.filter(user_id=user_id, visit_id__in=ids)
-    return {str(pk) for pk in rows.values_list('visit_id', flat=True)}
-
-
 def serialize_notifications(notes, user):
     """
     Notifications as their recipient sees them. The place and trip names are read again now:
     when the recipient can no longer read the place (public, theirs, or in a collection they own
-    or belong to) or is no longer a member of the trip, they are left out. A removal from a trip
-    keeps the trip's name as it was then (they are, by then, no longer a member), but not its id.
+    or belong to) or is no longer a member of the trip, they are left out. The kinds about the trip
+    itself (every kind but the visit kinds: a removal, a deleted trip, ...) keep its name as it was then, but not its id.
     The places and memberships are read once for the whole page, so each row costs nothing more.
     """
     from django.db.models import Q
@@ -472,6 +445,11 @@ def serialize_notifications(notes, user):
     from adventures.models import Collection, Location, Notification
     from adventures.services.discussion import person_summary
     from core.visibility import can_read_published
+
+    # Every kind but these is about the collection itself, and shows the name it had then once the
+    # recipient is out of it or it is gone. An invitee is not a member yet, but was invited on
+    # purpose: they may see it. A visit notice's trip name is only for its members.
+    visit_kinds = {Notification.Kind.VISIT_TRAVELER_ADDED, Notification.Kind.VISIT_TRAVELER_REMOVED}
 
     notes = list(notes)
     location_ids = {n.data['location_id'] for n in notes if n.data.get('location_id')}
@@ -490,7 +468,6 @@ def serialize_notifications(notes, user):
     from adventures.services.notification_review import visit_rows
 
     visits = visit_rows(notes, user)
-    waiting = _waiting_visit_ids(notes, user.pk)
 
     def readable(location):
         return (
@@ -509,12 +486,10 @@ def serialize_notifications(notes, user):
         if collection is not None and str(collection.pk) not in mine:
             collection = None
         removed = note.kind == Notification.Kind.COLLECTION_MEMBER_REMOVED
-        # An invitee is not a member yet, but was invited on purpose: they may see the name.
-        invited = note.kind == Notification.Kind.COLLECTION_INVITE
         if collection is not None:
             collection_name = collection.name
         else:
-            collection_name = data.get('collection_name', '') if removed or invited else ''
+            collection_name = data.get('collection_name', '') if note.kind not in visit_kinds else ''
         rows.append({
             'id': str(note.pk),
             'kind': note.kind,
@@ -526,7 +501,6 @@ def serialize_notifications(notes, user):
             'collection_name': collection_name,
             'copied': data.get('copied', 0) if removed else None,
             'visits': visits.get(note.pk, []),
-            'pending': len(waiting & _added_visit_ids(note)),
             'count': data.get('count', 1),
             'locations': data.get('locations', 1),
             'start_date': data.get('start_date'),
@@ -539,7 +513,7 @@ def serialize_notifications(notes, user):
 
 def clear_visit_notifications(visit_ids, user_ids=None, removals=False):
     """
-    Delete the single-visit "added you" and "Did you go?" notifications for these visits and these
+    Delete the single-visit "added you" notifications for these visits and these
     people, because they are off the visit or it is gone; with ``removals``, the single-visit "took
     you off" ones instead, because they are back on it. Always pass ``user_ids`` so the recipient index is used
     (``None`` means everyone and scans the table). Summary notifications name no visit and stay.
@@ -556,7 +530,7 @@ def clear_visit_notifications(visit_ids, user_ids=None, removals=False):
         with transaction.atomic():
             kinds = (
                 [Notification.Kind.VISIT_TRAVELER_REMOVED] if removals
-                else [Notification.Kind.VISIT_TRAVELER_ADDED, Notification.Kind.VISIT_CONFIRM]
+                else [Notification.Kind.VISIT_TRAVELER_ADDED]
             )
             qs = Notification.objects.filter(kind__in=kinds, data__visit_id__in=ids)
             if user_ids is not None:
@@ -564,43 +538,3 @@ def clear_visit_notifications(visit_ids, user_ids=None, removals=False):
             qs.delete()
     except Exception:
         logger.exception('Could not clear notifications for visits %s', visit_ids)
-
-
-def ask_whether_they_went(pending):
-    """
-    Ask the person a ``VisitTravelerPending`` row is for whether they went, now that the visit has
-    started: one ``visit_confirm`` notification, in the app only, named after who added them. Returns
-    whether it was written. Never raises.
-    """
-    from adventures.models import Notification
-
-    visit = pending.visit
-    try:
-        with transaction.atomic():
-            Notification.objects.create(
-                user_id=pending.user_id,
-                kind=Notification.Kind.VISIT_CONFIRM,
-                actor_user=pending.added_by,
-                actor_name=pending.added_by_name[:150],
-                data=_visit_data([visit], None),
-            )
-    except Exception:
-        logger.exception('Could not ask user %s about visit %s', pending.user_id, visit.pk)
-        return False
-    return True
-
-
-def actor_name_for(actor, collection=None, visits=()):
-    """How a notification names ``actor``: their name, a guest link's label, or empty."""
-    from adventures.services.activity_log import actor_for
-
-    try:
-        actor_user, name = actor_for(actor)
-        if actor_user is None and hasattr(actor, 'META'):
-            link = _guest_link(actor, collection, visits)
-            if link is not None:
-                name = link.label or 'Guest'
-        return actor_user, name
-    except Exception:  # pragma: no cover
-        logger.exception('Could not name the actor of a notification')
-        return None, ''

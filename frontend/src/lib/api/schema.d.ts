@@ -585,7 +585,9 @@ export interface paths {
         };
         /**
          * Download as iCalendar
-         * @description Every event as an `.ics` file to import into a calendar app.
+         * @description Every event as an `.ics` file to import into a calendar app, or with `collection` only
+         *     that trip's or folder's. Times are written in each record's own time zone, and each
+         *     event links to its page in the app.
          */
         get: operations["calendar_ics"];
         put?: never;
@@ -976,7 +978,7 @@ export interface paths {
         post?: never;
         /**
          * Remove an itinerary item
-         * @description Removes the placement, not the record. Visits it logged stay unless `confirm_delete_visits`.
+         * @description Removes the placement, not the record: a visit it was marked visited with stays in the trip. With `confirm_delete_visits` the location owner also deletes that visit, for everyone; anyone else gets a 403 and the stop stays.
          */
         delete: operations["collections_itinerary_items_destroy"];
         options?: never;
@@ -1005,6 +1007,29 @@ export interface paths {
          *     logged. The people you name are its travelers (you, when you name nobody; you may leave yourself off); on an existing visit they are added.
          */
         post: operations["itinerary_items_log_visit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{collection_id}/itinerary-items/log-visits/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log several stops as visited
+         * @description Marks each stop visited on its own day, as Log a stop as visited does, with the same people
+         *     on every visit, and tells each of them once for all of it (as Log a day does). Each stop is
+         *     marked or not on its own: one already logged, or not on a day, is skipped, and one that cannot
+         *     be marked fails with its error code; the others are still marked.
+         */
+        post: operations["itinerary_items_log_visits"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1106,7 +1131,7 @@ export interface paths {
         /**
          * Move the trip's dates
          * @description Shifts a dated trip by `days`, or to a new `start_date`. Days, order and times stay;
-         *     visits already logged do not move.
+         *     lodging, transportation and the visits of visited stops move with their days (`moved`).
          */
         post: operations["itinerary_shift"];
         delete?: never;
@@ -1137,7 +1162,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a collection
-         * @description Owner only. Deletes the collection; records in it that belong to you stay. People who travelled to a place in it and can no longer reach it get their own copy with their visits. `GET /api/collections/{id}/deletion-preview/` says who that would be and what would go with it.
+         * @description Owner only. Deletes the collection; records in it that belong to you stay. People who travelled to a place in it and can no longer reach it get their own copy with their visits. `GET /api/collections/{id}/deletion-preview/` says who that would be and what would go with it. Each member gets a `collection_deleted` notification.
          */
         delete: operations["collections_destroy"];
         options?: never;
@@ -1238,7 +1263,9 @@ export interface paths {
         /**
          * Preview deleting a collection
          * @description What `DELETE /api/collections/{id}/` would do, changing nothing: who would get their own
-         *     copy of which places, and what would go with the original places. Owner only.
+         *     copy of which places, what would go with the original places, and the bookings, notes,
+         *     checklists, day files and comments that are deleted with the collection. Locations are not
+         *     deleted: they stay in their owners' libraries. Owner only.
          */
         get: operations["collections_deletion_preview"];
         put?: never;
@@ -1282,8 +1309,8 @@ export interface paths {
         put?: never;
         /**
          * Create a guest link
-         * @description Owner only. Anyone with the link can open the collection without an account, as an
-         *     `editor` or `viewer`, until it expires or is revoked. Returns the updated sharing
+         * @description Owner only. Anyone with the link can read the collection without an account until it
+         *     expires or is revoked. Changing it needs an account and an invite. Returns the updated sharing
          *     settings with the new link's `token`. Refused while the server has public access off
          *     (`ALLOW_PUBLIC_ACCESS`).
          */
@@ -1325,7 +1352,8 @@ export interface paths {
         put?: never;
         /**
          * Accept an invitation
-         * @description Joins the collection with the role you were invited with and returns it as a card.
+         * @description Joins the collection with the role you were invited with and returns it as a card. The owner
+         *     gets an `invite_accepted` notification.
          */
         post: operations["collections_accept_invite"];
         delete?: never;
@@ -1343,7 +1371,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Decline an invitation */
+        /**
+         * Decline an invitation
+         * @description The owner gets an `invite_declined` notification.
+         */
         post: operations["collections_decline_invite"];
         delete?: never;
         options?: never;
@@ -1400,14 +1431,18 @@ export interface paths {
         put?: never;
         /**
          * Leave a collection
-         * @description For members. Places you own that are in it stay yours and stay linked, and so do your visits
-         *     at places you still reach through another collection. You are taken off every visit at the
+         * @description For members. Places you own that are in it stay yours, untouched, and leave it: the collection
+         *     keeps its own copy of each, owned by its owner, with its stops and the visits others were on there
+         *     (one you shared is split, and you keep your own on the original; on one only you were on, what
+         *     others added is deleted). Your visits at places you still reach through another collection stay
+         *     as they are. You are taken off every visit at the
          *     other locations in it; with `keep_copies` (the default) each of those you travelled to is
          *     first copied to your account, under its own name, with your visits, and with `take_uploads` (the
          *     default) the photos, files and activities you added to those visits are taken out of the originals,
          *     so they are only in your copies (other people's stay where they are).
          *     A visit you were the only traveler on is deleted, with what others added to it.
          *     `GET …/leave-preview/` says how many locations and such uploads that is, and `my_uploads`.
+         *     The owner gets a `member_left` notification.
          */
         post: operations["collections_leave"];
         delete?: never;
@@ -1496,7 +1531,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a member
-         * @description Owner only. Places they created in the collection belong to the owner and stay. They keep their history: each location in it they travelled to, do not own and reach through no other collection is copied to their account with their visits, and they are taken off the original visits. A visit they were the only traveler on is deleted, with what others added to it. They get a `collection_member_removed` notification saying how many locations were copied. `GET …/members/{user_uuid}/removal-preview/` says what that would be.
+         * @description Owner only. Places they created in the collection belong to the owner and stay. They keep their history: each location in it they travelled to, do not own and reach through no other collection is copied to their account with their visits, and they are taken off the original visits. A visit they were the only traveler on is deleted, with what others added to it. Locations they own stay theirs and leave the collection, which keeps its own copy of each (see `POST …/leave/`). They get a `collection_member_removed` notification saying how many locations were copied. `GET …/members/{user_uuid}/removal-preview/` says what that would be.
          */
         delete: operations["collections_member_delete"];
         options?: never;
@@ -1629,11 +1664,33 @@ export interface paths {
         /**
          * Get a share card
          * @description A branded PNG for social media with the cover photo, name, dates and a link. Public
-         *     collections can be fetched without signing in.
+         *     collections can be fetched without signing in. For an unlisted collection the QR code
+         *     carries the `?s=` secret when the owner, or a reader who has the secret, asks for it.
          */
         get: operations["collections_share_image"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{id}/share-link/reset/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset the unlisted link
+         * @description Owner only. Gives the story a new `?s=` secret, so the old unlisted link stops working
+         *     at once. Returns the updated sharing settings with the new `share_secret`.
+         */
+        post: operations["collections_reset_share_link"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2060,6 +2117,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/{name}/test/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test an integration's connection
+         * @description Makes the cheapest call the service allows with your saved credentials. Always answers 200:
+         *     `ok` says whether it worked, and `code` and `message` say why not.
+         */
+        post: operations["integrations_test_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/integrations/endurain/": {
         parameters: {
             query?: never;
@@ -2273,7 +2351,7 @@ export interface paths {
         };
         /**
          * Search your photos
-         * @description Smart search by `query`, or the photos taken on a `date`.
+         * @description Smart search by `query`, or the photos taken on a `date` (a day in `tz`, else UTC).
          */
         get: operations["immich_search"];
         put?: never;
@@ -2525,7 +2603,7 @@ export interface paths {
         /**
          * List your locations
          * @description The places you own and the ones you travelled to in a collection you belong to, a page
-         *     at a time, in a light form (no trails, files or GPS tracks). Filter by category,
+         *     at a time, in a light form (no trails, files or GPS tracks). Search by text, filter by country, region, category,
          *     visited status and whether they are in a collection. A place counts as visited when you
          *     were a traveler on a visit that has started.
          */
@@ -2556,7 +2634,7 @@ export interface paths {
         get: operations["locations_retrieve"];
         /**
          * Replace a location
-         * @description Collaborators change visits, photos and collection links; `name`, `description`, `category`, `is_public`, `location` and the coordinates are kept as the owner set them.
+         * @description The owner, and editors of a collection the location is in, change its details. A category is always one of the owner's. Only the owner changes `is_public`: anyone else changing it gets a 403. `can_edit` on a location says whether you may.
          */
         put: operations["locations_update"];
         post?: never;
@@ -2583,8 +2661,9 @@ export interface paths {
         };
         /**
          * List the location's collections
-         * @description The collections the place is in, then the ones you could add it to, with what you are
-         *     allowed to do in each.
+         * @description The collections the place is in that you may know about (as its `collections` names them),
+         *     then the ones you could add it to, with what you are allowed to do in each. Any signed-in
+         *     reader of the place may ask.
          */
         get: operations["locations_collection_memberships"];
         put?: never;
@@ -2606,7 +2685,7 @@ export interface paths {
         put?: never;
         /**
          * Add the location to a collection
-         * @description Idempotent. The place owner must own the collection or be a member of it.
+         * @description Idempotent. The place owner must own the collection or be a member of it, else a 400 `owner_not_in_collection`.
          */
         post: operations["locations_collection_membership_post"];
         /**
@@ -3553,7 +3632,9 @@ export interface paths {
         /**
          * Get a user's travel stats
          * @description Counts of places, trips, visited countries, regions and cities, and activity totals.
-         *     Available for public profiles and for yourself.
+         *     Available for public profiles and for yourself. You get everything you keep; anyone else
+         *     gets counts of what your profile lists: your public locations, the visited regions, cities
+         *     and countries and the tracks of the ones you went to, and your listed collections.
          */
         get: operations["users_stats_retrieve"];
         put?: never;
@@ -3695,8 +3776,8 @@ export interface paths {
         get: operations["visits_list"];
         put?: never;
         /**
-         * Create a visit
-         * @description Send `location`. A visit in the past makes the location visited, which also marks its region and city visited.
+         * The new visit, with its trip's ``trip_visit`` and the stop ``place_on_day`` placed.
+         * @description Send `location`. A visit in the past makes the location visited, which also marks its region and city visited. With `collection` (a folder or trip you can edit that holds the location; otherwise 403) the visit belongs to it, and a stop of that trip on the visit's day with no visit yet is marked visited by it. With `place_on_day`, a trip location with no stop on the plan gets one on the visit's day, marked visited by it, when the trip has dates and that is one of its days (`placed_item`). Without `timezone`, the zone comes from `device_timezone` as described there.
          */
         post: operations["visits_create"];
         delete?: never;
@@ -3729,7 +3810,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a visit
-         * @description A traveler is removed from the visit, which is deleted when they were its last traveler. The location owner deletes it for everyone with `for_everyone`, and without it deletes a visit nobody travelled on. 204 when the visit was deleted; 200 `{"result": "detached"}` when you came off it and it stays for its other travelers. The location owner not on a visit others travelled on gets 409 `visit_has_travelers`; anyone else not on it gets 403 `not_a_traveler`.
+         * @description A traveler is removed from the visit, which is deleted when they were its last traveler. The location owner deletes it for everyone with `for_everyone`, and without it deletes a visit nobody travelled on (whoever marked the visit takes it back with `undo`). 204 when the visit was deleted; 200 `{"result": "detached"}` when you came off it and it stays for its other travelers. The location owner not on a visit others travelled on gets 409 `visit_has_travelers`; anyone else not on it gets 403 `not_a_traveler`.
          */
         delete: operations["visits_destroy"];
         options?: never;
@@ -3739,29 +3820,6 @@ export interface paths {
          * @description The location of a visit cannot be changed.
          */
         patch: operations["visits_partial_update"];
-        trace?: never;
-    };
-    "/api/visits/{id}/confirm/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Say whether you went
-         * @description For someone another person put on the visit before it started (`needs_confirmation`). With
-         *     `went: true` it counts as visited for you from now on, and its region and city are marked.
-         *     With `went: false` you are taken off it, as `leave` does (a visit left with nobody is deleted).
-         *     Anyone else gets 409 `not_pending`.
-         */
-        post: operations["visits_confirm"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/visits/{id}/join/": {
@@ -3802,6 +3860,31 @@ export interface paths {
          *     who has left the trip can still leave, but not read the visit).
          */
         post: operations["visits_leave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/visits/{id}/undo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo marking a visit
+         * @description Whoever marked a visit takes it back within a minute of marking it: the visit is deleted for
+         *     everyone, with `placed_item`, the stop the mark placed on the plan (`place_on_day`), and
+         *     `return_to_ideas`, the stop the mark moved out of Ideas, goes back there. Other stops logging
+         *     the visit stay; a stop already gone is skipped. All of it happens or none does. The
+         *     e-mails to the people on the visit wait that minute, so none is sent. Answers with what
+         *     changed on the plan and the location's `trip_visit` now.
+         */
+        post: operations["visits_undo"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4209,6 +4292,10 @@ export interface components {
             readonly promoted_visit: string | null;
             /** Format: uuid */
             readonly promoted_location: string | null;
+            /** Format: uuid */
+            readonly visit_location: string | null;
+            /** Format: uuid */
+            readonly day_collection: string | null;
         };
         /** @description What an activity file contains, without saving anything. */
         ActivityAnalysis: {
@@ -4340,6 +4427,8 @@ export interface components {
             date?: string | null;
             /** @description Who was there. Leave it out to log the visit for yourself only. You may leave yourself off to log it for someone else, but at least one person is needed. Each must be the location owner, or the owner or a member of this trip (`traveler-candidates?collection=`). */
             traveler_uuids?: string[];
+            /** @description The marker's device time zone (IANA name). A new visit records the stop's zone, else this one, else the trip's: the first in which the day has begun, so "today" on the device counts at once. A name the server does not know is ignored. */
+            timezone?: string | null;
             /**
              * Format: uuid
              * @description The location stop to log it on, when the day has more than one.
@@ -4352,6 +4441,8 @@ export interface components {
             created: boolean;
             /** @description The stop it was logged on. */
             item?: components["schemas"]["CollectionItineraryItem"];
+            /** @description The location's `trip_visit` now, as the trip's `locations` carry it; null off a trip. */
+            trip_visit: components["schemas"]["TripVisit"] | null;
         };
         /** @description Maps start/end lat-lng API fields to PointFields on Activity. */
         ActivityRequest: {
@@ -4613,7 +4704,10 @@ export interface components {
             /** @description ISO 8601 date or date-time. */
             end: string;
             all_day: boolean;
+            /** @description The zone the event starts in. */
             timezone: string | null;
+            /** @description The zone the event ends in: a journey's arrival zone, else `timezone`. */
+            end_timezone: string | null;
             /** @description A hex color for the event type. */
             color: string;
             icon: string | null;
@@ -4744,7 +4838,7 @@ export interface components {
             visibility?: components["schemas"]["CollectionVisibilityEnum"];
             story_groups?: unknown;
             comment_access?: components["schemas"]["CommentAccessEnum"];
-            readonly locations: components["schemas"]["Location"][];
+            readonly locations: components["schemas"]["CollectionLocation"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date */
@@ -4752,7 +4846,7 @@ export interface components {
             /** Format: date */
             end_date?: string | null;
             type?: components["schemas"]["CollectionTypeEnum"];
-            timezone?: string;
+            timezone?: string | null;
             day_count?: number | null;
             readonly transportations: components["schemas"]["Transportation"][];
             readonly notes: components["schemas"]["Note"][];
@@ -4783,6 +4877,18 @@ export interface components {
             others_uploads: number;
             /** @description Places in the collection that someone would get a copy of. */
             places: number;
+            /** @description Lodging bookings that go with the collection. */
+            lodging: number;
+            /** @description Transportation bookings that go with the collection. */
+            transportation: number;
+            /** @description Notes that go with the collection. */
+            notes: number;
+            /** @description Checklists that go with the collection. */
+            checklists: number;
+            /** @description Activities, trails and photos attached to the trip days or to Ideas that go with it. */
+            day_files: number;
+            /** @description Comments on the collection, including replies, that go with it. */
+            comments: number;
         };
         /** @description A collection with its day plan, for members. */
         CollectionDetail: {
@@ -4799,7 +4905,7 @@ export interface components {
             visibility?: components["schemas"]["CollectionVisibilityEnum"];
             story_groups?: unknown;
             comment_access?: components["schemas"]["CommentAccessEnum"];
-            readonly locations: components["schemas"]["Location"][];
+            readonly locations: components["schemas"]["CollectionLocation"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date */
@@ -4807,7 +4913,7 @@ export interface components {
             /** Format: date */
             end_date?: string | null;
             type?: components["schemas"]["CollectionTypeEnum"];
-            timezone?: string;
+            timezone?: string | null;
             day_count?: number | null;
             readonly transportations: components["schemas"]["Transportation"][];
             readonly notes: components["schemas"]["Note"][];
@@ -4867,7 +4973,7 @@ export interface components {
             visibility?: components["schemas"]["CollectionVisibilityEnum"];
             story_groups?: unknown;
             comment_access?: components["schemas"]["CommentAccessEnum"];
-            readonly locations: components["schemas"]["Location"][];
+            readonly locations: components["schemas"]["CollectionLocation"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date */
@@ -4875,7 +4981,7 @@ export interface components {
             /** Format: date */
             end_date?: string | null;
             type?: components["schemas"]["CollectionTypeEnum"];
-            timezone?: string;
+            timezone?: string | null;
             day_count?: number | null;
             readonly transportations: components["schemas"]["Transportation"][];
             readonly notes: components["schemas"]["Note"][];
@@ -4970,6 +5076,53 @@ export interface components {
             /** @description On unlink: itinerary placements of the place that were removed. */
             removed_placements?: number;
         };
+        /** @description A location inside a collection: on a trip it carries ``trip_visit``. */
+        CollectionLocation: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            description?: string | null;
+            /** Format: double */
+            rating?: number | null;
+            readonly rating_summary: components["schemas"]["RatingSummary"];
+            tags?: string[] | null;
+            location?: string | null;
+            is_public?: boolean;
+            collections?: string[];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly images: components["schemas"]["LocationImage"][];
+            link?: (string) | null;
+            /** Format: double */
+            longitude?: number | null;
+            /** Format: double */
+            latitude?: number | null;
+            visits?: components["schemas"]["LocationVisit"][];
+            readonly is_visited: boolean;
+            category?: components["schemas"]["LocationCategory"];
+            readonly attachments: components["schemas"]["Attachment"][];
+            /** @description The owner. The owner themselves also sees their account fields. */
+            readonly user: components["schemas"]["PublicProfile"] | null;
+            /** @description Whether you added the place (see `added_by` for who else is told). */
+            readonly created_by_you: boolean;
+            /** @description Who added the place: `{uuid, username, first_name, last_name, profile_pic}`. Shown only to that person, the place owner, and someone who shares a collection holding the place with them (both its owner or members); null for everyone else. */
+            readonly added_by: unknown;
+            /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
+            readonly can_delete: boolean;
+            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner or editor). Only the owner changes `is_public`. */
+            readonly can_edit: boolean;
+            readonly city: components["schemas"]["City"] | null;
+            readonly country: components["schemas"]["Country"] | null;
+            readonly region: components["schemas"]["Region"] | null;
+            readonly trails: components["schemas"]["Trail"][];
+            /** Format: decimal */
+            price?: string | null;
+            readonly price_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** @description Only on a trip: who went here on a visit of this trip, and when. Left out for a folder. */
+            trip_visit?: components["schemas"]["TripVisit"];
+        };
         CollectionMembership: {
             /** Format: uuid */
             id: string;
@@ -5020,7 +5173,7 @@ export interface components {
             /** Format: date */
             end_date?: string | null;
             type?: components["schemas"]["CollectionTypeEnum"];
-            timezone?: string;
+            timezone?: string | null;
             day_count?: number | null;
             is_archived?: boolean;
             link?: string | null;
@@ -5129,6 +5282,10 @@ export interface components {
              * @description Plan comments only.
              */
             placement?: string | null;
+            /** @description Plan comments only: the name of the stop it is about, kept after the stop is removed. */
+            anchor_label?: string;
+            /** @description Plan comments only: the stop it was about has been removed. */
+            anchor_removed?: boolean;
             /** @description Plan comments only. */
             mentions?: string[];
         };
@@ -5204,6 +5361,10 @@ export interface components {
              * @description Plan comments only.
              */
             placement?: string | null;
+            /** @description Plan comments only: the name of the stop it is about, kept after the stop is removed. */
+            anchor_label?: string;
+            /** @description Plan comments only: the stop it was about has been removed. */
+            anchor_removed?: boolean;
             /** @description Plan comments only. */
             mentions?: string[];
             replies: components["schemas"]["Comment"][];
@@ -5306,6 +5467,10 @@ export interface components {
             upcoming_trips: components["schemas"]["UltraSlimCollection"][];
             /** @description The trip happening today, if any. */
             active_trip: components["schemas"]["UltraSlimCollection"] | null;
+            /** @description What `active_trip` has planned today, in its time zone. */
+            today_events: components["schemas"]["CalendarEvent"][];
+            /** @description The trip that ended last, if that was in the past 14 days. */
+            recent_trip: components["schemas"]["UltraSlimCollection"] | null;
             upcoming_events: components["schemas"]["CalendarEvent"][];
             /** @description Collection invites waiting for an answer. */
             invite_count: number;
@@ -5318,6 +5483,20 @@ export interface components {
          * @enum {string}
          */
         DateFormatEnum: "locale" | "mdy" | "dmy" | "ymd";
+        DayChange: {
+            collection: components["schemas"]["_PlanCollection"];
+            itinerary: components["schemas"]["CollectionItineraryItem"][];
+            itinerary_days: components["schemas"]["CollectionItineraryDay"][];
+            lodging: components["schemas"]["Lodging"][];
+            transportations: components["schemas"]["Transportation"][];
+            day_activities: components["schemas"]["Activity"][];
+            day_trails: components["schemas"]["Trail"][];
+            day_images: {
+                [key: string]: unknown;
+            }[];
+            /** @description The lodging, transportation and visits whose dates this change moved. */
+            moved: components["schemas"]["MovedRecord"][];
+        };
         DayInsertRequest: {
             /** @description Becomes this day. Default: last. */
             position?: number | null;
@@ -5485,7 +5664,7 @@ export interface components {
          */
         DefaultCurrencyEnum: "USD" | "EUR" | "GBP" | "JPY" | "AUD" | "CAD" | "CHF" | "CNY" | "HKD" | "SGD" | "SEK" | "NOK" | "DKK" | "NZD" | "INR" | "MXN" | "BRL" | "ZAR" | "AED" | "TRY" | "AFN" | "ALL" | "AMD" | "AOA" | "ARS" | "AWG" | "AZN" | "BAM" | "BBD" | "BDT" | "BGN" | "BHD" | "BIF" | "BMD" | "BND" | "BOB" | "BSD" | "BTN" | "BWP" | "BYN" | "BZD" | "CDF" | "CLP" | "COP" | "CRC" | "CUP" | "CVE" | "CZK" | "DJF" | "DOP" | "DZD" | "EGP" | "ERN" | "ETB" | "FJD" | "FKP" | "GEL" | "GHS" | "GIP" | "GMD" | "GNF" | "GTQ" | "GYD" | "HNL" | "HTG" | "HUF" | "IDR" | "ILS" | "IQD" | "IRR" | "ISK" | "JMD" | "JOD" | "KES" | "KGS" | "KHR" | "KMF" | "KPW" | "KRW" | "KWD" | "KYD" | "KZT" | "LAK" | "LBP" | "LKR" | "LRD" | "LSL" | "LYD" | "MAD" | "MDL" | "MGA" | "MKD" | "MMK" | "MNT" | "MOP" | "MRU" | "MUR" | "MVR" | "MWK" | "MYR" | "MZN" | "NAD" | "NGN" | "NIO" | "NPR" | "OMR" | "PAB" | "PEN" | "PGK" | "PHP" | "PKR" | "PLN" | "PYG" | "QAR" | "RON" | "RSD" | "RUB" | "RWF" | "SAR" | "SBD" | "SCR" | "SDG" | "SHP" | "SLE" | "SOS" | "SRD" | "SSP" | "STN" | "SVC" | "SYP" | "SZL" | "THB" | "TJS" | "TMT" | "TND" | "TOP" | "TTD" | "TWD" | "TZS" | "UAH" | "UGX" | "UYU" | "UZS" | "VES" | "VND" | "VUV" | "WST" | "XAF" | "XCD" | "XOF" | "XPF" | "YER" | "ZMW";
         DeletionPreview: {
-            /** @description People who would get their own copy of the places of yours they travelled to. */
+            /** @description People who would get their own copy of the places of yours they travelled to (not those who stay on a copy a collection shared with you keeps). */
             people_released: components["schemas"]["Traveler"][];
             /** @description Places of yours that someone would get a copy of. */
             places_copied: number;
@@ -5495,11 +5674,13 @@ export interface components {
             collections: number;
             /** @description Trips shared with you that you would leave. */
             shared_collections_left: number;
+            /** @description Copies of your locations that collections shared with you keep, with other people's visits. */
+            collection_copies: number;
             /** @description Visits at other people's places that others also travelled on. They stay, without you. */
             visits_detached: number;
             /** @description Visits at other people's places that only you travelled on. They go. */
             visits_deleted: number;
-            /** @description Photos, attachments and activities other people added to those visits. They go too. */
+            /** @description Photos, attachments and activities other people added to those visits, and to visits at your locations in collections shared with you that only you travelled on. They go too. */
             others_uploads: number;
         };
         Description: {
@@ -5545,6 +5726,11 @@ export interface components {
             /** Format: double */
             longitude: number | null;
             category: components["schemas"]["Category"] | null;
+            /**
+             * Format: uuid
+             * @description The owner's uuid. Adding it to a collection needs them to own it or be a member.
+             */
+            owner: string;
             /** @description You travelled on a visit here that has started. */
             is_visited: boolean;
             visit_count: number;
@@ -5625,6 +5811,17 @@ export interface components {
          * @enum {string}
          */
         ExistingLocationsEnum: "link" | "create";
+        ExplainingVisit: {
+            /** @description The name of the location visited. */
+            location: string;
+            /**
+             * Format: date
+             * @description The visit's first day, in its own time zone.
+             */
+            date: string;
+            /** @description The location's page in the app, e.g. `/locations/<id>`. */
+            url: string;
+        };
         /**
          * @description * `gpx` - gpx
          *     * `fit` - fit
@@ -5633,6 +5830,19 @@ export interface components {
          * @enum {string}
          */
         FormatEnum: "gpx" | "fit" | "tcx" | "kml";
+        GalleryVisit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            start_date: string | null;
+            /**
+             * Format: date-time
+             * @description With the start, it tells an all-day visit (read as its UTC date) from a timed one.
+             */
+            end_date: string | null;
+            /** @description The visit's zone, so a timed visit's start reads as its own local date. */
+            timezone: string | null;
+        };
         GlobeSpin: {
             country: components["schemas"]["Country"];
             /** @description Absent when the country has no regions. */
@@ -5645,7 +5855,6 @@ export interface components {
             id: string;
             /** @description Add `?guest=<token>` to the collection page address to use the link. */
             token: string;
-            role: components["schemas"]["CollectionRoleEnum"];
             label: string;
             /** Format: date-time */
             expires_at: string | null;
@@ -5656,8 +5865,6 @@ export interface components {
             is_active: boolean;
         };
         GuestLinkCreateRequest: {
-            /** @default viewer */
-            role: components["schemas"]["CollectionRoleEnum"];
             /** @default  */
             label: string;
             /**
@@ -5796,7 +6003,7 @@ export interface components {
             id: string;
             /**
              * Format: uri
-             * @description A preview served through this server, usable in `<img>`.
+             * @description A small thumbnail served through this server, usable in `<img>`. Drop `size` for a larger preview.
              */
             image_url: string;
             originalFileName?: string;
@@ -5864,6 +6071,14 @@ export interface components {
             endurain: {
                 [key: string]: unknown;
             };
+        };
+        IntegrationTestResult: {
+            /** @description Whether the saved connection works right now. */
+            ok: boolean;
+            /** @description Why not, as a machine-readable code; null when `ok`. */
+            code: string | null;
+            /** @description Why not, in words; null when `ok`. */
+            message: string | null;
         };
         InviteCreateRequest: {
             /**
@@ -6011,6 +6226,7 @@ export interface components {
             description?: string | null;
             /** Format: double */
             rating?: number | null;
+            readonly rating_summary: components["schemas"]["RatingSummary"];
             tags?: string[] | null;
             location?: string | null;
             is_public?: boolean;
@@ -6019,7 +6235,7 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
-            readonly images: components["schemas"]["ContentImage"][];
+            readonly images: components["schemas"]["LocationImage"][];
             link?: (string) | null;
             /** Format: double */
             longitude?: number | null;
@@ -6037,6 +6253,8 @@ export interface components {
             readonly added_by: unknown;
             /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
             readonly can_delete: boolean;
+            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner or editor). Only the owner changes `is_public`. */
+            readonly can_edit: boolean;
             readonly city: components["schemas"]["City"] | null;
             readonly country: components["schemas"]["Country"] | null;
             readonly region: components["schemas"]["Region"] | null;
@@ -6093,6 +6311,29 @@ export interface components {
              */
             take_my_visits: boolean;
         };
+        /** @description A photo in a location's gallery: one of its own, or one of its visits' photos (`visit`). */
+        LocationImage: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uri */
+            readonly image: string | null;
+            is_primary?: boolean;
+            /**
+             * Format: uuid
+             * @description The owner.
+             */
+            readonly user: string;
+            readonly immich_id: string | null;
+            readonly source: components["schemas"]["ImageSourceEnum"];
+            /** Format: uri */
+            readonly source_url: string;
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
+            /** @description The visit the photo is from; null for the location's own photos. */
+            readonly visit: components["schemas"]["GalleryVisit"] | null;
+        };
         /**
          * @description Lightweight serializer for location list endpoints (e.g. /filtered/).
          *     Omits visits/activities/geojson, attachments, trails, and geo objects that
@@ -6104,6 +6345,7 @@ export interface components {
             readonly name: string;
             /** Format: double */
             readonly rating: number | null;
+            readonly rating_summary: components["schemas"]["RatingSummary"];
             readonly tags: string[] | null;
             readonly location: string | null;
             readonly is_public: boolean;
@@ -6130,6 +6372,8 @@ export interface components {
             readonly added_by: unknown;
             /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
             readonly can_delete: boolean;
+            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner or editor). Only the owner changes `is_public`. */
+            readonly can_edit: boolean;
             /** Format: decimal */
             readonly price: string | null;
             readonly price_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
@@ -6142,6 +6386,7 @@ export interface components {
             description?: string | null;
             /** Format: double */
             rating?: number | null;
+            readonly rating_summary: components["schemas"]["RatingSummary"];
             tags?: string[] | null;
             location?: string | null;
             is_public?: boolean;
@@ -6150,7 +6395,7 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
-            readonly images: components["schemas"]["ContentImage"][];
+            readonly images: components["schemas"]["LocationImage"][];
             link?: (string) | null;
             /** Format: double */
             longitude?: number | null;
@@ -6168,6 +6413,8 @@ export interface components {
             readonly added_by: unknown;
             /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
             readonly can_delete: boolean;
+            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner or editor). Only the owner changes `is_public`. */
+            readonly can_edit: boolean;
             readonly city: components["schemas"]["City"] | null;
             readonly country: components["schemas"]["Country"] | null;
             readonly region: components["schemas"]["Region"] | null;
@@ -6221,17 +6468,33 @@ export interface components {
             end_date?: string | null;
             timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
+            readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
+            /** @description The visit's photos. Whoever may change the visit adds and removes them. */
+            readonly images: components["schemas"]["ContentImage"][];
+            /** @description The visit's files. */
+            readonly attachments: components["schemas"]["Attachment"][];
             /** Format: uuid */
             readonly location: string;
+            /**
+             * Format: uuid
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             */
+            collection?: string | null;
             /** @description Who travelled. Left out unless you own the location, belong to a collection holding it, or travelled. Except for the location owner, it lists only the owner, you, and people you share a collection holding the location with. */
             readonly travelers: components["schemas"]["VisitTraveler"][];
-            /** @description Someone else put you on this visit before it started and you have not said whether you went: it does not count as visited for you until you do (`POST /api/visits/{id}/confirm/`). */
-            readonly needs_confirmation: boolean;
+            /** @description Whether this visit counts as visited for you: it has started and you were on it. */
+            readonly you_went: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+            /** @description The name of the trip it was marked visited from (`collection`), shown when `collection` is. */
+            readonly collection_name: string | null;
         };
         /**
          * @description A visit as sent inside a location. The optional ``id`` says which of the location's
@@ -6248,6 +6511,15 @@ export interface components {
             end_date?: string | null;
             timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
+            /**
+             * Format: uuid
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             */
+            collection?: string | null;
         };
         /** @description The ``images`` and ``attachments`` fields of records that carry photos and files. */
         Lodging: {
@@ -6267,6 +6539,7 @@ export interface components {
             check_in?: string | null;
             /** Format: date-time */
             check_out?: string | null;
+            /** @description Always null through a guest link. */
             reservation_number?: string | null;
             /** Format: decimal */
             price?: string | null;
@@ -6279,6 +6552,8 @@ export interface components {
             is_public?: boolean;
             /** Format: uuid */
             collection?: string | null;
+            /** @description The name of the trip (`collection`), shown only to people who belong to it. */
+            readonly collection_name: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -6306,6 +6581,7 @@ export interface components {
             check_in?: string | null;
             /** Format: date-time */
             check_out?: string | null;
+            /** @description Always null through a guest link. */
             reservation_number?: string | null;
             /** Format: decimal */
             price?: string | null;
@@ -6318,6 +6594,8 @@ export interface components {
             is_public?: boolean;
             /** Format: uuid */
             collection?: string | null;
+            /** @description The name of the trip (`collection`), shown only to people who belong to it. */
+            readonly collection_name: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -6340,6 +6618,7 @@ export interface components {
             check_in?: string | null;
             /** Format: date-time */
             check_out?: string | null;
+            /** @description Always null through a guest link. */
             reservation_number?: string | null;
             /** Format: decimal */
             price?: string | null;
@@ -6373,6 +6652,10 @@ export interface components {
             /** @description The stops that were logged. */
             items: components["schemas"]["CollectionItineraryItem"][];
             visits: components["schemas"]["Visit"][];
+            /** @description The `trip_visit` now of each location marked, by location id; empty off a trip. */
+            trip_visits: {
+                [key: string]: components["schemas"]["TripVisit"];
+            };
             /** @description Day activities to log by hand: the day has several stops. */
             activities_need_stop: string[];
             day_activities: components["schemas"]["Activity"][];
@@ -6386,6 +6669,8 @@ export interface components {
             visit: components["schemas"]["Visit"];
             /** @description False when the stop had already logged this visit. */
             created: boolean;
+            /** @description The location's `trip_visit` now, as the trip's `locations` carry it; null off a trip. */
+            trip_visit: components["schemas"]["TripVisit"] | null;
         };
         LogVisitRequest: {
             /**
@@ -6395,6 +6680,8 @@ export interface components {
             date?: string | null;
             /** @description Who was there. Leave it out to log the visit for yourself only. You may leave yourself off to log it for someone else, but at least one person is needed. Each must be the location owner, or the owner or a member of this trip (`traveler-candidates?collection=`). */
             traveler_uuids?: string[];
+            /** @description The marker's device time zone (IANA name). A new visit records the stop's zone, else this one, else the trip's: the first in which the day has begun, so "today" on the device counts at once. A name the server does not know is ignored. */
+            timezone?: string | null;
         };
         MadeLocationsPrivate: {
             updated: number;
@@ -6420,6 +6707,79 @@ export interface components {
         MarkNotificationsReadRequest: {
             /** @description Only these. Leave it out to mark every notification read. */
             ids?: string[];
+        };
+        MarkStopResult: {
+            /** Format: uuid */
+            item: string;
+            result: components["schemas"]["MarkStopResultEnum"];
+            /** @description Why it was skipped (`already_logged`, `no_day`) or failed (an error code). */
+            code?: string;
+            /** @description Why it failed, in words. */
+            detail?: string;
+        };
+        /**
+         * @description * `marked` - marked
+         *     * `skipped` - skipped
+         *     * `failed` - failed
+         * @enum {string}
+         */
+        MarkStopResultEnum: "marked" | "skipped" | "failed";
+        MarkStopsRequest: {
+            /** @description Who was there. Leave it out to log the visit for yourself only. You may leave yourself off to log it for someone else, but at least one person is needed. Each must be the location owner, or the owner or a member of this trip (`traveler-candidates?collection=`). */
+            traveler_uuids?: string[];
+            /** @description The marker's device time zone (IANA name). A new visit records the stop's zone, else this one, else the trip's: the first in which the day has begun, so "today" on the device counts at once. A name the server does not know is ignored. */
+            timezone?: string | null;
+            /** @description The stops to mark visited, each on its own day. */
+            items: string[];
+        };
+        MarkStopsResult: {
+            /** @description One per stop sent, in order. */
+            results: components["schemas"]["MarkStopResult"][];
+            /** @description The stops that were marked. */
+            items: components["schemas"]["CollectionItineraryItem"][];
+            visits: components["schemas"]["Visit"][];
+            /** @description The `trip_visit` now of each location marked, by location id; empty off a trip. */
+            trip_visits: {
+                [key: string]: components["schemas"]["TripVisit"];
+            };
+        };
+        /** @description A visit just marked or joined, with what the trip page shows next. */
+        MarkedVisit: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            start_date?: string | null;
+            /** Format: date-time */
+            end_date?: string | null;
+            timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
+            readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly activities: components["schemas"]["Activity"][];
+            /** @description The visit's photos. Whoever may change the visit adds and removes them. */
+            readonly images: components["schemas"]["ContentImage"][];
+            /** @description The visit's files. */
+            readonly attachments: components["schemas"]["Attachment"][];
+            /** Format: uuid */
+            location: string;
+            /**
+             * Format: uuid
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             */
+            collection?: string | null;
+            /** @description Who travelled. Left out unless you own the location, belong to a collection holding it, or travelled. Except for the location owner, it lists only the owner, you, and people you share a collection holding the location with. */
+            readonly travelers: components["schemas"]["VisitTraveler"][];
+            /** @description Whether this visit counts as visited for you: it has started and you were on it. */
+            readonly you_went: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            /** @description The `trip_visit` now of the visit's location on its trip (`collection`, as sent when marking); null without one. */
+            readonly trip_visit: components["schemas"]["TripVisit"] | null;
         };
         /**
          * @description * `metric` - Metric
@@ -6467,6 +6827,29 @@ export interface components {
             status: number;
             meta: components["schemas"]["_MobileTokenMeta"];
         };
+        MovedRecord: {
+            kind: components["schemas"]["MovedRecordKindEnum"];
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * Format: date
+             * @description The day it started on, in its own time zone.
+             */
+            before: string;
+            /**
+             * Format: date
+             * @description The day it starts on now.
+             */
+            after: string;
+        };
+        /**
+         * @description * `lodging` - lodging
+         *     * `transportation` - transportation
+         *     * `visit` - visit
+         * @enum {string}
+         */
+        MovedRecordKindEnum: "lodging" | "transportation" | "visit";
         MyDuplicate: {
             /**
              * Format: uuid
@@ -6532,8 +6915,11 @@ export interface components {
              *     * `visit_traveler_added` - Added to a visit
              *     * `collection_member_removed` - Removed from a collection
              *     * `visit_traveler_removed` - Removed from a visit
-             *     * `visit_confirm` - Asked whether you went
              *     * `collection_invite` - Invited to a collection
+             *     * `collection_deleted` - A collection was deleted
+             *     * `invite_accepted` - An invitation was accepted
+             *     * `invite_declined` - An invitation was declined
+             *     * `member_left` - A member left a collection
              */
             kind: components["schemas"]["NotificationKindEnum"];
             /** @description Who did it. */
@@ -6555,14 +6941,12 @@ export interface components {
              * @description The trip, while you are still a member.
              */
             collection_id: string | null;
-            /** @description Empty when you are no longer a member of the trip, except for `collection_member_removed`, which keeps the name it had when you were removed. */
+            /** @description Empty when you are no longer a member of the trip, except for the kinds about the trip itself (`collection_member_removed`, `collection_invite`, `collection_deleted`, `invite_accepted`, `invite_declined`, `member_left`), which keep the name it had then. */
             collection_name: string;
             /** @description `collection_member_removed` only (null otherwise): how many locations were copied to your account. */
             copied: number | null;
             /** @description The visits it is about that you can still see (empty for other kinds). `POST /api/notifications/{id}/leave-visits/` takes you off the ones you choose. */
             visits: components["schemas"]["NotificationVisit"][];
-            /** @description `visit_traveler_added` only (0 otherwise): how many of its visits you have yet to confirm. They do not count as visited until you do. */
-            pending: number;
             /** @description How many visits. More than 1 is the summary form. */
             count: number;
             /** @description How many places those visits were at. */
@@ -6589,11 +6973,14 @@ export interface components {
          * @description * `visit_traveler_added` - Added to a visit
          *     * `collection_member_removed` - Removed from a collection
          *     * `visit_traveler_removed` - Removed from a visit
-         *     * `visit_confirm` - Asked whether you went
          *     * `collection_invite` - Invited to a collection
+         *     * `collection_deleted` - A collection was deleted
+         *     * `invite_accepted` - An invitation was accepted
+         *     * `invite_declined` - An invitation was declined
+         *     * `member_left` - A member left a collection
          * @enum {string}
          */
-        NotificationKindEnum: "visit_traveler_added" | "collection_member_removed" | "visit_traveler_removed" | "visit_confirm" | "collection_invite";
+        NotificationKindEnum: "visit_traveler_added" | "collection_member_removed" | "visit_traveler_removed" | "collection_invite" | "collection_deleted" | "invite_accepted" | "invite_declined" | "member_left";
         NotificationVisit: {
             /** Format: uuid */
             id: string;
@@ -6613,7 +7000,8 @@ export interface components {
         /** @enum {unknown} */
         NullEnum: null;
         PaginatedImmichAssetList: {
-            count: number;
+            /** @description How many there are, or null while Immich has more pages (it does not say). */
+            count: number | null;
             /** Format: uri */
             next: string | null;
             /** Format: uri */
@@ -6790,7 +7178,7 @@ export interface components {
             /** Format: date */
             end_date?: string | null;
             type?: components["schemas"]["CollectionTypeEnum"];
-            timezone?: string;
+            timezone?: string | null;
             day_count?: number | null;
             is_archived?: boolean;
             link?: string | null;
@@ -6891,6 +7279,7 @@ export interface components {
             check_in?: string | null;
             /** Format: date-time */
             check_out?: string | null;
+            /** @description Always null through a guest link. */
             reservation_number?: string | null;
             /** Format: decimal */
             price?: string | null;
@@ -6971,6 +7360,7 @@ export interface components {
             start_code?: string | null;
             end_code?: string | null;
         };
+        /** @description A visit to a location: when, who went, its rating, cost and notes, and its photos, files and activities. */
         PatchedVisitRequest: {
             /** Format: date-time */
             start_date?: string | null;
@@ -6978,10 +7368,23 @@ export interface components {
             end_date?: string | null;
             timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
             /** Format: uuid */
             location?: string;
+            /**
+             * Format: uuid
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             */
+            collection?: string | null;
             /** @description Replace the travelers you can see. Each must be the location owner or share a collection holding the location with you (see `traveler-candidates`). Travelers you cannot see are kept. A new visit defaults to you. */
             traveler_uuids?: string[];
+            /** @description The time zone of the device recording a new visit, used when `timezone` is not sent. The visit then records the zone of the trip's stop for that day, else this one, else the collection's (the first in which the visit's day has begun). A zone the server does not know is ignored, never refused. Ignored on updates. */
+            device_timezone?: string | null;
+            /** @description With `collection`: when the location has no stop on that trip's plan, put one on the visit's day, marked visited by it. Only in a trip with dates, for one of its days; otherwise nothing is placed. Ignored on updates. */
+            place_on_day?: boolean;
         };
         PatchedWandererIntegrationRequest: {
             server_url?: string;
@@ -7083,6 +7486,8 @@ export interface components {
             day_images: {
                 [key: string]: unknown;
             }[];
+            /** @description The lodging, transportation and visits whose dates this change moved. */
+            moved: components["schemas"]["MovedRecord"][];
             /**
              * Format: uuid
              * @description The new day.
@@ -7530,17 +7935,41 @@ export interface components {
              */
             itinerary_date?: string;
         };
+        RatingSummary: {
+            /**
+             * Format: double
+             * @description Out of 5, to one decimal place.
+             */
+            average: number | null;
+            /** @description How many visits the average is of; 0 when it is not of visits. */
+            count: number;
+            /**
+             * @description `visits`: the average of the rated visits you may see. `location`: none is rated, so it is the location's own rating. Null: neither is rated.
+             *
+             *     * `visits` - visits
+             *     * `location` - location
+             */
+            source: (components["schemas"]["RatingSummarySourceEnum"] | components["schemas"]["NullEnum"]) | null;
+        };
+        /**
+         * @description * `visits` - visits
+         *     * `location` - location
+         * @enum {string}
+         */
+        RatingSummarySourceEnum: "visits" | "location";
         /**
          * @description * `not_found` - not_found
          *     * `unmatched_visits` - unmatched_visits
          *     * `hidden_visits` - hidden_visits
          *     * `other_travelers` - other_travelers
          *     * `changed_notes` - changed_notes
+         *     * `changed_rating` - changed_rating
+         *     * `changed_cost` - changed_cost
          *     * `own_files` - own_files
          *     * `in_collections` - in_collections
          * @enum {string}
          */
-        ReasonEnum: "not_found" | "unmatched_visits" | "hidden_visits" | "other_travelers" | "changed_notes" | "own_files" | "in_collections";
+        ReasonEnum: "not_found" | "unmatched_visits" | "hidden_visits" | "other_travelers" | "changed_notes" | "changed_rating" | "changed_cost" | "own_files" | "in_collections";
         Recommendation: {
             id: string;
             external_id: string;
@@ -7655,11 +8084,6 @@ export interface components {
             gpx_files: number;
             itinerary_items: number;
         };
-        /**
-         * @description * `detached` - detached
-         * @enum {string}
-         */
-        ResultEnum: "detached";
         ReverseGeocode: {
             /** @description e.g. `Boulder, Colorado, US`. */
             display_name: string;
@@ -7675,6 +8099,10 @@ export interface components {
             city: string | null;
             city_id: string | null;
             city_visited: boolean;
+            /** @description The street address, when the point is on a street. */
+            address?: string | null;
+            /** @description The place at the point itself, with its photos and website when a provider has them. */
+            place?: components["schemas"]["PlaceSearchResult"] | null;
             provider?: string;
         };
         SearchHit: {
@@ -8371,6 +8799,8 @@ export interface components {
             readonly wanderer_link: string | null;
             /** @description The GPX track as GeoJSON. */
             readonly geojson: unknown;
+            /** @description How many activities you can see are linked to this trail: those on visits you can see, and on days or in Ideas of trips you are on. Deleting the trail keeps them, unlinked. */
+            readonly activity_count: number;
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         TrailRequest: {
@@ -8416,6 +8846,8 @@ export interface components {
             is_public?: boolean;
             /** Format: uuid */
             collection?: string | null;
+            /** @description The name of the trip (`collection`), shown only to people who belong to it. */
+            readonly collection_name: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -8505,6 +8937,23 @@ export interface components {
          * @enum {string}
          */
         TripStatusEnum: "upcoming" | "in_progress" | "completed";
+        /** @description Whether this trip's location was visited on the trip (``travelers.trip_visit_states``). */
+        TripVisit: {
+            /** @description A visit of this trip here counts as visited for you. */
+            you: boolean;
+            /** @description The other people a visit of this trip here counts for, of those you may see. */
+            others: components["schemas"]["TripVisitPerson"][];
+            /** @description The first local date of each visit of this trip here that counts for anyone, in order. */
+            dates: string[];
+            /** @description The ids of the visits of this trip here that count for anyone (among `visits`). */
+            visit_ids: string[];
+        };
+        TripVisitPerson: {
+            /** Format: uuid */
+            uuid: string;
+            /** @description Their full name, else their username. */
+            name: string;
+        };
         /** @description Who is on a collection and where it stands in time, shared by the full and slim serializers. */
         UltraSlimCollection: {
             /** Format: uuid */
@@ -8523,7 +8972,7 @@ export interface components {
             /** Format: date */
             readonly end_date: string | null;
             readonly type: components["schemas"]["CollectionTypeEnum"];
-            readonly timezone: string;
+            readonly timezone: string | null;
             readonly day_count: number | null;
             readonly is_archived: boolean;
             /** Format: uri */
@@ -8542,6 +8991,33 @@ export interface components {
             readonly status: (components["schemas"]["TripStatusEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly days_until_start: number | null;
             readonly primary_image: components["schemas"]["ContentImage"] | null;
+            /** @description The `?s=` secret of the unlisted link; sent only to the owner. */
+            readonly share_secret: string | null;
+        };
+        UndoMarkRequest: {
+            /**
+             * Format: uuid
+             * @description The stop this mark placed on the plan (the create response's `placed_item`): it is removed.
+             */
+            placed_item?: string | null;
+            /**
+             * Format: uuid
+             * @description The stop this mark moved out of Ideas onto its day (it logs this visit): it goes back to Ideas.
+             */
+            return_to_ideas?: string | null;
+        };
+        UndoMarkResult: {
+            /** @description `placed_item`, now removed (empty when none was sent or it was gone). */
+            removed_items: string[];
+            /** @description The stop moved back to Ideas, if any. */
+            items: components["schemas"]["CollectionItineraryItem"][];
+            /**
+             * Format: uuid
+             * @description The visit's location.
+             */
+            location: string;
+            /** @description The location's `trip_visit` now, as the trip's `locations` carry it; null off a trip. */
+            trip_visit: components["schemas"]["TripVisit"] | null;
         };
         /** @description What taking a place away from the people who travelled there would do. */
         UnlinkPreview: {
@@ -8566,13 +9042,16 @@ export interface components {
             visited_location_count: number;
             /** @description Collections the user owns or is a member of. On someone else's profile, the collections it lists. */
             trips_count: number;
+            /** @description Cities marked visited in World Travel. On someone else's profile, the cities of the listed places they went to. */
             visited_city_count: number;
             total_cities: number;
+            /** @description Regions marked visited in World Travel. On someone else's profile, the regions of the listed places they went to. */
             visited_region_count: number;
             total_regions: number;
+            /** @description Countries marked visited in World Travel. On someone else's profile, the countries of the listed places they went to. */
             visited_country_count: number;
             total_countries: number;
-            /** @description Totals over all activities: `total_count`, `total_distance` (m), `total_moving_time` (s), `total_elevation_gain` (m) and more. */
+            /** @description Totals over the activities counted, each once: the ones the user added to a visit, and their day and Ideas activities not logged onto a visit (a logged one counts as its copy). On someone else's profile, only those on visits they went on to the listed places. `total_count`, `total_distance` (m), `total_moving_time` (s), `total_elevation_gain` (m) and more. */
             activities_overall: {
                 [key: string]: unknown;
             };
@@ -8605,6 +9084,7 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        /** @description A visit to a location: when, who went, its rating, cost and notes, and its photos, files and activities. */
         Visit: {
             /** Format: uuid */
             readonly id: string;
@@ -8614,21 +9094,71 @@ export interface components {
             end_date?: string | null;
             timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
+            readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly activities: components["schemas"]["Activity"][];
+            /** @description The visit's photos. Whoever may change the visit adds and removes them. */
+            readonly images: components["schemas"]["ContentImage"][];
+            /** @description The visit's files. */
+            readonly attachments: components["schemas"]["Attachment"][];
             /** Format: uuid */
             location: string;
+            /**
+             * Format: uuid
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             */
+            collection?: string | null;
             /** @description Who travelled. Left out unless you own the location, belong to a collection holding it, or travelled. Except for the location owner, it lists only the owner, you, and people you share a collection holding the location with. */
             readonly travelers: components["schemas"]["VisitTraveler"][];
-            /** @description Someone else put you on this visit before it started and you have not said whether you went: it does not count as visited for you until you do (`POST /api/visits/{id}/confirm/`). */
-            readonly needs_confirmation: boolean;
+            /** @description Whether this visit counts as visited for you: it has started and you were on it. */
+            readonly you_went: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
         };
-        VisitConfirmRequest: {
-            /** @description `true`: you went, so the visit counts as visited for you. `false`: you did not, so you are taken off it (as `leave` does). */
-            went: boolean;
+        /** @description A visit just marked or joined, with what the trip page shows next. */
+        VisitCreateResult: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            start_date?: string | null;
+            /** Format: date-time */
+            end_date?: string | null;
+            timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
+            readonly cost_currency: (components["schemas"]["PriceCurrencyEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly activities: components["schemas"]["Activity"][];
+            /** @description The visit's photos. Whoever may change the visit adds and removes them. */
+            readonly images: components["schemas"]["ContentImage"][];
+            /** @description The visit's files. */
+            readonly attachments: components["schemas"]["Attachment"][];
+            /** Format: uuid */
+            location: string;
+            /**
+             * Format: uuid
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             */
+            collection?: string | null;
+            /** @description Who travelled. Left out unless you own the location, belong to a collection holding it, or travelled. Except for the location owner, it lists only the owner, you, and people you share a collection holding the location with. */
+            readonly travelers: components["schemas"]["VisitTraveler"][];
+            /** @description Whether this visit counts as visited for you: it has started and you were on it. */
+            readonly you_went: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            /** @description The `trip_visit` now of the visit's location on its trip (`collection`, as sent when marking); null without one. */
+            readonly trip_visit: components["schemas"]["TripVisit"] | null;
+            /** @description The stop `place_on_day` placed, or null. */
+            readonly placed_item: components["schemas"]["CollectionItineraryItem"] | null;
         };
         VisitDetached: {
             /**
@@ -8636,8 +9166,14 @@ export interface components {
              *
              *     * `detached` - detached
              */
-            result: components["schemas"]["ResultEnum"];
+            result: components["schemas"]["VisitDetachedResultEnum"];
         };
+        /**
+         * @description * `detached` - detached
+         * @enum {string}
+         */
+        VisitDetachedResultEnum: "detached";
+        /** @description A visit to a location: when, who went, its rating, cost and notes, and its photos, files and activities. */
         VisitRequest: {
             /** Format: date-time */
             start_date?: string | null;
@@ -8645,11 +9181,30 @@ export interface components {
             end_date?: string | null;
             timezone?: (components["schemas"]["TimezoneEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             notes?: string | null;
+            /** Format: double */
+            rating?: number | null;
+            /** Format: decimal */
+            cost?: string | null;
             /** Format: uuid */
             location: string;
+            /**
+             * Format: uuid
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             */
+            collection?: string | null;
             /** @description Replace the travelers you can see. Each must be the location owner or share a collection holding the location with you (see `traveler-candidates`). Travelers you cannot see are kept. A new visit defaults to you. */
             traveler_uuids?: string[];
+            /** @description The time zone of the device recording a new visit, used when `timezone` is not sent. The visit then records the zone of the trip's stop for that day, else this one, else the collection's (the first in which the visit's day has begun). A zone the server does not know is ignored, never refused. Ignored on updates. */
+            device_timezone?: string | null;
+            /** @description With `collection`: when the location has no stop on that trip's plan, put one on the visit's day, marked visited by it. Only in a trip with dates, for one of its days; otherwise nothing is placed. Ignored on updates. */
+            place_on_day?: boolean;
         };
+        /**
+         * @description * `auto` - auto
+         *     * `manual` - manual
+         * @enum {string}
+         */
+        VisitSourceEnum: "auto" | "manual";
         /** @description A traveler on a visit. */
         VisitTraveler: {
             /** Format: uuid */
@@ -8658,8 +9213,6 @@ export interface components {
             first_name: string;
             last_name: string;
             readonly profile_pic: string | null;
-            /** @description Someone else named them before the visit started and they have not confirmed they went, so it does not count as visited for them yet. */
-            readonly pending: boolean;
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         VisitedCity: {
@@ -8675,10 +9228,22 @@ export interface components {
             /** Format: double */
             readonly latitude: number | null;
             readonly name: string;
+            readonly source: components["schemas"]["VisitSourceEnum"];
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         VisitedCityRequest: {
             city: string;
+        };
+        /** @description A `409` for unmarking a visited region or city. */
+        VisitedPlaceConflict: {
+            /** @description A message that can be shown to the user. */
+            detail: string;
+            /** @description A stable machine-readable code, e.g. `not_found`, `permission_denied`, `conflict`. */
+            code: string;
+            /** @description The country whose pages the region is marked from (`conflict`). */
+            country_code?: string;
+            /** @description Your visits that make it visited (`region_has_visits`, `city_has_visits`), oldest first. */
+            visits?: components["schemas"]["ExplainingVisit"][];
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         VisitedRegion: {
@@ -8694,6 +9259,7 @@ export interface components {
             /** Format: double */
             readonly latitude: number | null;
             readonly name: string;
+            readonly source: components["schemas"]["VisitSourceEnum"];
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         VisitedRegionRequest: {
@@ -8799,13 +9365,15 @@ export interface components {
             /** Format: uuid */
             copy_id: string;
             /**
-             * @description `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
+             * @description `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `changed_rating`: one of its visits has a rating the original's does not. `changed_cost`: one of its visits has a cost the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
              *
              *     * `not_found` - not_found
              *     * `unmatched_visits` - unmatched_visits
              *     * `hidden_visits` - hidden_visits
              *     * `other_travelers` - other_travelers
              *     * `changed_notes` - changed_notes
+             *     * `changed_rating` - changed_rating
+             *     * `changed_cost` - changed_cost
              *     * `own_files` - own_files
              *     * `in_collections` - in_collections
              */
@@ -10617,7 +11185,10 @@ export interface operations {
     };
     calendar_ics: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only this collection's events (one you can open). Your whole calendar by default. */
+                collection?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10631,6 +11202,15 @@ export interface operations {
                 };
                 content: {
                     "text/calendar": string;
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
                 };
             };
             /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
@@ -11748,7 +12328,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlanState"];
+                    "application/json": components["schemas"]["DayChange"];
                 };
             };
             /** @description `destination_required` (with `item_count`) when the day has stops and no `destination`. */
@@ -12004,7 +12584,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlanState"];
+                    "application/json": components["schemas"]["DayChange"];
                 };
             };
             /** @description The request was not valid. `fields` lists the problems for each input. */
@@ -12270,7 +12850,7 @@ export interface operations {
     collections_itinerary_items_destroy: {
         parameters: {
             query?: {
-                /** @description Also take you off the visit this item logged; it is deleted when you were its only traveler (or, for the location owner, when nobody travelled on it). A visit you are not on is left as it is. */
+                /** @description Also delete the visit this stop was marked visited with, for everyone. Only the location owner may (else 403 `permission_denied`, and the stop stays). Without it the visit stays in the trip. */
                 confirm_delete_visits?: boolean;
             };
             header?: never;
@@ -12462,6 +13042,70 @@ export interface operations {
             };
         };
     };
+    itinerary_items_log_visits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The collection id. */
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkStopsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MarkStopsRequest"];
+                "multipart/form-data": components["schemas"]["MarkStopsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkStopsResult"];
+                };
+            };
+            /** @description Invalid input (with `fields`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     itinerary_auto_generate: {
         parameters: {
             query?: never;
@@ -12543,7 +13187,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlanState"];
+                    "application/json": components["schemas"]["DayChange"];
                 };
             };
             /** @description `destination_required` (with `day_indexes`) when removed days have stops. */
@@ -12740,7 +13384,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlanState"];
+                    "application/json": components["schemas"]["DayChange"];
                 };
             };
             /** @description The request was not valid. `fields` lists the problems for each input. */
@@ -14579,6 +15223,64 @@ export interface operations {
             };
         };
     };
+    collections_reset_share_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this collection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharingState"];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     collections_shareable_users: {
         parameters: {
             query?: {
@@ -15741,6 +16443,63 @@ export interface operations {
             };
         };
     };
+    integrations_test_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: "endurain" | "immich" | "strava" | "wanderer";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationTestResult"];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     integrations_endurain_retrieve: {
         parameters: {
             query?: never;
@@ -16408,7 +17167,15 @@ export interface operations {
     };
     immich_asset: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description `thumbnail` is small, for grids; `preview` is large enough to view.
+                 *
+                 *     * `preview` - preview
+                 *     * `thumbnail` - thumbnail
+                 */
+                size?: "preview" | "thumbnail";
+            };
             header?: never;
             path: {
                 /** @description The Immich asset id. */
@@ -16420,7 +17187,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A preview-sized image. */
+            /** @description The image, in the size asked for. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -16428,6 +17195,13 @@ export interface operations {
                 content: {
                     "image/*": string;
                 };
+            };
+            /** @description Unknown `size`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The photo is on records you cannot see (`immich.permission_denied`). */
             403: {
@@ -16482,6 +17256,8 @@ export interface operations {
                 date?: string;
                 /** @description Smart (CLIP) search text. */
                 query?: string;
+                /** @description The IANA zone `date` is a day in, e.g. the trip's. An unknown zone is refused. Without it the day runs midnight to midnight UTC. */
+                tz?: string;
             };
             header?: never;
             path?: never;
@@ -17243,12 +18019,14 @@ export interface operations {
             query?: {
                 /** @description Comma-separated category names. All categories by default. */
                 category?: string;
+                /** @description Only places in this country, by its two-letter code (e.g. `FR`). */
+                country?: string;
                 /** @description `true`: only places in at least one collection. `false`: only places in none. */
                 in_collection?: boolean | null;
                 /** @description `true`: only places with a started visit you travelled on. `false`: only places without one. */
                 is_visited?: boolean | null;
                 /**
-                 * @description `date` sorts by the latest visit you travelled on and `rating` by rating; places without one come last.
+                 * @description `date` sorts by the latest visit you travelled on and `rating` by the average of its visit ratings, else the location's own rating (`rating_summary`); places without one come last.
                  *
                  *     * `name` - name
                  *     * `-name` - -name
@@ -17258,8 +18036,10 @@ export interface operations {
                  *     * `-date` - -date
                  *     * `rating` - rating
                  *     * `-rating` - -rating
+                 *     * `created_at` - created_at
+                 *     * `-created_at` - -created_at
                  */
-                ordering?: "name" | "-name" | "updated_at" | "-updated_at" | "date" | "-date" | "rating" | "-rating";
+                ordering?: "name" | "-name" | "updated_at" | "-updated_at" | "date" | "-date" | "rating" | "-rating" | "created_at" | "-created_at";
                 /**
                  * @description `owned`: only locations you own. `shared`: only ones owned by someone else that you travelled to or reach through a collection you belong to.
                  *
@@ -17272,6 +18052,10 @@ export interface operations {
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                /** @description Only places whose name, description or address contains this text (case-insensitive). */
+                q?: string;
+                /** @description Only places in this region, by its id (e.g. `FR-IDF`). */
+                region?: string;
             };
             header?: never;
             path?: never;
@@ -21058,6 +21842,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description One of your visits is in this city (`city_has_visits`, with those `visits`). A city a visit explains stays marked while the visit does. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitedPlaceConflict"];
+                };
+            };
         };
     };
     visited_regions_list: {
@@ -21254,12 +22047,14 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The region is visited through the country it is also listed as. */
+            /** @description The region is visited through the country it is also listed as (`conflict`, with `country_code`), or one of your visits is there (`region_has_visits`, with those `visits`). A region a visit explains stays marked while the visit does. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["VisitedPlaceConflict"];
+                };
             };
         };
     };
@@ -21357,7 +22152,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Visit"];
+                    "application/json": components["schemas"]["VisitCreateResult"];
                 };
             };
             /** @description The request was not valid. `fields` lists the problems for each input. */
@@ -21517,7 +22312,7 @@ export interface operations {
     visits_destroy: {
         parameters: {
             query?: {
-                /** @description Delete the visit for every traveler. Only the location owner may. Otherwise only you are removed from it. */
+                /** @description Delete the visit for every traveler. Only the location owner may (whoever marked it uses `undo` instead). Otherwise only you are removed from it. */
                 for_everyone?: boolean;
             };
             header?: {
@@ -21671,86 +22466,6 @@ export interface operations {
             };
         };
     };
-    visits_confirm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A UUID string identifying this visit. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VisitConfirmRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["VisitConfirmRequest"];
-                "multipart/form-data": components["schemas"]["VisitConfirmRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Visit"];
-                };
-            };
-            /** @description `went: false`: the visit was deleted (you were its last traveler), or you can no longer read it. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The request was not valid. `fields` lists the problems for each input. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ValidationError"];
-                };
-            };
-            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description You can see this resource but may not do this to it (`permission_denied`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description The resource does not exist, or you cannot see it (`not_found`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description `not_pending`: you have nothing to confirm. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     visits_join: {
         parameters: {
             query?: never;
@@ -21768,7 +22483,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Visit"];
+                    "application/json": components["schemas"]["MarkedVisit"];
                 };
             };
             /** @description The request was not valid. `fields` lists the problems for each input. */
@@ -21855,6 +22570,70 @@ export interface operations {
                 };
             };
             /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    visits_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this visit. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UndoMarkRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["UndoMarkRequest"];
+                "multipart/form-data": components["schemas"]["UndoMarkRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndoMarkResult"];
+                };
+            };
+            /** @description `invalid`: `placed_item` or `return_to_ideas` is a stop this visit does not log. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `permission_denied`: you did not mark this visit, or marked it over a minute ago. */
             403: {
                 headers: {
                     [name: string]: unknown;

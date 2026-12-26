@@ -587,6 +587,8 @@ SPECTACULAR_SETTINGS = {
     # Choice sets used by several fields get one shared name instead of a generated one.
     'ENUM_NAME_OVERRIDES': {
         'TimezoneEnum': 'core.timezones.TIMEZONES',
+        # A location's price and a visit's cost choose from the same currencies.
+        'PriceCurrencyEnum': 'djmoney.settings.CURRENCY_CHOICES',
         'LodgingTypeEnum': 'adventures.models.choices.LODGING_TYPES',
         'CollectionRoleEnum': 'adventures.models.collection.CollectionMember.Role',
         'CollectionVisibilityEnum': 'adventures.models.collection.Collection.Visibility',
@@ -596,6 +598,8 @@ SPECTACULAR_SETTINGS = {
         'ItineraryContentTypeEnum': ['location', 'lodging', 'transportation', 'note', 'checklist'],
         'PlaceableContentTypeEnum': ['location', 'lodging', 'transportation', 'note', 'checklist', 'visit'],
         'NotificationKindEnum': 'adventures.models.notification.Notification.Kind',
+        'VisitSourceEnum': 'worldtravel.models.VisitSource',
+        'MarkStopResultEnum': ['marked', 'skipped', 'failed'],
         'ImageContentTypeEnum': [
             'location', 'transportation', 'note', 'lodging', 'visit', 'collectionitineraryday', 'activity', 'trail',
         ],

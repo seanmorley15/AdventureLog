@@ -138,3 +138,93 @@ class PublicProfileListingTests(APITestCase):
         )
         for path in ('locations', 'pins'):
             self.assertEqual(self.client.get(f'/api/users/{hidden.username}/{path}/').status_code, 404)
+
+
+class PublicStatsMatchTheListsTests(APITestCase):
+    """
+    Other people see counts of what the profile lists: World Travel rows from someone else's shared
+    trip, private places and their tracks are not counted ("12 countries · 0 locations").
+    """
+
+    def setUp(self):
+        from adventures.models import Activity, Location, Visit
+        from core.geo import make_point
+        from worldtravel.models import City, Country, Region, VisitedCity, VisitedRegion
+
+        self.roamer = CustomUser.objects.create_user(
+            username='roamer', email='roamer@example.com', password='testpassword123', public_profile=True
+        )
+        host = CustomUser.objects.create_user(username='host', email='host@example.com', password='testpassword123')
+        self.places = {}
+        for code, region_id in (('FR', 'FR-ARA'), ('NO', 'NO-18'), ('IT', 'IT-25'), ('ES', 'ES-CT')):
+            country = Country.objects.create(name=code, country_code=code, coordinates=make_point(1, 1))
+            region = Region.objects.create(id=region_id, name=region_id, country=country)
+            city = City.objects.create(id=f'{region_id}-1', name=f'{region_id} city', region=region)
+            self.places[code] = {'country': country, 'region': region, 'city': city}
+
+        def visited(owner, code, *, distance=None, **fields):
+            location = Location.objects.create(user=owner, name=f'{owner.username} {code}', **self.places[code], **fields)
+            visit = Visit.objects.create(location=location, start_date='2026-06-01T00:00:00Z')
+            visit.travelers.set([self.roamer])
+            VisitedRegion.objects.get_or_create(user=self.roamer, region=self.places[code]['region'])
+            VisitedCity.objects.get_or_create(user=self.roamer, city=self.places[code]['city'])
+            if distance:
+                Activity.objects.create(user=self.roamer, visit=visit, name='Run', sport_type='Run', distance=distance)
+            return location
+
+        # Their World Travel comes from the host's shared trip: none of those places is theirs.
+        trip = Collection.objects.create(user=host, name='Shared trip')
+        trip.shared_with.add(self.roamer)
+        for code in ('FR', 'NO'):
+            visited(host, code, distance=10000.0).collections.add(trip)
+        self.visited = visited
+
+    def public(self):
+        self.client.force_authenticate(user=None)
+        stats = self.client.get(f'/api/users/{self.roamer.username}/stats/').json()
+        listed = self.client.get(f'/api/users/{self.roamer.username}/').json()['locations']
+        return stats, listed
+
+    def assert_counts_match(self, stats, listed):
+        went = [row for row in listed if row['is_visited']]
+        tracks = [a for row in went for visit in row['visits'] for a in visit['activities']]
+        self.assertEqual(stats['location_count'], len(listed))
+        self.assertEqual(stats['visited_location_count'], len(went))
+        self.assertEqual(stats['visited_country_count'], len({row['country']['id'] for row in went}))
+        self.assertEqual(stats['visited_region_count'], len({row['region']['id'] for row in went}))
+        self.assertEqual(stats['visited_city_count'], len({row['city']['id'] for row in went}))
+        self.assertEqual(stats['activity_count'], len(tracks))
+        self.assertEqual(stats['activities_overall']['total_count'], len(tracks))
+        self.assertEqual(stats['activity_distance'], sum(a['distance'] for a in tracks))
+
+    def test_public_stats_match_visible_lists(self):
+        from adventures.models import Location
+
+        stats, listed = self.public()
+        self.assertEqual(listed, [])
+        self.assert_counts_match(stats, listed)
+        self.assertEqual((stats['visited_country_count'], stats['activity_count']), (0, 0))
+
+        # Their own places: a public one they went to, a private one they went to, a public plan.
+        self.visited(self.roamer, 'IT', distance=3000.0, is_public=True)
+        self.visited(self.roamer, 'ES', distance=2000.0, is_public=False)
+        Location.objects.create(user=self.roamer, name='Someday', is_public=True, **self.places['FR'])
+
+        stats, listed = self.public()
+        self.assert_counts_match(stats, listed)
+        self.assertEqual(
+            (stats['location_count'], stats['visited_location_count'], stats['visited_country_count'],
+             stats['visited_region_count'], stats['visited_city_count'], stats['activity_count']),
+            (2, 1, 1, 1, 1, 1),
+        )
+        self.assertEqual(stats['activity_distance'], 3000.0)
+
+        # They see everything they keep.
+        self.client.force_authenticate(user=self.roamer)
+        own = self.client.get(f'/api/users/{self.roamer.username}/stats/').json()
+        self.assertEqual(
+            (own['visited_country_count'], own['visited_region_count'], own['visited_city_count'],
+             own['activity_count']),
+            (4, 4, 4, 4),
+        )
+        self.assertEqual(own['activity_distance'], 25000.0)

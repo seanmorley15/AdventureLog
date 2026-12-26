@@ -84,6 +84,8 @@ export type CollectionComment = {
 	day?: string | null;
 	day_index: number | null;
 	placement?: string | null;
+	anchor_label?: string;
+	anchor_removed?: boolean;
 	body: string;
 	created_at: string;
 	edited_at: string | null;
@@ -158,7 +160,8 @@ export type StoryGroup =
 	| 'coordinates'
 	| 'gpx'
 	| 'note_text'
-	| 'checklist_text';
+	| 'checklist_text'
+	| 'visit_notes';
 
 /** Who is looking at a collection. `public` readers get the story payload only. */
 export type CollectionAudience = {
@@ -172,7 +175,6 @@ export type CollectionAudience = {
 export type CollectionGuestLink = {
 	id: string;
 	token: string;
-	role: 'editor' | 'viewer';
 	label: string;
 	expires_at: string | null;
 	revoked_at: string | null;
@@ -216,6 +218,15 @@ export type ContentImage = {
 	longitude?: number | null;
 	content_type?: string;
 	object_id?: string;
+	/** In a location's gallery: the visit the photo is from; null for the location's own photos. */
+	visit?: GalleryVisit | null;
+};
+
+export type GalleryVisit = {
+	id: string;
+	start_date: string | null;
+	end_date: string | null;
+	timezone: string | null;
 };
 
 export type DayImage = ContentImage & {
@@ -229,7 +240,10 @@ export type Location = {
 	location?: string | null;
 	tags?: string[] | null;
 	description?: string | null;
+	/** The location's own rating, shown while none of its visits is rated. */
 	rating?: number | null;
+	/** What to show as its rating: the average of the visit ratings you may see, else ``rating``. */
+	rating_summary?: RatingSummary;
 	price?: number | null;
 	price_currency?: string | null;
 	link?: string | null;
@@ -251,10 +265,28 @@ export type Location = {
 	added_by?: Pick<User, 'uuid' | 'username' | 'first_name' | 'last_name' | 'profile_pic'> | null;
 	/** Whether the signed-in user may delete it: they own it, or added it and it is still only theirs. */
 	can_delete?: boolean;
+	/** Whether the signed-in user may change it: they own it, or can edit a collection it is in. Only the owner changes `is_public`. */
+	can_edit?: boolean;
 	city?: City | null;
 	region?: Region | null;
 	country?: Country | null;
 	trails: Trail[];
+	/** On a trip's locations only: who went here on a visit of this trip, and when (``tripVisitState``). */
+	trip_visit?: TripVisit;
+	/** In a published story only: the visit notes its `visit_notes` group shows, oldest first. */
+	visit_notes?: (GalleryVisit & { notes: string })[];
+};
+
+/** A trip location's visit state, as the server works it out from the trip's visits. */
+export type TripVisit = {
+	/** A visit of this trip here counts as visited for you. */
+	you: boolean;
+	/** The other people it counts for, of those you may see. */
+	others: { uuid: string; name: string }[];
+	/** The first local date (YYYY-MM-DD) of each counted visit of this trip here, in order. */
+	dates: string[];
+	/** The ids of those counted visits (among the location's `visits`). */
+	visit_ids: string[];
 };
 
 export type DuplicateLocationReason = 'similar_name' | 'nearby_coordinates' | 'similar_address';
@@ -266,6 +298,8 @@ export type DuplicateLocationMatch = {
 	latitude: number | null;
 	longitude: number | null;
 	category: Category | null;
+	/** The owner's uuid. */
+	owner: string;
 	is_visited: boolean;
 	visit_count: number;
 	score: number;
@@ -320,6 +354,8 @@ export type VisitedRegion = {
 	longitude: number | null;
 	latitude: number | null;
 	name: string;
+	/** `auto`: a visit marked it and it goes with the visit. `manual`: marked by hand, stays. */
+	source: 'auto' | 'manual';
 };
 
 export type VisitedCity = {
@@ -329,6 +365,8 @@ export type VisitedCity = {
 	longitude: number | null;
 	latitude: number | null;
 	name: string;
+	/** `auto`: a visit marked it and it goes with the visit. `manual`: marked by hand, stays. */
+	source: 'auto' | 'manual';
 };
 
 export type Point = {
@@ -360,7 +398,7 @@ export type Collection = {
 	start_date: string | null;
 	end_date: string | null;
 	type: 'folder' | 'trip';
-	timezone?: string;
+	timezone?: string | null; // null: no zone (Q24)
 	day_count?: number | null; // Set only for day-based trips
 	transportations?: Transportation[];
 	notes?: Note[];
@@ -391,7 +429,7 @@ export type SlimCollection = {
 	start_date: string | null;
 	end_date: string | null;
 	type: 'folder' | 'trip';
-	timezone?: string;
+	timezone?: string | null; // null: no zone (Q24)
 	day_count?: number | null;
 	is_archived: boolean;
 	link: string | null;
@@ -404,6 +442,8 @@ export type SlimCollection = {
 	primary_image?: ContentImage | null;
 	status: 'upcoming' | 'in_progress' | 'completed' | null;
 	days_until_start: number | null;
+	/** The unlisted link's secret; sent only to the owner. */
+	share_secret?: string | null;
 };
 
 export type GeocodeSearchResult = {
@@ -445,6 +485,8 @@ export type Transportation = {
 	is_public: boolean;
 	distance: number | null; // in kilometers
 	collection: Collection | null | string;
+	/** The trip's name, for people who belong to it. */
+	collection_name: string | null;
 	created_at: string; // ISO 8601 date string
 	updated_at: string; // ISO 8601 date string
 	images: ContentImage[]; // Array of images associated with the transportation
@@ -615,6 +657,8 @@ export type Lodging = {
 	location: string | null;
 	is_public: boolean;
 	collection: string | null;
+	/** The trip's name, for people who belong to it. */
+	collection_name: string | null;
 	created_at: string; // ISO 8601 date string
 	updated_at: string; // ISO 8601 date string
 	images: ContentImage[]; // Array of images associated with the lodging
@@ -625,6 +669,7 @@ export type CollectionInvite = {
 	id: string;
 	collection: string; // UUID of the collection
 	name: string; // Name of the collection
+	role?: 'editor' | 'viewer'; // What the invite lets you do (the API marks it optional; it defaults to editor)
 	created_at: string; // ISO 8601 date string
 	collection_owner_username: string; // Username of the collection owner
 	collection_user_first_name: string; // First name of the collection user
@@ -649,6 +694,7 @@ export type Trail = {
 	wanderer_data: WandererTrail | null; // Optional data from Wanderer integration
 	wanderer_link: string | null; // Optional link to the Wanderer trail
 	geojson?: any | null;
+	activity_count?: number; // Activities linked to it; deleting the trail keeps them, unlinked
 };
 
 export type StravaActivity = {
@@ -716,6 +762,8 @@ export type Activity = {
 	promoted_activity?: string | null;
 	promoted_visit?: string | null;
 	promoted_location?: string | null;
+	visit_location?: string | null; // the place of the visit this activity was logged on
+	day_collection?: string | null; // the trip whose day this activity is on
 	trail: string | null;
 	gpx_file: string | null;
 	geojson: any | undefined; // GeoJSON representation of the activity
@@ -798,18 +846,38 @@ export type TravelerLike = Pick<TravelerSummary, 'uuid' | 'username'> & {
 	profile_pic?: string | null;
 };
 
+export type RatingSummary = {
+	/** Out of 5, to one decimal place; null when nothing is rated. */
+	average: number | null;
+	/** How many rated visits the average is of; 0 when it is the location's own rating. */
+	count: number;
+	source: 'visits' | 'location' | null;
+};
+
 export type Visit = {
 	id: string;
 	start_date: string;
 	end_date: string;
 	notes: string;
+	/** 0–5, shared by its travelers; null when not rated. */
+	rating?: number | null;
+	/** What it cost (a decimal string), in ``cost_currency``; null when not recorded. */
+	cost?: string | number | null;
+	cost_currency?: string | null;
 	timezone: string | null;
 	activities: Activity[];
-	/** Left out when the viewer may not see who was there. ``pending``: named before it started, not confirmed yet. */
-	travelers?: (TravelerSummary & { pending?: boolean })[];
-	/** Someone else put you on it before it started and you have not said whether you went. */
-	needs_confirmation?: boolean;
+	/** Its photos; its travelers and the location owner add them. */
+	images?: ContentImage[];
+	attachments?: Attachment[];
+	/** Left out when the viewer may not see who was there. */
+	travelers?: TravelerSummary[];
+	/** It has started and you were on it: whether it counts as visited for you. */
+	you_went: boolean;
 	location: string;
+	/** The trip it was marked visited from, or null. */
+	collection: string | null;
+	/** That trip's name, on a location's visits, when you are in it and it still holds the location. */
+	collection_name: string | null;
 	created_at: string;
 	updated_at: string;
 };
@@ -1019,6 +1087,18 @@ export type DayPlanState = {
 	day_activities?: Activity[];
 	day_trails?: Trail[];
 	day_images?: DayImage[];
+	/** Day changes: the new day (insert, duplicate) and the records the change moved. */
+	day?: string;
+	moved?: MovedRecord[];
+};
+
+/** A booking or visit a day change moved; dates are local dates in the record's own zone. */
+export type MovedRecord = {
+	kind: 'lodging' | 'transportation' | 'visit';
+	id: string;
+	name: string;
+	before: string;
+	after: string;
 };
 
 export type ActivityRecord = {
@@ -1067,6 +1147,10 @@ export type DashboardData = {
 	recent_locations: Location[];
 	upcoming_trips: SlimCollection[];
 	active_trip: SlimCollection | null;
+	/** What the active trip has planned today. */
+	today_events: CalendarApiEvent[];
+	/** The trip that ended last, for its first two weeks at home. */
+	recent_trip: SlimCollection | null;
 	upcoming_events: CalendarApiEvent[];
 	invite_count: number;
 };

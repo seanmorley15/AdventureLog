@@ -5,17 +5,34 @@ import gpxpy
 from adventures.models import ChecklistItem, Note, Transportation, Checklist, Lodging
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
-from core.serializers import CustomModelSerializer
+from core.serializers import CustomModelSerializer, reject_end_before_start
 from geopy.distance import geodesic
 from adventures.utils.geojson import cached_gpx_distance_km
 from core.geo import point_to_lat_lon
 from adventures.serializers.geo_fields import CoordinateSerializerMixin, TransportationCoordinateMixin
+from adventures.access.audience import audience_for_request, is_member
+from adventures.services.day_plan.dates import is_all_day
 from .media import MediaFieldsMixin
 
 logger = logging.getLogger(__name__)
 
 
-class TransportationSerializer(MediaFieldsMixin, TransportationCoordinateMixin, CustomModelSerializer):
+# ``collection_name``: the trip's name, for people who belong to that trip. Everyone else gets null.
+class TripNameMixin(serializers.Serializer):
+
+    collection_name = serializers.SerializerMethodField(
+        help_text='The name of the trip (`collection`), shown only to people who belong to it.',
+    )
+
+    def get_collection_name(self, obj) -> str | None:
+        collection = obj.collection
+        request = self.context.get('request')
+        if collection is None or request is None or not is_member(request, collection):
+            return None
+        return collection.name
+
+
+class TransportationSerializer(TripNameMixin, MediaFieldsMixin, TransportationCoordinateMixin, CustomModelSerializer):
     distance = serializers.SerializerMethodField()
     images = serializers.SerializerMethodField()
     attachments = serializers.SerializerMethodField()
@@ -26,12 +43,17 @@ class TransportationSerializer(MediaFieldsMixin, TransportationCoordinateMixin, 
         fields = [
             'id', 'user', 'type', 'name', 'description', 'rating', 'price', 'price_currency',
             'link', 'date', 'flight_number', 'from_location', 'to_location', 
-            'is_public', 'collection', 'created_at', 'updated_at', 'end_date',
+            'is_public', 'collection', 'collection_name', 'created_at', 'updated_at', 'end_date',
             'origin_latitude', 'origin_longitude', 'destination_latitude', 'destination_longitude',
             'start_timezone', 'end_timezone', 'distance', 'images', 'attachments', 'start_code', 'end_code',
             'travel_duration_minutes'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'user', 'distance', 'travel_duration_minutes']
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        reject_end_before_start(self, attrs, 'date', 'end_date', 'Arrival cannot be before departure.')
+        return attrs
 
     @extend_schema_field(serializers.FloatField(allow_null=True, help_text='Kilometers between the two ends.'))
     def get_distance(self, obj):
@@ -94,7 +116,9 @@ class TransportationSerializer(MediaFieldsMixin, TransportationCoordinateMixin, 
         if not obj.date or not obj.end_date:
             return None
 
-        if self._is_all_day(obj.date) and self._is_all_day(obj.end_date):
+        # All-day journeys (UTC midnight with no zone) have no duration; a zoned 7 PM departure does.
+        arrival_zone = obj.end_timezone or obj.start_timezone
+        if is_all_day(obj.date, obj.start_timezone) and is_all_day(obj.end_date, arrival_zone):
             return None
 
         try:
@@ -108,16 +132,8 @@ class TransportationSerializer(MediaFieldsMixin, TransportationCoordinateMixin, 
             )
             return None
 
-    def _is_all_day(self, dt_value):
-        return (
-            dt_value.time().hour == 0
-            and dt_value.time().minute == 0
-            and dt_value.time().second == 0
-            and dt_value.time().microsecond == 0
-        )
 
-
-class LodgingSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomModelSerializer):
+class LodgingSerializer(TripNameMixin, MediaFieldsMixin, CoordinateSerializerMixin, CustomModelSerializer):
     images = serializers.SerializerMethodField()
     attachments = serializers.SerializerMethodField()
 
@@ -126,9 +142,25 @@ class LodgingSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomModel
         fields = [
             'id', 'user', 'name', 'description', 'rating', 'link', 'check_in', 'check_out', 
             'reservation_number', 'price', 'price_currency', 'latitude', 'longitude', 'location', 'is_public',
-            'collection', 'created_at', 'updated_at', 'type', 'timezone', 'images', 'attachments'
+            'collection', 'collection_name', 'created_at', 'updated_at', 'type', 'timezone', 'images', 'attachments'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'user']
+        extra_kwargs = {'reservation_number': {'help_text': 'Always null through a guest link.'}}
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if data.get('reservation_number') and request is not None:
+            # A guest link is easily passed on, and a hotel changes a booking for whoever has its number.
+            audience = audience_for_request(request, instance.collection)
+            if audience and audience.is_guest:
+                data['reservation_number'] = None
+        return data
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        reject_end_before_start(self, attrs, 'check_in', 'check_out', 'Check-out cannot be before check-in.')
+        return attrs
 
 
 class NoteSerializer(CustomModelSerializer):

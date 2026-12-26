@@ -13,7 +13,11 @@
 		min?: number | undefined;
 		step?: number | undefined;
 		defaultCurrency?: string;
+		/** The amount input's id, for its label; unique per instance unless given. */
+		id?: string;
 	}
+
+	const uid = $props.id();
 
 	let {
 		label,
@@ -22,7 +26,8 @@
 		placeholder = '0.00',
 		min = 0,
 		step = 0.01,
-		defaultCurrency = DEFAULT_CURRENCY
+		defaultCurrency = DEFAULT_CURRENCY,
+		id = `money-input-${uid}`
 	}: Props = $props();
 
 	const dispatch = createEventDispatcher<{ change: MoneyValue }>();
@@ -53,11 +58,11 @@
 
 <div class="flex flex-col">
 	{#if label}
-		<label class="field-label" for="money-input">{label}</label>
+		<label class="field-label" for={id}>{label}</label>
 	{/if}
 	<div class="join w-full">
 		<input
-			id="money-input"
+			{id}
 			type="number"
 			class="input join-item min-w-0 flex-1 bg-base-100"
 			{placeholder}

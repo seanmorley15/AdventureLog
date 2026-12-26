@@ -37,7 +37,7 @@
 {#if copies.length > 0 && !dismissed}
 	<div
 		role="status"
-		class="alert alert-info alert-soft mx-3 mb-2 flex flex-wrap py-2 text-sm sm:mx-4"
+		class="alert alert-info alert-soft mx-3 mt-3 flex flex-wrap py-2 text-sm sm:mx-4"
 	>
 		<Merge class="h-5 w-5 shrink-0" />
 		<span class="flex-1">

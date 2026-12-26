@@ -12,6 +12,7 @@ from django.core.files.storage import default_storage
 from adventures.access.file_permissions import (
     check_file_permission,
     is_day_owned_media,
+    is_hidden_public_visit_media,
     is_public_media_path,
     is_protected_media_path,
     normalize_media_request_path,
@@ -127,12 +128,18 @@ def serve_protected_media(request, path):
     media_type = path_parts[0] + '/'
     file_id = path_parts[1]
     authenticated = bool(user and getattr(user, 'is_authenticated', False))
+    if authenticated:
+        # An API key or app session token names the person only here; checks that read the request
+        # (visit rules, collection audiences) must see them too. A guest link on the request still counts.
+        request.user = user
 
     # Owners and members, guest links (cookie), and story readers. See check_file_permission.
     if check_file_permission(file_id, user if authenticated else None, media_type, request):
         return _serve_media_file(request, normalized_path)
 
-    if is_day_owned_media(file_id, media_type):
+    if is_day_owned_media(file_id, media_type) or is_hidden_public_visit_media(
+        file_id, media_type, user if authenticated else None
+    ):
         return HttpResponseNotFound()
 
     return HttpResponseForbidden()

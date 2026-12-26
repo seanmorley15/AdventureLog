@@ -47,6 +47,8 @@ class CommentSerializer(serializers.Serializer):
     can_delete = serializers.BooleanField()
     day = serializers.UUIDField(required=False, allow_null=True, help_text='Plan comments only.')
     placement = serializers.UUIDField(required=False, allow_null=True, help_text='Plan comments only.')
+    anchor_label = serializers.CharField(required=False, help_text='Plan comments only: the name of the stop it is about, kept after the stop is removed.')
+    anchor_removed = serializers.BooleanField(required=False, help_text='Plan comments only: the stop it was about has been removed.')
     mentions = serializers.ListField(child=serializers.CharField(), required=False, help_text='Plan comments only.')
 
 

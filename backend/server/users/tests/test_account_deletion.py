@@ -199,6 +199,37 @@ class DeleteAccountReleasesTravelersTestCase(APITestCase):
         self.assertEqual(sorted(u.pk for u in visit.travelers.all()), sorted([member.pk, third.pk]))
         self.assertFalse(Location.objects.filter(user=third).exists())
 
+    def test_account_deletion_keeps_trip_copy_of_member_locations(self):
+        # Q35: as when they leave, the trip keeps a copy of a member's location, with its stop and others' visits.
+        from datetime import date
+
+        from django.contrib.contenttypes.models import ContentType
+
+        from adventures.models import Lodging
+        from adventures.services.day_plan import convert_collection, get_day_by_index, place_object
+        from users.services.account_deletion import delete_user_account
+
+        owner, member, third, hut, visit = self._setup_two()
+        trip = hut.collections.get(name='A')
+        trip.type, trip.start_date, trip.end_date = 'trip', date(2026, 6, 1), date(2026, 6, 2)
+        trip.save()
+        convert_collection(trip)
+        stop, _ = place_object(trip, ContentType.objects.get_for_model(Location), hut.id, day=get_day_by_index(trip, 1))
+        Lodging.objects.create(user=member, collection=trip, name='Rorbu')
+
+        delete_user_account(member)
+
+        copy = Location.objects.get(user=owner, name='Hut', collections=trip)
+        stop.refresh_from_db()
+        self.assertEqual(stop.object_id, copy.pk)
+        self.assertTrue(Location.objects.filter(user=owner, name='Hut', collections__name='B').exists())
+        # The visit goes with whichever trip's copy is made first (the trips are taken in pk order).
+        visit.refresh_from_db()
+        self.assertEqual((visit.location.user, visit.location.name), (owner, 'Hut'))
+        self.assertEqual([u.pk for u in visit.travelers.all()], [third.pk])
+        # What they added to someone else's trip goes with their account.
+        self.assertFalse(Lodging.objects.filter(collection=trip).exists())
+
 
 class DeleteAccountProfilePicTestCase(APITestCase):
     """The profile picture file goes only once the deletion has committed."""

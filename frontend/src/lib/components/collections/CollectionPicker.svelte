@@ -1,6 +1,9 @@
 <script lang="ts">
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import { page } from '$app/state';
+	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 	import { addToast, type ToastAction } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import {
@@ -13,8 +16,8 @@
 	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
 
 	import Collections from '~icons/mdi/folder-multiple';
+	import Plus from '~icons/mdi/plus';
 	import Search from '~icons/mdi/magnify';
-	import Clear from '~icons/mdi/close';
 	import Share from '~icons/mdi/share-variant';
 
 	interface Props {
@@ -27,6 +30,11 @@
 		excludeCollectionId?: string;
 		locationName?: string;
 		onchange?: (collectionIds: string[]) => void;
+		/**
+		 * Several locations: an add finished. `failed` holds those still missing from a collection they
+		 * were added to, so the caller can keep them picked.
+		 */
+		onadded?: (failed: string[]) => void;
 		onclose: () => void;
 		/** Your uuid, so the unlink dialog says "you" for your own copy. */
 		meUuid?: string | null;
@@ -34,20 +42,18 @@
 		addedByCollaborator?: boolean;
 	}
 
-	const titleId = $props.id();
-
 	let {
 		locationId = '',
 		locationIds,
 		excludeCollectionId,
 		locationName = '',
 		onchange,
+		onadded,
 		onclose,
 		meUuid = null,
 		addedByCollaborator = false
 	}: Props = $props();
 
-	let dialog: HTMLDialogElement | undefined = $state();
 	let rows: CollectionMembership[] = $state([]);
 	let query = $state('');
 	let loading = $state(true);
@@ -108,7 +114,6 @@
 	}
 
 	onMount(() => {
-		dialog?.showModal();
 		load();
 		return () => clearTimeout(search);
 	});
@@ -123,7 +128,7 @@
 	function unlinked(row: CollectionMembership, undo?: ToastAction) {
 		row.is_linked = false;
 		row.placements = [];
-		addToast('info', $t('adventures.collection_remove_location_success'), undefined, undo);
+		addToast('success', $t('adventures.collection_remove_location_success'), undefined, undo);
 		emit();
 	}
 
@@ -132,16 +137,29 @@
 		emit();
 	}
 
+	/** By collection: the targets that did not go in at the last try. */
+	const notAdded = new Map<string, string[]>();
+
 	/** Add every target to a collection, carrying on past failures. Says what happened; true when all went in. */
 	async function linkAll(collectionId: string, name: string): Promise<boolean> {
-		let added = 0;
+		const failed: string[] = [];
 		let firstError: unknown = null;
 		for (const id of targets) {
 			const change = await linkLocationToCollection(id, collectionId);
-			if (change.ok) added++;
-			else firstError ??= change.error;
+			if (change.ok) continue;
+			failed.push(id);
+			firstError ??= change.error;
 		}
-		if (added === targets.length) return true;
+		notAdded.set(collectionId, failed);
+		onadded?.([...new Set([...notAdded.values()].flat())]);
+		const added = targets.length - failed.length;
+		if (failed.length === 0) {
+			addToast(
+				'info',
+				$t('collection.n_locations_added_to', { values: { count: targets.length, name } })
+			);
+			return true;
+		}
 		addToast(
 			'error',
 			added === 0
@@ -158,12 +176,6 @@
 		busy[row.id] = true;
 		if (await linkAll(row.id, row.name)) {
 			row.is_linked = true;
-			addToast(
-				'info',
-				$t('collection.n_locations_added_to', {
-					values: { count: targets.length, name: row.name }
-				})
-			);
 			emit();
 		}
 		busy[row.id] = false;
@@ -188,20 +200,35 @@
 			row.placements = wasPlacements;
 		} else {
 			row.is_linked = true;
-			addToast('info', $t('adventures.collection_link_location_success'));
+			addToast('success', $t('adventures.collection_link_location_success'));
 			emit();
 		}
 		busy[row.id] = false;
 	}
 
 	let creating = $state(false);
-	let canCreate = $derived(
-		query.trim() !== '' &&
-			!rows.some((r) => r.name.trim().toLowerCase() === query.trim().toLowerCase())
-	);
+	/** The name being typed for a new collection, or null while that form is closed. */
+	let newName: string | null = $state(null);
+	const focusHere = (node: HTMLElement) => node.focus();
 
-	async function createAndLink() {
-		const name = query.trim();
+	/** Starts with what was searched for, unless a collection already has that name. */
+	function openCreate() {
+		const typed = query.trim();
+		const taken = rows.some((r) => r.name.trim().toLowerCase() === typed.toLowerCase());
+		newName = taken ? '' : typed;
+	}
+
+	/** Escape in the form closes the form, not the dialog. */
+	function createEscape(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || creating) return;
+		event.preventDefault();
+		event.stopPropagation();
+		newName = null;
+	}
+
+	async function createAndLink(event: SubmitEvent) {
+		event.preventDefault();
+		const name = (newName ?? '').trim();
 		if (creating || !name) return;
 		creating = true;
 		try {
@@ -216,9 +243,7 @@
 			}
 			const made = await res.json();
 			if (multi) {
-				if (await linkAll(made.id, name)) {
-					addToast('success', $t('collection.collection_created'));
-				}
+				await linkAll(made.id, name);
 			} else {
 				const change = await linkLocationToCollection(locationId, made.id);
 				if (!change.ok) {
@@ -230,6 +255,7 @@
 					addToast('success', $t('collection.collection_created'));
 				}
 			}
+			newName = null;
 			query = '';
 			await load();
 			emit();
@@ -242,7 +268,8 @@
 
 	function dates(row: CollectionMembership) {
 		if (!row.start_date) return '';
-		const fmt = (d: string) => new Date(d).toLocaleDateString(undefined, { timeZone: 'UTC' });
+		const pref = dateFormatFromUser(page.data.user);
+		const fmt = (d: string) => formatDisplayDate(d, pref);
 		return row.end_date ? `${fmt(row.start_date)} – ${fmt(row.end_date)}` : fmt(row.start_date);
 	}
 </script>
@@ -287,7 +314,7 @@
 					{/if}
 				</span>
 				{#if dates(row)}
-					<span class="block text-xs text-base-content/60">{dates(row)}</span>
+					<span class="block text-xs text-base-content/70">{dates(row)}</span>
 				{/if}
 				{#if row.is_linked && row.placements.length > 0}
 					<span class="block text-xs text-info">
@@ -302,9 +329,9 @@
 {#snippet section(title: string, items: CollectionMembership[])}
 	{#if items.length > 0}
 		<div class="mb-4">
-			<h3 class="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-base-content/60">
+			<h3 class="px-3 pb-1 text-xs font-semibold text-base-content/70">
 				{title}
-				<span class="badge badge-ghost badge-xs ml-1">{items.length}</span>
+				<span class="badge badge-ghost badge-xs ms-1">{items.length}</span>
 			</h3>
 			<ul>
 				{#each items as row (row.id)}
@@ -315,82 +342,95 @@
 	{/if}
 {/snippet}
 
-<dialog bind:this={dialog} class="modal backdrop-blur-xs" aria-labelledby={titleId} {onclose}>
-	<div class="modal-box flex max-h-[85vh] w-11/12 max-w-lg flex-col p-0">
-		<div class="border-b border-base-300 p-4">
-			<div class="flex items-start justify-between gap-3">
-				<div class="flex min-w-0 items-center gap-3">
-					<div class="rounded-xl bg-primary/10 p-2">
-						<Collections class="h-6 w-6 text-primary" />
-					</div>
-					<div class="min-w-0">
-						<h2 id={titleId} class="text-lg font-bold">
-							{$t('collection.manage_collections')}
-						</h2>
-						{#if locationName}
-							<p class="truncate text-sm text-base-content/60">{locationName}</p>
-						{/if}
-					</div>
-				</div>
-				<button class="btn btn-ghost btn-sm btn-square" aria-label="close" onclick={onclose}>
-					<Clear class="h-5 w-5" />
-				</button>
-			</div>
-			{#if !multi}
-				<p class="mt-3 text-sm text-base-content/70">
-					{$t('collection.in_n_collections', { values: { count: linked.length } })}
-				</p>
-			{/if}
-			<div class="relative mt-3">
-				<Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/40" />
+<AppDialog
+	icon={Collections}
+	title={multi ? $t('adventures.add_to_collection') : $t('collection.manage_collections')}
+	subtitle={locationName}
+	onClose={onclose}
+>
+	{#snippet toolbar()}
+		{#if !multi}
+			<p class="mb-3 text-sm text-base-content/70">
+				{$t('collection.in_n_collections', { values: { count: linked.length } })}
+			</p>
+		{/if}
+		<label class="input w-full">
+			<Search class="h-4 w-4 opacity-60" />
+			<input
+				type="search"
+				placeholder={$t('navbar.search')}
+				bind:value={query}
+				oninput={onSearch}
+			/>
+		</label>
+	{/snippet}
+
+	{#if loading && rows.length === 0}
+		<div class="flex justify-center py-12">
+			<span class="loading loading-spinner loading-lg text-primary"></span>
+		</div>
+	{:else if failed}
+		<p class="py-10 text-center text-error">
+			{$t('adventures.collection_link_location_error')}
+		</p>
+	{:else if rows.length === 0}
+		<p class="py-10 text-center text-base-content/70">
+			{query
+				? $t('collection.try_different_search')
+				: $t('adventures.no_collections_to_add_location')}
+		</p>
+	{:else}
+		{@render section($t('collection.in_these_collections'), linked)}
+		{@render section($t('adventures.my_collections'), ownOthers)}
+		{@render section($t('navbar.shared_with_me'), sharedOthers)}
+	{/if}
+
+	<!-- The last row, kept in sight however long the list is. -->
+	<div
+		class="sticky -bottom-4 z-10 -mx-4 -mb-4 border-t border-base-300 bg-base-100 px-4 py-3 sm:-bottom-5 sm:-mx-6 sm:-mb-5 sm:px-6"
+	>
+		{#if newName === null}
+			<button
+				type="button"
+				class="btn btn-ghost w-full justify-start gap-3 px-3 text-primary"
+				onclick={openCreate}
+			>
+				<Plus class="h-5 w-5" />
+				{$t('collection.new_collection')}
+			</button>
+		{:else}
+			<form class="flex flex-wrap gap-2" onsubmit={createAndLink}>
 				<input
 					type="text"
-					class="input input-sm w-full pl-9"
-					placeholder={$t('navbar.search')}
-					bind:value={query}
-					oninput={onSearch}
-				/>
-			</div>
-		</div>
-
-		<div class="flex-1 overflow-y-auto p-2">
-			{#if canCreate && !loading}
-				<button
-					class="btn btn-ghost btn-sm mb-2 w-full justify-start"
+					class="input min-w-32 flex-1"
+					aria-label={$t('collection.new_collection_name')}
+					placeholder={$t('collection.new_collection_name')}
+					maxlength="200"
+					bind:value={newName}
 					disabled={creating}
-					onclick={createAndLink}
+					onkeydown={createEscape}
+					{@attach focusHere}
+				/>
+				<button
+					type="button"
+					class="btn btn-outline"
+					disabled={creating}
+					onclick={() => (newName = null)}
 				>
-					{#if creating}<span class="loading loading-spinner loading-xs"></span>{/if}
-					{$t('collection.create_named', { values: { name: query.trim() } })}
+					{$t('adventures.cancel')}
 				</button>
-			{/if}
-			{#if loading && rows.length === 0}
-				<div class="flex justify-center py-12">
-					<span class="loading loading-spinner loading-lg text-primary"></span>
-				</div>
-			{:else if failed}
-				<p class="py-10 text-center text-error">
-					{$t('adventures.collection_link_location_error')}
-				</p>
-			{:else if rows.length === 0}
-				<p class="py-10 text-center text-base-content/60">
-					{query
-						? $t('collection.try_different_search')
-						: $t('adventures.no_collections_to_add_location')}
-				</p>
-			{:else}
-				{@render section($t('collection.in_these_collections'), linked)}
-				{@render section($t('adventures.my_collections'), ownOthers)}
-				{@render section($t('navbar.shared_with_me'), sharedOthers)}
-			{/if}
-		</div>
-
-		<div class="flex justify-end border-t border-base-300 p-3">
-			<button class="btn btn-primary btn-sm" onclick={onclose}>{$t('adventures.done')}</button>
-		</div>
+				<button type="submit" class="btn btn-primary" disabled={creating || !newName.trim()}>
+					{#if creating}<span class="loading loading-spinner loading-xs"></span>{/if}
+					{$t('collection.create')}
+				</button>
+			</form>
+		{/if}
 	</div>
-	<form method="dialog" class="modal-backdrop"><button>close</button></form>
-</dialog>
+
+	{#snippet footer({ close })}
+		<button type="button" class="btn btn-primary" onclick={close}>{$t('adventures.done')}</button>
+	{/snippet}
+</AppDialog>
 
 {#if removing}
 	{@const row = removing}

@@ -165,7 +165,7 @@
 			id={sourceId}
 			data={geoJson}
 			cluster={toMapLibreClusterOptions(clusterOptions)}
-			generateId
+			promoteId="imageId"
 		>
 			<CircleLayer
 				id={`${sourceId}-clusters`}
@@ -229,7 +229,7 @@
 			</MarkerLayer>
 		</GeoJSON>
 	{:else}
-		<GeoJSON id={sourceId} data={geoJson} generateId>
+		<GeoJSON id={sourceId} data={geoJson} promoteId="imageId">
 			<MarkerLayer applyToClusters={false}>
 				{#snippet children({ feature: featureData }: { feature: unknown })}
 					{@const markerProps = getMarkerProps(featureData)}

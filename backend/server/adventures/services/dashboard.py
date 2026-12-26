@@ -1,17 +1,20 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
 from django.db.models import Count, Q
 
 from adventures.models import Collection, CollectionInvite, Location
 from adventures.serializers import LocationSerializer, UltraSlimCollectionSerializer
 from adventures.services.calendar_events import get_calendar_events_for_user
+from adventures.services.visited import today_in
 from adventures.services.travelers import visited_by, where_ive_been_q
 from adventures.services.user_stats import UserStatsService
+from adventures.utils.collection_type import collection_lifecycle_status, collection_today
 from adventures.utils.query_optimization import optimize_locations
 
 MAX_RECENT_LOCATIONS = 3
 MAX_UPCOMING_TRIPS = 3
 MAX_UPCOMING_EVENTS = 10
+RECENT_TRIP_DAYS = 14
 
 
 def _collection_list_queryset(user):
@@ -37,12 +40,36 @@ def _serialize_collections(collections, request):
     return serializer.data
 
 
+def _recent_trip(collections, today):
+    """The trip that ended last, for its first two weeks at home."""
+    ended = collections.filter(
+        start_date__isnull=False,
+        end_date__gte=today - timedelta(days=RECENT_TRIP_DAYS + 1),
+        end_date__lte=today + timedelta(days=1),
+    ).order_by('-end_date')
+    return next(
+        (
+            c for c in ended
+            if 1 <= (collection_today(c) - c.end_date).days <= RECENT_TRIP_DAYS
+        ),
+        None,
+    )
+
+
+def _todays_events(user, trip):
+    """What the trip has planned for its own today, without the trip itself."""
+    today = collection_today(trip).isoformat()
+    events = get_calendar_events_for_user(user, start=today, end=today, collection=trip)
+    return [event for event in events if event['type'] != 'collection']
+
+
 def build_dashboard_data(user, request_user, *, events_days=30, request=None):
     stats_service = UserStatsService()
     stats = stats_service.build_user_stats(user, request_user, include_categories=False)
 
-    today = date.today()
-    end_date = today + timedelta(days=events_days)
+    # Each trip's "today" is its own zone's, which can be a day either side of UTC's.
+    today = today_in(None)
+    end_date = today + timedelta(days=events_days + 1)
 
     recent_locations_qs = optimize_locations(
         Location.objects.filter(where_ive_been_q(user))
@@ -57,24 +84,41 @@ def build_dashboard_data(user, request_user, *, events_days=30, request=None):
 
     collections_qs = _collection_list_queryset(user)
 
-    upcoming_trips_qs = (
-        collections_qs.filter(start_date__gt=today).order_by('start_date')[:MAX_UPCOMING_TRIPS]
+    # Narrow by date with a day of slack each way, then decide by the trip's own zone.
+    candidates = list(
+        collections_qs.filter(
+            Q(end_date__isnull=True) | Q(end_date__gte=today - timedelta(days=1)),
+            start_date__isnull=False,
+        ).order_by('start_date')
     )
-    upcoming_trips = _serialize_collections(upcoming_trips_qs, request)
+    # A trip with a start but no end date still counts as upcoming before it starts.
+    upcoming_trip_objs = [
+        c for c in candidates
+        if collection_lifecycle_status(c) == 'upcoming'
+        or (c.end_date is None and c.start_date > collection_today(c))
+    ][:MAX_UPCOMING_TRIPS]
+    upcoming_trips = _serialize_collections(upcoming_trip_objs, request)
 
-    active_trip_obj = (
-        collections_qs.filter(start_date__lte=today, end_date__gte=today).order_by('start_date').first()
+    active_trip_obj = next(
+        (c for c in candidates if collection_lifecycle_status(c) == 'in_progress'), None
     )
     active_trip = (
         _serialize_collections([active_trip_obj], request)[0] if active_trip_obj else None
     )
+    today_events = _todays_events(user, active_trip_obj) if active_trip_obj else []
 
-    upcoming_events = get_calendar_events_for_user(
-        user,
-        start=today.isoformat(),
-        end=end_date.isoformat(),
+    recent_trip_obj = _recent_trip(collections_qs, today)
+    recent_trip = (
+        _serialize_collections([recent_trip_obj], request)[0] if recent_trip_obj else None
     )
-    upcoming_events = upcoming_events[:MAX_UPCOMING_EVENTS]
+
+    # Yesterday (UTC) can still be today for the viewer. What began earlier is not upcoming, and
+    # would take the few places there are.
+    yesterday = (today - timedelta(days=1)).isoformat()
+    upcoming_events = [
+        event for event in get_calendar_events_for_user(user, start=yesterday, end=end_date.isoformat())
+        if event['start'][:10] >= yesterday
+    ][:MAX_UPCOMING_EVENTS]
 
     invite_count = CollectionInvite.objects.filter(invited_user=user).count()
 
@@ -83,6 +127,8 @@ def build_dashboard_data(user, request_user, *, events_days=30, request=None):
         'recent_locations': recent_locations,
         'upcoming_trips': upcoming_trips,
         'active_trip': active_trip,
+        'today_events': today_events,
+        'recent_trip': recent_trip,
         'upcoming_events': upcoming_events,
         'invite_count': invite_count,
     }

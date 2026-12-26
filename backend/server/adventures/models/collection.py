@@ -69,6 +69,7 @@ class Collection(models.Model):
         'gpx',
         'note_text',
         'checklist_text',
+        'visit_notes',
     )
 
     #id = models.AutoField(primary_key=True)
@@ -82,7 +83,9 @@ class Collection(models.Model):
     start_date = models.DateField(blank=True, null=True)
     end_date = models.DateField(blank=True, null=True)
     type = models.CharField(max_length=10, choices=Type.choices, default=Type.FOLDER)
-    timezone = models.CharField(max_length=50, default='UTC', validators=[validate_timezone])
+    # None is no zone: planned times are the same clock for everyone. Trips made before trips had a
+    # zone held a placeholder 'UTC', which migration 0103 cleared.
+    timezone = models.CharField(max_length=50, default='UTC', null=True, blank=True, validators=[validate_timezone])
     updated_at = models.DateTimeField(auto_now=True)
     is_archived = models.BooleanField(default=False)
     # Who can read the published story. ``is_public`` mirrors ``visibility == public`` for old clients.
@@ -184,11 +187,12 @@ def generate_guest_token():
     return secrets.token_urlsafe(32)
 
 class CollectionGuestLink(models.Model):
-    """A link that lets someone without an account read or edit the private plan."""
+    """A link that lets someone without an account read the private plan."""
 
     id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, primary_key=True)
     collection = models.ForeignKey(Collection, on_delete=models.CASCADE, related_name='guest_links')
     token = models.CharField(max_length=64, unique=True, default=generate_guest_token, editable=False)
+    # Not read any more: every guest link is view only, also those once made for editing.
     role = models.CharField(max_length=10, choices=CollectionMember.Role.choices, default=CollectionMember.Role.VIEWER)
     label = models.CharField(max_length=100, blank=True, default='')
     expires_at = models.DateTimeField(blank=True, null=True)

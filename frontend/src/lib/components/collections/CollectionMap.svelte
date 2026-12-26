@@ -6,6 +6,7 @@
 	import { GeoJSON, LineLayer, Marker } from 'svelte-maplibre';
 	import { goto } from '$app/navigation';
 	import { LODGING_TYPES_ICONS, getActivityColor, normalizeBasemapType } from '#lib';
+	import { drawnAsCopy } from '#lib/activity-tracks.js';
 	import Plus from '~icons/mdi/plus';
 	import PinIcon from '~icons/mdi/map-marker';
 	import Clear from '~icons/mdi/close';
@@ -28,12 +29,15 @@
 	} from '#lib/types.js';
 	import {
 		dayPinColor,
+		dayStopNumbers,
 		dayStopPath,
 		placementType,
 		errorMessage,
 		indexedDays,
 		pinCoversDay,
+		keepTripVisit,
 		planRequest,
+		tripVisitState,
 		type PlanPin
 	} from '#lib/collections/plan.js';
 	import { addToast } from '#lib/toasts.js';
@@ -71,6 +75,8 @@
 		numberedPins?: boolean;
 		/** Show a map overlay to switch icon pins vs day numbers. */
 		pinStyleToggle?: boolean;
+		/** A saved location's ``trip_visit`` may be out of date: the page reads the trip again. */
+		onstale?: () => void;
 		/** Fit the viewport to the visible pins on load and whenever the filters change. */
 		autoFit?: boolean;
 		/** Let editors add a pin to a day straight from its hover card. */
@@ -94,7 +100,8 @@
 		numberedPins = true,
 		pinStyleToggle = false,
 		autoFit = false,
-		dayPicker = false
+		dayPicker = false,
+		onstale
 	}: Props = $props();
 
 	let basemapType = $state('default');
@@ -284,17 +291,19 @@
 		const lat = parseNumber(loc?.latitude);
 		const lon = parseNumber(loc?.longitude);
 		if (lat === null || lon === null) return null;
+		// On a trip, visited on it by anyone on it, on the trip's dates (``tripVisitState``).
+		const trip = tripVisitState(loc);
 		return {
 			type: 'Feature',
 			geometry: { type: 'Point', coordinates: [lon, lat] },
 			properties: {
 				id: String(loc.id),
 				name: loc.name,
-				visitStatus: loc.is_visited ? 'visited' : 'planned',
+				visitStatus: (trip?.anyone ?? loc.is_visited) ? 'visited' : 'planned',
 				categoryIcon: loc.category?.icon || '📍',
 				categoryName: loc.category?.display_name || null,
 				type: 'location',
-				date: getLocationPrimaryDate(loc)
+				date: trip ? (trip.dates[0] ?? null) : getLocationPrimaryDate(loc)
 			}
 		};
 	}
@@ -439,6 +448,9 @@
 			}
 		};
 
+		// Visit activities drawn, so a day activity logged onto one of them is not drawn twice.
+		const drawn = new Set<string>();
+
 		// Locations: attachments and visits -> activities
 		for (const loc of coll.locations || []) {
 			if (!locationMatches(loc, filters)) continue;
@@ -458,6 +470,7 @@
 						if (!isWithinDateRange(activityDate, dateWindow.startDate, dateWindow.endDate))
 							continue;
 						if (activity && activity.geojson) {
+							drawn.add(String(activity.id));
 							const color = getActivityColor(activity.sport_type || (activity as any).type || '');
 							pushGeoJson(activity.geojson, {
 								_color: color,
@@ -472,7 +485,7 @@
 		// Day activities carry the GPX. A trail card is only a link.
 		for (const activity of coll.day_activities || []) {
 			if (!dayActivityMatches(activity, dayIndex, coll.day_trails || [])) continue;
-			if (!activity?.geojson) continue;
+			if (!activity?.geojson || drawnAsCopy(activity, drawn)) continue;
 			const color = getActivityColor(activity.sport_type || '');
 			pushGeoJson(activity.geojson, {
 				_color: color,
@@ -622,12 +635,21 @@
 	function upsertLocation(newLocation: Location) {
 		const existingLocations = collection?.locations || [];
 		const idx = existingLocations.findIndex((loc) => loc.id === newLocation.id);
+		// The location API sends no ``trip_visit``: keep the trip's, or read the trip again.
+		const kept = keepTripVisit(
+			idx === -1 ? null : existingLocations[idx],
+			idx === -1
+				? newLocation
+				: { ...existingLocations[idx], ...newLocation, trip_visit: undefined },
+			collection?.type === 'trip'
+		);
 		const nextLocations =
 			idx === -1
-				? [...existingLocations, newLocation]
-				: existingLocations.map((loc, i) => (i === idx ? { ...loc, ...newLocation } : loc));
+				? [...existingLocations, kept.location]
+				: existingLocations.map((loc, i) => (i === idx ? kept.location : loc));
 
 		collection = { ...collection, locations: nextLocations };
+		if (kept.stale) onstale?.();
 	}
 
 	function handleLocationCreated(event: CustomEvent<Location>) {
@@ -700,6 +722,14 @@
 			return matches.find((pin) => pinCoversDay(pin, selectedDay)) ?? null;
 		}
 		return matches.find((pin) => pin.dayIndex != null) ?? matches[0];
+	}
+
+	// With one day selected its pins count the stops; with all days they carry the day's number.
+	let stopNumbers = $derived(selectedDay == null ? null : dayStopNumbers(collection, selectedDay));
+	function pinNumber(props: MarkerProperties, pin: PlanPin | null): number | null {
+		if (!pin?.dayIndex) return null;
+		if (!stopNumbers) return pin.dayIndex;
+		return props.type === 'location' ? (stopNumbers.get(props.id) ?? null) : null;
 	}
 
 	let planDays = $derived(indexedDays(collection));
@@ -876,41 +906,33 @@
 			return displayPin(props) != null;
 		})
 	);
-	// Fit the viewport to whatever pins are visible, so a folder opens framed on its places.
-	let fitSignature = $derived(
-		filteredFeatures
-			.map((f) => f.geometry.coordinates.join(','))
-			.sort()
-			.join('|')
-	);
+	// Fit the viewport to the visible pins when the map loads and when the person picks a day, so
+	// a folder opens framed on its places. Not on other pin changes: adding or moving a stop, or a
+	// filter, leaves the view where the person put it.
 	let hasFitted = false;
+	// Not ``map.loaded()``: that is false again while a picked day's pins redraw, and 'load' never
+	// fires a second time.
+	let mapLoaded = $state(false);
 	$effect(() => {
-		const signature = fitSignature;
-		const currentMap = map;
-		if (!autoFit || !currentMap || !signature) return;
+		void selectedDay;
+		if (!autoFit || !mapLoaded) return;
 		untrack(() => {
-			const coords = filteredFeatures.map((f) => f.geometry.coordinates);
+			// With nothing on any day there is nothing to move to.
+			if (hasFitted && selectedDay != null && planPins.length === 0) return;
+			// A first fit with every pin filtered out frames them all; later the view stays put.
+			const shown = filteredFeatures.length > 0 || hasFitted ? filteredFeatures : allFeatures;
+			// Not on the way there: a flight from home would zoom the trip out to two continents.
+			const stops = shown.filter((f) => f.properties.type !== 'transportation');
+			const coords = (stops.length ? stops : shown).map((f) => f.geometry.coordinates);
+			if (coords.length === 0) return;
 			const lngs = coords.map((c) => c[0]);
 			const lats = coords.map((c) => c[1]);
 			const bounds: [[number, number], [number, number]] = [
 				[Math.min(...lngs), Math.min(...lats)],
 				[Math.max(...lngs), Math.max(...lats)]
 			];
-			const fit = () =>
-				currentMap.fitBounds(bounds, {
-					padding: 64,
-					maxZoom: 12,
-					duration: hasFitted ? 600 : 0
-				});
-			if (currentMap.loaded?.()) {
-				fit();
-				hasFitted = true;
-			} else {
-				currentMap.once('load', () => {
-					fit();
-					hasFitted = true;
-				});
-			}
+			map.fitBounds(bounds, { padding: 64, maxZoom: 12, duration: hasFitted ? 600 : 0 });
+			hasFitted = true;
 		});
 	});
 	// Auto-zoom when search results change
@@ -982,8 +1004,10 @@
 	let initialCenter: [number, number] | null = $state(null);
 	$effect(() => {
 		if (untrack(() => initialCenter)) return;
+		// A day with no pins (an empty day picked mid-trip) still opens over the trip's places.
 		const fallback =
 			(markerGeoJson.features[0]?.geometry.coordinates as [number, number] | undefined) ??
+			(allFeatures[0]?.geometry.coordinates as [number, number] | undefined) ??
 			firstTrackCoordinate(linesGeoJson) ??
 			firstTrackCoordinate(trailsGeoJson);
 		if (fallback) initialCenter = [fallback[0], fallback[1]];
@@ -1010,7 +1034,7 @@
 						<p class="text-sm font-semibold leading-tight truncate">
 							{$t('adventures.add_to_collection')}
 						</p>
-						<p class="text-xs text-base-content/60 leading-tight truncate">
+						<p class="text-xs text-base-content/70 leading-tight truncate">
 							{$t('adventures.click_map_add_marker')}
 						</p>
 					</div>
@@ -1039,16 +1063,12 @@
 							{newLatitude?.toFixed(4)}, {newLongitude?.toFixed(4)}
 						</span>
 					</div>
-					<div class="flex gap-2 sm:ml-auto">
-						<button
-							type="button"
-							class="btn btn-primary btn-xxs sm:btn-xs"
-							onclick={openCreateModal}
-						>
+					<div class="flex gap-2 sm:ms-auto">
+						<button type="button" class="btn btn-primary btn-xs" onclick={openCreateModal}>
 							<Plus class="w-3 h-3 sm:w-4 sm:h-4" />
 							{$t('adventures.add_here')}
 						</button>
-						<button type="button" class="btn btn-ghost btn-xxs sm:btn-xs" onclick={clearNewMarker}>
+						<button type="button" class="btn btn-ghost btn-xs" onclick={clearNewMarker}>
 							<Clear class="w-3 h-3 sm:w-4 sm:h-4" />
 						</button>
 					</div>
@@ -1073,8 +1093,12 @@
 {/if}
 
 <!-- Map -->
+<!-- On a phone the search box spans the map: the map's controls go under it and "Connect stops". -->
 <div
-	class={embedded ? 'relative h-full w-full' : 'relative w-full'}
+	class={[
+		embedded ? '@container/map relative h-full w-full' : '@container/map relative w-full',
+		canModify && 'max-sm:[&_[role=toolbar]]:top-26'
+	]}
 	style={embedded ? undefined : 'min-height:600px; height:600px;'}
 >
 	<FullMap
@@ -1088,6 +1112,7 @@
 		clusterOptions={resolvedClusterOptions}
 		mapClickEnabled={canModify}
 		on:mapClick={handleMapClick}
+		on:load={() => (mapLoaded = true)}
 	>
 		{#snippet marker({ markerProps, markerLngLat, isActive, setActive })}
 			{#if markerProps && markerLngLat && markerProps.type === 'image'}
@@ -1122,6 +1147,7 @@
 				</Marker>
 			{:else if markerProps && markerLngLat}
 				{@const pin = showNumberedPins ? displayPin(markerProps) : null}
+				{@const number = pinNumber(markerProps, pin)}
 				<Marker lngLat={markerLngLat} class={isActive ? 'map-pin-active' : 'map-pin'}>
 					<div
 						class="relative group z-[1000] group-hover:z-[10000] focus-within:z-[10000]"
@@ -1148,7 +1174,7 @@
 							class:ring-primary={pinIsHighlighted(pin)}
 							class:cursor-pointer={canNavigate(markerProps)}
 							style={pin?.dayIndex
-								? `background:${dayPinColor(pin.dayIndex)}`
+								? `background:${dayPinColor(selectedDay ?? pin.dayIndex)}`
 								: pin?.ideas
 									? 'background:#78716c'
 									: undefined}
@@ -1173,24 +1199,25 @@
 								if (canNavigate(markerProps)) goto(getNavigationUrl(markerProps));
 							}}
 						>
-							{#if pin?.dayIndex}
-								{pin.dayIndex}
+							{#if number}
+								{number}
 							{:else if pin?.ideas}
 								?
 							{:else}
 								{markerProps.categoryIcon || '📍'}
 							{/if}
-							{#if (pin?.visited || pin?.logged) && pin.visitId}
+							{#if (pin?.visited || pin?.visitedByOthers) && pin.visitId}
 								<a
 									href={`/locations/${pin.objectId}#visit-${pin.visitId}`}
 									class={[
-										'absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full text-[10px]',
+										'absolute -end-1 -top-1 grid h-4 w-4 place-items-center rounded-full text-[10px]',
 										pin.visited
 											? 'bg-success text-success-content'
 											: 'bg-base-300 text-base-content'
 									]}
-									aria-label={pin.visited ? $t('itinerary.visited') : $t('itinerary.logged')}
-									title={pin.visited ? undefined : $t('itinerary.logged_hint')}
+									aria-label={pin.visited
+										? $t('itinerary.visited')
+										: $t('itinerary.visited_by_others')}
 									onclick={(e) => e.stopPropagation()}
 								>
 									✓
@@ -1240,7 +1267,7 @@
 												{$t('itinerary.add_to_day_label')}
 											</p>
 											<div
-												class="grid max-h-28 grid-cols-6 gap-1 overflow-y-auto overscroll-contain pr-1"
+												class="grid max-h-28 grid-cols-6 gap-1 overflow-y-auto overscroll-contain pe-1"
 												onwheel={(e) => e.stopPropagation()}
 											>
 												{#each planDays as day (day.id)}
@@ -1375,12 +1402,7 @@
 
 	{#if canModify}
 		<div
-			class={[
-				'absolute left-3 top-3 z-30 flex max-h-[calc(100%-1.5rem)] flex-col',
-				pinStyleToggle && planPins.length > 0
-					? 'w-[calc(100%-10rem)] sm:w-80'
-					: 'w-[calc(100%-1.5rem)] sm:w-80'
-			]}
+			class="absolute start-3 top-3 z-30 flex max-h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] flex-col sm:w-[min(20rem,calc(100%-17rem))]"
 		>
 			<PlaceSearchAdd
 				bind:this={placeSearch}
@@ -1399,7 +1421,7 @@
 
 	{#if canModify && embedded && newMarker}
 		<div
-			class="absolute bottom-8 left-3 z-20 flex items-center gap-2 rounded-box border border-base-300 bg-base-100/95 p-2 pl-3 shadow-lg backdrop-blur-lg"
+			class="absolute bottom-8 start-3 z-20 flex items-center gap-2 rounded-box border border-base-300 bg-base-100/95 p-2 ps-3 shadow-lg backdrop-blur-lg"
 		>
 			<PinIcon class="h-4 w-4 shrink-0 text-primary" />
 			<span class="text-xs tabular-nums text-base-content/70">
@@ -1421,7 +1443,7 @@
 	{/if}
 
 	{#if selectedDay != null}
-		<div class={['pointer-events-none absolute left-3 z-20', canModify ? 'top-14' : 'top-3']}>
+		<div class={['pointer-events-none absolute start-3 z-20', canModify ? 'top-14' : 'top-3']}>
 			<button
 				type="button"
 				class={[
@@ -1439,7 +1461,8 @@
 	{/if}
 
 	{#if pinStyleToggle && planPins.length > 0}
-		<div class="pointer-events-none absolute right-3 top-3 z-20">
+		<!-- On a phone it is under Filter, with the other things the map can show. -->
+		<div class="pointer-events-none absolute end-3 top-16 z-20 max-sm:hidden">
 			<button
 				type="button"
 				class={[

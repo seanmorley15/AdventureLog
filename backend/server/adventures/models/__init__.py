@@ -7,7 +7,7 @@ Every model and the helpers that migrations refer to are importable from here, s
 from .base import User, default_user
 from .choices import ADVENTURE_TYPES, LODGING_TYPES, TRANSPORTATION_TYPES
 from .media import ContentAttachment, ContentImage, PathAndRename, validate_file_extension
-from .location import Category, Location, Visit, VisitTravelerPending
+from .location import Category, Location, Visit
 from .collection import (
     Collection,
     CollectionGuestLink,
@@ -28,7 +28,7 @@ __all__ = [
     'CollectionActivity', 'CollectionComment', 'CollectionGuestLink', 'CollectionInvite',
     'CollectionItineraryDay', 'CollectionItineraryItem', 'CollectionMember', 'CommentInboxState',
     'ContentAttachment', 'ContentImage', 'LODGING_TYPES', 'Location', 'Lodging', 'Note', 'Notification',
-    'PathAndRename', 'TRANSPORTATION_TYPES', 'Trail', 'Transportation', 'User', 'Visit', 'VisitTravelerPending',
+    'PathAndRename', 'TRANSPORTATION_TYPES', 'Trail', 'Transportation', 'User', 'Visit',
     'default_story_groups', 'default_user', 'generate_guest_token', 'generate_share_secret',
     'validate_file_extension',
 ]

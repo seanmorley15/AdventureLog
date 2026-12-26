@@ -14,6 +14,7 @@ import type {
 	Transportation,
 	User
 } from './types';
+import { isAllDay, isAllDayEnd, isVisitAllDay } from './visit-dates';
 
 type Quote = { quote: string; author: string };
 type MonthDay = { month: number; day: number };
@@ -147,7 +148,7 @@ export function groupLocationsByDate(
 	return groupedLocations;
 }
 
-function getLocalDateString(date: Date): string {
+export function getLocalDateString(date: Date): string {
 	const year = date.getFullYear();
 	const month = String(date.getMonth() + 1).padStart(2, '0'); // Months are 0-indexed
 	const day = String(date.getDate()).padStart(2, '0');
@@ -340,11 +341,8 @@ export function groupChecklistsByDate(
 	return groupedChecklists;
 }
 
-// Helper to check if a given date string represents UTC midnight (all-day)
-export function isAllDay(dateStr: string): boolean {
-	if (!dateStr || !dateStr.includes('T')) return false;
-	return /^T00:00:00(\.0+)?(Z|[+-]00:00)?$/.test(dateStr.slice(10));
-}
+// The all-day rules live with the visit dates, which need no app modules (component tests import them).
+export { isAllDay, isAllDayEnd, isVisitAllDay };
 
 // Lodging and transportation save an all-day entry as midnight UTC with no time zone. A timed
 // one that falls at 00:00 UTC (8 PM in New York) keeps its zone, so it is not all-day (#1327).
@@ -353,18 +351,6 @@ export function isAllDayEntry(
 	timezone: string | null | undefined
 ): boolean {
 	return !!dateStr && !timezone && isAllDay(dateStr);
-}
-
-// Legacy itinerary visits stored end-of-day timestamps for all-day events.
-export function isAllDayEnd(dateStr: string): boolean {
-	if (!dateStr || !dateStr.includes('T')) return false;
-	return /^T23:59:59(\.\d+)?(Z|[+-]00:00)?$/.test(dateStr.slice(10));
-}
-
-export function isVisitAllDay(startDate: string, endDate?: string | null): boolean {
-	if (!isAllDay(startDate)) return false;
-	if (!endDate) return true;
-	return isAllDay(endDate) || isAllDayEnd(endDate);
 }
 
 export function allDayDatePart(dateStr: string): string {
@@ -1290,6 +1276,18 @@ export function getDistance(measurementSystem: 'metric' | 'imperial', meters: nu
 	}
 }
 
+/** A distance in meters with its unit: "12.3 mi" or "19.8 km"; short ones in whole "350 m" / "500 ft". */
+export function formatDistance(
+	measurementSystem: 'metric' | 'imperial' | null | undefined,
+	meters: number
+): string {
+	if (measurementSystem === 'imperial') {
+		const miles = meters / 1609.344;
+		return miles < 0.1 ? `${Math.round(miles * 5280)} ft` : `${miles.toFixed(1)} mi`;
+	}
+	return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
+}
+
 export function getElevation(measurementSystem: 'metric' | 'imperial', elevation: number): string {
 	if (measurementSystem === 'imperial') {
 		const feet = elevation * 3.28084;
@@ -1404,6 +1402,11 @@ export function getActivityColor(activityType: string) {
 	return activity ? activity.color : '#6B7280'; // Default gray if not found
 }
 
+export function getActivityLabel(activityType: string) {
+	const activity = SPORT_TYPE_CHOICES.find((a) => a.key === activityType);
+	return activity ? activity.label : activityType;
+}
+
 export function getActivityIcon(activityType: string) {
 	const activity = SPORT_TYPE_CHOICES.find((a) => a.key === activityType);
 	return activity ? activity.icon : '🏅'; // Default medal if not found
@@ -1424,11 +1427,15 @@ export async function copyToClipboard(text: string): Promise<void> {
 		textarea.style.position = 'fixed';
 		textarea.style.left = '-9999px';
 		textarea.style.top = '-9999px';
-		document.body.appendChild(textarea);
+		// An open dialog makes the rest of the page unselectable, so it goes in there.
+		const focused = document.activeElement as HTMLElement | null;
+		const host = [...document.querySelectorAll('dialog[open]')].pop() ?? document.body;
+		host.appendChild(textarea);
 		textarea.focus();
 		textarea.select();
 		const ok = document.execCommand('copy');
-		document.body.removeChild(textarea);
+		textarea.remove();
+		focused?.focus({ preventScroll: true });
 		if (!ok) throw new Error('execCommand copy failed');
 	}
 }

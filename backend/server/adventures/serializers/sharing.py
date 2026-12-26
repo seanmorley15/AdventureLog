@@ -19,7 +19,6 @@ class MemberRoleSerializer(serializers.Serializer):
 
 
 class GuestLinkCreateSerializer(serializers.Serializer):
-    role = serializers.ChoiceField(choices=ROLES, default='viewer')
     label = serializers.CharField(required=False, allow_blank=True, default='', max_length=100)
     expires_at = serializers.DateTimeField(
         required=False, allow_null=True, help_text='When the link stops working. Must be in the future.'
@@ -113,6 +112,14 @@ class LocationDeletePreviewSerializer(ReleasePreviewSerializer):
 
 class CollectionDeletePreviewSerializer(ReleasePreviewSerializer):
     places = serializers.IntegerField(help_text='Places in the collection that someone would get a copy of.')
+    lodging = serializers.IntegerField(help_text='Lodging bookings that go with the collection.')
+    transportation = serializers.IntegerField(help_text='Transportation bookings that go with the collection.')
+    notes = serializers.IntegerField(help_text='Notes that go with the collection.')
+    checklists = serializers.IntegerField(help_text='Checklists that go with the collection.')
+    day_files = serializers.IntegerField(
+        help_text='Activities, trails and photos attached to the trip days or to Ideas that go with it.'
+    )
+    comments = serializers.IntegerField(help_text='Comments on the collection, including replies, that go with it.')
 
 
 class AddTravelersSerializer(serializers.Serializer):
@@ -169,7 +176,6 @@ class SharingInviteSerializer(_PersonSerializer):
 class GuestLinkSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     token = serializers.CharField(help_text='Add `?guest=<token>` to the collection page address to use the link.')
-    role = serializers.ChoiceField(choices=ROLES)
     label = serializers.CharField(allow_blank=True)
     expires_at = serializers.DateTimeField(allow_null=True)
     revoked_at = serializers.DateTimeField(allow_null=True)

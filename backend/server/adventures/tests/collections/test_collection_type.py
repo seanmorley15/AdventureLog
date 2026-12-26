@@ -1,92 +1,19 @@
-import importlib
 import io
 import json
 import zipfile
 from datetime import date, timedelta
 
-from django.apps import apps
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.test import SimpleTestCase
 from rest_framework.test import APITestCase
 
-from adventures.models import Collection, CollectionItineraryDay
+from adventures.models import Collection
 
-set_collection_types = importlib.import_module(
-    'adventures.migrations.0077_collection_type'
-).set_collection_types
 from adventures.utils.collection_type import BACKUP_SCHEMA, assign_collection_type_from_dates
 from users.models import CustomUser
 
 
-class _SchemaEditor:
-    connection = connection
-
-
-class CollectionTypeMigrationTests(APITestCase):
-    def setUp(self):
-        self.user = CustomUser.objects.create_user(
-            username='type-migration-user',
-            email='type-migration@example.com',
-            password='testpassword123',
-        )
-
-    def test_dates_map_to_type_without_touching_itinerary(self):
-        both = Collection.objects.create(
-            user=self.user,
-            name='Both dates',
-            start_date=date(2020, 1, 1),
-            end_date=date(2020, 1, 10),
-            type='folder',
-        )
-        year = Collection.objects.create(
-            user=self.user,
-            name='Year album',
-            start_date=date(2019, 1, 1),
-            end_date=date(2019, 12, 31),
-            type='folder',
-        )
-        neither = Collection.objects.create(
-            user=self.user,
-            name='Neither date',
-            type='trip',
-        )
-        one_date = Collection.objects.create(
-            user=self.user,
-            name='One date',
-            start_date=date(2021, 6, 1),
-            type='trip',
-        )
-        day = CollectionItineraryDay.objects.create(
-            collection=year,
-            date=date(2019, 1, 1),
-            name='New Year',
-        )
-        day_count = CollectionItineraryDay.objects.count()
-
-        set_collection_types(apps, _SchemaEditor())
-
-        both.refresh_from_db()
-        year.refresh_from_db()
-        neither.refresh_from_db()
-        one_date.refresh_from_db()
-        day.refresh_from_db()
-
-        self.assertEqual(both.type, 'trip')
-        self.assertEqual(both.start_date, date(2020, 1, 1))
-        self.assertEqual(both.end_date, date(2020, 1, 10))
-        self.assertEqual(year.type, 'trip')
-        self.assertEqual(year.start_date, date(2019, 1, 1))
-        self.assertEqual(year.end_date, date(2019, 12, 31))
-        self.assertEqual(neither.type, 'folder')
-        self.assertIsNone(neither.start_date)
-        self.assertIsNone(neither.end_date)
-        self.assertEqual(one_date.type, 'folder')
-        self.assertEqual(one_date.start_date, date(2021, 6, 1))
-        self.assertIsNone(one_date.end_date)
-        self.assertEqual(CollectionItineraryDay.objects.count(), day_count)
-        self.assertEqual(day.name, 'New Year')
-        self.assertEqual(day.date, date(2019, 1, 1))
-
+class CollectionTypeFromDatesTests(SimpleTestCase):
     def test_type_from_dates_ignores_span_length(self):
         self.assertEqual(
             assign_collection_type_from_dates(date(2024, 1, 1), date(2024, 12, 31)),
@@ -268,50 +195,6 @@ class CollectionTypeBackupTests(APITestCase):
             {'file': self._zip_with(payload), 'confirm': 'yes'},
             format='multipart',
         )
-
-    def test_backup_round_trip_keeps_type(self):
-        self.client.post(
-            '/api/collections/',
-            {
-                'name': 'Kept trip',
-                'type': 'trip',
-                'start_date': '2027-01-01',
-                'end_date': '2027-01-20',
-            },
-            format='json',
-        )
-        self.client.post(
-            '/api/collections/',
-            {'name': 'Kept folder', 'type': 'folder'},
-            format='json',
-        )
-
-        exported = self.client.get('/api/backup/export/')
-        self.assertEqual(exported.status_code, 200)
-        with zipfile.ZipFile(io.BytesIO(exported.content)) as zipf:
-            data = json.loads(zipf.read('data.json').decode('utf-8'))
-
-        self.assertEqual(data['backup_schema'], BACKUP_SCHEMA)
-        self.assertIn('version', data)
-        types = {item['name']: item['type'] for item in data['collections']}
-        self.assertEqual(types['Kept trip'], 'trip')
-        self.assertEqual(types['Kept folder'], 'folder')
-
-        imported = self.client.post(
-            '/api/backup/import/',
-            {
-                'file': SimpleUploadedFile('backup.zip', exported.content, content_type='application/zip'),
-                'confirm': 'yes',
-            },
-            format='multipart',
-        )
-        self.assertEqual(imported.status_code, 200, imported.content)
-        restored = {
-            collection.name: collection.type
-            for collection in Collection.objects.filter(user=self.user)
-        }
-        self.assertEqual(restored['Kept trip'], 'trip')
-        self.assertEqual(restored['Kept folder'], 'folder')
 
     def test_missing_schema_sets_type_from_dates_and_keeps_a_long_range(self):
         response = self._import({

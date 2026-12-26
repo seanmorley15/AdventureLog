@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
-	import { getActivityColor, getActivityIcon, SPORT_TYPE_CHOICES } from '#lib';
+	import { getActivityColor, getActivityIcon, getActivityLabel } from '#lib';
 	import { formatDateInTimezone } from '#lib/dateUtils.js';
 	import { dateFormatFromUser } from '#lib/dateFormat.js';
 	import type { StravaActivity } from '#lib/types.js';
@@ -35,10 +35,7 @@
 	const dateFormat = $derived(dateFormatFromUser(page.data?.user));
 	const imperial = $derived(measurementSystem === 'imperial');
 	const zone = $derived(activity.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone);
-	const sportLabel = $derived(
-		SPORT_TYPE_CHOICES.find((choice) => choice.key === activity.sport_type)?.label ??
-			activity.sport_type
-	);
+	const sportLabel = $derived(getActivityLabel(activity.sport_type));
 	const providerUrl = $derived(
 		provider === 'endurain'
 			? activity.export_original

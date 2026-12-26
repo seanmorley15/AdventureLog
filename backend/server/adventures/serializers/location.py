@@ -11,9 +11,11 @@ from adventures.serializers.geo_fields import CoordinateSerializerMixin
 from adventures.services import travelers
 from adventures.services.place_creator import creator_deletable_ids
 from adventures.services.travelers import perspective_user
-from .activity import LocationVisitSerializer, TrailSerializer
+from .activity import (
+    LocationVisitSerializer, RatingSummarySerializer, TrailSerializer, rating_summary, shown_visit_ids,
+)
 from .common import _build_profile_pic_url
-from .media import AttachmentSerializer, MediaFieldsMixin
+from .media import AttachmentSerializer, LocationImageSerializer, MediaFieldsMixin
 
 class CategorySerializer(serializers.ModelSerializer):
     num_locations = serializers.SerializerMethodField()
@@ -75,6 +77,10 @@ ADDED_BY_HELP = (
     'null for everyone else.'
 )
 CAN_DELETE_HELP = 'Whether you may delete the place: you own it, or you added it and it is still only yours.'
+CAN_EDIT_HELP = (
+    'Whether you may change the place: you own it, or you can edit a collection it is in (owner or '
+    'editor). Only the owner changes `is_public`.'
+)
 
 
 def _in_collection(collection, user_id):
@@ -145,6 +151,31 @@ def can_delete_for_viewer(serializer, obj):
     return memo[obj.pk]
 
 
+def can_edit_for_viewer(serializer, obj):
+    """The place owner, or anyone who can edit a collection holding it (``IsOwnerOrSharedWithFullAccess``)."""
+    from adventures.access.audience import can_edit
+
+    request = serializer.context.get('request')
+    if request is None:
+        return False
+    viewer = getattr(request, 'user', None)
+    if viewer is not None and viewer.is_authenticated and obj.user_id == viewer.id:
+        return True
+    # ``audience_for_request`` caches each collection's answer for the request.
+    return any(can_edit(request, collection) for collection in obj.collections.all())
+
+
+def known_collections(serializer, instance, representation):
+    """Name only the collections the reader may know about (``visit_access.known_collection_ids``)."""
+    from adventures.services.visit_access import known_collection_ids
+
+    if 'collections' in representation:
+        representation['collections'] = [
+            str(pk) for pk in known_collection_ids(serializer.context.get('request'), instance)
+        ]
+    return representation
+
+
 class LocationListSerializer(MediaFieldsMixin, CoordinateSerializerMixin, serializers.ModelSerializer):
     """
     Lightweight serializer for location list endpoints (e.g. /filtered/).
@@ -158,14 +189,17 @@ class LocationListSerializer(MediaFieldsMixin, CoordinateSerializerMixin, serial
     created_by_you = serializers.SerializerMethodField()
     added_by = serializers.SerializerMethodField()
     can_delete = serializers.SerializerMethodField()
+    can_edit = serializers.SerializerMethodField()
     collections = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    rating_summary = serializers.SerializerMethodField()
 
     class Meta:
         model = Location
         fields = [
-            'id', 'name', 'rating', 'tags', 'location', 'is_public', 'collections',
+            'id', 'name', 'rating', 'rating_summary', 'tags', 'location', 'is_public', 'collections',
             'created_at', 'updated_at', 'images', 'link', 'longitude', 'latitude',
-            'is_visited', 'category', 'user', 'created_by_you', 'added_by', 'can_delete', 'price', 'price_currency',
+            'is_visited', 'category', 'user', 'created_by_you', 'added_by', 'can_delete', 'can_edit', 'price',
+            'price_currency',
         ]
         read_only_fields = fields
 
@@ -191,6 +225,10 @@ class LocationListSerializer(MediaFieldsMixin, CoordinateSerializerMixin, serial
     def get_created_by_you(self, obj):
         return is_created_by_viewer(self, obj)
 
+    @extend_schema_field(RatingSummarySerializer)
+    def get_rating_summary(self, obj):
+        return rating_summary(self, obj)
+
     @extend_schema_field(serializers.JSONField(allow_null=True, help_text=ADDED_BY_HELP))
     def get_added_by(self, obj):
         return added_by_for_viewer(self, obj)
@@ -198,6 +236,10 @@ class LocationListSerializer(MediaFieldsMixin, CoordinateSerializerMixin, serial
     @extend_schema_field(serializers.BooleanField(help_text=CAN_DELETE_HELP))
     def get_can_delete(self, obj):
         return can_delete_for_viewer(self, obj)
+
+    @extend_schema_field(serializers.BooleanField(help_text=CAN_EDIT_HELP))
+    def get_can_edit(self, obj):
+        return can_edit_for_viewer(self, obj)
 
     @extend_schema_field(serializers.JSONField(allow_null=True, help_text='The owner.'))
     def get_user(self, obj):
@@ -212,6 +254,9 @@ class LocationListSerializer(MediaFieldsMixin, CoordinateSerializerMixin, serial
             'public_profile': bool(getattr(obj.user, 'public_profile', False)),
             'profile_visibility': getattr(obj.user, 'profile_visibility', 'private'),
         }
+
+    def to_representation(self, instance):
+        return known_collections(self, instance, super().to_representation(instance))
 
 
 class LocationCategorySerializer(CategorySerializer):
@@ -243,20 +288,47 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
     created_by_you = serializers.SerializerMethodField(help_text='Whether you added the place (see `added_by` for who else is told).')
     added_by = serializers.SerializerMethodField()
     can_delete = serializers.SerializerMethodField()
+    can_edit = serializers.SerializerMethodField()
+    rating_summary = serializers.SerializerMethodField()
 
     class Meta:
         model = Location
         fields = [
-            'id', 'name', 'description', 'rating', 'tags', 'location', 
+            'id', 'name', 'description', 'rating', 'rating_summary', 'tags', 'location', 
             'is_public', 'collections', 'created_at', 'updated_at', 'images', 'link', 'longitude', 
-            'latitude', 'visits', 'is_visited', 'category', 'attachments', 'user', 'created_by_you', 'added_by', 'can_delete', 'city', 'country', 'region', 'trails',
+            'latitude', 'visits', 'is_visited', 'category', 'attachments', 'user', 'created_by_you', 'added_by', 'can_delete', 'can_edit', 'city', 'country', 'region', 'trails',
             'price', 'price_currency'
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at', 'user', 'created_by_you', 'added_by', 'can_delete', 'is_visited']
+        read_only_fields = [
+            'id', 'created_at', 'updated_at', 'user', 'created_by_you', 'added_by', 'can_delete', 'can_edit', 'is_visited',
+        ]
+
+    @extend_schema_field(LocationImageSerializer(many=True))
+    def get_images(self, instance):
+        """
+        The gallery: the location's own photos, then the photos of the visits the reader sees there
+        (``shown_visit_ids``), oldest visit first, each naming its visit. In a published story, the
+        photos of that trip's visits instead, everyone's (``gallery.story_visit_ids``, once per story).
+        Reads what ``optimize_locations`` loaded, so a list costs no query per photo.
+        """
+        from adventures.services.gallery import gallery_photos, story_visit_ids
+
+        if self.context.get('story_trip') is not None:
+            if '_story_visit_ids' not in self.context:
+                self.context['_story_visit_ids'] = story_visit_ids(self.context['story_trip'])
+            shown = self.context['_story_visit_ids']
+        else:
+            shown = shown_visit_ids(self, instance)
+        data = LocationImageSerializer(gallery_photos(instance, shown), many=True, context=self.context).data
+        return [photo for photo in data if photo is not None]
 
     @extend_schema_field(serializers.BooleanField())
     def get_created_by_you(self, instance):
         return is_created_by_viewer(self, instance)
+
+    @extend_schema_field(RatingSummarySerializer)
+    def get_rating_summary(self, instance):
+        return rating_summary(self, instance)
 
     @extend_schema_field(serializers.JSONField(allow_null=True, help_text=ADDED_BY_HELP))
     def get_added_by(self, instance):
@@ -265,6 +337,10 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
     @extend_schema_field(serializers.BooleanField(help_text=CAN_DELETE_HELP))
     def get_can_delete(self, instance):
         return can_delete_for_viewer(self, instance)
+
+    @extend_schema_field(serializers.BooleanField(help_text=CAN_EDIT_HELP))
+    def get_can_edit(self, instance):
+        return can_edit_for_viewer(self, instance)
 
     @extend_schema_field(PublicProfileSerializer(allow_null=True))
     def get_user(self, instance):
@@ -294,14 +370,14 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
             # Slim representation for nested contexts, but keep allowed fields
             fields_to_remove = [
                 'visits', 'attachments', 'trails', 'collections',
-                'user', 'created_by_you', 'added_by', 'can_delete', 'city', 'country', 'region'
+                'user', 'created_by_you', 'added_by', 'can_delete', 'can_edit', 'city', 'country', 'region'
             ]
             for field in fields_to_remove:
                 # Keep field if explicitly allowed for nested mode
                 if field not in allowed_nested_fields:
                     representation.pop(field, None)
 
-        return representation
+        return known_collections(self, instance, representation)
 
 
     def validate_collections(self, collections):
@@ -311,15 +387,12 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
             return collections
             
         user = self.context['request'].user
-        # A guest link has no account: the view checks it may edit each collection (``can_edit``),
-        # and a place it creates belongs to the collection's owner.
-        guest = not getattr(user, 'is_authenticated', False)
 
         # Get the location being updated (if this is an update operation)
         if self.instance:
             location_owner = getattr(self.instance, 'user', None)
         else:
-            location_owner = list(collections)[0].user if guest else user
+            location_owner = user
         
         # For updates, we need to check if collections are being added or removed
         current_collections = set(self.instance.collections.all()) if self.instance else set()
@@ -332,7 +405,7 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
         for collection in collections_to_add:
             
             # Check if user has permission to use this collection
-            user_has_shared_access = guest or collection.shared_with.filter(id=user.id).exists()
+            user_has_shared_access = collection.shared_with.filter(id=user.id).exists()
 
             if collection.user != user and not user_has_shared_access:
                 raise serializers.ValidationError(
@@ -360,14 +433,11 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
                             "Location cannot be added to collection unless the location owner has shared access to the collection."
                         )
         
-        # Links to collections the requester cannot open are kept by the view, not removed.
+        # Links to collections the requester is not told about are kept by the view, not removed.
         if collections_to_remove:
-            from adventures.access.audience import readable_collections_q
-            openable = set(
-                Collection.objects.filter(pk__in=[c.pk for c in collections_to_remove])
-                .filter(readable_collections_q(self.context['request']))
-            )
-            collections_to_remove = collections_to_remove & openable
+            from adventures.services.visit_access import known_collection_ids
+            known = set(known_collection_ids(self.context['request'], self.instance))
+            collections_to_remove = {c for c in collections_to_remove if c.pk in known}
 
         # Validate collections being removed - allow if user owns the collection OR owns the location
         for collection in collections_to_remove:
@@ -388,10 +458,6 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
         if category_data:
             user = self.context['request'].user
             name = category_data.get('name', '').strip()
-            if not getattr(user, 'is_authenticated', False):
-                # A guest link has no categories; the place owner's is picked on save.
-                category_data['name'] = name.lower()
-                return category_data
             # The UI only shows display names, so a client may send "Tours & Activities" for
             # the category named "tour". Match either, ignoring case, before creating one (#1307).
             categories = Category.objects.filter(user=user)
@@ -476,13 +542,9 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
 
-        # Handle category - ONLY allow the location owner to change categories
-        user = self.context['request'].user
-        if category_data and instance.user == user:
-            # Only the owner can set categories
-            category = self.get_or_create_category(category_data)
-            instance.category = category
-        # If not the owner, ignore category changes
+        # A place only uses its owner's categories, whoever edits it (the view checks they may).
+        if category_data:
+            instance.category = self.get_or_create_category(category_data, owner=instance.user)
 
         # Save the location first so that user-supplied field values (including
         # is_public) are persisted before the m2m_changed signal fires.
@@ -513,7 +575,14 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
         visit they may not see (``visit_access``), is ignored, never adopted. Changing a visit
         they may not change is a 403 ``visit_not_editable``; sending it back unchanged is not.
         """
-        from adventures.services.visit_access import ensure_can_change_visit, visible_visit_ids
+        from adventures.services.day_plan.visit_sync import move_stop_to_visit
+        from adventures.services.visited import ensure_not_in_future
+        from adventures.services.visit_access import (
+            ensure_can_change_visit,
+            ensure_can_move_trip_visit,
+            ensure_visit_in_trip_dates,
+            visible_visit_ids,
+        )
 
         user = request.user
         existing = {visit.id: visit for visit in location.visits.all()}
@@ -531,9 +600,15 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
                 continue
             visit = existing.get(visit_id)
             if visit is None:
-                visit = Visit.objects.create(location=location, **visit_data)
-                # The owner default covers a guest link, which has no account to name.
-                if getattr(user, 'is_authenticated', False) and user.pk != location.user_id:
+                ensure_not_in_future(
+                    visit_data.get('start_date'), visit_data.get('timezone'), end=visit_data.get('end_date'),
+                )
+                ensure_visit_in_trip_dates(
+                    request, location, visit_data.get('start_date'), visit_data.get('end_date'),
+                    visit_data.get('timezone'),
+                )
+                visit = Visit.objects.create(location=location, created_by=travelers.account_of(user), **visit_data)
+                if user.pk != location.user_id:
                     travelers.set_travelers(visit, [user], user, fresh=True)
                 continue
             kept.add(visit.id)
@@ -541,9 +616,22 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
             if not changed:
                 continue
             ensure_can_change_visit(request, visit)
+            if changed.keys() & {'start_date', 'end_date', 'timezone'}:
+                ensure_can_move_trip_visit(request, visit)
+                ensure_not_in_future(
+                    visit_data.get('start_date', visit.start_date), visit_data.get('timezone', visit.timezone),
+                    end=visit_data.get('end_date', visit.end_date),
+                )
+                ensure_visit_in_trip_dates(
+                    request, location, visit_data.get('start_date', visit.start_date),
+                    visit_data.get('end_date', visit.end_date), visit_data.get('timezone', visit.timezone),
+                    visit.collection,
+                )
             for attr, value in changed.items():
                 setattr(visit, attr, value)
             visit.save()
+            if changed.keys() & {'start_date', 'end_date', 'timezone'}:
+                move_stop_to_visit(visit)
         for visit_id, visit in existing.items():
             if visit_id not in kept:
                 travelers.detach_if_traveler(visit, user)
@@ -568,7 +656,8 @@ class MapPinSerializer(CoordinateSerializerMixin, serializers.ModelSerializer):
 
 # --- Requests and responses of the location endpoints ------------------------------------
 
-LOCATION_ORDERING = ['name', '-name', 'updated_at', '-updated_at', 'date', '-date', 'rating', '-rating']
+LOCATION_ORDERING = ['name', '-name', 'updated_at', '-updated_at', 'date', '-date', 'rating', '-rating',
+                     'created_at', '-created_at']
 
 
 class LocationListQuerySerializer(serializers.Serializer):
@@ -583,6 +672,16 @@ class LocationListQuerySerializer(serializers.Serializer):
         required=False, allow_null=True, default=None,
         help_text='`true`: only places in at least one collection. `false`: only places in none.',
     )
+    q = serializers.CharField(
+        required=False, allow_blank=True,
+        help_text='Only places whose name, description or address contains this text (case-insensitive).',
+    )
+    country = serializers.CharField(
+        required=False, allow_blank=True, help_text='Only places in this country, by its two-letter code (e.g. `FR`).'
+    )
+    region = serializers.CharField(
+        required=False, allow_blank=True, help_text='Only places in this region, by its id (e.g. `FR-IDF`).'
+    )
     ownership = serializers.ChoiceField(
         choices=['all', 'owned', 'shared'], default='all',
         help_text='`owned`: only locations you own. `shared`: only ones owned by someone else that you travelled '
@@ -590,8 +689,8 @@ class LocationListQuerySerializer(serializers.Serializer):
     )
     ordering = serializers.ChoiceField(
         choices=LOCATION_ORDERING, default='-updated_at',
-        help_text='`date` sorts by the latest visit you travelled on and `rating` by rating; places without one '
-        'come last.',
+        help_text='`date` sorts by the latest visit you travelled on and `rating` by the average of its visit '
+        "ratings, else the location's own rating (`rating_summary`); places without one come last.",
     )
 
 
@@ -628,6 +727,9 @@ class DuplicateMatchSerializer(serializers.Serializer):
     latitude = serializers.FloatField(allow_null=True)
     longitude = serializers.FloatField(allow_null=True)
     category = CategorySerializer(allow_null=True)
+    owner = serializers.UUIDField(
+        help_text="The owner's uuid. Adding it to a collection needs them to own it or be a member."
+    )
     is_visited = serializers.BooleanField(help_text='You travelled on a visit here that has started.')
     visit_count = serializers.IntegerField()
     score = serializers.FloatField(help_text='How likely it is the same place, 0 to 1.')

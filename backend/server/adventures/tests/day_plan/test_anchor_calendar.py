@@ -102,8 +102,10 @@ class ShiftTests(DayPlanTestBase):
         # An ambiguous fall-back hour (2026-10-25 02:30) takes the first offset.
         ambiguous = shift_datetime(datetime(2026, 10, 24, 2, 30, tzinfo=paris).astimezone(timezone.utc), 1, 'Europe/Paris')
         self.assertEqual(ambiguous.astimezone(paris).utcoffset().total_seconds(), 7200)
-        # All-day values move by whole dates.
-        self.assertEqual(shift_datetime(utc(2026, 3, 28), 2, 'Europe/Paris'), utc(2026, 3, 30))
+        # All-day values (UTC midnight, no zone) move by whole dates.
+        self.assertEqual(shift_datetime(utc(2026, 3, 28), 2), utc(2026, 3, 30))
+        # With a zone, UTC midnight is a clock time (01:00 in Paris) and keeps it across the change.
+        self.assertEqual(shift_datetime(utc(2026, 3, 28), 2, 'Europe/Paris'), utc(2026, 3, 29, 23))
 
     def test_overnight_flight_keeps_both_zones(self):
         flight = Transportation.objects.create(

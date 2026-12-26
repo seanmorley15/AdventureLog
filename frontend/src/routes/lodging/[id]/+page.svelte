@@ -11,6 +11,7 @@
 	import TextBoxOutline from '~icons/mdi/text-box-outline';
 	import ImageMultiple from '~icons/mdi/image-multiple-outline';
 	import Paperclip from '~icons/mdi/paperclip';
+	import ArrowLeft from '~icons/mdi/arrow-left';
 	import DetailHeader from '#lib/components/detail/DetailHeader.svelte';
 	import DetailCard from '#lib/components/detail/DetailCard.svelte';
 	import DetailFact from '#lib/components/detail/DetailFact.svelte';
@@ -31,7 +32,7 @@
 	import OpenInNew from '~icons/mdi/open-in-new';
 	import CashMultiple from '~icons/mdi/cash-multiple';
 	import CardAccountDetails from '~icons/mdi/card-account-details';
-	import { dateFormatFromUser } from '#lib/dateFormat.js';
+	import { dateFormatFromUser, formatDisplayDateTime } from '#lib/dateFormat.js';
 	import LodgingModal from '#lib/components/lodging/LodgingModal.svelte';
 	import { DEFAULT_CURRENCY, formatMoney, toMoneyValue } from '#lib/money.js';
 	import ExternalMapLinks from '#lib/components/shared/ExternalMapLinks.svelte';
@@ -96,7 +97,7 @@
 			if (!dateStr || isAllDayEntry(dateStr, timezone)) return null;
 			const dt = DateTime.fromISO(dateStr, { zone: timezone ?? 'UTC' });
 			if (!dt.isValid) return null;
-			return dt.setZone(localTimeZone).toLocaleString(DateTime.DATETIME_MED);
+			return formatDisplayDateTime(dt.toUTC().toISO(), dateFormat, localTimeZone);
 		};
 
 		const inLocal = formatLocal(checkIn);
@@ -160,10 +161,7 @@
 </script>
 
 {#if notFound}
-	<DetailNotFound
-		title={$t('adventures.lodging_not_found')}
-		description={$t('adventures.location_not_found_desc')}
-	/>
+	<DetailNotFound title={$t('adventures.lodging_not_found')} />
 {/if}
 
 {#if isEditModalOpen}
@@ -189,6 +187,17 @@
 {/if}
 
 {#if lodging}
+	{#if lodging.collection && lodging.collection_name}
+		<div class="mx-auto max-w-7xl px-4 pt-3 sm:px-6">
+			<a
+				href="/collections/{lodging.collection}"
+				class="link link-hover inline-flex items-center gap-1 text-sm text-base-content/70"
+			>
+				<ArrowLeft class="h-4 w-4" aria-hidden="true" />
+				{lodging.collection_name}
+			</a>
+		</div>
+	{/if}
 	<DetailHeader
 		title={lodging.name}
 		emoji={getLodgingIcon(lodging.type)}
@@ -252,7 +261,7 @@
 						</DetailMapPin>
 						{#snippet footer()}
 							<div class="flex flex-wrap items-center justify-between gap-3">
-								<span class="font-mono text-sm text-base-content/80">
+								<span class="font-mono text-sm text-base-content/70">
 									{lodging?.latitude}, {lodging?.longitude}
 								</span>
 								<ExternalMapLinks
@@ -300,7 +309,7 @@
 							/>
 						{/if}
 						{#if showLocalStayTime || nights}
-							<p class="-mt-1 pl-12 text-sm text-base-content/70">
+							<p class="-mt-1 ps-12 text-sm text-base-content/70">
 								{#if nights}
 									{$t('detail.nights', { values: { count: nights } })}
 								{/if}
@@ -360,8 +369,6 @@
 {/if}
 
 <svelte:head>
-	<title>
-		{data.props.lodging && data.props.lodging.name ? `${data.props.lodging.name}` : 'Lodging'}
-	</title>
+	<title>{data.props.lodging?.name || $t('adventures.lodging')} · AdventureLog</title>
 	<meta name="description" content="View lodging details" />
 </svelte:head>

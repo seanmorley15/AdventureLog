@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
-import type { Location, Collection } from '#lib/types.js';
+import type { Collection, CollectionInvite } from '#lib/types.js';
 import { buildCollectionShareMeta } from '#lib/shareMeta.server.js';
 const endpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
 
@@ -38,28 +38,42 @@ export const load = (async (event) => {
 			...(guestToken ? { 'X-Guest-Token': guestToken } : {})
 		}
 	});
-	if (!request.ok) {
+	const collection = request.ok ? ((await request.json()) as Collection) : null;
+
+	// Asked to join: the answer is given here, also when a public story or a guest link opens it.
+	const outside =
+		!collection || collection.audience?.role === 'public' || !!collection.audience?.is_guest;
+	const invites =
+		outside && event.locals.pendingInviteCount
+			? await djangoSessionJson<CollectionInvite[]>(event, '/api/collections/invitations/')
+			: null;
+	const invite = invites?.find((one) => one.collection === id.id) ?? null;
+
+	if (!collection) {
 		console.error('Failed to fetch adventure ' + id.id);
 		return {
 			props: {
 				adventure: null
 			},
+			invite,
+			// Said for any token that opens nothing, so it does not tell whether the collection exists.
+			guestLinkFailed: !!guestToken,
 			shareMeta: null
 		};
 	} else {
-		let collection = (await request.json()) as Collection;
-
 		return {
 			props: {
 				adventure: collection
 			},
+			invite,
+			guestLinkFailed: false,
 			shareMeta: buildCollectionShareMeta(collection, event.url.origin)
 		};
 	}
 }) satisfies PageServerLoad;
 
 import type { Actions } from '@sveltejs/kit';
-import { backendApiUrl, fetchCSRFToken } from '#lib/index.server.js';
+import { backendApiUrl, djangoSessionJson, fetchCSRFToken } from '#lib/index.server.js';
 import { GUEST_COOKIE } from '#lib/server/django-proxy.js';
 
 export const actions: Actions = {

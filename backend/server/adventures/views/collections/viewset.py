@@ -51,7 +51,7 @@ from core import pagination
 from core.exceptions import APIError
 from core.sync import ClientIdsMixin, ConditionalWritesMixin
 from core.serializers import validated
-from adventures.services import day_plan, traveler_previews, travelers
+from adventures.services import day_plan, notifications, traveler_previews, travelers
 from adventures.throttling import SharingPreviewThrottle
 from adventures.serializers.sharing import (
     BulkUnlinkPreviewSerializer,
@@ -85,7 +85,8 @@ from .sharing import SharingActionsMixin
     destroy=extend_schema(
         description='Owner only. Deletes the collection; records in it that belong to you stay. People who travelled '
         'to a place in it and can no longer reach it get their own copy with their visits. '
-        '`GET /api/collections/{id}/deletion-preview/` says who that would be and what would go with it.',
+        '`GET /api/collections/{id}/deletion-preview/` says who that would be and what would go with it. '
+        'Each member gets a `collection_deleted` notification.',
         responses={204: OpenApiResponse(description='Deleted.')},
     ),
 )
@@ -107,6 +108,12 @@ class CollectionViewSet(
     permission_classes = [CollectionShared]
     pagination_class = pagination.StandardResultsSetPagination
 
+    def perform_destroy(self, instance):
+        # Told first, while the members are still on it; the notices keep its name, not a link to it.
+        with transaction.atomic():
+            notifications.collection_deleted(instance, self.request)
+            instance.delete()
+
     @extend_schema(responses=CollectionDeletePreviewSerializer)
     @action(detail=True, methods=['get'], url_path='deletion-preview', throttle_classes=[SharingPreviewThrottle])
     def deletion_preview(self, request, pk=None):
@@ -114,11 +121,14 @@ class CollectionViewSet(
         Preview deleting a collection
 
         What `DELETE /api/collections/{id}/` would do, changing nothing: who would get their own
-        copy of which places, and what would go with the original places. Owner only.
+        copy of which places, what would go with the original places, and the bookings, notes,
+        checklists, day files and comments that are deleted with the collection. Locations are not
+        deleted: they stay in their owners' libraries. Owner only.
         """
         refuse_anonymous_preview(request)
         collection = self.get_object()
         summary = traveler_previews.release_summary(travelers.collections_release_plan([collection]), request.user)
+        summary.update(traveler_previews.collection_deletion_counts(collection))
         return preview_response(CollectionDeletePreviewSerializer(summary, context={'request': request}).data)
 
     @extend_schema(
@@ -355,7 +365,8 @@ class CollectionViewSet(
         if story_mode:
             # The story whitelist drops most of the member payload. Skip building the
             # expensive parts (Wanderer lookups, GeoJSON) rather than build and discard.
-            context = {**context, 'story': True, 'story_gpx': collection.story_group('gpx')}
+            # Its places show the photos of this trip's visits (``gallery.story_visit_ids``).
+            context = {**context, 'story': True, 'story_gpx': collection.story_group('gpx'), 'story_trip': collection}
         serializer = CollectionSerializer(collection, context=context)
         data = serializer.data
 

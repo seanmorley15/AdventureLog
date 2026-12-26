@@ -3,6 +3,7 @@
 	import { htmlToText } from '#lib/markdown.js';
 	import { t } from 'svelte-i18n';
 	import { page } from '$app/state';
+	import { formatDistance } from '#lib';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 
 	// Icons (only those used)
@@ -21,12 +22,6 @@
 	let { trail, measurementSystem = 'metric' }: Props = $props();
 
 	const dateFormat = $derived(dateFormatFromUser(page.data?.user));
-
-	function getDistance(meters: number) {
-		return measurementSystem === 'imperial'
-			? `${(meters * 0.000621371).toFixed(2)} mi`
-			: `${(meters / 1000).toFixed(2)} km`;
-	}
 
 	function getElevation(meters: number) {
 		return measurementSystem === 'imperial'
@@ -71,15 +66,15 @@
 						<div class="grid grid-cols-2 gap-3">
 							<div class="flex items-center gap-2 text-sm">
 								<MapPin class="w-3 h-3 text-base-content/60" />
-								<span class="text-base-content/80">
-									{getDistance(trail.wanderer_data.distance)}
+								<span class="text-base-content/70">
+									{formatDistance(measurementSystem, trail.wanderer_data.distance)}
 								</span>
 							</div>
 
 							{#if trail.wanderer_data.duration > 0}
 								<div class="flex items-center gap-2 text-sm">
 									<Clock class="w-3 h-3 text-base-content/60" />
-									<span class="text-base-content/80">
+									<span class="text-base-content/70">
 										{getDuration(trail.wanderer_data.duration)}
 									</span>
 								</div>
@@ -88,7 +83,7 @@
 							{#if trail.wanderer_data.elevation_gain > 0}
 								<div class="flex items-center gap-2 text-sm">
 									<TrendingUp class="w-3 h-3 text-base-content/60" />
-									<span class="text-base-content/80">
+									<span class="text-base-content/70">
 										{getElevation(trail.wanderer_data.elevation_gain)}
 										{$t('adventures.gain')}
 									</span>
@@ -97,7 +92,7 @@
 
 							<div class="flex items-center gap-2 text-sm">
 								<Calendar class="w-3 h-3 text-base-content/60" />
-								<span class="text-base-content/80">
+								<span class="text-base-content/70">
 									{formatDate(trail.wanderer_data.date)}
 								</span>
 							</div>
@@ -116,7 +111,7 @@
 								</span>
 
 								{#if trail.wanderer_data.like_count > 0}
-									<div class="flex items-center gap-1 text-xs text-base-content/60">
+									<div class="flex items-center gap-1 text-xs text-base-content/70">
 										<Users class="w-3 h-3" />
 										{$t('adventures.likes')}: {trail.wanderer_data.like_count}
 									</div>
@@ -133,7 +128,7 @@
 
 						<!-- Location -->
 						{#if trail.wanderer_data.location}
-							<div class="text-xs text-base-content/60 flex items-center gap-1">
+							<div class="text-xs text-base-content/70 flex items-center gap-1">
 								<MapPin class="w-3 h-3" />
 								{trail.wanderer_data.location}
 							</div>
@@ -141,7 +136,7 @@
 
 						<!-- Photos -->
 						{#if trail.wanderer_data.photos?.length > 0}
-							<div class="flex items-center gap-1 text-xs text-base-content/60">
+							<div class="flex items-center gap-1 text-xs text-base-content/70">
 								<Camera class="w-3 h-3" />
 								{$t('adventures.photos')}: {trail.wanderer_data.photos.length}
 							</div>

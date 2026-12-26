@@ -39,6 +39,7 @@ from adventures.serializers import (
 )
 from adventures.serializers.day_plan import (
     AutoGenerateResultSerializer,
+    DayChangeSerializer,
     DayDeleteQuerySerializer,
     DayInsertSerializer,
     DayMoveSerializer,
@@ -50,6 +51,8 @@ from adventures.serializers.day_plan import (
     LogDayResultSerializer,
     LogItemResultSerializer,
     LogVisitSerializer,
+    MarkStopsResultSerializer,
+    MarkStopsSerializer,
     PlanByDaysSerializer,
     PlanStateSerializer,
     PlanStateWithDaySerializer,
@@ -59,6 +62,7 @@ from adventures.serializers.day_plan import (
 )
 from adventures.services import day_plan, travelers
 from adventures.services.activity_log import record_activity
+from adventures.services.day_plan.changes import collect_moves
 from adventures.services.day_plan.files import location_stops_on_day, serialize_day_files
 from adventures.services.day_plan.legacy import auto_generate_itinerary, reorder_itinerary_items
 from adventures.views.mixins import COLLECTION_ID_PARAMETER, CollectionScopedMixin
@@ -90,6 +94,11 @@ def _record_item_move(request, item):
         day_index=item.day.index if item.day_id else None,
         is_global=item.is_global,
     )
+
+
+def _moved_body(moved):
+    """The ``moved`` list a day change answers with (``collect_moves``)."""
+    return {'moved': [record.as_dict() for record in moved]}
 
 
 def _record_anchor_change(request, collection, before):
@@ -135,7 +144,9 @@ class _DayPlanViewMixin(CollectionScopedMixin):
     retrieve=extend_schema(summary='Get an itinerary item'),
     destroy=extend_schema(
         summary='Remove an itinerary item',
-        description='Removes the placement, not the record. Visits it logged stay unless `confirm_delete_visits`.',
+        description='Removes the placement, not the record: a visit it was marked visited with stays in the trip. '
+        'With `confirm_delete_visits` the location owner also deletes that visit, for everyone; anyone else gets '
+        'a 403 and the stop stays.',
         parameters=[ItemDeleteQuerySerializer],
     ),
 )
@@ -225,6 +236,8 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
             start_time=params.get('start_time'),
             end_time=params.get('end_time'),
             timezone_name=params.get('timezone') or None,
+            # Left out, a booking keeps its length (or takes it from its dates); sent, it is the span.
+            span_given='span_end_index' in params,
         )
         item = CollectionItineraryItem.objects.select_related('day', 'content_type').get(pk=item.pk)
         response_data = dict(self.get_serializer(item).data)
@@ -317,12 +330,16 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
         if 'timezone' in changes:
             changes['timezone'] = changes['timezone'] or None
         if changes:
+            old_times = (instance.start_time, instance.end_time, instance.timezone)
             serializer = self.get_serializer(instance, data=changes, partial=True)
             serializer.is_valid(raise_exception=True)
             serializer.save()
             instance.refresh_from_db()
             if instance.day_id and ('start_time' in changes or 'end_time' in changes):
                 day_plan.write_object_dates(instance, instance.collection.start_date)
+            if instance.day_id:
+                # A visited stop's visit takes its new times.
+                day_plan.follow_stop_times(instance, old_times)
 
         instance = CollectionItineraryItem.objects.select_related('day', 'content_type').get(pk=instance.pk)
         response_data = dict(self.get_serializer(instance).data)
@@ -337,13 +354,18 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
     @transaction.atomic
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        if validated(ItemDeleteQuerySerializer, request.query_params)['confirm_delete_visits'] and instance.logged_visit_id:
-            visit = instance.logged_visit
-            if IsOwnerOrSharedWithFullAccess().has_object_permission(request, self, visit):
-                travelers.detach_if_traveler(visit, request.user)
+        delete_visit = (
+            validated(ItemDeleteQuerySerializer, request.query_params)['confirm_delete_visits']
+            and instance.logged_visit_id
+        )
         collection = instance.collection
         bucket = (instance.day_id, instance.is_global)
-        instance.delete()
+        with transaction.atomic():
+            if delete_visit:
+                # Only the location owner deletes it, for everyone; anyone else gets a 403 and
+                # the stop stays. Without the flag the visit stays in the trip.
+                travelers.remove_or_delete(instance.logged_visit, request.user, for_everyone=True)
+            instance.delete()
         if day_plan.is_day_based(collection):
             day_plan.compact_bucket(collection, *bucket)
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -375,14 +397,48 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
         self.get_editable_collection()
         data = validated(LogVisitSerializer, request.data)
         visit, created = day_plan.log_visited(
-            item, data.get('date'), data.get('traveler_uuids'), request,
+            item, data.get('date'), data.get('traveler_uuids'), request, data.get('timezone'),
         )
         item.refresh_from_db()
+        states = travelers.trip_visit_of(item.collection, [visit.location_id], request)
         return Response({
             'item': self.get_serializer(item).data,
             'visit': VisitSerializer(visit, context=self.get_serializer_context()).data,
             'created': created,
+            'trip_visit': states.get(str(visit.location_id)),
         }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    @extend_schema(
+        request=MarkStopsSerializer,
+        responses={
+            200: MarkStopsResultSerializer,
+            400: OpenApiResponse(response=ValidationErrorSerializer, description='Invalid input (with `fields`).'),
+        },
+    )
+    @action(detail=False, methods=['post'], url_path='log-visits')
+    def log_visits(self, request, *args, **kwargs):
+        """
+        Log several stops as visited
+
+        Marks each stop visited on its own day, as Log a stop as visited does, with the same people
+        on every visit, and tells each of them once for all of it (as Log a day does). Each stop is
+        marked or not on its own: one already logged, or not on a day, is skipped, and one that cannot
+        be marked fails with its error code; the others are still marked.
+        """
+        collection = self.get_editable_collection()
+        data = validated(MarkStopsSerializer, request.data)
+        results = day_plan.mark_stops(
+            collection, data['items'], data.get('traveler_uuids'), request, data.get('timezone'),
+        )
+        marked = {row['item']: row.pop('visit') for row in results if row['result'] == 'marked'}
+        items = CollectionItineraryItem.objects.filter(pk__in=list(marked)).select_related('day', 'content_type')
+        context = self.get_serializer_context()
+        return Response({
+            'results': results,
+            'items': CollectionItineraryItemSerializer(items, many=True, context=context).data,
+            'visits': VisitSerializer(list(marked.values()), many=True, context=context).data,
+            'trip_visits': travelers.trip_visit_of(collection, {v.location_id for v in marked.values()}, request),
+        })
 
 
 @extend_schema(parameters=[COLLECTION_ID_PARAMETER])
@@ -415,8 +471,9 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
         """
         params = validated(DayInsertSerializer, request.data)
         collection = self.get_editable_collection()
-        day = day_plan.insert_day(collection, params.get('position'), params.get('name'), params.get('description'))
-        return self._state_response(collection, {'day': str(day.pk)}, status.HTTP_201_CREATED)
+        with collect_moves() as moved:
+            day = day_plan.insert_day(collection, params.get('position'), params.get('name'), params.get('description'))
+        return self._state_response(collection, {'day': str(day.pk), **_moved_body(moved)}, status.HTTP_201_CREATED)
 
     @extend_schema(parameters=[DAY_PATH_PARAMETER], request=CollectionItineraryDaySerializer,
                    responses=CollectionItineraryDaySerializer)
@@ -436,7 +493,7 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
 
     @extend_schema(
         parameters=[DAY_PATH_PARAMETER, DayDeleteQuerySerializer],
-        responses={200: PlanStateSerializer, 400: OpenApiResponse(
+        responses={200: DayChangeSerializer, 400: OpenApiResponse(
             description='`destination_required` (with `item_count`) when the day has stops and no `destination`.'
         )},
     )
@@ -449,11 +506,12 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
         """
         params = validated(DayDeleteQuerySerializer, request.query_params)
         collection = self.get_editable_collection()
-        day_plan.delete_day(
-            collection, pk, destination=params.get('destination'),
-            target_day_id=str(params['target_day']) if params.get('target_day') else None,
-        )
-        return self._state_response(collection)
+        with collect_moves() as moved:
+            day_plan.delete_day(
+                collection, pk, destination=params.get('destination'),
+                target_day_id=str(params['target_day']) if params.get('target_day') else None,
+            )
+        return self._state_response(collection, _moved_body(moved))
 
     @extend_schema(parameters=[DAY_PATH_PARAMETER], request=None, responses={201: PlanStateWithDaySerializer})
     @action(detail=True, methods=['post'])
@@ -464,10 +522,11 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
         Adds a copy of the day and its stops right after it.
         """
         collection = self.get_editable_collection()
-        day = day_plan.duplicate_day(collection, pk)
-        return self._state_response(collection, {'day': str(day.pk)}, status.HTTP_201_CREATED)
+        with collect_moves() as moved:
+            day = day_plan.duplicate_day(collection, pk)
+        return self._state_response(collection, {'day': str(day.pk), **_moved_body(moved)}, status.HTTP_201_CREATED)
 
-    @extend_schema(parameters=[DAY_PATH_PARAMETER], request=DayMoveSerializer, responses=PlanStateSerializer)
+    @extend_schema(parameters=[DAY_PATH_PARAMETER], request=DayMoveSerializer, responses=DayChangeSerializer)
     @action(detail=True, methods=['post'])
     def move(self, request, collection_id=None, pk=None):
         """
@@ -479,14 +538,15 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
         collection = self.get_editable_collection()
         day = day_plan.get_day(collection, pk)
         from_index = day.index
-        day_plan.move_day(collection, day.pk, position)
+        with collect_moves() as moved:
+            day_plan.move_day(collection, day.pk, position)
         day.refresh_from_db()
         if day.index != from_index:
             record_activity(
                 collection, request, CollectionActivity.Verb.DAY_MOVED,
                 day=str(day.pk), name=day.name, from_index=from_index, to_index=day.index,
             )
-        return self._state_response(collection)
+        return self._state_response(collection, _moved_body(moved))
 
     @extend_schema(
         parameters=[DAY_PATH_PARAMETER],
@@ -511,7 +571,9 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
         collection = self.get_editable_collection()
         day = day_plan.get_day(collection, pk)
         data = validated(LogVisitSerializer, request.data)
-        logged = day_plan.log_day(collection, day, data.get('date'), data.get('traveler_uuids'), request)
+        logged = day_plan.log_day(
+            collection, day, data.get('date'), data.get('traveler_uuids'), request, data.get('timezone'),
+        )
         refreshed = CollectionItineraryItem.objects.filter(pk__in=[i.pk for i in logged]) \
             .select_related('day', 'content_type', 'logged_visit').prefetch_related('item')
         needs_stop = []
@@ -522,6 +584,7 @@ class CollectionDayViewSet(_DayPlanViewMixin, mixins.ListModelMixin, viewsets.Ge
             'items': CollectionItineraryItemSerializer(refreshed, many=True, context=context).data,
             'visits': VisitSerializer([i.logged_visit for i in refreshed], many=True, context=context).data,
             'activities_need_stop': needs_stop,
+            'trip_visits': travelers.trip_visit_of(collection, {i.object_id for i in refreshed}, request),
         }
         body.update(serialize_day_files(collection, context))
         return Response(body)
@@ -619,7 +682,7 @@ class ItineraryViewSet(_DayPlanViewMixin, viewsets.GenericViewSet):
 
     @extend_schema(
         request=DurationSerializer,
-        responses={200: PlanStateSerializer, 400: OpenApiResponse(
+        responses={200: DayChangeSerializer, 400: OpenApiResponse(
             description='`destination_required` (with `day_indexes`) when removed days have stops.'
         )},
     )
@@ -642,30 +705,32 @@ class ItineraryViewSet(_DayPlanViewMixin, viewsets.GenericViewSet):
                     'end_date follows from the start date and the day count. Send day_count instead.', code='invalid'
                 )
         before = collection.start_date
-        day_plan.set_duration(
-            collection,
-            params['day_count'],
-            anchor=anchor,
-            destination=params.get('destination'),
-            target_day_id=str(params['target_day']) if params.get('target_day') else None,
-            timezone_name=params.get('timezone') or None,
-        )
+        with collect_moves() as moved:
+            day_plan.set_duration(
+                collection,
+                params['day_count'],
+                anchor=anchor,
+                destination=params.get('destination'),
+                target_day_id=str(params['target_day']) if params.get('target_day') else None,
+                timezone_name=params.get('timezone') or None,
+            )
         _record_anchor_change(request, collection, before)
-        return self._state_response(collection)
+        return self._state_response(collection, _moved_body(moved))
 
-    @extend_schema(request=ShiftSerializer, responses=PlanStateSerializer)
+    @extend_schema(request=ShiftSerializer, responses=DayChangeSerializer)
     @action(detail=False, methods=['post'])
     def shift(self, request, collection_id=None):
         """
         Move the trip's dates
 
         Shifts a dated trip by `days`, or to a new `start_date`. Days, order and times stay;
-        visits already logged do not move.
+        lodging, transportation and the visits of visited stops move with their days (`moved`).
         """
         params = validated(ShiftSerializer, request.data)
         collection = self.get_editable_collection()
         before = collection.start_date
-        day_plan.shift_anchor(collection, days=params.get('days'), start_date=params.get('start_date'))
+        with collect_moves() as moved:
+            day_plan.shift_anchor(collection, days=params.get('days'), start_date=params.get('start_date'))
         _record_anchor_change(request, collection, before)
-        return self._state_response(collection)
+        return self._state_response(collection, _moved_body(moved))
 

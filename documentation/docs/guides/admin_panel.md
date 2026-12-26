@@ -1,6 +1,6 @@
 # Admin Panel
 
-The admin panel is where server admins manage users, sign-in providers, invitations, and the data behind the app. Open it from **Settings → Admin → Launch Administration Panel**, or go to `/admin` on your backend address. On Standard Deployment that's the same domain as the app, for example `https://adventurelog.example.com/admin`.
+The admin panel is where server admins manage users, sign-in providers, invitations, and the data behind the app. Open it from **Settings → Administration → Open admin panel**, or go to `/admin` on your backend address. On Standard Deployment that's the same domain as the app, for example `https://adventurelog.example.com/admin`.
 
 ## Who can open it
 

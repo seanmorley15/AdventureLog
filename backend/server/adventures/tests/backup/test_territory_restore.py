@@ -9,7 +9,7 @@ from adventures.models import Location
 from adventures.utils.collection_type import BACKUP_SCHEMA
 from core.geo import make_point
 from users.models import CustomUser
-from worldtravel.models import City, CityAlias, Country, Region, VisitedCity
+from worldtravel.models import City, CityAlias, Country, Region, VisitedCity, VisitedRegion
 
 
 class RestoreTerritoryTests(APITestCase):
@@ -56,6 +56,21 @@ class RestoreTerritoryTests(APITestCase):
         self._restore(visited_cities=[{'city': 'US-PR-3'}])
 
         self.assertEqual(list(VisitedCity.objects.filter(user=self.user).values_list('city_id', flat=True)), ['US-PR-3'])
+
+    def test_visited_sources_are_restored_and_older_backups_are_manual(self):
+        self._restore(
+            visited_cities=[{'city': 'PR-SJ-1', 'source': 'auto'}, {'city': 'US-AL-1'}],
+            visited_regions=[{'region': 'PR-SJ', 'source': 'auto'}, {'region': 'US-AL', 'source': 'bogus'}],
+        )
+
+        self.assertEqual(
+            dict(VisitedCity.objects.filter(user=self.user).values_list('city_id', 'source')),
+            {'PR-SJ-1': 'auto', 'US-AL-1': 'manual'},
+        )
+        self.assertEqual(
+            dict(VisitedRegion.objects.filter(user=self.user).values_list('region_id', 'source')),
+            {'PR-SJ': 'auto', 'US-AL': 'manual'},
+        )
 
     def test_a_visit_to_a_city_that_never_existed_is_skipped(self):
         summary = self._restore(visited_cities=[{'city': 'US-PR-999'}])

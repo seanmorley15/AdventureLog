@@ -1,7 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 
 import type { Actions, PageServerLoad } from './$types';
-import { BACKGROUND_COOKIE, getRandomBackground, getRandomQuote } from '#lib';
 import {
 	csrfFail,
 	djangoBrowserFetch,
@@ -15,6 +14,7 @@ import {
 	setSessionFromResponse,
 	signupLegalRequired
 } from '#lib/index.server.js';
+import { authScene } from '#lib/server/auth-scene.js';
 import { hasPendingAllauthFlow } from '#lib/server/allauth-flows.js';
 import { getInviteKeyFromUrl, prepareInviteSignup } from '#lib/server/invite-signup.js';
 
@@ -30,21 +30,16 @@ export const load: PageServerLoad = async (event) => {
 	const authConfig = await fetchAuthConfig(event.fetch, serverEndpoint);
 	const passwordPolicy = authConfig.password_policy;
 	const signupLegalLinks = authConfig.legal_links;
-	const quote = getRandomQuote();
-	const background = getRandomBackground(event.cookies.get(BACKGROUND_COOKIE));
 	const inviteAllowsSignup = inviteSignup?.valid === true;
 
 	return {
-		props: {
-			is_disabled: inviteAllowsSignup ? false : !authConfig.registration.enabled,
-			is_disabled_message: authConfig.registration.message,
-			invite_key: inviteKey || null,
-			inviteSignup,
-			passwordPolicy,
-			signupLegalLinks,
-			quote,
-			background
-		}
+		is_disabled: inviteAllowsSignup ? false : !authConfig.registration.enabled,
+		is_disabled_message: authConfig.registration.message,
+		invite_key: inviteKey || null,
+		inviteSignup,
+		passwordPolicy,
+		signupLegalLinks,
+		scene: authScene(event.cookies)
 	};
 };
 

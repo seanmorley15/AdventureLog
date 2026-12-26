@@ -85,7 +85,7 @@ info:
     numbered days (`/api/collections/{id}/days/`) and **itinerary items** that place a location,
     lodging, transportation, note or checklist on a day, in the trip-wide list, or in Ideas
     (`/api/collections/{id}/itinerary-items/`). Collections can be shared with other users
-    (roles `editor` and `viewer`) and through guest links.
+    (roles `editor` and `viewer`) and, to read them, through guest links.
 
     ## Uploads and downloads
 
@@ -1708,8 +1708,19 @@ paths:
   /api/calendar/ics/:
     get:
       operationId: calendar_ics
-      description: Every event as an `.ics` file to import into a calendar app.
+      description: |-
+        Every event as an `.ics` file to import into a calendar app, or with `collection` only
+        that trip's or folder's. Times are written in each record's own time zone, and each
+        event links to its page in the app.
       summary: Download as iCalendar
+      parameters:
+      - in: query
+        name: collection
+        schema:
+          type: string
+          format: uuid
+        description: Only this collection's events (one you can open). Your whole
+          calendar by default.
       tags:
       - Calendar
       security:
@@ -1725,6 +1736,13 @@ paths:
                 type: string
                 format: binary
           description: An iCalendar file.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
         '401':
           content:
             application/json:
@@ -3020,7 +3038,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PlanState'
+                $ref: '#/components/schemas/DayChange'
           description: ''
         '400':
           description: '`destination_required` (with `item_count`) when the day has
@@ -3218,7 +3236,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PlanState'
+                $ref: '#/components/schemas/DayChange'
           description: ''
         '400':
           content:
@@ -3545,8 +3563,9 @@ paths:
           description: The resource does not exist, or you cannot see it (`not_found`).
     delete:
       operationId: collections_itinerary_items_destroy
-      description: Removes the placement, not the record. Visits it logged stay unless
-        `confirm_delete_visits`.
+      description: 'Removes the placement, not the record: a visit it was marked visited
+        with stays in the trip. With `confirm_delete_visits` the location owner also
+        deletes that visit, for everyone; anyone else gets a 403 and the stop stays.'
       summary: Remove an itinerary item
       parameters:
       - in: path
@@ -3561,9 +3580,9 @@ paths:
         schema:
           type: boolean
           default: false
-        description: Also take you off the visit this item logged; it is deleted when
-          you were its only traveler (or, for the location owner, when nobody travelled
-          on it). A visit you are not on is left as it is.
+        description: Also delete the visit this stop was marked visited with, for
+          everyone. Only the location owner may (else 403 `permission_denied`, and
+          the stop stays). Without it the visit stays in the trip.
       - in: path
         name: id
         schema:
@@ -3680,6 +3699,74 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: The resource does not exist, or you cannot see it (`not_found`).
+  /api/collections/{collection_id}/itinerary-items/log-visits/:
+    post:
+      operationId: itinerary_items_log_visits
+      description: |-
+        Marks each stop visited on its own day, as Log a stop as visited does, with the same people
+        on every visit, and tells each of them once for all of it (as Log a day does). Each stop is
+        marked or not on its own: one already logged, or not on a day, is skipped, and one that cannot
+        be marked fails with its error code; the others are still marked.
+      summary: Log several stops as visited
+      parameters:
+      - in: path
+        name: collection_id
+        schema:
+          type: string
+          format: uuid
+        description: The collection id.
+        required: true
+      tags:
+      - Day plan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkStopsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MarkStopsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MarkStopsRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkStopsResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: Invalid input (with `fields`).
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
   /api/collections/{collection_id}/itinerary/auto-generate/:
     post:
       operationId: itinerary_auto_generate
@@ -3774,7 +3861,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PlanState'
+                $ref: '#/components/schemas/DayChange'
           description: ''
         '400':
           description: '`destination_required` (with `day_indexes`) when removed days
@@ -3937,7 +4024,7 @@ paths:
       operationId: itinerary_shift
       description: |-
         Shifts a dated trip by `days`, or to a new `start_date`. Days, order and times stay;
-        visits already logged do not move.
+        lodging, transportation and the visits of visited stops move with their days (`moved`).
       summary: Move the trip's dates
       parameters:
       - in: path
@@ -3970,7 +4057,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PlanState'
+                $ref: '#/components/schemas/DayChange'
           description: ''
         '400':
           content:
@@ -4228,7 +4315,8 @@ paths:
       description: Owner only. Deletes the collection; records in it that belong to
         you stay. People who travelled to a place in it and can no longer reach it
         get their own copy with their visits. `GET /api/collections/{id}/deletion-preview/`
-        says who that would be and what would go with it.
+        says who that would be and what would go with it. Each member gets a `collection_deleted`
+        notification.
       summary: Delete a collection
       parameters:
       - in: header
@@ -4559,7 +4647,9 @@ paths:
       operationId: collections_deletion_preview
       description: |-
         What `DELETE /api/collections/{id}/` would do, changing nothing: who would get their own
-        copy of which places, and what would go with the original places. Owner only.
+        copy of which places, what would go with the original places, and the bookings, notes,
+        checklists, day files and comments that are deleted with the collection. Locations are not
+        deleted: they stay in their owners' libraries. Owner only.
       summary: Preview deleting a collection
       parameters:
       - in: path
@@ -4668,8 +4758,8 @@ paths:
     post:
       operationId: collections_create_guest_link
       description: |-
-        Owner only. Anyone with the link can open the collection without an account, as an
-        `editor` or `viewer`, until it expires or is revoked. Returns the updated sharing
+        Owner only. Anyone with the link can read the collection without an account until it
+        expires or is revoked. Changing it needs an account and an invite. Returns the updated sharing
         settings with the new link's `token`. Refused while the server has public access off
         (`ALLOW_PUBLIC_ACCESS`).
       summary: Create a guest link
@@ -4799,8 +4889,9 @@ paths:
   /api/collections/{id}/invitation/accept/:
     post:
       operationId: collections_accept_invite
-      description: Joins the collection with the role you were invited with and returns
-        it as a card.
+      description: |-
+        Joins the collection with the role you were invited with and returns it as a card. The owner
+        gets an `invite_accepted` notification.
       summary: Accept an invitation
       parameters:
       - in: path
@@ -4853,6 +4944,7 @@ paths:
   /api/collections/{id}/invitation/decline/:
     post:
       operationId: collections_decline_invite
+      description: The owner gets an `invite_declined` notification.
       summary: Decline an invitation
       parameters:
       - in: path
@@ -5031,14 +5123,18 @@ paths:
     post:
       operationId: collections_leave
       description: |-
-        For members. Places you own that are in it stay yours and stay linked, and so do your visits
-        at places you still reach through another collection. You are taken off every visit at the
+        For members. Places you own that are in it stay yours, untouched, and leave it: the collection
+        keeps its own copy of each, owned by its owner, with its stops and the visits others were on there
+        (one you shared is split, and you keep your own on the original; on one only you were on, what
+        others added is deleted). Your visits at places you still reach through another collection stay
+        as they are. You are taken off every visit at the
         other locations in it; with `keep_copies` (the default) each of those you travelled to is
         first copied to your account, under its own name, with your visits, and with `take_uploads` (the
         default) the photos, files and activities you added to those visits are taken out of the originals,
         so they are only in your copies (other people's stay where they are).
         A visit you were the only traveler on is deleted, with what others added to it.
         `GET …/leave-preview/` says how many locations and such uploads that is, and `my_uploads`.
+        The owner gets a `member_left` notification.
       summary: Leave a collection
       parameters:
       - in: path
@@ -5374,10 +5470,11 @@ paths:
         owner and stay. They keep their history: each location in it they travelled
         to, do not own and reach through no other collection is copied to their account
         with their visits, and they are taken off the original visits. A visit they
-        were the only traveler on is deleted, with what others added to it. They get
-        a `collection_member_removed` notification saying how many locations were
-        copied. `GET …/members/{user_uuid}/removal-preview/` says what that would
-        be.'
+        were the only traveler on is deleted, with what others added to it. Locations
+        they own stay theirs and leave the collection, which keeps its own copy of
+        each (see `POST …/leave/`). They get a `collection_member_removed` notification
+        saying how many locations were copied. `GET …/members/{user_uuid}/removal-preview/`
+        says what that would be.'
       summary: Remove a member
       parameters:
       - in: header
@@ -5808,7 +5905,8 @@ paths:
       operationId: collections_share_image
       description: |-
         A branded PNG for social media with the cover photo, name, dates and a link. Public
-        collections can be fetched without signing in.
+        collections can be fetched without signing in. For an unlisted collection the QR code
+        carries the `?s=` secret when the owner, or a reader who has the secret, asks for it.
       summary: Get a share card
       parameters:
       - in: path
@@ -5848,6 +5946,61 @@ paths:
                 type: string
                 format: binary
           description: A PNG image.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+  /api/collections/{id}/share-link/reset/:
+    post:
+      operationId: collections_reset_share_link
+      description: |-
+        Owner only. Gives the story a new `?s=` secret, so the old unlisted link stops working
+        at once. Returns the updated sharing settings with the new `share_secret`.
+      summary: Reset the unlisted link
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - Sharing
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SharingState'
+          description: ''
         '400':
           content:
             application/json:
@@ -6990,6 +7143,64 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: No valid credentials were sent (`not_authenticated`), or an
             API key was rejected (`authentication_failed`).
+  /api/integrations/{name}/test/:
+    post:
+      operationId: integrations_test_create
+      description: |-
+        Makes the cheapest call the service allows with your saved credentials. Always answers 200:
+        `ok` says whether it worked, and `code` and `message` say why not.
+      summary: Test an integration's connection
+      parameters:
+      - in: path
+        name: name
+        schema:
+          type: string
+          enum:
+          - endurain
+          - immich
+          - strava
+          - wanderer
+        required: true
+      tags:
+      - Integrations
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationTestResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
   /api/integrations/endurain/:
     get:
       operationId: integrations_endurain_retrieve
@@ -7555,6 +7766,20 @@ paths:
           format: uuid
         description: The Immich connection the photo comes from.
         required: true
+      - in: query
+        name: size
+        schema:
+          enum:
+          - preview
+          - thumbnail
+          type: string
+          default: preview
+          minLength: 1
+        description: |-
+          `thumbnail` is small, for grids; `preview` is large enough to view.
+
+          * `preview` - preview
+          * `thumbnail` - thumbnail
       tags:
       - Integrations
       security:
@@ -7570,7 +7795,9 @@ paths:
               schema:
                 type: string
                 format: binary
-          description: A preview-sized image.
+          description: The image, in the size asked for.
+        '400':
+          description: Unknown `size`.
         '403':
           description: The photo is on records you cannot see (`immich.permission_denied`).
         '404':
@@ -7590,7 +7817,8 @@ paths:
   /api/integrations/immich/search/:
     get:
       operationId: immich_search
-      description: Smart search by `query`, or the photos taken on a `date`.
+      description: Smart search by `query`, or the photos taken on a `date` (a day
+        in `tz`, else UTC).
       summary: Search your photos
       parameters:
       - in: query
@@ -7605,6 +7833,13 @@ paths:
           type: string
           minLength: 1
         description: Smart (CLIP) search text.
+      - in: query
+        name: tz
+        schema:
+          type: string
+          minLength: 1
+        description: The IANA zone `date` is a day in, e.g. the trip's. An unknown
+          zone is refused. Without it the day runs midnight to midnight UTC.
       tags:
       - Integrations
       security:
@@ -8246,7 +8481,7 @@ paths:
       operationId: locations_list
       description: |-
         The places you own and the ones you travelled to in a collection you belong to, a page
-        at a time, in a light form (no trails, files or GPS tracks). Filter by category,
+        at a time, in a light form (no trails, files or GPS tracks). Search by text, filter by country, region, category,
         visited status and whether they are in a collection. A place counts as visited when you
         were a traveler on a visit that has started.
       summary: List your locations
@@ -8257,6 +8492,11 @@ paths:
           type: string
           minLength: 1
         description: Comma-separated category names. All categories by default.
+      - in: query
+        name: country
+        schema:
+          type: string
+        description: Only places in this country, by its two-letter code (e.g. `FR`).
       - in: query
         name: in_collection
         schema:
@@ -8283,11 +8523,13 @@ paths:
           - -date
           - rating
           - -rating
+          - created_at
+          - -created_at
           type: string
           default: -updated_at
           minLength: 1
         description: |-
-          `date` sorts by the latest visit you travelled on and `rating` by rating; places without one come last.
+          `date` sorts by the latest visit you travelled on and `rating` by the average of its visit ratings, else the location's own rating (`rating_summary`); places without one come last.
 
           * `name` - name
           * `-name` - -name
@@ -8297,6 +8539,8 @@ paths:
           * `-date` - -date
           * `rating` - rating
           * `-rating` - -rating
+          * `created_at` - created_at
+          * `-created_at` - -created_at
       - in: query
         name: ownership
         schema:
@@ -8325,6 +8569,17 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Only places whose name, description or address contains this
+          text (case-insensitive).
+      - in: query
+        name: region
+        schema:
+          type: string
+        description: Only places in this region, by its id (e.g. `FR-IDF`).
       tags:
       - Locations
       security:
@@ -8453,9 +8708,10 @@ paths:
           description: The resource does not exist, or you cannot see it (`not_found`).
     put:
       operationId: locations_update
-      description: Collaborators change visits, photos and collection links; `name`,
-        `description`, `category`, `is_public`, `location` and the coordinates are
-        kept as the owner set them.
+      description: 'The owner, and editors of a collection the location is in, change
+        its details. A category is always one of the owner''s. Only the owner changes
+        `is_public`: anyone else changing it gets a 403. `can_edit` on a location
+        says whether you may.'
       summary: Replace a location
       parameters:
       - in: header
@@ -8671,8 +8927,9 @@ paths:
     get:
       operationId: locations_collection_memberships
       description: |-
-        The collections the place is in, then the ones you could add it to, with what you are
-        allowed to do in each.
+        The collections the place is in that you may know about (as its `collections` names them),
+        then the ones you could add it to, with what you are allowed to do in each. Any signed-in
+        reader of the place may ask.
       summary: List the location's collections
       parameters:
       - in: path
@@ -8734,7 +8991,7 @@ paths:
     post:
       operationId: locations_collection_membership_post
       description: Idempotent. The place owner must own the collection or be a member
-        of it.
+        of it, else a 400 `owner_not_in_collection`.
       summary: Add the location to a collection
       parameters:
       - in: path
@@ -12072,7 +12329,9 @@ paths:
       operationId: users_stats_retrieve
       description: |-
         Counts of places, trips, visited countries, regions and cities, and activity totals.
-        Available for public profiles and for yourself.
+        Available for public profiles and for yourself. You get everything you keep; anyone else
+        gets counts of what your profile lists: your public locations, the visited regions, cities
+        and countries and the tracks of the ones you went to, and your listed collections.
       summary: Get a user's travel stats
       parameters:
       - in: path
@@ -12285,6 +12544,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: The resource does not exist, or you cannot see it (`not_found`).
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitedPlaceConflict'
+          description: One of your visits is in this city (`city_has_visits`, with
+            those `visits`). A city a visit explains stays marked while the visit
+            does.
   /api/visited-regions/:
     get:
       operationId: visited_regions_list
@@ -12470,8 +12737,14 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: The resource does not exist, or you cannot see it (`not_found`).
         '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitedPlaceConflict'
           description: The region is visited through the country it is also listed
-            as.
+            as (`conflict`, with `country_code`), or one of your visits is there (`region_has_visits`,
+            with those `visits`). A region a visit explains stays marked while the
+            visit does.
   /api/visited-regions/sync/:
     post:
       operationId: visited_regions_sync_create
@@ -12547,8 +12820,15 @@ paths:
     post:
       operationId: visits_create
       description: Send `location`. A visit in the past makes the location visited,
-        which also marks its region and city visited.
-      summary: Create a visit
+        which also marks its region and city visited. With `collection` (a folder
+        or trip you can edit that holds the location; otherwise 403) the visit belongs
+        to it, and a stop of that trip on the visit's day with no visit yet is marked
+        visited by it. With `place_on_day`, a trip location with no stop on the plan
+        gets one on the visit's day, marked visited by it, when the trip has dates
+        and that is one of its days (`placed_item`). Without `timezone`, the zone
+        comes from `device_timezone` as described there.
+      summary: The new visit, with its trip's ``trip_visit`` and the stop ``place_on_day``
+        placed.
       tags:
       - Visits
       requestBody:
@@ -12573,7 +12853,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Visit'
+                $ref: '#/components/schemas/VisitCreateResult'
           description: ''
         '400':
           content:
@@ -12806,10 +13086,11 @@ paths:
       operationId: visits_destroy
       description: 'A traveler is removed from the visit, which is deleted when they
         were its last traveler. The location owner deletes it for everyone with `for_everyone`,
-        and without it deletes a visit nobody travelled on. 204 when the visit was
-        deleted; 200 `{"result": "detached"}` when you came off it and it stays for
-        its other travelers. The location owner not on a visit others travelled on
-        gets 409 `visit_has_travelers`; anyone else not on it gets 403 `not_a_traveler`.'
+        and without it deletes a visit nobody travelled on (whoever marked the visit
+        takes it back with `undo`). 204 when the visit was deleted; 200 `{"result":
+        "detached"}` when you came off it and it stays for its other travelers. The
+        location owner not on a visit others travelled on gets 409 `visit_has_travelers`;
+        anyone else not on it gets 403 `not_a_traveler`.'
       summary: Delete a visit
       parameters:
       - in: header
@@ -12825,7 +13106,8 @@ paths:
           type: boolean
           default: false
         description: Delete the visit for every traveler. Only the location owner
-          may. Otherwise only you are removed from it.
+          may (whoever marked it uses `undo` instead). Otherwise only you are removed
+          from it.
       - in: path
         name: id
         schema:
@@ -12883,84 +13165,6 @@ paths:
                 $ref: '#/components/schemas/PreconditionFailed'
           description: The record changed since the `If-Match` version (`precondition_failed`).
             `current` is the record now.
-  /api/visits/{id}/confirm/:
-    post:
-      operationId: visits_confirm
-      description: |-
-        For someone another person put on the visit before it started (`needs_confirmation`). With
-        `went: true` it counts as visited for you from now on, and its region and city are marked.
-        With `went: false` you are taken off it, as `leave` does (a visit left with nobody is deleted).
-        Anyone else gets 409 `not_pending`.
-      summary: Say whether you went
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this visit.
-        required: true
-      tags:
-      - Visits
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/VisitConfirmRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/VisitConfirmRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/VisitConfirmRequest'
-        required: true
-      security:
-      - ApiKeyAuth: []
-      - ApiKeyAuthorization: []
-      - SessionTokenAuth: []
-      - cookieAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Visit'
-          description: ''
-        '204':
-          description: '`went: false`: the visit was deleted (you were its last traveler),
-            or you can no longer read it.'
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ValidationError'
-          description: The request was not valid. `fields` lists the problems for
-            each input.
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: No valid credentials were sent (`not_authenticated`), or an
-            API key was rejected (`authentication_failed`).
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: You can see this resource but may not do this to it (`permission_denied`).
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: The resource does not exist, or you cannot see it (`not_found`).
-        '409':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: '`not_pending`: you have nothing to confirm.'
   /api/visits/{id}/join/:
     post:
       operationId: visits_join
@@ -12989,7 +13193,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Visit'
+                $ref: '#/components/schemas/MarkedVisit'
           description: ''
         '400':
           content:
@@ -13070,6 +13274,77 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
+  /api/visits/{id}/undo/:
+    post:
+      operationId: visits_undo
+      description: |-
+        Whoever marked a visit takes it back within a minute of marking it: the visit is deleted for
+        everyone, with `placed_item`, the stop the mark placed on the plan (`place_on_day`), and
+        `return_to_ideas`, the stop the mark moved out of Ideas, goes back there. Other stops logging
+        the visit stay; a stop already gone is skipped. All of it happens or none does. The
+        e-mails to the people on the visit wait that minute, so none is sent. Answers with what
+        changed on the plan and the location's `trip_visit` now.
+      summary: Undo marking a visit
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this visit.
+        required: true
+      tags:
+      - Visits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UndoMarkRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UndoMarkRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UndoMarkRequest'
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UndoMarkResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: '`invalid`: `placed_item` or `return_to_ideas` is a stop this
+            visit does not log.'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: '`permission_denied`: you did not mark this visit, or marked
+            it over a minute ago.'
         '404':
           content:
             application/json:
@@ -13798,7 +14073,18 @@ components:
           format: uuid
           nullable: true
           readOnly: true
+        visit_location:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        day_collection:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
       required:
+      - day_collection
       - day_index
       - geojson
       - id
@@ -13807,6 +14093,7 @@ components:
       - promoted_location
       - promoted_visit
       - user
+      - visit_location
     ActivityAnalysis:
       type: object
       description: What an activity file contains, without saving anything.
@@ -13996,6 +14283,14 @@ components:
             person is needed. Each must be the location owner, or the owner or a member
             of this trip (`traveler-candidates?collection=`).
           maxItems: 100
+        timezone:
+          type: string
+          nullable: true
+          description: 'The marker''s device time zone (IANA name). A new visit records
+            the stop''s zone, else this one, else the trip''s: the first in which
+            the day has begun, so "today" on the device counts at once. A name the
+            server does not know is ignored.'
+          maxLength: 64
         placement:
           type: string
           format: uuid
@@ -14015,9 +14310,16 @@ components:
           allOf:
           - $ref: '#/components/schemas/CollectionItineraryItem'
           description: The stop it was logged on.
+        trip_visit:
+          allOf:
+          - $ref: '#/components/schemas/TripVisit'
+          nullable: true
+          description: The location's `trip_visit` now, as the trip's `locations`
+            carry it; null off a trip.
       required:
       - activity
       - created
+      - trip_visit
       - visit
     ActivityRequest:
       type: object
@@ -14562,6 +14864,12 @@ components:
         timezone:
           type: string
           nullable: true
+          description: The zone the event starts in.
+        end_timezone:
+          type: string
+          nullable: true
+          description: 'The zone the event ends in: a journey''s arrival zone, else
+            `timezone`.'
         color:
           type: string
           description: A hex color for the event type.
@@ -14594,6 +14902,7 @@ components:
       - color
       - description
       - end
+      - end_timezone
       - icon
       - id
       - location_label
@@ -14866,7 +15175,7 @@ components:
         locations:
           type: array
           items:
-            $ref: '#/components/schemas/Location'
+            $ref: '#/components/schemas/CollectionLocation'
           readOnly: true
         created_at:
           type: string
@@ -14884,6 +15193,7 @@ components:
           $ref: '#/components/schemas/CollectionTypeEnum'
         timezone:
           type: string
+          nullable: true
           maxLength: 50
         day_count:
           type: integer
@@ -14988,11 +15298,37 @@ components:
         places:
           type: integer
           description: Places in the collection that someone would get a copy of.
+        lodging:
+          type: integer
+          description: Lodging bookings that go with the collection.
+        transportation:
+          type: integer
+          description: Transportation bookings that go with the collection.
+        notes:
+          type: integer
+          description: Notes that go with the collection.
+        checklists:
+          type: integer
+          description: Checklists that go with the collection.
+        day_files:
+          type: integer
+          description: Activities, trails and photos attached to the trip days or
+            to Ideas that go with it.
+        comments:
+          type: integer
+          description: Comments on the collection, including replies, that go with
+            it.
       required:
+      - checklists
+      - comments
+      - day_files
       - includes_you
+      - lodging
+      - notes
       - others_uploads
       - people_released
       - places
+      - transportation
       - visits_deleted
     CollectionDetail:
       type: object
@@ -15023,7 +15359,7 @@ components:
         locations:
           type: array
           items:
-            $ref: '#/components/schemas/Location'
+            $ref: '#/components/schemas/CollectionLocation'
           readOnly: true
         created_at:
           type: string
@@ -15041,6 +15377,7 @@ components:
           $ref: '#/components/schemas/CollectionTypeEnum'
         timezone:
           type: string
+          nullable: true
           maxLength: 50
         day_count:
           type: integer
@@ -15202,7 +15539,7 @@ components:
         locations:
           type: array
           items:
-            $ref: '#/components/schemas/Location'
+            $ref: '#/components/schemas/CollectionLocation'
           readOnly: true
         created_at:
           type: string
@@ -15220,6 +15557,7 @@ components:
           $ref: '#/components/schemas/CollectionTypeEnum'
         timezone:
           type: string
+          nullable: true
           maxLength: 50
         day_count:
           type: integer
@@ -15492,6 +15830,171 @@ components:
           description: 'On unlink: itinerary placements of the place that were removed.'
       required:
       - linked
+    CollectionLocation:
+      type: object
+      description: 'A location inside a collection: on a trip it carries ``trip_visit``.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+        rating:
+          type: number
+          format: double
+          nullable: true
+        rating_summary:
+          allOf:
+          - $ref: '#/components/schemas/RatingSummary'
+          readOnly: true
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 100
+          nullable: true
+        location:
+          type: string
+          nullable: true
+          maxLength: 200
+        is_public:
+          type: boolean
+        collections:
+          type: array
+          items:
+            type: string
+            format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocationImage'
+          readOnly: true
+        link:
+          nullable: true
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 2083
+          - type: string
+            maxLength: 0
+        longitude:
+          type: number
+          format: double
+          nullable: true
+        latitude:
+          type: number
+          format: double
+          nullable: true
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocationVisit'
+        is_visited:
+          type: boolean
+          readOnly: true
+        category:
+          $ref: '#/components/schemas/LocationCategory'
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+          readOnly: true
+        user:
+          allOf:
+          - $ref: '#/components/schemas/PublicProfile'
+          nullable: true
+          readOnly: true
+          description: The owner. The owner themselves also sees their account fields.
+        created_by_you:
+          type: boolean
+          readOnly: true
+          description: Whether you added the place (see `added_by` for who else is
+            told).
+        added_by:
+          nullable: true
+          description: 'Who added the place: `{uuid, username, first_name, last_name,
+            profile_pic}`. Shown only to that person, the place owner, and someone
+            who shares a collection holding the place with them (both its owner or
+            members); null for everyone else.'
+          readOnly: true
+        can_delete:
+          type: boolean
+          description: 'Whether you may delete the place: you own it, or you added
+            it and it is still only yours.'
+          readOnly: true
+        can_edit:
+          type: boolean
+          description: 'Whether you may change the place: you own it, or you can edit
+            a collection it is in (owner or editor). Only the owner changes `is_public`.'
+          readOnly: true
+        city:
+          allOf:
+          - $ref: '#/components/schemas/City'
+          readOnly: true
+          nullable: true
+        country:
+          allOf:
+          - $ref: '#/components/schemas/Country'
+          readOnly: true
+          nullable: true
+        region:
+          allOf:
+          - $ref: '#/components/schemas/Region'
+          readOnly: true
+          nullable: true
+        trails:
+          type: array
+          items:
+            $ref: '#/components/schemas/Trail'
+          readOnly: true
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        price_currency:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PriceCurrencyEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        trip_visit:
+          allOf:
+          - $ref: '#/components/schemas/TripVisit'
+          description: 'Only on a trip: who went here on a visit of this trip, and
+            when. Left out for a folder.'
+      required:
+      - added_by
+      - attachments
+      - can_delete
+      - can_edit
+      - city
+      - country
+      - created_at
+      - created_by_you
+      - id
+      - images
+      - is_visited
+      - name
+      - price_currency
+      - rating_summary
+      - region
+      - trails
+      - updated_at
+      - user
     CollectionMembership:
       type: object
       properties:
@@ -15596,7 +16099,7 @@ components:
           $ref: '#/components/schemas/CollectionTypeEnum'
         timezone:
           type: string
-          minLength: 1
+          nullable: true
           maxLength: 50
         day_count:
           type: integer
@@ -15797,6 +16300,13 @@ components:
           format: uuid
           nullable: true
           description: Plan comments only.
+        anchor_label:
+          type: string
+          description: 'Plan comments only: the name of the stop it is about, kept
+            after the stop is removed.'
+        anchor_removed:
+          type: boolean
+          description: 'Plan comments only: the stop it was about has been removed.'
         mentions:
           type: array
           items:
@@ -15940,6 +16450,13 @@ components:
           format: uuid
           nullable: true
           description: Plan comments only.
+        anchor_label:
+          type: string
+          description: 'Plan comments only: the name of the stop it is about, kept
+            after the stop is removed.'
+        anchor_removed:
+          type: boolean
+          description: 'Plan comments only: the stop it was about has been removed.'
         mentions:
           type: array
           items:
@@ -16179,6 +16696,16 @@ components:
           - $ref: '#/components/schemas/UltraSlimCollection'
           nullable: true
           description: The trip happening today, if any.
+        today_events:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarEvent'
+          description: What `active_trip` has planned today, in its time zone.
+        recent_trip:
+          allOf:
+          - $ref: '#/components/schemas/UltraSlimCollection'
+          nullable: true
+          description: The trip that ended last, if that was in the past 14 days.
         upcoming_events:
           type: array
           items:
@@ -16190,7 +16717,9 @@ components:
       - active_trip
       - invite_count
       - recent_locations
+      - recent_trip
       - stats
+      - today_events
       - upcoming_events
       - upcoming_trips
     DateFormatEnum:
@@ -16205,6 +16734,56 @@ components:
         * `mdy` - MM/DD/YYYY
         * `dmy` - DD/MM/YYYY
         * `ymd` - YYYY-MM-DD
+    DayChange:
+      type: object
+      properties:
+        collection:
+          $ref: '#/components/schemas/_PlanCollection'
+        itinerary:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionItineraryItem'
+        itinerary_days:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionItineraryDay'
+        lodging:
+          type: array
+          items:
+            $ref: '#/components/schemas/Lodging'
+        transportations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transportation'
+        day_activities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
+        day_trails:
+          type: array
+          items:
+            $ref: '#/components/schemas/Trail'
+        day_images:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        moved:
+          type: array
+          items:
+            $ref: '#/components/schemas/MovedRecord'
+          description: The lodging, transportation and visits whose dates this change
+            moved.
+      required:
+      - collection
+      - day_activities
+      - day_images
+      - day_trails
+      - itinerary
+      - itinerary_days
+      - lodging
+      - moved
+      - transportations
     DayInsertRequest:
       type: object
       properties:
@@ -16545,7 +17124,8 @@ components:
           items:
             $ref: '#/components/schemas/Traveler'
           description: People who would get their own copy of the places of yours
-            they travelled to.
+            they travelled to (not those who stay on a copy a collection shared with
+            you keeps).
         places_copied:
           type: integer
           description: Places of yours that someone would get a copy of.
@@ -16558,6 +17138,10 @@ components:
         shared_collections_left:
           type: integer
           description: Trips shared with you that you would leave.
+        collection_copies:
+          type: integer
+          description: Copies of your locations that collections shared with you keep,
+            with other people's visits.
         visits_detached:
           type: integer
           description: Visits at other people's places that others also travelled
@@ -16569,8 +17153,10 @@ components:
         others_uploads:
           type: integer
           description: Photos, attachments and activities other people added to those
-            visits. They go too.
+            visits, and to visits at your locations in collections shared with you
+            that only you travelled on. They go too.
       required:
+      - collection_copies
       - collections
       - locations
       - others_uploads
@@ -16664,6 +17250,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/Category'
           nullable: true
+        owner:
+          type: string
+          format: uuid
+          description: The owner's uuid. Adding it to a collection needs them to own
+            it or be a member.
         is_visited:
           type: boolean
           description: You travelled on a visit here that has started.
@@ -16691,6 +17282,7 @@ components:
       - location
       - longitude
       - name
+      - owner
       - reasons
       - score
       - visit_count
@@ -16840,6 +17432,23 @@ components:
       description: |-
         * `link` - link
         * `create` - create
+    ExplainingVisit:
+      type: object
+      properties:
+        location:
+          type: string
+          description: The name of the location visited.
+        date:
+          type: string
+          format: date
+          description: The visit's first day, in its own time zone.
+        url:
+          type: string
+          description: The location's page in the app, e.g. `/locations/<id>`.
+      required:
+      - date
+      - location
+      - url
     FormatEnum:
       enum:
       - gpx
@@ -16852,6 +17461,32 @@ components:
         * `fit` - fit
         * `tcx` - tcx
         * `kml` - kml
+    GalleryVisit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        start_date:
+          type: string
+          format: date-time
+          nullable: true
+        end_date:
+          type: string
+          format: date-time
+          nullable: true
+          description: With the start, it tells an all-day visit (read as its UTC
+            date) from a timed one.
+        timezone:
+          type: string
+          nullable: true
+          description: The visit's zone, so a timed visit's start reads as its own
+            local date.
+      required:
+      - end_date
+      - id
+      - start_date
+      - timezone
     GlobeSpin:
       type: object
       properties:
@@ -16877,8 +17512,6 @@ components:
           type: string
           description: Add `?guest=<token>` to the collection page address to use
             the link.
-        role:
-          $ref: '#/components/schemas/CollectionRoleEnum'
         label:
           type: string
         expires_at:
@@ -16901,15 +17534,10 @@ components:
       - is_active
       - label
       - revoked_at
-      - role
       - token
     GuestLinkCreateRequest:
       type: object
       properties:
-        role:
-          allOf:
-          - $ref: '#/components/schemas/CollectionRoleEnum'
-          default: viewer
         label:
           type: string
           default: ''
@@ -17172,7 +17800,8 @@ components:
         image_url:
           type: string
           format: uri
-          description: A preview served through this server, usable in `<img>`.
+          description: A small thumbnail served through this server, usable in `<img>`.
+            Drop `size` for a larger preview.
         originalFileName:
           type: string
         fileCreatedAt:
@@ -17307,6 +17936,24 @@ components:
       - immich
       - strava
       - wanderer
+    IntegrationTestResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: Whether the saved connection works right now.
+        code:
+          type: string
+          nullable: true
+          description: Why not, as a machine-readable code; null when `ok`.
+        message:
+          type: string
+          nullable: true
+          description: Why not, in words; null when `ok`.
+      required:
+      - code
+      - message
+      - ok
     InviteCreateRequest:
       type: object
       properties:
@@ -17615,6 +18262,10 @@ components:
           type: number
           format: double
           nullable: true
+        rating_summary:
+          allOf:
+          - $ref: '#/components/schemas/RatingSummary'
+          readOnly: true
         tags:
           type: array
           items:
@@ -17643,7 +18294,7 @@ components:
         images:
           type: array
           items:
-            $ref: '#/components/schemas/ContentImage'
+            $ref: '#/components/schemas/LocationImage'
           readOnly: true
         link:
           nullable: true
@@ -17698,6 +18349,11 @@ components:
           description: 'Whether you may delete the place: you own it, or you added
             it and it is still only yours.'
           readOnly: true
+        can_edit:
+          type: boolean
+          description: 'Whether you may change the place: you own it, or you can edit
+            a collection it is in (owner or editor). Only the owner changes `is_public`.'
+          readOnly: true
         city:
           allOf:
           - $ref: '#/components/schemas/City'
@@ -17733,6 +18389,7 @@ components:
       - added_by
       - attachments
       - can_delete
+      - can_edit
       - city
       - country
       - created_at
@@ -17742,6 +18399,7 @@ components:
       - is_visited
       - name
       - price_currency
+      - rating_summary
       - region
       - trails
       - updated_at
@@ -17844,6 +18502,61 @@ components:
           default: false
           description: Move your visits to the copy, which keeps the original name,
             and take you off the original's visits. Not for a location you own.
+    LocationImage:
+      type: object
+      description: 'A photo in a location''s gallery: one of its own, or one of its
+        visits'' photos (`visit`).'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        image:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        is_primary:
+          type: boolean
+        user:
+          type: string
+          format: uuid
+          readOnly: true
+          description: The owner.
+        immich_id:
+          type: string
+          readOnly: true
+          nullable: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/ImageSourceEnum'
+          readOnly: true
+        source_url:
+          type: string
+          format: uri
+          readOnly: true
+        latitude:
+          type: number
+          format: double
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          nullable: true
+        visit:
+          allOf:
+          - $ref: '#/components/schemas/GalleryVisit'
+          nullable: true
+          readOnly: true
+          description: The visit the photo is from; null for the location's own photos.
+      required:
+      - id
+      - image
+      - immich_id
+      - source
+      - source_url
+      - user
+      - visit
     LocationList:
       type: object
       description: |-
@@ -17863,6 +18576,10 @@ components:
           format: double
           readOnly: true
           nullable: true
+        rating_summary:
+          allOf:
+          - $ref: '#/components/schemas/RatingSummary'
+          readOnly: true
         tags:
           type: array
           items:
@@ -17936,6 +18653,11 @@ components:
           description: 'Whether you may delete the place: you own it, or you added
             it and it is still only yours.'
           readOnly: true
+        can_edit:
+          type: boolean
+          description: 'Whether you may change the place: you own it, or you can edit
+            a collection it is in (owner or editor). Only the owner changes `is_public`.'
+          readOnly: true
         price:
           type: string
           format: decimal
@@ -17951,6 +18673,7 @@ components:
       required:
       - added_by
       - can_delete
+      - can_edit
       - category
       - collections
       - created_at
@@ -17965,6 +18688,7 @@ components:
       - price
       - price_currency
       - rating
+      - rating_summary
       - tags
       - updated_at
       - user
@@ -17987,6 +18711,10 @@ components:
           type: number
           format: double
           nullable: true
+        rating_summary:
+          allOf:
+          - $ref: '#/components/schemas/RatingSummary'
+          readOnly: true
         tags:
           type: array
           items:
@@ -18015,7 +18743,7 @@ components:
         images:
           type: array
           items:
-            $ref: '#/components/schemas/ContentImage'
+            $ref: '#/components/schemas/LocationImage'
           readOnly: true
         link:
           nullable: true
@@ -18070,6 +18798,11 @@ components:
           description: 'Whether you may delete the place: you own it, or you added
             it and it is still only yours.'
           readOnly: true
+        can_edit:
+          type: boolean
+          description: 'Whether you may change the place: you own it, or you can edit
+            a collection it is in (owner or editor). Only the owner changes `is_public`.'
+          readOnly: true
         city:
           allOf:
           - $ref: '#/components/schemas/City'
@@ -18113,6 +18846,7 @@ components:
       - added_by
       - attachments
       - can_delete
+      - can_edit
       - city
       - country
       - created_at
@@ -18122,6 +18856,7 @@ components:
       - is_visited
       - name
       - price_currency
+      - rating_summary
       - region
       - trails
       - updated_at
@@ -18233,15 +18968,53 @@ components:
         notes:
           type: string
           nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
+          nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        cost_currency:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PriceCurrencyEnum'
+          - $ref: '#/components/schemas/NullEnum'
         activities:
           type: array
           items:
             $ref: '#/components/schemas/Activity'
           readOnly: true
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentImage'
+          readOnly: true
+          description: The visit's photos. Whoever may change the visit adds and removes
+            them.
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+          readOnly: true
+          description: The visit's files.
         location:
           type: string
           format: uuid
           readOnly: true
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
         travelers:
           type: array
           items:
@@ -18251,12 +19024,11 @@ components:
             to a collection holding it, or travelled. Except for the location owner,
             it lists only the owner, you, and people you share a collection holding
             the location with.
-        needs_confirmation:
+        you_went:
           type: boolean
           readOnly: true
-          description: 'Someone else put you on this visit before it started and you
-            have not said whether you went: it does not count as visited for you until
-            you do (`POST /api/visits/{id}/confirm/`).'
+          description: 'Whether this visit counts as visited for you: it has started
+            and you were on it.'
         created_at:
           type: string
           format: date-time
@@ -18265,13 +19037,23 @@ components:
           type: string
           format: date-time
           readOnly: true
+        collection_name:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The name of the trip it was marked visited from (`collection`),
+            shown when `collection` is.
       required:
       - activities
+      - attachments
+      - collection_name
+      - cost_currency
       - created_at
+      - images
       - location
-      - needs_confirmation
       - travelers
       - updated_at
+      - you_went
     LocationVisitRequest:
       type: object
       description: |-
@@ -18300,6 +19082,25 @@ components:
         notes:
           type: string
           nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
+          nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
     Lodging:
       type: object
       description: The ``images`` and ``attachments`` fields of records that carry
@@ -18343,6 +19144,7 @@ components:
         reservation_number:
           type: string
           nullable: true
+          description: Always null through a guest link.
           maxLength: 100
         price:
           type: string
@@ -18373,6 +19175,12 @@ components:
           type: string
           format: uuid
           nullable: true
+        collection_name:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The name of the trip (`collection`), shown only to people who
+            belong to it.
         created_at:
           type: string
           format: date-time
@@ -18401,6 +19209,7 @@ components:
           readOnly: true
       required:
       - attachments
+      - collection_name
       - created_at
       - id
       - images
@@ -18451,6 +19260,7 @@ components:
         reservation_number:
           type: string
           nullable: true
+          description: Always null through a guest link.
           maxLength: 100
         price:
           type: string
@@ -18481,6 +19291,12 @@ components:
           type: string
           format: uuid
           nullable: true
+        collection_name:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The name of the trip (`collection`), shown only to people who
+            belong to it.
         created_at:
           type: string
           format: date-time
@@ -18513,6 +19329,7 @@ components:
           $ref: '#/components/schemas/QuickAddImageImport'
       required:
       - attachments
+      - collection_name
       - created_at
       - id
       - images
@@ -18555,6 +19372,7 @@ components:
         reservation_number:
           type: string
           nullable: true
+          description: Always null through a guest link.
           maxLength: 100
         price:
           type: string
@@ -18627,6 +19445,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Visit'
+        trip_visits:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/TripVisit'
+          description: The `trip_visit` now of each location marked, by location id;
+            empty off a trip.
         activities_need_stop:
           type: array
           items:
@@ -18652,6 +19476,7 @@ components:
       - day_images
       - day_trails
       - items
+      - trip_visits
       - visits
     LogItemResult:
       type: object
@@ -18663,9 +19488,16 @@ components:
         created:
           type: boolean
           description: False when the stop had already logged this visit.
+        trip_visit:
+          allOf:
+          - $ref: '#/components/schemas/TripVisit'
+          nullable: true
+          description: The location's `trip_visit` now, as the trip's `locations`
+            carry it; null off a trip.
       required:
       - created
       - item
+      - trip_visit
       - visit
     LogVisitRequest:
       type: object
@@ -18685,6 +19517,14 @@ components:
             person is needed. Each must be the location owner, or the owner or a member
             of this trip (`traveler-candidates?collection=`).
           maxItems: 100
+        timezone:
+          type: string
+          nullable: true
+          description: 'The marker''s device time zone (IANA name). A new visit records
+            the stop''s zone, else this one, else the trip''s: the first in which
+            the day has begun, so "today" on the device counts at once. A name the
+            server does not know is ignored.'
+          maxLength: 64
     MadeLocationsPrivate:
       type: object
       properties:
@@ -18743,6 +19583,205 @@ components:
             format: uuid
           description: Only these. Leave it out to mark every notification read.
           maxItems: 1000
+    MarkStopResult:
+      type: object
+      properties:
+        item:
+          type: string
+          format: uuid
+        result:
+          $ref: '#/components/schemas/MarkStopResultEnum'
+        code:
+          type: string
+          description: Why it was skipped (`already_logged`, `no_day`) or failed (an
+            error code).
+        detail:
+          type: string
+          description: Why it failed, in words.
+      required:
+      - item
+      - result
+    MarkStopResultEnum:
+      enum:
+      - marked
+      - skipped
+      - failed
+      type: string
+      description: |-
+        * `marked` - marked
+        * `skipped` - skipped
+        * `failed` - failed
+    MarkStopsRequest:
+      type: object
+      properties:
+        traveler_uuids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Who was there. Leave it out to log the visit for yourself only.
+            You may leave yourself off to log it for someone else, but at least one
+            person is needed. Each must be the location owner, or the owner or a member
+            of this trip (`traveler-candidates?collection=`).
+          maxItems: 100
+        timezone:
+          type: string
+          nullable: true
+          description: 'The marker''s device time zone (IANA name). A new visit records
+            the stop''s zone, else this one, else the trip''s: the first in which
+            the day has begun, so "today" on the device counts at once. A name the
+            server does not know is ignored.'
+          maxLength: 64
+        items:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: The stops to mark visited, each on its own day.
+          maxItems: 500
+          minItems: 1
+      required:
+      - items
+    MarkStopsResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MarkStopResult'
+          description: One per stop sent, in order.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionItineraryItem'
+          description: The stops that were marked.
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/Visit'
+        trip_visits:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/TripVisit'
+          description: The `trip_visit` now of each location marked, by location id;
+            empty off a trip.
+      required:
+      - items
+      - results
+      - trip_visits
+      - visits
+    MarkedVisit:
+      type: object
+      description: A visit just marked or joined, with what the trip page shows next.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        start_date:
+          type: string
+          format: date-time
+          nullable: true
+        end_date:
+          type: string
+          format: date-time
+          nullable: true
+        timezone:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/TimezoneEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        notes:
+          type: string
+          nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
+          nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        cost_currency:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PriceCurrencyEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        activities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
+          readOnly: true
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentImage'
+          readOnly: true
+          description: The visit's photos. Whoever may change the visit adds and removes
+            them.
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+          readOnly: true
+          description: The visit's files.
+        location:
+          type: string
+          format: uuid
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
+        travelers:
+          type: array
+          items:
+            $ref: '#/components/schemas/VisitTraveler'
+          readOnly: true
+          description: Who travelled. Left out unless you own the location, belong
+            to a collection holding it, or travelled. Except for the location owner,
+            it lists only the owner, you, and people you share a collection holding
+            the location with.
+        you_went:
+          type: boolean
+          readOnly: true
+          description: 'Whether this visit counts as visited for you: it has started
+            and you were on it.'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        trip_visit:
+          allOf:
+          - $ref: '#/components/schemas/TripVisit'
+          readOnly: true
+          nullable: true
+          description: The `trip_visit` now of the visit's location on its trip (`collection`,
+            as sent when marking); null without one.
+      required:
+      - activities
+      - attachments
+      - cost_currency
+      - created_at
+      - id
+      - images
+      - location
+      - travelers
+      - trip_visit
+      - updated_at
+      - you_went
     MeasurementSystemEnum:
       enum:
       - metric
@@ -18859,6 +19898,40 @@ components:
       required:
       - meta
       - status
+    MovedRecord:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/MovedRecordKindEnum'
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        before:
+          type: string
+          format: date
+          description: The day it started on, in its own time zone.
+        after:
+          type: string
+          format: date
+          description: The day it starts on now.
+      required:
+      - after
+      - before
+      - id
+      - kind
+      - name
+    MovedRecordKindEnum:
+      enum:
+      - lodging
+      - transportation
+      - visit
+      type: string
+      description: |-
+        * `lodging` - lodging
+        * `transportation` - transportation
+        * `visit` - visit
     MyDuplicate:
       type: object
       properties:
@@ -18996,8 +20069,11 @@ components:
             * `visit_traveler_added` - Added to a visit
             * `collection_member_removed` - Removed from a collection
             * `visit_traveler_removed` - Removed from a visit
-            * `visit_confirm` - Asked whether you went
             * `collection_invite` - Invited to a collection
+            * `collection_deleted` - A collection was deleted
+            * `invite_accepted` - An invitation was accepted
+            * `invite_declined` - An invitation was declined
+            * `member_left` - A member left a collection
         actor:
           allOf:
           - $ref: '#/components/schemas/NotificationActor'
@@ -19024,8 +20100,9 @@ components:
         collection_name:
           type: string
           description: Empty when you are no longer a member of the trip, except for
-            `collection_member_removed`, which keeps the name it had when you were
-            removed.
+            the kinds about the trip itself (`collection_member_removed`, `collection_invite`,
+            `collection_deleted`, `invite_accepted`, `invite_declined`, `member_left`),
+            which keep the name it had then.
         copied:
           type: integer
           nullable: true
@@ -19038,11 +20115,6 @@ components:
           description: The visits it is about that you can still see (empty for other
             kinds). `POST /api/notifications/{id}/leave-visits/` takes you off the
             ones you choose.
-        pending:
-          type: integer
-          description: '`visit_traveler_added` only (0 otherwise): how many of its
-            visits you have yet to confirm. They do not count as visited until you
-            do.'
         count:
           type: integer
           description: How many visits. More than 1 is the summary form.
@@ -19075,7 +20147,6 @@ components:
       - location_id
       - location_name
       - locations
-      - pending
       - read
       - start_date
       - visit_id
@@ -19110,15 +20181,21 @@ components:
       - visit_traveler_added
       - collection_member_removed
       - visit_traveler_removed
-      - visit_confirm
       - collection_invite
+      - collection_deleted
+      - invite_accepted
+      - invite_declined
+      - member_left
       type: string
       description: |-
         * `visit_traveler_added` - Added to a visit
         * `collection_member_removed` - Removed from a collection
         * `visit_traveler_removed` - Removed from a visit
-        * `visit_confirm` - Asked whether you went
         * `collection_invite` - Invited to a collection
+        * `collection_deleted` - A collection was deleted
+        * `invite_accepted` - An invitation was accepted
+        * `invite_declined` - An invitation was declined
+        * `member_left` - A member left a collection
     NotificationVisit:
       type: object
       properties:
@@ -19158,6 +20235,9 @@ components:
       properties:
         count:
           type: integer
+          nullable: true
+          description: How many there are, or null while Immich has more pages (it
+            does not say).
         next:
           type: string
           format: uri
@@ -19506,7 +20586,7 @@ components:
           $ref: '#/components/schemas/CollectionTypeEnum'
         timezone:
           type: string
-          minLength: 1
+          nullable: true
           maxLength: 50
         day_count:
           type: integer
@@ -19744,6 +20824,7 @@ components:
         reservation_number:
           type: string
           nullable: true
+          description: Always null through a guest link.
           maxLength: 100
         price:
           type: string
@@ -19956,6 +21037,8 @@ components:
           maxLength: 100
     PatchedVisitRequest:
       type: object
+      description: 'A visit to a location: when, who went, its rating, cost and notes,
+        and its photos, files and activities.'
       properties:
         start_date:
           type: string
@@ -19974,9 +21057,28 @@ components:
         notes:
           type: string
           nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
+          nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
         location:
           type: string
           format: uuid
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
         traveler_uuids:
           type: array
           items:
@@ -19987,6 +21089,23 @@ components:
             owner or share a collection holding the location with you (see `traveler-candidates`).
             Travelers you cannot see are kept. A new visit defaults to you.
           maxItems: 100
+        device_timezone:
+          type: string
+          writeOnly: true
+          nullable: true
+          description: The time zone of the device recording a new visit, used when
+            `timezone` is not sent. The visit then records the zone of the trip's
+            stop for that day, else this one, else the collection's (the first in
+            which the visit's day has begun). A zone the server does not know is ignored,
+            never refused. Ignored on updates.
+          maxLength: 64
+        place_on_day:
+          type: boolean
+          writeOnly: true
+          description: 'With `collection`: when the location has no stop on that trip''s
+            plan, put one on the visit''s day, marked visited by it. Only in a trip
+            with dates, for one of its days; otherwise nothing is placed. Ignored
+            on updates.'
     PatchedWandererIntegrationRequest:
       type: object
       properties:
@@ -20279,6 +21398,12 @@ components:
           items:
             type: object
             additionalProperties: {}
+        moved:
+          type: array
+          items:
+            $ref: '#/components/schemas/MovedRecord'
+          description: The lodging, transportation and visits whose dates this change
+            moved.
         day:
           type: string
           format: uuid
@@ -20292,6 +21417,7 @@ components:
       - itinerary
       - itinerary_days
       - lodging
+      - moved
       - transportations
     PreconditionFailed:
       type: object
@@ -21171,6 +22297,39 @@ components:
       - latitude
       - longitude
       - name
+    RatingSummary:
+      type: object
+      properties:
+        average:
+          type: number
+          format: double
+          nullable: true
+          description: Out of 5, to one decimal place.
+        count:
+          type: integer
+          description: How many visits the average is of; 0 when it is not of visits.
+        source:
+          nullable: true
+          description: |-
+            `visits`: the average of the rated visits you may see. `location`: none is rated, so it is the location's own rating. Null: neither is rated.
+
+            * `visits` - visits
+            * `location` - location
+          oneOf:
+          - $ref: '#/components/schemas/RatingSummarySourceEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - average
+      - count
+      - source
+    RatingSummarySourceEnum:
+      enum:
+      - visits
+      - location
+      type: string
+      description: |-
+        * `visits` - visits
+        * `location` - location
     ReasonEnum:
       enum:
       - not_found
@@ -21178,6 +22337,8 @@ components:
       - hidden_visits
       - other_travelers
       - changed_notes
+      - changed_rating
+      - changed_cost
       - own_files
       - in_collections
       type: string
@@ -21187,6 +22348,8 @@ components:
         * `hidden_visits` - hidden_visits
         * `other_travelers` - other_travelers
         * `changed_notes` - changed_notes
+        * `changed_rating` - changed_rating
+        * `changed_cost` - changed_cost
         * `own_files` - own_files
         * `in_collections` - in_collections
     Recommendation:
@@ -21509,11 +22672,6 @@ components:
       - transportation
       - visited_cities
       - visited_regions
-    ResultEnum:
-      enum:
-      - detached
-      type: string
-      description: '* `detached` - detached'
     ReverseGeocode:
       type: object
       properties:
@@ -21548,6 +22706,16 @@ components:
           nullable: true
         city_visited:
           type: boolean
+        address:
+          type: string
+          nullable: true
+          description: The street address, when the point is on a street.
+        place:
+          allOf:
+          - $ref: '#/components/schemas/PlaceSearchResult'
+          nullable: true
+          description: The place at the point itself, with its photos and website
+            when a provider has them.
         provider:
           type: string
       required:
@@ -22982,7 +24150,14 @@ components:
           nullable: true
           description: The GPX track as GeoJSON.
           readOnly: true
+        activity_count:
+          type: integer
+          readOnly: true
+          description: 'How many activities you can see are linked to this trail:
+            those on visits you can see, and on days or in Ideas of trips you are
+            on. Deleting the trail keeps them, unlinked.'
       required:
+      - activity_count
       - created_at
       - day_index
       - geojson
@@ -23110,6 +24285,12 @@ components:
           type: string
           format: uuid
           nullable: true
+        collection_name:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The name of the trip (`collection`), shown only to people who
+            belong to it.
         created_at:
           type: string
           format: date-time
@@ -23180,6 +24361,7 @@ components:
           readOnly: true
       required:
       - attachments
+      - collection_name
       - created_at
       - distance
       - id
@@ -23341,6 +24523,50 @@ components:
         * `upcoming` - upcoming
         * `in_progress` - in_progress
         * `completed` - completed
+    TripVisit:
+      type: object
+      description: Whether this trip's location was visited on the trip (``travelers.trip_visit_states``).
+      properties:
+        you:
+          type: boolean
+          description: A visit of this trip here counts as visited for you.
+        others:
+          type: array
+          items:
+            $ref: '#/components/schemas/TripVisitPerson'
+          description: The other people a visit of this trip here counts for, of those
+            you may see.
+        dates:
+          type: array
+          items:
+            type: string
+            format: date
+          description: The first local date of each visit of this trip here that counts
+            for anyone, in order.
+        visit_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: The ids of the visits of this trip here that count for anyone
+            (among `visits`).
+      required:
+      - dates
+      - others
+      - visit_ids
+      - you
+    TripVisitPerson:
+      type: object
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Their full name, else their username.
+      required:
+      - name
+      - uuid
     UltraSlimCollection:
       type: object
       description: Who is on a collection and where it stands in time, shared by the
@@ -23386,6 +24612,7 @@ components:
         timezone:
           type: string
           readOnly: true
+          nullable: true
         day_count:
           type: integer
           nullable: true
@@ -23442,6 +24669,11 @@ components:
           - $ref: '#/components/schemas/ContentImage'
           readOnly: true
           nullable: true
+        share_secret:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The `?s=` secret of the unlisted link; sent only to the owner.
       required:
       - collaborators
       - created_at
@@ -23457,6 +24689,7 @@ components:
       - location_images
       - name
       - primary_image
+      - share_secret
       - shared_with
       - start_date
       - status
@@ -23465,6 +24698,51 @@ components:
       - updated_at
       - user
       - visibility
+    UndoMarkRequest:
+      type: object
+      properties:
+        placed_item:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'The stop this mark placed on the plan (the create response''s
+            `placed_item`): it is removed.'
+        return_to_ideas:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'The stop this mark moved out of Ideas onto its day (it logs
+            this visit): it goes back to Ideas.'
+    UndoMarkResult:
+      type: object
+      properties:
+        removed_items:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: '`placed_item`, now removed (empty when none was sent or it
+            was gone).'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionItineraryItem'
+          description: The stop moved back to Ideas, if any.
+        location:
+          type: string
+          format: uuid
+          description: The visit's location.
+        trip_visit:
+          allOf:
+          - $ref: '#/components/schemas/TripVisit'
+          nullable: true
+          description: The location's `trip_visit` now, as the trip's `locations`
+            carry it; null off a trip.
+      required:
+      - items
+      - location
+      - removed_items
+      - trip_visit
     UnlinkPreview:
       type: object
       description: What taking a place away from the people who travelled there would
@@ -23521,21 +24799,31 @@ components:
             profile, the collections it lists.
         visited_city_count:
           type: integer
+          description: Cities marked visited in World Travel. On someone else's profile,
+            the cities of the listed places they went to.
         total_cities:
           type: integer
         visited_region_count:
           type: integer
+          description: Regions marked visited in World Travel. On someone else's profile,
+            the regions of the listed places they went to.
         total_regions:
           type: integer
         visited_country_count:
           type: integer
+          description: Countries marked visited in World Travel. On someone else's
+            profile, the countries of the listed places they went to.
         total_countries:
           type: integer
         activities_overall:
           type: object
           additionalProperties: {}
-          description: 'Totals over all activities: `total_count`, `total_distance`
-            (m), `total_moving_time` (s), `total_elevation_gain` (m) and more.'
+          description: 'Totals over the activities counted, each once: the ones the
+            user added to a visit, and their day and Ideas activities not logged onto
+            a visit (a logged one counts as its copy). On someone else''s profile,
+            only those on visits they went on to the listed places. `total_count`,
+            `total_distance` (m), `total_moving_time` (s), `total_elevation_gain`
+            (m) and more.'
         activity_distance:
           type: number
           format: double
@@ -23592,6 +24880,8 @@ components:
       - fields
     Visit:
       type: object
+      description: 'A visit to a location: when, who went, its rating, cost and notes,
+        and its photos, files and activities.'
       properties:
         id:
           type: string
@@ -23614,14 +24904,52 @@ components:
         notes:
           type: string
           nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
+          nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        cost_currency:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PriceCurrencyEnum'
+          - $ref: '#/components/schemas/NullEnum'
         activities:
           type: array
           items:
             $ref: '#/components/schemas/Activity'
           readOnly: true
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentImage'
+          readOnly: true
+          description: The visit's photos. Whoever may change the visit adds and removes
+            them.
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+          readOnly: true
+          description: The visit's files.
         location:
           type: string
           format: uuid
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
         travelers:
           type: array
           items:
@@ -23631,12 +24959,11 @@ components:
             to a collection holding it, or travelled. Except for the location owner,
             it lists only the owner, you, and people you share a collection holding
             the location with.
-        needs_confirmation:
+        you_went:
           type: boolean
           readOnly: true
-          description: 'Someone else put you on this visit before it started and you
-            have not said whether you went: it does not count as visited for you until
-            you do (`POST /api/visits/{id}/confirm/`).'
+          description: 'Whether this visit counts as visited for you: it has started
+            and you were on it.'
         created_at:
           type: string
           format: date-time
@@ -23647,35 +24974,155 @@ components:
           readOnly: true
       required:
       - activities
+      - attachments
+      - cost_currency
       - created_at
       - id
+      - images
       - location
-      - needs_confirmation
       - travelers
       - updated_at
-    VisitConfirmRequest:
+      - you_went
+    VisitCreateResult:
       type: object
+      description: A visit just marked or joined, with what the trip page shows next.
       properties:
-        went:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        start_date:
+          type: string
+          format: date-time
+          nullable: true
+        end_date:
+          type: string
+          format: date-time
+          nullable: true
+        timezone:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/TimezoneEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        notes:
+          type: string
+          nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
+          nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        cost_currency:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PriceCurrencyEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        activities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Activity'
+          readOnly: true
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentImage'
+          readOnly: true
+          description: The visit's photos. Whoever may change the visit adds and removes
+            them.
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+          readOnly: true
+          description: The visit's files.
+        location:
+          type: string
+          format: uuid
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
+        travelers:
+          type: array
+          items:
+            $ref: '#/components/schemas/VisitTraveler'
+          readOnly: true
+          description: Who travelled. Left out unless you own the location, belong
+            to a collection holding it, or travelled. Except for the location owner,
+            it lists only the owner, you, and people you share a collection holding
+            the location with.
+        you_went:
           type: boolean
-          description: '`true`: you went, so the visit counts as visited for you.
-            `false`: you did not, so you are taken off it (as `leave` does).'
+          readOnly: true
+          description: 'Whether this visit counts as visited for you: it has started
+            and you were on it.'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        trip_visit:
+          allOf:
+          - $ref: '#/components/schemas/TripVisit'
+          readOnly: true
+          nullable: true
+          description: The `trip_visit` now of the visit's location on its trip (`collection`,
+            as sent when marking); null without one.
+        placed_item:
+          allOf:
+          - $ref: '#/components/schemas/CollectionItineraryItem'
+          readOnly: true
+          nullable: true
+          description: The stop `place_on_day` placed, or null.
       required:
-      - went
+      - activities
+      - attachments
+      - cost_currency
+      - created_at
+      - id
+      - images
+      - location
+      - placed_item
+      - travelers
+      - trip_visit
+      - updated_at
+      - you_went
     VisitDetached:
       type: object
       properties:
         result:
           allOf:
-          - $ref: '#/components/schemas/ResultEnum'
+          - $ref: '#/components/schemas/VisitDetachedResultEnum'
           description: |-
             Always `detached`.
 
             * `detached` - detached
       required:
       - result
+    VisitDetachedResultEnum:
+      enum:
+      - detached
+      type: string
+      description: '* `detached` - detached'
     VisitRequest:
       type: object
+      description: 'A visit to a location: when, who went, its rating, cost and notes,
+        and its photos, files and activities.'
       properties:
         start_date:
           type: string
@@ -23694,9 +25141,28 @@ components:
         notes:
           type: string
           nullable: true
+        rating:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 0
+          nullable: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
         location:
           type: string
           format: uuid
+        collection:
+          type: string
+          format: uuid
+          nullable: true
+          description: The trip it was marked visited from. Shown only to its owner,
+            its members and its guest links, while it still holds the location; null
+            for everyone else. Set it when creating a visit from a trip you can edit
+            that holds the location. It cannot be changed afterwards.
         traveler_uuids:
           type: array
           items:
@@ -23707,8 +25173,33 @@ components:
             owner or share a collection holding the location with you (see `traveler-candidates`).
             Travelers you cannot see are kept. A new visit defaults to you.
           maxItems: 100
+        device_timezone:
+          type: string
+          writeOnly: true
+          nullable: true
+          description: The time zone of the device recording a new visit, used when
+            `timezone` is not sent. The visit then records the zone of the trip's
+            stop for that day, else this one, else the collection's (the first in
+            which the visit's day has begun). A zone the server does not know is ignored,
+            never refused. Ignored on updates.
+          maxLength: 64
+        place_on_day:
+          type: boolean
+          writeOnly: true
+          description: 'With `collection`: when the location has no stop on that trip''s
+            plan, put one on the visit''s day, marked visited by it. Only in a trip
+            with dates, for one of its days; otherwise nothing is placed. Ignored
+            on updates.'
       required:
       - location
+    VisitSourceEnum:
+      enum:
+      - auto
+      - manual
+      type: string
+      description: |-
+        * `auto` - auto
+        * `manual` - manual
     VisitTraveler:
       type: object
       description: A traveler on a visit.
@@ -23726,15 +25217,9 @@ components:
           type: string
           nullable: true
           readOnly: true
-        pending:
-          type: boolean
-          readOnly: true
-          description: Someone else named them before the visit started and they have
-            not confirmed they went, so it does not count as visited for them yet.
       required:
       - first_name
       - last_name
-      - pending
       - profile_pic
       - username
       - uuid
@@ -23765,12 +25250,17 @@ components:
         name:
           type: string
           readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/VisitSourceEnum'
+          readOnly: true
       required:
       - city
       - id
       - latitude
       - longitude
       - name
+      - source
       - user
     VisitedCityRequest:
       type: object
@@ -23781,6 +25271,29 @@ components:
           minLength: 1
       required:
       - city
+    VisitedPlaceConflict:
+      type: object
+      description: A `409` for unmarking a visited region or city.
+      properties:
+        detail:
+          type: string
+          description: A message that can be shown to the user.
+        code:
+          type: string
+          description: A stable machine-readable code, e.g. `not_found`, `permission_denied`,
+            `conflict`.
+        country_code:
+          type: string
+          description: The country whose pages the region is marked from (`conflict`).
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExplainingVisit'
+          description: Your visits that make it visited (`region_has_visits`, `city_has_visits`),
+            oldest first.
+      required:
+      - code
+      - detail
     VisitedRegion:
       type: object
       description: A model serializer that shows the owning ``user`` by uuid.
@@ -23808,12 +25321,17 @@ components:
         name:
           type: string
           readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/VisitSourceEnum'
+          readOnly: true
       required:
       - id
       - latitude
       - longitude
       - name
       - region
+      - source
       - user
     VisitedRegionRequest:
       type: object
@@ -24053,13 +25571,15 @@ components:
           allOf:
           - $ref: '#/components/schemas/ReasonEnum'
           description: |-
-            `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
+            `not_found`: not one of your copies of a place in this collection. `unmatched_visits`: one of its visits has no visit on the same dates. `hidden_visits`: the original has a visit on the same dates that you can no longer see (ask its owner to add you as a traveler). `other_travelers`: someone else is on one of its visits. `changed_notes`: one of its visits has notes the original's does not. `changed_rating`: one of its visits has a rating the original's does not. `changed_cost`: one of its visits has a cost the original's does not. `own_files`: it has photos, files or trails that are not the original's. `in_collections`: it is in a collection.
 
             * `not_found` - not_found
             * `unmatched_visits` - unmatched_visits
             * `hidden_visits` - hidden_visits
             * `other_travelers` - other_travelers
             * `changed_notes` - changed_notes
+            * `changed_rating` - changed_rating
+            * `changed_cost` - changed_cost
             * `own_files` - own_files
             * `in_collections` - in_collections
       required:

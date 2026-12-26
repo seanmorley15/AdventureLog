@@ -10,7 +10,7 @@ from django.core.cache import cache
 from django.db import transaction
 from django.test import override_settings
 
-from adventures.models import Collection, CollectionGuestLink, Location, Notification
+from adventures.models import Collection, Location, Notification
 from adventures.services import notifications, travelers
 from adventures.tests.base import make_user
 from adventures.tests.travelers.helpers import TravelerTestBase, utc
@@ -36,6 +36,8 @@ class AddEditorMixin:
 
 
 @override_settings(SMTP_CONFIGURED=True, FRONTEND_URL='https://trips.example.com')
+
+
 class TravelerAddedEmailTests(AddEditorMixin, TravelerTestBase):
     def test_one_email_job_per_recipient_with_a_link_and_no_traveler_list(self):
         self._add_editor()
@@ -66,7 +68,7 @@ class TravelerAddedEmailTests(AddEditorMixin, TravelerTestBase):
         self.assertNotIn('remove yourself from the visit on that page', body)
 
     def test_a_failure_to_queue_the_email_keeps_the_notification(self):
-        with patch('adventures.tasks.send_traveler_added_email_task.defer', side_effect=RuntimeError('queue down')):
+        with patch('adventures.tasks.send_traveler_added_email_task.configure', side_effect=RuntimeError('queue down')):
             self._add_editor()
         self.assertEqual(Notification.objects.filter(user=self.editor).count(), 1)
 
@@ -103,6 +105,8 @@ class TravelerAddedEmailTests(AddEditorMixin, TravelerTestBase):
 
 
 @override_settings(SMTP_CONFIGURED=True, FRONTEND_URL='https://trips.example.com')
+
+
 class EmailOptOutTests(AddEditorMixin, TravelerTestBase):
     """``email_trip_notifications``: on by default, a setting of your own account; off sends no trip e-mail."""
 
@@ -159,8 +163,13 @@ class EmailOptOutTests(AddEditorMixin, TravelerTestBase):
 
 
 @override_settings(SMTP_CONFIGURED=True)
+
+
 class RepeatedAdditionTests(TravelerTestBase):
-    """Repeated additions do not spam: one e-mail an hour from the same person for the same trip."""
+    """
+    Repeated additions do not spam: one e-mail an hour from the same person for the same trip. Every
+    addition queues its e-mail; the limit is applied when it is sent, so these count e-mails sent.
+    """
 
     def setUp(self):
         super().setUp()
@@ -170,12 +179,16 @@ class RepeatedAdditionTests(TravelerTestBase):
         self.as_user(self.owner)
 
     def _set(self, *people, visit=None):
-        with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.patch(
-                f'/api/visits/{(visit or self.first).id}/', {'traveler_uuids': [str(p.uuid) for p in people]},
-                format='json',
-            )
+        response = self.client.patch(
+            f'/api/visits/{(visit or self.first).id}/', {'traveler_uuids': [str(p.uuid) for p in people]},
+            format='json',
+        )
         self.assertEqual(response.status_code, 200, response.data)
+
+    def _sent(self):
+        """Send what is queued, as the worker would once the undo minute has passed; e-mails sent so far."""
+        run_pending_jobs()
+        return len(mail.outbox)
 
     def test_the_repeat_window_is_an_hour(self):
         self.assertEqual(notifications.REPEAT_SECONDS, 60 * 60)
@@ -185,7 +198,7 @@ class RepeatedAdditionTests(TravelerTestBase):
             self._set(self.owner, self.editor)
             self._set(self.owner)
         self._set(self.owner, self.editor)
-        self.assertEqual(_queued(), 1)
+        self.assertEqual(self._sent(), 1)
         self.assertEqual(Notification.objects.filter(user=self.editor).count(), 1)
 
     def test_one_email_an_hour_from_the_same_person(self):
@@ -193,21 +206,22 @@ class RepeatedAdditionTests(TravelerTestBase):
         self._set(self.owner, self.editor, self.viewer)
         self._set(self.owner, self.editor, visit=self.visit([self.owner], '2026-06-02T00:00:00Z'))
         # Another visit from the same person within the hour: in the app, but no second e-mail.
-        self.assertEqual(_queued(), 2)
+        self.assertEqual(self._sent(), 2)
         self.assertEqual(Notification.objects.filter(user=self.editor).count(), 2)
         # Someone else adding them is told by e-mail too.
         self._set(self.owner)
         self.as_user(self.editor)
         self._set(self.owner, self.viewer)
-        self.assertEqual(_queued(), 3)
+        self.assertEqual(self._sent(), 3)
         self.assertEqual(Notification.objects.get(user=self.viewer).actor_user, self.editor)
 
     def test_after_an_hour_they_are_e_mailed_again(self):
         self._set(self.owner, self.editor)
+        self.assertEqual(self._sent(), 1)
         other = self.visit([self.owner], '2026-06-02T00:00:00Z')
         cache.clear()  # the hour has passed
         self._set(self.owner, self.editor, visit=other)
-        self.assertEqual(_queued(), 2)
+        self.assertEqual(self._sent(), 2)
 
     def test_another_trip_within_the_hour_is_e_mailed(self):
         other_trip = Collection.objects.create(user=self.owner, name='Other trip')
@@ -215,45 +229,35 @@ class RepeatedAdditionTests(TravelerTestBase):
         pier = Location.objects.create(user=self.owner, name='Pier', is_public=False)
         pier.collections.add(other_trip)
         there = self.visit([self.owner], '2026-07-01T00:00:00Z', location=pier)
-        with self.captureOnCommitCallbacks(execute=True):
-            travelers.add_travelers(self.first, [self.editor], self.owner, self.trip)
-        with self.captureOnCommitCallbacks(execute=True):
-            travelers.add_travelers(there, [self.editor], self.owner, other_trip)
-        self.assertEqual(_queued(), 2)
+        travelers.add_travelers(self.first, [self.editor], self.owner, self.trip)
+        travelers.add_travelers(there, [self.editor], self.owner, other_trip)
+        self.assertEqual(self._sent(), 2)
         # The same trip again within the hour is not.
         again = self.visit([self.owner], '2026-06-02T00:00:00Z')
-        with self.captureOnCommitCallbacks(execute=True):
-            travelers.add_travelers(again, [self.editor], self.owner, self.trip)
-        self.assertEqual(_queued(), 2)
+        travelers.add_travelers(again, [self.editor], self.owner, self.trip)
+        self.assertEqual(self._sent(), 2)
 
     def test_a_rolled_back_change_does_not_hold_back_the_next_e_mail(self):
-        with self.captureOnCommitCallbacks(execute=True):
-            try:
-                with transaction.atomic():
-                    travelers.add_travelers(self.first, [self.editor], self.owner, self.trip)
-                    raise RuntimeError('the change failed')
-            except RuntimeError:
-                pass
-        self.assertEqual(_queued(), 0)
-        with self.captureOnCommitCallbacks(execute=True):
-            travelers.add_travelers(self.first, [self.editor], self.owner, self.trip)
-        self.assertEqual(_queued(), 1)
+        try:
+            with transaction.atomic():
+                travelers.add_travelers(self.first, [self.editor], self.owner, self.trip)
+                raise RuntimeError('the change failed')
+        except RuntimeError:
+            pass
+        self.assertEqual(self._sent(), 0)
+        travelers.add_travelers(self.first, [self.editor], self.owner, self.trip)
+        self.assertEqual(self._sent(), 1)
 
-    def test_a_guest_link_naming_the_owner_again_and_again_e_mails_once(self):
-        link = CollectionGuestLink.objects.create(collection=self.trip, role='editor', label='Grandma')
-        self.as_anonymous()
-        for day in (1, 2, 3):
-            with self.captureOnCommitCallbacks(execute=True):
-                response = self.client.post(
-                    '/api/visits/',
-                    {'location': str(self.hut.id), 'start_date': f'2026-06-0{day}T00:00:00Z',
-                     'traveler_uuids': [str(self.owner.uuid)]},
-                    format='json', HTTP_X_GUEST_TOKEN=link.token,
-                )
-            self.assertEqual(response.status_code, 201, response.content)
-        # A guest link has no account, so only the place owner can be named; they are told each time.
-        self.assertEqual(Notification.objects.filter(user=self.owner).count(), 3)
-        self.assertEqual(_queued(), 1)
-        # Named by the link, as on the trip's own pages.
-        self.assertEqual(set(Notification.objects.values_list('actor_name', flat=True)), {'Grandma'})
+    def test_a_mail_server_error_does_not_use_up_the_hour(self):
+        """A send that fails is retried, and the retry is not taken for a repeat."""
+        travelers.add_travelers(self.first, [self.editor], self.owner, self.trip)
+        job = queued_jobs('adventures.send_traveler_added_email').get()
+        from smtplib import SMTPException
 
+        from adventures.tasks import send_traveler_added_email_task
+
+        with patch('adventures.services.notifications.send_mail', side_effect=SMTPException('down')):
+            with self.assertRaises(SMTPException):
+                send_traveler_added_email_task.func(**job.args)
+        send_traveler_added_email_task.func(**job.args)
+        self.assertEqual([m.to for m in mail.outbox], [['editor@example.com']])

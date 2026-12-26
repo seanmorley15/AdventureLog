@@ -183,13 +183,13 @@ describe('themeHook', () => {
 	it('ignores unknown or malicious theme names', async () => {
 		for (const bad of ['nope', '"><script>alert(1)</script>', '']) {
 			const html = await themed({ colortheme: bad });
-			expect(html).toContain('data-theme=""');
+			expect(html).not.toContain('data-theme');
 			expect(html).not.toContain('<script>');
 		}
 	});
 
-	it('leaves the page untouched with no theme', async () => {
-		expect(await themed({})).toContain('data-theme=""');
+	it('follows the system with no theme', async () => {
+		expect(await themed({})).not.toContain('data-theme');
 	});
 });
 

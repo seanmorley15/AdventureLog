@@ -45,6 +45,19 @@ export function toPlaceResult(result: Record<string, unknown>): PlaceSearchResul
 	};
 }
 
+/** Who found it, as shown under search results. */
+export function providerLabel(provider?: string | null): string | null {
+	const known: Record<string, string> = {
+		google: 'Google Maps',
+		osm: 'OpenStreetMap',
+		nominatim: 'OpenStreetMap',
+		mixed: 'Google Maps + OpenStreetMap',
+		'google+wikipedia': 'Google Maps + Wikipedia',
+		wikipedia: 'Wikipedia'
+	};
+	return known[(provider || '').trim().toLowerCase()] ?? (provider || null);
+}
+
 export async function searchPlaces(query: string): Promise<PlacesSearchMeta> {
 	const response = await fetch(`/api/places/search/?q=${encodeURIComponent(query)}`);
 	const payload = await response.json();
@@ -105,8 +118,47 @@ export type FormattedLocationData = {
 	country?: { name: string; country_code: string; visited: boolean };
 	display_name?: string;
 	location_name?: string;
+	/** The street address, when the point is on a street. */
+	address?: string;
+	/** The place at the point itself, with its photos and website when they are known. */
+	place?: PlaceSearchResult;
 	provider?: string;
 };
+
+/**
+ * Where to go for something you check in to: the street address a search found, not the area
+ * around it ("Paris, Île-de-France, FR"). The area stands in when only coordinates were found.
+ */
+export function exactAddress(found: string | null | undefined, area?: string | null): string {
+	const address = (found ?? '').trim();
+	const known = address && !/^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(address);
+	// As long as the server keeps.
+	return ((known ? address : area?.trim()) || address).slice(0, 200);
+}
+
+/** Where a trip goes: its locations, and where you sleep. */
+export function tripPoints(
+	trip: { locations?: Location[]; lodging?: Lodging[] } | null | undefined
+): [lng: number, lat: number][] {
+	return [...(trip?.locations ?? []), ...(trip?.lodging ?? [])]
+		.filter((item) => item.latitude && item.longitude)
+		.map((item) => [Number(item.longitude), Number(item.latitude)]);
+}
+
+/** A map view that shows all of these points: the area of a trip. */
+export function viewAround(
+	points: [lng: number, lat: number][]
+): { center: [number, number]; zoom: number } | null {
+	if (!points.length) return null;
+	const [lngs, lats] = [points.map((p) => p[0]), points.map((p) => p[1])];
+	const [west, east] = [Math.min(...lngs), Math.max(...lngs)];
+	const [south, north] = [Math.min(...lats), Math.max(...lats)];
+	const span = Math.max(east - west, (north - south) * 2, 0.01);
+	return {
+		center: [(west + east) / 2, (south + north) / 2],
+		zoom: Math.min(12, Math.max(1.5, Math.log2(360 / span)))
+	};
+}
 
 export async function fetchFormattedLocation(
 	lat: number,
@@ -144,11 +196,23 @@ export async function fetchFormattedLocation(
 				: undefined,
 			display_name: data.display_name,
 			location_name: data.location_name,
+			address: data.address ?? undefined,
+			place: data.place ? { ...toPlaceResult(data.place), lat, lng } : undefined,
 			provider: providerUsed
 		};
 	} catch {
 		return null;
 	}
+}
+
+/** What a clicked point is called: the place there, else the nearest named thing or its area. */
+export function nameAtPoint(here: FormattedLocationData | null, lat: number, lng: number): string {
+	return (
+		here?.place?.name ||
+		here?.location_name?.trim() ||
+		here?.display_name?.trim() ||
+		coordinatePlaceholderName(lat, lng)
+	);
 }
 
 export function resolveQuickAddLocationLabel(
@@ -172,15 +236,14 @@ export type QuickAddPayload = {
 	longitude: number;
 	location: string;
 	place_id?: string | null;
-	rating?: number | null;
-	review_count?: number | null;
 	description?: string | null;
 	website?: string | null;
 	phone_number?: string | null;
 	google_maps_url?: string | null;
-	types?: string[];
 	photos?: string[];
 	type?: string;
+	/** Provider place types. Sent for lodging only, to infer its type (hotel, hostel…); never location tags. */
+	types?: string[];
 	/** The category to file a new location under; the server defaults to "General" when absent. */
 	category?: Category | null;
 };
@@ -197,7 +260,8 @@ async function postQuickAdd<T>(
 	endpoint: string,
 	payload: QuickAddPayload,
 	options: QuickAddOptions,
-	failure: string
+	failure: string,
+	extra: Record<string, unknown> = {}
 ): Promise<QuickAddResult<T>> {
 	const body: Record<string, unknown> = {
 		name: payload.name,
@@ -205,15 +269,13 @@ async function postQuickAdd<T>(
 		longitude: payload.longitude,
 		location: payload.location,
 		place_id: payload.place_id,
-		rating: payload.rating,
-		review_count: payload.review_count,
 		description: payload.description,
 		website: payload.website,
 		phone_number: payload.phone_number,
 		google_maps_url: payload.google_maps_url,
-		types: payload.types || [],
 		photos: payload.photos || [],
-		is_public: false
+		is_public: false,
+		...extra
 	};
 	if (options.collectionId) body.collection = options.collectionId;
 	if (options.itineraryDate) body.itinerary_date = options.itineraryDate;
@@ -255,30 +317,40 @@ export function quickAddLodging(
 		'/api/lodgings/quick-add/',
 		payload,
 		options,
-		'Failed to create lodging'
+		'Failed to create lodging',
+		{ types: payload.types ?? [] }
 	);
 }
 
-export function placeToQuickAddPayload(place: PlaceSearchResult): QuickAddPayload {
+/**
+ * Quick add keeps only what the person chose: the provider's rating, review count and place types
+ * are not sent for a location, so they never become its own rating or tags. Lodging sends `types`
+ * to infer its type (`quickAddLodging`).
+ */
+export function placeToQuickAddPayload(
+	place: PlaceSearchResult,
+	category: Category | null = null
+): QuickAddPayload {
 	return {
 		name: place.name,
 		latitude: place.lat,
 		longitude: place.lng,
 		location: place.location,
 		place_id: place.place_id,
-		rating: place.rating,
-		review_count: place.review_count,
 		description: place.description,
 		website: place.website,
 		phone_number: place.phone_number,
 		google_maps_url: place.google_maps_url,
-		types: place.types,
 		photos: place.photos,
-		type: place.type
+		type: place.type,
+		category
 	};
 }
 
-export function recommendationToQuickAddPayload(rec: Recommendation): QuickAddPayload {
+export function recommendationToQuickAddPayload(
+	rec: Recommendation,
+	category: Category | null = null
+): QuickAddPayload {
 	return {
 		name: rec.name,
 		latitude: rec.latitude,
@@ -289,10 +361,9 @@ export function recommendationToQuickAddPayload(rec: Recommendation): QuickAddPa
 		website: rec.website,
 		phone_number: rec.phone_number,
 		google_maps_url: rec.google_maps_url,
-		rating: rec.rating,
-		review_count: rec.review_count,
+		photos: rec.photos,
 		types: rec.types,
-		photos: rec.photos
+		category
 	};
 }
 
@@ -385,6 +456,7 @@ export function recommendationToLodgingPrefill(
 		location: rec.address || rec.description || null,
 		is_public: false,
 		collection: collectionId,
+		collection_name: null,
 		created_at: '',
 		updated_at: '',
 		images: (rec.photos || []).map((url, i) => googleContentImage(`rec-${i}`, url, i === 0)),
@@ -481,4 +553,11 @@ export function placeFromSearchParams(
 		location: params.get('address') ?? '',
 		place_id: placeId || null
 	};
+}
+
+const PLACEHOLDER_PREFIX = 'Location at ';
+
+/** The name given to a clicked point that no place was found for (the server knows it too). */
+export function coordinatePlaceholderName(lat: number, lng: number): string {
+	return `${PLACEHOLDER_PREFIX}${lat.toFixed(4)}, ${lng.toFixed(4)}`;
 }

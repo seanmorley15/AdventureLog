@@ -3,15 +3,18 @@
 import logging
 from adventures.serializers.common import _build_profile_pic_url
 from adventures.services.travelers import visible_travelers
-from adventures.models import Visit, Trail, Activity
+from adventures.services.visit_ratings import rating_summaries
+from adventures.models import Activity, Collection, Trail, Visit
+from djmoney.money import Money
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
-from core.serializers import CustomModelSerializer
+from core.serializers import CustomModelSerializer, reject_end_before_start
 from core.public_url import build_media_url
 from adventures.utils.geojson import cached_gpx_geojson
 from adventures.utils.sports_types import SPORT_TYPE_CHOICES
 from core.dates import ensure_aware_utc, normalize_all_day_visit_dates
 from adventures.serializers.geo_fields import ActivityCoordinateMixin
+from adventures.serializers.media import MediaFieldsMixin
 from integrations.facade import (
     build_wanderer_trail_view_url,
     extract_wanderer_author_from_trail,
@@ -21,6 +24,83 @@ from integrations.facade import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _loaded_trail_ids(value, depth=3):
+    """
+    Ids of the trails already loaded under ``value`` (a model, a list, or an evaluated queryset),
+    following prefetched relations ``depth`` levels down. Never runs a query.
+    """
+    from django.db import models
+
+    ids = set()
+    seen = set()
+    stack = [(value, depth)]
+    while stack:
+        current, level = stack.pop()
+        if isinstance(current, Trail):
+            ids.add(current.pk)
+            continue
+        if isinstance(current, models.QuerySet):
+            current = current._result_cache
+        if isinstance(current, (list, tuple)):
+            stack.extend((child, level) for child in current)
+        elif isinstance(current, models.Model) and level > 0 and id(current) not in seen:
+            seen.add(id(current))
+            for cached in getattr(current, '_prefetched_objects_cache', {}).values():
+                stack.append((cached, level - 1))
+    return ids
+
+
+def readable_trail_activity_counts(context, trail_ids):
+    """
+    Linked-activity counts for ``trail_ids``, counting only activities the requester may read
+    (``visit_access.readable_activities_q``). Counts are kept in the serializer context, so a
+    trail is counted once per response; the trails already loaded under the response's root
+    are counted with the first ones, so a page of locations needs one query.
+    """
+    from django.db.models import Count
+
+    from adventures.services.visit_access import readable_activities_q
+
+    memo = context.setdefault('_trail_activity_counts', {}) if isinstance(context, dict) else {}
+    missing = {pk for pk in trail_ids if pk is not None and pk not in memo}
+    if missing:
+        rows = (
+            Activity.objects.filter(readable_activities_q(context.get('request')), trail_id__in=missing)
+            .values('trail_id')
+            .annotate(n=Count('pk'))
+        )
+        found = {row['trail_id']: row['n'] for row in rows}
+        for pk in missing:
+            memo[pk] = found.get(pk, 0)
+    return memo
+
+
+def _response_trail_ids(serializer):
+    """The trails loaded under the response's root instance, found once per response."""
+    context = serializer.context
+    if isinstance(context, dict) and '_response_trail_ids' in context:
+        return context['_response_trail_ids']
+    ids = _loaded_trail_ids(getattr(serializer.root, 'instance', None))
+    if isinstance(context, dict):
+        context['_response_trail_ids'] = ids
+    return ids
+
+
+class TrailListSerializer(serializers.ListSerializer):
+    """Counts the activities of every trail in the list (and the response) before any is shown."""
+
+    def to_representation(self, data):
+        from django.db import models
+
+        # As DRF does: a related manager is read with .all() (the prefetch cache); a queryset is iterated.
+        items = list(data.all() if isinstance(data, models.manager.BaseManager) else data)
+        if items:
+            readable_trail_activity_counts(
+                self.context, {trail.pk for trail in items} | _response_trail_ids(self)
+            )
+        return super().to_representation(items)
 
 
 class TrailSerializer(CustomModelSerializer):
@@ -35,19 +115,31 @@ class TrailSerializer(CustomModelSerializer):
     
     class Meta:
         model = Trail
+        list_serializer_class = TrailListSerializer
         fields = [
             'id', 'user', 'name', 'location', 'day', 'collection', 'span_end_index', 'day_index',
             'created_at', 'link',
             'wanderer_id', 'wanderer_author_username', 'wanderer_author_domain',
-            'provider', 'wanderer_data', 'wanderer_link', 'geojson',
+            'provider', 'wanderer_data', 'wanderer_link', 'geojson', 'activity_count',
         ]
-        read_only_fields = ['id', 'created_at', 'user', 'provider', 'wanderer_link', 'day_index']
+        read_only_fields = ['id', 'created_at', 'user', 'provider', 'wanderer_link', 'day_index', 'activity_count']
 
     day_index = serializers.SerializerMethodField()
+    activity_count = serializers.SerializerMethodField(
+        help_text=(
+            'How many activities you can see are linked to this trail: those on visits you can see, and on '
+            'days or in Ideas of trips you are on. Deleting the trail keeps them, unlinked.'
+        )
+    )
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_day_index(self, obj):
         return obj.day.index if obj.day_id else None
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_activity_count(self, obj):
+        ids = {obj.pk} | _response_trail_ids(self)
+        return readable_trail_activity_counts(self.context, ids).get(obj.pk, 0)
 
     def validate(self, attrs):
         instance = getattr(self, 'instance', None)
@@ -289,7 +381,9 @@ class ActivitySerializer(ActivityCoordinateMixin, CustomModelSerializer):
     day_index = serializers.SerializerMethodField()
     promoted_visit = serializers.SerializerMethodField()
     promoted_location = serializers.SerializerMethodField()
-    
+    visit_location = serializers.UUIDField(source='visit.location_id', read_only=True, allow_null=True)
+    day_collection = serializers.UUIDField(source='day.collection_id', read_only=True, allow_null=True)
+
     class Meta:
         model = Activity
         fields = [
@@ -300,6 +394,7 @@ class ActivitySerializer(ActivityCoordinateMixin, CustomModelSerializer):
             'max_heart_rate', 'calories',
             'start_lat', 'start_lng', 'end_lat', 'end_lng', 'external_service_id', 'source_attribution',
             'geojson', 'day_index', 'promoted_activity', 'promoted_visit', 'promoted_location',
+            'visit_location', 'day_collection',
         ]
         read_only_fields = ['id', 'user', 'promoted_activity', 'day_index', 'promoted_visit', 'promoted_location']
 
@@ -416,27 +511,19 @@ class TravelerSerializer(serializers.Serializer):
 class VisitTravelerSerializer(TravelerSerializer):
     """A traveler on a visit."""
 
-    pending = serializers.SerializerMethodField(
-        help_text='Someone else named them before the visit started and they have not confirmed they went, '
-        'so it does not count as visited for them yet.'
-    )
 
-    @extend_schema_field(serializers.BooleanField())
-    def get_pending(self, obj):
-        return obj.pk in self.context.get('_pending_ids', ())
-
-
-class VisitSerializer(serializers.ModelSerializer):
+class VisitSerializer(MediaFieldsMixin, serializers.ModelSerializer):
+    """A visit to a location: when, who went, its rating, cost and notes, and its photos, files and activities."""
 
     activities = ActivitySerializer(many=True, read_only=True, required=False)
+    images = serializers.SerializerMethodField(
+        help_text="The visit's photos. Whoever may change the visit adds and removes them.",
+    )
+    attachments = serializers.SerializerMethodField(help_text="The visit's files.")
     travelers = serializers.SerializerMethodField(
         help_text='Who travelled. Left out unless you own the location, belong to a collection holding it, or '
         'travelled. Except for the location owner, it lists only the owner, you, and people you share a '
         'collection holding the location with.',
-    )
-    needs_confirmation = serializers.SerializerMethodField(
-        help_text='Someone else put you on this visit before it started and you have not said whether you went: '
-        'it does not count as visited for you until you do (`POST /api/visits/{id}/confirm/`).'
     )
     traveler_uuids = serializers.ListField(
         child=serializers.UUIDField(), write_only=True, required=False, max_length=100,
@@ -445,13 +532,49 @@ class VisitSerializer(serializers.ModelSerializer):
         'A new visit defaults to you.',
     )
 
+    you_went = serializers.SerializerMethodField(
+        help_text='Whether this visit counts as visited for you: it has started and you were on it.',
+    )
+
+    collection = serializers.PrimaryKeyRelatedField(
+        queryset=Collection.objects.all(), required=False, allow_null=True,
+        help_text='The trip it was marked visited from. Shown only to its owner, its members and its guest links, '
+        'while it still holds the location; null for everyone else. Set it when creating a visit from a trip you '
+        'can edit that holds the location. It cannot be changed afterwards.',
+    )
+    device_timezone = serializers.CharField(
+        write_only=True, required=False, allow_null=True, allow_blank=True, max_length=64,
+        help_text='The time zone of the device recording a new visit, used when `timezone` is not sent. The '
+        "visit then records the zone of the trip's stop for that day, else this one, else the collection's "
+        '(the first in which the visit\'s day has begun). A zone the server does not know is ignored, never '
+        'refused. Ignored on updates.',
+    )
+    place_on_day = serializers.BooleanField(
+        write_only=True, required=False,
+        help_text="With `collection`: when the location has no stop on that trip's plan, put one on the visit's "
+        'day, marked visited by it. Only in a trip with dates, for one of its days; otherwise nothing is placed. '
+        'Ignored on updates.',
+    )
+
     class Meta:
         model = Visit
         fields = [
-            'id', 'start_date', 'end_date', 'timezone', 'notes', 'activities', 'location',
-            'travelers', 'traveler_uuids', 'needs_confirmation', 'created_at', 'updated_at',
+            'id', 'start_date', 'end_date', 'timezone', 'notes', 'rating', 'cost', 'cost_currency', 'activities',
+            'images', 'attachments', 'location', 'collection', 'travelers', 'traveler_uuids', 'device_timezone',
+            'place_on_day', 'you_went', 'created_at', 'updated_at',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at', 'needs_confirmation']
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate_cost(self, value):
+        """
+        A cost sent without ``cost_currency`` (the money field leaves it a bare number) takes the visit's
+        own currency, else the requester's preferred one.
+        """
+        if value is None or isinstance(value, Money):
+            return value
+        user = getattr(self.context.get('request'), 'user', None)
+        currency = getattr(self.instance, 'cost_currency', None) or getattr(user, 'default_currency', None) or 'USD'
+        return Money(value, currency)
 
     def validate_traveler_uuids(self, value):
         """Turn the uuids into users. One that names nobody is refused like someone who may not be named."""
@@ -459,24 +582,34 @@ class VisitSerializer(serializers.ModelSerializer):
 
         return users_for_uuids(value)
 
+    def get_you_went(self, obj) -> bool:
+        from adventures.services.visited import counts_for
+
+        user = getattr(self.context.get('request'), 'user', None)
+        return bool(user and user.is_authenticated and counts_for(obj, user))
+
     @extend_schema_field(VisitTravelerSerializer(many=True))
     def get_travelers(self, obj):
         people = visible_travelers(self.context.get('request'), obj) or []
-        pending = {row.user_id for row in obj.pending.all()}
-        return VisitTravelerSerializer(people, many=True, context={'_pending_ids': pending}).data
-
-    @extend_schema_field(serializers.BooleanField())
-    def get_needs_confirmation(self, obj):
-        user = getattr(self.context.get('request'), 'user', None)
-        return bool(user and user.is_authenticated and any(row.user_id == user.pk for row in obj.pending.all()))
+        return VisitTravelerSerializer(people, many=True).data
 
     def to_representation(self, instance):
+        from adventures.services.visit_access import visit_trip_for
+
         data = super().to_representation(instance)
-        if visible_travelers(self.context.get('request'), instance) is None:
+        request = self.context.get('request')
+        if visible_travelers(request, instance) is None:
             data.pop('travelers', None)
+        # The trip is named only to its people (``visit_trip_for``): an unlisted trip opens by its id.
+        if 'collection' in data and data['collection'] is not None and visit_trip_for(request, instance) is None:
+            data['collection'] = None
+        # What it cost is private: not for someone who sees it only because its place is public.
+        if data.get('cost') is not None and not cost_visible(self, instance):
+            data['cost'] = data['cost_currency'] = None
         return data
 
     def validate(self, attrs):
+        dates_sent = 'start_date' in attrs or 'end_date' in attrs
         for field in ('start_date', 'end_date'):
             if field in attrs and attrs[field] is not None:
                 attrs[field] = ensure_aware_utc(attrs[field])
@@ -491,57 +624,114 @@ class VisitSerializer(serializers.ModelSerializer):
             if normalized_end is not None:
                 attrs['end_date'] = normalized_end
 
+        # After the all-day normalization, so a legacy end-of-day end is judged by its day. The
+        # normalization fills both dates in, so a PATCH that sent neither is left unchecked here.
+        if dates_sent:
+            reject_end_before_start(self, attrs, 'start_date', 'end_date', 'A visit cannot end before it starts.')
         return attrs
 
     def create(self, validated_data):
         validated_data.pop('traveler_uuids', None)  # the view applies them after saving
+        validated_data.pop('device_timezone', None)  # the view has turned it into ``timezone``
+        validated_data.pop('place_on_day', None)  # the view places the stop
         if not validated_data.get('end_date') and validated_data.get('start_date'):
             validated_data['end_date'] = validated_data['start_date']
         return super().create(validated_data)
 
     def update(self, instance, validated_data):
         validated_data.pop('traveler_uuids', None)
+        validated_data.pop('device_timezone', None)
+        validated_data.pop('place_on_day', None)
         return super().update(instance, validated_data)
 
 
 def _location_rows(serializer, location):
-    """The locations of the list ``location`` is serialized in (already loaded), or just it."""
+    """
+    The locations of the list ``location`` is serialized in (already loaded), or just it. Called from
+    a location's own serializer or from one nested in it (its visits).
+    """
     from django.db.models import QuerySet
 
-    place_serializer = getattr(serializer, 'parent', None)
-    rows = getattr(getattr(place_serializer, 'parent', None), 'instance', None)
-    if isinstance(rows, QuerySet):
-        rows = rows._result_cache
-    if isinstance(rows, (list, tuple)) and any(getattr(row, 'pk', None) == location.pk for row in rows):
-        return rows
+    node = getattr(serializer, 'parent', None)
+    while node is not None:
+        rows = getattr(node, 'instance', None)
+        if isinstance(rows, QuerySet):
+            rows = rows._result_cache
+        if isinstance(rows, (list, tuple)) and any(getattr(row, 'pk', None) == location.pk for row in rows):
+            return rows
+        node = getattr(node, 'parent', None)
     return [location]
 
 
 def shown_visit_ids(serializer, location):
     """
-    The ids of ``location``'s visits the viewer may see (``services.visit_access``), or None for all
-    of them: the place's owner, and anyone reading a public place, see every visit, as before. For
-    the rest, one query answers every row of the list being serialized.
+    The ids of ``location``'s visits the viewer may see (``visit_access.shown_visits_q``), or None
+    for all of them: the place's owner sees every visit. A public place adds its owner's visits for
+    everyone else, and nothing more. One query answers every row of the list being serialized.
     """
-    from adventures.services.visit_access import visible_visit_ids
-    from core.visibility import can_read_published
+    from adventures.services import visit_access
 
     request = serializer.context.get('request')
     user = getattr(request, 'user', None)
     signed_in = bool(user and user.is_authenticated)
     if signed_in and user.pk == location.user_id:
         return None
-    if location.is_public and can_read_published(user):
-        return None
     if request is None:
         return None
+    return _memo_visit_ids(serializer, location, '_shown_visit_ids', visit_access.shown_visit_ids)
+
+
+def cost_visible(serializer, visit):
+    """
+    Whether the viewer may see what ``visit`` cost: they may see the visit itself
+    (``visit_access.visible_visits_q``), not only because its place is public. One query answers
+    every row of the list being serialized.
+    """
+    from adventures.services import visit_access
+
+    request = serializer.context.get('request')
+    user = getattr(request, 'user', None)
+    if request is None or (user and user.is_authenticated and user.pk == visit.location.user_id):
+        return True
+    return visit.pk in _memo_visit_ids(serializer, visit.location, '_visible_visit_ids', visit_access.visible_visit_ids)
+
+
+def _memo_visit_ids(serializer, location, key, fetch):
+    """``fetch(request, location_ids)`` for every row of the list ``location`` is in, once, kept in the context."""
     context = serializer.context if isinstance(serializer.context, dict) else {}
-    memo = context.setdefault('_shown_visit_ids', {'locations': set(), 'visits': set()})
+    memo = context.setdefault(key, {'locations': set(), 'visits': set()})
     if location.pk not in memo['locations']:
         rows = [row.pk for row in _location_rows(serializer, location) if row.pk not in memo['locations']]
-        memo['visits'] |= visible_visit_ids(request, rows)
+        memo['visits'] |= fetch(serializer.context.get('request'), rows)
         memo['locations'].update(rows)
     return memo['visits']
+
+
+class RatingSummarySerializer(serializers.Serializer):
+    average = serializers.FloatField(allow_null=True, help_text='Out of 5, to one decimal place.')
+    count = serializers.IntegerField(help_text='How many visits the average is of; 0 when it is not of visits.')
+    source = serializers.ChoiceField(
+        choices=['visits', 'location'], allow_null=True,
+        help_text='`visits`: the average of the rated visits you may see. `location`: none is rated, so it is '
+        "the location's own rating. Null: neither is rated.",
+    )
+
+
+def rating_summary(serializer, location):
+    """
+    ``visit_ratings.rating_summaries`` for ``location`` as the viewer sees it. One query answers every
+    row of the list. With no request (an internal serialization) it is as the place's owner sees it:
+    every visit counts.
+    """
+    context = serializer.context if isinstance(serializer.context, dict) else {}
+    memo = context.setdefault('_rating_summaries', {})
+    if location.pk not in memo:
+        request = serializer.context.get('request')
+        if request is None:
+            memo.update(rating_summaries(location.user, [location]))
+        else:
+            memo.update(rating_summaries(request, [row for row in _location_rows(serializer, location) if row.pk not in memo]))
+    return memo[location.pk]
 
 
 class VisibleVisitListSerializer(serializers.ListSerializer):
@@ -566,9 +756,23 @@ class LocationVisitSerializer(VisitSerializer):
     """
 
     id = serializers.UUIDField(required=False)
+    collection_name = serializers.SerializerMethodField(
+        help_text='The name of the trip it was marked visited from (`collection`), shown when `collection` is.',
+    )
 
     class Meta(VisitSerializer.Meta):
         list_serializer_class = VisibleVisitListSerializer
-        # Travelers are not changed by saving a location, so they are read only here.
-        fields = [name for name in VisitSerializer.Meta.fields if name != 'traveler_uuids']
-        read_only_fields = ['location', 'created_at', 'updated_at']
+        # Travelers are not changed by saving a location, so they are read only here. Its visits carry
+        # their own zone: the device's is only for ``POST /api/visits/``.
+        fields = [
+            *(name for name in VisitSerializer.Meta.fields if name not in ('traveler_uuids', 'device_timezone', 'place_on_day')),
+            'collection_name',
+        ]
+        # A location's own form never ties a visit to a trip: that is Mark visited's job.
+        read_only_fields = ['location', 'collection', 'created_at', 'updated_at']
+
+    def get_collection_name(self, obj) -> str | None:
+        from adventures.services.visit_access import visit_trip_for
+
+        trip = visit_trip_for(self.context.get('request'), obj)
+        return trip.name if trip is not None else None

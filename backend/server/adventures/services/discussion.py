@@ -4,7 +4,7 @@ Comments on a collection.
 Two threads that never mix:
 
 - The private plan (``is_story=False``): members read it; the owner and editors
-  (including guest editors) write. Viewers read and do not write.
+  write. Viewers read and do not write.
 - The published story (``is_story=True``): readable with the story once the owner
   turns comments on. ``comment_access`` decides who writes: ``signed_in`` lets any
   signed-in reader comment, ``link_holders`` also lets guest links comment. Nobody
@@ -216,6 +216,11 @@ def unread_comment_count(user):
     return qs.filter(created_at__gt=seen_at).count() if seen_at else qs.count()
 
 
+def anchor_label_for(placement):
+    """The name of the stop a comment is about, kept in case the stop is removed."""
+    return str(getattr(placement.item, 'name', '') or '')[:200] if placement else ''
+
+
 def serialize_comment(comment, request, *, story=False):
     """
     A comment as the client sees it. On the story, an author's username and picture
@@ -243,6 +248,9 @@ def serialize_comment(comment, request, *, story=False):
     if not story:
         data['day'] = str(comment.day_id) if comment.day_id else None
         data['placement'] = str(comment.placement_id) if comment.placement_id else None
+        data['anchor_label'] = comment.anchor_label
+        # The stop it was about is gone, but its name is kept.
+        data['anchor_removed'] = bool(comment.anchor_label) and comment.placement_id is None
         data['mentions'] = [u.username for u in comment.mentions.all()]
     return data
 

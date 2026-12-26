@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { redirect } from '@sveltejs/kit';
+import { requireUser } from '#lib/index.server.js';
 
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 const endpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
@@ -8,22 +8,16 @@ function formatDate(date: Date): string {
 	return date.toISOString().split('T')[0];
 }
 
-function getInitialRange() {
-	const now = new Date();
-	const start = new Date(now.getFullYear(), now.getMonth() - 2, 1);
-	const end = new Date(now.getFullYear(), now.getMonth() + 5, 0);
-	return { start: formatDate(start), end: formatDate(end) };
-}
-
 export const load = (async (event) => {
 	const sessionId = event.cookies.get('sessionid');
-	if (!sessionId) {
-		return redirect(302, '/login');
-	}
+	requireUser(event);
 
-	const { start, end } = getInitialRange();
+	// Everything from two months ago on: what comes next may be far ahead. Earlier months load as
+	// they are opened.
+	const now = new Date();
+	const loadedFrom = formatDate(new Date(now.getFullYear(), now.getMonth() - 2, 1));
 
-	const response = await fetch(`${endpoint}/api/calendar/events/?start=${start}&end=${end}`, {
+	const response = await fetch(`${endpoint}/api/calendar/events/?start=${loadedFrom}`, {
 		headers: { Cookie: `sessionid=${sessionId}` }
 	});
 
@@ -36,7 +30,8 @@ export const load = (async (event) => {
 	return {
 		props: {
 			initialEvents,
-			loadError: response.ok ? null : 'calendar.load_error'
+			loadedFrom,
+			failed: !response.ok
 		}
 	};
 }) satisfies PageServerLoad;

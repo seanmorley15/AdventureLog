@@ -23,10 +23,6 @@ from users.services.account_deletion import delete_user_account
 
 
 class DeleteSharedVisitTests(TravelerTestBase):
-    def _stop_delete(self):
-        url = f'/api/collections/{self.trip.id}/itinerary-items/{self.stop.id}/?confirm_delete_visits=true'
-        return self.client.delete(url)
-
     def test_a_traveler_deleting_a_shared_visit_is_only_taken_off(self):
         for user, left in ((self.editor, ['owner']), (self.owner, ['editor'])):
             with self.subTest(user=user.username):
@@ -104,31 +100,6 @@ class DeleteSharedVisitTests(TravelerTestBase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(self.names(shared), ['owner'])
         self.assertEqual(self.names(not_mine), ['owner'])
-
-    def test_stop_delete_confirm_visits_detaches_when_shared(self):
-        visit = self.visit([self.owner, self.editor])
-        self.stop.logged_visit = visit
-        self.stop.save()
-        self.as_user(self.editor)
-        self.assertEqual(self._stop_delete().status_code, 204)
-        self.assertEqual(self.names(visit), ['owner'])
-
-    def test_stop_delete_confirm_visits_leaves_a_visit_you_are_not_on(self):
-        visit = self.visit([self.owner])
-        self.stop.logged_visit = visit
-        self.stop.save()
-        self.as_user(self.editor)
-        self.assertEqual(self._stop_delete().status_code, 204)
-        self.assertEqual(self.names(visit), ['owner'])
-        self.assertFalse(type(self.stop).objects.filter(pk=self.stop.pk).exists())
-
-    def test_stop_delete_confirm_visits_deletes_when_alone(self):
-        visit = self.visit([self.editor])
-        self.stop.logged_visit = visit
-        self.stop.save()
-        self.as_user(self.editor)
-        self.assertEqual(self._stop_delete().status_code, 204)
-        self.assertFalse(Visit.objects.filter(pk=visit.pk).exists())
 
     def test_account_deletion_takes_only_the_visits_nobody_else_was_on(self):
         alone = self.visit([self.editor])
@@ -262,7 +233,8 @@ class UnlinkReleasesTravelersTests(TravelerTestBase):
 class PlaceDeleteReleaseTests(TravelerTestBase):
     """
     Deleting a place, or the account that owns it, never takes other people's visits with it: everyone
-    else who travelled there gets their own copy first, as when the place leaves its trips.
+    else who travelled there gets their own copy first, as when the place leaves its trips. Deleting the
+    account first leaves each trip it was a member of a copy of the place, as leaving does (Q35).
 
     Ulf is a member of Vera's trip and links his own Cabin to it; Wendy, also on the trip, logs a visit there.
     """
@@ -298,10 +270,16 @@ class PlaceDeleteReleaseTests(TravelerTestBase):
         self.assertFalse(Location.objects.filter(pk=self.cabin.pk).exists())
         self._assert_wendy_kept_her_visits()
 
-    def test_deleting_the_account_gives_the_other_travelers_their_copy(self):
+    def test_deleting_the_account_leaves_the_trip_a_copy_with_the_other_travelers_visits(self):
+        # Q35: as when Ulf leaves, Vera's trip keeps its copy of his Cabin, and Wendy's visits move to it.
         delete_user_account(self.ulf)
         self.assertFalse(Location.objects.filter(pk=self.cabin.pk).exists())
-        self._assert_wendy_kept_her_visits()
+        copy = Location.objects.get(user=self.vera, name='Cabin', collections=self.vtrip)
+        visits = list(copy.visits.order_by('start_date'))
+        self.assertEqual([v.notes for v in visits], ['Sauna', None])
+        for visit in visits:
+            self.assertEqual(list(visit.travelers.all()), [self.wendy])
+        self.assertFalse(Location.objects.filter(user=self.wendy).exists())
 
     def test_a_place_in_no_collection_still_releases_its_travelers(self):
         self.cabin.collections.clear()
@@ -309,11 +287,26 @@ class PlaceDeleteReleaseTests(TravelerTestBase):
         self.assertEqual(self.client.delete(f'/api/locations/{self.cabin.id}/').status_code, 204)
         self._assert_wendy_kept_her_visits()
 
-    def test_the_account_deletion_preview_names_them(self):
+    def test_the_account_deletion_preview_says_the_trip_keeps_a_copy(self):
+        # Q35: Wendy stays on Vera's copy of the Cabin, so nobody gets their own copy.
+        self.as_user(self.ulf)
+        body = self.client.get('/api/account/deletion-preview/').json()
+        self.assertEqual(body['people_released'], [])
+        self.assertEqual((body['places_copied'], body['collection_copies']), (0, 1))
+
+    def test_the_account_deletion_preview_names_who_still_gets_a_copy(self):
+        # A visit of Wendy's that another trip marked stays with the Cabin, so she still gets her own copy.
+        other = Collection.objects.create(user=self.ulf, name='Ulf trip')
+        other.shared_with.add(self.wendy)
+        self.cabin.collections.add(other)
+        self.visit([self.wendy], '2026-09-01T00:00:00Z', location=self.cabin, collection=other)
         self.as_user(self.ulf)
         body = self.client.get('/api/account/deletion-preview/').json()
         self.assertEqual(usernames(body['people_released']), ['wendy'])
-        self.assertEqual(body['places_copied'], 1)
+        self.assertEqual((body['places_copied'], body['collection_copies']), (1, 1))
+        delete_user_account(self.ulf)
+        [copy] = Location.objects.filter(user=self.wendy)
+        self.assertEqual([v.start_date.month for v in copy.visits.all()], [9])
 
     def test_delete_preview(self):
         before = (Location.objects.count(), Visit.objects.count())

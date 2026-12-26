@@ -5,7 +5,7 @@
 	import type { CommentInboxItem, NotificationItem } from '#lib/types.js';
 	import type { Schemas } from '#lib/api/index.js';
 	import NotificationRow from './NotificationRow.svelte';
-	import CommentTextMultiple from '~icons/mdi/comment-text-multiple-outline';
+	import BellOutline from '~icons/mdi/bell-outline';
 	import PersonAvatar from './collections/discussion/PersonAvatar.svelte';
 	import CheckAll from '~icons/mdi/check-all';
 
@@ -32,6 +32,12 @@
 	let notifications = $state<NotificationItem[] | null>(null);
 	let loading = $state(false);
 	let commentsFailed = $state(false);
+	// "Load more" asks for a longer list: 20, then 50, then 100 (the most the server gives).
+	const LIMITS = [20, 50, 100];
+	let limitIndex = $state(0);
+	const canLoadMore = $derived(
+		limitIndex < LIMITS.length - 1 && (items?.length ?? 0) >= LIMITS[limitIndex]
+	);
 	const shownNotifications = $derived(notifications ?? []);
 	const shownComments = $derived(items ?? []);
 	// Notifications the server already counts as read (marked on open), though they still show as
@@ -49,7 +55,7 @@
 		loading = true;
 		// Each request stands alone: one failing (or the network) leaves the other's result in place.
 		const [commentsRes, notificationsRes] = await Promise.all([
-			fetch('/api/comments/inbox/?limit=20').catch(() => null),
+			fetch(`/api/comments/inbox/?limit=${LIMITS[limitIndex]}`).catch(() => null),
 			fetch('/api/notifications/?page_size=20').catch(() => null)
 		]);
 		let notificationsOk = false;
@@ -77,6 +83,11 @@
 		}
 		loading = false;
 		return notificationsOk;
+	}
+
+	async function loadMore() {
+		limitIndex += 1;
+		await load();
 	}
 
 	/**
@@ -161,7 +172,7 @@
 
 	function href(item: CommentInboxItem) {
 		const view = item.thread === 'story' ? 'story' : 'discussion';
-		return `/collections/${item.collection.id}?view=${view}`;
+		return `/collections/${item.collection.id}?view=${view}#comment-${item.id}`;
 	}
 
 	function when(value: string) {
@@ -192,11 +203,13 @@
 	});
 </script>
 
-<div bind:this={root} class="dropdown dropdown-end z-[999]" class:dropdown-open={open}>
+<div bind:this={root} class="dropdown dropdown-end" class:dropdown-open={open}>
 	<button
 		type="button"
-		class="btn btn-ghost btn-sm btn-square indicator"
-		aria-label={$t('comments.inbox_title')}
+		class="btn btn-ghost btn-square relative"
+		aria-label={unread > 0
+			? $t('comments.inbox_unread', { values: { count: unread } })
+			: $t('comments.inbox_title')}
 		title={$t('comments.inbox_title')}
 		aria-haspopup="dialog"
 		aria-expanded={open}
@@ -205,17 +218,18 @@
 		onclick={toggle}
 	>
 		{#if unread > 0}
-			<span class="indicator-item badge badge-primary badge-xs">{unread > 99 ? '99+' : unread}</span
+			<span class="absolute -top-1 -end-1 badge badge-primary badge-xs" aria-hidden="true"
+				>{unread > 99 ? '99+' : unread}</span
 			>
 		{/if}
-		<CommentTextMultiple class="h-5 w-5" />
+		<BellOutline class="h-5 w-5" />
 	</button>
 	{#if open}
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<div
 			id={panelId}
 			bind:this={panel}
-			class="dropdown-content z-[999] mt-3 w-80 rounded-2xl border border-base-300 bg-base-100 p-3 shadow-2xl focus:outline-none"
+			class="dropdown-content mt-2 w-80 max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:mt-0 max-sm:w-auto rounded-box border border-base-300 bg-base-100 p-3 shadow-lg focus:outline-none"
 			role="dialog"
 			aria-labelledby="{panelId}-title"
 			tabindex="-1"
@@ -224,7 +238,11 @@
 			<div class="mb-2 flex items-center justify-between gap-2 px-1">
 				<h2 id="{panelId}-title" class="font-semibold">{$t('comments.inbox_title')}</h2>
 				{#if unread > 0}
-					<button type="button" class="btn btn-ghost btn-xs gap-1" onclick={markRead}>
+					<button
+						type="button"
+						class="btn btn-ghost btn-xs gap-1 text-sm font-normal"
+						onclick={markRead}
+					>
 						<CheckAll class="h-4 w-4" />
 						{$t('comments.mark_read')}
 					</button>
@@ -235,13 +253,13 @@
 					<span class="loading loading-spinner loading-sm"></span>
 				</div>
 			{:else if shownComments.length === 0 && shownNotifications.length === 0 && !commentsFailed}
-				<p class="px-1 py-6 text-center text-sm text-base-content/60">
+				<p class="px-1 py-6 text-center text-sm text-base-content/70">
 					{$t('comments.inbox_empty')}
 				</p>
 			{:else}
-				<div class="max-h-[60vh] overflow-y-auto">
+				<div class="max-h-[60vh] overflow-y-auto mask-b-from-[calc(100%-1.5rem)] pb-5">
 					{#if shownNotifications.length > 0}
-						<h3 class="px-1 pt-1 text-xs font-semibold uppercase text-base-content/50">
+						<h3 class="px-1 pt-1 text-xs font-semibold text-base-content/70">
 							{$t('notifications.section_title')}
 						</h3>
 						<ul class="flex flex-col">
@@ -258,7 +276,7 @@
 					{/if}
 					{#if shownComments.length > 0}
 						{#if shownNotifications.length > 0}
-							<h3 class="px-1 pt-2 text-xs font-semibold uppercase text-base-content/50">
+							<h3 class="px-1 pt-2 text-xs font-semibold text-base-content/70">
 								{$t('notifications.comments_title')}
 							</h3>
 						{/if}
@@ -284,12 +302,12 @@
 											{#if item.mentions_me}
 												<span class="badge badge-primary badge-xs">@</span>
 											{/if}
-											<span class="ml-auto shrink-0 text-xs text-base-content/50"
+											<span class="ms-auto shrink-0 text-xs text-base-content/70"
 												>{when(item.created_at)}</span
 											>
 										</span>
 										<span class="line-clamp-2 text-xs text-base-content/70">{item.excerpt}</span>
-										<span class="text-xs text-base-content/50">
+										<span class="text-xs text-base-content/70">
 											{item.collection.name} ·
 											{item.thread === 'story' ? $t('comments.on_story') : $t('comments.on_plan')}
 											{#if item.day_index}
@@ -300,8 +318,18 @@
 								</li>
 							{/each}
 						</ul>
+						{#if canLoadMore}
+							<button
+								type="button"
+								class="btn btn-ghost btn-sm mt-1 w-full"
+								disabled={loading}
+								onclick={loadMore}
+							>
+								{$t('comments.load_more')}
+							</button>
+						{/if}
 					{:else if commentsFailed}
-						<p class="px-1 py-3 text-center text-xs text-base-content/60">
+						<p class="px-1 py-3 text-center text-xs text-base-content/70">
 							{loading ? '' : $t('comments.inbox_load_failed')}
 						</p>
 					{/if}

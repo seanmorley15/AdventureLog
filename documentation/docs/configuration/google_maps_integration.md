@@ -28,7 +28,8 @@ GOOGLE_MAPS_API_KEY=your_api_key
 | Searching for a place when adding a location | Places API (New): Text Search |
 | Details of a selected place | Places API (New): Place Details |
 | Recommendations near a location | Places API (New): Nearby Search |
-| Turning coordinates into an address | Geocoding API, plus a Places API (New) Nearby Search for the place name |
+| Turning coordinates into an address | Geocoding API |
+| Finding what is at a point you click on the map | Places API (New): Nearby Search, or Text Search for a large place such as a park |
 | Photos shown with search results and recommendations | Places API (New): Place Photos |
 
 ## Securing the API key

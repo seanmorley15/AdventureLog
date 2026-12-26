@@ -16,6 +16,7 @@ from .components import (
     map_flowable,
     place_text,
     point_latlon,
+    SPLIT_IN_ROW,
     section_heading,
     side_column,
     stat_strip,
@@ -204,7 +205,8 @@ def _write_strip(ctx: Ctx, loc: Any, visited: bool, last_visit) -> Table:
     """"Visited on ____ Rating ○○○○○" and a few lines for notes."""
     s = ctx.styles
     prefill = format_short_date(last_visit) if visited and last_visit else ''
-    rating = FilledRating(loc.rating, size=9, gap=4) if loc.rating is not None else RatingCircles(5, size=9, gap=4)
+    shown = ctx.rating_of(loc)
+    rating = FilledRating(shown, size=9, gap=4) if shown is not None else RatingCircles(5, size=9, gap=4)
     inner_w = ctx.width - 34 - SIDE_WIDTH - 12
     row = Table([[Paragraph('VISITED ON', s['WriteLabel']), FillIn(110, prefill), Paragraph('RATING', s['WriteLabel']), rating]],
                 colWidths=[56, 118, 42, None])
@@ -232,7 +234,8 @@ def _place_entry(ctx: Ctx, loc: Any, number: int, group: Group, lead: List) -> L
     if ctx.options.journal:
         rows.append(['', _write_strip(ctx, loc, visited, last_visit), ''])
         spans.append(('SPAN', (1, 1), (2, 1)))
-    table = Table(rows, colWidths=[34, ctx.width - 34 - SIDE_WIDTH, SIDE_WIDTH])
+    # A long story visit note can make the row taller than a page: it then runs over, as in the Trip Book.
+    table = Table(rows, colWidths=[34, ctx.width - 34 - SIDE_WIDTH, SIDE_WIDTH], splitByRow=1, splitInRow=SPLIT_IN_ROW)
     table.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('LINEBELOW', (0, -1), (-1, -1), 0.5, hex_color('#e2e8f0')),

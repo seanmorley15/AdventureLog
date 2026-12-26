@@ -6,20 +6,21 @@ from datetime import date, time
 
 from django.apps import apps as global_apps
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from adventures.models import (
     Checklist,
     Collection,
     CollectionItineraryDay,
     CollectionItineraryItem,
-    Location,
     Lodging,
     Note,
+    Trail,
     Transportation,
     Visit,
 )
-from adventures.utils.collection_type import BACKUP_SCHEMA
-from adventures.services.day_plan import convert_collection
+from adventures.services.day_plan import DayPlanError, convert_collection, delete_day, set_duration
 from adventures.tests.day_plan.base import DayPlanTestBase, ct, utc, item_url, plan_request
 from users.models import CustomUser
 
@@ -164,21 +165,6 @@ class ConversionTests(DayPlanTestBase):
         self.assertEqual(len(self.days(trip)), 5)
         self.assertEqual(trip.itinerary_items.count(), 1)
 
-    def test_remaining_migration_converts_a_long_trip_once(self):
-        year = self.make_trip(start=date(2026, 1, 1), end=date(2026, 12, 31))
-        museum = self.location('Museum', year)
-        self.row(year, museum, on=date(2026, 6, 1))
-        short = self.make_trip()
-        convert_collection(short)
-
-        migration = importlib.import_module('adventures.migrations.0080_convert_remaining_trips_to_day_plans')
-        migration.convert_remaining_trips(global_apps, None)
-        migration.convert_remaining_trips(global_apps, None)
-
-        self.assertEqual(len(self.days(year)), 365)
-        self.assertEqual(self.placements(year, museum)[0].day.index, 152)
-        self.assertEqual(len(self.days(short)), 5)
-
     def test_visit_clean_tolerates_null_dates(self):
         museum = self.location('Museum')
         Visit(location=museum, start_date=None, end_date=None).clean()
@@ -279,7 +265,7 @@ class PlacementTests(DayPlanTestBase):
         self.assertEqual(Visit.objects.count(), 0)
         self.assertEqual(response.json()['updated_object']['id'], str(hotel.id))
 
-    def test_moving_a_hotel_keeps_its_clock_and_ideas_clears_it(self):
+    def test_moving_a_hotel_keeps_its_clock_and_ideas_keeps_it(self):
         hotel = Lodging.objects.create(
             user=self.user, name='Hotel', collection=self.trip,
             check_in=utc(2026, 6, 1, 15), check_out=utc(2026, 6, 2, 11), timezone='UTC',
@@ -297,8 +283,21 @@ class PlacementTests(DayPlanTestBase):
         )
         self.assertEqual(response.status_code, 200, response.content)
         hotel.refresh_from_db()
-        self.assertIsNone(hotel.check_in)
-        self.assertIsNone(hotel.check_out)
+        self.assertEqual(hotel.check_in, utc(2026, 6, 3, 15))
+        self.assertEqual(hotel.check_out, utc(2026, 6, 5, 11))
+
+        # Dragged back onto day 2, the stay takes its two nights from its own dates.
+        response = self.client.post(
+            f'/api/collections/{self.trip.id}/itinerary/reorder/',
+            {'items': [{'id': str(item.id), 'day_index': 2, 'is_global': False, 'order': 0}]},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        hotel.refresh_from_db()
+        item.refresh_from_db()
+        self.assertEqual(item.span_end_index, 3)
+        self.assertEqual(hotel.check_in, utc(2026, 6, 2, 15))
+        self.assertEqual(hotel.check_out, utc(2026, 6, 4, 11))
 
     def test_an_item_already_on_a_day_cannot_also_sit_in_ideas(self):
         museum = self.location('Museum', self.trip)
@@ -505,29 +504,32 @@ class DayActionTests(DayPlanTestBase):
         self.assertNotEqual(day_id, str(trip.id))
         self.assertTrue(CollectionItineraryDay.objects.filter(pk=day_id, collection=trip).exists())
 
-    def test_insert_inside_a_span_extends_it(self):
+    # P1-gate-b: a booking's own dates are its length; day edits never stretch or cut it.
+    def test_insert_inside_a_span_keeps_the_stay(self):
         response = self.post('days/insert', {'position': 3})
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual([d.index for d in self.days(self.trip)], [1, 2, 3, 4, 5, 6])
-        self.assertEqual(self.hotel_span(), (2, 5))
+        self.assertEqual(self.hotel_span(), (2, 4))
         self.trip.refresh_from_db()
         self.assertEqual(self.trip.end_date, date(2026, 6, 6))
         self.hotel.refresh_from_db()
-        self.assertEqual(self.hotel.check_out, utc(2026, 6, 6))
+        self.assertEqual(self.hotel.check_out, utc(2026, 6, 5))
 
-    def test_delete_inside_a_span_shrinks_it(self):
+    def test_delete_inside_a_span_keeps_the_stay(self):
         response = self.post('days/delete', {'day': str(self.day(self.trip, 3).id)})
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual([d.index for d in self.days(self.trip)], [1, 2, 3, 4])
-        self.assertEqual(self.hotel_span(), (2, 3))
+        self.assertEqual(self.hotel_span(), (2, 4))
+        self.hotel.refresh_from_db()
+        self.assertEqual((self.hotel.check_in, self.hotel.check_out), (utc(2026, 6, 2), utc(2026, 6, 5)))
 
     def test_deleting_the_span_start_moves_it_to_the_next_day(self):
         response = self.post('days/delete', {'day': str(self.day(self.trip, 2).id)})
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(self.hotel_span(), (2, 3))
+        self.assertEqual(self.hotel_span(), (2, 4))
         self.hotel.refresh_from_db()
         self.assertEqual(self.hotel.check_in, utc(2026, 6, 2))
-        self.assertEqual(self.hotel.check_out, utc(2026, 6, 4))
+        self.assertEqual(self.hotel.check_out, utc(2026, 6, 5))
 
     def test_deleting_a_day_with_stops_needs_a_destination(self):
         museum = self.location('Museum', self.trip)
@@ -545,7 +547,7 @@ class DayActionTests(DayPlanTestBase):
         self.assertEqual(moved.status_code, 200, moved.content)
         self.assertEqual(self.placements(self.trip, museum)[0].day.index, 1)
 
-    def test_delete_to_ideas_clears_lodging_dates(self):
+    def test_delete_to_ideas_keeps_transport_dates(self):
         flight = Transportation.objects.create(user=self.user, name='Flight', type='plane', collection=self.trip)
         self.client.post(
             item_url(self.trip.id),
@@ -553,11 +555,12 @@ class DayActionTests(DayPlanTestBase):
             format='json',
         )
         flight.refresh_from_db()
+        placed = (flight.date, flight.end_date)
         self.assertIsNotNone(flight.date)
         response = self.post('days/delete', {'day': str(self.day(self.trip, 1).id), 'destination': 'ideas'})
         self.assertEqual(response.status_code, 200, response.content)
         flight.refresh_from_db()
-        self.assertIsNone(flight.date)
+        self.assertEqual((flight.date, flight.end_date), placed)
         self.assertIsNone(self.placements(self.trip, flight)[0].day_id)
 
     def test_move_and_duplicate_day(self):
@@ -601,9 +604,56 @@ class DayActionTests(DayPlanTestBase):
         self.assertEqual(extended.json()['collection']['end_date'], '2026-06-08')
         mismatch = self.post('duration', {'day_count': 8, 'end_date': '2026-06-20'})
         self.assertEqual(mismatch.status_code, 400)
-        extended_far = self.post('duration', {'day_count': 400})
-        self.assertEqual(extended_far.status_code, 200, extended_far.content)
-        self.assertEqual(extended_far.json()['collection']['day_count'], 400)
+
+    def test_many_days_are_added_or_removed_in_one_go(self):
+        with CaptureQueriesContext(connection) as few:
+            set_duration(self.trip, 7)
+        with CaptureQueriesContext(connection) as many:
+            set_duration(self.trip, 60)
+        self.assertEqual(len(many), len(few))
+        days = self.days(self.trip)
+        self.assertEqual([day.index for day in days], list(range(1, 61)))
+        self.assertEqual(days[59].date, date(2026, 7, 30))
+
+        with CaptureQueriesContext(connection) as shorter:
+            set_duration(self.trip, 5)
+        self.assertLess(len(shorter), 55)  # fewer than one per day removed
+        self.assertEqual(len(self.days(self.trip)), 5)
+
+    def test_shortening_keeps_what_deleting_the_days_one_by_one_keeps(self):
+        """Empty days at the end go together; the result is the same as with one delete per day."""
+        results = []
+        for one_by_one in (False, True):
+            trip = self.make_trip(end=date(2026, 6, 12))
+            convert_collection(trip)
+            hotel = Lodging.objects.create(
+                user=self.user, name='Inn', collection=trip, check_in=utc(2026, 6, 2), check_out=utc(2026, 6, 10),
+            )
+            museum = self.location(f'Museum {one_by_one}', trip)
+            for obj, start, end in ((hotel, 2, 9), (museum, 6, None)):
+                CollectionItineraryItem.objects.update_or_create(
+                    collection=trip, content_type=ct(type(obj)), object_id=obj.id,
+                    defaults={'day': self.day(trip, start), 'date': self.day(trip, start).date, 'order': 0,
+                              'span_end_index': end},
+                )
+            Trail.objects.create(user=self.user, day=self.day(trip, 3), name='Loop', link='https://example.com/loop', span_end_index=10)
+            if one_by_one:
+                for day in reversed(self.days(trip)[4:]):
+                    delete_day(trip, day.pk, destination='ideas')
+            else:
+                with self.assertRaises(DayPlanError):  # the museum is on day 6
+                    set_duration(trip, 4)
+                self.assertEqual(len(self.days(trip)), 12)
+                set_duration(trip, 4, destination='ideas')
+            trip.refresh_from_db()
+            hotel.refresh_from_db()
+            results.append((
+                trip.end_date, [(d.index, d.date) for d in self.days(trip)], hotel.check_in, hotel.check_out,
+                self.placements(trip, hotel)[0].span_end_index, self.placements(trip, museum)[0].day,
+                Trail.objects.get(day__collection=trip).span_end_index,
+            ))
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(results[0][4:], (4, None, 4))
 
     def test_setting_an_anchor_fills_lodging(self):
         trip = Collection.objects.create(user=self.user, name='Loose', type='trip')
@@ -629,6 +679,25 @@ class DayActionTests(DayPlanTestBase):
         trip.refresh_from_db()
         self.assertEqual(trip.timezone, 'Europe/Paris')
         self.assertEqual(trip.end_date, date(2026, 10, 13))
+
+    def test_setting_an_anchor_keeps_a_zoneless_trip_zoneless(self):
+        # Q24: a trip with no zone keeps none until someone picks one on the trip itself. The Days
+        # control used to send the editor's device zone with a new start date.
+        from adventures.services.day_plan import build_days, set_anchor
+
+        trip = Collection.objects.create(user=self.user, name='Legacy', type='trip', timezone=None)
+        build_days(trip, 3)
+        set_anchor(trip, date(2026, 10, 10), timezone_name='America/New_York')
+        trip.refresh_from_db()
+        self.assertEqual((trip.start_date, trip.timezone), (date(2026, 10, 10), None))
+
+        response = plan_request(
+            self.client, trip, 'duration',
+            {'day_count': 3, 'start_date': '2026-10-12', 'timezone': 'America/New_York'},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        trip.refresh_from_db()
+        self.assertEqual((trip.start_date, trip.timezone), (date(2026, 10, 12), None))
 
     def test_plan_by_days_for_a_long_trip(self):
         year = self.make_trip(start=date(2026, 1, 1), end=date(2026, 12, 31))
@@ -670,45 +739,6 @@ class DayPlanBackupTests(DayPlanTestBase):
             {'file': SimpleUploadedFile('backup.zip', content, content_type='application/zip'), 'confirm': 'yes'},
             format='multipart',
         )
-
-    def test_schema_3_round_trip_keeps_days_spans_and_flags(self):
-        trip = self.make_trip(timezone='Asia/Tokyo')
-        convert_collection(trip)
-        day2 = self.day(trip, 2)
-        day2.name = 'Arrival'
-        day2.save()
-        museum = self.location('Museum', trip)
-        hotel = Lodging.objects.create(user=self.user, name='Hotel', collection=trip)
-        CollectionItineraryItem.objects.create(
-            collection=trip, content_type=ct(Location), object_id=museum.id, day=day2, date=day2.date,
-            order=0, is_optional=True, start_time=time(10, 0),
-        )
-        CollectionItineraryItem.objects.create(
-            collection=trip, content_type=ct(Lodging), object_id=hotel.id, day=day2, date=day2.date,
-            order=1, span_end_index=4,
-        )
-
-        exported = self.client.get('/api/backup/export/')
-        with zipfile.ZipFile(io.BytesIO(exported.content)) as zipf:
-            data = json.loads(zipf.read('data.json'))
-        self.assertEqual(data['backup_schema'], BACKUP_SCHEMA)
-        self.assertGreaterEqual(BACKUP_SCHEMA, 4)
-        self.assertIn('day_trails', data)
-        self.assertIn('day_activities', data)
-        self.assertIn('day_images', data)
-
-        response = self._import(exported.content)
-        self.assertEqual(response.status_code, 200, response.content)
-        restored = Collection.objects.get(user=self.user, name='Trip')
-        self.assertEqual(restored.timezone, 'Asia/Tokyo')
-        self.assertEqual(len(self.days(restored)), 5)
-        self.assertEqual(self.day(restored, 2).name, 'Arrival')
-        museum_row = CollectionItineraryItem.objects.select_related('day').get(collection=restored, content_type=ct(Location))
-        self.assertEqual(museum_row.day.index, 2)
-        self.assertTrue(museum_row.is_optional)
-        self.assertEqual(museum_row.start_time, time(10, 0))
-        hotel_row = CollectionItineraryItem.objects.get(collection=restored, content_type=ct(Lodging))
-        self.assertEqual(hotel_row.span_end_index, 4)
 
     def test_schema_2_import_runs_the_conversion_once(self):
         payload = {

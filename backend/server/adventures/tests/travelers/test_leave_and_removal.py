@@ -8,6 +8,7 @@ from unittest import mock
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from djmoney.money import Money
 
 from adventures.models import (
     Activity, Collection, CollectionActivity, CollectionMember, ContentImage, Location, Notification, Visit,
@@ -73,6 +74,8 @@ class LeaveKeepsHistoryTests(TravelerTestBase):
         self.assertEqual(self.names(self.shared), ['owner'])
         self.assertEqual(_count(self.editor), 1)
         self.assertEqual(_count(self.owner), 1)
+        # Their copy's visit still explains the region after the re-sync.
+        run_pending_jobs()
         self.assertTrue(VisitedRegion.objects.filter(user=self.editor, region=self.region).exists())
 
     def test_leave_without_copies_detaches(self):
@@ -82,8 +85,10 @@ class LeaveKeepsHistoryTests(TravelerTestBase):
         self.assertFalse(self._copies().exists())
         self.assertEqual(self.names(self.shared), ['owner'])
         self.assertEqual(_count(self.editor), 0)
-        # Region credit is kept per person.
-        self.assertTrue(VisitedRegion.objects.filter(user=self.editor, region=self.region).exists())
+        # Q6: the region only their visit marked goes with it; the owner's stays.
+        run_pending_jobs()
+        self.assertFalse(VisitedRegion.objects.filter(user=self.editor, region=self.region).exists())
+        self.assertTrue(VisitedRegion.objects.filter(user=self.owner, region=self.region).exists())
 
     def test_leave_with_no_body_at_all_keeps_copies(self):
         self.as_user(self.editor)
@@ -103,17 +108,22 @@ class LeaveKeepsHistoryTests(TravelerTestBase):
             collection=self.trip, verb=CollectionActivity.Verb.MEMBER_REMOVED,
         ).exists())
 
-    def test_own_linked_location_untouched(self):
+    def test_own_linked_location_stays_theirs_and_the_trip_keeps_a_copy(self):
+        # Q33 final (test_leaver_owned_locations has the details): the Cabin stays the editor's and
+        # leaves the trip, which keeps a copy; their shared visit splits.
         cabin = Location.objects.create(user=self.editor, name='Cabin')
         cabin.collections.add(self.trip)
         cabin_visit = self.visit([self.editor, self.owner], june(2), location=cabin)
 
         self.assertEqual(self._leave().status_code, 204)
         cabin.refresh_from_db()
-        self.assertEqual(cabin.name, 'Cabin')
-        self.assertTrue(cabin.collections.filter(pk=self.trip.pk).exists())
-        self.assertEqual(self.names(cabin_visit), ['editor', 'owner'])
-        # Only the hut was copied.
+        self.assertEqual((cabin.name, cabin.user), ('Cabin', self.editor))
+        self.assertFalse(cabin.collections.filter(pk=self.trip.pk).exists())
+        copy = Location.objects.get(user=self.owner, name='Cabin', collections=self.trip)
+        cabin_visit.refresh_from_db()
+        self.assertEqual((cabin_visit.location_id, self.names(cabin_visit)), (copy.pk, ['owner']))
+        self.assertEqual(self.names(cabin.visits.get()), ['editor'])
+        # Only the hut was copied for them.
         self.assertEqual(Location.objects.filter(user=self.editor).count(), 2)
         self.assertEqual(Location.objects.filter(user=self.editor, name='Hut').count(), 1)
 
@@ -428,6 +438,14 @@ class RejoinMergeTests(TempMedia, TravelerTestBase):
         copy_visit.save()
         self.assertEqual(self._merge([self.copy.pk]).json()['skipped'][0]['reason'], 'changed_notes')
         copy_visit.notes = ''
+        copy_visit.rating = 4
+        copy_visit.save()
+        self.assertEqual(self._merge([self.copy.pk]).json()['skipped'][0]['reason'], 'changed_rating')
+        copy_visit.rating = None
+        copy_visit.cost = Money(12, 'EUR')
+        copy_visit.save()
+        self.assertEqual(self._merge([self.copy.pk]).json()['skipped'][0]['reason'], 'changed_cost')
+        copy_visit.cost = None
         copy_visit.save()
         ContentImage.objects.create(user=self.editor, image=ContentFile(PNG, name='new.png'), content_object=self.copy)
         self.assertEqual(self._merge([self.copy.pk]).json()['skipped'][0]['reason'], 'own_files')

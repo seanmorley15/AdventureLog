@@ -4,7 +4,7 @@ API keys let you authenticate with AdventureLog's REST API without using a sessi
 
 ## Creating an API Key
 
-1. Go to **Settings → Security** (or navigate to `/settings?tab=security`)
+1. Go to **Settings → Account and security** (or navigate to `/settings?tab=security`)
 2. Enter a descriptive name for the key (e.g. `home-automation`, `backup-script`)
 3. Click **Create Key**
 
@@ -80,7 +80,7 @@ Errors always have the same body, so a script can check `code`:
 
 ## Managing Keys
 
-All your keys are listed under **Settings → Security** (or `GET /api/account/api-keys/`). Each entry shows:
+All your keys are listed under **Settings → Account and security** (or `GET /api/account/api-keys/`). Each entry shows:
 
 | Field         | Description                                                 |
 | ------------- | ----------------------------------------------------------- |

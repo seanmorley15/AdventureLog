@@ -3,9 +3,10 @@
 
 	import { createEventDispatcher } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import { page } from '$app/state';
 	import { Marker } from 'svelte-maplibre';
 	import type { Recommendation } from '#lib/types.js';
-	import { osmTagToEmoji } from '#lib';
+	import { osmTagToEmoji, formatDistance } from '#lib';
 
 	interface Props {
 		recommendations?: Recommendation[];
@@ -54,11 +55,6 @@
 		if (isHovered) return `${base} scale-110 bg-accent hover:bg-accent`;
 		return `${base} bg-accent/90 hover:bg-accent hover:scale-105`;
 	}
-
-	function formatDistance(km: number): string {
-		if (km < 1) return `${Math.round(km * 1000)} m`;
-		return `${km.toFixed(km < 10 ? 1 : 0)} km`;
-	}
 </script>
 
 {#each recommendations as rec (rec.id)}
@@ -90,7 +86,7 @@
 				</button>
 
 				<div
-					class="map-rec-popup absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 pointer-events-none group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-200"
+					class="map-rec-popup map-pin-popup absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 pointer-events-none group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-200"
 					class:opacity-100={isRaised}
 				>
 					<div class="card card-sm bg-base-100 shadow-xl border border-base-300 min-w-48 max-w-72">
@@ -104,10 +100,15 @@
 									<span class="badge badge-sm badge-warning">{rec.rating.toFixed(1)} ★</span>
 								{/if}
 								{#if rec.distance_km != null}
-									<span class="badge badge-ghost badge-sm">{formatDistance(rec.distance_km)}</span>
+									<span class="badge badge-ghost badge-sm"
+										>{formatDistance(
+											page.data?.user?.measurement_system,
+											rec.distance_km * 1000
+										)}</span
+									>
 								{/if}
 							</div>
-							<p class="text-xs text-base-content/60">{$t('map.view_details')}</p>
+							<p class="text-xs text-base-content/70">{$t('map.view_details')}</p>
 						</div>
 					</div>
 				</div>

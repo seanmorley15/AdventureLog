@@ -57,7 +57,7 @@
 
 <svelte:window bind:online />
 <svelte:head>
-	<title>{page.status} | AdventureLog</title>
+	<title>{page.status} · AdventureLog</title>
 </svelte:head>
 
 <ErrorState
@@ -90,12 +90,12 @@
 			class="btn {retryable || kind === 'unauthorized' ? 'btn-ghost' : 'btn-primary'} gap-2"
 		>
 			<HomeOutline class="h-5 w-5" />
-			{$t('errors.go_home')}
+			{$t(page.data.user ? 'errors.go_dashboard' : 'errors.go_home')}
 		</a>
 	{/snippet}
 
 	{#if reference || showAdminHelp || onAuthPage}
-		<div class="space-y-3 text-left">
+		<div class="space-y-3 text-start">
 			{#if showAdminHelp}
 				<div class="rounded-box border border-base-300 bg-base-100/80 p-4 text-sm">
 					<div class="font-semibold">{$t('errors.admin_help_title')}</div>
@@ -115,7 +115,7 @@
 			{/if}
 			{#if reference}
 				<button
-					class="mx-auto flex items-center gap-2 text-xs text-base-content/50 hover:text-base-content"
+					class="mx-auto flex items-center gap-2 text-xs text-base-content/70 hover:text-base-content"
 					onclick={copyReference}
 					title={$t('errors.reference_copied')}
 				>

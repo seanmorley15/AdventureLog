@@ -27,7 +27,7 @@
 	import { configureMapLibreWorker } from '#lib/map/maplibreWorker.js';
 	import { expandCluster, toMapLibreClusterOptions } from '#lib/map/clusters.js';
 	import MapFloatingControls from '#lib/components/map/MapFloatingControls.svelte';
-	import { resolveThemeColor, withAlpha } from '#lib/utils/resolveThemeColor.js';
+	import { resolveThemeColor } from '#lib/utils/resolveThemeColor.js';
 
 	configureMapLibreWorker();
 
@@ -77,10 +77,6 @@
 		clusterEnabled?: boolean;
 		clusterOptions?: ClusterOptions;
 		expandClusterOnClick?: boolean;
-		// Optional cluster style overrides
-		clusterCirclePaint?: Record<string, any> | null;
-		clusterSymbolLayout?: Record<string, any> | null;
-		clusterSymbolPaint?: Record<string, any> | null;
 		// Marker plumbing
 		getMarkerProps?: (feature: unknown) => Record<string, unknown> | null;
 		getMarkerId?: (markerProps: Record<string, unknown> | null) => string | null;
@@ -111,9 +107,6 @@
 		clusterEnabled = true,
 		clusterOptions = { radius: 300, maxZoom: 8, minPoints: 2 },
 		expandClusterOnClick = true,
-		clusterCirclePaint = null,
-		clusterSymbolLayout = null,
-		clusterSymbolPaint = null,
 		getMarkerProps = (feature) =>
 			feature && typeof feature === 'object' && feature !== null && 'properties' in (feature as any)
 				? ((feature as any).properties as Record<string, unknown>)
@@ -167,8 +160,26 @@
 	});
 
 	function handleMapClick(e: MapMouseEvent) {
+		// A click on a pin is not a click on the map. The pin cannot stop it itself: MapLibre hears it
+		// before Svelte's delegated handlers run.
+		const target = e.originalEvent?.target;
+		if (target instanceof Element && target.closest('.maplibregl-marker')) return;
 		dispatch('mapClick', e);
 	}
+
+	// On a small map the full credits cover the pins, so they fold into their (i) button after a few
+	// seconds, as they do by themselves once the map is dragged.
+	const CREDITS_MS = 5000;
+	const SMALL_MAP_PX = 640;
+	$effect(() => {
+		const root = mapRootEl;
+		if (!map || !root) return;
+		const timer = setTimeout(() => {
+			if (root.clientWidth > SMALL_MAP_PX) return;
+			root.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+		}, CREDITS_MS);
+		return () => clearTimeout(timer);
+	});
 
 	function handleMapMove() {
 		if (!map) return;
@@ -185,15 +196,9 @@
 		basemapType = next;
 	}
 
-	// Saturated cluster fills that stay readable on light and dark basemaps.
-	// Theme tokens (especially `--color-info`) are often too pale at map scale.
-	const CLUSTER_SMALL_FALLBACK = '#2563eb';
-	const CLUSTER_MEDIUM_FALLBACK = '#d97706';
-	const CLUSTER_LARGE_FALLBACK = '#dc2626';
-
-	let clusterSmall = $state(CLUSTER_SMALL_FALLBACK);
-	let clusterMedium = $state(CLUSTER_MEDIUM_FALLBACK);
-	let clusterLarge = $state(CLUSTER_LARGE_FALLBACK);
+	// The theme's own green stays readable on light and dark maps; a pale one does not.
+	const CLUSTER_FALLBACK = '#2563eb';
+	let clusterColor = $state(CLUSTER_FALLBACK);
 
 	function relativeLuminance(color: string): number | null {
 		const rgbMatch = color.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i);
@@ -214,17 +219,9 @@
 		const syncTheme = () => {
 			isDarkUi = getIsDarkMode();
 			themeEpoch += 1;
-			clusterSmall = pickVisibleClusterColor(
-				resolveThemeColor('--color-primary', CLUSTER_SMALL_FALLBACK),
-				CLUSTER_SMALL_FALLBACK
-			);
-			clusterMedium = pickVisibleClusterColor(
-				resolveThemeColor('--color-warning', CLUSTER_MEDIUM_FALLBACK),
-				CLUSTER_MEDIUM_FALLBACK
-			);
-			clusterLarge = pickVisibleClusterColor(
-				resolveThemeColor('--color-error', CLUSTER_LARGE_FALLBACK),
-				CLUSTER_LARGE_FALLBACK
+			clusterColor = pickVisibleClusterColor(
+				resolveThemeColor('--color-primary', CLUSTER_FALLBACK),
+				CLUSTER_FALLBACK
 			);
 		};
 
@@ -244,30 +241,14 @@
 		};
 	});
 
-	let resolvedClusterCirclePaint: Record<string, any> = $derived({
+	// Only catches the clicks: the circles themselves are HTML.
+	const clusterCirclePaint: Record<string, any> = {
 		'circle-color': '#000000',
-		'circle-radius':
-			clusterCirclePaint?.['circle-radius'] ??
-			(['step', ['get', 'point_count'], 22, 20, 32, 60, 44] as const),
+		'circle-radius': ['step', ['get', 'point_count'], 22, 20, 32, 60, 44],
 		'circle-opacity': 0.01,
 		'circle-stroke-width': 0,
 		'circle-stroke-opacity': 0
-	});
-	let resolvedClusterSymbolLayout: Record<string, any> = $derived(
-		clusterSymbolLayout ?? {
-			'text-field': '{point_count_abbreviated}',
-			'text-font': ['Open Sans Semibold', 'Open Sans Regular', 'Arial Unicode MS Regular'],
-			'text-size': 13
-		}
-	);
-	let resolvedClusterSymbolPaint: Record<string, any> = $derived(
-		clusterSymbolPaint ?? {
-			'text-color': '#ffffff',
-			'text-halo-color': 'rgba(0, 0, 0, 0.45)',
-			'text-halo-width': 1.25,
-			'text-halo-blur': 0
-		}
-	);
+	};
 
 	function clusterPointCount(clusterProps: Record<string, unknown> | null): number {
 		const value = Number(clusterProps && clusterProps['point_count']);
@@ -278,12 +259,6 @@
 		if (pointCount >= 60) return 88;
 		if (pointCount >= 20) return 64;
 		return 44;
-	}
-
-	function clusterBadgeColor(pointCount: number): string {
-		if (pointCount >= 80) return clusterLarge;
-		if (pointCount >= 25) return clusterMedium;
-		return clusterSmall;
 	}
 
 	function handleClusterClick(info: LayerClickInfo) {
@@ -342,7 +317,10 @@
 	});
 </script>
 
-<div class="fullmap-root relative h-full w-full min-h-[inherit]" bind:this={mapRootEl}>
+<div
+	class={['fullmap-root relative h-full w-full min-h-[inherit]', isDarkUi && 'fullmap-dark']}
+	bind:this={mapRootEl}
+>
 	<MapLibre
 		bind:map
 		style={resolvedStyle}
@@ -355,6 +333,8 @@
 		onload={(loadedMap) => dispatch('load', loadedMap)}
 		onerror={(error) => dispatch('error', error)}
 	>
+		<!-- Features are keyed by ``properties.id``, not ``generateId``: that numbers the first one 0,
+			which MarkerLayer reads as no id and draws once per map tile holding it. -->
 		{#key styleNonce}
 			{#if effectiveGeoJson && Array.isArray(effectiveGeoJson.features) && effectiveGeoJson.features.length > 0}
 				{#if clusterEnabled}
@@ -362,13 +342,13 @@
 						id={sourceId}
 						data={effectiveGeoJson}
 						cluster={toMapLibreClusterOptions(clusterOptions)}
-						generateId
+						promoteId="id"
 					>
 						<CircleLayer
 							id={`${sourceId}-clusters`}
 							applyToClusters
 							hoverCursor="pointer"
-							paint={resolvedClusterCirclePaint}
+							paint={clusterCirclePaint}
 							onclick={handleClusterClick}
 						/>
 						<!-- Render cluster counts as HTML so they don't depend on map glyph/font availability -->
@@ -383,7 +363,7 @@
 										class="pointer-events-none grid place-items-center rounded-full border-2 border-white font-sans text-xs font-bold text-white shadow-md"
 										style:width="{clusterBadgeDiameterPx(pointCount)}px"
 										style:height="{clusterBadgeDiameterPx(pointCount)}px"
-										style:background-color={clusterBadgeColor(pointCount)}
+										style:background-color={clusterColor}
 									>
 										{count}
 									</div>
@@ -407,7 +387,7 @@
 						</MarkerLayer>
 					</GeoJSON>
 				{:else}
-					<GeoJSON id={sourceId} data={effectiveGeoJson} generateId>
+					<GeoJSON id={sourceId} data={effectiveGeoJson} promoteId="id">
 						<MarkerLayer applyToClusters={false} onclick={handleMarkerLayerClick}>
 							{#snippet children({ feature: featureData }: { feature: unknown })}
 								{@const markerProps = getMarkerProps(featureData)}
@@ -475,6 +455,20 @@
 	:global(.maplibregl-marker.map-pin-active),
 	:global(.mapboxgl-marker.map-pin-active) {
 		z-index: 2147483000 !important;
+	}
+
+	/* The credits follow the theme, not a white box on a dark page. */
+	:global(.fullmap-root .maplibregl-ctrl-attrib) {
+		background-color: color-mix(in oklab, var(--color-base-100) 85%, transparent);
+		color: var(--color-base-content);
+	}
+
+	:global(.fullmap-root .maplibregl-ctrl-attrib a) {
+		color: inherit;
+	}
+
+	:global(.fullmap-dark .maplibregl-ctrl-attrib-button) {
+		filter: invert(1);
 	}
 
 	:global(.fullmap-root .fullmap-map),

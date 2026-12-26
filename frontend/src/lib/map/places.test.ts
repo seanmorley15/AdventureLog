@@ -1,5 +1,16 @@
-import { describe, expect, it } from 'vitest';
-import { placeFromSearchParams, placeMapUrl } from './places';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	coordinatePlaceholderName,
+	exactAddress,
+	nameAtPoint,
+	placeFromSearchParams,
+	placeMapUrl,
+	placeToQuickAddPayload,
+	quickAddLocation,
+	quickAddLodging,
+	recommendationToQuickAddPayload,
+	viewAround
+} from './places';
 
 const place = {
 	id: 'p1',
@@ -24,5 +35,97 @@ describe('place map links', () => {
 
 	it('is not a place when the link only has a viewport', () => {
 		expect(placeFromSearchParams(new URLSearchParams('lat=1&lng=2&zoom=5'))).toBeNull();
+	});
+});
+
+describe('quick add payloads', () => {
+	const full = { ...place, rating: 4.7, review_count: 90, types: ['cafe'] };
+
+	it('send the remembered category and none of the provider rating or types', () => {
+		const category = { id: 'c1', name: 'food', display_name: 'Food', icon: 'x' } as never;
+		const payload = placeToQuickAddPayload(full, category) as Record<string, unknown>;
+		expect(payload.category).toBe(category);
+		expect(payload).not.toHaveProperty('rating');
+		expect(payload).not.toHaveProperty('review_count');
+		expect(payload).not.toHaveProperty('types');
+	});
+
+	describe('posted body', () => {
+		afterEach(() => vi.unstubAllGlobals());
+
+		const rec = {
+			name: 'Hostel X',
+			latitude: 1,
+			longitude: 2,
+			address: 'Somewhere',
+			rating: 4.2,
+			types: ['hostel']
+		} as never;
+
+		async function postedBody(add: typeof quickAddLocation | typeof quickAddLodging) {
+			const fetchMock = vi.fn(async () => new Response('{}', { status: 201 }));
+			vi.stubGlobal('fetch', fetchMock);
+			await add(recommendationToQuickAddPayload(rec), {});
+			const init = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+			return JSON.parse(String(init.body));
+		}
+
+		it('lodging sends the place types, so the server can tell a hostel from a hotel', async () => {
+			expect((await postedBody(quickAddLodging)).types).toEqual(['hostel']);
+		});
+
+		it('a location never sends the place types or rating', async () => {
+			const body = await postedBody(quickAddLocation);
+			expect(body).not.toHaveProperty('types');
+			expect(body).not.toHaveProperty('rating');
+		});
+	});
+});
+
+describe('nameAtPoint', () => {
+	it('is the place there, else the nearest name, its area, or the coordinates', () => {
+		const here = { display_name: 'Aachen, DE', location_name: 'Markt' };
+		expect(nameAtPoint({ ...here, place: { ...place, name: 'Rathaus' } }, 50.7, 6.1)).toBe(
+			'Rathaus'
+		);
+		expect(nameAtPoint(here, 50.7, 6.1)).toBe('Markt');
+		expect(nameAtPoint({ display_name: 'Aachen, DE' }, 50.7, 6.1)).toBe('Aachen, DE');
+		expect(nameAtPoint(null, 50.7, 6.1)).toBe(coordinatePlaceholderName(50.7, 6.1));
+	});
+});
+
+describe('exact address', () => {
+	const area = 'Île-de-France, FR';
+
+	it('keeps the street address, not the area around it', () => {
+		expect(exactAddress('45 Bd Raspail, 75006 Paris, France', area)).toBe(
+			'45 Bd Raspail, 75006 Paris, France'
+		);
+	});
+
+	it('uses the area when only coordinates were found, and those when there is nothing else', () => {
+		expect(exactAddress('48.8512, 2.3272', area)).toBe(area);
+		expect(exactAddress('', area)).toBe(area);
+		expect(exactAddress('48.8512, 2.3272', '')).toBe('48.8512, 2.3272');
+	});
+
+	it('is never longer than the server keeps', () => {
+		expect(exactAddress('a'.repeat(300))).toHaveLength(200);
+	});
+});
+
+describe('view around a trip', () => {
+	it('has none without points, and is close up on a single one', () => {
+		expect(viewAround([])).toBeNull();
+		expect(viewAround([[2.35, 48.85]])).toEqual({ center: [2.35, 48.85], zoom: 12 });
+	});
+
+	it('zooms out for points far apart', () => {
+		const view = viewAround([
+			[-74, 40],
+			[2, 48]
+		]);
+		expect(view?.center).toEqual([-36, 44]);
+		expect(view?.zoom).toBeLessThan(3);
 	});
 });

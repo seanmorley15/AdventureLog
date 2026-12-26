@@ -162,6 +162,18 @@ def blocking_file_count(day):
     return len(activities) + len(trails) + len(photos)
 
 
+def days_with_files(days):
+    """The ids of the ``days`` that have an activity, a trail or a photo of their own."""
+    ids = [day.pk for day in days]
+    return {
+        *Activity.objects.filter(day__in=ids).values_list('day_id', flat=True),
+        *Trail.objects.filter(day__in=ids).values_list('day_id', flat=True),
+        *ContentImage.objects.filter(
+            content_type=_content_type(CollectionItineraryDay), object_id__in=ids
+        ).values_list('object_id', flat=True),
+    }
+
+
 def move_blocking_files(day, destination, target_day, collection):
     """Move this day's own files onto another day, or into Ideas."""
     activities, trails, photos = blocking_day_files(day)
@@ -291,13 +303,15 @@ def _stop_name(item):
     return getattr(obj, 'name', None) or 'Stop'
 
 
-def promote_day_activity(activity, placement=None, visit_date=None, travelers=None, actor=None):
+def promote_day_activity(activity, placement=None, visit_date=None, travelers=None, actor=None,
+                         timezone_name=None):
     """
     Copy a day activity's GPX, times, and photos onto one location stop's visit.
 
     The day activity stays where it is. A second call returns the copy already made.
     One location stop on the day is the default. Several stops need ``placement``.
-    The stop is logged with ``travelers`` and ``actor`` as ``log_visited`` takes them, and the
+    The stop is logged with ``travelers``, ``actor`` and ``timezone_name`` (the marker's device
+    zone) as ``log_visited`` takes them, and the
     copy (with its photos) belongs to the signed-in actor who logged it. Without one (a guest
     link, or the system) the visit keeps its owner default and the copy is the location owner's.
     """
@@ -334,7 +348,7 @@ def promote_day_activity(activity, placement=None, visit_date=None, travelers=No
             raise DayPlanError('That stop is not on this day.')
         placement = match
 
-    visit, _created = log_visited(placement, visit_date, travelers, actor)
+    visit, _created = log_visited(placement, visit_date, travelers, actor, timezone_name)
     by = getattr(actor, 'user', actor)
     owner = by if by is not None and by.is_authenticated else visit.location.user
     copy = Activity(user=owner, visit=visit)
@@ -351,12 +365,12 @@ def promote_day_activity(activity, placement=None, visit_date=None, travelers=No
     return visit, copy, True
 
 
-def promote_ready_activities(day, visit_date=None, travelers=None, actor=None):
+def promote_ready_activities(day, visit_date=None, travelers=None, actor=None, timezone_name=None):
     """
     Copy each unlogged day activity when the day has one location stop.
 
-    Several stops are left for the activity's own Log visit button. ``travelers`` and ``actor``
-    go to ``promote_day_activity``.
+    Several stops are left for the activity's own Log visit button. ``travelers``, ``actor`` and
+    ``timezone_name`` go to ``promote_day_activity``.
     Returns ``(promoted activities, activities that still need a stop)``.
     """
     activities = list(
@@ -370,7 +384,8 @@ def promote_ready_activities(day, visit_date=None, travelers=None, actor=None):
     promoted = []
     for activity in activities:
         promote_day_activity(
-            activity, placement=stops[0], visit_date=visit_date, travelers=travelers, actor=actor
+            activity, placement=stops[0], visit_date=visit_date, travelers=travelers, actor=actor,
+            timezone_name=timezone_name,
         )
         promoted.append(activity)
     return promoted, []

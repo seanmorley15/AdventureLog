@@ -128,7 +128,8 @@ class Activity(models.Model):
         blank=True,
         null=True,
     )
-    trail = models.ForeignKey(Trail, on_delete=models.CASCADE, related_name='activities', blank=True, null=True)
+    # Deleting a trail keeps its activities; they are only unlinked.
+    trail = models.ForeignKey(Trail, on_delete=models.SET_NULL, related_name='activities', blank=True, null=True)
     # Set when Log visit has copied this day activity onto a visit. The day row stays.
     promoted_activity = models.ForeignKey(
         'self',

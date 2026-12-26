@@ -49,7 +49,7 @@ def record_activity(collection, request_or_user, verb, **data):
 def activity_data(event):
     """
     An activity's ``data`` as the feed shows it. ``travelers_added`` rows written before it stored
-    counts only held ``usernames``: they are read as a count, so no name reaches an editor guest link.
+    counts only held ``usernames``: they are read as a count, so the feed names no traveler.
     """
     from adventures.models import CollectionActivity
 

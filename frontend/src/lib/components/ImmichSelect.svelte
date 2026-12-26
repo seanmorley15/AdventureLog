@@ -4,10 +4,12 @@
 
 	import { createEventDispatcher, onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import { translateCode } from '#lib/translate-code.js';
 	import CheckIcon from '~icons/mdi/check';
 	import CloseIcon from '~icons/mdi/close';
 	import type { ImmichAlbum } from '#lib/types.js';
 	import { debounce } from '#lib';
+	import { isKnownTimezone } from '#lib/dateUtils.js';
 	import DateInput from './shared/DateInput.svelte';
 
 	interface Props {
@@ -16,13 +18,16 @@
 		objectId?: string;
 		contentType?: string;
 		defaultDate?: string;
+		/** The zone a searched date is a day in (e.g. the trip's). Without it the server uses UTC. */
+		timezone?: string | null;
 	}
 
 	let {
 		copyImmichLocally = false,
 		objectId = '',
 		contentType = 'location',
-		defaultDate = ''
+		defaultDate = '',
+		timezone = null
 	}: Props = $props();
 
 	// Component state
@@ -61,6 +66,8 @@
 			params.append('query', immichSearchValue);
 		} else if (selectedDate && searchCategory === 'date') {
 			params.append('date', selectedDate);
+			// The server refuses a zone it does not know, so such a zone (a device's) is left out.
+			if (isKnownTimezone(timezone)) params.append('tz', timezone!);
 		}
 
 		return params.toString();
@@ -77,7 +84,7 @@
 			if (!res.ok) {
 				const data = await res.json();
 				console.error('Error in fetchAssets:', data.detail);
-				immichError = $t(data.code || 'immich.fetch_error');
+				immichError = translateCode($t, data.code, 'immich.fetch_error');
 				return;
 			}
 
@@ -287,10 +294,10 @@
 		<button
 			type="submit"
 			class="btn btn-primary btn-sm"
-			class:loading
 			disabled={loading || !immichSearchValue.trim()}
 			onclick={searchImmich}
 		>
+			{#if loading}<span class="loading loading-spinner loading-xs"></span>{/if}
 			{$t('navbar.search')}
 		</button>
 	</div>

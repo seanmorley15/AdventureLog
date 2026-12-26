@@ -18,7 +18,7 @@
 	import Globe from '~icons/mdi/globe';
 	import type { CollectionItineraryItem } from '#lib/types.js';
 	import NoteViewDialog from '../NoteViewDialog.svelte';
-	import CardActionsMenu from './parts/CardActionsMenu.svelte';
+	import Menu from '../shared/Menu.svelte';
 	import NoteTextOutline from '~icons/mdi/note-text-outline';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 
@@ -44,7 +44,9 @@
 	let canEdit = $derived(
 		!readOnly &&
 			(note.user == user?.uuid ||
-				(collection && user && collection.shared_with?.includes(user.uuid)))
+				(collection?.audience
+					? collection.audience.can_edit
+					: collection && user && collection.shared_with?.includes(user.uuid)))
 	);
 
 	const dateFormat = $derived(dateFormatFromUser(user));
@@ -79,7 +81,7 @@
 			}
 		);
 		if (res.ok) {
-			addToast('info', $t('itinerary.item_remove_success'));
+			addToast('success', $t('itinerary.item_remove_success'));
 			dispatch('removeFromItinerary', itineraryItem);
 		} else {
 			addToast('error', $t('itinerary.item_remove_error'));
@@ -90,9 +92,9 @@
 {#if isWarningModalOpen}
 	<DeleteWarning
 		title={$t('adventures.delete_note')}
-		button_text={$t('adventures.delete')}
+		button_text={$t('adventures.delete_note')}
 		description={$t('adventures.note_delete_confirm')}
-		is_warning={false}
+		is_delete={true}
 		on:close={() => (isWarningModalOpen = false)}
 		on:confirm={deleteNote}
 	/>
@@ -108,7 +110,7 @@
 {/if}
 
 <div
-	class="card h-full flex flex-col rounded-2xl border border-base-300/60 bg-base-100 shadow-xs transition-colors hover:border-base-300"
+	class="group card h-full flex flex-col rounded-box border border-base-300 bg-base-100 shadow-sm transition-shadow duration-300 hover:shadow-xl"
 	aria-label="note-card"
 >
 	<div class="flex flex-1 flex-col gap-3 p-4">
@@ -120,11 +122,15 @@
 				<NoteTextOutline class="h-5 w-5 text-primary" />
 			</div>
 			<div class="min-w-0 flex-1">
-				<h2 class="line-clamp-2 text-lg font-semibold leading-snug">{note.name}</h2>
-				<p class="text-sm text-base-content/60">{$t('adventures.note')}</p>
+				<h2
+					class="line-clamp-2 text-lg font-semibold leading-snug transition-colors group-hover:text-primary"
+				>
+					{note.name}
+				</h2>
+				<p class="text-sm text-base-content/70">{$t('adventures.note')}</p>
 			</div>
 
-			<div class="-mr-1 -mt-1 flex shrink-0 items-center">
+			<div class="-me-1 -mt-1 flex shrink-0 items-center">
 				<button
 					class="btn btn-ghost btn-square btn-sm"
 					onclick={() => (isDetailsOpen = true)}
@@ -134,7 +140,7 @@
 					<Launch class="h-5 w-5" />
 				</button>
 				{#if canEdit}
-					<CardActionsMenu label={$t('cards.item_actions')}>
+					<Menu label={$t('cards.item_actions')}>
 						{#snippet children({ close })}
 							<li>
 								<button
@@ -202,7 +208,7 @@
 								</button>
 							</li>
 						{/snippet}
-					</CardActionsMenu>
+					</Menu>
 				{/if}
 			</div>
 		</div>

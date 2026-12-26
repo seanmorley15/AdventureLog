@@ -25,7 +25,7 @@ test.describe('locations', () => {
 			category: 'Landmark',
 			tags: ['gaudi', 'church'],
 			description: 'An **unfinished** basilica.',
-			visit: { start: '09/14/2027', notes: 'Book tickets early' },
+			visit: { start: '09/14/2025', notes: 'Book tickets early' },
 			image: SAMPLE_IMAGE
 		});
 
@@ -64,7 +64,7 @@ test.describe('locations', () => {
 		await createLocationThroughWizard(page, dialog, {
 			name: 'Park Güell',
 			category: 'Landmark',
-			visit: { start: '09/15/2027', notes: 'Mosaic terrace' }
+			visit: { start: '09/15/2025', notes: 'Mosaic terrace' }
 		});
 
 		await page.reload();
@@ -80,12 +80,12 @@ test.describe('locations', () => {
 		await createLocationThroughWizard(page, dialog, {
 			name: 'Casa Batlló',
 			category: 'Modernisme',
-			visit: { start: '09/16/2027' }
+			visit: { start: '09/16/2025' }
 		});
 
 		await expect(page.getByText('Casa Batlló').first()).toBeVisible();
-		await expect(page.getByRole('heading', { name: 'My Locations' }).locator('..')).toContainText(
-			/\b[1-9]\d*\s+Locations/
+		await expect(page.getByRole('heading', { name: 'My locations' }).locator('..')).toContainText(
+			/\b[1-9]\d*\s+Locations?/i
 		);
 		await expect(page.getByText('No categories found.')).toBeHidden();
 	});

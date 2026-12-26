@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
@@ -7,11 +7,32 @@ from rest_framework.exceptions import NotAuthenticated, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from adventures.models import Visit
+from adventures.access.audience import can_edit
+from adventures.models import ContentAttachment, ContentImage, Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess
-from adventures.serializers import VisitSerializer
-from adventures.services import travelers, visit_confirm
-from adventures.services.visit_access import ensure_can_change_visit, readable_visits_q
+from adventures.serializers import CollectionItineraryItemSerializer, VisitSerializer
+from adventures.serializers.day_plan import (
+    MarkedVisitSerializer,
+    UndoMarkResultSerializer,
+    UndoMarkSerializer,
+    VisitCreateResultSerializer,
+)
+from adventures.services import travelers
+from adventures.services.day_plan.dates import is_visit_all_day, visit_local_dates
+from adventures.services.day_plan.visit_sync import (
+    link_stop,
+    move_stop_to_visit,
+    place_stop_for_visit,
+    undo_mark,
+    unlogged_stop_on,
+)
+from adventures.services.visited import ensure_not_in_future, resolve_visit_zone
+from adventures.services.visit_access import (
+    ensure_can_change_visit,
+    ensure_can_move_trip_visit,
+    ensure_visit_in_trip_dates,
+    readable_visits_q,
+)
 from adventures.services.geocoding.assignment import geocode_and_assign_location
 from core.openapi import ErrorSerializer
 from core.serializers import validated
@@ -21,15 +42,8 @@ from core.sync import ClientIdsMixin, ConditionalWritesMixin
 class VisitDeleteQuerySerializer(serializers.Serializer):
     for_everyone = serializers.BooleanField(
         default=False,
-        help_text='Delete the visit for every traveler. Only the location owner may. Otherwise only you are '
-        'removed from it.',
-    )
-
-
-class VisitConfirmSerializer(serializers.Serializer):
-    went = serializers.BooleanField(
-        help_text='`true`: you went, so the visit counts as visited for you. `false`: you did not, so you are '
-        'taken off it (as `leave` does).'
+        help_text='Delete the visit for every traveler. Only the location owner may (whoever marked it uses '
+        '`undo` instead). Otherwise only you are removed from it.',
     )
 
 
@@ -41,9 +55,10 @@ class VisitDetachedSerializer(serializers.Serializer):
     destroy=extend_schema(
         description='A traveler is removed from the visit, which is deleted when they were its last traveler. '
         'The location owner deletes it for everyone with `for_everyone`, and without it deletes a visit nobody '
-        'travelled on. 204 when the visit was deleted; 200 `{"result": "detached"}` when you came off it and it '
-        'stays for its other travelers. The location owner not on a visit others travelled on gets '
-        '409 `visit_has_travelers`; anyone else not on it gets 403 `not_a_traveler`.',
+        'travelled on (whoever marked the visit takes it back with `undo`). 204 when the visit '
+        'was deleted; 200 `{"result": "detached"}` when you came off it and it stays for its other travelers. '
+        'The location owner not on a visit others travelled on gets 409 `visit_has_travelers`; anyone else not '
+        'on it gets 403 `not_a_traveler`.',
         parameters=[VisitDeleteQuerySerializer],
         responses={
             200: OpenApiResponse(
@@ -69,7 +84,12 @@ class VisitDetachedSerializer(serializers.Serializer):
     ),
     create=extend_schema(
         description='Send `location`. A visit in the past makes the location visited, which also marks its '
-        'region and city visited.'
+        'region and city visited. With `collection` (a folder or trip you can edit that holds the location; '
+        'otherwise 403) the visit belongs to it, and a stop of that trip on the visit\'s day with no visit yet '
+        'is marked visited by it. With `place_on_day`, a trip location with no stop on the plan gets one on the '
+        "visit's day, marked visited by it, when the trip has dates and that is one of its days (`placed_item`). "
+        'Without `timezone`, the zone comes from `device_timezone` as described there.',
+        responses={201: VisitCreateResultSerializer},
     ),
     partial_update=extend_schema(description='The location of a visit cannot be changed.'),
 )
@@ -98,11 +118,13 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         if not user or not user.is_authenticated:
             raise NotAuthenticated()
         reach = readable_visits_q(user)
-        if self.action in ('leave', 'confirm'):
+        if self.action == 'leave':
             reach |= Q(pk__in=Visit.objects.filter(travelers=user).values('pk'))
         # What the serializer reads (travelers and who may see them), loaded once for the whole page.
         return Visit.objects.filter(reach).select_related('location').prefetch_related(
-            'travelers', 'pending', 'location__collections__shared_with', 'activities'
+            'travelers', 'location__collections__shared_with', 'activities',
+            Prefetch('images', queryset=ContentImage.objects.select_related('user')),
+            Prefetch('attachments', queryset=ContentAttachment.objects.select_related('user')),
         )
 
     def perform_create(self, serializer):
@@ -113,23 +135,59 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
 
         if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, location):
             raise PermissionDenied("You do not have permission to add a visit to this location.")
+        data = serializer.validated_data
+        trip = data.get('collection')
+        if trip is not None and not (
+            can_edit(self.request, trip) and trip.locations.filter(pk=location.pk).exists()
+        ):
+            raise PermissionDenied('You can only mark a visit from a collection you can edit that holds this location.')
+        start, end = data.get('start_date'), data.get('end_date')
+        trip_zone = trip.timezone if trip is not None else None
+        # The trip's stop for this day, which the visit marks visited (as Mark visited on it would).
+        stop = unlogged_stop_on(trip, location.pk, visit_local_dates(start, end, data.get('timezone') or trip_zone)[0])
+        device_zone = data.pop('device_timezone', None)
+        place_on_day = data.pop('place_on_day', False)
+        if not data.get('timezone'):
+            # No zone chosen: the stop's, the device's or the collection's, as Mark visited records.
+            data['timezone'] = resolve_visit_zone(
+                stop.timezone if stop else None, device_zone, trip_zone,
+                visit_local_dates(start, end)[0] if is_visit_all_day(start, end) else None,
+            )
+        ensure_not_in_future(start, data.get('timezone'), end=end)
+        ensure_visit_in_trip_dates(
+            self.request, location, start, data.get('end_date'), data.get('timezone'), trip
+        )
 
         # A visit nobody can be named on is refused whole: nothing is saved.
         with transaction.atomic():
-            visit = serializer.save()
+            visit = serializer.save(created_by=travelers.account_of(self.request))
+            link_stop(stop, visit)
+            self._placed = place_stop_for_visit(trip, location.pk, visit) if place_on_day and stop is None else None
             people = serializer.validated_data.get('traveler_uuids')
-            if self.request.user.is_authenticated:
-                travelers.set_travelers(
-                    visit, people if people is not None else [self.request.user], self.request.user, fresh=True
-                )
-            elif people is not None:
-                # A guest link names no one of its own; it keeps the owner default unless it names people.
-                travelers.set_travelers(visit, people, self.request, fresh=True)
-            else:
-                travelers.tell_owner_of_guest_visit(visit, self.request)
+            travelers.set_travelers(
+                visit, people if people is not None else [self.request.user], self.request.user, fresh=True,
+                collection=trip,
+            )
 
         # This will update any visited regions or cities based on if it's now visited
         geocode_and_assign_location(str(location.id))
+
+    def create(self, request, *args, **kwargs):
+        """The new visit, with its trip's ``trip_visit`` and the stop ``place_on_day`` placed."""
+        self._placed = None
+        response = super().create(request, *args, **kwargs)
+        if response.status_code == status.HTTP_201_CREATED:
+            visit = Visit.objects.select_related('collection').get(pk=response.data['id'])
+            placed = self._placed
+            response.data['trip_visit'] = self._trip_visit(visit)
+            response.data['placed_item'] = (
+                CollectionItineraryItemSerializer(placed, context=self.get_serializer_context()).data if placed else None
+            )
+        return response
+
+    def _trip_visit(self, visit):
+        """The ``trip_visit`` now of ``visit``'s location on the trip it was marked from, or None."""
+        return travelers.trip_visit_of(visit.collection, [visit.location_id], self.request).get(str(visit.location_id))
 
     def perform_update(self, serializer):
         instance = serializer.instance
@@ -143,12 +201,28 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, instance.location):
             raise PermissionDenied("You do not have permission to update this visit.")
         ensure_can_change_visit(self.request, instance)
+        # The trip a visit was marked from is fixed.
+        serializer.validated_data.pop('collection', None)
+        # Moving a visit's dates follows the trip rule; changing its notes or travelers does not.
+        data = serializer.validated_data
+        dates = {field: data.get(field, getattr(instance, field)) for field in ('start_date', 'end_date', 'timezone')}
+        if any(dates[field] != getattr(instance, field) for field in dates):
+            ensure_can_move_trip_visit(self.request, instance)
+            ensure_not_in_future(dates['start_date'], dates['timezone'], end=dates['end_date'])
+            ensure_visit_in_trip_dates(
+                self.request, instance.location, dates['start_date'], dates['end_date'], dates['timezone'],
+                instance.collection,
+            )
 
+        dates_moved = any(dates[field] != getattr(instance, field) for field in dates)
         with transaction.atomic():
             visit = serializer.save()
             people = serializer.validated_data.get('traveler_uuids')
             if people is not None:
                 travelers.set_travelers(visit, people, self.request.user)
+            if dates_moved:
+                # Its stop follows it to the new day.
+                move_stop_to_visit(visit)
 
         geocode_and_assign_location(str(instance.location.id))
 
@@ -168,7 +242,7 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
     @extend_schema(
         request=None,
         responses={
-            200: VisitSerializer,
+            200: MarkedVisitSerializer,
             403: OpenApiResponse(response=ErrorSerializer, description='You cannot join this visit.'),
         },
     )
@@ -183,34 +257,48 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
         """
         visit = self.get_object()
         travelers.join(visit, request.user)
-        return Response(self.get_serializer(self.get_queryset().get(pk=visit.pk)).data)
+        body = self.get_serializer(self.get_queryset().get(pk=visit.pk)).data
+        return Response({**body, 'trip_visit': self._trip_visit(visit)})
 
     @extend_schema(
-        request=VisitConfirmSerializer,
+        request=UndoMarkSerializer,
         responses={
-            200: VisitSerializer,
-            204: OpenApiResponse(
-                description='`went: false`: the visit was deleted (you were its last traveler), or you can no '
-                'longer read it.'
+            200: UndoMarkResultSerializer,
+            400: OpenApiResponse(
+                response=ErrorSerializer,
+                description='`invalid`: `placed_item` or `return_to_ideas` is a stop this visit does not log.',
             ),
-            409: OpenApiResponse(response=ErrorSerializer, description='`not_pending`: you have nothing to confirm.'),
+            403: OpenApiResponse(
+                response=ErrorSerializer,
+                description='`permission_denied`: you did not mark this visit, or marked it over a minute ago.',
+            ),
         },
     )
     @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
-    def confirm(self, request, pk=None):
+    def undo(self, request, pk=None):
         """
-        Say whether you went
+        Undo marking a visit
 
-        For someone another person put on the visit before it started (`needs_confirmation`). With
-        `went: true` it counts as visited for you from now on, and its region and city are marked.
-        With `went: false` you are taken off it, as `leave` does (a visit left with nobody is deleted).
-        Anyone else gets 409 `not_pending`.
+        Whoever marked a visit takes it back within a minute of marking it: the visit is deleted for
+        everyone, with `placed_item`, the stop the mark placed on the plan (`place_on_day`), and
+        `return_to_ideas`, the stop the mark moved out of Ideas, goes back there. Other stops logging
+        the visit stay; a stop already gone is skipped. All of it happens or none does. The
+        e-mails to the people on the visit wait that minute, so none is sent. Answers with what
+        changed on the plan and the location's `trip_visit` now.
         """
-        went = validated(VisitConfirmSerializer, request.data)['went']
         visit = self.get_object()
-        if visit_confirm.confirm(visit, request.user, went) == 'deleted':
-            return Response(status=status.HTTP_204_NO_CONTENT)
-        return self._still_readable(request, visit)
+        if not IsOwnerOrSharedWithFullAccess().has_object_permission(request, self, visit.location):
+            raise PermissionDenied('You do not have permission to delete this visit.')
+        data = validated(UndoMarkSerializer, request.data)
+        trip, location_id = visit.collection, visit.location_id
+        removed, moved = undo_mark(visit, request.user, data.get('placed_item'), data.get('return_to_ideas'))
+        context = self.get_serializer_context()
+        return Response({
+            'removed_items': removed,
+            'items': CollectionItineraryItemSerializer([moved] if moved else [], many=True, context=context).data,
+            'location': str(location_id),
+            'trip_visit': travelers.trip_visit_of(trip, [location_id], request).get(str(location_id)),
+        })
 
     def _still_readable(self, request, visit):
         """The visit, or 204 when the requester can no longer read it."""

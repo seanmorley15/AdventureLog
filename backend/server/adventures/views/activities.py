@@ -17,7 +17,9 @@ from adventures.serializers import (
     CollectionItineraryItemSerializer,
     VisitSerializer,
 )
-from adventures.serializers.day_plan import DayDateField, LogVisitSerializer
+from adventures.serializers.collection import TripVisitSerializer
+from adventures.serializers.day_plan import TRIP_VISIT_HELP, DayDateField, LogVisitSerializer
+from adventures.services import travelers
 from adventures.services.activities import analyze_track, prepare_activity_file, read_track, track_to_gpx
 from adventures.services.day_plan import DayPlanError
 from adventures.services.day_plan.files import activity_collection, promote_day_activity
@@ -110,7 +112,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
 
         Without this each activity in a list costs up to three more queries.
         """
-        return queryset.select_related('user', 'day', 'promoted_activity__visit')
+        return queryset.select_related('user', 'visit', 'day', 'promoted_activity__visit')
 
     def _storage_owner(self, visit, day, ideas):
         if day is not None:
@@ -138,8 +140,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
         """
         Set the user when creating an activity.
 
-        A visit activity belongs to the person who added it (a guest link, with no account, adds it
-        for the location owner), so it counts in their stats and goes with them when they leave. A
+        A visit activity belongs to the person who added it, so it counts in their stats and goes with them when they leave. A
         day or Ideas activity is owned by the collection owner and does not create a visit. The
         track is checked against the storage of the location or collection owner.
         """
@@ -262,6 +263,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
                 'visit': VisitSerializer(),
                 'created': serializers.BooleanField(),
                 'item': CollectionItineraryItemSerializer(required=False, help_text='The stop it was logged on.'),
+                'trip_visit': TripVisitSerializer(allow_null=True, help_text=TRIP_VISIT_HELP),
             }), description='A visit was created.'),
             200: OpenApiResponse(description='Logged on an existing visit; same body.'),
             400: OpenApiResponse(
@@ -290,7 +292,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
                 raise DayPlanError('That stop is not on this day.')
         visit, _copy, created = promote_day_activity(
             activity, placement=placement, visit_date=params.get('date'),
-            travelers=params.get('traveler_uuids'), actor=request,
+            travelers=params.get('traveler_uuids'), actor=request, timezone_name=params.get('timezone'),
         )
         activity.refresh_from_db()
         placement = activity.promoted_activity and CollectionItineraryItem.objects.filter(
@@ -300,6 +302,9 @@ class ActivityViewSet(viewsets.ModelViewSet):
             'activity': self.get_serializer(activity).data,
             'visit': VisitSerializer(visit, context=self.get_serializer_context()).data,
             'created': created,
+            'trip_visit': travelers.trip_visit_of(
+                activity_collection(activity), [visit.location_id], request
+            ).get(str(visit.location_id)),
         }
         if placement is not None:
             body['item'] = CollectionItineraryItemSerializer(placement, context=self.get_serializer_context()).data

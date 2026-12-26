@@ -7,6 +7,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
+import requests
 from PIL import Image as PILImage
 from PIL import ImageOps
 from reportlab.platypus import Image
@@ -39,38 +40,77 @@ def _encode(image: PILImage.Image) -> Photo:
     return Photo(buffer.getvalue(), image.width, image.height)
 
 
+def printable(content_image) -> bool:
+    """Whether a photo can go in the book: an uploaded file, or one linked from Immich."""
+    return bool(content_image.image or content_image.immich_id)
+
+
+IMMICH_ATTEMPTS = 40  # one book asks Immich this many times at most; later linked photos are left out
+
+
 class MediaCache:
     """Loads and shrinks the photos of one book. With ``enabled`` off every lookup answers None."""
 
     def __init__(self, enabled: bool = True):
         self.enabled = enabled
         self._cache: Dict[Any, Optional[Photo]] = {}
+        # Owner id -> their Immich integration; None when they have none or it did not answer (not asked again).
+        self._immich: Dict[Any, Any] = {}
+        self._attempts = 0
 
     @staticmethod
-    def _stored_image(obj):
-        """The best uploaded image of a record: its primary one, else the first with a file."""
-        images = [i for i in obj.images.all() if i.image]
-        if not images:
+    def _candidates(obj):
+        """
+        The images of a record that can be printed, uploaded files before Immich-linked ones (those
+        cost a request), the primary first within each. A story's place also holds its visits'
+        photos (``gallery``), which are never its primary.
+        """
+        images = [i for i in obj.images.all() if printable(i)]
+        images.sort(key=lambda i: (not i.image, not (i.is_primary and getattr(i, 'gallery_visit', None) is None)))
+        return images
+
+    def _open(self, content_image):
+        """
+        The photo's bytes: its file, else the preview its owner's Immich server serves (the web
+        shows that size too). None when a linked photo cannot be fetched: the book goes without it.
+        """
+        if content_image.image:
+            return content_image.image.open('rb')
+        from adventures.services.images.metadata import fetch_immich_preview
+        from integrations.facade import immich_integration_for
+
+        uid = content_image.user_id
+        if uid not in self._immich:
+            self._immich[uid] = immich_integration_for(uid)
+        if self._immich[uid] is None or self._attempts >= IMMICH_ATTEMPTS:
             return None
-        return next((i for i in images if i.is_primary), images[0])
+        self._attempts += 1
+        try:
+            data = fetch_immich_preview(self._immich[uid], content_image.immich_id)
+        except (requests.ConnectionError, requests.Timeout):
+            self._immich[uid] = None
+            return None
+        return io.BytesIO(data) if data else None
 
     def _load(self, content_image, key: Any, size: int, crop: Optional[tuple[float, float]] = None) -> Optional[Photo]:
         if key in self._cache:
             return self._cache[key]
         photo = None
         try:
-            with content_image.image.open('rb') as fh, PILImage.open(fh) as source:
-                source = ImageOps.exif_transpose(source)
-                if crop:
-                    # Fill a box of this width:height ratio, cutting the overflow off the edges.
-                    box_w = size
-                    box_h = max(int(size * crop[1] / crop[0]), 1)
-                    fitted = ImageOps.fit(source.convert('RGB'), (box_w, box_h), PILImage.LANCZOS)
-                    photo = _encode(fitted)
-                    fitted.close()
-                else:
-                    source.thumbnail((size, size), PILImage.LANCZOS)
-                    photo = _encode(source)
+            fh = self._open(content_image)
+            if fh is not None:
+                with fh, PILImage.open(fh) as source:
+                    source = ImageOps.exif_transpose(source)
+                    if crop:
+                        # Fill a box of this width:height ratio, cutting the overflow off the edges.
+                        box_w = size
+                        box_h = max(int(size * crop[1] / crop[0]), 1)
+                        fitted = ImageOps.fit(source.convert('RGB'), (box_w, box_h), PILImage.LANCZOS)
+                        photo = _encode(fitted)
+                        fitted.close()
+                    else:
+                        source.thumbnail((size, size), PILImage.LANCZOS)
+                        photo = _encode(source)
         except Exception:  # noqa: BLE001 - a missing or broken file just means no photo
             logger.warning('Could not read image %s for the PDF', getattr(content_image, 'pk', '?'), exc_info=True)
         self._cache[key] = photo
@@ -78,16 +118,25 @@ class MediaCache:
 
     def thumbnail(self, obj) -> Optional[Photo]:
         """A small photo of a place or stay, or None."""
-        if not self.enabled or getattr(obj, '_story_hide_photos', False):
+        if not self.enabled:
             return None
-        image = self._stored_image(obj)
-        return self._load(image, ('thumb', image.pk), THUMB_PX) if image else None
+        for image in self._candidates(obj):
+            photo = self.photo(image)
+            if photo:
+                return photo
+        return None
+
+    def photo(self, content_image) -> Optional[Photo]:
+        """A small copy of one photo, or None."""
+        if not self.enabled:
+            return None
+        return self._load(content_image, ('thumb', content_image.pk), THUMB_PX)
 
     def cover(self, collection, width: float, height: float) -> Optional[Photo]:
         """The cover photo cropped to ``width`` x ``height`` (points), or None."""
         if not self.enabled:
             return None
         image = collection.primary_image
-        if not image or not image.image:
+        if not image or not printable(image):
             return None
         return self._load(image, ('cover', image.pk, round(width), round(height)), HERO_PX, crop=(width, height))

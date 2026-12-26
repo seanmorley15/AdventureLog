@@ -65,6 +65,17 @@ class LocationCollectionMembershipTests(APITestCase):
         self.assertEqual(self.client.post(self.url(self.trip_b)).status_code, 200)
         self.assertEqual(self.location.collections.count(), 2)
 
+    def test_linking_a_place_whose_owner_is_not_in_the_collection_says_why(self):
+        # The owner reaches it through the outsider's trip, which they belong to.
+        theirs_trip = Collection.objects.create(user=self.outsider, name='Their trip')
+        theirs_trip.shared_with.add(self.owner)
+        theirs = Location.objects.create(user=self.outsider, name='Theirs')
+        theirs.collections.add(theirs_trip)
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.post(f'/api/locations/{theirs.id}/collections/{self.trip_a.id}/')
+        self.assertEqual((response.status_code, response.json()['code']), (400, 'owner_not_in_collection'))
+        self.assertFalse(theirs.collections.filter(pk=self.trip_a.pk).exists())
+
     def test_editor_who_does_not_own_the_place_cannot_unlink(self):
         self.client.force_authenticate(user=self.editor)
         self.place(self.trip_a)
@@ -143,6 +154,37 @@ class LocationCollectionMembershipTests(APITestCase):
         row = next(r for r in rows if r['name'] == 'Trip A')
         self.assertFalse(row['can_link'])
         self.assertFalse(row['can_unlink'])
+
+    def _public_place_in_a_public_trip_and_a_club(self):
+        """The place is public; Trip B is public; a signed-in-only club (not anyone's here) holds it too."""
+        Location.objects.filter(pk=self.location.pk).update(is_public=True)
+        Collection.objects.filter(pk=self.trip_b.pk).update(visibility=Collection.Visibility.PUBLIC, is_public=True)
+        club = Collection.objects.create(user=self.owner, name='Club', visibility=Collection.Visibility.SIGNED_IN)
+        self.location.collections.add(club)
+
+    def listed(self, user):
+        self.client.force_authenticate(user=user)
+        response = self.client.get(self.url())
+        self.assertEqual(response.status_code, 200, response.content)
+        shown = {row['name'] for row in response.json() if row['is_linked']}
+        told = {str(pk) for pk in self.client.get(f'/api/locations/{self.location.id}/').json()['collections']}
+        # Never a collection the location's own `collections` would not name.
+        self.assertEqual({str(c.pk) for c in Collection.objects.filter(name__in=shown)}, told)
+        return response.json()
+
+    def test_a_stranger_reading_a_public_place_lists_what_its_collections_name(self):
+        self._public_place_in_a_public_trip_and_a_club()
+        rows = self.listed(self.outsider)
+        self.assertEqual(
+            [(r['name'], r['is_linked'], r['can_link'], r['can_unlink']) for r in rows], [('Trip B', True, False, False)]
+        )
+        self.client.force_authenticate(user=None)
+        self.assertEqual(self.client.get(self.url()).status_code, 404)
+
+    def test_a_view_only_member_and_the_owner_list_what_its_collections_name(self):
+        self._public_place_in_a_public_trip_and_a_club()
+        self.assertEqual({r['name'] for r in self.listed(self.viewer) if r['is_linked']}, {'Trip A', 'Trip B'})
+        self.assertEqual({r['name'] for r in self.listed(self.owner) if r['is_linked']}, {'Trip A', 'Trip B', 'Club'})
 
     def test_patch_keeps_links_the_requester_cannot_open(self):
         self.client.force_authenticate(user=self.editor)

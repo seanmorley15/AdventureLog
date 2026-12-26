@@ -1,9 +1,6 @@
 """An email set on an account in the Django admin shows up in Settings -> Emails (#1179)."""
 
-from importlib import import_module
-
 from allauth.account.models import EmailAddress
-from django.apps import apps
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase
@@ -11,7 +8,6 @@ from django.test import RequestFactory, TestCase
 from users.admin import CustomUserAdmin
 
 User = get_user_model()
-backfill = import_module('users.migrations.0018_backfill_email_addresses').backfill_email_addresses
 
 
 class AdminEmailRecordTests(TestCase):
@@ -66,21 +62,3 @@ class AdminEmailRecordTests(TestCase):
         user = User.objects.create_user('member', password='member-password-1')
         self._save_in_admin(user, change=False)
         self.assertFalse(EmailAddress.objects.filter(user=user).exists())
-
-
-class BackfillEmailRecordTests(TestCase):
-    def test_backfill_adds_records_only_where_none_exist(self):
-        missing = User.objects.create_user('missing', 'missing@example.com', 'password-12345')
-        recorded = User.objects.create_user('recorded', 'recorded@example.com', 'password-12345')
-        EmailAddress.objects.create(user=recorded, email='other@example.com', primary=True, verified=True)
-        no_email = User.objects.create_user('noemail', password='password-12345')
-
-        backfill(apps, None)
-
-        address = EmailAddress.objects.get(user=missing)
-        self.assertEqual(address.email, 'missing@example.com')
-        self.assertTrue(address.primary)
-        self.assertFalse(address.verified)
-        self.assertEqual(list(EmailAddress.objects.filter(user=recorded).values_list('email', flat=True)),
-                         ['other@example.com'])
-        self.assertFalse(EmailAddress.objects.filter(user=no_email).exists())

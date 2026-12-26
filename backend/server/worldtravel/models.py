@@ -113,11 +113,28 @@ class CityAlias(models.Model):
         return f'{self.old_id} -> {self.city_id}'
 
 
+class VisitSource(models.TextChoices):
+    """
+    Why a region or city is marked visited.
+
+    ``auto``: a visit there marked it, and it goes when no visit explains it any more.
+    ``manual``: the person marked it, and it stays until they unmark it. Every row from before
+    marks were labelled is ``manual`` (Q31), since a hand mark and a visit's could not be told apart.
+    """
+
+    AUTO = 'auto', 'auto'
+    MANUAL = 'manual', 'manual'
+
+
 class VisitedRegion(models.Model):
     id = models.AutoField(primary_key=True)
     user = models.ForeignKey(
         User, on_delete=models.CASCADE, default=default_user)
     region = models.ForeignKey(Region, on_delete=models.CASCADE)
+    source = models.CharField(max_length=10, choices=VisitSource.choices, default=VisitSource.MANUAL)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'region'], name='unique_visited_region')]
 
     def __str__(self):
         return f'{self.region.name} ({self.region.country.country_code}) visited by: {self.user.username}'
@@ -132,6 +149,7 @@ class VisitedCity(models.Model):
     user = models.ForeignKey(
         User, on_delete=models.CASCADE, default=default_user)
     city = models.ForeignKey(City, on_delete=models.CASCADE)
+    source = models.CharField(max_length=10, choices=VisitSource.choices, default=VisitSource.MANUAL)
 
     def __str__(self):
         return f'{self.city.name} ({self.city.region.name}) visited by: {self.user.username}'
@@ -143,3 +161,4 @@ class VisitedCity(models.Model):
 
     class Meta:
         verbose_name_plural = "Visited Cities"
+        constraints = [models.UniqueConstraint(fields=['user', 'city'], name='unique_visited_city')]

@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { prefersReducedMotion } from 'svelte/motion';
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import { page } from '$app/state';
+	import { formatDistance } from '#lib';
 	import { renderMarkdown } from '#lib/markdown.js';
 	import type { Collection, ContentImage } from '#lib/types.js';
 	import {
@@ -118,15 +121,19 @@
 	}
 
 	function scrollToId(id: string) {
-		document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		document.getElementById(id)?.scrollIntoView({
+			behavior: prefersReducedMotion.current ? 'auto' : 'smooth',
+			block: 'start'
+		});
 	}
 
 	function selectPin(pin: StoryPin) {
 		hoverEntry = pin.key;
 		activeChapter = pin.chapter;
-		document
-			.getElementById(`story-${pin.key}`)
-			?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		document.getElementById(`story-${pin.key}`)?.scrollIntoView({
+			behavior: prefersReducedMotion.current ? 'auto' : 'smooth',
+			block: 'center'
+		});
 	}
 
 	async function copyShareLink() {
@@ -209,6 +216,7 @@
 	<StoryMap
 		pins={story.pins}
 		tracks={story.tracks}
+		routes={story.routes}
 		{activeChapter}
 		{focusKey}
 		highlightKey={hoverEntry}
@@ -216,7 +224,7 @@
 		{mapClass}
 	/>
 	<span
-		class="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-base-100/90 px-3 py-1 text-xs font-semibold shadow"
+		class="pointer-events-none absolute start-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-base-100/90 px-3 py-1 text-xs font-semibold shadow"
 	>
 		<span
 			class="h-2.5 w-2.5 rounded-full"
@@ -239,7 +247,7 @@
 			{/if}
 			<button
 				type="button"
-				class="btn btn-xs absolute bottom-2 right-2 z-10 gap-1 shadow"
+				class="btn btn-xs absolute bottom-2 end-2 z-10 gap-1 shadow"
 				onclick={() => (mobileMapOpen = !mobileMapOpen)}
 			>
 				<MapIcon class="h-3.5 w-3.5" />
@@ -269,7 +277,9 @@
 				<p class="text-xs font-semibold uppercase tracking-[0.2em] text-white/80 sm:text-sm">
 					{collection.type === 'trip' ? $t('story.travel_story') : $t('story.collection_story')}
 				</p>
-				<h1 class="mt-2 text-4xl font-extrabold leading-tight sm:text-5xl">{collection.name}</h1>
+				<h1 class="mt-2 text-3xl font-extrabold leading-tight wrap-anywhere sm:text-5xl">
+					{collection.name}
+				</h1>
 				<div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/90">
 					{#if owner}
 						<a href={`/profile/${owner.username}`} class="flex items-center gap-2 hover:underline">
@@ -281,7 +291,6 @@
 									user={owner}
 									alt={owner.username}
 									className="h-full w-full"
-									imgClass="h-full w-full object-cover"
 									textClass="text-xs"
 								/>
 							</span>
@@ -316,7 +325,7 @@
 					{#if story.distanceMeters > 0}
 						<span class="flex items-center gap-1.5">
 							<Hiking class="h-4 w-4" />
-							{(story.distanceMeters / 1000).toFixed(1)} km
+							{formatDistance(page.data?.user?.measurement_system, story.distanceMeters)}
 						</span>
 					{/if}
 				</div>
@@ -343,7 +352,13 @@
 
 		{#if collection.description}
 			<section data-chapter="" class="px-5 py-8 sm:px-8">
-				<div class="prose max-w-none sm:prose-lg first-letter:text-5xl first-letter:font-bold">
+				<!-- A large first letter only where there is a paragraph for it to open. -->
+				<div
+					class={[
+						'prose max-w-none sm:prose-lg',
+						collection.description.length > 200 && 'first-letter:text-5xl first-letter:font-bold'
+					]}
+				>
 					{@html markdown(collection.description)}
 				</div>
 			</section>
@@ -352,7 +367,7 @@
 		<!-- Day navigator -->
 		{#if navChapters.length > 1}
 			<nav
-				class="sticky top-0 z-20 border-y border-base-300 bg-base-100/90 backdrop-blur"
+				class="sticky top-(--navbar-height) z-20 border-y border-base-300 bg-base-100/90 backdrop-blur"
 				aria-label={$t('story.days')}
 			>
 				<div class="flex gap-2 overflow-x-auto px-5 py-2 sm:px-8">
@@ -374,7 +389,7 @@
 
 		<div class="space-y-14 px-5 py-8 sm:px-8">
 			{#if story.chapters.length === 0}
-				<p class="py-16 text-center text-base-content/60">{$t('story.empty')}</p>
+				<p class="py-16 text-center text-base-content/70">{$t('story.empty')}</p>
 			{/if}
 			{#each story.chapters as chapter (chapter.key)}
 				<section id={`chapter-${chapter.key}`} data-chapter={chapter.key} class="scroll-mt-16">
@@ -382,7 +397,7 @@
 						<p class="text-sm font-bold uppercase tracking-widest" style="color: {chapter.color}">
 							{chapterTitle(chapter)}
 							{#if chapter.date}
-								<span class="font-medium normal-case tracking-normal text-base-content/60">
+								<span class="font-medium normal-case tracking-normal text-base-content/70">
 									· {longDate(chapter.date)}
 								</span>
 							{/if}
@@ -391,18 +406,18 @@
 							<h2 class="mt-1 text-3xl font-bold leading-tight">{chapter.name}</h2>
 						{/if}
 						{#if chapter.description}
-							<div class="prose mt-3 max-w-none text-base-content/80">
+							<div class="prose mt-3 max-w-none text-base-content/70">
 								{@html markdown(chapter.description)}
 							</div>
 						{/if}
 					</header>
 
 					{#if !chapter.entries.length && !chapter.photos.length}
-						<p class="italic text-base-content/60">{$t('story.free_day')}</p>
+						<p class="italic text-base-content/70">{$t('story.free_day')}</p>
 					{/if}
 					{#if chapter.entries.length}
 						<ol
-							class="relative space-y-6 border-l-2 pl-6 sm:pl-8"
+							class="relative space-y-6 border-s-2 ps-6 sm:ps-8"
 							style="border-color: {chapter.color}33"
 						>
 							{#each chapter.entries as entry (entry.key)}
@@ -414,7 +429,7 @@
 									onfocusin={() => (hoverEntry = entry.key)}
 								>
 									<span
-										class="absolute -left-[1.95rem] top-6 h-3.5 w-3.5 rounded-full border-2 border-base-100 sm:-left-[2.45rem]"
+										class="absolute -start-[1.95rem] top-6 h-3.5 w-3.5 rounded-full border-2 border-base-100 sm:-start-[2.45rem]"
 										style="background-color: {chapter.color}"
 										aria-hidden="true"
 									></span>
@@ -468,7 +483,7 @@
 					<CommentMultiple class="h-6 w-6 text-primary" />
 					{$t('comments.story_title')}
 				</h2>
-				<p class="mb-5 text-sm text-base-content/60">{$t('comments.story_subtitle')}</p>
+				<p class="mb-5 text-sm text-base-content/70">{$t('comments.story_subtitle')}</p>
 				<CommentThread collectionId={collection.id} thread="story" {signInHref} />
 			</section>
 		{/if}
@@ -491,13 +506,13 @@
 						</button>
 					</div>
 				{/if}
-				<p class="text-xs text-base-content/50">{$t('story.made_with')}</p>
+				<p class="text-xs text-base-content/70">{$t('story.made_with')}</p>
 			</div>
 		</footer>
 	</div>
 
 	{#if mounted && isWide && hasMap}
-		<aside class="relative hidden min-h-0 flex-1 border-l border-base-300 lg:block">
+		<aside class="relative hidden min-h-0 flex-1 border-s border-base-300 lg:block">
 			{@render map('h-full w-full')}
 		</aside>
 	{/if}

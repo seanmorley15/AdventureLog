@@ -67,6 +67,42 @@ class CollectionSummaryMixin:
         return None
 
 
+class TripVisitPersonSerializer(serializers.Serializer):
+    uuid = serializers.UUIDField()
+    name = serializers.CharField(help_text='Their full name, else their username.')
+
+
+class TripVisitSerializer(serializers.Serializer):
+    """Whether this trip's location was visited on the trip (``travelers.trip_visit_states``)."""
+
+    you = serializers.BooleanField(help_text='A visit of this trip here counts as visited for you.')
+    others = TripVisitPersonSerializer(
+        many=True, help_text='The other people a visit of this trip here counts for, of those you may see.'
+    )
+    dates = serializers.ListField(
+        child=serializers.DateField(),
+        help_text="The first local date of each visit of this trip here that counts for anyone, in order.",
+    )
+    visit_ids = serializers.ListField(
+        child=serializers.UUIDField(),
+        help_text='The ids of the visits of this trip here that count for anyone (among `visits`).',
+    )
+
+
+class CollectionLocationSerializer(LocationSerializer):
+    """A location inside a collection: on a trip it carries ``trip_visit``."""
+
+    # Not read only, so the schema does not mark it required: a folder's locations leave it out. This
+    # serializer only describes the response; nothing is written through it.
+    trip_visit = TripVisitSerializer(
+        required=False,
+        help_text='Only on a trip: who went here on a visit of this trip, and when. Left out for a folder.',
+    )
+
+    class Meta(LocationSerializer.Meta):
+        fields = [*LocationSerializer.Meta.fields, 'trip_visit']
+
+
 class CollectionSerializer(CollectionSummaryMixin, CustomModelSerializer):
     collaborators = serializers.SerializerMethodField()
     locations = serializers.SerializerMethodField()
@@ -189,7 +225,7 @@ class CollectionSerializer(CollectionSummaryMixin, CustomModelSerializer):
             return None
         return value
 
-    @extend_schema_field(LocationSerializer(many=True))
+    @extend_schema_field(CollectionLocationSerializer(many=True))
     def get_locations(self, obj):
         if self.context.get('nested', False):
             allowed_nested_fields = set(self.context.get('allowed_nested_fields', []))
@@ -199,7 +235,18 @@ class CollectionSerializer(CollectionSummaryMixin, CustomModelSerializer):
             context={**self.context, 'nested': True, 'allowed_nested_fields': allowed_nested_fields}
         ).data
         
-        return LocationSerializer(obj.locations.all(), many=True, context=self.context).data
+        data = LocationSerializer(obj.locations.all(), many=True, context=self.context).data
+        # A story never shows visits, so it is not worked out for one.
+        if obj.type == 'trip' and not self.context.get('story'):
+            from adventures.services.travelers import trip_visit_states
+
+            states = trip_visit_states(obj, obj.locations.all(), self.context.get('request'))
+            states = {str(pk): state for pk, state in states.items()}
+            for row in data:
+                row['trip_visit'] = states.get(
+                    str(row.get('id')), {'you': False, 'others': [], 'dates': [], 'visit_ids': []}
+                )
+        return data
 
     @extend_schema_field(TransportationSerializer(many=True))
     def get_transportations(self, obj):
@@ -288,7 +335,8 @@ class CollectionSerializer(CollectionSummaryMixin, CustomModelSerializer):
             validate_timezone(value)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages[0])
-        return value or 'UTC'
+        # An explicit null (or blank) is "no time zone": planned times float (Q24), not UTC.
+        return value or None
 
     @transaction.atomic
     def create(self, validated_data):
@@ -449,10 +497,18 @@ class UltraSlimCollectionSerializer(CollectionSummaryMixin, serializers.ModelSer
     day_count = serializers.SerializerMethodField()
     user = UserUUIDField(help_text='The owner.')
     shared_with = UserUUIDField(many=True, help_text='Members, by uuid.')
+    share_secret = serializers.SerializerMethodField(
+        help_text='The `?s=` secret of the unlisted link; sent only to the owner.',
+    )
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_day_count(self, obj):
         return day_plan.day_count(obj) or None
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_share_secret(self, obj):
+        request = self.context.get('request')
+        return obj.share_secret if request is not None and request.user.id == obj.user_id else None
     
     class Meta:
         model = Collection
@@ -460,7 +516,8 @@ class UltraSlimCollectionSerializer(CollectionSummaryMixin, serializers.ModelSer
             'id', 'user', 'name', 'description', 'is_public', 'visibility', 'start_date', 'end_date', 'type',
             'timezone', 'day_count',
             'is_archived', 'link', 'created_at', 'updated_at', 'location_images', 
-            'location_count', 'shared_with', 'collaborators', 'status', 'days_until_start', 'primary_image'
+            'location_count', 'shared_with', 'collaborators', 'status', 'days_until_start', 'primary_image',
+            'share_secret',
         ]
         read_only_fields = fields  # All fields are read-only for listing
 

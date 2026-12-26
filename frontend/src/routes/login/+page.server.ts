@@ -1,6 +1,6 @@
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { safeNextPath } from '#lib/safe-next.js';
 import type { Actions, PageServerLoad, RouteParams } from './$types';
-import { BACKGROUND_COOKIE, getRandomBackground, getRandomQuote } from '#lib';
 import {
 	csrfFail,
 	djangoBrowserFetch,
@@ -9,6 +9,7 @@ import {
 	requireCsrf,
 	setSessionFromResponse
 } from '#lib/index.server.js';
+import { authScene } from '#lib/server/auth-scene.js';
 import { hasPendingAllauthFlow } from '#lib/server/allauth-flows.js';
 import { getServerEndpoint } from '#lib/server/django-proxy.js';
 
@@ -17,8 +18,6 @@ export const load: PageServerLoad = async (event) => {
 		return redirect(302, '/');
 	}
 
-	const quote = getRandomQuote();
-	const background = getRandomBackground(event.cookies.get(BACKGROUND_COOKIE));
 	const serverEndpoint = getServerEndpoint();
 
 	let socialProviders: { name: string; url: string; provider: string; usage_required?: boolean }[] =
@@ -32,29 +31,11 @@ export const load: PageServerLoad = async (event) => {
 
 	const usageRequired = socialProviders.length > 0 ? !!socialProviders[0].usage_required : false;
 
-	if (usageRequired) {
-		if (socialProviders.length === 1) {
-			return redirect(302, socialProviders[0].url, { external: true });
-		}
-		if (socialProviders.length > 1) {
-			return {
-				props: {
-					quote,
-					background,
-					socialProviders,
-					socialOnly: true
-				}
-			};
-		}
+	if (usageRequired && socialProviders.length === 1) {
+		return redirect(302, socialProviders[0].url, { external: true });
 	}
 
-	return {
-		props: {
-			quote,
-			background,
-			socialProviders
-		}
-	};
+	return { scene: authScene(event.cookies), socialProviders, socialOnly: usageRequired };
 };
 
 export const actions: Actions = {
@@ -137,17 +118,13 @@ export const actions: Actions = {
 			return fail(400, { message: 'auth.login_error' });
 		}
 
-		const loginResponse = await loginFetch.json();
-		const firstKey = Object.keys(loginResponse)[0] || 'error';
-		const error = loginResponse[firstKey][0] || 'settings.invalid_credentials';
-		return fail(400, { message: error });
+		// 400 is a wrong username or password; anything else is not about what was typed.
+		return fail(loginFetch.status, {
+			message: loginFetch.status === 400 ? 'auth.login_error' : 'settings.generic_error'
+		});
 	}
 };
 
 function resolvePostLoginRedirect(event: RequestEvent<RouteParams, '/login'>): string {
-	const next = event.url.searchParams.get('next');
-	if (next && next.startsWith('/') && !next.startsWith('//')) {
-		return next;
-	}
-	return '/';
+	return safeNextPath(event.url.searchParams.get('next'), event.url.origin) ?? '/';
 }

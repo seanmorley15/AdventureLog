@@ -9,6 +9,7 @@ from urllib.parse import quote, urlparse
 
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis.geos import Point
+import requests
 from PIL import Image as PILImage
 from PIL.ExifTags import GPSTAGS, IFD
 
@@ -139,6 +140,32 @@ def fetch_immich_coordinates(integration, immich_id: str) -> Point | None:
         return make_point(lon, lat)
     except Exception:
         logger.debug('Failed to fetch Immich GPS for asset %s', immich_id, exc_info=True)
+        return None
+
+
+def fetch_immich_preview(integration, immich_id: str) -> bytes | None:
+    """
+    The preview-size image of an Immich asset, as the photo proxy serves it, or None when it cannot be fetched.
+    A server that cannot be reached (connection error, timeout) raises, so a caller can stop asking it.
+    """
+    if not integration or not immich_id:
+        return None
+    try:
+        with self_hosted_session() as session:
+            response = session.get(
+                f'{integration.server_url.rstrip("/")}/assets/{quote(str(immich_id), safe="")}/thumbnail',
+                params={'size': 'preview'},
+                headers={'x-api-key': integration.api_key},
+                timeout=5,
+            )
+        response.raise_for_status()
+        if not response.headers.get('Content-Type', '').startswith('image/'):
+            return None
+        return response.content
+    except (requests.ConnectionError, requests.Timeout):
+        raise
+    except Exception:
+        logger.debug('Failed to fetch Immich preview for asset %s', immich_id, exc_info=True)
         return None
 
 

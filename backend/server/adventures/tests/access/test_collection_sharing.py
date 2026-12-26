@@ -1,6 +1,6 @@
 from rest_framework.test import APITestCase
 
-from adventures.models import Collection, CollectionInvite
+from adventures.models import Collection, CollectionInvite, Notification
 from users.models import CustomUser
 
 
@@ -49,6 +49,9 @@ class CollectionSharingPrivateProfileTestCase(APITestCase):
         self.assertEqual(response.json()['left_shared_collections'], 1)
         self.collection.refresh_from_db()
         self.assertFalse(self.collection.shared_with.filter(id=self.collaborator.id).exists())
+        # Review M1: the owner hears about it, as when someone leaves.
+        note = Notification.objects.get(user=self.owner, kind=Notification.Kind.MEMBER_LEFT)
+        self.assertEqual((note.actor_user, note.data['collection_name']), (self.collaborator, 'Shared Trip'))
 
     def test_making_profile_private_revokes_pending_invites(self):
         other_collection = Collection.objects.create(
@@ -69,6 +72,8 @@ class CollectionSharingPrivateProfileTestCase(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['revoked_collection_invites'], 1)
+        note = Notification.objects.get(user=self.owner, kind=Notification.Kind.INVITE_DECLINED)
+        self.assertEqual((note.actor_user, note.data['collection_name']), (self.collaborator, 'Pending Invite Trip'))
         self.assertFalse(
             CollectionInvite.objects.filter(
                 collection=other_collection,

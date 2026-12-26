@@ -7,7 +7,7 @@
 	import { addToast } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import { visitDateRange } from '#lib/visit-dates.js';
-	import { aloneOnVisit, answerVisitConfirm } from '#lib/visit-confirm.js';
+	import { aloneOnVisit } from '#lib/travelers.js';
 	import PersonAvatar from './collections/discussion/PersonAvatar.svelte';
 	import LastTravelerConfirm from './locations/LastTravelerConfirm.svelte';
 	import VisitChecklist from './locations/VisitChecklist.svelte';
@@ -22,11 +22,18 @@
 
 	let { item, onnavigate, onremoved }: Props = $props();
 
+	// About the trip itself: these keep its name even once it is gone.
+	const TRIP_NOTICES: Partial<Record<NotificationItem['kind'], string>> = {
+		collection_deleted: 'notifications.deleted_trip',
+		invite_accepted: 'notifications.accepted_invite',
+		invite_declined: 'notifications.declined_invite',
+		member_left: 'notifications.left_trip'
+	};
+
 	let busy = $state(false);
 	let removed = $state(false);
-	// You are the only one on the visit, so leaving deletes it: asked first. ``leave`` is the
-	// "Remove me" leave, ``answer_no`` the "No" to "Did you go?".
-	let confirmingLast = $state<'leave' | 'answer_no' | null>(null);
+	// You are the only one on the visit, so leaving deletes it: asked first.
+	let confirmingLast = $state(false);
 
 	let name = $derived(item.actor.name || $t('notifications.someone'));
 	let summary = $derived(item.count > 1);
@@ -49,12 +56,6 @@
 	);
 	// Leaving needs the one visit, which only the single form names.
 	let canRemove = $derived(added && !summary && Boolean(item.visit_id) && !removed);
-	// Added to a visit that is still ahead (by date): worded as planned, never as one that happened.
-	const planned = $derived(added && (item.start_date ?? '') > new Date().toLocaleDateString('sv'));
-	let going = $state(false);
-	let waiting = $derived(going ? 0 : item.pending);
-	let canSayGoing = $derived(planned && !summary && Boolean(item.visit_id) && waiting > 0);
-	let canAnswer = $derived(item.kind === 'visit_confirm' && Boolean(item.visit_id) && !removed);
 
 	// The summary's visits, kept here so leaving some updates the row without a reload.
 	let visits = $state<Schemas['NotificationVisit'][]>(untrack(() => [...(item.visits ?? [])]));
@@ -78,10 +79,9 @@
 				? $t('notifications.removed_you_from', { values })
 				: $t('notifications.removed_you_from_unnamed', { values });
 		}
-		if (item.kind === 'visit_confirm') {
-			return item.location_name
-				? $t('notifications.did_you_go_to', { values: { place: item.location_name } })
-				: $t('notifications.did_you_go');
+		const tripNotice = TRIP_NOTICES[item.kind];
+		if (tripNotice) {
+			return $t(tripNotice, { values: { name, trip: item.collection_name } });
 		}
 		if (item.kind === 'visit_traveler_removed') {
 			if (summary) {
@@ -95,19 +95,6 @@
 						values: { name, place: item.location_name }
 					})
 				: $t('notifications.took_you_off_visit', { values: { name } });
-		}
-		if (planned) {
-			const values = { name, count: item.count, trip: item.collection_name };
-			if (summary) {
-				return item.collection_name
-					? $t('notifications.added_you_to_planned_visits_on', { values })
-					: $t('notifications.added_you_to_planned_visits', { values });
-			}
-			return item.location_name
-				? $t('notifications.added_you_to_planned_visit_at', {
-						values: { name, place: item.location_name }
-					})
-				: $t('notifications.added_you_to_planned_visit', { values: { name } });
 		}
 		if (summary) {
 			return item.collection_name
@@ -149,7 +136,7 @@
 		busy = true;
 		const alone = await aloneOnVisit(item.visit_id);
 		busy = false;
-		if (alone) confirmingLast = 'leave';
+		if (alone) confirmingLast = true;
 		else await removeMe();
 	}
 
@@ -171,51 +158,6 @@
 		} finally {
 			busy = false;
 		}
-	}
-
-	/** "Yes, I went" right away; "No" first checks whether it would delete the visit. */
-	async function answer(went: boolean) {
-		if (busy || !item.visit_id) return;
-		if (!went) {
-			busy = true;
-			const alone = await aloneOnVisit(item.visit_id);
-			busy = false;
-			if (alone) {
-				confirmingLast = 'answer_no';
-				return;
-			}
-		}
-		await sendAnswer(went);
-	}
-
-	async function sendAnswer(went: boolean) {
-		if (!item.visit_id) return;
-		busy = true;
-		try {
-			const result = await answerVisitConfirm(item.visit_id, went);
-			if (result.ok) {
-				removed = true;
-				onremoved?.(item);
-				addToast(
-					'success',
-					went ? $t('notifications.confirmed_went') : $t('notifications.removed')
-				);
-			} else {
-				addToast('error', apiErrorMessage(result.error, $t('notifications.answer_failed')));
-			}
-		} finally {
-			busy = false;
-		}
-	}
-
-	/** Answer ahead of a planned visit: it then counts once it starts, with no "Did you go?". */
-	async function sayGoing() {
-		if (busy || !item.visit_id) return;
-		busy = true;
-		const result = await answerVisitConfirm(item.visit_id, true);
-		if (result.ok) going = true;
-		else addToast('error', apiErrorMessage(result.error, $t('notifications.answer_failed')));
-		busy = false;
 	}
 
 	/** Take yourself off the visits picked in the review, in one request. */
@@ -283,21 +225,10 @@
 	<span class="min-w-0 flex-1">
 		<span class="block text-sm">{text}</span>
 		{#if dates}
-			<span class="block text-xs text-base-content/60">{dates}</span>
-		{/if}
-		{#if going}
-			<span class="block text-xs text-success">{$t('notifications.you_are_going')}</span>
-		{:else if waiting && !removed}
-			<span class="block text-xs text-warning">
-				{summary
-					? $t('notifications.pending_confirmations', { values: { count: waiting } })
-					: planned
-						? $t('notifications.pending_planned')
-						: $t('notifications.pending_confirmation')}
-			</span>
+			<span class="block text-xs text-base-content/70">{dates}</span>
 		{/if}
 	</span>
-	<span class="shrink-0 text-xs text-base-content/50">{ago(item.created_at)}</span>
+	<span class="shrink-0 text-xs text-base-content/70">{ago(item.created_at)}</span>
 {/snippet}
 
 <div class="flex flex-col gap-1 rounded-lg px-3 py-2 hover:bg-base-200">
@@ -309,31 +240,7 @@
 	{#if canRemove}
 		<div class="flex justify-end gap-1">
 			<button type="button" class="btn btn-ghost btn-xs" disabled={busy} onclick={askRemoveMe}>
-				{planned ? $t('notifications.not_going') : $t('notifications.remove_me')}
-			</button>
-			{#if canSayGoing}
-				<button type="button" class="btn btn-primary btn-xs" disabled={busy} onclick={sayGoing}>
-					{$t('notifications.im_going')}
-				</button>
-			{/if}
-		</div>
-	{:else if canAnswer}
-		<div class="flex justify-end gap-1">
-			<button
-				type="button"
-				class="btn btn-ghost btn-xs"
-				disabled={busy}
-				onclick={() => answer(false)}
-			>
-				{$t('notifications.answer_no')}
-			</button>
-			<button
-				type="button"
-				class="btn btn-primary btn-xs"
-				disabled={busy}
-				onclick={() => answer(true)}
-			>
-				{$t('notifications.yes_i_went')}
+				{$t('visits.i_wasnt_there')}
 			</button>
 		</div>
 	{:else if canReview}
@@ -361,7 +268,7 @@
 				<div class="flex justify-end">
 					<button
 						type="button"
-						class="btn btn-warning btn-xs"
+						class="btn btn-outline btn-sm"
 						disabled={busy || picked.length === 0}
 						onclick={leavePicked}
 					>
@@ -379,11 +286,9 @@
 {#if confirmingLast}
 	<LastTravelerConfirm
 		onconfirm={() => {
-			const which = confirmingLast;
-			confirmingLast = null;
-			if (which === 'leave') void removeMe();
-			else if (which === 'answer_no') void sendAnswer(false);
+			confirmingLast = false;
+			void removeMe();
 		}}
-		onclose={() => (confirmingLast = null)}
+		onclose={() => (confirmingLast = false)}
 	/>
 {/if}

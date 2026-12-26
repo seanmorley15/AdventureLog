@@ -12,8 +12,7 @@ function viewportHeight(): number {
 }
 
 /**
- * Nearest ancestor that actually scrolls. Skip body: this app sets
- * `body { overflow: hidden }` and scrolls `html` / nested drawers instead.
+ * Nearest ancestor that actually scrolls. Skip body: this app scrolls `html` / nested drawers.
  */
 function nearestYScroller(anchor: HTMLElement): HTMLElement | 'window' {
 	let node: HTMLElement | null = anchor.parentElement;
@@ -38,7 +37,7 @@ function remainingScrollBelow(anchor: HTMLElement): number {
 	const body = document.body;
 	const top = window.scrollY || html.scrollTop;
 	const htmlRemaining = html.scrollHeight - top - html.clientHeight;
-	// body is overflow:hidden; its box still tracks page length and moves with window scroll
+	// The body's box tracks the page length and moves with the window scroll.
 	const bodyRemaining = body.getBoundingClientRect().bottom - window.innerHeight;
 	return Math.max(0, htmlRemaining, bodyRemaining);
 }
@@ -155,4 +154,45 @@ export function attachPopoverFlip(
 	};
 	popover.addEventListener('toggle', onToggle);
 	return () => popover.removeEventListener('toggle', onToggle);
+}
+
+/**
+ * Svelte action for a focus-driven dropdown's menu: once an item is chosen the menu closes instead
+ * of staying open over the page, and focus goes back to the menu's trigger (not to the page), so
+ * the keyboard keeps its place. `dropdown-close` holds the menu shut while the trigger has focus;
+ * it lifts when the trigger is pressed again or focus leaves the dropdown.
+ */
+export function closeMenuAfterAction(menu: HTMLElement) {
+	const dropdown = menu.closest<HTMLElement>('.dropdown');
+	const trigger = dropdown?.querySelector<HTMLElement>(':scope > [tabindex="0"]');
+	const reopen = () => dropdown?.classList.remove('dropdown-close');
+	const onClick = (event: MouseEvent) => {
+		if (!(event.target as HTMLElement | null)?.closest('button, a')) return;
+		if (!dropdown || !trigger) {
+			(document.activeElement as HTMLElement | null)?.blur();
+			return;
+		}
+		dropdown.classList.add('dropdown-close');
+		trigger.focus();
+	};
+	const onKeydown = (event: KeyboardEvent) => {
+		if (event.key === 'Enter' || event.key === ' ') reopen();
+	};
+	const onFocusout = (event: FocusEvent) => {
+		if (!dropdown?.contains(event.relatedTarget as Node | null)) reopen();
+	};
+	menu.addEventListener('click', onClick);
+	// On 'click', not 'pointerdown': lifting it sooner gives the focused trigger daisyUI's
+	// pointer-events: none mid-tap, and a touch screen then only blurs it.
+	trigger?.addEventListener('click', reopen);
+	trigger?.addEventListener('keydown', onKeydown);
+	dropdown?.addEventListener('focusout', onFocusout);
+	return {
+		destroy: () => {
+			menu.removeEventListener('click', onClick);
+			trigger?.removeEventListener('click', reopen);
+			trigger?.removeEventListener('keydown', onKeydown);
+			dropdown?.removeEventListener('focusout', onFocusout);
+		}
+	};
 }

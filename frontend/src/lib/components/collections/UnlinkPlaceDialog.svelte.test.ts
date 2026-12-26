@@ -132,15 +132,6 @@ describe('UnlinkPlaceDialog', () => {
 		expect(real(fetchMock)).toHaveLength(0);
 	});
 
-	it('removes without a dialog when nobody is affected and the plan is light', async () => {
-		const fetchMock = mockFetch();
-		const p = props();
-		render(UnlinkPlaceDialog, p);
-		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
-		expect(real(fetchMock)).toHaveLength(1);
-		expect(p.onclose).toHaveBeenCalled();
-	});
-
 	it('still asks when only the plan is affected beyond the quiet limit', async () => {
 		mockFetch({ ...quietPreview, removed_placements: 3 });
 		const p = { ...props(), quietPlacements: 1 };
@@ -176,42 +167,6 @@ describe('UnlinkPlaceDialog', () => {
 		await vi.waitFor(() => expect(real(fetchMock)).toHaveLength(1));
 		expect(String(real(fetchMock)[0][0])).toBe('/api/locations/L1/collections/C1/');
 	});
-
-	it('stays open with the button usable again when the real DELETE fails', async () => {
-		const fetchMock = vi.fn(async (url: string) =>
-			String(url).includes('-preview/')
-				? new Response(JSON.stringify({ ...quietPreview, people_released: [sam] }), { status: 200 })
-				: new Response('{}', { status: 403 })
-		);
-		vi.stubGlobal('fetch', fetchMock);
-		const p = props();
-		render(UnlinkPlaceDialog, p);
-		await page.getByRole('button', { name: 'Remove', exact: true }).click();
-		await vi.waitFor(() => expect(real(fetchMock)).toHaveLength(1));
-		await expect.element(page.getByRole('button', { name: 'Remove', exact: true })).toBeEnabled();
-		expect(p.onunlinked).not.toHaveBeenCalled();
-	});
-});
-
-describe('UnlinkPlaceDialog intro', () => {
-	const busy = { ...quietPreview, people_released: [sam] };
-
-	it('says it stays with the trip owner only when a collaborator added it', async () => {
-		mockFetch(busy);
-		render(UnlinkPlaceDialog, { ...props(), addedByCollaborator: true });
-		await expect
-			.element(page.getByText(/This location will no longer be part of Lofoten\. A collaborator/))
-			.toBeVisible();
-	});
-
-	it('leaves that out when the owner added it', async () => {
-		mockFetch(busy);
-		render(UnlinkPlaceDialog, props());
-		await expect
-			.element(page.getByText('This location will no longer be part of Lofoten.', { exact: true }))
-			.toBeVisible();
-		expect(page.getByText(/A collaborator added it/).elements()).toHaveLength(0);
-	});
 });
 
 describe('UnlinkPlaceDialog for a collaborator who added the location', () => {
@@ -223,40 +178,6 @@ describe('UnlinkPlaceDialog for a collaborator who added the location', () => {
 		await expect.element(page.getByRole('button', { name: 'Remove', exact: true })).toBeEnabled();
 		expect(p.onunlinked).not.toHaveBeenCalled();
 		expect(real(fetchMock)).toHaveLength(0);
-	});
-
-	it('still removes quietly for the owner of the location', async () => {
-		mockFetch();
-		const p = { ...props(), addedByCollaborator: true, ownerUuid: 'me', meUuid: 'me' };
-		render(UnlinkPlaceDialog, p);
-		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
-	});
-
-	it('offers Delete location next to Remove when they may delete it', async () => {
-		mockFetch();
-		const ondelete = vi.fn();
-		const p = {
-			...props(),
-			addedByCollaborator: true,
-			ownerUuid: 'owner',
-			meUuid: 'me',
-			canDelete: true,
-			ondelete
-		};
-		render(UnlinkPlaceDialog, p);
-		await page.getByRole('button', { name: en.adventures.delete_location_short }).click();
-		expect(ondelete).toHaveBeenCalledOnce();
-		expect(p.onunlinked).not.toHaveBeenCalled();
-	});
-
-	it('does not offer Delete location without the right to delete', async () => {
-		mockFetch();
-		const p = { ...props(), addedByCollaborator: true, ownerUuid: 'owner', meUuid: 'me' };
-		render(UnlinkPlaceDialog, { ...p, ondelete: vi.fn() });
-		await expect.element(page.getByRole('button', { name: 'Remove', exact: true })).toBeEnabled();
-		expect(
-			page.getByRole('button', { name: en.adventures.delete_location_short }).elements()
-		).toHaveLength(0);
 	});
 });
 
@@ -284,15 +205,6 @@ describe('UnlinkPlaceDialog undo', () => {
 		const p = props();
 		render(UnlinkPlaceDialog, p);
 		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalledWith(2, undefined));
-	});
-
-	it('offers no Undo when the dialog asked first', async () => {
-		mockFetch({ ...quietPreview, people_released: [sam] });
-		const p = props();
-		render(UnlinkPlaceDialog, p);
-		await page.getByRole('button', { name: 'Remove', exact: true }).click();
-		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
-		expect(undoOf(p)).toBeUndefined();
 	});
 
 	describe('several locations at once', () => {

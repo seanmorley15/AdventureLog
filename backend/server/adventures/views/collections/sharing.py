@@ -13,8 +13,8 @@ from django.conf import settings
 from adventures.services import notifications, traveler_previews, travelers
 import logging
 from adventures.models import CollectionActivity, CollectionGuestLink, CollectionMember
-from adventures.services.activity_log import record_activity
-from adventures.models import Collection, CollectionInvite, Location
+from adventures.services.activity_log import actor_for, record_activity
+from adventures.models import Collection, CollectionInvite, Location, generate_share_secret
 from adventures.serializers import _build_profile_pic_url
 from adventures.views.mixins import preview_response, refuse_anonymous_preview
 from adventures.serializers import CollectionInviteSerializer, UltraSlimCollectionSerializer
@@ -74,7 +74,6 @@ def _sharing_state(collection, request):
         {
             'id': str(link.id),
             'token': link.token,
-            'role': link.role,
             'label': link.label,
             'expires_at': link.expires_at,
             'revoked_at': link.revoked_at,
@@ -168,6 +167,20 @@ class SharingActionsMixin:
             Location.objects.filter(id__in=ids).update(is_public=False, updated_at=timezone.now())
         return Response({'updated': len(ids), 'location_ids': [str(i) for i in ids]})
 
+    @extend_schema(tags=['Sharing'], request=None, responses=SharingStateSerializer)
+    @action(detail=True, methods=['post'], url_path='share-link/reset')
+    def reset_share_link(self, request, pk=None):
+        """
+        Reset the unlisted link
+
+        Owner only. Gives the story a new `?s=` secret, so the old unlisted link stops working
+        at once. Returns the updated sharing settings with the new `share_secret`.
+        """
+        collection = self._owned_collection(request, pk)
+        collection.share_secret = generate_share_secret()
+        collection.save(update_fields=['share_secret'])
+        return self._sharing_response(collection, request)
+
     # -- Invites -------------------------------------------------------------------------
 
     @extend_schema(tags=['Sharing'], request=InviteCreateSerializer, responses={201: SharingStateSerializer})
@@ -222,7 +235,8 @@ class SharingActionsMixin:
         """
         Accept an invitation
 
-        Joins the collection with the role you were invited with and returns it as a card.
+        Joins the collection with the role you were invited with and returns it as a card. The owner
+        gets an `invite_accepted` notification.
         """
         collection = self.get_object()
         invite = CollectionInvite.objects.filter(collection=collection, invited_user=request.user).first()
@@ -237,16 +251,22 @@ class SharingActionsMixin:
             username=request.user.username, role=invite.role,
         )
         invite.delete()
+        notifications.invite_answered(collection, request, accepted=True)
         return Response(UltraSlimCollectionSerializer(collection, context={'request': request}).data)
 
     @extend_schema(tags=['Sharing'], request=None, responses={204: _DELETED})
     @action(detail=True, methods=['post'], url_path='invitation/decline')
     def decline_invite(self, request, pk=None):
-        """Decline an invitation"""
+        """
+        Decline an invitation
+
+        The owner gets an `invite_declined` notification.
+        """
         collection = self.get_object()
         deleted, _ = CollectionInvite.objects.filter(collection=collection, invited_user=request.user).delete()
         if not deleted:
             raise NotFound('You have no invitation to this collection.')
+        notifications.invite_answered(collection, request, accepted=False)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
@@ -306,7 +326,8 @@ class SharingActionsMixin:
             'Owner only. Places they created in the collection belong to the owner and stay. They keep '
             'their history: each location in it they travelled to, do not own and reach through no other '
             'collection is copied to their account with their visits, and they are taken off the original '
-            'visits. A visit they were the only traveler on is deleted, with what others added to it. '
+            'visits. A visit they were the only traveler on is deleted, with what others added to it. Locations '
+            'they own stay theirs and leave the collection, which keeps its own copy of each (see `POST …/leave/`). '
             'They get a `collection_member_removed` notification saying how many locations were copied. '
             '`GET …/members/{user_uuid}/removal-preview/` says what that would be.'
         ),
@@ -327,8 +348,12 @@ class SharingActionsMixin:
                 # They never chose to go, so they always keep copies of where they travelled.
                 copied = travelers.release_member(collection, user, keep_copies=True)
                 collection.shared_with.remove(user)
-                collection.save()
-                record_activity(collection, request, CollectionActivity.Verb.MEMBER_REMOVED, username=user.username)
+                # Only the timestamp: the hand-over may have changed the cover in the database.
+                collection.save(update_fields=['updated_at'])
+                record_activity(
+                    collection, request, CollectionActivity.Verb.MEMBER_REMOVED,
+                    username=user.username, name=actor_for(user)[1],
+                )
                 notifications.member_removed(collection, user, request, copied)
             return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -368,14 +393,18 @@ class SharingActionsMixin:
         """
         Leave a collection
 
-        For members. Places you own that are in it stay yours and stay linked, and so do your visits
-        at places you still reach through another collection. You are taken off every visit at the
+        For members. Places you own that are in it stay yours, untouched, and leave it: the collection
+        keeps its own copy of each, owned by its owner, with its stops and the visits others were on there
+        (one you shared is split, and you keep your own on the original; on one only you were on, what
+        others added is deleted). Your visits at places you still reach through another collection stay
+        as they are. You are taken off every visit at the
         other locations in it; with `keep_copies` (the default) each of those you travelled to is
         first copied to your account, under its own name, with your visits, and with `take_uploads` (the
         default) the photos, files and activities you added to those visits are taken out of the originals,
         so they are only in your copies (other people's stay where they are).
         A visit you were the only traveler on is deleted, with what others added to it.
         `GET …/leave-preview/` says how many locations and such uploads that is, and `my_uploads`.
+        The owner gets a `member_left` notification.
         """
         collection = self._member_leaving(request, pk)
         params = validated(LeaveCollectionSerializer, request.data)
@@ -386,10 +415,12 @@ class SharingActionsMixin:
                 return Response(status=status.HTTP_204_NO_CONTENT)
             travelers.release_member(collection, request.user, keep_copies, take_uploads=params['take_uploads'])
             collection.shared_with.remove(request.user)
-            collection.save()
+            # Only the timestamp: the hand-over may have changed the cover in the database.
+            collection.save(update_fields=['updated_at'])
             record_activity(
                 collection, request, CollectionActivity.Verb.MEMBER_REMOVED, username=request.user.username, left=True
             )
+            notifications.member_left(collection, request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # -- Travelers -----------------------------------------------------------------------
@@ -512,8 +543,8 @@ class SharingActionsMixin:
         """
         Create a guest link
 
-        Owner only. Anyone with the link can open the collection without an account, as an
-        `editor` or `viewer`, until it expires or is revoked. Returns the updated sharing
+        Owner only. Anyone with the link can read the collection without an account until it
+        expires or is revoked. Changing it needs an account and an invite. Returns the updated sharing
         settings with the new link's `token`. Refused while the server has public access off
         (`ALLOW_PUBLIC_ACCESS`).
         """
@@ -528,7 +559,7 @@ class SharingActionsMixin:
             if expires_at <= timezone.now():
                 raise APIError('The expiry must be in the future.', code='invalid')
         CollectionGuestLink.objects.create(
-            collection=collection, role=params['role'], label=params['label'], expires_at=expires_at,
+            collection=collection, label=params['label'], expires_at=expires_at,
         )
         return self._sharing_response(collection, request, status.HTTP_201_CREATED)
 

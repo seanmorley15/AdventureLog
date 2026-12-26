@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { run } from 'svelte/legacy';
 
-	import { createEventDispatcher, onMount } from 'svelte';
+	import { createEventDispatcher } from 'svelte';
 	import FullMap from '#lib/components/map/FullMap.svelte';
 	import type { ClusterOptions, LayerClickInfo } from 'svelte-maplibre';
-	import { resolveThemeColor, withAlpha } from '#lib/utils/resolveThemeColor.js';
 
 	type PointGeometry = {
 		type: 'Point';
@@ -36,21 +35,6 @@
 	// Effective fit max zoom (prefers level-specific value if available)
 	let effectiveFitMaxZoom: number = $state(8);
 
-	const DEFAULT_CLUSTER_CIRCLE_PAINT: Record<string, any> = {
-		'circle-color': ['step', ['get', 'point_count'], '#60a5fa', 20, '#facc15', 60, '#f472b6'],
-		'circle-radius': ['step', ['get', 'point_count'], 24, 20, 34, 60, 46],
-		'circle-opacity': 0.85
-	};
-
-	const DEFAULT_CLUSTER_SYMBOL_LAYOUT: Record<string, any> = {
-		'text-field': '{point_count_abbreviated}',
-		// Use a font stack that works across more basemap styles.
-		// Many raster-only styles rely on an external `glyphs` endpoint and won't have Open Sans.
-		'text-font': ['Noto Sans Regular', 'Arial Unicode MS Regular'],
-		'text-size': 12
-	};
-
-	const DEFAULT_CLUSTER_SYMBOL_PAINT: Record<string, any> = { 'text-color': '#1f2937' };
 	interface Props {
 		geoJson?: ClusterFeatureCollection;
 		clusterOptions?: ClusterOptions;
@@ -72,15 +56,12 @@
 		markerClass?: (props: MarkerProps) => string;
 		markerTitle?: (props: MarkerProps) => string;
 		markerLabel?: (props: MarkerProps) => string;
-		clusterCirclePaint?: Record<string, any>;
-		clusterSymbolLayout?: Record<string, any>;
-		clusterSymbolPaint?: Record<string, any>;
 		marker?: import('svelte').Snippet<[any]>;
 	}
 
 	let {
 		geoJson = { type: 'FeatureCollection', features: [] },
-		clusterOptions = { radius: 300, maxZoom: 5, minPoints: 1 },
+		clusterOptions = { radius: 300, maxZoom: 5, minPoints: 2 },
 		sourceId = 'cluster-source',
 		basemapType = 'default',
 		mapStyle = null,
@@ -97,91 +78,20 @@
 			feature && typeof feature === 'object' && feature !== null && 'properties' in (feature as any)
 				? ((feature as any).properties as MarkerProps)
 				: null,
-		markerBaseClass = 'grid px-2 py-1 place-items-center rounded-full border border-gray-200 text-black focus:outline-6 focus:outline-black cursor-pointer whitespace-nowrap',
+		markerBaseClass = 'grid cursor-pointer place-items-center rounded-full border px-2 py-1 whitespace-nowrap shadow-sm',
 		markerClass = (props) =>
-			props && typeof props.visitStatus === 'string' ? props.visitStatus : '',
+			props?.visitStatus === 'visited'
+				? 'border-primary bg-primary text-primary-content'
+				: 'border-base-300 bg-base-100 text-base-content',
 		markerTitle = (props) => (props && typeof props.name === 'string' ? props.name : ''),
 		markerLabel = markerTitle,
-		clusterCirclePaint = $bindable(DEFAULT_CLUSTER_CIRCLE_PAINT),
-		clusterSymbolLayout = $bindable(DEFAULT_CLUSTER_SYMBOL_LAYOUT),
-		clusterSymbolPaint = $bindable(DEFAULT_CLUSTER_SYMBOL_PAINT),
 		marker
 	}: Props = $props();
-
-	onMount(() => {
-		// Only apply theme-based defaults when the consumer hasn't overridden them.
-		const shouldThemeCircle = clusterCirclePaint === DEFAULT_CLUSTER_CIRCLE_PAINT;
-		const shouldThemeLayout = clusterSymbolLayout === DEFAULT_CLUSTER_SYMBOL_LAYOUT;
-		const shouldThemeSymbol = clusterSymbolPaint === DEFAULT_CLUSTER_SYMBOL_PAINT;
-		if (!shouldThemeCircle && !shouldThemeLayout && !shouldThemeSymbol) return;
-
-		const baseContent = resolveThemeColor('--color-base-content', '#111827');
-
-		// Softer/pastel-ish cluster palette using daisyUI semantic tokens.
-		const info = resolveThemeColor('--color-info', '#38bdf8');
-		const warning = resolveThemeColor('--color-warning', '#f59e0b');
-		const error = resolveThemeColor('--color-error', '#f87171');
-
-		const infoContent = resolveThemeColor('--color-info-content', '#082f49');
-		const warningContent = resolveThemeColor('--color-warning-content', '#111827');
-		const errorContent = resolveThemeColor('--color-error-content', '#450a0a');
-
-		if (shouldThemeCircle) {
-			clusterCirclePaint = {
-				// Use daisyUI semantic colors so clusters pop against any basemap.
-				'circle-color': [
-					'step',
-					['get', 'point_count'],
-					withAlpha(info, 0.7),
-					25,
-					withAlpha(warning, 0.7),
-					80,
-					withAlpha(error, 0.65)
-				],
-				'circle-radius': ['step', ['get', 'point_count'], 22, 20, 32, 60, 44],
-				'circle-opacity': 1,
-				'circle-stroke-color': withAlpha(baseContent, 0.25),
-				'circle-stroke-width': 2,
-				// Keep clusters crisp; blur-sm can look fuzzy on some displays.
-				'circle-blur': 0
-			};
-		}
-
-		if (shouldThemeLayout) {
-			clusterSymbolLayout = {
-				...clusterSymbolLayout,
-				'text-size': 13
-			};
-		}
-
-		if (shouldThemeSymbol) {
-			clusterSymbolPaint = {
-				// Keep numbers highly readable: use each fill's matching *-content color.
-				'text-color': [
-					'step',
-					['get', 'point_count'],
-					infoContent,
-					25,
-					warningContent,
-					80,
-					errorContent
-				],
-				// Tiny crisp halo just to help glyph edges.
-				'text-halo-color': withAlpha(baseContent, 0.12),
-				'text-halo-width': 0.75,
-				'text-halo-blur': 0
-			};
-		}
-	});
 
 	const dispatch = createEventDispatcher<{
 		markerSelect: { feature: unknown; markerProps: MarkerProps; countryCode?: string };
 		clusterClick: LayerClickInfo;
 	}>();
-
-	let resolvedClusterCirclePaint: Record<string, any> = $state(
-		clusterCirclePaint as Record<string, any>
-	);
 
 	// Map instance (bound from FullMap) and bounding state
 	let map: any = $state(undefined);
@@ -206,9 +116,6 @@
 			fitLevel && fitMaxZooms && fitMaxZooms[fitLevel] !== undefined
 				? fitMaxZooms[fitLevel]
 				: fitMaxZoom;
-	});
-	run(() => {
-		resolvedClusterCirclePaint = clusterCirclePaint as Record<string, any>;
 	});
 	// When `geoJson` changes, compute bounding box and fit map to bounds (only when changed)
 	run(() => {
@@ -291,9 +198,6 @@
 	{geoJson}
 	{sourceId}
 	{clusterOptions}
-	clusterCirclePaint={resolvedClusterCirclePaint}
-	{clusterSymbolLayout}
-	{clusterSymbolPaint}
 	{getMarkerProps}
 	on:clusterClick={handleClusterClick}
 	on:markerClick={handleMarkerClick}

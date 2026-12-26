@@ -59,17 +59,6 @@ def ensure_default_traveler(visit):
         visit.travelers.add(visit.location.user_id)
 
 
-def tell_owner_of_guest_visit(visit, actor, collection=None):
-    """
-    A guest link (an ``actor`` with no account) that names nobody leaves a new visit with its owner
-    default. The location owner is told they were put on it, as if the link had named them. A
-    signed-in actor names themselves, so nothing is sent for them.
-    """
-    if actor is None or getattr(getattr(actor, 'user', actor), 'is_authenticated', False):
-        return
-    notifications.travelers_added(visit, [visit.location.user], actor, collection)
-
-
 def perspective_user(request, location):
     """
     The person whose visited status to show for a location.
@@ -93,10 +82,27 @@ def perspective_user(request, location):
     return location.user
 
 
-def _account(requester):
+def account_of(requester):
     """The account behind a request or a user, or None (signed out, or a guest link)."""
     user = getattr(requester, 'user', requester)
     return user if user is not None and getattr(user, 'is_authenticated', False) else None
+
+
+
+def marked_by(visit, user):
+    """Whether ``user`` (an account, or None) marked ``visit`` (``Visit.created_by``)."""
+    return user is not None and visit.created_by_id is not None and visit.created_by_id == user.pk
+
+
+def in_undo_window(visit):
+    """Whether ``visit`` was marked recently enough for its marker to undo it (``MARK_VISITED_UNDO_SECONDS``)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    if visit.created_at is None:
+        return False
+    return timezone.now() - visit.created_at <= timedelta(seconds=notifications.MARK_VISITED_UNDO_SECONDS)
 
 
 def candidates(location, requester=None, collection=None):
@@ -120,7 +126,7 @@ def candidates(location, requester=None, collection=None):
     else:
         holding = Collection.objects.filter(locations=location)
         if requester is not None:
-            user = _account(requester)
+            user = account_of(requester)
             if user is None:
                 holding = holding.none()
             else:
@@ -144,7 +150,7 @@ def visible_travelers(request, visit):
     Reads the loaded ``travelers`` and ``location.collections`` (with ``shared_with``), so a list
     of rows does not query per row.
     """
-    user = _account(request)
+    user = account_of(request)
     if user is None:
         return None
     location = visit.location
@@ -179,11 +185,10 @@ def set_travelers(visit, users, actor, fresh=False, collection=None):
     logging from a trip), or ``traveler_not_allowed``. Travelers who are not candidates for them
     (they left the trip, or are on another trip ``actor`` is not on) stay on the visit untouched:
     only they can remove themselves.
-    Anyone may add people, but only the location owner takes someone else off (they are told,
-    ``visit_traveler_removed``); everyone else may only take themselves off, and dropping another
-    traveler is a 403 ``traveler_removal_not_allowed``. The owner default on a ``fresh`` visit is
-    not anyone's to keep.
-    People someone else adds to a visit that has not started wait to confirm (``visit_confirm``).
+    Anyone may add people, but only the location owner and whoever marked the visit (``created_by``)
+    take someone else off (they are told, ``visit_traveler_removed``); everyone else may only take
+    themselves off, and dropping another traveler is a 403 ``traveler_removal_not_allowed``. The
+    owner default on a ``fresh`` visit is not anyone's to keep.
     A visit always keeps at least one traveler: a result with nobody is ``traveler_required``.
     """
     wanted = {user.pk: user for user in users}
@@ -195,27 +200,21 @@ def set_travelers(visit, users, actor, fresh=False, collection=None):
     final = [*wanted.values(), *keep.values()]
     if not final:
         raise TravelerError('A visit needs at least one traveler.', code='traveler_required')
-    me = _account(actor)
+    me = account_of(actor)
     removed = [] if fresh else [user for pk, user in existing.items() if pk in allowed and pk not in wanted]
     owner = me is not None and me.pk == visit.location.user_id
-    if not owner and any(me is None or user.pk != me.pk for user in removed):
+    if not (owner or marked_by(visit, me)) and any(me is None or user.pk != me.pk for user in removed):
         raise TravelerError(
-            'Only the location owner can take someone else off a visit; you can take yourself off.',
+            'Only the location owner or whoever marked the visit can take someone else off it; you can take '
+            'yourself off.',
             code='traveler_removal_not_allowed', status=403,
         )
     already = set() if fresh else set(existing)
     added = [u for pk, u in wanted.items() if pk not in already]
     visit.travelers.set(final)
-    _record_pending(visit, added, actor, collection)
     mark_regions_for_travelers(visit.location)
     notifications.travelers_added(visit, added, actor, collection)
     notifications.travelers_removed(visit, [u for u in removed if me is None or u.pk != me.pk], actor, collection)
-
-
-def _record_pending(visit, users, actor, collection=None):
-    from adventures.services.visit_confirm import record_pending
-
-    record_pending(visit, users, actor, collection)
 
 
 def add_travelers(visit, users, actor=None, collection=None):
@@ -242,7 +241,6 @@ def _add_locked(visit, wanted, actor=None, collection=None):
         already = set(visit.travelers.filter(pk__in=wanted).values_list('pk', flat=True))
         added = [u for pk, u in wanted.items() if pk not in already]
         visit.travelers.add(*wanted.values())
-        _record_pending(visit, added, actor, collection)
         mark_regions_for_travelers(visit.location)
         notifications.travelers_added(visit, added, actor, collection)
 
@@ -292,7 +290,7 @@ def remove_or_delete(visit, user, for_everyone=False):
       traveler (``'deleted'``), else it stays for the others (``'detached'``). Activities and
       photos stay with a visit that is only detached from.
     - ``for_everyone``: the location's owner deletes it for everyone. Anyone else gets a 403
-      ``permission_denied``.
+      ``permission_denied`` (whoever marked it undoes it with ``day_plan.undo_mark`` instead).
     - The location's owner who is not on it deletes a visit nobody travelled on; one that others
       travelled on is a 409 ``visit_has_travelers`` (use ``for_everyone``).
     - Anyone else who is not on it gets a 403 ``not_a_traveler``: a visit others travelled on is
@@ -351,40 +349,98 @@ def detach_if_traveler(visit, user):
         return 'kept'
 
 
-def claimable_by(collection):
+def trip_visits_q(collection):
     """
-    ``Q`` over visits a trip may take as its own: ones its itinerary logged, or ones no other
-    collection's itinerary logged. A visit another trip logged on overlapping dates stays that trip's.
+    ``Q`` over the visits that belong to a trip, to locations still in it: the ones marked visited
+    from it (``Visit.collection``), plus, when the trip has dates, older visits with no trip that
+    started on those days (inclusive, by the visit's local date, ``visited.visit_start_day``). A
+    visit another trip marked stays that trip's, and an undated trip owns only what was marked from
+    it. The plan changing (a stop removed or moved) changes none of this; taking the location out
+    of the trip does. ``visit_access.visible_visits_q`` applies the same date rule.
     """
     from django.db.models import Q
+    from django.db.models.lookups import GreaterThanOrEqual, LessThanOrEqual
 
-    from adventures.models import CollectionItineraryItem
+    from adventures.services.visited import visit_start_day
 
-    logged = CollectionItineraryItem.objects.filter(logged_visit__isnull=False)
-    return Q(pk__in=logged.filter(collection=collection).values('logged_visit_id')) | ~Q(
-        pk__in=logged.exclude(collection=collection).values('logged_visit_id')
-    )
+    belongs = Q(collection=collection)
+    if collection.start_date and collection.end_date:
+        day = visit_start_day()
+        belongs |= (
+            Q(collection__isnull=True)
+            & Q(GreaterThanOrEqual(day, collection.start_date))
+            & Q(LessThanOrEqual(day, collection.end_date))
+        )
+    return Q(location__collections=collection) & belongs
 
 
 def trip_visits(collection):
-    """
-    The visits that belong to a trip: the ones its itinerary logged, plus, when the trip has
-    dates, visits to its locations that started on those days (inclusive, by date) that no other
-    collection's itinerary logged (``claimable_by``). An undated trip owns only the visits it
-    logged, so an earlier visit to the same place stays out.
-    """
-    from django.db.models import Q
-
+    """The visits that belong to a trip (``trip_visits_q``)."""
     from adventures.models import Visit
 
-    belongs = Q(pk__in=collection.itinerary_items.filter(logged_visit__isnull=False).values('logged_visit_id'))
-    if collection.start_date and collection.end_date:
-        belongs |= Q(
-            location__collections=collection,
-            start_date__date__gte=collection.start_date,
-            start_date__date__lte=collection.end_date,
-        ) & claimable_by(collection)
-    return Visit.objects.filter(belongs).distinct()
+    return Visit.objects.filter(trip_visits_q(collection)).distinct()
+
+
+def _person_name(user):
+    return (user.get_full_name() or '').strip() or user.username
+
+
+def trip_visit_states(collection, locations, request):
+    """
+    Per location of the trip (loaded with ``visits__travelers`` and ``collections__shared_with``),
+    ``{'you': bool, 'others': [{'uuid', 'name'}], 'dates': ['YYYY-MM-DD'], 'visit_ids': [...]}``:
+    whether a visit of the trip (``trip_visits_q``) counts for the requester (``counts_for``), the
+    other people it counts for whom they may see (``visible_travelers``), and the first local date
+    and the id of every visit of the trip that counts for anyone (it has started and someone was on
+    it). One query, whatever the number of locations.
+    """
+    from adventures.models import Visit
+    from adventures.services.day_plan.dates import visit_local_dates
+    from adventures.services.visited import counts_for, has_started
+
+    locations = list(locations)
+    ids = set(
+        Visit.objects.filter(trip_visits_q(collection), location_id__in=[loc.pk for loc in locations])
+        .values_list('pk', flat=True)
+    )
+    user = account_of(request)
+    states = {}
+    for location in locations:
+        you, others, dates, visit_ids = False, {}, set(), []
+        for visit in location.visits.all():
+            if visit.pk not in ids or not has_started(visit):
+                continue
+            people = list(visit.travelers.all())
+            if not people:
+                continue
+            dates.add(visit_local_dates(visit.start_date, visit.end_date, visit.timezone)[0].isoformat())
+            visit_ids.append(str(visit.pk))
+            you = you or (user is not None and counts_for(visit, user))
+            for person in visible_travelers(request, visit) or []:
+                if user is None or person.pk != user.pk:
+                    others[person.pk] = {'uuid': str(person.uuid), 'name': _person_name(person)}
+        states[location.pk] = {
+            'you': you,
+            'others': sorted(others.values(), key=lambda p: (p['name'].lower(), p['uuid'])),
+            'dates': sorted(dates),
+            'visit_ids': sorted(visit_ids),
+        }
+    return states
+
+
+def trip_visit_of(collection, location_ids, request):
+    """
+    ``trip_visit_states`` for a few locations of ``collection``, read fresh after a change to their
+    visits, keyed by the location id as a string; ``{}`` unless ``collection`` is a trip.
+    """
+    from adventures.models import Location
+
+    if collection is None or collection.type != 'trip':
+        return {}
+    locations = Location.objects.filter(pk__in=location_ids).prefetch_related(
+        'visits__travelers', 'collections__shared_with'
+    )
+    return {str(pk): state for pk, state in trip_visit_states(collection, locations, request).items()}
 
 
 def _trip_gains(collection, users, visit_ids=None):
@@ -420,26 +476,26 @@ def add_to_trip_preview(collection, users, visit_ids=None):
     end_date, already_on}`` (dates in the visit's own time zone; ``already_on``: everyone in
     ``users`` is on it), whatever ``visit_ids`` chooses, so a client can offer them as a checklist.
     """
-    from adventures.services.day_plan.dates import local_date
+    from adventures.services.day_plan.dates import visit_local_dates
 
     _, counts, every = _trip_gains(collection, users, visit_ids)
     wanted = {user.pk for user in users}
 
-    def day(value, tz_name):
-        value = local_date(value, tz_name)
-        return value.isoformat() if value else None
-
-    counts['candidates'] = [
-        {
+    def candidate(visit):
+        first, last = (
+            value.isoformat() if value else None
+            for value in visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
+        )
+        return {
             'id': str(visit.pk),
             'location_id': str(visit.location_id),
             'location_name': visit.location.name,
-            'start_date': day(visit.start_date, visit.timezone),
-            'end_date': day(visit.end_date or visit.start_date, visit.timezone),
+            'start_date': first,
+            'end_date': last,
             'already_on': wanted <= {t.pk for t in visit.travelers.all()},
         }
-        for visit in every
-    ]
+
+    counts['candidates'] = [candidate(visit) for visit in every]
     return counts
 
 
@@ -453,7 +509,7 @@ def add_to_trip(collection, users, actor=None, visit_ids=None):
     Returns ``{'visits': n, 'locations': n}``: the visits that gained someone and their distinct
     locations. A visit that already has all of them counts for nothing. A ``CollectionActivity``
     is recorded when anything changed. It holds counts only (``people``, ``visits``,
-    ``locations``), never names: editor guest links read the feed.
+    ``locations``), never names.
     """
     from django.db import transaction
 
@@ -487,12 +543,32 @@ def add_to_trip(collection, users, actor=None, visit_ids=None):
     return result
 
 
+def _own_visit_copy(visit, location, user, take_uploads=False):
+    """
+    A copy of ``visit`` at ``location`` with ``user`` as its only traveler: its dates, timezone, notes,
+    rating and cost, and what ``user`` added to it (``copy_visit_uploads``; with ``take_uploads`` that
+    is then removed from ``visit``, ``remove_own_uploads``). ``visit`` keeps its travelers.
+    """
+    from adventures.models import Visit
+    from adventures.services.locations import copy as copying
+
+    own = Visit.objects.create(
+        location=location, start_date=visit.start_date, end_date=visit.end_date,
+        timezone=visit.timezone, notes=visit.notes, rating=visit.rating, cost=visit.cost,
+    )
+    own.travelers.set([user])
+    copying.copy_visit_uploads(visit, own, user)
+    if take_uploads:
+        copying.remove_own_uploads(visit, user)
+    return own
+
+
 def take_my_visits(original, user, collection=None, take_uploads=False):
     """
     Give ``user`` their own copy of a location they travelled to but don't own.
 
     The copy keeps the original's name and gets a copy of each visit they travelled on (dates,
-    timezone and notes), with them as its only traveler; one they had yet to confirm still waits. They are then removed from the original
+    timezone, notes, rating and cost), with them as its only traveler; one they had yet to confirm still waits. They are then removed from the original
     visits (see ``detach_if_traveler``), so nothing is counted twice. The photos, attachments and
     activities they added to those visits are copied too (``copy_visit_uploads``), sharing the
     stored files, so deleting either side never removes the other's; other people's stay behind.
@@ -508,7 +584,6 @@ def take_my_visits(original, user, collection=None, take_uploads=False):
 
     from adventures.models import Visit
     from adventures.services.locations import copy as copying
-    from adventures.services.visit_confirm import carry_pending
 
     if original.user_id == user.pk:
         raise TravelerError('This location is already yours.', code='location_already_yours')
@@ -524,15 +599,7 @@ def take_my_visits(original, user, collection=None, take_uploads=False):
             raise TravelerError('You are not a traveler on any visit to this location.', code='no_visits_to_take')
         copy = copying.copy_location(original, user, collection=collection, name=original.name, copied_from=original)
         for visit in mine:
-            moved = Visit.objects.create(
-                location=copy, start_date=visit.start_date, end_date=visit.end_date,
-                timezone=visit.timezone, notes=visit.notes,
-            )
-            moved.travelers.set([user])
-            carry_pending(visit, moved, user)
-            copying.copy_visit_uploads(visit, moved, user)
-            if take_uploads:
-                copying.remove_own_uploads(visit, user)
+            _own_visit_copy(visit, copy, user, take_uploads)
         for visit in mine:
             # Read before the copy was made: someone may have taken them off meanwhile.
             detach_if_traveler(visit, user)
@@ -609,9 +676,10 @@ def release_member(collection, user, keep_copies, take_uploads=False):
     (``take_my_visits``, with ``take_uploads`` moving what they added there out of the originals);
     otherwise they are only removed from its visits. Either way they end
     up on none of the location's visits, whichever trip a visit was part of. A visit left with
-    nobody is deleted. Places they still reach through another collection, and places they own,
-    are untouched. Region and city credit already marked for them stays. All or nothing. Returns
-    the number of locations copied.
+    nobody is deleted. Places they still reach through another collection are untouched. Places
+    they own stay theirs, and the collection keeps a copy of each (``hand_over_locations``). Regions and cities only those visits marked for them are taken away by the
+    re-sync this queues (``visited.queue_visited_sync``); a copy keeps them, and ones they marked
+    themselves stay. All or nothing. Returns the number of locations copied.
     """
     return release_member_all([collection], user, keep_copies, take_uploads)
 
@@ -622,11 +690,14 @@ def release_member_all(collections, user, keep_copies, take_uploads=False):
 
     The collections are locked first (pk order) and only the ones ``user`` still belongs to once
     locked count, so of two leaves (or a leave and a removal) at once the second copies nothing.
-    Then every visit it will change is locked at once, in pk order (``_lock_visits``).
+    Then every visit it will change is locked at once, in pk order (``_lock_visits``): theirs at
+    those places, and every visit at the places they own in those collections.
     """
     from django.db import transaction
+    from django.db.models import Q
 
-    from adventures.models import Visit
+    from adventures.models import Location, Visit
+    from adventures.services.hand_over import hand_over_locations
 
     copied = 0
     with transaction.atomic():
@@ -634,7 +705,10 @@ def release_member_all(collections, user, keep_copies, take_uploads=False):
         if not still:
             return 0
         places = list(places_lost(still, user).order_by('name', 'pk'))
-        _lock_visits(Visit.objects.filter(location__in=places, travelers=user).values('pk'))
+        own = Location.objects.filter(collections__in=still, user=user).values('pk')
+        _lock_visits(Visit.objects.filter(Q(location__in=places, travelers=user) | Q(location__in=own)).values('pk'))
+        for collection in still:
+            hand_over_locations(collection, user, take_uploads)
         for location in places:
             if keep_copies:
                 take_my_visits(location, user, take_uploads=take_uploads)

@@ -1,11 +1,5 @@
 export type MeasurementSystem = 'metric' | 'imperial';
 
-export function formatDistance(meters: number, system: MeasurementSystem): string {
-	return system === 'imperial'
-		? `${(meters * 0.000621371).toFixed(1)} mi`
-		: `${(meters / 1000).toFixed(1)} km`;
-}
-
 export function formatElevation(meters: number, system: MeasurementSystem): string {
 	return system === 'imperial'
 		? `${Math.round(meters * 3.28084).toLocaleString()} ft`
@@ -29,7 +23,7 @@ export function percentage(value: number, total: number): number {
 	return Math.min(100, Math.round((value / total) * 100));
 }
 
-/** The traveler rank for a number of public locations: the highest threshold reached. */
+/** The traveler rank for a number of visited locations the profile shows: the highest threshold reached. */
 const RANKS: [number, string][] = [
 	[100, 'legendary_explorer'],
 	[75, 'world_wanderer'],
@@ -42,6 +36,6 @@ const RANKS: [number, string][] = [
 	[1, 'travel_enthusiast']
 ];
 
-export function rankKey(locationCount: number): string {
-	return RANKS.find(([min]) => locationCount >= min)?.[1] ?? 'new_explorer';
+export function rankKey(visitedCount: number): string {
+	return RANKS.find(([min]) => visitedCount >= min)?.[1] ?? 'new_explorer';
 }

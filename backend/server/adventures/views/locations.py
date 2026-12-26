@@ -3,7 +3,7 @@ import logging
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis.db.models.functions import Distance
 from django.db import transaction
-from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, Subquery, prefetch_related_objects
 from django.db.models.functions import Lower
 from django.http import Http404, HttpResponse
 from django.utils import timezone
@@ -38,6 +38,7 @@ from adventures.serializers.location import (
     TravelerCandidatesQuerySerializer,
 )
 from adventures.serializers.sharing import LocationDeletePreviewSerializer, UnlinkPreviewSerializer
+from adventures.services.visit_ratings import shown_rating
 from adventures.serializers.quick_add import LocationQuickAddResultSerializer, QuickAddSerializer
 from adventures.services.exports.share_image import (
     build_share_image,
@@ -54,6 +55,7 @@ from adventures.services.media_quota import ensure_room_for_names
 from adventures.services.quick_add import finish_quick_add, prepare_location_quick_add
 from adventures.services.place_creator import creator_may_delete
 from adventures.services.traveler_previews import release_summary
+from adventures.services.visit_access import known_collection_ids
 from adventures.services.travelers import (
     candidates, lost_access_plan, place_release_plan, release_place_travelers, take_my_visits, visited_by,
     where_ive_been_q,
@@ -76,12 +78,10 @@ from core.sync import ClientIdsMixin, ConditionalWritesMixin
 logger = logging.getLogger(__name__)
 
 
-# Fields of a place record that only its owner changes. They appear in every
-# collection the place is linked to, so a collaborator edit would leak across trips.
-OWNER_ONLY_LOCATION_FIELDS = (
-    'name', 'description', 'category', 'is_public', 'location',
-    'latitude', 'longitude', 'coordinates',
-)
+# Fields only the place owner changes. Editors of a collection holding the place change the rest
+# (name, description, category, address, pin, ...), as they do lodging and notes in that trip.
+# ``is_public`` puts the place on its owner's public profile, so it stays theirs.
+OWNER_ONLY_LOCATION_FIELDS = ('is_public',)
 
 ASPECT_PARAMETER = OpenApiParameter(
     'aspect', str, OpenApiParameter.PATH, enum=['square', 'story', 'landscape'],
@@ -103,8 +103,9 @@ PNG_RESPONSE = {(200, 'image/png'): OpenApiResponse(response=bytes, description=
         "collection belongs to the collection's owner.",
     ),
     update=extend_schema(
-        description='Collaborators change visits, photos and collection links; `name`, `description`, '
-        '`category`, `is_public`, `location` and the coordinates are kept as the owner set them.',
+        description='The owner, and editors of a collection the location is in, change its details. A category '
+        "is always one of the owner's. Only the owner changes `is_public`: anyone else changing it gets a 403. "
+        '`can_edit` on a location says whether you may.',
     ),
     partial_update=extend_schema(
         description='Like PUT, for the fields you send. Sending `collections` changes only links to '
@@ -137,6 +138,8 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
     # Copying reads the original and writes only to the requester's account, so it needs an
     # account and read access to the place (checked in the action), not write access to it.
     COPY_ACTIONS = {'duplicate'}
+    # Reads a signed-in reader of a public location may make: they list only what its `collections` names.
+    SIGNED_IN_READ_ACTIONS = {'collection_memberships'}
 
     def get_permissions(self):
         if self.action in self.OWN_PLACES_ACTIONS or self.action in self.COPY_ACTIONS:
@@ -148,7 +151,7 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
             return Location.objects.none()
         user = self.request.user
         include_public = self.action in self.PUBLIC_ACTIONS or (
-            user.is_authenticated and self.action in self.COPY_ACTIONS
+            user.is_authenticated and self.action in self.COPY_ACTIONS | self.SIGNED_IN_READ_ACTIONS
         )
         if not user.is_authenticated:
             if include_public and can_read_published(user):
@@ -189,7 +192,7 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         List your locations
 
         The places you own and the ones you travelled to in a collection you belong to, a page
-        at a time, in a light form (no trails, files or GPS tracks). Filter by category,
+        at a time, in a light form (no trails, files or GPS tracks). Search by text, filter by country, region, category,
         visited status and whether they are in a collection. A place counts as visited when you
         were a traveler on a visit that has started.
         """
@@ -208,6 +211,15 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
             queryset = queryset.filter(
                 Q(category__name__in=names) & (Q(category__user=request.user) | ~Q(user=request.user))
             )
+        if params.get('q'):
+            text = params['q'].strip()
+            queryset = queryset.filter(
+                Q(name__icontains=text) | Q(description__icontains=text) | Q(location__icontains=text)
+            )
+        if params.get('country'):
+            queryset = queryset.filter(country__country_code__iexact=params['country'].strip())
+        if params.get('region'):
+            queryset = queryset.filter(region__id__iexact=params['region'].strip())
         if params['ownership'] == 'owned':
             queryset = queryset.filter(user=request.user)
         elif params['ownership'] == 'shared':
@@ -224,7 +236,7 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
             visited=Count('pk', distinct=True, filter=Q(annotated_is_visited=True)),
             total=Count('pk', distinct=True),
         )
-        queryset = self._order(queryset, params['ordering'], request.user)
+        queryset = self._order(queryset, params['ordering'], request)
         response = self.paginate_and_respond(queryset, request, serializer_class=LocationListSerializer)
         if isinstance(response.data, dict):
             response.data['visited_count'] = totals['visited']
@@ -232,16 +244,21 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         return response
 
     @staticmethod
-    def _order(queryset, ordering, user):
-        """``date`` is the latest start of a visit ``user`` travelled on; places they have none at come last."""
+    def _order(queryset, ordering, request):
+        """
+        ``date`` is the latest start of a visit the requester travelled on, ``rating`` the ``rating_summary``
+        average they are shown; places without one come last.
+        """
         descending = ordering.startswith('-')
         field = ordering.lstrip('-')
         if field == 'name':
             queryset, expression = queryset.annotate(lower_name=Lower('name')), F('lower_name')
         elif field == 'date':
-            latest = Visit.objects.filter(location_id=OuterRef('pk'), travelers=user).order_by('-start_date')
+            latest = Visit.objects.filter(location_id=OuterRef('pk'), travelers=request.user).order_by('-start_date')
             queryset = queryset.annotate(latest_visit=Subquery(latest.values('start_date')[:1]))
             expression = F('latest_visit')
+        elif field == 'rating':
+            queryset, expression = queryset.annotate(summary_rating=shown_rating(request)), F('summary_rating')
         else:
             expression = F(field)
         ordered = expression.desc(nulls_last=True) if descending else expression.asc(nulls_last=True)
@@ -252,16 +269,12 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
     @transaction.atomic
     def perform_create(self, serializer):
         collections = serializer.validated_data.get('collections', [])
-        if not collections and not self.request.user.is_authenticated:
-            raise PermissionDenied('A guest link can only add places to its collection.')
         ensure_can_add_to_collections(self.request, collections, 'location')
         # A place created inside a collection belongs to the collection owner,
         # including when a collaborator creates it. Their own map does not gain the pin.
-        # A guest link has no account, so nobody is recorded as having added it.
-        account = self.request.user if self.request.user.is_authenticated else None
         serializer.save(
             user=collections[0].user if collections else self.request.user,
-            created_by=account,
+            created_by=self.request.user,
         )
 
     def update(self, request, *args, **kwargs):
@@ -271,21 +284,20 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
 
-        # The place record belongs to its owner and shows up in every collection.
-        # A collaborator changes placements, visits, and photos, not these fields.
+        # Sending an owner-only field back unchanged is fine (the edit form sends the whole place);
+        # changing one is refused, never silently dropped.
         if instance.user_id != request.user.id:
             for field in OWNER_ONLY_LOCATION_FIELDS:
-                serializer.validated_data.pop(field, None)
+                if field in serializer.validated_data and serializer.validated_data[field] != getattr(instance, field):
+                    raise PermissionDenied(f'Only the owner can change `{field}` of this location.')
 
         removed_collections = []
         if 'collections' in serializer.validated_data:
             requested = list(serializer.validated_data['collections'])
-            # A PATCH only changes collections the requester can open; links to
-            # others stay, so a stale or partial list cannot drop them.
-            visible = Collection.objects.filter(
-                pk__in=instance.collections.values_list('pk', flat=True)
-            ).filter(readable_collections_q(request))
-            hidden = list(instance.collections.exclude(pk__in=visible.values_list('pk', flat=True)))
+            # A PATCH only changes the collections the requester is told about; links to
+            # others stay, so a masked or partial list cannot drop them.
+            known = set(known_collection_ids(request, instance))
+            hidden = [c for c in instance.collections.all() if c.pk not in known]
             serializer.validated_data['collections'] = requested + [c for c in hidden if c not in requested]
             removed_collections = self._validate_collection_update_permissions(
                 instance, serializer.validated_data['collections']
@@ -463,7 +475,9 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         location = self.get_object()
         try:
             location = get_location_for_share(location.id)
-            png_bytes = build_share_image(location, aspect, resolve_share_page_url(request, f'/locations/{location.id}'))
+            png_bytes = build_share_image(
+                location, aspect, resolve_share_page_url(request, f'/locations/{location.id}'), requester=request,
+            )
         except Exception:
             logger.exception('Failed to generate share image for location %s', location.id)
             raise APIError('The share image could not be made. Please try again later.', code='server_error', status=500)
@@ -535,7 +549,7 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         # MapPinSerializer reads each place's visits and travelers (perspective_user, is_visited).
         locations = (
             Location.objects.filter(user=request.user).select_related('category__user', 'user')
-            .prefetch_related('visits__travelers', 'visits__pending', 'collections__shared_with')
+            .prefetch_related('visits__travelers', 'collections__shared_with')
         )
         query = params['q'].strip()
         if len(query) >= 2:
@@ -572,16 +586,17 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         """
         List the location's collections
 
-        The collections the place is in, then the ones you could add it to, with what you are
-        allowed to do in each.
+        The collections the place is in that you may know about (as its `collections` names them),
+        then the ones you could add it to, with what you are allowed to do in each. Any signed-in
+        reader of the place may ask.
         """
         location = self.get_object()
         query = validated(CollectionMembershipQuerySerializer, request.query_params)['q'].strip()
 
-        linked_ids = set(location.collections.values_list('pk', flat=True))
+        prefetch_related_objects([location], 'collections__shared_with')
+        linked_ids = set(known_collection_ids(request, location))
         candidates = Collection.objects.filter(
-            Q(pk__in=linked_ids) & readable_collections_q(request)
-            | member_collections_q(request, editable=True)
+            Q(pk__in=linked_ids) | member_collections_q(request, editable=True)
         ).distinct().select_related('user')
         if query:
             candidates = candidates.filter(name__icontains=query)
@@ -609,7 +624,8 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
     @extend_schema(
         methods=['POST'], request=None, responses=CollectionLinkResultSerializer,
         summary='Add the location to a collection',
-        description='Idempotent. The place owner must own the collection or be a member of it.',
+        description='Idempotent. The place owner must own the collection or be a member of it, '
+                    'else a 400 `owner_not_in_collection`.',
         parameters=[COLLECTION_ID_PARAMETER],
     )
     @extend_schema(
@@ -632,7 +648,10 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
             if not can_edit(request, collection):
                 raise PermissionDenied("You don't have permission to add locations to this collection.")
             if not self._location_owner_fits(location, collection):
-                raise APIError('The location owner must own or be a member of this collection.', code='invalid')
+                raise APIError(
+                    'The location owner must own or be a member of this collection.',
+                    code='owner_not_in_collection',
+                )
             link_location(location, collection)
             return Response({'linked': True})
 
@@ -654,7 +673,7 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         the place with), the visits and uploads that would go with the original, and the plan placements
         removed. The same people may ask as may remove it.
         """
-        refuse_anonymous_preview(request, guest_reaches_lookup=True)
+        refuse_anonymous_preview(request)
         location = self.get_object()
         collection = self._readable_collection(request, collection_id)
         self._check_may_unlink(request, location, collection)

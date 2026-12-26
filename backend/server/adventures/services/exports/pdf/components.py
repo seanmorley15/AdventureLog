@@ -8,12 +8,14 @@ from typing import Any, List, Optional, Sequence, Tuple
 
 from reportlab.platypus import Image, KeepTogether, Paragraph, Spacer, Table, TableStyle
 
+from adventures.services.day_plan.dates import local_date, visit_local_dates
 from core.formatting import format_short_date
 
+from .data import travelled_on
 from .fonts import escape_xml, pdf_markup, renderable_icon
 from .layout import Ctx
 from .maps import MapLeg, MapPoint
-from .text import NOTE_PDF_MAX_LENGTH, body_paragraphs, format_datetime, format_money
+from .text import NOTE_PDF_MAX_LENGTH, body_paragraphs, booking_local, format_datetime, format_money
 from .theme import (
     COLOR_BORDER,
     COLOR_LIGHT_BG,
@@ -93,6 +95,14 @@ def _extras(ctx: Ctx, rating, price_text: str, url: Optional[str]) -> Optional[P
     return Paragraph(' · '.join(p if '<' in p else pdf_markup(p) for p in parts), ctx.styles['ItemMeta'])
 
 
+def _visited_line(visit) -> str:
+    """"Visited <date>" or "Visited <start> – <end>" on the visit's local days; empty without a date."""
+    start, end = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
+    if start and end and end != start:
+        return f'Visited {format_short_date(start)} – {format_short_date(end)}'
+    return f'Visited {format_short_date(start)}' if start else ''
+
+
 def place_text(ctx: Ctx, location, *, description_max: int = PLACE_DESCRIPTION_MAX, category: bool = True, visits: Optional[bool] = None) -> List:
     s = ctx.styles
     out: List = [P(location.name or 'Place', s['ItemTitle'])]
@@ -108,26 +118,43 @@ def place_text(ctx: Ctx, location, *, description_max: int = PLACE_DESCRIPTION_M
         out.append(P(coords, s['ItemMeta']))
     if ctx.show_visits if visits is None else visits:
         # Like ``visit_info``: with a viewer, only the visits they travelled on.
-        mine = [
-            v for v in location.visits.all()
-            if ctx.viewer is None or any(t.pk == ctx.viewer.pk for t in v.travelers.all())
-        ]
+        mine = [v for v in location.visits.all() if travelled_on(v, ctx.viewer)]
         for visit in sorted(mine, key=lambda v: v.start_date or v.created_at):
-            start = visit.start_date.date() if visit.start_date else None
-            end = visit.end_date.date() if visit.end_date else None
-            if start and end and end != start:
-                out.append(P(f'Visited {format_short_date(start)} – {format_short_date(end)}', s['ItemMeta']))
-            elif start:
-                out.append(P(f'Visited {format_short_date(start)}', s['ItemMeta']))
+            rated = f'  ·  Rated {visit.rating:g}/5' if visit.rating is not None else ''
+            line = _visited_line(visit)
+            if line:
+                out.append(P(line + rated, s['ItemMeta']))
     out.extend(body_paragraphs(location.description, s['ItemBody'], max_length=description_max))
+    # A story's ``visit_notes`` group (``story.story_visit_notes``), set by ``apply_story_groups``. As on
+    # the web story: the visit's days (nothing when undated) and the whole note, as long as a note item.
+    for visit in getattr(location, '_story_visit_notes', ()):
+        line = _visited_line(visit)
+        if line:
+            out.append(P(line, s['ItemMeta']))
+        out.extend(body_paragraphs(visit.notes, s['ItemBody'], max_length=NOTE_PDF_MAX_LENGTH))
     price = format_money(location.price)
-    extras = _extras(ctx, location.rating, price, location.link)
+    extras = _extras(ctx, ctx.rating_of(location), price, location.link)
     if extras:
         out.append(extras)
     if location.tags:
         out.append(P('  '.join(f'#{tag}' for tag in location.tags), s['ItemMeta']))
     for trail in location.trails.all():
         out.append(Paragraph('Trail: ' + (link(trail.link, trail.name) if trail.link else pdf_markup(trail.name)), s['ItemMeta']))
+    return out
+
+
+def visit_text(ctx: Ctx, visit) -> List:
+    """A logged visit of a finished trip: where, when, its rating and cost, and the whole of its notes."""
+    s = ctx.styles
+    out: List = [P(visit.location.name or 'Place', s['ItemTitle'])]
+    when = _visited_line(visit)
+    started = booking_clock(visit.start_date, visit.timezone) if visit.start_date else ''
+    if when:
+        out.append(P(when + (f'  ·  {started}' if started else ''), s['ItemMeta']))
+    extras = _extras(ctx, visit.rating, format_money(visit.cost), None)
+    if extras:
+        out.append(extras)
+    out.extend(body_paragraphs(visit.notes, s['ItemBody'], max_length=NOTE_PDF_MAX_LENGTH))
     return out
 
 
@@ -161,13 +188,21 @@ def transport_text(ctx: Ctx, transport) -> List:
     if transport.date:
         out.append(P('Departs ' + format_datetime(transport.date, transport.start_timezone), s['ItemMeta']))
     if transport.end_date:
-        out.append(P('Arrives ' + format_datetime(transport.end_date, transport.end_timezone), s['ItemMeta']))
+        out.append(P('Arrives ' + format_datetime(transport.end_date, transport.end_timezone or transport.start_timezone), s['ItemMeta']))
     out.extend(body_paragraphs(transport.description, s['ItemBody']))
     price = format_money(transport.price, transport.price_currency)
     extras = _extras(ctx, transport.rating, price, transport.link)
     if extras:
         out.append(extras)
     return out
+
+
+def stay_nights(lodging) -> int:
+    """Nights between check-in and check-out, counted on the stay's own calendar dates."""
+    if not lodging.check_in or not lodging.check_out:
+        return 0
+    count = (local_date(lodging.check_out, lodging.timezone) - local_date(lodging.check_in, lodging.timezone)).days
+    return max(count, 0)
 
 
 def lodging_text(ctx: Ctx, lodging) -> List:
@@ -184,11 +219,8 @@ def lodging_text(ctx: Ctx, lodging) -> List:
     if lodging.check_in or lodging.check_out:
         check_in = format_datetime(lodging.check_in, lodging.timezone) if lodging.check_in else '—'
         check_out = format_datetime(lodging.check_out, lodging.timezone) if lodging.check_out else '—'
-        nights = ''
-        if lodging.check_in and lodging.check_out:
-            count = (lodging.check_out.date() - lodging.check_in.date()).days
-            if count > 0:
-                nights = f' · {count} night{"s" if count != 1 else ""}'
+        count = stay_nights(lodging)
+        nights = f' · {count} night{"s" if count != 1 else ""}' if count else ''
         out.append(P(f'Check-in {check_in}', s['ItemMeta']))
         out.append(P(f'Check-out {check_out}{nights}', s['ItemMeta']))
     if lodging.reservation_number:
@@ -236,6 +268,7 @@ _TEXT = {
     'lodging': lodging_text,
     'note': note_text,
     'checklist': checklist_text,
+    'visit': visit_text,
 }
 
 
@@ -325,7 +358,7 @@ def entry_table(
         ('TOPPADDING', (0, 0), (-1, 0), 9), ('BOTTOMPADDING', (0, -1), (-1, -1), 9),
         ('ALIGN', (1, 0), (1, -1), 'CENTER'),
     ]))
-    if model in ('note', 'checklist'):
+    if model in ('note', 'checklist', 'visit'):
         # These can be long, so they may continue on the next page.
         return [table, Spacer(1, 9)]
     # A place, stay or journey is short: keep it whole rather than leave its label at the foot of a page.
@@ -335,19 +368,22 @@ def entry_table(
 # --- time of an entry on the timeline ---------------------------------------------------------
 
 
+def booking_clock(value, tz_name) -> str:
+    """A booking's time of day on its own clock; nothing for a date-only booking."""
+    local = booking_local(value, tz_name) if value else None
+    return clock(local.time()) if local else ''
+
+
 def entry_time(model: str, obj: Any, item=None) -> Tuple[str, str]:
     """The time shown to the left of an entry, and a word under it."""
     start = clock(getattr(item, 'start_time', None)) if item else ''
     end = clock(getattr(item, 'end_time', None)) if item else ''
     if model == 'transportation':
-        if not start and obj.date and (obj.date.hour or obj.date.minute):
-            start = clock(obj.date.time())
-        if not end and obj.end_date and (obj.end_date.hour or obj.end_date.minute):
-            end = clock(obj.end_date.time())
+        start = start or booking_clock(obj.date, obj.start_timezone)
+        end = end or booking_clock(obj.end_date, obj.end_timezone or obj.start_timezone)
         return start, (f'arrives {end}' if end else '')
     if model == 'lodging':
-        if not start and obj.check_in and (obj.check_in.hour or obj.check_in.minute):
-            start = clock(obj.check_in.time())
+        start = start or booking_clock(obj.check_in, obj.timezone)
         return start, 'check-in' if start else ''
     return start, (f'until {end}' if end else '')
 

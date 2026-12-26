@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Collection } from '#lib/types.js';
+	import type { Collection, CollectionItineraryItem, TripVisit, Visit } from '#lib/types.js';
 	import { createEventDispatcher } from 'svelte';
 	import LocationCard from '#lib/components/cards/LocationCard.svelte';
 	import TransportationCard from '#lib/components/cards/TransportationCard.svelte';
@@ -7,6 +7,7 @@
 	import NoteCard from '#lib/components/cards/NoteCard.svelte';
 	import ChecklistCard from '#lib/components/cards/ChecklistCard.svelte';
 	import CollectionCatalogFilters from './CollectionCatalogFilters.svelte';
+	import SelectableCard from './SelectableCard.svelte';
 	import SelectionBar from './SelectionBar.svelte';
 	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
 	import CollectionPicker from './CollectionPicker.svelte';
@@ -16,6 +17,8 @@
 	import CheckboxMultipleMarkedOutline from '~icons/mdi/checkbox-multiple-marked-outline';
 	import ClipboardList from '~icons/mdi/clipboard-list';
 	import MapMarker from '~icons/mdi/map-marker';
+	import LinkVariant from '~icons/mdi/link-variant';
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import Plus from '~icons/mdi/plus';
 	import Airplane from '~icons/mdi/airplane';
 	import Bed from '~icons/mdi/bed';
@@ -33,6 +36,20 @@
 		transportationDateOf,
 		transportationMatches
 	} from '#lib/collections/catalog.svelte.js';
+	import {
+		errorMessage,
+		initialTravelers,
+		keepTripVisit,
+		markableToday,
+		planRequest,
+		reviewMarks,
+		reviewTravelers,
+		travelersToSend,
+		withMarkedVisits
+	} from '#lib/collections/plan.js';
+	import { rememberedPicks, rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
+	import ReviewTravelersDialog from './ReviewTravelersDialog.svelte';
+	import { localTimeZone } from '#lib/dateUtils.js';
 
 	const dispatch = createEventDispatcher();
 
@@ -46,6 +63,8 @@
 		showMapToggles?: boolean;
 		/** Opens the create flow for a type; the "new" buttons only show when this is set. */
 		onAdd?: (type: AddType) => void;
+		/** Opens the picker for items already in the account; offered beside "new" in an empty collection. */
+		onAddExisting?: () => void;
 		/** Editors only: shows "Select" for taking several locations out of, or into, collections. */
 		canSelect?: boolean;
 		/**
@@ -55,6 +74,8 @@
 		preselect?: { ids: string[]; nonce: number };
 		/** Called once the preselect has been applied, so the owner can drop it and not re-apply it on remount. */
 		onpreselectconsumed?: () => void;
+		/** A saved location's ``trip_visit`` may be out of date: the page reads the trip again. */
+		onstale?: () => void;
 	}
 
 	let {
@@ -64,9 +85,11 @@
 		filters = new CatalogFilters(),
 		showMapToggles = false,
 		onAdd,
+		onAddExisting,
 		canSelect = false,
 		preselect,
-		onpreselectconsumed
+		onpreselectconsumed,
+		onstale
 	}: Props = $props();
 
 	// Generic handlers for editing and deleting items in the collection.
@@ -116,7 +139,122 @@
 
 	function stopSelecting() {
 		selecting = false;
+		reviewing = false;
 		selected.clear();
+	}
+
+	// The wrap-up review (opened with the unvisited locations ticked) can also mark them visited.
+	let reviewing = $state(false);
+	let marking = $state(false);
+	const canMarkReviewed = $derived(
+		reviewing && collection.type === 'trip' && Boolean(collection.start_date)
+	);
+
+	const collaborators = $derived(collection.collaborators ?? []);
+	const meUuid = $derived<string | null>(
+		user?.uuid ?? collaborators.find((person) => person.is_current_user)?.uuid ?? null
+	);
+	// Who was there, asked once for the whole review when nobody is remembered for this trip.
+	let askingTravelers = $state<{ initial: string[]; count: number } | null>(null);
+
+	function reviewMarksNow() {
+		return reviewMarks(collection, [...selectedIds], markableToday(collection.timezone));
+	}
+
+	/**
+	 * Who goes on the visits, as Mark visited on one stop decides: just you on a trip with no one
+	 * else, else the people you picked last time on this trip, else asked once.
+	 */
+	function startReviewMark() {
+		if (marking || askingTravelers || !collection.id) return;
+		const uuids = collaborators.map((person) => person.uuid);
+		const count = reviewMarksNow().marks.length;
+		const choice = reviewTravelers(uuids, meUuid, rememberedPicks(collection.id, uuids, meUuid));
+		if (!count || !choice.ask)
+			return void markReviewedVisited(choice.ask ? undefined : choice.picks);
+		askingTravelers = { initial: initialTravelers(collection.id, uuids, meUuid), count };
+	}
+
+	/**
+	 * Mark each picked location visited on its first day stop, in one request (each person on them
+	 * is told once), with ``picks`` as the travelers (you, when nobody was asked). A location with no
+	 * day is skipped. What was marked, or someone marked meanwhile, leaves the selection, so the rest
+	 * can still be removed.
+	 */
+	async function markReviewedVisited(picks?: string[]) {
+		if (marking || !collection.id) return;
+		marking = true;
+		const collectionId = collection.id;
+		const names = new Map((collection.locations ?? []).map((loc) => [String(loc.id), loc.name]));
+		const { marks, skipped } = reviewMarksNow();
+		const locationOf = new Map(marks.map((mark) => [mark.itemId, mark.locationId]));
+		let marked = 0;
+		let noDay = skipped.length;
+		const failed = (locationId: string, error: string) =>
+			addToast(
+				'error',
+				$t('collection.review_mark_failed', {
+					values: { name: names.get(locationId) ?? '', error }
+				})
+			);
+		try {
+			if (marks.length) {
+				const who = travelersToSend(picks, meUuid);
+				const res = await planRequest<{
+					results: { item: string; result: string; code?: string; detail?: string }[];
+					items: CollectionItineraryItem[];
+					visits: Visit[];
+					trip_visits: Record<string, TripVisit>;
+				}>(`/api/collections/${collectionId}/itinerary-items/log-visits`, 'POST', {
+					items: marks.map((mark) => mark.itemId),
+					timezone: localTimeZone(),
+					...(who ? { traveler_uuids: who } : {})
+				});
+				if (!res.ok) {
+					addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
+					return;
+				}
+				for (const row of res.data.results) {
+					const locationId = locationOf.get(row.item) ?? '';
+					if (row.result === 'failed') {
+						failed(locationId, errorMessage(row, $t('itinerary.save_failed')));
+						continue;
+					}
+					if (row.result === 'marked') marked += 1;
+					else if (row.code === 'no_day') noDay += 1;
+					selected.delete(locationId);
+				}
+				const done = new Map(res.data.items.map((item) => [String(item.id), item]));
+				collection = {
+					...collection,
+					locations: withMarkedVisits(
+						collection.locations ?? [],
+						res.data.visits,
+						res.data.trip_visits
+					),
+					itinerary: (collection.itinerary ?? []).map((item) => done.get(String(item.id)) ?? item)
+				};
+			}
+		} catch {
+			// No answer (offline): nothing was marked.
+			addToast('error', $t('itinerary.save_failed'));
+			return;
+		} finally {
+			marking = false;
+		}
+		if (marked && picks) rememberPicks(collectionId, meUuid, picks);
+		const summary = [
+			marked ? $t('collection.review_marked', { values: { count: marked } }) : '',
+			noDay ? $t('collection.review_skipped_no_day', { values: { count: noDay } }) : ''
+		]
+			.filter(Boolean)
+			.join(' ');
+		if (summary) addToast(marked ? 'success' : 'info', summary);
+		if (selected.size === 0) stopSelecting();
+	}
+
+	function selectAll() {
+		for (const loc of sortedLocations) selected.add(String(loc.id));
 	}
 
 	function toggleSelected(id: string) {
@@ -171,13 +309,37 @@
 		const arr = (collection as any)[type];
 		if (!arr || !Array.isArray(arr)) return;
 
+		// A location from its card may come without ``trip_visit``: keep the trip's, or read the trip again.
+		let row = updated;
+		if (type === 'locations') {
+			const previous = arr.find((item: any) => String(item.id) === String(updated.id));
+			const kept = keepTripVisit(previous, updated, collection.type === 'trip');
+			row = kept.location;
+			if (kept.stale) onstale?.();
+		}
+
 		(collection as any) = {
 			...(collection as any),
-			[type]: arr.map((item: any) => (String(item.id) === String(updated.id) ? updated : item))
+			[type]: arr.map((item: any) => (String(item.id) === String(updated.id) ? row : item))
 		};
 
 		// Bubble up so parent can open edit modals
-		dispatch('openEdit', { type, item: updated, initialStep });
+		dispatch('openEdit', { type, item: row, initialStep });
+	}
+
+	// A visit marked from a card: the location shows it, and counts as visited when you went. On a
+	// trip the server answers with the location's visit state (``tripVisitState``).
+	function handleLocationVisitAdded(detail: {
+		locationId: string;
+		visit: Visit & { trip_visit?: TripVisit | null; placed_item?: unknown };
+	}) {
+		const { trip_visit, placed_item: _placed, ...visit } = detail.visit;
+		collection = {
+			...collection,
+			locations: withMarkedVisits(collection.locations ?? [], [visit], {
+				[String(detail.locationId)]: trip_visit
+			})
+		};
 	}
 
 	function handleLocationEditVisits(detail: any) {
@@ -258,6 +420,7 @@
 			selected.clear();
 			for (const id of request.ids) if (visible.has(String(id))) selected.add(String(id));
 			selecting = true;
+			reviewing = true;
 			onpreselectconsumed?.();
 		});
 	});
@@ -295,9 +458,20 @@
 	);
 </script>
 
+{#snippet countBadge(shown: number, total: number)}
+	<span class="badge badge-sm bg-base-100 font-medium">
+		{shown}
+		{#if shown !== total}{$t('collection.of_total', { values: { total } })}{/if}
+	</span>
+{/snippet}
+
 {#snippet addButton(type: AddType, label: string)}
 	{#if onAdd}
-		<button type="button" class="btn btn-ghost btn-sm gap-1" onclick={() => onAdd(type)}>
+		<button
+			type="button"
+			class="btn btn-ghost btn-sm gap-1 max-sm:hidden"
+			onclick={() => onAdd(type)}
+		>
 			<Plus class="h-4 w-4" />
 			{label}
 		</button>
@@ -305,50 +479,53 @@
 {/snippet}
 
 <div class="space-y-4 pb-24">
-	<CollectionCatalogFilters
-		{filters}
-		{collection}
-		{showMapToggles}
-		showDayNumbers={showMapToggles}
-		showCatalog
-		{matchedCount}
-		{totalCount}
-	/>
+	{#if hasItems}
+		<CollectionCatalogFilters
+			{filters}
+			{collection}
+			{showMapToggles}
+			showDayNumbers={showMapToggles}
+			showCatalog
+			{matchedCount}
+			{totalCount}
+		/>
+	{/if}
 
 	{#if !hasItems}
-		<section class="card bg-base-200 shadow-xl">
-			<div class="card-body p-4 sm:p-5">
-				<p
-					class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
-				>
-					{$t('collections.no_items')}
-				</p>
+		<section class="card border border-base-300 bg-base-200">
+			<EmptyState compact icon={MapMarker} title={$t('collections.no_items')}>
 				{#if onAdd}
-					<button
-						type="button"
-						class="btn btn-primary btn-sm mx-auto gap-1"
-						onclick={() => onAdd('location')}
-					>
-						<Plus class="h-4 w-4" />
-						{$t('collection.new_location')}
-					</button>
+					<div class="flex flex-wrap justify-center gap-2">
+						{#if onAddExisting}
+							<button type="button" class="btn btn-outline btn-sm gap-1" onclick={onAddExisting}>
+								<LinkVariant class="h-4 w-4" />
+								{$t('itinerary.add_existing')}
+							</button>
+						{/if}
+						<button
+							type="button"
+							class="btn btn-primary btn-sm gap-1"
+							onclick={() => onAdd('location')}
+						>
+							<Plus class="h-4 w-4" />
+							{$t('collection.new_location')}
+						</button>
+					</div>
 				{/if}
-			</div>
+			</EmptyState>
 		</section>
 	{/if}
 
 	{#if filters.showLocations && collection.locations && collection.locations.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
-						<MapMarker class="h-5 w-5 shrink-0 text-primary" />
+						<MapMarker class="icon-tile text-primary" />
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">{$t('locations.locations') || 'Locations'}</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{sortedLocations.length}/{collection.locations.length}
-						</span>
+						{@render countBadge(sortedLocations.length, collection.locations.length)}
 					</div>
 					<div class="flex items-center gap-1">
 						{#if canSelect && !selecting}
@@ -367,45 +544,33 @@
 
 				<div class="grid auto-rows-fr grid-cols-1 items-stretch gap-4 sm:grid-cols-2">
 					{#each sortedLocations as location (location.id)}
-						<div id={`catalog-location-${location.id}`} class="relative h-full">
-							{#if selecting}
-								<!-- Covers the card, so a click ticks it instead of opening it. -->
-								<label
-									class="absolute inset-0 z-10 cursor-pointer rounded-box ring-2 ring-offset-2 ring-offset-base-200 {selected.has(
-										String(location.id)
-									)
-										? 'bg-primary/10 ring-primary'
-										: 'ring-transparent hover:ring-primary/40'}"
-								>
-									<input
-										type="checkbox"
-										class="checkbox checkbox-primary absolute left-3 top-3"
-										aria-label={$t('collection.select_location_named', {
-											values: { name: location.name }
-										})}
-										checked={selected.has(String(location.id))}
-										onchange={() => toggleSelected(String(location.id))}
-									/>
-								</label>
-							{/if}
-							<LocationCard
-								adventure={location}
-								{user}
-								{collection}
-								on:delete={(e) => handleItemDelete('locations', e.detail)}
-								on:edit={(e) => handleItemEdit('locations', e.detail)}
-								on:editVisits={(e) => handleLocationEditVisits(e.detail)}
-								on:duplicate={(e) => handleLocationDuplicate(e.detail)}
-								on:unlink={(e) => handleItemDelete('locations', e.detail)}
-								on:relink={(e) => handleLocationRelink(e.detail)}
-							/>
+						<div id={`catalog-location-${location.id}`} class="h-full">
+							<SelectableCard
+								{selecting}
+								checked={selected.has(String(location.id))}
+								name={location.name}
+								ontoggle={() => toggleSelected(String(location.id))}
+							>
+								<LocationCard
+									adventure={location}
+									{user}
+									{collection}
+									on:delete={(e) => handleItemDelete('locations', e.detail)}
+									on:edit={(e) => handleItemEdit('locations', e.detail)}
+									on:editVisits={(e) => handleLocationEditVisits(e.detail)}
+									on:visitAdded={(e) => handleLocationVisitAdded(e.detail)}
+									on:duplicate={(e) => handleLocationDuplicate(e.detail)}
+									on:unlink={(e) => handleItemDelete('locations', e.detail)}
+									on:relink={(e) => handleLocationRelink(e.detail)}
+								/>
+							</SelectableCard>
 						</div>
 					{/each}
 				</div>
 
 				{#if sortedLocations.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>
@@ -415,19 +580,17 @@
 	{/if}
 
 	{#if !isFolderView && filters.showTransportation && collection.transportations && collection.transportations.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
-						<Airplane class="h-5 w-5 shrink-0 text-secondary" />
+						<Airplane class="icon-tile text-secondary" />
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">
 								{$t('adventures.transportation') || 'Transportation'}
 							</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{filteredTransportations.length}/{collection.transportations.length}
-						</span>
+						{@render countBadge(filteredTransportations.length, collection.transportations.length)}
 					</div>
 					{@render addButton('transportation', $t('collection.new_transportation'))}
 				</div>
@@ -448,7 +611,7 @@
 
 				{#if filteredTransportations.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>
@@ -458,17 +621,15 @@
 	{/if}
 
 	{#if !isFolderView && filters.showLodging && collection.lodging && collection.lodging.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
-						<Bed class="h-5 w-5 shrink-0 text-info" />
+						<Bed class="icon-tile text-info" />
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">{$t('adventures.lodging') || 'Lodging'}</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{filteredLodging.length}/{collection.lodging.length}
-						</span>
+						{@render countBadge(filteredLodging.length, collection.lodging.length)}
 					</div>
 					{@render addButton('lodging', $t('collection.new_lodging'))}
 				</div>
@@ -489,7 +650,7 @@
 
 				{#if filteredLodging.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>
@@ -499,7 +660,7 @@
 	{/if}
 
 	{#if filters.showNotes && collection.notes && collection.notes.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
@@ -507,9 +668,7 @@
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">{$t('adventures.notes')}</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{filteredNotes.length}/{collection.notes.length}
-						</span>
+						{@render countBadge(filteredNotes.length, collection.notes.length)}
 					</div>
 					{@render addButton('note', $t('collection.new_note'))}
 				</div>
@@ -530,7 +689,7 @@
 
 				{#if filteredNotes.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>
@@ -540,7 +699,7 @@
 	{/if}
 
 	{#if filters.showChecklists && collection.checklists && collection.checklists.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
@@ -548,9 +707,7 @@
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">{$t('adventures.checklists')}</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{filteredChecklists.length}/{collection.checklists.length}
-						</span>
+						{@render countBadge(filteredChecklists.length, collection.checklists.length)}
 					</div>
 					{@render addButton('checklist', $t('collection.new_checklist'))}
 				</div>
@@ -571,7 +728,7 @@
 
 				{#if filteredChecklists.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>
@@ -583,12 +740,30 @@
 	{#if selecting}
 		<SelectionBar
 			count={selectedIds.length}
+			onselectall={selectAll}
 			onadd={() => (adding = true)}
 			onremove={openRemove}
 			oncancel={stopSelecting}
+			onmarkvisited={canMarkReviewed ? startReviewMark : undefined}
+			{marking}
 		/>
 	{/if}
 </div>
+
+{#if askingTravelers}
+	{@const ask = askingTravelers}
+	<ReviewTravelersDialog
+		candidates={collaborators}
+		currentUserUuid={meUuid}
+		initial={ask.initial}
+		count={ask.count}
+		onconfirm={(picks) => {
+			askingTravelers = null;
+			void markReviewedVisited(picks);
+		}}
+		onclose={() => (askingTravelers = null)}
+	/>
+{/if}
 
 {#if removeIds && collection.id}
 	{@const ids = removeIds}

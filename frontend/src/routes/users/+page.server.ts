@@ -1,13 +1,11 @@
-import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import { failLoad, requireUser } from '#lib/index.server.js';
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 const serverEndpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
 
 export const load = (async (event) => {
-	let sessionId = event.cookies.get('sessionid');
-	if (!sessionId) {
-		return redirect(302, '/login');
-	}
+	requireUser(event);
+	const sessionId = event.cookies.get('sessionid');
 
 	const res = await fetch(`${serverEndpoint}/api/users/`, {
 		headers: {
@@ -15,13 +13,12 @@ export const load = (async (event) => {
 		}
 	});
 	if (!res.ok) {
-		return redirect(302, '/login');
-	} else {
-		const data = await res.json();
-		return {
-			props: {
-				users: data
-			}
-		};
+		failLoad(event, res.status, 'Failed to load users');
 	}
+	const data = await res.json();
+	return {
+		props: {
+			users: data
+		}
+	};
 }) satisfies PageServerLoad;

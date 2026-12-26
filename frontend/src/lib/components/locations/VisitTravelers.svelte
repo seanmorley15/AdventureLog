@@ -5,8 +5,6 @@
 	import { addToast } from '#lib/toasts.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import type { Visit } from '#lib/types.js';
-	import { answerVisitConfirm } from '#lib/visit-confirm.js';
-	import LastTravelerConfirm from './LastTravelerConfirm.svelte';
 
 	interface Props {
 		visit: Visit;
@@ -23,39 +21,11 @@
 		Boolean(currentUserUuid && visit.travelers?.some((person) => person.uuid === currentUserUuid))
 	);
 
-	// Leaving a visit you are alone on would only delete it, which the delete button is for.
 	let hasOthers = $derived(
 		Boolean(visit.travelers?.some((person) => person.uuid !== currentUserUuid))
 	);
-	// Put on it by someone else before it started: you say whether you went instead.
-	let pending = $derived(Boolean(currentUserUuid && visit.needs_confirmation));
-	let canAct = $derived(Boolean(currentUserUuid) && !pending && (!isTraveler || hasOthers));
-	let confirmingNo = $state(false);
-
-	/** "Yes, I went" / "No". No on a visit nobody else is on deletes it, so that is asked first. */
-	function answer(went: boolean) {
-		if (busy) return;
-		if (!went && !hasOthers) confirmingNo = true;
-		else void sendAnswer(went);
-	}
-
-	async function sendAnswer(went: boolean) {
-		busy = true;
-		try {
-			const result = await answerVisitConfirm(visit.id, went);
-			if (result.ok) {
-				onchange?.(result.visit);
-				addToast(
-					'success',
-					went ? $t('notifications.confirmed_went') : $t('notifications.removed')
-				);
-			} else {
-				addToast('error', apiErrorMessage(result.error, $t('notifications.answer_failed')));
-			}
-		} finally {
-			busy = false;
-		}
-	}
+	// Leaving a visit you are alone on would only delete it, which the delete button is for.
+	let canAct = $derived(Boolean(currentUserUuid) && (!isTraveler || hasOthers));
 
 	async function send(action: 'join' | 'leave') {
 		busy = true;
@@ -95,10 +65,9 @@
 		<span class="sr-only">{$t('visits.who_was_there')}:</span>
 		<span class="text-xs text-base-content/70">
 			{visit.travelers
-				.map((person) => {
-					const label = person.uuid === currentUserUuid ? $t('visits.you') : travelerName(person);
-					return person.pending ? `${label} (${$t('visits.not_confirmed')})` : label;
-				})
+				.map((person) =>
+					person.uuid === currentUserUuid ? $t('visits.you') : travelerName(person)
+				)
 				.join(', ')}
 		</span>
 		{#if canAct}
@@ -112,40 +81,4 @@
 			</button>
 		{/if}
 	</div>
-{/if}
-
-{#if pending}
-	<div
-		class="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-info/30 bg-info/10 px-2 py-1.5"
-		role="group"
-		aria-label={$t('notifications.did_you_go')}
-	>
-		<span class="flex-1 text-xs">{$t('visits.did_you_go')}</span>
-		<button
-			type="button"
-			class="btn btn-ghost btn-xs"
-			disabled={busy}
-			onclick={() => answer(false)}
-		>
-			{$t('notifications.answer_no')}
-		</button>
-		<button
-			type="button"
-			class="btn btn-primary btn-xs"
-			disabled={busy}
-			onclick={() => answer(true)}
-		>
-			{$t('notifications.yes_i_went')}
-		</button>
-	</div>
-{/if}
-
-{#if confirmingNo}
-	<LastTravelerConfirm
-		onconfirm={() => {
-			confirmingNo = false;
-			void sendAnswer(false);
-		}}
-		onclose={() => (confirmingNo = false)}
-	/>
 {/if}
