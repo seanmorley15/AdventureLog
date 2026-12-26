@@ -693,7 +693,7 @@
 				visits = previousVisits.map((v) => (v.id === visitId ? updated : v));
 				dispatch('visitAdded', updated);
 			}
-			addToast('info', $t('visits.removed_you'));
+			addToast('success', $t('visits.removed_you'));
 			return;
 		}
 		dispatch('visitRemoved', visitId);

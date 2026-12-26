@@ -1373,14 +1373,10 @@
 	"invites": {
 		"accept": "接受",
 		"accept_failed": "未能接受邀请",
-		"accepted": "邀请接受",
-		"by": "经过",
 		"decline": "衰退",
 		"decline_failed": "未能拒绝邀请",
 		"declined": "邀请被拒绝",
-		"invited_on": "邀请",
 		"no_invites": "没有邀请",
-		"no_invites_desc": "确保您的个人资料是公开的，以便用户可以邀请您。",
 		"pending_invites": "等待邀请",
 		"title": "邀请"
 	},
@@ -1497,11 +1493,9 @@
 		"copy_image_success": "图像已复制到剪贴板",
 		"download_image": "下载图片",
 		"download_success": "分享下载的图片",
-		"modal_desc": "为社交媒体创建可共享的图像。",
 		"preview_loading": "正在生成预览...",
 		"private_notice_collection": "该收藏不公开。\n二维码和链接仅对您和与您共享该集合的人有效。",
 		"private_notice_location": "该位置不公开。\n二维码和链接仅适用于您和有权访问的用户。",
-		"share_externally": "对外分享",
 		"share_image_failed": "生成共享镜像失败",
 		"share_native": "分享…",
 		"share_native_failed": "分享失败"

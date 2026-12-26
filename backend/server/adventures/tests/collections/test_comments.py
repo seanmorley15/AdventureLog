@@ -52,15 +52,10 @@ class PlanCommentTests(CommentTestBase):
         self.assertEqual(self.thread().status_code, 404)
         self.assertEqual(self.post().status_code, 404)
 
-    def test_guest_editor_comments_as_the_link_and_guest_viewer_cannot(self):
-        editor_link = CollectionGuestLink.objects.create(collection=self.trip, role='editor', label='Family')
-        viewer_link = CollectionGuestLink.objects.create(collection=self.trip, role='viewer')
+    def test_a_guest_link_cannot_comment_on_the_plan(self):
+        link = CollectionGuestLink.objects.create(collection=self.trip, role='editor', label='Family')
         self.as_anonymous()
-        response = self.post(headers={'HTTP_X_GUEST_TOKEN': editor_link.token})
-        self.assertEqual(response.status_code, 201, response.content)
-        comment = CollectionComment.objects.get()
-        self.assertEqual((comment.author_guest_id, comment.author_name), (editor_link.pk, 'Family'))
-        self.assertEqual(self.post(headers={'HTTP_X_GUEST_TOKEN': viewer_link.token}).status_code, 403)
+        self.assertEqual(self.post(headers={'HTTP_X_GUEST_TOKEN': link.token}).status_code, 403)
         self.assertEqual(self.post().status_code, 404)
 
     def test_replies_are_one_level_and_day_comes_from_the_day(self):

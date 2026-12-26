@@ -1,6 +1,4 @@
 <script lang="ts">
-	import { apiErrorMessage } from '#lib/api/index.js';
-
 	import { goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -18,8 +16,6 @@
 	import Cog from '~icons/mdi/cog';
 	import Upload from '~icons/mdi/upload';
 	import MailIcon from '~icons/mdi/email';
-	import CheckIcon from '~icons/mdi/check';
-	import CloseIcon from '~icons/mdi/close';
 	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import FilterChip from '#lib/components/shared/FilterChip.svelte';
 	import FilterSection from '#lib/components/shared/FilterSection.svelte';
@@ -28,8 +24,9 @@
 	import Tabs from '#lib/components/shared/Tabs.svelte';
 	import { nowAndNext, withLeads } from '#lib/collections/nowAndNext.js';
 	import { addToast } from '#lib/toasts.js';
+	import InviteCard from '#lib/components/collections/InviteCard.svelte';
 	import LeaveCollectionDialog from '#lib/components/collections/LeaveCollectionDialog.svelte';
-	import { dateFormatFromUser, formatLocalDate } from '#lib/dateFormat.js';
+	import { dateFormatFromUser } from '#lib/dateFormat.js';
 
 	interface Props {
 		data: any;
@@ -286,60 +283,6 @@
 		collectionToEdit = null;
 		isShowingCollectionModal = true;
 	}
-
-	const inviter = (invite: CollectionInvite) =>
-		[invite.collection_user_first_name, invite.collection_user_last_name]
-			.filter(Boolean)
-			.join(' ') || invite.collection_owner_username;
-
-	// Invite functions
-	async function acceptInvite(invite: CollectionInvite) {
-		let accepted = false;
-		try {
-			const res = await fetch(`/api/collections/${invite.collection}/invitation/accept/`, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json'
-				}
-			});
-
-			if (res.ok) {
-				// The answer is the collection just joined, as a card.
-				invites = invites.filter((i) => i.id !== invite.id);
-				addToast('success', `${$t('invites.accepted')} "${invite.name}"`);
-				accepted = true;
-			} else {
-				const error = await res.json().catch(() => null);
-				addToast('error', apiErrorMessage(error, $t('invites.accept_failed')));
-			}
-		} catch (error) {
-			addToast('error', $t('invites.accept_failed'));
-		}
-		// Outside the try: a failed navigation is not a failed accept.
-		if (accepted) await goto(`/collections/${invite.collection}`);
-	}
-
-	async function declineInvite(invite: CollectionInvite) {
-		try {
-			const res = await fetch(`/api/collections/${invite.collection}/invitation/decline/`, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json'
-				}
-			});
-
-			if (res.ok) {
-				// Remove invite from list
-				invites = invites.filter((i) => i.id !== invite.id);
-				addToast('success', `${$t('invites.declined')} "${invite.name}"`);
-			} else {
-				const error = await res.json().catch(() => null);
-				addToast('error', apiErrorMessage(error, $t('invites.decline_failed')));
-			}
-		} catch (error) {
-			addToast('error', $t('invites.decline_failed'));
-		}
-	}
 </script>
 
 <svelte:head>
@@ -454,52 +397,12 @@
 			</EmptyState>
 		{:else}
 			<div class="space-y-4">
-				{#each invites as invite}
-					<div
-						class="card bg-base-100 shadow-lg border border-base-300 hover:shadow-xl transition-shadow"
-					>
-						<div class="card-body p-6">
-							<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-								<div class="flex min-w-0 items-start gap-3">
-									<div class="p-2 bg-primary/10 rounded-lg">
-										<CollectionIcon class="w-5 h-5 text-primary" />
-									</div>
-									<div class="min-w-0">
-										<h3 class="font-semibold text-lg wrap-break-word">
-											{invite.name}
-										</h3>
-										<p class="text-sm text-base-content/70">
-											{$t('collection.invited_by', {
-												values: {
-													name: inviter(invite),
-													date: formatLocalDate(invite.created_at, dateFormat)
-												}
-											})}
-										</p>
-										<span class="badge badge-outline badge-sm mt-1 h-auto py-0.5">
-											{$t(`share.role_chip_${invite.role ?? 'editor'}`)}
-										</span>
-									</div>
-								</div>
-								<div class="flex shrink-0 flex-col gap-2 sm:flex-row">
-									<button
-										class="btn btn-success sm:btn-sm gap-2"
-										onclick={() => acceptInvite(invite)}
-									>
-										<CheckIcon class="w-4 h-4" />
-										{$t('invites.accept')}
-									</button>
-									<button
-										class="btn btn-error sm:btn-sm btn-outline gap-2"
-										onclick={() => declineInvite(invite)}
-									>
-										<CloseIcon class="w-4 h-4" />
-										{$t('invites.decline')}
-									</button>
-								</div>
-							</div>
-						</div>
-					</div>
+				{#each invites as invite (invite.id)}
+					<InviteCard
+						{invite}
+						{dateFormat}
+						onDeclined={() => (invites = invites.filter((other) => other.id !== invite.id))}
+					/>
 				{/each}
 			</div>
 		{/if}

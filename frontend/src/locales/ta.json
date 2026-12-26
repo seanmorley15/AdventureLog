@@ -1186,8 +1186,6 @@
 		"invite_sent": "அழைப்பு அனுப்பப்பட்டது"
 	},
 	"social_share": {
-		"share_externally": "வெளிப்புறமாகப் பகிரவும்",
-		"modal_desc": "சமூக ஊடகங்களுக்கு பகிரக்கூடிய படத்தை உருவாக்கவும்.",
 		"aspect_square": "நாற்கை",
 		"aspect_story": "கதை",
 		"aspect_landscape": "நிலப்பரப்பு",
@@ -1389,7 +1387,6 @@
 		"best_happened_at": "சிறப்பாக நடந்தது"
 	},
 	"invites": {
-		"accepted": "அழைப்பு ஏற்கப்பட்டது",
 		"accept_failed": "Failed பெறுநர் ஏற்றுக்கொள் invite",
 		"declined": "அழைப்பு நிராகரிக்கப்பட்டது",
 		"decline_failed": "Failed பெறுநர் decline invite",
@@ -1397,10 +1394,7 @@
 		"pending_invites": "நிலுவையில் உள்ள அழைப்புகள்",
 		"no_invites": "அழைப்புகள் இல்லை",
 		"decline": "நிராகரி",
-		"accept": "ஏற்றுக்கொள்",
-		"invited_on": "அன்று அழைக்கப்பட்டது",
-		"no_invites_desc": "உங்கள் சுயவிவரம் பொதுவில் இருப்பதை உறுதிசெய்து கொள்ளுங்கள், இதனால் பயனர்கள் உங்களை அழைக்க முடியும்.",
-		"by": "மூலம்"
+		"accept": "ஏற்றுக்கொள்"
 	},
 	"strava": {
 		"strava_integration_desc": "இணை பெறுநர் Strava பெறுநர் easily இறக்குமதி your activties into locations and visits",

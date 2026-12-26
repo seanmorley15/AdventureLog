@@ -71,17 +71,17 @@
 				});
 			case 'member_added':
 				return $t('activity.member_added', {
-					values: { who: d.username ?? who, role: d.role ?? '' }
+					values: { who, role: d.role ?? '' }
 				});
 			case 'travelers_added':
-				// Counts only: the feed is read by editor guest links, so it names nobody.
+				// Counts only: the feed names no traveler.
 				return $t('activity.travelers_added', {
 					values: { who, count: Number(d.people ?? 0) }
 				});
 			case 'member_removed':
 				return d.left
-					? $t('activity.member_left', { values: { who: d.username ?? who } })
-					: $t('activity.member_removed', { values: { who, name: d.username ?? '' } });
+					? $t('activity.member_left', { values: { who } })
+					: $t('activity.member_removed', { values: { who, name: d.name ?? d.username ?? '' } });
 		}
 		return event.verb;
 	}

@@ -140,7 +140,7 @@
 	async function deleteAdventure() {
 		const result = await deleteLocation(adventure.id);
 		if (result.ok) {
-			addToast('info', $t('adventures.location_delete_success'));
+			addToast('success', $t('adventures.location_delete_success'));
 			dispatch('delete', adventure.id);
 		} else {
 			addToast('error', apiErrorMessage(result.error, $t('adventures.location_delete_failed')));
@@ -168,7 +168,7 @@
 			if (deleteVisit && visitId) {
 				adventure.visits = (adventure.visits ?? []).filter((visit) => visit.id !== visitId);
 			}
-			addToast('info', $t('itinerary.item_remove_success'));
+			addToast('success', $t('itinerary.item_remove_success'));
 			dispatch('removeFromItinerary', itineraryItem);
 		} else {
 			const data = await res.json().catch(() => null);
@@ -189,7 +189,7 @@
 		adventure.collections = (adventure.collections ?? []).filter(
 			(c) => String(c) !== String(collection.id)
 		);
-		addToast('info', `${$t('adventures.collection_remove_location_success')}`, undefined, undo);
+		addToast('success', `${$t('adventures.collection_remove_location_success')}`, undefined, undo);
 		dispatch('unlink', adventure);
 	}
 
@@ -468,13 +468,17 @@
 		</div>
 
 		{#if adventure.category}
-			<a
-				href="/locations?types={adventure.category.name}"
-				class="absolute bottom-2 left-2 inline-flex max-w-[60%] items-center gap-1.5 rounded-full bg-base-100/85 px-2.5 py-1 text-xs font-medium text-base-content shadow-xs backdrop-blur-sm transition-colors hover:bg-base-100"
+			<!-- Your own locations of this category: a link only for someone who is signed in. -->
+			<svelte:element
+				this={user ? 'a' : 'span'}
+				href={user ? `/locations?types=${adventure.category.name}` : undefined}
+				class="absolute bottom-2 left-2 inline-flex max-w-[60%] items-center gap-1.5 rounded-full bg-base-100/85 px-2.5 py-1 text-xs font-medium text-base-content shadow-xs backdrop-blur-sm {user
+					? 'transition-colors hover:bg-base-100'
+					: ''}"
 			>
 				<span aria-hidden="true">{adventure.category.icon}</span>
 				<span class="truncate">{adventure.category.display_name}</span>
-			</a>
+			</svelte:element>
 		{/if}
 	</div>
 
@@ -616,7 +620,7 @@
 												}}
 											>
 												<ImageOutline class="h-4 w-4" />
-												{$t('social_share.share_externally')}
+												{$t('social_share.create_image')}
 											</button>
 										</li>
 									{/if}

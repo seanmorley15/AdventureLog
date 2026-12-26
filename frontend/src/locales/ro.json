@@ -828,14 +828,10 @@
 	"invites": {
 		"accept": "Accepta",
 		"accept_failed": "Nu s-a acceptat invitația",
-		"accepted": "Invitația a fost acceptată",
-		"by": "de",
 		"decline": "Declin",
 		"decline_failed": "Invitația nu a putut fi refuzată",
 		"declined": "Invitația a fost refuzată",
-		"invited_on": "Invitat pe",
 		"no_invites": "Fără invitații",
-		"no_invites_desc": "Asigurați-vă că profilul dvs. este public, astfel încât utilizatorii să vă poată invita.",
 		"pending_invites": "Invitații în așteptare",
 		"title": "Invită"
 	},
@@ -1442,11 +1438,9 @@
 		"copy_image_success": "Imaginea a fost copiată în clipboard",
 		"download_image": "Descărcați imaginea",
 		"download_success": "Partajați imaginea descărcată",
-		"modal_desc": "Creați o imagine care poate fi partajată pentru rețelele sociale.",
 		"preview_loading": "Se generează previzualizarea...",
 		"private_notice_collection": "Această colecție nu este publică. \nCodul QR și linkul funcționează numai pentru dvs. și pentru persoanele cărora le-ați partajat colecția.",
 		"private_notice_location": "Această locație nu este publică. \nCodul QR și linkul funcționează numai pentru dvs. și utilizatorii cu acces.",
-		"share_externally": "Distribuie extern",
 		"share_image_failed": "Nu s-a generat imaginea partajată",
 		"share_native": "Distribuie...",
 		"share_native_failed": "Partajarea a eșuat"

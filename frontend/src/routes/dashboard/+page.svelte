@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { refreshAll } from '$app/navigation';
 	import { locale, t } from 'svelte-i18n';
 	import type { PageData } from './$types';
 	import type { CalendarApiEvent } from '#lib/calendar/types.js';
 	import { apiEventsToDisplayEvents } from '#lib/calendar/events.js';
 	import CalendarAgenda from '#lib/components/calendar/CalendarAgenda.svelte';
 	import LocationCard from '#lib/components/cards/LocationCard.svelte';
+	import InviteCard from '#lib/components/collections/InviteCard.svelte';
 	import PhaseCard from '#lib/components/dashboard/PhaseCard.svelte';
 	import Sky from '#lib/components/dashboard/Sky.svelte';
 	import EmptyState from '#lib/components/shared/EmptyState.svelte';
@@ -18,7 +20,6 @@
 	import ChevronRight from '~icons/mdi/chevron-right';
 	import City from '~icons/mdi/city-variant-outline';
 	import Earth from '~icons/mdi/earth';
-	import EmailAlert from '~icons/mdi/email-alert';
 	import FolderPlus from '~icons/mdi/folder-plus-outline';
 	import MapMarkerMultiple from '~icons/mdi/map-marker-multiple';
 	import MapMarkerStar from '~icons/mdi/map-marker-star-outline';
@@ -180,19 +181,9 @@
 		{#if data.props.loadError}
 			<EmptyState icon={AlertCircle} failed title={$t('dashboard.stats_error')} />
 		{:else}
-			{#if data.props.inviteCount > 0}
-				<a
-					href="/collections?view=invites"
-					class="alert alert-info alert-soft transition-shadow hover:shadow-md"
-				>
-					<EmailAlert class="h-5 w-5 shrink-0" />
-					<span
-						>{$t('dashboard.invites_waiting', {
-							values: { count: data.props.inviteCount }
-						})}</span
-					>
-				</a>
-			{/if}
+			{#each data.props.invites as invite (invite.id)}
+				<InviteCard {invite} {dateFormat} onDeclined={() => refreshAll()} />
+			{/each}
 
 			<div
 				class={[

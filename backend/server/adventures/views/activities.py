@@ -140,8 +140,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
         """
         Set the user when creating an activity.
 
-        A visit activity belongs to the person who added it (a guest link, with no account, adds it
-        for the location owner), so it counts in their stats and goes with them when they leave. A
+        A visit activity belongs to the person who added it, so it counts in their stats and goes with them when they leave. A
         day or Ideas activity is owned by the collection owner and does not create a visit. The
         track is checked against the storage of the location or collection owner.
         """

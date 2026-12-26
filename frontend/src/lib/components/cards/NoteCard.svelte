@@ -81,7 +81,7 @@
 			}
 		);
 		if (res.ok) {
-			addToast('info', $t('itinerary.item_remove_success'));
+			addToast('success', $t('itinerary.item_remove_success'));
 			dispatch('removeFromItinerary', itineraryItem);
 		} else {
 			addToast('error', $t('itinerary.item_remove_error'));

@@ -25,6 +25,8 @@
 	let href = $derived(
 		linked && person.username && person.can_view_profile ? `/profile/${person.username}` : null
 	);
+	// The same initials as everywhere else, which know the first and last name apart.
+	let words = $derived((person.name ?? '').split(/\s+/).filter(Boolean));
 	let label = $derived(person.name || person.username || '');
 </script>
 
@@ -39,8 +41,8 @@
 			<UserAvatar
 				user={{
 					username: person.username,
-					first_name: person.name ?? '',
-					last_name: '',
+					first_name: words[0] ?? '',
+					last_name: words.length > 1 ? words[words.length - 1] : '',
 					profile_pic: person.profile_pic ?? null
 				}}
 				alt={label}

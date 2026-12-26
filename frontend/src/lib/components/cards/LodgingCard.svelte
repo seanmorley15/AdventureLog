@@ -95,7 +95,7 @@
 		if (!res.ok) {
 			console.log($t('transportation.transportation_delete_error'));
 		} else {
-			addToast('info', $t('transportation.transportation_deleted'));
+			addToast('success', $t('transportation.transportation_deleted'));
 			isWarningModalOpen = false;
 			dispatch('delete', lodging.id);
 		}
@@ -114,7 +114,7 @@
 			}
 		);
 		if (res.ok) {
-			addToast('info', $t('itinerary.item_remove_success'));
+			addToast('success', $t('itinerary.item_remove_success'));
 			dispatch('removeFromItinerary', itineraryItem);
 		} else {
 			addToast('error', $t('itinerary.item_remove_error'));

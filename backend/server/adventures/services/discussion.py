@@ -4,7 +4,7 @@ Comments on a collection.
 Two threads that never mix:
 
 - The private plan (``is_story=False``): members read it; the owner and editors
-  (including guest editors) write. Viewers read and do not write.
+  write. Viewers read and do not write.
 - The published story (``is_story=True``): readable with the story once the owner
   turns comments on. ``comment_access`` decides who writes: ``signed_in`` lets any
   signed-in reader comment, ``link_holders`` also lets guest links comment. Nobody

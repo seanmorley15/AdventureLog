@@ -10,7 +10,7 @@ from django.core.cache import cache
 from django.db import transaction
 from django.test import override_settings
 
-from adventures.models import Collection, CollectionGuestLink, Location, Notification
+from adventures.models import Collection, Location, Notification
 from adventures.services import notifications, travelers
 from adventures.tests.base import make_user
 from adventures.tests.travelers.helpers import TravelerTestBase, utc
@@ -36,6 +36,8 @@ class AddEditorMixin:
 
 
 @override_settings(SMTP_CONFIGURED=True, FRONTEND_URL='https://trips.example.com')
+
+
 class TravelerAddedEmailTests(AddEditorMixin, TravelerTestBase):
     def test_one_email_job_per_recipient_with_a_link_and_no_traveler_list(self):
         self._add_editor()
@@ -103,6 +105,8 @@ class TravelerAddedEmailTests(AddEditorMixin, TravelerTestBase):
 
 
 @override_settings(SMTP_CONFIGURED=True, FRONTEND_URL='https://trips.example.com')
+
+
 class EmailOptOutTests(AddEditorMixin, TravelerTestBase):
     """``email_trip_notifications``: on by default, a setting of your own account; off sends no trip e-mail."""
 
@@ -159,6 +163,8 @@ class EmailOptOutTests(AddEditorMixin, TravelerTestBase):
 
 
 @override_settings(SMTP_CONFIGURED=True)
+
+
 class RepeatedAdditionTests(TravelerTestBase):
     """
     Repeated additions do not spam: one e-mail an hour from the same person for the same trip. Every
@@ -255,21 +261,3 @@ class RepeatedAdditionTests(TravelerTestBase):
                 send_traveler_added_email_task.func(**job.args)
         send_traveler_added_email_task.func(**job.args)
         self.assertEqual([m.to for m in mail.outbox], [['editor@example.com']])
-
-    def test_a_guest_link_naming_the_owner_again_and_again_e_mails_once(self):
-        link = CollectionGuestLink.objects.create(collection=self.trip, role='editor', label='Grandma')
-        self.as_anonymous()
-        for day in (1, 2, 3):
-            response = self.client.post(
-                '/api/visits/',
-                {'location': str(self.hut.id), 'start_date': f'2026-06-0{day}T00:00:00Z',
-                 'traveler_uuids': [str(self.owner.uuid)]},
-                format='json', HTTP_X_GUEST_TOKEN=link.token,
-            )
-            self.assertEqual(response.status_code, 201, response.content)
-        # A guest link has no account, so only the place owner can be named; they are told each time.
-        self.assertEqual(Notification.objects.filter(user=self.owner).count(), 3)
-        self.assertEqual(self._sent(), 1)
-        # Named by the link, as on the trip's own pages.
-        self.assertEqual(set(Notification.objects.values_list('actor_name', flat=True)), {'Grandma'})
-

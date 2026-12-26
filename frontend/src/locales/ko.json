@@ -1433,14 +1433,10 @@
 	"invites": {
 		"accept": "수용하다",
 		"accept_failed": "초대를 수락하지 못했습니다",
-		"accepted": "허가를 초대하십시오",
-		"by": "~에 의해",
 		"decline": "감소",
 		"decline_failed": "초대를 거부하지 못했습니다",
 		"declined": "초대 거절",
-		"invited_on": "초대",
 		"no_invites": "초대하지 않습니다",
-		"no_invites_desc": "사용자가 귀하를 초대 할 수 있도록 프로필이 공개되어 있는지 확인하십시오.",
 		"pending_invites": "보류중인 초대",
 		"title": "초대",
 		"fetch_failed": "초대를 불러오지 못했습니다."
@@ -1560,11 +1556,9 @@
 		"copy_image_success": "이미지가 클립보드에 복사되었습니다.",
 		"download_image": "이미지 다운로드",
 		"download_success": "다운로드한 이미지 공유",
-		"modal_desc": "소셜 미디어에 공유할 수 있는 이미지를 만듭니다.",
 		"preview_loading": "미리보기 생성 중…",
 		"private_notice_collection": "이 컬렉션은 공개되지 않습니다. \nQR 코드와 링크는 귀하와 귀하가 컬렉션을 공유한 사람들에게만 작동합니다.",
 		"private_notice_location": "이 위치는 공개되지 않습니다. \nQR 코드와 링크는 귀하와 액세스 권한이 있는 사용자에게만 작동합니다.",
-		"share_externally": "외부로 공유",
 		"share_image_failed": "공유 이미지 생성에 실패하였습니다",
 		"share_native": "공유하다…",
 		"share_native_failed": "공유 실패"

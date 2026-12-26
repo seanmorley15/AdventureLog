@@ -1309,8 +1309,8 @@ export interface paths {
         put?: never;
         /**
          * Create a guest link
-         * @description Owner only. Anyone with the link can open the collection without an account, as an
-         *     `editor` or `viewer`, until it expires or is revoked. Returns the updated sharing
+         * @description Owner only. Anyone with the link can read the collection without an account until it
+         *     expires or is revoked. Changing it needs an account and an invite. Returns the updated sharing
          *     settings with the new link's `token`. Refused while the server has public access off
          *     (`ALLOW_PUBLIC_ACCESS`).
          */
@@ -5111,7 +5111,7 @@ export interface components {
             readonly added_by: unknown;
             /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
             readonly can_delete: boolean;
-            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner, editor or guest editor). Only the owner changes `is_public`. */
+            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner or editor). Only the owner changes `is_public`. */
             readonly can_edit: boolean;
             readonly city: components["schemas"]["City"] | null;
             readonly country: components["schemas"]["Country"] | null;
@@ -5855,7 +5855,6 @@ export interface components {
             id: string;
             /** @description Add `?guest=<token>` to the collection page address to use the link. */
             token: string;
-            role: components["schemas"]["CollectionRoleEnum"];
             label: string;
             /** Format: date-time */
             expires_at: string | null;
@@ -5866,8 +5865,6 @@ export interface components {
             is_active: boolean;
         };
         GuestLinkCreateRequest: {
-            /** @default viewer */
-            role: components["schemas"]["CollectionRoleEnum"];
             /** @default  */
             label: string;
             /**
@@ -6256,7 +6253,7 @@ export interface components {
             readonly added_by: unknown;
             /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
             readonly can_delete: boolean;
-            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner, editor or guest editor). Only the owner changes `is_public`. */
+            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner or editor). Only the owner changes `is_public`. */
             readonly can_edit: boolean;
             readonly city: components["schemas"]["City"] | null;
             readonly country: components["schemas"]["Country"] | null;
@@ -6375,7 +6372,7 @@ export interface components {
             readonly added_by: unknown;
             /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
             readonly can_delete: boolean;
-            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner, editor or guest editor). Only the owner changes `is_public`. */
+            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner or editor). Only the owner changes `is_public`. */
             readonly can_edit: boolean;
             /** Format: decimal */
             readonly price: string | null;
@@ -6416,7 +6413,7 @@ export interface components {
             readonly added_by: unknown;
             /** @description Whether you may delete the place: you own it, or you added it and it is still only yours. */
             readonly can_delete: boolean;
-            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner, editor or guest editor). Only the owner changes `is_public`. */
+            /** @description Whether you may change the place: you own it, or you can edit a collection it is in (owner or editor). Only the owner changes `is_public`. */
             readonly can_edit: boolean;
             readonly city: components["schemas"]["City"] | null;
             readonly country: components["schemas"]["Country"] | null;

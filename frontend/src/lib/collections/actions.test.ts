@@ -49,7 +49,6 @@ describe('collectionActions', () => {
 		expect(collectionActions(slim({ visibility: 'public' }), user(OWNER))).toEqual([
 			'edit',
 			'share',
-			'share_externally',
 			'copy_link',
 			'download_pdf',
 			'export_zip',
@@ -76,7 +75,7 @@ describe('collectionActions', () => {
 
 	it('gives a member (editor or viewer) no edit, share or delete, and lets them leave', () => {
 		expect(collectionActions(slim({ visibility: 'public' }), user(MEMBER))).toEqual([
-			'share_externally',
+			'share_image',
 			'download_pdf',
 			'download_ics',
 			'leave'
@@ -84,18 +83,12 @@ describe('collectionActions', () => {
 	});
 
 	it('gives a guest link or a public reader of the trip page share and PDF only', () => {
-		expect(collectionActions(opened(guestLink), null)).toEqual([
-			'share_externally',
-			'download_pdf'
-		]);
+		expect(collectionActions(opened(guestLink), null)).toEqual(['share_image', 'download_pdf']);
 		expect(collectionActions(opened(guestLink), user(STRANGER))).toEqual([
-			'share_externally',
+			'share_image',
 			'download_pdf'
 		]);
-		expect(collectionActions(opened(publicReader), null)).toEqual([
-			'share_externally',
-			'download_pdf'
-		]);
+		expect(collectionActions(opened(publicReader), null)).toEqual(['share_image', 'download_pdf']);
 	});
 
 	it('gives nothing for a list item the reader is not on (a public collection on a profile)', () => {

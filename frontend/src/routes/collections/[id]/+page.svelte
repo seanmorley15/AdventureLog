@@ -3,6 +3,7 @@
 	import { run } from 'svelte/legacy';
 
 	import type {
+		CollectionInvite,
 		Collection,
 		ContentImage,
 		Location,
@@ -29,7 +30,6 @@
 	import LinkItemsModal from '#lib/components/collections/LinkItemsModal.svelte';
 	import type { LinkScope } from '#lib/components/collections/LinkItemsModal.svelte';
 	import {
-		canBulkSelect,
 		defaultPlanDay,
 		keepTripVisit,
 		placementType,
@@ -84,6 +84,7 @@
 	import CheckCircleOutline from '~icons/mdi/check-circle-outline';
 	import SocialShareModal from '#lib/components/SocialShareModal.svelte';
 	import CollectionPdfDialog from '#lib/components/collections/CollectionPdfDialog.svelte';
+	import InviteCard from '#lib/components/collections/InviteCard.svelte';
 	import CollectionShareSheet, {
 		type ShareSheetTab
 	} from '#lib/components/collections/CollectionShareSheet.svelte';
@@ -629,7 +630,7 @@
 			!collection.audience.is_guest &&
 			!storyMode
 	);
-	// Owner, editor, or guest editor. Viewers and story readers change nothing.
+	// Owner or editor. Viewers, guest links and story readers change nothing.
 	let canModifyCollection = $derived(
 		(() => {
 			if (!collection || storyMode) return false;
@@ -657,8 +658,12 @@
 			return false;
 		})()
 	);
+	const ownerName = $derived.by(() => {
+		const owner = collection?.collaborators?.find((person) => person.is_owner);
+		return owner ? collaboratorDisplayName(owner) : '';
+	});
 	// Select mode and the wrap-up review end in bulk actions that need a signed-in member.
-	let canSelectItems = $derived(canBulkSelect(canModifyCollection, collection?.audience));
+	let canSelectItems = $derived(canModifyCollection);
 	// Anyone who can open the collection can export it. A story reader's PDF follows the story groups.
 	let canExportCollection = $derived(!!collection?.audience || canModifyCollection);
 	// The same actions as the collection's card (``collectionActions``). The owner previewing the
@@ -1016,8 +1021,21 @@
 	</div>
 {/snippet}
 
+{#snippet invitation(invite: CollectionInvite)}
+	<InviteCard {invite} {dateFormat} onDeclined={() => goto('/collections')} />
+{/snippet}
+
 {#if notFound}
-	<DetailNotFound title={$t('collections.not_found')} />
+	{#if data.invite}
+		<div class="mx-auto max-w-2xl px-3 py-8 sm:py-16">
+			{@render invitation(data.invite)}
+			<p class="mt-3 text-center text-sm text-base-content/70">{$t('invites.opens_after')}</p>
+		</div>
+	{:else if data.guestLinkFailed}
+		<DetailNotFound title={$t('share.link_off')} description={$t('share.link_off_text')} />
+	{:else}
+		<DetailNotFound title={$t('collections.not_found')} />
+	{/if}
 {/if}
 
 {#if isImageModalOpen && collection}
@@ -1248,6 +1266,9 @@
 				</a>
 			</div>
 		{/if}
+		{#if data.invite}
+			<div class="shrink-0 border-b border-base-300 p-3">{@render invitation(data.invite)}</div>
+		{/if}
 		<div class="min-h-0 flex-1">
 			<CollectionStory
 				{collection}
@@ -1263,6 +1284,18 @@
 	<div
 		class="flex h-[calc(100dvh-var(--navbar-height))] min-h-0 flex-col short:h-auto short:min-h-[calc(100dvh-var(--navbar-height))]"
 	>
+		{#if data.invite}
+			<div class="shrink-0 border-b border-base-300 p-3">{@render invitation(data.invite)}</div>
+		{:else if collection.audience?.is_guest}
+			<p
+				class="flex shrink-0 items-center gap-2 border-b border-base-300 bg-info/15 px-4 py-2 text-sm font-medium"
+			>
+				<EyeOutline class="h-4 w-4 shrink-0" />
+				{$t('share.guest_bar', {
+					values: { name: ownerName }
+				})}
+			</p>
+		{/if}
 		<header class="relative z-30 shrink-0 border-b border-base-300 bg-base-100">
 			{#if coverImage}
 				<div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -1358,7 +1391,7 @@
 						{#if canDo('share')}
 							<button
 								type="button"
-								class="btn btn-ghost btn-square max-sm:hidden"
+								class="btn btn-ghost btn-square"
 								title={$t('adventures.share')}
 								aria-label={$t('adventures.share')}
 								onclick={() => openShareSheet('people')}
@@ -1386,7 +1419,7 @@
 									{/if}
 									{#each collectionMenu as action (action)}
 										{#if action === 'edit'}
-											<!-- On a phone, Edit and Share are here instead of beside the menu. -->
+											<!-- On a phone, Edit is here instead of beside the menu. -->
 											<li class="sm:hidden">
 												<button
 													type="button"
@@ -1399,20 +1432,7 @@
 													{$t('adventures.edit_collection')}
 												</button>
 											</li>
-										{:else if action === 'share'}
-											<li class="sm:hidden">
-												<button
-													type="button"
-													onclick={() => {
-														close();
-														openShareSheet('people');
-													}}
-												>
-													<ShareVariant class="h-4 w-4 opacity-70" />
-													{$t('adventures.share')}
-												</button>
-											</li>
-										{:else if action === 'share_externally'}
+										{:else if action === 'share_image'}
 											<li>
 												<button
 													type="button"
@@ -1422,7 +1442,7 @@
 													}}
 												>
 													<ImageOutline class="h-4 w-4 opacity-70" />
-													{$t('social_share.share_externally')}
+													{$t('social_share.create_image')}
 												</button>
 											</li>
 										{:else if action === 'copy_link'}

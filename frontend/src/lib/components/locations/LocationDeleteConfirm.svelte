@@ -44,7 +44,7 @@
 	async function confirm() {
 		const result = await deleteLocation(target.id);
 		if (result.ok) {
-			addToast('info', $t('adventures.location_delete_success'));
+			addToast('success', $t('adventures.location_delete_success'));
 			ondeleted(target.id);
 		} else {
 			addToast('error', apiErrorMessage(result.error, $t('adventures.location_delete_failed')));

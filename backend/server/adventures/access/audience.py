@@ -8,8 +8,8 @@ call it instead of reading ``is_public`` or ``shared_with`` directly.
 - ``editor``: changes days, placements, notes, checklists, lodging, transport,
   day files, and the anchor. Not members, visibility, or delete.
 - ``viewer``: reads the private plan. Changes nothing.
-- A guest link carries the ``editor`` or ``viewer`` role for someone with no
-  account. A guest has no personal calendar.
+- A guest link lets someone with no account read the plan, as a ``viewer`` does.
+  Changing anything needs an account and an invite. A guest has no personal calendar.
 - ``public``: visibility is public, unlisted with the link secret, or signed-in
   and the reader is signed in. Receives the story payload only.
 
@@ -147,7 +147,7 @@ def resolve_audience(collection, user=None, *, guest_token=None, story_secret=No
         return Audience(role)
     link = guest_link_for(guest_token, collection)
     if link is not None:
-        return Audience(link.role, guest_link=link)
+        return Audience(VIEWER, guest_link=link)
     if collection.visibility == Collection.Visibility.SIGNED_IN and is_signed_in(user):
         return Audience(PUBLIC)
     if not can_read_published(user):
@@ -186,7 +186,7 @@ def audience_for_request(request, collection):
 
 
 def can_edit(request_or_user, collection):
-    """Owner, editor, or guest editor."""
+    """Owner or editor."""
     audience = _audience(request_or_user, collection)
     return bool(audience and audience.can_edit)
 
@@ -223,9 +223,9 @@ def member_collections_q(request_or_user, prefix='', *, editable=False):
             viewer_of = CollectionMember.objects.filter(user=user, role=VIEWER).values('collection_id')
             shared &= ~Q(**{f'{prefix}pk__in': viewer_of})
         q = owned | shared
-    if hasattr(request_or_user, 'META'):
+    if not editable and hasattr(request_or_user, 'META'):
         link = guest_link_for(guest_token_from_request(request_or_user))
-        if link is not None and (not editable or link.role == EDITOR):
+        if link is not None:
             q |= Q(**{f'{prefix}pk': link.collection_id})
     return q
 

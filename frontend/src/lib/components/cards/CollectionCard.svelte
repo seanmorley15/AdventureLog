@@ -116,7 +116,7 @@
 		if (await setArchived(collection.id, is_archived)) {
 			if (is_archived) {
 				const id = collection.id;
-				addToast('info', $t('adventures.archived_collection_message'), undefined, {
+				addToast('success', $t('adventures.archived_collection_message'), undefined, {
 					label: $t('collection.undo'),
 					run: async () => {
 						if (await setArchived(id, false)) dispatch('unarchive', id);
@@ -125,7 +125,7 @@
 				});
 				dispatch('archive', collection.id);
 			} else {
-				addToast('info', $t('adventures.unarchived_collection_message'));
+				addToast('success', $t('adventures.unarchived_collection_message'));
 				dispatch('unarchive', collection.id);
 			}
 		} else {
@@ -371,7 +371,7 @@
 											{$t('adventures.share')}
 										</button>
 									</li>
-								{:else if action === 'share_externally'}
+								{:else if action === 'share_image'}
 									<li>
 										<button
 											onclick={() => {
@@ -380,7 +380,7 @@
 											}}
 										>
 											<ImageOutline class="h-4 w-4" />
-											{$t('social_share.share_externally')}
+											{$t('social_share.create_image')}
 										</button>
 									</li>
 								{:else if action === 'copy_link'}

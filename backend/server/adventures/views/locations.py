@@ -269,16 +269,12 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
     @transaction.atomic
     def perform_create(self, serializer):
         collections = serializer.validated_data.get('collections', [])
-        if not collections and not self.request.user.is_authenticated:
-            raise PermissionDenied('A guest link can only add places to its collection.')
         ensure_can_add_to_collections(self.request, collections, 'location')
         # A place created inside a collection belongs to the collection owner,
         # including when a collaborator creates it. Their own map does not gain the pin.
-        # A guest link has no account, so nobody is recorded as having added it.
-        account = self.request.user if self.request.user.is_authenticated else None
         serializer.save(
             user=collections[0].user if collections else self.request.user,
-            created_by=account,
+            created_by=self.request.user,
         )
 
     def update(self, request, *args, **kwargs):
@@ -677,7 +673,7 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         the place with), the visits and uploads that would go with the original, and the plan placements
         removed. The same people may ask as may remove it.
         """
-        refuse_anonymous_preview(request, guest_reaches_lookup=True)
+        refuse_anonymous_preview(request)
         location = self.get_object()
         collection = self._readable_collection(request, collection_id)
         self._check_may_unlink(request, location, collection)

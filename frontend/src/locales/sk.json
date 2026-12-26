@@ -1387,7 +1387,6 @@
 		"no_people_found": "Nenašiel sa nikto. Osoby, ktoré už sú v zozname alebo boli pozvané, sa v zozname nezobrazujú; ostatných je možné pozvať, ak majú viditeľnosť profilu nastavenú na „Prihlásení používatelia“.",
 		"guest_links": "Odkazy pre hostí",
 		"guest_links_off": "Odkazy pre hostí sú na tomto serveri vypnuté: zbierky môžu otvárať iba používatelia s účtom.",
-		"guest_links_hint": "Ktokoľvek s odkazom pre hostí môže otvoriť súkromný plán aj bez účtu. Editori ho môžu upravovať.",
 		"guest_link": "Odkaz pre hostí",
 		"link_label": "Štítok",
 		"link_label_placeholder": "Rodina, cestovná skupina…",
@@ -1461,7 +1460,6 @@
 		"guest_link_copied": "Odkaz pre hosťov s kompletným plánom bol skopírovaný",
 		"story_link_readonly": "Príbeh len na čítanie",
 		"story_link_copied": "Odkaz na článok iba na čítanie bol skopírovaný",
-		"role_editor_warning": "Ktokoľvek s týmto odkazom môže zmeniť plán.",
 		"add_to_visits_choose": "Vyberte návštevy, ktorých sa {name} zúčastnil. Dotyčný bude upozornený a môže sa zo zoznamu sám odstrániť.",
 		"already_on_visit": "{name} je už na tejto návšteve",
 		"add_to_n_visits": "{count, plural, =0 {Pridať k návštevám} one {Pridať k # návšteve} other {Pridať k # návštevám}}"
@@ -1761,7 +1759,6 @@
 		"owned_by_collection_owner": "{owner} bude vlastniť toto miesto"
 	},
 	"invites": {
-		"accepted": "Pozvánka prijatá",
 		"accept_failed": "Nepodarilo sa prijať pozvánku",
 		"declined": "Pozvánka zamietnutá",
 		"decline_failed": "Nepodarilo sa zamietnuť pozvánku",
@@ -1770,9 +1767,6 @@
 		"no_invites": "Žiadne pozvánky",
 		"decline": "Zamietnuť",
 		"accept": "Prijať",
-		"invited_on": "Pozvaný dňa",
-		"no_invites_desc": "Uistite sa, že váš profil je verejný, aby vás mohli ostatní používatelia pozvať.",
-		"by": "cez",
 		"fetch_failed": "Nepodarilo sa načítať vaše pozvánky."
 	},
 	"strava": {
@@ -2011,11 +2005,9 @@
 		"copy_image_success": "Obrázok bol skopírovaný do schránky",
 		"download_image": "Stiahnite si obrázok",
 		"download_success": "Zdieľať stiahnutý obrázok",
-		"modal_desc": "Vytvorte zdieľateľný obrázok pre sociálne médiá.",
 		"preview_loading": "Generuje sa ukážka…",
 		"private_notice_collection": "Táto zbierka nie je verejná. QR kód a odkaz fungujú iba pre vás a ľudí, s ktorými zbierku zdieľate.",
 		"private_notice_location": "Toto miesto nie je verejné. QR kód a odkaz fungujú iba pre vás a používateľov s prístupom.",
-		"share_externally": "Zdieľať externe",
 		"share_image_failed": "Nepodarilo sa vytvoriť zdieľaný obrázok",
 		"share_native": "Zdieľať…",
 		"share_native_failed": "Zdieľanie zlyhalo"

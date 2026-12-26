@@ -1182,14 +1182,10 @@
 	"invites": {
 		"accept": "Pranoje",
 		"accept_failed": "Ftesa nuk u pranua",
-		"accepted": "Ftesa u pranua",
-		"by": "nga",
 		"decline": "Rënia",
 		"decline_failed": "Refuzimi i ftesës dështoi",
 		"declined": "Ftesa u refuzua",
-		"invited_on": "I ftuar në",
 		"no_invites": "Asnjë ftesë",
-		"no_invites_desc": "Sigurohuni që profili juaj të jetë publik në mënyrë që përdoruesit të mund t'ju ftojnë.",
 		"pending_invites": "Ftesat në pritje",
 		"title": "Fton"
 	},
@@ -1471,11 +1467,9 @@
 		"copy_image_success": "Imazhi u kopjua në kujtesën e fragmenteve",
 		"download_image": "Shkarko imazhin",
 		"download_success": "Ndani imazhin e shkarkuar",
-		"modal_desc": "Krijoni një imazh të ndashëm për mediat sociale.",
 		"preview_loading": "Po gjeneron pamje paraprake…",
 		"private_notice_collection": "Ky koleksion nuk është publik. Kodi QR dhe lidhja funksionojnë vetëm për ju dhe njerëzit me të cilët keni ndarë koleksionin.",
 		"private_notice_location": "Ky vend nuk është publik. Kodi QR dhe lidhja funksionojnë vetëm për ju dhe përdoruesit me akses.",
-		"share_externally": "Ndani nga jashtë",
 		"share_image_failed": "Dështoi në krijimin e imazhit të ndarjes",
 		"share_native": "Ndani…",
 		"share_native_failed": "Ndarja dështoi"

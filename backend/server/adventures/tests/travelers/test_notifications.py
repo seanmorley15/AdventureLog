@@ -7,12 +7,10 @@ import uuid
 from unittest.mock import patch
 
 from django.contrib.contenttypes.models import ContentType
-from django.core import mail
 from django.db import connection, transaction
-from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 
-from adventures.models import CollectionGuestLink, CollectionInvite, Location, Notification, Visit
+from adventures.models import CollectionInvite, Location, Notification, Visit
 from adventures.services import notifications, travelers
 from adventures.services.day_plan import get_day_by_index, place_object
 from adventures.services.location_collections import unlink_location
@@ -285,41 +283,6 @@ class ApiTests(NotificationTestBase):
         self.assertEqual(self.client.get('/api/account/').json()['unread_notification_count'], 1)
         self.client.post('/api/notifications/mark-read/', {}, format='json')
         self.assertEqual(self.client.get('/api/account/').json()['unread_notification_count'], 0)
-
-    def test_a_guest_link_naming_a_member_names_the_link_and_never_the_guest(self):
-        link = CollectionGuestLink.objects.create(collection=self.trip, role='editor', label='Camp friend')
-        self.as_anonymous()
-        response = self.client.post(
-            self._log_url(), {'traveler_uuids': [str(self.editor.uuid)]}, format='json', HTTP_X_GUEST_TOKEN=link.token,
-        )
-        self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(self.names(Visit.objects.get(pk=response.data['visit']['id'])), ['editor'])
-        note = self._notes(self.editor).get()
-        self.assertIsNone(note.actor_user)
-        # A guest link has no account; it is named by its label.
-        self.assertEqual(note.actor_name, 'Camp friend')
-        self.assertEqual(Notification.objects.count(), 1)  # the guest is not a person, and the owner default is silent
-        self.as_user(self.editor)
-        row = self.client.get('/api/notifications/').json()['results'][0]
-        self.assertEqual(row['actor']['name'], 'Camp friend')
-        self.assertIsNone(row['actor']['uuid'])
-        with override_settings(SMTP_CONFIGURED=True):
-            notifications.send_traveler_added_email(note)
-        self.assertTrue(mail.outbox[-1].body.startswith('Camp friend added you'))
-
-    def test_a_guest_logging_an_already_logged_stop_is_named_by_its_link(self):
-        visit = self._visit([self.owner], '2026-06-01T00:00:00Z')
-        self.stop.logged_visit = visit
-        self.stop.save()
-        link = CollectionGuestLink.objects.create(collection=self.trip, role='editor', label='Grandma')
-        self.as_anonymous()
-        response = self.client.post(
-            self._log_url(), {'traveler_uuids': [str(self.viewer.uuid)]}, format='json',
-            HTTP_X_GUEST_TOKEN=link.token,
-        )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(Notification.objects.get(user=self.viewer).actor_name, 'Grandma')
-        self.assertEqual(self.names(visit), ['owner', 'viewer'])
 
 
 class CleanupTests(NotificationTestBase):

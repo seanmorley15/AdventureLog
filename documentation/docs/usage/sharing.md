@@ -13,9 +13,19 @@ Invite another user on your server to a collection as:
 - an **Editor**, who can change days, locations, notes, bookings, and files, or
 - a **Viewer**, who can read the whole plan.
 
+They can accept on their dashboard, under **Collections**, or by opening the link to the collection.
+
+New accounts are private, so you may not find someone who just signed up. Choose **Copy instructions to send** and pass them on: they explain which profile setting to change.
+
 ### Guest links
 
-A **guest link** opens the private plan without an account. Give each link a label, an optional expiry date, and a role, and revoke it with one click when it's no longer needed.
+A **guest link** lets someone view the private plan without an account. Guests can't change anything: to let someone edit, [invite them](#invite-people) instead, which needs an account. Give each link a label and an optional expiry date, and turn it off when it's no longer needed.
+
+Guests see who shared the collection with them and can open the locations, lodging and transportation in it, but nothing else of yours, and never who was on a visit.
+
+### Share image
+
+**Create share image** makes a picture of the collection to post or send, as a square, a story, or a landscape.
 
 ### Comments and activity
 

@@ -1365,7 +1365,6 @@
 		"no_people_found": "Niemand gevonden. Mensen die al in de collectie zijn of al zijn uitgenodigd worden niet genoemd en anderen kunnen worden uitgenodigd wanneer hun Profielzichtbaarheid is ingesteld op Aangemelde gebruikers.",
 		"guest_links": "Gastlinks",
 		"guest_links_off": "Gastlinks zijn uitgeschakeld in deze server: alleen mensen met een account kunnen collecties openen.",
-		"guest_links_hint": "Iedereen met een gastlink kan het privéplan openen zonder account. Bewerkers kunnen het aanpassen.",
 		"guest_link": "Gastlink",
 		"link_label": "Label",
 		"link_label_placeholder": "Familie, reisgroep…",
@@ -1439,7 +1438,6 @@
 		"guest_link_copied": "Gastlink voor volledig plan gekopieerd",
 		"story_link_readonly": "Alleen-lezen verhaal",
 		"story_link_copied": "Link naar alleen-lezen verhaal gekopieerd",
-		"role_editor_warning": "Iedereen met deze link kan het plan wijzigen.",
 		"add_to_visits_choose": "Kies de bezoeken waaraan {name} deelnam. Ze ontvangen een melding en kunnen zichzelf wissen.",
 		"already_on_visit": "{name} neemt al deel",
 		"add_to_n_visits": "{count, plural, =0 {Toevoegen aan bezoeken} one {Voeg toe aan # bezoek} other {Voeg toe aan # bezoeken}}"
@@ -1764,14 +1762,10 @@
 	"invites": {
 		"accept": "Accepteren",
 		"accept_failed": "Kan uitnodigen niet accepteren",
-		"accepted": "Nodig geaccepteerd uit",
-		"by": "door",
 		"decline": "Afslaan",
 		"decline_failed": "Kan uitnodigen niet achteruitgaan",
 		"declined": "Uitnodiging weigeren",
-		"invited_on": "Uitgenodigd",
 		"no_invites": "Geen uitnodigingen",
-		"no_invites_desc": "Zorg ervoor dat uw profiel openbaar is, zodat gebruikers u kunnen uitnodigen.",
 		"pending_invites": "In afwachting van uitnodigingen",
 		"title": "Uitnodigingen",
 		"fetch_failed": "Kon uw uitnodigingen niet laden."
@@ -2012,11 +2006,9 @@
 		"copy_image_success": "Afbeelding gekopieerd naar klembord",
 		"download_image": "Afbeelding downloaden",
 		"download_success": "Deel gedownloade afbeelding",
-		"modal_desc": "Creëer een deelbare afbeelding voor sociale media.",
 		"preview_loading": "Voorbeeld genereren…",
 		"private_notice_collection": "Deze collectie is niet openbaar. De QR-code en link werken alleen voor u en de mensen met wie u de collectie hebt gedeeld.",
 		"private_notice_location": "Deze locatie is niet openbaar. De QR-code en link werken alleen voor u en gebruikers met toegang.",
-		"share_externally": "Extern delen",
 		"share_image_failed": "Kan gedeelde afbeelding niet genereren",
 		"share_native": "Deel…",
 		"share_native_failed": "Delen is mislukt"

@@ -1,30 +1,13 @@
 import type { PageServerLoad } from './$types';
-const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 import type { Lodging } from '#lib/types.js';
-const endpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
+import { djangoSessionJson } from '#lib/server/django-auth.js';
+import { GUEST_COOKIE } from '#lib/server/django-proxy.js';
 
 export const load = (async (event) => {
-	const id = event.params as { id: string };
-	let request = await fetch(`${endpoint}/api/lodgings/${id.id}/`, {
-		headers: {
-			Cookie: `sessionid=${event.cookies.get('sessionid')}`
-		},
-		credentials: 'include'
+	// Someone reading a collection through a guest link opens what is in it, as on the location page.
+	const guestToken = event.cookies.get(GUEST_COOKIE);
+	const lodging = await djangoSessionJson<Lodging>(event, `/api/lodgings/${event.params.id}/`, {
+		headers: guestToken ? { 'X-Guest-Token': guestToken } : {}
 	});
-	if (!request.ok) {
-		console.error('Failed to fetch lodging ' + id.id);
-		return {
-			props: {
-				lodging: null
-			}
-		};
-	} else {
-		let lodging = (await request.json()) as Lodging;
-
-		return {
-			props: {
-				lodging
-			}
-		};
-	}
+	return { props: { lodging } };
 }) satisfies PageServerLoad;

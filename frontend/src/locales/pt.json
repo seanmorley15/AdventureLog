@@ -989,14 +989,10 @@
 	"invites": {
 		"accept": "Aceitar",
 		"accept_failed": "Falha ao aceitar o convite",
-		"accepted": "Convite aceito",
-		"by": "por",
 		"decline": "Declínio",
 		"decline_failed": "Falha ao recusar o convite",
 		"declined": "Convite recusado",
-		"invited_on": "Convidado para",
 		"no_invites": "Nenhum convite",
-		"no_invites_desc": "Certifique-se de que seu perfil seja público para que os utilizadores possam convidá-lo.",
 		"pending_invites": "Convites pendentes",
 		"title": "Convites",
 		"fetch_failed": "Não pude carregar os seus convites."
@@ -1823,7 +1819,6 @@
 		"story_is_live_public": "A história é publicada. Qualquer pessoa a pode ler nesta ligação.",
 		"group_place_details": "Descrições de localização, ligações, e classificações",
 		"group_coordinates": "Pinos e endereços da localização",
-		"guest_links_hint": "Qualquer pessoa com uma ligação de convidado pode abrir o plano privado sem ter uma conta. Os editores podem modifica-lo.",
 		"story_hint": "Uma história publicada é uma página de só-leitura. Nunca mostra os grupos escondidos em baixo.",
 		"visibility_unlisted_hint": "Qualquer pessoa com uma ligação de história. Não é listada no seu perfil.",
 		"public_links_off": "As histórias não listadas e públicas estão desligadas neste servidor. Para qualquer pessoa com sessão inciada vai continuar disponível.",
@@ -1865,7 +1860,6 @@
 		"add_to_visits_done": "Adicionado {name} a {visits, plural, one {# visita} other {# visitas}}.",
 		"remove_member_confirm": "{name} vai perder o acesso a esta viagem. Todos os outros mantêm as localizações e as suas visitas.",
 		"remove_member_keeps": "{name} mantém a sua própria cópia da {count, plural, one {# localização} other {# localizações}} que visitou.",
-		"role_editor_warning": "Qualquer pessoa com esta ligação pode alterar o plano.",
 		"add_to_visits_choose": "Escolha as visitas em que {name} esteve. Elas são notificadas e podem remover-se a elas próprias.",
 		"add_to_visits_none": "Não existem visitas registadas {name} ainda não está ligado.",
 		"remove_member_uploads": "{count, plural, one {# foto, ficheiro ou atividade} other {# fotos, ficheiros ou atividades}} adicionados por outras pessoas vão ser apagados com as visitas {name} era o único lá."
@@ -1879,11 +1873,9 @@
 		"copy_image_success": "Imagem copiada para a área de transferência",
 		"download_image": "Descarregar Imagem",
 		"download_success": "Partilhar imagem descarregada",
-		"modal_desc": "Crie uma imagem partilhável para médias sociais.",
 		"preview_loading": "Gerando visualização…",
 		"private_notice_collection": "Esta coleção não é pública. O código QR e o link funcionam apenas para si e para as pessoas com quem partilhou a coleção.",
 		"private_notice_location": "Este local não é público. O código QR e o link funcionam apenas para si e utilizadores com acesso.",
-		"share_externally": "Partilhar externamente",
 		"share_image_failed": "Falha ao gerar imagem partilhada",
 		"share_native": "Partilhar…",
 		"share_native_failed": "Falha na partilha"

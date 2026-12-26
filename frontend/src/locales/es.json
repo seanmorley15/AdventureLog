@@ -1312,14 +1312,10 @@
 	"invites": {
 		"accept": "Aceptar",
 		"accept_failed": "No se pudo aceptar la invitación",
-		"accepted": "Invite aceptado",
-		"by": "por",
 		"decline": "Rechazar",
 		"decline_failed": "No se pudo rechazar la invitación",
 		"declined": "Invitación disminuyó",
-		"invited_on": "Invitado",
 		"no_invites": "Sin invitaciones",
-		"no_invites_desc": "Asegúrese de que su perfil sea público para que los usuarios puedan invitarlo.",
 		"pending_invites": "Invitaciones pendientes",
 		"title": "Invitaciones"
 	},
@@ -1435,11 +1431,9 @@
 		"copy_image_success": "Imagen copiada al portapapeles",
 		"download_image": "Descargar imagen",
 		"download_success": "Compartir imagen descargada",
-		"modal_desc": "Crea una imagen que se pueda compartir en las redes sociales.",
 		"preview_loading": "Generando vista previa…",
 		"private_notice_collection": "Esta colección no es pública. El código QR y el enlace solo funcionan para ti y las personas con las que has compartido la colección.",
 		"private_notice_location": "Esta ubicación no es pública. El código QR y el enlace solo funcionan para usted y los usuarios con acceso.",
-		"share_externally": "Compartir externamente",
 		"share_image_failed": "No se pudo generar la imagen para compartir",
 		"share_native": "Compartir…",
 		"share_native_failed": "Error al compartir"

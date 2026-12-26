@@ -7,7 +7,6 @@ import {
 	dayStopNumbers,
 	initialPlanDay,
 	planPins,
-	canBulkSelect,
 	recordedVisit,
 	initialTravelers,
 	rememberedOnTrip,
@@ -503,15 +502,6 @@ describe('dayStopNumbers', () => {
 			['c', 3]
 		]);
 		expect([...dayStopNumbers(trip, 2)]).toEqual([['other', 1]]);
-	});
-});
-
-describe('canBulkSelect', () => {
-	it('is for members who can edit, never a guest link', () => {
-		expect(canBulkSelect(true, { is_guest: false })).toBe(true);
-		expect(canBulkSelect(true, undefined)).toBe(true);
-		expect(canBulkSelect(true, { is_guest: true })).toBe(false);
-		expect(canBulkSelect(false, { is_guest: false })).toBe(false);
 	});
 });
 

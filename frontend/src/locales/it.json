@@ -1254,14 +1254,10 @@
 	"invites": {
 		"accept": "Accettare",
 		"accept_failed": "Impossibile accettare l'invito",
-		"accepted": "Invito accettato",
-		"by": "di",
 		"decline": "Declino",
 		"decline_failed": "Non ha rifiutato l'invito",
 		"declined": "Invito è diminuito",
-		"invited_on": "Invitato su",
 		"no_invites": "Nessun invito",
-		"no_invites_desc": "Assicurati che il tuo profilo sia pubblico in modo che gli utenti possano invitarti.",
 		"pending_invites": "In sospeso inviti",
 		"title": "Inviti"
 	},
@@ -1377,11 +1373,9 @@
 		"copy_image_success": "Immagine copiata negli appunti",
 		"download_image": "Scarica immagine",
 		"download_success": "Condividi l'immagine scaricata",
-		"modal_desc": "Crea un'immagine condivisibile per i social media.",
 		"preview_loading": "Generazione dell'anteprima…",
 		"private_notice_collection": "Questa raccolta non è pubblica. \nIl codice QR e il collegamento funzionano solo per te e per le persone con cui hai condiviso la raccolta.",
 		"private_notice_location": "Questa posizione non è pubblica. \nIl codice QR e il collegamento funzionano solo per te e per gli utenti con accesso.",
-		"share_externally": "Condividi esternamente",
 		"share_image_failed": "Impossibile generare l'immagine condivisa",
 		"share_native": "Condividere…",
 		"share_native_failed": "Condivisione non riuscita"

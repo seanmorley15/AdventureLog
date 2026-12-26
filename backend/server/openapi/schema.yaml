@@ -85,7 +85,7 @@ info:
     numbered days (`/api/collections/{id}/days/`) and **itinerary items** that place a location,
     lodging, transportation, note or checklist on a day, in the trip-wide list, or in Ideas
     (`/api/collections/{id}/itinerary-items/`). Collections can be shared with other users
-    (roles `editor` and `viewer`) and through guest links.
+    (roles `editor` and `viewer`) and, to read them, through guest links.
 
     ## Uploads and downloads
 
@@ -4758,8 +4758,8 @@ paths:
     post:
       operationId: collections_create_guest_link
       description: |-
-        Owner only. Anyone with the link can open the collection without an account, as an
-        `editor` or `viewer`, until it expires or is revoked. Returns the updated sharing
+        Owner only. Anyone with the link can read the collection without an account until it
+        expires or is revoked. Changing it needs an account and an invite. Returns the updated sharing
         settings with the new link's `token`. Refused while the server has public access off
         (`ALLOW_PUBLIC_ACCESS`).
       summary: Create a guest link
@@ -15938,8 +15938,7 @@ components:
         can_edit:
           type: boolean
           description: 'Whether you may change the place: you own it, or you can edit
-            a collection it is in (owner, editor or guest editor). Only the owner
-            changes `is_public`.'
+            a collection it is in (owner or editor). Only the owner changes `is_public`.'
           readOnly: true
         city:
           allOf:
@@ -17513,8 +17512,6 @@ components:
           type: string
           description: Add `?guest=<token>` to the collection page address to use
             the link.
-        role:
-          $ref: '#/components/schemas/CollectionRoleEnum'
         label:
           type: string
         expires_at:
@@ -17537,15 +17534,10 @@ components:
       - is_active
       - label
       - revoked_at
-      - role
       - token
     GuestLinkCreateRequest:
       type: object
       properties:
-        role:
-          allOf:
-          - $ref: '#/components/schemas/CollectionRoleEnum'
-          default: viewer
         label:
           type: string
           default: ''
@@ -18360,8 +18352,7 @@ components:
         can_edit:
           type: boolean
           description: 'Whether you may change the place: you own it, or you can edit
-            a collection it is in (owner, editor or guest editor). Only the owner
-            changes `is_public`.'
+            a collection it is in (owner or editor). Only the owner changes `is_public`.'
           readOnly: true
         city:
           allOf:
@@ -18665,8 +18656,7 @@ components:
         can_edit:
           type: boolean
           description: 'Whether you may change the place: you own it, or you can edit
-            a collection it is in (owner, editor or guest editor). Only the owner
-            changes `is_public`.'
+            a collection it is in (owner or editor). Only the owner changes `is_public`.'
           readOnly: true
         price:
           type: string
@@ -18811,8 +18801,7 @@ components:
         can_edit:
           type: boolean
           description: 'Whether you may change the place: you own it, or you can edit
-            a collection it is in (owner, editor or guest editor). Only the owner
-            changes `is_public`.'
+            a collection it is in (owner or editor). Only the owner changes `is_public`.'
           readOnly: true
         city:
           allOf:

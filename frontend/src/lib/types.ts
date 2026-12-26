@@ -175,7 +175,6 @@ export type CollectionAudience = {
 export type CollectionGuestLink = {
 	id: string;
 	token: string;
-	role: 'editor' | 'viewer';
 	label: string;
 	expires_at: string | null;
 	revoked_at: string | null;

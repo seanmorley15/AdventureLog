@@ -788,14 +788,10 @@
 	"invites": {
 		"accept": "Acceptar",
 		"accept_failed": "No s'ha pogut acceptar la invitació",
-		"accepted": "S'ha acceptat la invitació",
-		"by": "per",
 		"decline": "Declinar",
 		"decline_failed": "No s'ha pogut rebutjar la invitació",
 		"declined": "S'ha rebutjat la invitació",
-		"invited_on": "Convidat a",
 		"no_invites": "No hi ha invitacions",
-		"no_invites_desc": "Assegureu-vos que el vostre perfil sigui públic perquè els usuaris us puguin convidar.",
 		"pending_invites": "Invitacions pendents",
 		"title": "Convida"
 	},
@@ -1248,11 +1244,9 @@
 		"copy_image_success": "La imatge s'ha copiat al porta-retalls",
 		"download_image": "Descarrega la imatge",
 		"download_success": "Comparteix la imatge baixada",
-		"modal_desc": "Creeu una imatge compartible per a les xarxes socials.",
 		"preview_loading": "S'està generant la vista prèvia...",
 		"private_notice_collection": "Aquesta col·lecció no és pública. \nEl codi QR i l'enllaç només funcionen per a tu i les persones amb qui has compartit la col·lecció.",
 		"private_notice_location": "Aquesta ubicació no és pública. \nEl codi QR i l'enllaç només funcionen per a tu i els usuaris amb accés.",
-		"share_externally": "Comparteix externament",
 		"share_image_failed": "No s'ha pogut generar la imatge compartida",
 		"share_native": "Comparteix...",
 		"share_native_failed": "No s'ha pogut compartir"

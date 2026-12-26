@@ -1254,14 +1254,10 @@
 	"invites": {
 		"accept": "Akseptere",
 		"accept_failed": "Kunne ikke godta invitasjon",
-		"accepted": "Inviter akseptert",
-		"by": "ved",
 		"decline": "Avslå",
 		"decline_failed": "Kunne ikke avvise invitasjon",
 		"declined": "Invitasjonen avvist",
-		"invited_on": "Invitert videre",
 		"no_invites": "Ingen invitasjoner",
-		"no_invites_desc": "Forsikre deg om at profilen din er offentlig slik at brukere kan invitere deg.",
 		"pending_invites": "I påvente av invitasjoner",
 		"title": "Inviterer"
 	},
@@ -1377,11 +1373,9 @@
 		"copy_image_success": "Bilde kopiert til utklippstavlen",
 		"download_image": "Last ned bilde",
 		"download_success": "Del bilde lastet ned",
-		"modal_desc": "Lag et bilde som kan deles for sosiale medier.",
 		"preview_loading": "Genererer forhåndsvisning …",
 		"private_notice_collection": "Denne samlingen er ikke offentlig. \nQR-koden og lenken fungerer bare for deg og personer du har delt samlingen med.",
 		"private_notice_location": "Denne plasseringen er ikke offentlig. \nQR-koden og lenken fungerer kun for deg og brukere med tilgang.",
-		"share_externally": "Del eksternt",
 		"share_image_failed": "Kunne ikke generere delbilde",
 		"share_native": "Dele…",
 		"share_native_failed": "Deling mislyktes"

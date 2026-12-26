@@ -36,24 +36,21 @@ class RoleTests(AudienceTestBase):
         self.assertEqual(resolve_audience(self.trip, self.viewer).role, 'viewer')
         self.assertIsNone(resolve_audience(self.trip, self.stranger))
 
-    def test_editor_and_guest_editor_can_move_an_item(self):
+    def test_editor_can_move_an_item(self):
         self.as_user(self.editor)
         self.assertEqual(self.move_stop(2).status_code, 200)
-
-        link = CollectionGuestLink.objects.create(collection=self.trip, role='editor')
-        self.as_anonymous()
-        response = self.move_stop(3, HTTP_X_GUEST_TOKEN=link.token)
-        self.assertEqual(response.status_code, 200, response.content)
         self.stop.refresh_from_db()
-        self.assertEqual(self.stop.day.index, 3)
+        self.assertEqual(self.stop.day.index, 2)
 
-    def test_viewer_guest_viewer_and_public_reader_cannot_move_an_item(self):
+    def test_viewer_guest_link_and_public_reader_cannot_move_an_item(self):
         self.as_user(self.viewer)
         self.assertIn(self.move_stop().status_code, (403, 404))
 
-        link = CollectionGuestLink.objects.create(collection=self.trip, role='viewer')
+        # A link made for editing before links became view only does not edit either.
         self.as_anonymous()
-        self.assertIn(self.move_stop(HTTP_X_GUEST_TOKEN=link.token).status_code, (401, 403, 404))
+        for role in ('viewer', 'editor'):
+            link = CollectionGuestLink.objects.create(collection=self.trip, role=role)
+            self.assertIn(self.move_stop(HTTP_X_GUEST_TOKEN=link.token).status_code, (401, 403, 404))
 
         with override_settings(ALLOW_PUBLIC_ACCESS=True):
             self.publish('public')
@@ -90,7 +87,7 @@ class RoleTests(AudienceTestBase):
         )
         self.assertEqual(self.client.get(url, HTTP_X_GUEST_TOKEN=expired.token).status_code, 404)
 
-    def test_guest_editor_cannot_change_visibility_members_or_delete(self):
+    def test_guest_link_cannot_change_visibility_members_or_delete(self):
         link = CollectionGuestLink.objects.create(collection=self.trip, role='editor')
         self.as_anonymous()
         headers = {'HTTP_X_GUEST_TOKEN': link.token}
@@ -128,11 +125,11 @@ class RoleTests(AudienceTestBase):
 
     def test_owner_creates_several_guest_links_and_revokes_one(self):
         self.as_user(self.owner)
-        first = self.client.post(f'/api/collections/{self.trip.id}/guest-links/', {'role': 'viewer'}, format='json')
+        first = self.client.post(f'/api/collections/{self.trip.id}/guest-links/', {}, format='json')
         self.assertEqual(first.status_code, 201, first.content)
         second = self.client.post(
             f'/api/collections/{self.trip.id}/guest-links/',
-            {'role': 'editor', 'expires_at': (timezone.now() + timedelta(days=3)).isoformat()},
+            {'expires_at': (timezone.now() + timedelta(days=3)).isoformat()},
             format='json',
         )
         links = second.json()['guest_links']

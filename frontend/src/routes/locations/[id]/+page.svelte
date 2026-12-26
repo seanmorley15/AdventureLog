@@ -721,7 +721,7 @@
 										}}
 									>
 										<ImageOutline class="h-4 w-4" />
-										{$t('social_share.share_externally')}
+										{$t('social_share.create_image')}
 									</button>
 								</li>
 							{:else if action === 'delete'}

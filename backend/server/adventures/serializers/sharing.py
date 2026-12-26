@@ -19,7 +19,6 @@ class MemberRoleSerializer(serializers.Serializer):
 
 
 class GuestLinkCreateSerializer(serializers.Serializer):
-    role = serializers.ChoiceField(choices=ROLES, default='viewer')
     label = serializers.CharField(required=False, allow_blank=True, default='', max_length=100)
     expires_at = serializers.DateTimeField(
         required=False, allow_null=True, help_text='When the link stops working. Must be in the future.'
@@ -177,7 +176,6 @@ class SharingInviteSerializer(_PersonSerializer):
 class GuestLinkSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     token = serializers.CharField(help_text='Add `?guest=<token>` to the collection page address to use the link.')
-    role = serializers.ChoiceField(choices=ROLES)
     label = serializers.CharField(allow_blank=True)
     expires_at = serializers.DateTimeField(allow_null=True)
     revoked_at = serializers.DateTimeField(allow_null=True)

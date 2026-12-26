@@ -1122,7 +1122,6 @@
 		"see_shared": "See {count} shared with you",
 		"invites_need_profile": "Your profile is private, so people can't find you to invite you.",
 		"profile_settings": "Profile settings",
-		"invited_by": "Invited by {name} on {date}",
 		"more_options": "More options",
 		"end_date_missing": "Choose an end date.",
 		"start_date_missing": "Choose a start date.",
@@ -1564,7 +1563,7 @@
 		"cancel_invite": "Cancel invite",
 		"new_link": "New link",
 		"create_and_copy": "Create and copy link",
-		"inactive_links": "{count, plural, one {# link has} other {# links have}} expired or been revoked.",
+		"inactive_links": "{count, plural, one {# link has} other {# links have}} expired or been turned off.",
 		"visibility_private_short": "Only people on the People tab",
 		"visibility_unlisted_short": "Anyone with the link",
 		"visibility_signed_in_short": "Anyone signed in to this server",
@@ -1599,11 +1598,11 @@
 		"remove_member_uploads": "{count, plural, one {# photo, file or activity} other {# photos, files or activities}} added by other people will be deleted with the visits {name} was the only one on.",
 		"shared_with": "Shared With",
 		"revoke_invite": "Revoke Invite",
-		"send_invite": "Send Invite",
+		"send_invite": "Send invite",
 		"available": "Available",
 		"pending": "Pending",
-		"invite_revoked": "Invite Revoked",
-		"invite_sent": "Invite Sent",
+		"invite_revoked": "Invite canceled",
+		"invite_sent": "Invite sent",
 		"people": "People",
 		"people_hint": "People and guest links here see the full private plan, including costs, confirmation numbers, and files.",
 		"role": "Role",
@@ -1616,10 +1615,10 @@
 		"invite": "Invite",
 		"search_people": "Search by name or username",
 		"searching": "Searching…",
-		"no_people_found": "No one found. People already in the collection or already invited are not listed. They need their profile set to 'Signed-in users' to be invited.",
+		"no_people_found": "No one found. They may already be here or invited, or their profile is private.",
 		"guest_links": "Guest links",
 		"guest_links_off": "Guest links are turned off on this server: only people with an account can open collections.",
-		"guest_links_hint": "Anyone with a guest link can open the private plan without an account. Editors can change it.",
+		"guest_links_view_only": "Anyone with a guest link can view the private plan without an account. To let someone edit it, invite them instead.",
 		"guest_link_full_plan": "Full plan (guest link)",
 		"guest_link_copied": "Full plan guest link copied",
 		"story_link_readonly": "Read-only story",
@@ -1628,7 +1627,6 @@
 		"reset_link_title": "Reset the unlisted link?",
 		"reset_link_warning": "People with the current link will lose access.",
 		"link_reset_done": "New link ready. The old link no longer works.",
-		"role_editor_warning": "Anyone with this link can change the plan.",
 		"link_label": "Label",
 		"link_label_placeholder": "Family, travel group…",
 		"expires_after": "Expires after",
@@ -1690,11 +1688,21 @@
 		"private_from_story": "Hide from the published story",
 		"add_to_visits_choose": "Choose the visits {name} was on. They are notified and can remove themselves.",
 		"already_on_visit": "{name} is already on it",
-		"add_to_n_visits": "{count, plural, =0 {Add to visits} one {Add to # visit} other {Add to # visits}}"
+		"add_to_n_visits": "{count, plural, =0 {Add to visits} one {Add to # visit} other {Add to # visits}}",
+		"link_off": "This link no longer works",
+		"link_off_text": "It has expired or was turned off. Ask the person who sent it for a new one.",
+		"guest_bar": "Shared with you by {name}. View only.",
+		"role_changed_editor": "{name} is now an editor.",
+		"role_changed_viewer": "{name} is now a viewer.",
+		"turn_off": "Turn off",
+		"turn_off_link": "Turn off this link?",
+		"turn_off_link_warning": "Anyone who has it loses access.",
+		"link_turned_off": "Link turned off.",
+		"copy_instructions": "Copy instructions to send",
+		"instructions_copied": "Instructions copied. Send them to the person you want to invite.",
+		"invite_instructions": "I'd like to invite you to “{name}” on AdventureLog. To let me find you, open {url} and set “Profile visibility” to “Signed-in users”. Then tell me your username."
 	},
 	"social_share": {
-		"share_externally": "Share Externally",
-		"modal_desc": "Create a shareable image for social media.",
 		"aspect_square": "Square",
 		"aspect_story": "Story",
 		"aspect_landscape": "Landscape",
@@ -1708,8 +1716,9 @@
 		"share_image_failed": "Failed to generate share image",
 		"download_success": "Share image downloaded",
 		"private_notice_collection": "This collection is not public. The QR code and link only work for you and people you've shared the collection with.",
-		"private_notice_location": "This location is not public. The QR code and link only work for you and users with access.",
-		"unlisted_notice_collection": "This collection is unlisted. Anyone with this link or QR code can read its story."
+		"private_notice_location": "This location is not public, so its QR code only works for you and people you share it with. To let anyone open it, edit the location and turn on Public.",
+		"unlisted_notice_collection": "This collection is unlisted. Anyone with this link or QR code can read its story.",
+		"create_image": "Create share image"
 	},
 	"profile": {
 		"member_since": "Member since",
@@ -1856,7 +1865,6 @@
 		"step_world_text": "Tick off countries, regions and cities.",
 		"countries_explored": "{count, plural, one {# country} other {# countries}} explored",
 		"new_location": "New Location",
-		"invites_waiting": "{count, plural, one {# invite} other {# invites}} to a collection waiting for your answer",
 		"coming_up": "Also coming up"
 	},
 	"images": {
@@ -2115,19 +2123,18 @@
 		"my_locations": "My Locations"
 	},
 	"invites": {
-		"accepted": "Invite accepted",
 		"accept_failed": "Failed to accept invite",
 		"declined": "Invite declined",
 		"decline_failed": "Failed to decline invite",
 		"title": "Invites",
 		"pending_invites": "Pending Invites",
 		"no_invites": "No invites",
-		"no_filters": "Invites have no filters.",
 		"decline": "Decline",
 		"accept": "Accept",
-		"invited_on": "Invited on",
-		"no_invites_desc": "Set your profile visibility to 'Signed-in users' in Settings so people can invite you.",
-		"by": "by"
+		"invited_you": "{name} invited you to “{collection}”",
+		"joined": "You joined “{name}”.",
+		"declined_name": "Invitation to “{name}” declined.",
+		"opens_after": "The collection opens once you accept."
 	},
 	"strava": {
 		"strava_integration_desc": "Connect to Strava to easily import your activities into locations and visits",
@@ -2336,7 +2343,9 @@
 		"first_stop_title": "Where are you going first?",
 		"first_stop_desc": "Search for a place and choose its day. You can always move it later.",
 		"first_stop_or": "Or start with",
-		"show_day_on_map": "Show Day {n} on the map"
+		"show_day_on_map": "Show Day {n} on the map",
+		"ideas_desc_read": "Locations and plans that are not on a day yet.",
+		"trip_wide_empty_read": "Nothing here yet."
 	},
 	"collections": {
 		"not_found": "Collection Not Found",

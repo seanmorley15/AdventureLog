@@ -187,11 +187,12 @@ def generate_guest_token():
     return secrets.token_urlsafe(32)
 
 class CollectionGuestLink(models.Model):
-    """A link that lets someone without an account read or edit the private plan."""
+    """A link that lets someone without an account read the private plan."""
 
     id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, primary_key=True)
     collection = models.ForeignKey(Collection, on_delete=models.CASCADE, related_name='guest_links')
     token = models.CharField(max_length=64, unique=True, default=generate_guest_token, editable=False)
+    # Not read any more: every guest link is view only, also those once made for editing.
     role = models.CharField(max_length=10, choices=CollectionMember.Role.choices, default=CollectionMember.Role.VIEWER)
     label = models.CharField(max_length=100, blank=True, default='')
     expires_at = models.DateTimeField(blank=True, null=True)

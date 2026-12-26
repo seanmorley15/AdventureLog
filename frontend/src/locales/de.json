@@ -1365,7 +1365,6 @@
 		"no_people_found": "Es wurde niemand gefunden. Personen, die bereits in der Sammlung enthalten sind oder bereits eingeladen wurden, werden nicht aufgeführt. Andere Personen können eingeladen werden, sobald die Sichtbarkeit ihres Profils auf „Angemeldete Nutzer“ eingestellt ist.",
 		"guest_links": "Gästelinks",
 		"guest_links_off": "Gästelinks sind deaktiviert. Nur Personen mit einem Konto können Sammlungen anzeigen.",
-		"guest_links_hint": "Jeder mit einem Gastlink kann den privaten Plan ohne ein Konto anzeigen. Bearbeiter können ändern.",
 		"guest_link": "Gastlink",
 		"link_label_placeholder": "Familie, Reisegruppe…",
 		"expires_after": "Läuft ab nach",
@@ -1437,7 +1436,6 @@
 		"remove_member_uploads": "{count, plural, one {# Foto, Datei oder Aktivität} other {# Fotos, Dateien oder Aktivitäten}}, die von anderen Personen hinzugefügt wurden, werden zusammen mit den Besuchen gelöscht, an denen nur {name} teilgenommen hat.",
 		"guest_link_full_plan": "Vollständiger Plan (Gastlink)",
 		"guest_link_copied": "Link zum vollständigen Plan für Gäste kopiert",
-		"role_editor_warning": "Jeder, der diesen Link hat, kann den Plan ändern.",
 		"add_to_visits_choose": "Wählen Sie die Besuche aus, an denen {name} teilgenommen hat. Die betreffenden Personen werden benachrichtigt und können sich selbst aus der Liste entfernen.",
 		"already_on_visit": "{name} ist schon dabei",
 		"story_link_readonly": "Reisebericht (nur Lesezugriff)",
@@ -1764,14 +1762,10 @@
 	"invites": {
 		"accept": "Akzeptieren",
 		"accept_failed": "Fehler beim Akzeptieren der Einladung",
-		"accepted": "Einladung akzeptiert",
-		"by": "von",
 		"decline": "Ablehnen",
 		"decline_failed": "Fehler beim Ablehnen der Einladung",
 		"declined": "Einladung abgelehnt",
-		"invited_on": "Eingeladen am",
 		"no_invites": "Keine Einladungen",
-		"no_invites_desc": "Stelle sicher, dass dein Profil öffentlich ist, damit Benutzer dich einladen können.",
 		"pending_invites": "Ausstehende Einladungen",
 		"title": "Einladungen",
 		"fetch_failed": "Konnte deine Einladungen nicht laden."
@@ -2001,8 +1995,6 @@
 		"delete_confirm": "Bist du sicher, dass du diesen mobilen API-Schlüssel löschen möchtest?"
 	},
 	"social_share": {
-		"share_externally": "Extern teilen",
-		"modal_desc": "Erstelle ein teilbares Bild für Soziale Medien.",
 		"aspect_square": "Quadrat",
 		"aspect_story": "Geschichte",
 		"aspect_landscape": "Querformat",

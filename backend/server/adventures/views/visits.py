@@ -164,16 +164,10 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
             link_stop(stop, visit)
             self._placed = place_stop_for_visit(trip, location.pk, visit) if place_on_day and stop is None else None
             people = serializer.validated_data.get('traveler_uuids')
-            if self.request.user.is_authenticated:
-                travelers.set_travelers(
-                    visit, people if people is not None else [self.request.user], self.request.user, fresh=True,
-                    collection=trip,
-                )
-            elif people is not None:
-                # A guest link names no one of its own; it keeps the owner default unless it names people.
-                travelers.set_travelers(visit, people, self.request, fresh=True, collection=trip)
-            else:
-                travelers.tell_owner_of_guest_visit(visit, self.request, trip)
+            travelers.set_travelers(
+                visit, people if people is not None else [self.request.user], self.request.user, fresh=True,
+                collection=trip,
+            )
 
         # This will update any visited regions or cities based on if it's now visited
         geocode_and_assign_location(str(location.id))

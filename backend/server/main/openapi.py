@@ -86,7 +86,7 @@ A **collection** groups places and plans. A collection of type `trip` has a **da
 numbered days (`/api/collections/{id}/days/`) and **itinerary items** that place a location,
 lodging, transportation, note or checklist on a day, in the trip-wide list, or in Ideas
 (`/api/collections/{id}/itinerary-items/`). Collections can be shared with other users
-(roles `editor` and `viewer`) and through guest links.
+(roles `editor` and `viewer`) and, to read them, through guest links.
 
 ## Uploads and downloads
 

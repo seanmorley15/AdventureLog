@@ -128,7 +128,7 @@
 	function unlinked(row: CollectionMembership, undo?: ToastAction) {
 		row.is_linked = false;
 		row.placements = [];
-		addToast('info', $t('adventures.collection_remove_location_success'), undefined, undo);
+		addToast('success', $t('adventures.collection_remove_location_success'), undefined, undo);
 		emit();
 	}
 
@@ -200,7 +200,7 @@
 			row.placements = wasPlacements;
 		} else {
 			row.is_linked = true;
-			addToast('info', $t('adventures.collection_link_location_success'));
+			addToast('success', $t('adventures.collection_link_location_success'));
 			emit();
 		}
 		busy[row.id] = false;

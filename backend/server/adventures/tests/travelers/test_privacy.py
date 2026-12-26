@@ -5,14 +5,14 @@ what is public, and an unknown uuid is refused exactly like someone who may not 
 """
 import uuid
 
-from adventures.models import Collection, CollectionActivity, CollectionGuestLink, Location, Notification, Visit
+from adventures.models import Collection, CollectionActivity, CollectionGuestLink, Location, Visit
 from adventures.services import travelers
 from adventures.tests.base import make_user
 from adventures.tests.travelers.helpers import TravelerTestBase, june, usernames
 
 
 class GuestLinkTests(TravelerTestBase):
-    """An editor guest link can add places and visits to its collection; it has no account to name, and learns no names."""
+    """A guest link reads its collection, changes nothing, and learns no names of travelers."""
 
     def setUp(self):
         super().setUp()
@@ -32,33 +32,12 @@ class GuestLinkTests(TravelerTestBase):
             HTTP_X_GUEST_TOKEN=token,
         )
 
-    def test_editor_link_creates_a_place_in_the_collection_with_the_owners_category(self):
-        response = self._create_place(self.link.token, category={'name': 'Food'})
-        self.assertEqual(response.status_code, 201, response.content)
-        place = Location.objects.get(pk=response.data['id'])
-        self.assertEqual(place.user_id, self.owner.pk)
-        self.assertIsNone(place.created_by_id)
-        self.assertEqual(list(place.collections.all()), [self.trip])
-        self.assertEqual(place.category.user_id, self.owner.pk)
-
-    def test_editor_link_cannot_create_a_place_outside_its_collection(self):
-        response = self.client.post(
-            '/api/locations/', {'name': 'Bakery', 'category': {'name': 'food'}}, format='json',
-            HTTP_X_GUEST_TOKEN=self.link.token,
-        )
-        self.assertEqual(response.status_code, 403, response.content)
-        self.assertFalse(Location.objects.filter(name='Bakery').exists())
-
-    def test_editor_link_creates_a_visit_for_the_owner_and_tells_them(self):
-        response = self._create_visit(self.link.token)
-        self.assertEqual(response.status_code, 201, response.content)
-        self.assertEqual(self.names(Visit.objects.get(pk=response.data['id'])), ['owner'])
-        notes = Notification.objects.filter(user=self.owner)
-        self.assertEqual([(n.actor_name, n.data['visit_id']) for n in notes], [('Grandma', response.data['id'])])
-
-    def test_viewer_link_is_refused(self):
-        self.assertIn(self._create_place(self.viewer_link.token).status_code, (401, 403))
-        self.assertIn(self._create_visit(self.viewer_link.token).status_code, (401, 403))
+    def test_every_link_is_view_only(self):
+        # Also one made for editing before links became view only.
+        for link in (self.link, self.viewer_link):
+            with self.subTest(link.label):
+                self.assertIn(self._create_place(link.token).status_code, (401, 403))
+                self.assertIn(self._create_visit(link.token).status_code, (401, 403))
         self.assertFalse(Location.objects.filter(name='Bakery').exists())
         self.assertFalse(Visit.objects.exists())
 
@@ -74,19 +53,23 @@ class GuestLinkTests(TravelerTestBase):
         self.assertEqual(response.status_code, 200, response.data)
         event = CollectionActivity.objects.get(verb=CollectionActivity.Verb.TRAVELERS_ADDED)
         self.assertEqual(event.data, {'people': 2, 'visits': 1, 'locations': 1})
-        # What an editor guest link reads.
-        self.as_anonymous()
-        feed = self.client.get(f'/api/collections/{self.trip.id}/activity/', HTTP_X_GUEST_TOKEN=self.link.token)
+        # What an editor reads. A guest link does not get the feed.
+        self.as_user(self.editor)
+        feed = self.client.get(f'/api/collections/{self.trip.id}/activity/')
         self.assertEqual(feed.status_code, 200, feed.content)
         self.assertNotIn('editor', str(feed.content))
         self.assertNotIn('viewer', str(feed.content))
+        self.as_anonymous()
+        refused = self.client.get(f'/api/collections/{self.trip.id}/activity/', HTTP_X_GUEST_TOKEN=self.link.token)
+        self.assertEqual(refused.status_code, 403)
 
     def test_legacy_rows_with_usernames_are_read_without_them(self):
         CollectionActivity.objects.create(
             collection=self.trip, verb=CollectionActivity.Verb.TRAVELERS_ADDED, actor_user=self.owner,
             actor_name='owner', data={'usernames': ['editor', 'viewer'], 'visits': 2, 'locations': 1},
         )
-        feed = self.client.get(f'/api/collections/{self.trip.id}/activity/', HTTP_X_GUEST_TOKEN=self.link.token)
+        self.as_user(self.editor)
+        feed = self.client.get(f'/api/collections/{self.trip.id}/activity/')
         self.assertEqual(feed.status_code, 200, feed.content)
         event = next(e for e in feed.json() if e['verb'] == 'travelers_added')
         self.assertEqual(event['data'], {'visits': 2, 'locations': 1, 'people': 2})

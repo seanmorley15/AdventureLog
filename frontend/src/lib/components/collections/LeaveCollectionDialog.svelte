@@ -74,7 +74,7 @@
 				if (copied > 0) {
 					addToast('success', $t('adventures.left_copied', { values: { count: copied } }));
 				} else {
-					addToast('info', $t('adventures.left_collection_message'));
+					addToast('success', $t('adventures.left_collection_message'));
 				}
 				onleft(collectionId);
 				onclose();

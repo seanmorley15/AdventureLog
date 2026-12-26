@@ -168,22 +168,22 @@
 </script>
 
 <AppDialog
-	icon={Share}
-	title={$t('social_share.share_externally')}
+	icon={ImageOutline}
+	title={$t('social_share.create_image')}
 	subtitle={name}
 	onClose={() => dispatch('close')}
 >
 	<div class="space-y-4">
 		{#if unlisted}
-			<div class="alert alert-info text-sm py-3">
+			<div class="alert alert-info alert-soft text-sm py-3">
 				<span>{$t('social_share.unlisted_notice_collection')}</span>
 			</div>
 		{:else if signedIn}
-			<div class="alert alert-info text-sm py-3">
+			<div class="alert alert-info alert-soft text-sm py-3">
 				<span>{$t('share.story_is_live_signed_in')}</span>
 			</div>
 		{:else if !isPublic}
-			<div class="alert alert-info text-sm py-3">
+			<div class="alert alert-info alert-soft text-sm py-3">
 				<span>
 					{$t(
 						type === 'collection'
@@ -195,7 +195,7 @@
 		{/if}
 
 		<Tabs
-			label={$t('social_share.share_externally')}
+			label={$t('social_share.create_image')}
 			tabs={aspects.map((aspect) => ({ id: aspect, label: aspectLabel(aspect) }))}
 			value={selectedAspect}
 			onChange={(aspect) => selectAspect(aspect as Aspect)}
@@ -251,7 +251,7 @@
 				{$t('social_share.share_native')}
 			</button>
 		{/if}
-		<button class="btn btn-primary gap-2" onclick={downloadImage}>
+		<button class="btn btn-primary gap-2 max-sm:order-first max-sm:w-full" onclick={downloadImage}>
 			<Download class="w-4 h-4" />
 			{$t('social_share.download_image')}
 		</button>

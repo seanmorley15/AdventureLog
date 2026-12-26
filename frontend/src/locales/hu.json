@@ -1371,7 +1371,6 @@
 		"best_happened_at": "Legjobb az történt"
 	},
 	"invites": {
-		"accepted": "Meghívó elfogadva",
 		"accept_failed": "Nem sikerült elfogadni a meghívót",
 		"declined": "Meghívó elutasítva",
 		"decline_failed": "Nem sikerült elutasítani a meghívót",
@@ -1379,10 +1378,7 @@
 		"pending_invites": "Függőben lévő meghívók",
 		"no_invites": "Nincs meghívó",
 		"decline": "Elutasítás",
-		"accept": "Elfogadás",
-		"invited_on": "Meghívva ekkor",
-		"no_invites_desc": "Győződj meg róla, hogy a profilod nyilvános, hogy a felhasználók meghívhassanak.",
-		"by": "által"
+		"accept": "Elfogadás"
 	},
 	"strava": {
 		"strava_integration_desc": "Csatlakozz a Stravához, hogy könnyedén importáld az aktivitásaidat helyszínekhez és látogatásokhoz",
@@ -1497,11 +1493,9 @@
 		"copy_image_success": "A kép a vágólapra másolva",
 		"download_image": "Kép letöltése",
 		"download_success": "Letöltött kép megosztása",
-		"modal_desc": "Hozzon létre egy megosztható képet a közösségi médiában.",
 		"preview_loading": "Előnézet generálása…",
 		"private_notice_collection": "Ez a gyűjtemény nem nyilvános. A QR-kód és a link csak neked és azoknak működik, akikkel megosztottad a gyűjteményt.",
 		"private_notice_location": "Ez a hely nem nyilvános. A QR-kód és a link csak az neked és a hozzáféréssel rendelkező felhasználóknak működik.",
-		"share_externally": "Megosztás Külsőleg",
 		"share_image_failed": "Nem sikerült létrehozni a megosztási képet",
 		"share_native": "Részesedés…",
 		"share_native_failed": "A megosztás nem sikerült"

@@ -168,7 +168,7 @@ describe('LocationVisits removing a visit', () => {
 			.element(page.getByRole('button', { name: en.visits.i_was_there_too }))
 			.toBeVisible();
 		await expect.element(page.getByTitle(en.adventures.edit_visit)).toBeVisible();
-		expect(addToast).toHaveBeenCalledWith('info', en.visits.removed_you);
+		expect(addToast).toHaveBeenCalledWith('success', en.visits.removed_you);
 	});
 
 	it('drops a visit the server deleted', async () => {

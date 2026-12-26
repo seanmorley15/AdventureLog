@@ -18,7 +18,7 @@
 			method: 'DELETE'
 		});
 		if (res.ok) {
-			addToast('info', $t('adventures.attachment_delete_success'));
+			addToast('success', $t('adventures.attachment_delete_success'));
 			dispatch('delete', attachment.id);
 		} else {
 			console.log('Error deleting attachment');

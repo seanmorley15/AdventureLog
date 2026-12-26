@@ -45,7 +45,7 @@ class PublicAccessOffTests(AudienceTestBase):
         self.assertEqual(response.status_code, 404)
 
         self.as_user(self.owner)
-        refused = self.client.post(f'/api/collections/{self.trip.id}/guest-links/', {'role': 'viewer'}, format='json')
+        refused = self.client.post(f'/api/collections/{self.trip.id}/guest-links/', {}, format='json')
         self.assertEqual(refused.status_code, 400, refused.content)
         self.assertEqual(CollectionGuestLink.objects.filter(collection=self.trip).count(), 1)
 

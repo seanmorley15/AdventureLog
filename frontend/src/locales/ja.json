@@ -708,14 +708,10 @@
 	"invites": {
 		"accept": "受け入れる",
 		"accept_failed": "招待を受け入れなかった",
-		"accepted": "招待された招待",
-		"by": "による",
 		"decline": "衰退",
 		"decline_failed": "招待を拒否できませんでした",
 		"declined": "招待は辞退しました",
-		"invited_on": "招待されています",
 		"no_invites": "招待状はありません",
-		"no_invites_desc": "ユーザーがあなたを招待できるように、あなたのプロフィールが公開されていることを確認してください。",
 		"pending_invites": "保留中の招待状",
 		"title": "招待します"
 	},
@@ -1377,11 +1373,9 @@
 		"copy_image_success": "画像をクリップボードにコピーしました",
 		"download_image": "画像をダウンロード",
 		"download_success": "ダウンロードした画像を共有する",
-		"modal_desc": "ソーシャルメディア用に共有可能な画像を作成します。",
 		"preview_loading": "プレビューを生成中…",
 		"private_notice_collection": "このコレクションは非公開です。 \nQR コードとリンクは、あなたとコレクションを共有したユーザーに対してのみ機能します。",
 		"private_notice_location": "この場所は公開されていません。 \nQR コードとリンクは、あなたとアクセス権を持つユーザーに対してのみ機能します。",
-		"share_externally": "外部と共有する",
 		"share_image_failed": "共有イメージの生成に失敗しました",
 		"share_native": "共有…",
 		"share_native_failed": "共有に失敗しました"

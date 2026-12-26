@@ -41,6 +41,8 @@
 	import TrashCanOutline from '~icons/mdi/trash-can-outline';
 	import Plus from '~icons/mdi/plus';
 	import MapMarkerCheck from '~icons/mdi/map-marker-check-outline';
+	import ImageOutline from '~icons/mdi/image-outline';
+	import SocialShareModal from '#lib/components/SocialShareModal.svelte';
 	import DeleteWarning from '#lib/components/DeleteWarning.svelte';
 	import CommentMultiple from '~icons/mdi/comment-multiple-outline';
 	import BookOpenPageVariant from '~icons/mdi/book-open-page-variant-outline';
@@ -87,6 +89,7 @@
 	// Opens on the requested tab; switching tabs afterwards is the reader's choice.
 	let tab = $state<ShareSheetTab>(untrack(() => initialTab));
 	let showNewLink = $state(false);
+	let makingImage = $state(false);
 
 	type Candidate = Pick<User, 'uuid' | 'username' | 'first_name' | 'last_name'> & {
 		profile_pic?: string | null;
@@ -106,7 +109,6 @@
 	let loading = $state(true);
 	let busy = $state(false);
 	let inviteRole = $state<'editor' | 'viewer'>('editor');
-	let guestRole = $state<'editor' | 'viewer'>('viewer');
 	let guestExpiryDays = $state(7);
 	let guestLabel = $state('');
 
@@ -258,6 +260,10 @@
 		if (data) {
 			sharing = data as CollectionSharing;
 			syncCollaborators();
+			addToast(
+				'success',
+				$t(`share.role_changed_${role}`, { values: { name: displayName(person) } })
+			);
 		}
 	}
 
@@ -394,7 +400,7 @@
 
 	async function createGuestLink(event: SubmitEvent) {
 		event.preventDefault();
-		const body: Record<string, unknown> = { role: guestRole, label: guestLabel.trim() };
+		const body: Record<string, unknown> = { label: guestLabel.trim() };
 		if (guestExpiryDays > 0) {
 			body.expires_at = new Date(Date.now() + guestExpiryDays * 86_400_000).toISOString();
 		}
@@ -408,9 +414,29 @@
 		}
 	}
 
-	async function revokeGuestLink(id: string) {
-		const data = await request(`/api/collections/${collection.id}/guest-links/${id}/`, 'DELETE');
-		if (data) await loadSharing();
+	// Turning off a guest link asks first. The dialog closes before it confirms, so what it is
+	// about outlives the question.
+	let linkToTurnOff = '';
+	let askingTurnOff = $state(false);
+
+	async function turnOffGuestLink() {
+		const data = await request(
+			`/api/collections/${collection.id}/guest-links/${linkToTurnOff}/`,
+			'DELETE'
+		);
+		if (data) {
+			addToast('success', $t('share.link_turned_off'));
+			await loadSharing();
+		}
+	}
+
+	/** New accounts are private and cannot be found: only the other person can change that. */
+	function copyInstructions() {
+		const url = `${window.location.origin}/settings?tab=profile`;
+		return copy(
+			$t('share.invite_instructions', { values: { name: collection.name, url } }),
+			'share.instructions_copied'
+		);
 	}
 
 	function guestUrl(token: string) {
@@ -604,15 +630,19 @@
 								{$t('share.send_invite')}
 							</button>
 						</div>
-						<p class="field-hint">
-							{#if searching}
-								{$t('share.searching')}
-							{:else if searchQuery.trim().length >= SEARCH_MIN_LENGTH && !invitee && !searchResults.length}
-								{$t('share.no_people_found')}
-							{:else}
-								{$t(`share.role_${inviteRole}_hint`)}
-							{/if}
-						</p>
+						{#if !searching && searchQuery.trim().length >= SEARCH_MIN_LENGTH && !invitee && !searchResults.length}
+							<div class="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-base-200 p-3">
+								<p class="min-w-48 flex-1 text-sm">{$t('share.no_people_found')}</p>
+								<button type="button" class="btn btn-outline btn-sm" onclick={copyInstructions}>
+									<ContentCopy class="h-4 w-4" />
+									{$t('share.copy_instructions')}
+								</button>
+							</div>
+						{:else}
+							<p class="field-hint">
+								{searching ? $t('share.searching') : $t(`share.role_${inviteRole}_hint`)}
+							</p>
+						{/if}
 					</form>
 				</div>
 			</div>
@@ -635,7 +665,7 @@
 							<span class="badge badge-ghost">{$t('share.you')}</span>
 						</li>
 						{#each sharing.members as person (person.uuid)}
-							<!-- The actions wrap under the name on a narrow screen, so it is never squeezed. -->
+							<!-- On a phone the role goes under the name, so the name is never squeezed. -->
 							<li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
 								<UserAvatar
 									user={person}
@@ -648,7 +678,9 @@
 									<span class="block truncate text-xs text-base-content/70">@{person.username}</span
 									>
 								</span>
-								<div class="ml-auto flex flex-wrap items-center justify-end gap-1">
+								<div
+									class="flex flex-wrap items-center gap-1 max-sm:order-last max-sm:w-full max-sm:pl-12"
+								>
 									{@render roleSelect(person)}
 									{#if isTrip}
 										<button
@@ -664,19 +696,19 @@
 											{$t('share.add_to_visits')}
 										</button>
 									{/if}
-									<button
-										type="button"
-										class="btn btn-ghost btn-sm btn-square text-error"
-										disabled={busy}
-										aria-label={$t('share.remove_person', {
-											values: { name: displayName(person) }
-										})}
-										title={$t('share.remove')}
-										onclick={() => askRemoveMember(person)}
-									>
-										<TrashCanOutline class="h-4 w-4" />
-									</button>
 								</div>
+								<button
+									type="button"
+									class="btn btn-ghost btn-sm btn-square text-error"
+									disabled={busy}
+									aria-label={$t('share.remove_person', {
+										values: { name: displayName(person) }
+									})}
+									title={$t('share.remove')}
+									onclick={() => askRemoveMember(person)}
+								>
+									<TrashCanOutline class="h-4 w-4" />
+								</button>
 							</li>
 						{/each}
 					</ul>
@@ -718,7 +750,7 @@
 						{@render sectionHeading(
 							LinkVariant,
 							$t('share.guest_links'),
-							$t('share.guest_links_hint')
+							$t('share.guest_links_view_only')
 						)}
 						{#if !showNewLink && activeLinks.length > 0 && sharing.allow_public_links}
 							<button
@@ -739,7 +771,7 @@
 						</div>
 					{:else if showNewLink || activeLinks.length === 0}
 						<form class="space-y-3 rounded-xl bg-base-200 p-4" onsubmit={createGuestLink}>
-							<div class="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+							<div class="grid gap-3 sm:grid-cols-[1fr_auto]">
 								<div>
 									<label class="field-label" for="guest-link-label">{$t('share.link_label')}</label>
 									<input
@@ -749,13 +781,6 @@
 										bind:value={guestLabel}
 										placeholder={$t('share.link_label_placeholder')}
 									/>
-								</div>
-								<div>
-									<label class="field-label" for="guest-link-role">{$t('share.role')}</label>
-									<select id="guest-link-role" class="select w-32" bind:value={guestRole}>
-										<option value="viewer">{$t('share.role_viewer')}</option>
-										<option value="editor">{$t('share.role_editor')}</option>
-									</select>
 								</div>
 								<div>
 									<label class="field-label" for="guest-link-expiry"
@@ -769,13 +794,6 @@
 									</select>
 								</div>
 							</div>
-							<p class="field-hint">{$t(`share.role_${guestRole}_hint`)}</p>
-							{#if guestRole === 'editor'}
-								<div role="note" class="alert alert-warning alert-soft rounded-xl text-sm">
-									<InformationOutline class="h-5 w-5 shrink-0" />
-									<p>{$t('share.role_editor_warning')}</p>
-								</div>
-							{/if}
 							<div class="flex justify-end gap-2">
 								{#if activeLinks.length > 0}
 									<button type="button" class="btn btn-ghost" onclick={() => (showNewLink = false)}>
@@ -793,37 +811,39 @@
 					{#if activeLinks.length > 0}
 						<ul class="divide-y divide-base-300">
 							{#each activeLinks as link (link.id)}
-								<li class="flex flex-wrap items-center gap-3 py-3">
+								<li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
 									<div class="shrink-0 rounded-lg bg-base-200 p-2">
 										<LinkVariant class="h-5 w-5 text-primary" />
 									</div>
 									<span class="min-w-0 flex-1">
-										<span class="block truncate font-medium"
+										<span class="block font-medium wrap-anywhere"
 											>{link.label || $t('share.guest_link_full_plan')}</span
 										>
-										<span class="flex flex-wrap items-center gap-1.5 text-xs text-base-content/70">
-											<span class="badge badge-ghost badge-sm">
-												{link.role === 'editor' ? $t('share.role_editor') : $t('share.role_viewer')}
-											</span>
+										<span class="block text-xs text-base-content/70">
 											{formatExpiry(link.expires_at)}
 										</span>
 									</span>
-									<button
-										type="button"
-										class="btn btn-sm gap-1"
-										onclick={() => copy(guestUrl(link.token), 'share.guest_link_copied')}
-									>
-										<ContentCopy class="h-4 w-4" />
-										{$t('share.copy_link')}
-									</button>
-									<button
-										type="button"
-										class="btn btn-ghost btn-sm text-error"
-										disabled={busy}
-										onclick={() => revokeGuestLink(link.id)}
-									>
-										{$t('share.revoke')}
-									</button>
+									<div class="flex gap-1 max-sm:w-full max-sm:pl-12">
+										<button
+											type="button"
+											class="btn btn-sm gap-1"
+											onclick={() => copy(guestUrl(link.token), 'share.guest_link_copied')}
+										>
+											<ContentCopy class="h-4 w-4" />
+											{$t('share.copy_link')}
+										</button>
+										<button
+											type="button"
+											class="btn btn-ghost btn-sm text-error"
+											disabled={busy}
+											onclick={() => {
+												linkToTurnOff = link.id;
+												askingTurnOff = true;
+											}}
+										>
+											{$t('share.turn_off')}
+										</button>
+									</div>
 								</li>
 							{/each}
 						</ul>
@@ -1060,7 +1080,15 @@
 		{/if}
 	</div>
 	{#snippet footer({ close })}
-		<span class="mr-auto self-center text-xs text-base-content/70 max-sm:hidden">
+		<button
+			type="button"
+			class="btn btn-ghost mr-auto whitespace-nowrap max-sm:gap-1 max-sm:px-1"
+			onclick={() => (makingImage = true)}
+		>
+			<ImageOutline class="h-5 w-5" />
+			{$t('social_share.create_image')}
+		</button>
+		<span class="self-center text-xs text-base-content/70 max-sm:hidden">
 			{$t('share.saved_automatically')}
 		</span>
 		<button type="button" class="btn btn-primary" onclick={close}>{$t('share.done')}</button>
@@ -1086,6 +1114,29 @@
 		is_warning={true}
 		on:close={() => (askingReset = false)}
 		on:confirm={resetLink}
+	/>
+{/if}
+
+{#if askingTurnOff}
+	<DeleteWarning
+		title={$t('share.turn_off_link')}
+		button_text={$t('share.turn_off')}
+		description={$t('share.turn_off_link_warning')}
+		is_warning={true}
+		on:close={() => (askingTurnOff = false)}
+		on:confirm={turnOffGuestLink}
+	/>
+{/if}
+
+{#if makingImage}
+	<SocialShareModal
+		type="collection"
+		id={collection.id}
+		name={collection.name}
+		isPublic={visibility === 'public'}
+		{visibility}
+		secret={sharing?.share_secret}
+		on:close={() => (makingImage = false)}
 	/>
 {/if}
 

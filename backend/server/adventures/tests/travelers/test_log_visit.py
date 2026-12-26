@@ -1,6 +1,6 @@
 """
 Log visit (a stop, a day, or a day activity) names the people who were there: exactly the list
-sent, or only the person logging it; a guest link credits the place owner. A visit another trip
+sent, or only the person logging it;  A visit another trip
 logged stays that trip's.
 """
 from datetime import date
@@ -8,7 +8,7 @@ from datetime import date
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.contenttypes.models import ContentType
 
-from adventures.models import Activity, Collection, CollectionGuestLink, Location, Notification, Visit
+from adventures.models import Activity, Collection, Location, Notification, Visit
 from adventures.services.day_plan import convert_collection, get_day_by_index, log_day, place_object
 from adventures.services.day_plan.files import promote_day_activity
 from adventures.tests.travelers.helpers import TravelerTestBase
@@ -104,27 +104,7 @@ class LogVisitTravelersTests(TravelerTestBase):
             self.assertEqual(self.names(Visit.objects.get(pk=visit['id'])), ['viewer'])
 
 
-class GuestLogVisitTests(TravelerTestBase):
-    """A guest link names nobody, so the owner gets the visit; they are told who logged it."""
-
-    def setUp(self):
-        super().setUp()
-        self.link = CollectionGuestLink.objects.create(collection=self.trip, role='editor', label='Grandma')
-        self.as_anonymous()
-
-    def test_guest_logging_a_stop_credits_and_tells_the_owner_once(self):
-        url = f'/api/collections/{self.trip.id}/itinerary-items/{self.stop.id}/log-visit/'
-        response = self.client.post(url, {}, format='json', HTTP_X_GUEST_TOKEN=self.link.token)
-        self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(self.names(Visit.objects.get(pk=response.data['visit']['id'])), ['owner'])
-        notes = list(Notification.objects.filter(user=self.owner))
-        self.assertEqual(len(notes), 1)
-        self.assertEqual((notes[0].actor_name, notes[0].data['visit_id']), ('Grandma', response.data['visit']['id']))
-        again = self.client.post(url, {}, format='json', HTTP_X_GUEST_TOKEN=self.link.token)
-        self.assertEqual(again.status_code, 200, again.data)
-        self.assertEqual(self.names(Visit.objects.get(pk=again.data['visit']['id'])), ['owner'])
-        self.assertEqual(Notification.objects.filter(user=self.owner).count(), 1)
-
+class AnonymousLogDayTests(TravelerTestBase):
     def test_log_day_with_an_anonymous_actor_credits_the_owner(self):
         # The day endpoint itself needs an account, but the service takes whatever actor it is given.
         logged = log_day(self.trip, get_day_by_index(self.trip, 1), None, None, AnonymousUser())

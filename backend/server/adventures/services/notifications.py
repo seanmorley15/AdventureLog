@@ -112,35 +112,12 @@ def _tell(change, visit, users, actor, collection):
         logger.exception('Could not notify travelers %s on visit %s', change, getattr(visit, 'pk', None))
 
 
-def _guest_link(request, collection, visits):
-    """
-    The guest link behind ``request``: the one acting on ``collection``, or, outside a trip (a visit
-    written from the place's own page), on a collection holding one of ``visits``' places.
-    """
-    from adventures.services.activity_log import guest_actor
-
-    if collection is not None:
-        return guest_actor(request, collection)
-    for visit in visits:
-        for holding in visit.location.collections.all():
-            link = guest_actor(request, holding)
-            if link is not None:
-                return link
-    return None
-
-
 def _flush(current):
     from adventures.services.activity_log import actor_for
 
     try:
         actor_user, actor_name = actor_for(current.actor)
         actor_key = f'user:{actor_user.pk}' if actor_user is not None else None
-        if actor_user is None and hasattr(current.actor, 'META'):
-            visits = [v for group in (current.added, current.removed) for _, seen in group.values() for v in seen.values()]
-            link = _guest_link(current.actor, current.collection, visits)
-            if link is not None:
-                actor_name = link.label or 'Guest'
-                actor_key = f'link:{link.pk}'
     except Exception:  # pragma: no cover
         logger.exception('Could not name the actor of a notification')
         return
@@ -561,19 +538,3 @@ def clear_visit_notifications(visit_ids, user_ids=None, removals=False):
             qs.delete()
     except Exception:
         logger.exception('Could not clear notifications for visits %s', visit_ids)
-
-
-def actor_name_for(actor, collection=None, visits=()):
-    """How a notification names ``actor``: their name, a guest link's label, or empty."""
-    from adventures.services.activity_log import actor_for
-
-    try:
-        actor_user, name = actor_for(actor)
-        if actor_user is None and hasattr(actor, 'META'):
-            link = _guest_link(actor, collection, visits)
-            if link is not None:
-                name = link.label or 'Guest'
-        return actor_user, name
-    except Exception:  # pragma: no cover
-        logger.exception('Could not name the actor of a notification')
-        return None, ''

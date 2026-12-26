@@ -1362,7 +1362,6 @@
 		"searching": "Söker…",
 		"no_people_found": "Ingen hittades. Personer som redan finns i samlingen eller redan är inbjudna visas inte. Andra kan bjudas in när deras profilsynlighet är inställd på Inloggade användare.",
 		"guest_links": "Gästlänkar",
-		"guest_links_hint": "Alla med en gästlänk kan öppna den privata resplanen utan konto. Redigerare kan ändra den.",
 		"guest_link": "Gästlänk",
 		"link_label": "Etikett",
 		"link_label_placeholder": "Familj, resesällskap…",
@@ -1438,7 +1437,6 @@
 		"guest_link_copied": "Gästlänken till hela planen har kopierats",
 		"story_link_readonly": "Skrivskyddad berättelse",
 		"story_link_copied": "Länken till den skrivskyddade berättelsen har kopierats",
-		"role_editor_warning": "Alla med länken kan ändra planen.",
 		"add_to_visits_choose": "Välj de besök som {name} var med på. Personen får en avisering och kan ta bort sig själv.",
 		"already_on_visit": "{name} är redan med på besöket",
 		"add_to_n_visits": "{count, plural, =0 {Lägg till på besök} one {Lägg till på # besök} other {Lägg till på # besök}}"
@@ -1763,14 +1761,10 @@
 	"invites": {
 		"accept": "Acceptera",
 		"accept_failed": "Det gick inte att acceptera inbjudan",
-		"accepted": "Bjuda in accepterad",
-		"by": "av",
 		"decline": "Nedgång",
 		"decline_failed": "Det gick inte att avslå inbjudan",
 		"declined": "Inbjudan avvisade",
-		"invited_on": "Inbjudna till",
 		"no_invites": "Inga inbjudningar",
-		"no_invites_desc": "Se till att din profil är offentlig så att användare kan bjuda in dig.",
 		"pending_invites": "Väntande inbjudningar",
 		"title": "Inbjudning",
 		"fetch_failed": "Det gick inte att läsa in dina inbjudningar."
@@ -2003,8 +1997,6 @@
 		"delete_confirm": "Är du säker på att du vill ta bort den här mobila API-nyckeln?"
 	},
 	"social_share": {
-		"share_externally": "Dela externt",
-		"modal_desc": "Skapa en delbar bild för sociala medier.",
 		"aspect_square": "Fyrkant",
 		"aspect_story": "Berättelse",
 		"aspect_landscape": "Landskap",

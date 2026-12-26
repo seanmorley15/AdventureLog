@@ -59,17 +59,6 @@ def ensure_default_traveler(visit):
         visit.travelers.add(visit.location.user_id)
 
 
-def tell_owner_of_guest_visit(visit, actor, collection=None):
-    """
-    A guest link (an ``actor`` with no account) that names nobody leaves a new visit with its owner
-    default. The location owner is told they were put on it, as if the link had named them. A
-    signed-in actor names themselves, so nothing is sent for them.
-    """
-    if actor is None or getattr(getattr(actor, 'user', actor), 'is_authenticated', False):
-        return
-    notifications.travelers_added(visit, [visit.location.user], actor, collection)
-
-
 def perspective_user(request, location):
     """
     The person whose visited status to show for a location.
@@ -520,7 +509,7 @@ def add_to_trip(collection, users, actor=None, visit_ids=None):
     Returns ``{'visits': n, 'locations': n}``: the visits that gained someone and their distinct
     locations. A visit that already has all of them counts for nothing. A ``CollectionActivity``
     is recorded when anything changed. It holds counts only (``people``, ``visits``,
-    ``locations``), never names: editor guest links read the feed.
+    ``locations``), never names.
     """
     from django.db import transaction
 

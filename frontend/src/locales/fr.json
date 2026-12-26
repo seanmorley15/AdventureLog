@@ -1485,14 +1485,10 @@
 	},
 	"invites": {
 		"accept_failed": "Échec de l'acceptation de l'invitation",
-		"accepted": "Inviter accepté",
-		"by": "par",
 		"decline": "Déclin",
 		"decline_failed": "Échec de refuser l'invitation",
 		"declined": "Invite a refusé",
-		"invited_on": "Invité",
 		"no_invites": "Aucune invitation",
-		"no_invites_desc": "Assurez-vous que votre profil est public afin que les utilisateurs puissent vous inviter.",
 		"pending_invites": "Invitations en attente",
 		"title": "Invitations",
 		"accept": "Accepter"
@@ -1602,8 +1598,6 @@
 		"delete_confirm": "Êtes-vous sûr de vouloir supprimer cette clé API mobile ?"
 	},
 	"social_share": {
-		"share_externally": "Partager en externe",
-		"modal_desc": "Créez une image partageable sur les réseaux sociaux.",
 		"aspect_square": "Carré",
 		"aspect_story": "Histoire",
 		"aspect_landscape": "Paysage",

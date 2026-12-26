@@ -1371,7 +1371,6 @@
 		"best_happened_at": "En iyi an şurada oldu"
 	},
 	"invites": {
-		"accepted": "Davet kabul edildi",
 		"accept_failed": "Davet kabul edilemedi",
 		"declined": "Davet reddedildi",
 		"decline_failed": "Davet reddedilemedi",
@@ -1379,10 +1378,7 @@
 		"pending_invites": "Bekleyen Davetler",
 		"no_invites": "Davet yok",
 		"decline": "Reddet",
-		"accept": "Kabul Et",
-		"invited_on": "Davet Tarihi",
-		"no_invites_desc": "Kullanıcıların sizi davet edebilmesi için profilinizin herkese açık olduğundan emin olun.",
-		"by": "tarafından"
+		"accept": "Kabul Et"
 	},
 	"strava": {
 		"strava_integration_desc": "Konum ve ziyaret bilgilerinize kolayca aktivite aktarmak için Strava'ya bağlanın",
@@ -1502,9 +1498,7 @@
 		"private_notice_location": "Bu konum herkese açık değil. QR kodu ve bağlantı yalnızca sizin ve erişim izni olan kullanıcılar için çalışır.",
 		"aspect_landscape": "Manzara",
 		"aspect_square": "Kare",
-		"aspect_story": "Hikaye",
-		"modal_desc": "Sosyal medya için paylaşılabilir bir görsel oluşturun.",
-		"share_externally": "Harici Olarak Paylaş"
+		"aspect_story": "Hikaye"
 	},
 	"images": {
 		"map_pin_title": "Fotoğraf konumu",

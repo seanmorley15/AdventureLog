@@ -1077,7 +1077,7 @@
 				(item) => String(item.object_id) !== String(row.objectId)
 			)
 		};
-		addToast('info', $t('adventures.collection_remove_location_success'), undefined, undo);
+		addToast('success', $t('adventures.collection_remove_location_success'), undefined, undo);
 	}
 
 	/** Undo put the location back in the trip (its day stops are not restored: it returns unplaced). */
@@ -2171,7 +2171,7 @@
 								'global',
 								zones.global,
 								false,
-								$t('itinerary.trip_wide_empty'),
+								$t(planning ? 'itinerary.trip_wide_empty' : 'itinerary.trip_wide_empty_read'),
 								notesOpen
 							)}
 						</PlanDrawer>
@@ -2180,7 +2180,7 @@
 						<PlanDrawer
 							id="ideas"
 							title={$t('itinerary.ideas')}
-							hint={$t('itinerary.ideas_desc')}
+							hint={$t(planning ? 'itinerary.ideas_desc' : 'itinerary.ideas_desc_read')}
 							icon={Lightbulb}
 							iconClass="text-warning"
 							count={ideasTotal}

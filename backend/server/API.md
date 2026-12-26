@@ -164,9 +164,7 @@ params = validated(LocationListQuerySerializer, request.query_params)   # core.s
   in a list. `can_delete` says whether the viewer may `DELETE` the place: the owner always, and the creator
   only while it is in exactly one collection they still edit, nobody else travelled to it, it has no trail (anyone's,
   theirs included), and nobody else added a photo, attachment or activity to it or its visits (otherwise 403). The
-  check and the delete run in one transaction that locks the place. A copy made by `copy_location` has no `created_by`, and
-  neither has a place an editor guest link created (it belongs to the collection owner; a guest link can only
-  create places in its own collection, and a visit it creates without `traveler_uuids` lists the place owner). A place taken out this way stays
+  check and the delete run in one transaction that locks the place. A copy made by `copy_location` has no `created_by`. A place taken out this way stays
   on the trip owner's map and list. Editors can still remove the placement from the plan
   (`DELETE /api/collections/{id}/itinerary-items/{item_id}/`), which leaves the place in the collection as an
   unscheduled stop. The list endpoint's `can_unlink` follows the same rule.
@@ -401,10 +399,10 @@ Visits say who was there. A visit has `travelers` (people: `uuid`, `username`, n
 | `POST /api/visits/{id}/join/`                                       | Adds you (any member of a collection holding the location, viewers too) to a visit you can see. 200 with the visit; 404 for a visit of a trip you are not on. |
 | `POST /api/visits/{id}/leave/`                                      | Removes you. 200 with the visit; 204 when nobody was left, so the visit was deleted, or when you can no longer read its location (a traveler who lost access can leave, but not read). Not being a traveler is a 200 and changes nothing.                                                                                                    |
 | `DELETE /api/visits/{id}/`                                          | A traveler: removes you (the visit goes with you when you were the last traveler). The location owner: `?for_everyone=1` deletes it for everyone (from anyone else that is 403, not a plain remove-me; whoever marked a visit uses [`undo`](#travelers)); a plain DELETE deletes a visit nobody travelled on, and is 409 `visit_has_travelers` on one others travelled on. Anyone else not on the visit: 403 `not_a_traveler`. A viewer's DELETE is 403 too (viewers use `leave`). 204 when the visit was deleted; 200 `{"result": "detached"}` when you came off it and it stays for the others. _(Changed 2026-11-28: a detach answered 204 too.)_ |
-| `POST …/itinerary-items/{id}/log-visit/`, `…/days/{day}/log-visit/` | `traveler_uuids` names who was there: leave it out to log for yourself only, or list people (you may leave yourself off to log for someone else). An empty list or someone who is not a collaborator is a `400`. A stop already logged adds them to its visit (200). An editor guest link that names nobody leaves a new visit with the location owner as its traveler, and the owner is told (a `visit_traveler_added` notification named by the link's label); the same goes for `POST /api/visits/` from a guest link. Log day gives the visits its day activities are logged on the same travelers. |
+| `POST …/itinerary-items/{id}/log-visit/`, `…/days/{day}/log-visit/` | `traveler_uuids` names who was there: leave it out to log for yourself only, or list people (you may leave yourself off to log for someone else). An empty list or someone who is not a collaborator is a `400`. A stop already logged adds them to its visit (200). Log day gives the visits its day activities are logged on the same travelers. |
 | `POST …/itinerary-items/log-visits/` `{items, traveler_uuids, timezone}` | The wrap-up review's Mark visited: marks each stop in `items` visited on its own day, as Log visit does, with the same `traveler_uuids` on every visit, and each person put on them gets one notification (and at most one e-mail) for all of it, as for Log day. Each stop is marked or not on its own: `results` has one `{item, result, code?, detail?}` per stop, in order, where `result` is `marked`, `skipped` (`code` `already_logged`, or `no_day` for one in Ideas or trip-wide) or `failed` (`code` and `detail` of the refusal; `not_found` for a stop not in this trip). Also `items` and `visits` (the marked ones) and `trip_visits`. A viewer gets a 403. _(Added 2026-12-21: the review marked stops one request at a time, and each person got a notification per stop.)_ |
 | `POST /api/activities/{id}/log-visit/` `{placement, date, traveler_uuids}` | Logs a day activity on a stop's visit with the same `traveler_uuids` rules as Log visit (you, when you name nobody). The copy on the visit is yours. _(Changed 2026-11-29: the visit was logged for the location owner only, and the copy was theirs.)_ |
-| `POST /api/activities/` with a `visit`                              | The activity belongs to you, the person adding it (a guest link adds it for the location owner), so it counts in your stats and goes with you when you leave or are removed. A track is still checked against the location owner's storage. Day and Ideas activities belong to the collection owner. _(Changed 2026-11-29: a collaborator's upload belonged to the location owner.)_ |
+| `POST /api/activities/` with a `visit`                              | The activity belongs to you, the person adding it, so it counts in your stats and goes with you when you leave or are removed. A track is still checked against the location owner's storage. Day and Ideas activities belong to the collection owner. _(Changed 2026-11-29: a collaborator's upload belonged to the location owner.)_ |
 | `GET /api/activities/`                                              | Lists the activities on visits you may see at the locations you own or have been to (you travelled on one of their visits and still reach them), plus your trips' day and Ideas activities: the map's layer. The other places of a shared trip are left out of the list; their activities can still be read by id. _(Changed 2026-11-29: every place of every shared trip was listed.)_ |
 | `GET /api/categories/?include_traveled=1`                           | Your categories, then the categories of places you have been to but do not own, one per name you have no category of, with `read_only: true` and `num_locations` counting those places. They are for filters (`?category=` matches by name); changing one is a 404 as before. Every category now has `read_only` (`false` for yours). _(Added 2026-11-29.)_ |
 | `POST /api/collections/{id}/add-travelers/` `{user_uuids, visit_ids}` | Owner and editors. Adds people to the visits the trip logged and, when it has both a start and an end date, to visits to its locations on those days; `visit_ids` (optional) limits it to some of them, and one that is not the trip's is a 400 `visit_not_in_trip`. Returns `{visits, locations}`; `GET …/add-travelers-preview/` counts first and lists the trip's visits as `candidates` (with `already_on`). Records a `travelers_added` activity. _(`visit_ids` and `candidates` added 2026-11-29.)_ |
@@ -531,7 +529,7 @@ Lists of people are bounded: `traveler_uuids` and `user_uuids` take at most 100,
 at most 1000 `ids`. More is a `400`.
 
 The collection activity feed has a verb for it, `travelers_added`. Its `data` holds counts only (`people`, `visits`,
-`locations`), never names, because editor guest links read the feed (older rows that stored `usernames` are read as
+`locations`), never names, so whoever reads the feed learns no names (older rows that stored `usernames` are read as
 `people`).
 
 ### Telling people they were added
@@ -542,21 +540,18 @@ They get a notification in the app and, when the server has SMTP set up and they
 - **Who is told.** Each person newly added by someone else: through `traveler_uuids` on `POST`/`PATCH /api/visits/`,
   Log visit (a new visit or a stop already logged), Log day and `add-travelers`. Never the person who did it, and
   never for joining yourself, the owner default on a visit the owner created, the copies made when a member leaves
-  or a place leaves its collections, or backups and imports. People already on the visit are not told again. An
-  editor guest link that logs or creates a visit naming nobody leaves the location owner on it by default, and the
-  owner is told, so a visit is never credited to them silently. _(Changed 2026-11-29.)_
+  or a place leaves its collections, or backups and imports. People already on the visit are not told again.
 - **One per person per action.** Log day and `add-travelers` send each person one notification with a count
   ("added you to 5 visits on Euro Trip"); adding someone to a single visit sends the single form. Notifications
   are written in the same transaction as the change; a failure to notify never fails the change.
-- **What they hold.** The display name of who did it (an editor guest link that logs a visit is named by its
-  label), the place, the trip and the dates, nothing about the other travelers. The place and trip names are
+- **What they hold.** The display name of who did it, the place, the trip and the dates, nothing about the other travelers. The place and trip names are
   checked again when you read them: after you lose access they are empty.
 - **E-mail.** Queued as `adventures.send_traveler_added_email` only when `smtp_configured()`, one per notification,
   with a link to the place (or the trip for the summary form, which then says to open each location and choose
   "I wasn't there"). It retries like the mention e-mail. A person gets at most one such e-mail an hour from
   the same actor about the same trip (outside a trip, from a place's own page: the same place), whatever visits
   it is about (adding and removing them, or adding them to visit after visit, sends no more); another trip is
-  still e-mailed. A guest link is one actor whichever page it writes from. The limit is applied when the e-mail is
+  still e-mailed. The limit is applied when the e-mail is
   sent: every notification queues its e-mail, and the job sends it unless one from the same actor about the same trip
   went to that person within the hour. So a change that fails or is undone holds back no later e-mail, and a send
   that fails is retried without counting as a repeat. The in-app notifications are still written. _(Changed

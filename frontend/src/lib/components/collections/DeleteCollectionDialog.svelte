@@ -43,7 +43,7 @@
 			addToast('error', apiErrorMessage(data, $t('adventures.delete_collection_error')));
 			return false;
 		}
-		addToast('info', $t('adventures.delete_collection_success'));
+		addToast('success', $t('adventures.delete_collection_success'));
 		ondeleted();
 		return true;
 	}

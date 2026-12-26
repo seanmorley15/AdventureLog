@@ -66,7 +66,7 @@
 	let deleting = $state(false);
 
 	async function removed(_removed: number, undo?: ToastAction) {
-		addToast('info', $t('adventures.collection_remove_location_success'), undefined, undo);
+		addToast('success', $t('adventures.collection_remove_location_success'), undefined, undo);
 		await load();
 	}
 </script>

@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { requireUser } from '#lib/index.server.js';
-import type { DashboardData } from '#lib/types.js';
+import { djangoSessionJson, requireUser } from '#lib/index.server.js';
+import type { CollectionInvite, DashboardData } from '#lib/types.js';
 
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 const serverEndpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
@@ -41,6 +41,10 @@ export const load = (async (event) => {
 		loadError = true;
 	}
 
+	const invites = dashboard.invite_count
+		? await djangoSessionJson<CollectionInvite[]>(event, '/api/collections/invitations/')
+		: null;
+
 	return {
 		props: {
 			stats: dashboard.stats,
@@ -50,7 +54,7 @@ export const load = (async (event) => {
 			todayEvents: dashboard.today_events ?? [],
 			recentTrip: dashboard.recent_trip ?? null,
 			upcomingEvents: dashboard.upcoming_events ?? [],
-			inviteCount: dashboard.invite_count ?? 0,
+			invites: invites ?? [],
 			// The server's clock, until the browser says its own.
 			hour: new Date().getHours(),
 			loadError
