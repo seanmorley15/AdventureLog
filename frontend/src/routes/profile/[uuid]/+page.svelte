@@ -70,7 +70,7 @@
 	<meta name="description" content={`${title}'s travels on AdventureLog`} />
 </svelte:head>
 
-<div class="min-h-[calc(100dvh-var(--navbar-height))] bg-base-200">
+<div class="min-h-[calc(100dvh-var(--navbar-height)-var(--dock-h))] bg-base-200">
 	<ProfileHero
 		{profile}
 		{viewer}

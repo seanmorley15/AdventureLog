@@ -51,6 +51,10 @@
 			"dim": "Dim"
 		},
 		"navigation": "Navigation",
+		"add_visited_hint": "Find the location and note your visit",
+		"add_location": "Save a location",
+		"add_location_hint": "Somewhere you want to go",
+		"add_collection_hint": "Plan a trip or group your locations",
 		"billing": "Billing",
 		"access_paused": "Access paused",
 		"trial_days_left": "Trial: {days}d left"

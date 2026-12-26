@@ -14,7 +14,7 @@
 
 <ol class="flex items-center gap-1.5 sm:gap-3">
 	{#each steps as step, index (step.id)}
-		<li class={['flex min-w-0 items-center gap-1.5 sm:gap-3', index > 0 && 'flex-1']}>
+		<li class={['flex min-w-0 items-center gap-1.5 sm:gap-3', index > 0 && 'flex-auto']}>
 			{#if index > 0}
 				<span
 					class={['h-0.5 min-w-2 flex-1 rounded-full', index <= at ? 'bg-primary' : 'bg-base-300']}

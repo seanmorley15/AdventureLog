@@ -530,7 +530,7 @@
 
 	{#snippet footer()}
 		{#if mode === 'location' && !quickAddedLocation && duplicates.visible}
-			<div class="basis-full">
+			<div class="basis-full!">
 				<DuplicateLocationPrompt
 					matches={duplicates.matches}
 					checking={duplicates.checking}

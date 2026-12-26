@@ -60,7 +60,9 @@
 	<meta name="description" content="Search your locations, collections, and travel data." />
 </svelte:head>
 
-<div class="min-h-screen bg-gradient-to-br from-base-200 via-base-100 to-base-200">
+<div
+	class="min-h-[calc(100dvh-var(--navbar-height)-var(--dock-h))] bg-gradient-to-br from-base-200 via-base-100 to-base-200"
+>
 	<PageHeader
 		title={$t('navbar.search')}
 		tabTitle={query ? `${query} · ${$t('navbar.search')}` : $t('navbar.search')}

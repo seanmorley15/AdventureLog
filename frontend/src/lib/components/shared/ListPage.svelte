@@ -25,7 +25,7 @@
 		actions?: Snippet;
 		/** A row under the title: tabs or a search field. */
 		controls?: Snippet;
-		/** The + button. */
+		/** The + button, where the bottom bar has none. */
 		add?: { label: string; onclick: () => void };
 		children: Snippet;
 	}
@@ -51,7 +51,7 @@
 </script>
 
 <div
-	class="group/list min-h-[calc(100dvh-var(--navbar-height))] bg-gradient-to-br from-base-200 via-base-100 to-base-200"
+	class="group/list min-h-[calc(100dvh-var(--navbar-height)-var(--dock-h))] bg-gradient-to-br from-base-200 via-base-100 to-base-200"
 >
 	<FilterDrawer
 		bind:open={drawerOpen}
@@ -81,7 +81,7 @@
 		</PageHeader>
 
 		<!-- Room under the list, so the + button never covers the last card's menu. -->
-		<div class="mx-auto max-w-screen-2xl px-4 pt-4 pb-24 sm:px-6 sm:pt-6">
+		<div class="mx-auto max-w-screen-2xl px-4 pt-4 pb-24 sm:px-6 sm:pt-6 with-dock:pb-8">
 			{@render children()}
 		</div>
 	</FilterDrawer>
@@ -90,7 +90,7 @@
 		<!-- Out of the way of an open menu, which can reach the corner it sits in. -->
 		<button
 			type="button"
-			class="btn btn-primary btn-circle fixed right-6 bottom-6 z-30 h-14 w-14 shadow-xl transition-shadow hover:shadow-2xl group-has-[.dropdown-open]/list:hidden"
+			class="btn btn-primary btn-circle fixed right-6 bottom-6 z-30 h-14 w-14 shadow-xl transition-shadow hover:shadow-2xl group-has-[.dropdown-open]/list:hidden with-dock:hidden"
 			aria-label={add.label}
 			title={add.label}
 			onclick={add.onclick}

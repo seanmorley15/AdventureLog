@@ -91,7 +91,7 @@
 		<div
 			class="absolute {openUpward
 				? 'bottom-full mb-1'
-				: 'top-full mt-1'} right-0 z-[100] shadow-xl bg-base-100 text-base-content rounded-xl border border-base-300 w-56 sm:w-60 p-0 max-sm:fixed max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-4 max-sm:mx-auto max-sm:my-0"
+				: 'top-full mt-1'} right-0 z-[100] shadow-xl bg-base-100 text-base-content rounded-xl border border-base-300 w-56 sm:w-60 p-0 max-sm:fixed max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-[calc(1rem+var(--dock-h))] max-sm:mx-auto max-sm:my-0"
 			role="menu"
 			tabindex="-1"
 			{@attach topLayerOnPhones}

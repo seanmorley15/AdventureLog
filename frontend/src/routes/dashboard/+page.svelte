@@ -146,7 +146,7 @@
 {/snippet}
 
 <div
-	class="min-h-[calc(100dvh-var(--navbar-height))] bg-gradient-to-br from-base-200 via-base-100 to-base-200"
+	class="min-h-[calc(100dvh-var(--navbar-height)-var(--dock-h))] bg-gradient-to-br from-base-200 via-base-100 to-base-200"
 >
 	<PageHeader
 		title={name ? `${greetingText}, ${name}` : greetingText}

@@ -200,6 +200,9 @@
    whole page scrolls instead. */
 @custom-variant short (@media (max-height: 599px) and (width < 64rem));
 
+/* Where the bottom bar (`PhoneDock`) is shown. Not on a phone on its side: too low to give up a row. */
+@custom-variant with-dock (@media (min-height: 500px) and (width < 64rem));
+
 /* Map contour lines in the theme's color, strongest on the right, behind a page header. */
 @utility contours {
 	pointer-events: none;
@@ -332,6 +335,38 @@
 :root {
 	/* The sticky navbar. Anything that sticks below it, or fills the rest of the window, uses this. */
 	--navbar-height: 4rem;
+	/* The bottom bar, on the pages and screens that have it. Anything at the bottom edge adds this. */
+	--dock-h: 0px;
+}
+
+:root:has(.phone-dock) {
+	@variant with-dock {
+		--dock-h: calc(4rem + env(safe-area-inset-bottom));
+	}
+}
+
+/* Out of the way of the on-screen keyboard. */
+:root:has(
+		main
+			:is(
+				textarea,
+				[contenteditable='true'],
+				input:not(
+					[type='checkbox'],
+					[type='radio'],
+					[type='range'],
+					[type='button'],
+					[type='submit']
+				)
+			):focus
+	)
+	.phone-dock {
+	visibility: hidden;
+}
+
+/* The page reaches under the notch of a phone on its side; what is on it does not. */
+body {
+	padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
 /* The one surface for cards. */

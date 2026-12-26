@@ -32,7 +32,7 @@
 </script>
 
 <div
-	class="sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap max-sm:w-full items-center justify-center gap-1 rounded-2xl sm:gap-2 border border-base-300 bg-base-100 px-3 py-2 shadow-lg"
+	class="sticky bottom-[calc(1rem+var(--dock-h))] z-20 mx-auto flex w-fit max-w-full flex-wrap max-sm:w-full items-center justify-center gap-1 rounded-2xl sm:gap-2 border border-base-300 bg-base-100 px-3 py-2 shadow-lg"
 	role="toolbar"
 	data-selection-bar
 	aria-label={$t('collection.select_locations')}

@@ -56,6 +56,14 @@
 		if (saved) locale.set(saved);
 	}
 
+	// The main pages have the bottom bar on phones; the pages of one thing, and Settings, do not.
+	const hasDock = $derived(
+		Boolean(data.user) &&
+			/^\/(dashboard|locations|collections|map|calendar|search|users)$|^\/(worldtravel|profile)(\/|$)/.test(
+				page.url.pathname
+			)
+	);
+
 	let main: HTMLElement | undefined = $state();
 
 	function skipToContent(event: MouseEvent) {
@@ -65,6 +73,7 @@
 
 	import Navbar from '#lib/components/Navbar.svelte';
 	import RidgeLoader from '#lib/components/shared/RidgeLoader.svelte';
+	import PhoneDock from '#lib/components/shared/PhoneDock.svelte';
 	import NavigationProgress from '#lib/components/NavigationProgress.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import CommandPalette from '#lib/components/search/CommandPalette.svelte';
@@ -105,9 +114,10 @@
 		{/if}
 		<Toast />
 		<LocationDrawer />
-		<main id="main" tabindex="-1" bind:this={main} class="outline-none">
+		<main id="main" tabindex="-1" bind:this={main} class="pb-(--dock-h) outline-none">
 			{@render children?.()}
 		</main>
+		{#if hasDock}<PhoneDock pendingInviteCount={data.pendingInviteCount} />{/if}
 	{/if}
 {/await}
 

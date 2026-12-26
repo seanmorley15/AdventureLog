@@ -1294,7 +1294,7 @@
 <div
 	bind:this={mapPageEl}
 	class={[
-		'map-page w-full h-[calc(100dvh-var(--navbar-height))] min-h-72 bg-base-200 overflow-hidden',
+		'map-page w-full h-[calc(100dvh-var(--navbar-height)-var(--dock-h))] min-h-72 bg-base-200 overflow-hidden',
 		sidebarCollapsed && 'sidebar-collapsed',
 		sheetOpen && 'sheet-open'
 	]}

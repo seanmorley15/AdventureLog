@@ -27,6 +27,7 @@
 	import ListPage from '#lib/components/shared/ListPage.svelte';
 	import SegmentedControl from '#lib/components/shared/SegmentedControl.svelte';
 	import { defaultSortDirection } from '#lib/locations/sort.js';
+	import AddVisitDialog from '#lib/components/locations/AddVisitDialog.svelte';
 	import NewLocationModal from '#lib/components/locations/LocationModal.svelte';
 
 	interface Props {
@@ -250,10 +251,17 @@
 		isLocationModalOpen = true;
 	}
 
-	// Links elsewhere (the dashboard's "Add location") open the form here with ?new=1.
+	/** The form was opened to note a visit, which is asked for once the location is saved. */
+	let visitNext = $state(false);
+	let addingVisitTo: Location | null = $state(null);
+
+	// Links elsewhere (the dashboard's "Add location") open the form here with ?new=1, and
+	// "I've been here" in the bottom bar with ?new=visited.
 	$effect(() => {
-		if (page.url.searchParams.get('new') !== '1') return;
+		const what = page.url.searchParams.get('new');
+		if (what !== '1' && what !== 'visited') return;
 		untrack(openCreateForm);
+		visitNext = what === 'visited';
 		const url = new URL(page.url.href);
 		url.searchParams.delete('new');
 		void goto(`${url.pathname}${url.search}`, { replace: true, reset: false });
@@ -338,8 +346,13 @@
 
 {#if isLocationModalOpen}
 	<NewLocationModal
+		on:create={(event) => {
+			// Not when the visit was already added in the form.
+			if (visitNext && !event.detail.visits?.length) addingVisitTo = event.detail;
+		}}
 		on:close={() => {
 			isLocationModalOpen = false;
+			visitNext = false;
 			locationModalInitialStep = null;
 			refreshAfterEdit();
 		}}
@@ -347,6 +360,15 @@
 		locationToEdit={adventureToEdit}
 		bind:location={locationBeingUpdated}
 		initialStep={locationModalInitialStep}
+	/>
+{/if}
+
+{#if addingVisitTo}
+	<AddVisitDialog
+		location={addingVisitTo}
+		currentUserUuid={data.user.uuid}
+		onadded={() => void refreshAfterEdit()}
+		onclose={() => (addingVisitTo = null)}
 	/>
 {/if}
 
@@ -473,7 +495,7 @@
 	{/if}
 
 	{#if selecting}
-		<div class="sticky bottom-4 z-20 mt-6">
+		<div class="sticky bottom-[calc(1rem+var(--dock-h))] z-20 mt-6">
 			<SelectionBar
 				count={selected.size}
 				onselectall={() => adventures.forEach((adventure) => selected.add(adventure.id))}
