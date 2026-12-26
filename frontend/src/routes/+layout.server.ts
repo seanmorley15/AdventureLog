@@ -2,6 +2,8 @@ import type { LayoutServerLoad } from './$types';
 import { redirect } from '@sveltejs/kit';
 
 export const load: LayoutServerLoad = async (event) => {
+	// Settings asks for the account again after a change, and for nothing else.
+	event.depends('app:user');
 	const cloudMode = event.locals.cloudMode ?? false;
 	const hasAccess = event.locals.hasAccess ?? true;
 	const subscription = event.locals.subscription ?? null;

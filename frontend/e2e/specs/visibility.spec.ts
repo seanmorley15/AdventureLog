@@ -6,9 +6,10 @@ import { expectNewCollectionPage, openNewCollection } from '../support/trip';
 test('a profile can be shown to signed-in users only', async ({ page }) => {
 	await page.goto('/settings?tab=profile');
 	const signedIn = page.getByRole('radio', { name: /Signed-in users/ });
-	await signedIn.check();
-	await page.getByRole('button', { name: 'Update', exact: true }).click();
-	await expect(page.getByText(/updated/i).first()).toBeVisible();
+	// Saved as soon as it is chosen.
+	await signedIn.click();
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	await expect(signedIn).toBeChecked();
 
 	await page.reload();
 	await expect(page.getByRole('radio', { name: /Signed-in users/ })).toBeChecked();

@@ -504,7 +504,6 @@
 								user={person}
 								alt={person.username}
 								className="h-6 w-6 shrink-0 rounded-full"
-								imgClass="h-6 w-6 shrink-0 rounded-full object-cover"
 								textClass="text-[10px]"
 							/>
 						</div>

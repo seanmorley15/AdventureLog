@@ -31,7 +31,7 @@ Commands that change data have a dry run. Use it first, and [back up](backups.md
 | `download_countries --force` | Downloads the data again even if it's already there |
 | `sync_visited_regions` | Marks the regions and cities of everyone's visited locations as visited. This also runs every night. |
 
-`sync_visited_regions` takes `--dry-run`, `--user-id ID`, `--batch-size N`, and `--verbose`. Staff can also run it for their own account under **Settings → Admin → Update Visited Regions**.
+`sync_visited_regions` takes `--dry-run`, `--user-id ID`, `--batch-size N`, and `--verbose`. Users can also run it for their own account under **Settings → Your data → Update Visited Regions**.
 
 ### Territories
 

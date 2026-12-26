@@ -1,25 +1,21 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
-	import { t, locale } from 'svelte-i18n';
-	import { CURRENCY_OPTIONS, currencyName } from '#lib/money.js';
-	import {
-		DATE_FORMAT_OPTIONS,
-		DEFAULT_DATE_FORMAT,
-		formatDateFormatPreview,
-		normalizeDateFormat,
-		type DateFormatPreference
-	} from '#lib/dateFormat.js';
-	import { getBasemapOptions } from '#lib';
+	import { beforeNavigate, goto } from '$app/navigation';
+	import { t } from 'svelte-i18n';
 	import type { ProfileVisibility, User } from '#lib/types.js';
 	import type { PrivacyPreview } from '#lib/traveler-impact.js';
+	import DeleteWarning from '#lib/components/DeleteWarning.svelte';
+	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import SettingsCard from './SettingsCard.svelte';
-	import SettingsSectionHeader from './SettingsSectionHeader.svelte';
-	import SettingsSubsection from './SettingsSubsection.svelte';
+	import Account from '~icons/mdi/account';
+	import Camera from '~icons/mdi/camera-outline';
+	import Eye from '~icons/mdi/eye-outline';
 
 	interface Props {
 		user: User;
-		/** Returns false to keep the current choice (the user backed out). */
-		onProfileVisibilityChange: (next: ProfileVisibility) => boolean;
+		/** Saves the name, username and photo; false when that failed. */
+		onSaveDetails: (details: FormData) => Promise<boolean>;
+		/** Saves at once, or asks first when going private would end shared trips. */
+		onProfileVisibilityChange: (next: ProfileVisibility) => void;
 		/** What going private would do to shared trips, when the server has said. */
 		privacyPreview?: PrivacyPreview | null;
 		/** False when the server is for signed-in users only (`ALLOW_PUBLIC_ACCESS`). */
@@ -27,15 +23,68 @@
 	}
 
 	let {
-		user = $bindable(),
+		user,
+		onSaveDetails,
 		onProfileVisibilityChange,
 		privacyPreview = null,
 		allowPublicAccess = true
 	}: Props = $props();
-	let usaFlash = $state(false);
+
+	const FIELDS = ['username', 'first_name', 'last_name'] as const;
+	const saved = () => ({
+		username: user.username,
+		first_name: user.first_name ?? '',
+		last_name: user.last_name ?? ''
+	});
+
+	let typed = $state(saved());
+	let photo = $state<File | null>(null);
+	let photoUrl = $state<string | null>(null);
+	let saving = $state(false);
+
+	const changed = $derived(FIELDS.filter((field) => typed[field] !== saved()[field]));
+	const dirty = $derived(changed.length > 0 || photo !== null);
+
+	function choosePhoto(file: File | null) {
+		if (photoUrl) URL.revokeObjectURL(photoUrl);
+		photo = file;
+		photoUrl = file ? URL.createObjectURL(file) : null;
+	}
+
+	function reset() {
+		typed = saved();
+		choosePhoto(null);
+	}
+
+	async function save(event: SubmitEvent) {
+		event.preventDefault();
+		if (saving || !dirty) return;
+		const details = new FormData();
+		for (const field of changed) details.append(field, typed[field]);
+		if (photo) details.append('profile_pic', photo);
+		saving = true;
+		if (await onSaveDetails(details)) reset();
+		saving = false;
+	}
+
+	// Leaving with something unsaved asks first; closing the tab gets the browser's own question.
+	let askingLeave = $state(false);
+	let leavingTo: URL | null = null;
+	beforeNavigate(({ cancel, to, type }) => {
+		if (!dirty) return;
+		cancel();
+		if (type === 'leave') return;
+		leavingTo = to?.url ?? null;
+		askingLeave = true;
+	});
+
+	async function discard() {
+		reset();
+		if (leavingTo) await goto(leavingTo);
+	}
 
 	// Who can see the profile, narrowest first (#1226).
-	const PROFILE_VISIBILITY: { value: ProfileVisibility; label: string; hint: string }[] = [
+	const visibilities: { value: ProfileVisibility; label: string; hint: string }[] = [
 		{
 			value: 'private',
 			label: 'settings.profile_visibility_private',
@@ -52,319 +101,171 @@
 			hint: 'settings.profile_visibility_public_hint'
 		}
 	];
-	const profileVisibility = $derived<ProfileVisibility>(
-		user.profile_visibility ?? (user.public_profile ? 'public' : 'private')
-	);
 
-	const dateFormatLabelKeys: Record<DateFormatPreference, string> = {
-		locale: 'settings.date_format_locale',
-		mdy: 'settings.date_format_mdy',
-		dmy: 'settings.date_format_dmy',
-		ymd: 'settings.date_format_ymd'
-	};
-
-	const selectedDateFormat = $derived(normalizeDateFormat(user.date_format || DEFAULT_DATE_FORMAT));
-
-	const BASEMAP_CATEGORY_ORDER = [
-		'Standard',
-		'3D Terrain',
-		'Satellite',
-		'Topographic',
-		'Clean',
-		'Specialized'
-	] as const;
-
-	const availableBasemapOptions = getBasemapOptions();
-	const defaultBasemapOption = availableBasemapOptions.find((option) => option.value === 'default');
-	const showsStoredFallback = $derived(
-		!availableBasemapOptions.some((option) => option.value === user.map_style)
-	);
-
-	const groupedBasemapOptions = BASEMAP_CATEGORY_ORDER.map((category) => ({
-		category,
-		options: availableBasemapOptions.filter((option) => option.category === category)
-	})).filter((group) => group.options.length > 0);
+	function chooseVisibility(event: Event & { currentTarget: HTMLInputElement }) {
+		const chosen = event.currentTarget.value as ProfileVisibility;
+		// The dots follow what is saved, not the click: the change may wait on a question.
+		const saved = event.currentTarget
+			.closest('fieldset')
+			?.querySelector<HTMLInputElement>(`input[value="${user.profile_visibility}"]`);
+		if (saved) saved.checked = true;
+		onProfileVisibilityChange(chosen);
+	}
 </script>
 
-<SettingsCard>
-	<SettingsSectionHeader
-		icon="👤"
-		title={$t('settings.profile_info')}
-		description={$t('settings.profile_info_desc')}
+{#if askingLeave}
+	<DeleteWarning
+		is_warning
+		title={$t('adventures.discard_changes_title')}
+		button_text={$t('adventures.discard')}
+		description={$t('adventures.discard_unsaved_body')}
+		on:close={() => (askingLeave = false)}
+		on:confirm={discard}
 	/>
+{/if}
 
-	<form method="post" action="?/changeDetails" use:enhance enctype="multipart/form-data">
-		<SettingsSubsection
-			title={$t('settings.personal_info')}
-			description={$t('settings.personal_info_desc')}
-			showDivider={false}
-		/>
+<div class="space-y-4 sm:space-y-6">
+	<SettingsCard icon={Account} title={$t('settings.personal_info')}>
+		<form class="space-y-4" onsubmit={save}>
+			<div class="flex items-center gap-4">
+				<UserAvatar
+					{user}
+					profilePic={photoUrl ?? user.profile_pic}
+					className="h-20 w-20 shrink-0 rounded-full"
+					textClass="text-2xl"
+				/>
+				<div class="min-w-0">
+					<label class="btn btn-outline btn-sm focus-within:outline-2">
+						<Camera class="h-4 w-4" />
+						{$t('settings.choose_photo')}
+						<input
+							type="file"
+							class="sr-only"
+							accept="image/*"
+							onchange={(e) => {
+								const file = e.currentTarget.files?.[0];
+								if (file) choosePhoto(file);
+								// The same file can be chosen again after a cancel.
+								e.currentTarget.value = '';
+							}}
+						/>
+					</label>
+					{#if photo}<p class="field-hint truncate">{photo.name}</p>{/if}
+				</div>
+			</div>
+			<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+				<div class="md:col-span-2">
+					<label class="field-label" for="settings-username">{$t('auth.username')}</label>
+					<input
+						id="settings-username"
+						type="text"
+						class="input w-full"
+						autocomplete="username"
+						required
+						bind:value={typed.username}
+					/>
+				</div>
+				<div>
+					<label class="field-label" for="settings-first-name">{$t('auth.first_name')}</label>
+					<input
+						id="settings-first-name"
+						type="text"
+						class="input w-full"
+						autocomplete="given-name"
+						bind:value={typed.first_name}
+					/>
+				</div>
+				<div>
+					<label class="field-label" for="settings-last-name">{$t('auth.last_name')}</label>
+					<input
+						id="settings-last-name"
+						type="text"
+						class="input w-full"
+						autocomplete="family-name"
+						bind:value={typed.last_name}
+					/>
+				</div>
+			</div>
+			{#if dirty}
+				<div
+					class="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-box border border-primary/40 bg-base-100 p-3 shadow-lg"
+				>
+					<p class="mr-auto text-sm font-medium" role="status">{$t('settings.unsaved_changes')}</p>
+					<button type="button" class="btn btn-outline" disabled={saving} onclick={reset}>
+						{$t('adventures.cancel')}
+					</button>
+					<button type="submit" class="btn btn-primary" disabled={saving}>
+						{#if saving}<span class="loading loading-sm loading-spinner"></span>{/if}
+						{$t('settings.save_changes')}
+					</button>
+				</div>
+			{/if}
+		</form>
+	</SettingsCard>
 
-		<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-			<div class="flex flex-col md:col-span-2">
-				<label class="field-label" for="settings-username">{$t('auth.username')}</label>
-				<input
-					id="settings-username"
-					type="text"
-					bind:value={user.username}
-					name="username"
-					class="input input-primary w-full"
-					placeholder={$t('settings.enter_username')}
-				/>
-			</div>
-			<div class="flex flex-col">
-				<label class="field-label" for="settings-first-name">{$t('auth.first_name')}</label>
-				<input
-					id="settings-first-name"
-					type="text"
-					bind:value={user.first_name}
-					name="first_name"
-					class="input input-primary w-full"
-					placeholder={$t('settings.enter_first_name')}
-				/>
-			</div>
-			<div class="flex flex-col">
-				<label class="field-label" for="settings-last-name">{$t('auth.last_name')}</label>
-				<input
-					id="settings-last-name"
-					type="text"
-					bind:value={user.last_name}
-					name="last_name"
-					class="input input-primary w-full"
-					placeholder={$t('settings.enter_last_name')}
-				/>
-			</div>
-			<div class="flex flex-col md:col-span-2">
-				<label class="field-label" for="settings-profile-pic">{$t('auth.profile_picture')}</label>
-				<input
-					id="settings-profile-pic"
-					type="file"
-					name="profile_pic"
-					class="file-input file-input-primary w-full"
-					accept="image/*"
-				/>
-			</div>
-		</div>
-
-		<fieldset class="mt-6 rounded-xl border border-base-300 bg-base-200/70 p-4">
-			<legend class="px-1 font-semibold text-base-content">
-				{$t('settings.profile_visibility')}
-			</legend>
-			<p class="field-hint">{$t('settings.profile_visibility_desc')}</p>
-			<div class="mt-3 grid gap-2 sm:grid-cols-3">
-				{#each PROFILE_VISIBILITY as option (option.value)}
+	<SettingsCard
+		icon={Eye}
+		title={$t('settings.profile_visibility')}
+		description={$t('settings.profile_visibility_desc')}
+	>
+		<fieldset>
+			<legend class="sr-only">{$t('settings.profile_visibility')}</legend>
+			<div class="grid gap-2 sm:grid-cols-3">
+				{#each visibilities as option (option.value)}
 					{@const unavailable = option.value === 'public' && !allowPublicAccess}
 					<label
 						class={[
-							'flex cursor-pointer gap-3 rounded-lg border p-3',
-							profileVisibility === option.value
+							'flex gap-3 rounded-lg border p-3',
+							user.profile_visibility === option.value
 								? 'border-primary bg-primary/10'
-								: 'border-base-300 bg-base-100',
-							unavailable && 'cursor-not-allowed opacity-60'
+								: 'border-base-300',
+							unavailable ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
 						]}
 					>
 						<input
 							type="radio"
 							name="profile_visibility"
-							class="radio radio-primary radio-sm mt-0.5"
+							class="radio mt-0.5 radio-sm radio-primary"
 							value={option.value}
-							checked={profileVisibility === option.value}
+							checked={user.profile_visibility === option.value}
 							disabled={unavailable}
-							onchange={(e) => {
-								if (onProfileVisibilityChange(option.value)) return;
-								const kept = e.currentTarget.form?.querySelector<HTMLInputElement>(
-									`input[name="profile_visibility"][value="${profileVisibility}"]`
-								);
-								if (kept) kept.checked = true;
-							}}
+							onchange={chooseVisibility}
 						/>
 						<span class="min-w-0">
 							<span class="block text-sm font-semibold">{$t(option.label)}</span>
-							<span class="block text-xs text-base-content/70">
+							<span class="block text-sm text-base-content/70">
 								{unavailable ? $t('settings.profile_visibility_public_off') : $t(option.hint)}
 							</span>
 						</span>
 					</label>
 				{/each}
 			</div>
-			{#if profileVisibility !== 'private' && (user.shared_collection_count ?? 0) > 0}
-				<p class="text-sm text-caution mt-3">
-					{$t('settings.public_profile_sharing_warning', {
-						values: { count: user.shared_collection_count ?? 0 }
-					})}
-				</p>
-			{/if}
-			{#if profileVisibility !== 'private' && (privacyPreview?.copies ?? 0) > 0}
-				<p class="text-sm text-caution mt-2">
-					{$t('traveler_impact.privacy_copies', { values: { count: privacyPreview?.copies ?? 0 } })}
-					{$t('traveler_impact.others_keep_visits')}
-				</p>
-			{/if}
-			{#if profileVisibility !== 'private' && (user.pending_collection_invite_count ?? 0) > 0}
-				<p class="text-sm text-caution mt-2">
-					{$t('settings.public_profile_invite_warning', {
-						values: { count: user.pending_collection_invite_count ?? 0 }
-					})}
-				</p>
-			{/if}
 		</fieldset>
-
-		<SettingsSubsection
-			title={$t('settings.preferences')}
-			description={$t('settings.preferences_desc')}
-		/>
-
-		<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-			<div class="flex flex-col">
-				<label class="field-label" for="date_format">{$t('settings.preferred_date_format')}</label>
-				<select
-					id="date_format"
-					name="date_format"
-					class="select select-primary w-full"
-					value={selectedDateFormat}
-					onchange={(e) => {
-						user.date_format = normalizeDateFormat((e.currentTarget as HTMLSelectElement).value);
-					}}
-				>
-					{#each DATE_FORMAT_OPTIONS as option (option)}
-						<option value={option}>
-							{$t(dateFormatLabelKeys[option])} ({formatDateFormatPreview(option)})
-						</option>
-					{/each}
-				</select>
-				<p class="field-hint">{$t('settings.preferred_date_format_desc')}</p>
+		{#if user.profile_visibility !== 'private'}
+			<div class="mt-3 space-y-2 text-sm text-caution empty:hidden">
+				{#if (user.shared_collection_count ?? 0) > 0}
+					<p>
+						{$t('settings.public_profile_sharing_warning', {
+							values: { count: user.shared_collection_count ?? 0 }
+						})}
+					</p>
+				{/if}
+				{#if (privacyPreview?.copies ?? 0) > 0}
+					<p>
+						{$t('traveler_impact.privacy_copies', {
+							values: { count: privacyPreview?.copies ?? 0 }
+						})}
+						{$t('traveler_impact.others_keep_visits')}
+					</p>
+				{/if}
+				{#if (user.pending_collection_invite_count ?? 0) > 0}
+					<p>
+						{$t('settings.public_profile_invite_warning', {
+							values: { count: user.pending_collection_invite_count ?? 0 }
+						})}
+					</p>
+				{/if}
 			</div>
-			<div class="flex flex-col">
-				<label class="field-label" for="default_currency">{$t('settings.preferred_currency')}</label
-				>
-				<select
-					id="default_currency"
-					name="default_currency"
-					class="select select-primary w-full"
-					bind:value={user.default_currency}
-				>
-					{#each CURRENCY_OPTIONS as code (code)}
-						<option value={code}>
-							{code} - {currencyName(code, $locale)}
-						</option>
-					{/each}
-				</select>
-				<p class="field-hint">{$t('settings.preferred_currency_desc')}</p>
-			</div>
-			<div class="flex flex-col md:col-span-2">
-				<label class="field-label" for="map_style">{$t('settings.default_map_style')}</label>
-				<select
-					id="map_style"
-					name="map_style"
-					class="select select-primary w-full"
-					bind:value={user.map_style}
-				>
-					{#if showsStoredFallback}
-						<option value={user.map_style} hidden>
-							{defaultBasemapOption?.icon}
-							{defaultBasemapOption?.label}
-						</option>
-					{/if}
-					{#each groupedBasemapOptions as group (group.category)}
-						<optgroup label={group.category}>
-							{#each group.options as option (option.value)}
-								<option value={option.value}>{option.icon} {option.label}</option>
-							{/each}
-						</optgroup>
-					{/each}
-				</select>
-				<p class="field-hint">{$t('settings.map_style_desc')}</p>
-			</div>
-		</div>
-
-		<div
-			class="mt-6 rounded-xl border border-base-300 bg-base-200/70 p-4"
-			class:usa-flash={usaFlash}
-			onanimationend={() => (usaFlash = false)}
-		>
-			<label class="flex items-start justify-between gap-4 cursor-pointer w-full">
-				<span class="min-w-0">
-					<span class="font-semibold text-base-content">{$t('settings.use_imperial')}</span>
-					<p class="field-hint">{$t('settings.use_imperial_desc')}</p>
-				</span>
-				<input
-					type="checkbox"
-					checked={user.measurement_system === 'imperial'}
-					name="measurement_system"
-					class="toggle toggle-primary shrink-0 mt-0.5"
-					onchange={() => {
-						user.measurement_system = user.measurement_system === 'metric' ? 'imperial' : 'metric';
-						// Replay the animation each time imperial is switched on.
-						usaFlash = false;
-						if (user.measurement_system === 'imperial')
-							requestAnimationFrame(() => (usaFlash = true));
-					}}
-				/>
-			</label>
-		</div>
-
-		<div class="flex justify-end pt-6 mt-8 border-t border-base-300">
-			<button type="submit" class="btn btn-primary">{$t('settings.update')}</button>
-		</div>
-	</form>
-</SettingsCard>
-
-<style>
-	@property --usa-angle {
-		syntax: '<angle>';
-		inherits: false;
-		initial-value: 0deg;
-	}
-
-	/* A red, white and blue light that circles the box's border once when imperial is switched on. */
-	.usa-flash {
-		position: relative;
-	}
-
-	.usa-flash::before {
-		content: '';
-		position: absolute;
-		inset: -1px;
-		border-radius: inherit;
-		padding: 3px;
-		pointer-events: none;
-		background: conic-gradient(
-			from var(--usa-angle),
-			transparent 0deg,
-			#e5484d 40deg,
-			#ffffff 80deg,
-			#3e63dd 120deg,
-			transparent 160deg
-		);
-		-webkit-mask:
-			linear-gradient(#000 0 0) content-box,
-			linear-gradient(#000 0 0);
-		-webkit-mask-composite: xor;
-		mask:
-			linear-gradient(#000 0 0) content-box,
-			linear-gradient(#000 0 0);
-		mask-composite: exclude;
-		animation: usa-spin 1.3s ease-in-out;
-	}
-
-	@keyframes usa-spin {
-		from {
-			--usa-angle: 0deg;
-			opacity: 1;
-		}
-		85% {
-			opacity: 1;
-		}
-		to {
-			--usa-angle: 360deg;
-			opacity: 0;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.usa-flash::before {
-			animation: none;
-			display: none;
-		}
-	}
-</style>
+		{/if}
+	</SettingsCard>
+</div>

@@ -1011,7 +1011,6 @@
 			user={person}
 			alt={collaboratorDisplayName(person)}
 			className="h-7 w-7 rounded-full"
-			imgClass="object-cover"
 			textClass="text-xs"
 		/>
 	</div>

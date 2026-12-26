@@ -766,7 +766,6 @@
 					user={adventure.user}
 					alt={creatorDisplayName}
 					className="h-5 w-5 shrink-0 rounded-full"
-					imgClass="h-5 w-5 shrink-0 rounded-full object-cover"
 					textClass="text-[9px]"
 				/>
 				<span class="badge badge-ghost badge-sm max-w-full truncate">
@@ -781,7 +780,6 @@
 					user={creator}
 					alt={creatorDisplayName}
 					className="h-5 w-5 shrink-0 rounded-full"
-					imgClass="h-5 w-5 shrink-0 rounded-full object-cover"
 					textClass="text-[9px]"
 				/>
 				<span class="truncate">

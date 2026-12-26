@@ -5,44 +5,64 @@
 	import { addToast } from '#lib/toasts.js';
 	import { jobErrorMessage, runExport } from '#lib/jobs.js';
 	import type { MediaUsage } from '#lib/types.js';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import RecentExports from './RecentExports.svelte';
 	import SettingsCard from './SettingsCard.svelte';
-	import SettingsSectionHeader from './SettingsSectionHeader.svelte';
-	import SettingsSubsection from './SettingsSubsection.svelte';
+	import AccountIcon from '~icons/mdi/account-circle-outline';
+	import Alert from '~icons/mdi/alert';
+	import Backup from '~icons/mdi/download-outline';
+	import Check from '~icons/mdi/check';
+	import Close from '~icons/mdi/close';
+	import Database from '~icons/mdi/database-outline';
+	import Image from '~icons/mdi/image-outline';
+	import MapCheck from '~icons/mdi/map-check-outline';
+	import Paperclip from '~icons/mdi/paperclip';
+	import Restore from '~icons/mdi/backup-restore';
 
 	interface Props {
 		mediaUsage: MediaUsage;
-		formatBytes: (bytes: number) => string;
-		totalMediaBytes: number;
-		mediaLimitBytes: number | null;
-		totalMediaFiles: number;
-		overallUsagePercent: number;
-		imagesPercent: number;
-		attachmentsPercent: number;
-		profilePicsPercent: number;
-		mediaLimitLabel: string;
-		acknowledgeRestoreOverride: boolean;
 		isRestoring: boolean;
-		onRestoreStart: () => void;
-		onUpdateRegions: () => void;
+		/** The server took the file: a job to follow, or null when it is already done. */
+		onRestoreAccepted: (jobId: string | null) => void;
+		onUpdateRegions: () => Promise<void>;
 	}
 
 	let {
 		mediaUsage,
-		formatBytes,
-		totalMediaBytes,
-		mediaLimitBytes,
-		totalMediaFiles,
-		overallUsagePercent,
-		imagesPercent,
-		attachmentsPercent,
-		profilePicsPercent,
-		mediaLimitLabel,
-		acknowledgeRestoreOverride = $bindable(),
-		isRestoring,
-		onRestoreStart,
+		isRestoring = $bindable(),
+		onRestoreAccepted,
 		onUpdateRegions
 	}: Props = $props();
+
+	const total = $derived(mediaUsage.total_bytes ?? 0);
+	const limit = $derived(mediaUsage.limit_bytes ?? null);
+	const percent = $derived(limit ? Math.min(100, Math.round((total / limit) * 100)) : 0);
+	const parts = $derived([
+		{ icon: Image, label: $t('adventures.images'), bytes: mediaUsage.images_bytes },
+		{ icon: Paperclip, label: $t('adventures.attachments'), bytes: mediaUsage.attachments_bytes },
+		{ icon: AccountIcon, label: $t('auth.profile_picture'), bytes: mediaUsage.profile_pics_bytes }
+	]);
+
+	const inBackup = $derived([
+		$t('locations.locations'),
+		$t('adventures.visits'),
+		$t('navbar.collections'),
+		$t('settings.media')
+	]);
+	const notInBackup = $derived([
+		$t('settings.collections_shared_with_you'),
+		$t('navbar.settings'),
+		$t('navbar.profile'),
+		$t('settings.integrations_settings')
+	]);
+
+	function formatBytes(bytes: number) {
+		if (!bytes || bytes <= 0) return '0 B';
+		const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+		const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+		const value = bytes / Math.pow(1024, index);
+		return `${value.toFixed(value >= 10 || index === 0 ? 0 : 1)} ${units[index]}`;
+	}
 
 	// The backup is built on the server in the background; the file downloads when it is ready.
 	let isPreparingBackup = $state(false);
@@ -58,152 +78,184 @@
 			isPreparingBackup = false;
 		}
 	}
+
+	let isUpdatingRegions = $state(false);
+	async function updateRegions() {
+		isUpdatingRegions = true;
+		await onUpdateRegions();
+		isUpdatingRegions = false;
+	}
+
+	let restoreForm: HTMLFormElement | undefined = $state();
+	let hasFile = $state(false);
+	let askingRestore = $state(false);
+	// Set once the dialog is confirmed, so the resubmit goes through instead of reopening it.
+	let restoreApproved = false;
+
+	function confirmRestore() {
+		askingRestore = false;
+		restoreApproved = true;
+		restoreForm?.requestSubmit();
+	}
 </script>
 
-<SettingsCard>
-	<SettingsSectionHeader
-		icon="📦"
-		iconBgClass="bg-accent/10"
-		title={$t('settings.data_and_storage')}
-		description={$t('settings.data_and_storage_desc')}
-	/>
-
-	<SettingsSubsection
-		title={$t('settings.media_storage')}
-		description={$t('settings.media_storage_desc')}
-		showDivider={false}
-	/>
-
-	<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-		<p class="text-sm text-base-content/80">
-			{#if mediaLimitBytes}
-				{$t('settings.media_usage_summary', {
-					values: {
-						used: formatBytes(totalMediaBytes),
-						limit: mediaLimitLabel,
-						percent: overallUsagePercent
-					}
-				})}
-			{:else}
-				{$t('settings.media_usage_unlimited', { values: { used: formatBytes(totalMediaBytes) } })}
-			{/if}
-		</p>
-		<span class="badge badge-primary badge-lg">
-			{mediaLimitBytes ? `${overallUsagePercent}% used` : 'Unlimited'}
-		</span>
-	</div>
-
-	<div class="stats stats-vertical lg:stats-horizontal w-full bg-base-200 shadow-sm mb-6">
-		<div class="stat">
-			<div class="stat-title">{$t('settings.total_used')}</div>
-			<div class="stat-value text-primary text-2xl">{formatBytes(totalMediaBytes)}</div>
-			<div class="stat-desc">{totalMediaFiles} {$t('adventures.files')}</div>
-		</div>
-		<div class="stat">
-			<div class="stat-title">{$t('adventures.images')}</div>
-			<div class="stat-value text-secondary text-2xl">{formatBytes(mediaUsage.images_bytes)}</div>
-		</div>
-		<div class="stat">
-			<div class="stat-title">{$t('adventures.attachments')}</div>
-			<div class="stat-value text-2xl">{formatBytes(mediaUsage.attachments_bytes)}</div>
-		</div>
-		<div class="stat">
-			<div class="stat-title">{$t('auth.profile_picture')}</div>
-			<div class="stat-value text-info text-2xl">{formatBytes(mediaUsage.profile_pics_bytes)}</div>
-		</div>
-	</div>
-
-	<SettingsSubsection
-		title={$t('settings.backup_restore')}
-		description={$t('settings.backup_restore_desc')}
-	/>
-
-	<div class="bg-base-200 rounded-xl p-4 mb-6 text-sm">
-		<h4 class="font-semibold mb-3 text-base-content">{$t('settings.whats_included')}</h4>
-		<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-			<div class="space-y-2">
-				{#each [[$t('locations.locations')], [$t('adventures.visits')], [$t('navbar.collections')], [$t('settings.media')]] as [label]}
-					<div class="flex justify-between"><span>{label}</span><span>✅</span></div>
-				{/each}
-			</div>
-			<div class="space-y-2">
-				{#each [[$t('settings.collections_shared_with_you')], [$t('navbar.settings')], [$t('navbar.profile')], [$t('settings.integrations_settings')]] as [label]}
-					<div class="flex justify-between"><span>{label}</span><span>❌</span></div>
-				{/each}
-			</div>
-		</div>
-	</div>
-
-	<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-		<div class="p-6 bg-base-200 rounded-xl">
-			<h3 class="font-semibold mb-2">📤 {$t('settings.backup_your_data')}</h3>
-			<p class="text-sm text-base-content/80 mb-4">{$t('settings.backup_your_data_desc')}</p>
-			<button class="btn btn-primary" onclick={downloadBackup} disabled={isPreparingBackup}>
-				{#if isPreparingBackup}<span class="loading loading-spinner loading-sm"></span>{/if}
-				💾 {$t('settings.download_backup')}
+{#if askingRestore}
+	<AppDialog
+		size="sm"
+		icon={Alert}
+		tone="warning"
+		title={$t('settings.restore_confirm_title')}
+		onClose={() => (askingRestore = false)}
+	>
+		<ul class="list-disc space-y-2 pl-5 text-base-content/80">
+			<li>{$t('settings.restore_confirm_replaces')}</li>
+			<li>{$t('settings.restore_confirm_members')}</li>
+			<li>{$t('settings.restore_confirm_shared')}</li>
+		</ul>
+		{#snippet footer({ close })}
+			<button type="button" class="btn btn-outline" onclick={close}>
+				{$t('adventures.cancel')}
 			</button>
-		</div>
-		<div class="p-6 bg-base-200 rounded-xl">
-			<h3 class="font-semibold mb-2">📥 {$t('settings.restore_data')}</h3>
-			<p class="text-sm text-base-content/80 mb-4">{$t('settings.restore_data_desc')}</p>
-			<div class="alert alert-warning py-2 mb-4 text-sm">
-				<div>
-					<p class="font-semibold">⚠️ {$t('settings.data_override_warning')}</p>
-					<p>{$t('settings.data_override_warning_desc')}</p>
-				</div>
+			<button type="button" class="btn btn-error" onclick={confirmRestore}>
+				{$t('settings.restore_confirm')}
+			</button>
+		{/snippet}
+	</AppDialog>
+{/if}
+
+<div class="space-y-4 sm:space-y-6">
+	<SettingsCard
+		icon={Backup}
+		title={$t('settings.backup_your_data')}
+		description={$t('settings.backup_your_data_desc')}
+	>
+		<div class="mb-4 grid gap-4 text-sm sm:grid-cols-2">
+			<div>
+				<h3 class="mb-1 font-semibold">{$t('settings.whats_included')}</h3>
+				<ul class="space-y-1">
+					{#each inBackup as item (item)}
+						<li class="flex items-center gap-2">
+							<Check class="h-4 w-4 shrink-0 text-success" />{item}
+						</li>
+					{/each}
+				</ul>
 			</div>
-			<form
-				method="post"
-				action="?/restoreData"
-				use:enhance
-				onsubmit={onRestoreStart}
-				enctype="multipart/form-data"
-				class="space-y-3"
-			>
-				<input
-					type="file"
-					name="file"
-					id="backup-file"
-					class="file-input file-input-primary file-input-sm w-full"
-					accept=".zip"
-					required
-				/>
-				<label class="flex items-start gap-3 cursor-pointer">
-					<input
-						type="checkbox"
-						name="confirm"
-						value="yes"
-						class="checkbox checkbox-warning checkbox-sm mt-1"
-						required
-						bind:checked={acknowledgeRestoreOverride}
-					/>
-					<span class="text-sm text-caution">{$t('settings.data_override_acknowledge')}</span>
-				</label>
-
-				{#if page.form?.message && page.form?.message.includes('restore')}
-					<div class="alert alert-error py-2 text-sm">
-						<span>{$t(page.form?.message, { values: page.form?.values ?? {} })}</span>
-					</div>
-				{/if}
-				<button
-					type="submit"
-					class="btn btn-warning btn-sm"
-					disabled={!acknowledgeRestoreOverride || isRestoring}
-				>
-					{#if isRestoring}<span class="loading loading-spinner loading-sm"></span>{/if}
-					🚀 {$t('settings.restore_data')}
-				</button>
-			</form>
+			<div>
+				<h3 class="mb-1 font-semibold">{$t('settings.not_included')}</h3>
+				<ul class="space-y-1 text-base-content/70">
+					{#each notInBackup as item (item)}
+						<li class="flex items-center gap-2"><Close class="h-4 w-4 shrink-0" />{item}</li>
+					{/each}
+				</ul>
+			</div>
 		</div>
-	</div>
+		<button
+			type="button"
+			class="btn btn-primary"
+			onclick={downloadBackup}
+			disabled={isPreparingBackup}
+		>
+			{#if isPreparingBackup}<span class="loading loading-sm loading-spinner"></span>
+			{:else}<Backup class="h-5 w-5" />{/if}
+			{$t('settings.download_backup')}
+		</button>
+		<RecentExports />
+	</SettingsCard>
 
-	<div class="p-6 bg-base-200 rounded-xl mb-8">
-		<h3 class="font-semibold mb-2">📍 {$t('settings.region_updates')}</h3>
-		<p class="text-sm text-base-content/80 mb-4">{$t('settings.region_updates_desc')}</p>
-		<button type="button" class="btn btn-info" onclick={onUpdateRegions}>
+	<SettingsCard
+		icon={Restore}
+		title={$t('settings.restore_data')}
+		description={$t('settings.restore_replaces_hint')}
+	>
+		<form
+			bind:this={restoreForm}
+			method="post"
+			action="?/restoreData"
+			enctype="multipart/form-data"
+			class="max-w-xl space-y-3"
+			use:enhance={({ cancel }) => {
+				if (!restoreApproved) {
+					cancel();
+					askingRestore = true;
+					return;
+				}
+				restoreApproved = false;
+				isRestoring = true;
+				return async ({ result, update }) => {
+					await update({ reset: false, invalidateAll: false });
+					if (result.type === 'success') {
+						onRestoreAccepted((result.data?.restoreJobId as string | undefined) ?? null);
+					} else isRestoring = false;
+				};
+			}}
+		>
+			<input type="hidden" name="confirm" value="yes" />
+			<input
+				type="file"
+				name="file"
+				class="file-input w-full"
+				aria-label={$t('settings.select_backup_file')}
+				accept=".zip"
+				required
+				disabled={isRestoring}
+				onchange={(e) => (hasFile = !!e.currentTarget.files?.length)}
+			/>
+			{#if page.form?.message}
+				<div class="alert alert-soft py-2 text-sm alert-error" role="alert">
+					<span>{$t(page.form.message, { values: page.form.values ?? {} })}</span>
+				</div>
+			{/if}
+			<button type="submit" class="btn btn-outline" disabled={!hasFile || isRestoring}>
+				{#if isRestoring}<span class="loading loading-sm loading-spinner"></span>
+				{:else}<Restore class="h-5 w-5" />{/if}
+				{$t('settings.restore_data')}
+			</button>
+		</form>
+	</SettingsCard>
+
+	<SettingsCard
+		icon={Database}
+		title={$t('settings.media_storage')}
+		description={limit
+			? $t('settings.media_usage_summary', {
+					values: { used: formatBytes(total), limit: formatBytes(limit), percent }
+				})
+			: $t('settings.media_usage_unlimited', { values: { used: formatBytes(total) } })}
+	>
+		{#if limit}
+			<progress
+				class="progress mb-4 w-full progress-primary"
+				value={percent}
+				max="100"
+				aria-label={$t('settings.media_storage')}
+			></progress>
+		{/if}
+		<dl class="grid gap-3 sm:grid-cols-3">
+			{#each parts as part (part.label)}
+				<div class="flex items-center gap-3 rounded-xl bg-base-200 p-3">
+					<part.icon class="h-6 w-6 shrink-0 text-primary" />
+					<div class="flex min-w-0 flex-col-reverse">
+						<dd class="text-lg leading-tight font-bold">{formatBytes(part.bytes)}</dd>
+						<dt class="text-sm text-base-content/70">{part.label}</dt>
+					</div>
+				</div>
+			{/each}
+		</dl>
+	</SettingsCard>
+
+	<SettingsCard
+		icon={MapCheck}
+		title={$t('settings.region_updates')}
+		description={$t('settings.region_updates_desc')}
+	>
+		<button
+			type="button"
+			class="btn btn-outline"
+			onclick={updateRegions}
+			disabled={isUpdatingRegions}
+		>
+			{#if isUpdatingRegions}<span class="loading loading-sm loading-spinner"></span>{/if}
 			{$t('adventures.update_visited_regions')}
 		</button>
-	</div>
-
-	<RecentExports />
-</SettingsCard>
+	</SettingsCard>
+</div>

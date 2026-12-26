@@ -29,7 +29,7 @@
 </script>
 
 {#if exports.length > 0}
-	<div class="bg-base-200 rounded-xl p-6 mb-8">
+	<div class="mt-6 border-t border-base-300 pt-4">
 		<h3 class="font-semibold mb-1">{$t('jobs.recent_exports')}</h3>
 		<p class="text-sm text-base-content/70 mb-3">{$t('jobs.recent_exports_desc')}</p>
 		<ul class="divide-y divide-base-300">
@@ -46,11 +46,7 @@
 							{/if}
 						</p>
 					</div>
-					<a
-						class="btn btn-sm btn-primary btn-outline"
-						href={job.download_url}
-						download={job.filename}
-					>
+					<a class="btn btn-sm btn-outline" href={job.download_url} download={job.filename}>
 						{$t('jobs.download')}
 					</a>
 				</li>

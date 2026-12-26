@@ -584,7 +584,6 @@
 														{user}
 														alt={displayName(user)}
 														className="w-6 h-6 shrink-0 rounded-full"
-														imgClass="object-cover"
 														textClass="text-[10px]"
 													/>
 													<span class="truncate">{displayName(user)}</span>
@@ -630,7 +629,6 @@
 								user={sharing.owner}
 								alt={displayName(sharing.owner)}
 								className="w-9 h-9 shrink-0 rounded-full"
-								imgClass="object-cover"
 								textClass="text-xs"
 							/>
 							<span class="min-w-0 flex-1 truncate font-medium">{displayName(sharing.owner)}</span>
@@ -643,7 +641,6 @@
 									user={person}
 									alt={displayName(person)}
 									className="w-9 h-9 shrink-0 rounded-full"
-									imgClass="object-cover"
 									textClass="text-xs"
 								/>
 								<span class="min-w-0 flex-1 basis-32">

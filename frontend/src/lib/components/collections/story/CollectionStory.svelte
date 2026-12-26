@@ -290,7 +290,6 @@
 									user={owner}
 									alt={owner.username}
 									className="h-full w-full"
-									imgClass="h-full w-full object-cover"
 									textClass="text-xs"
 								/>
 							</span>

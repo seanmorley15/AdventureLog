@@ -54,7 +54,6 @@
 						<UserAvatar
 							user={person}
 							className="h-6 w-6 shrink-0 rounded-full"
-							imgClass="object-cover"
 							textClass="text-[10px]"
 						/>
 						<span>{travelerName(person)}</span>

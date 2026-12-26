@@ -14,6 +14,8 @@
 	import WandererLogoSrc from '#lib/assets/wanderer.svg';
 	import EndurainLogo from '#lib/assets/endurain.png';
 	import TestConnectionButton from './TestConnectionButton.svelte';
+	import IntegrationRow from './IntegrationRow.svelte';
+	import SettingsCard from './SettingsCard.svelte';
 	import { BUILTIN_INTEGRATIONS } from './integrationCatalog';
 	import MapIcon from '~icons/mdi/map';
 	import BookOpenPageVariant from '~icons/mdi/book-open-page-variant';
@@ -47,6 +49,27 @@
 		endurainIntegration = $bindable(null)
 	}: Props = $props();
 
+	const DOCS = 'https://adventurelog.app/docs/configuration';
+	const isLocal = (url: string) => url.includes('localhost') || url.includes('127.0.0.1');
+
+	/** The one service whose form is open. */
+	let editing = $state<'immich' | 'wanderer' | 'endurain' | null>(null);
+	let saving = $state(false);
+
+	function edit(service: 'immich' | 'wanderer' | 'endurain') {
+		if (service === 'immich') {
+			// The saved key is not shown.
+			newImmichIntegration = immichIntegration
+				? { ...immichIntegration, api_key: '' }
+				: { server_url: '', api_key: '', id: '', copy_locally: true };
+		} else if (service === 'wanderer') {
+			newWandererIntegration = wandererIntegration
+				? { ...wandererIntegration, api_key: '' }
+				: { server_url: '', api_key: '', id: '' };
+		} else resetEndurainForm();
+		editing = service;
+	}
+
 	let endurainServerUrl = $state('');
 	let endurainUsername = $state('');
 	let endurainPassword = $state('');
@@ -77,14 +100,6 @@
 		sunrise: WeatherSunset,
 		overpass: MapSearch
 	} as const;
-
-	function cancelImmichEdit() {
-		newImmichIntegration = { server_url: '', api_key: '', id: '', copy_locally: true };
-	}
-
-	function cancelWandererEdit() {
-		newWandererIntegration = { server_url: '', api_key: '', id: '' };
-	}
 
 	function handleImmichError(data: {
 		code?: string;
@@ -127,6 +142,7 @@
 		const url = '/api/integrations/immich/';
 		const method = isUpdate ? 'PATCH' : 'POST';
 
+		saving = true;
 		try {
 			const res = await fetch(url, {
 				method,
@@ -138,12 +154,14 @@
 			if (res.ok) {
 				addToast('success', $t(isUpdate ? 'immich.immich_updated' : 'immich.immich_enabled'));
 				immichIntegration = data;
-				newImmichIntegration = { server_url: '', api_key: '', id: '', copy_locally: true };
+				editing = null;
 			} else {
 				addToast('error', handleImmichError(data));
 			}
 		} catch {
 			addToast('error', $t('immich.network_error'));
+		} finally {
+			saving = false;
 		}
 	}
 
@@ -265,8 +283,7 @@
 				addToast('success', $t('endurain.connected'));
 				endurainIntegration = data;
 				endurainEnabled = true;
-				resetEndurainForm();
-				endurainServerUrl = data.server_url || '';
+				editing = null;
 			} else {
 				addToast('error', apiErrorMessage(data, $t('endurain.connection_error')));
 			}
@@ -301,7 +318,7 @@
 				addToast('success', $t('endurain.connected'));
 				endurainIntegration = data;
 				endurainEnabled = true;
-				resetEndurainForm();
+				editing = null;
 			} else {
 				addToast('error', apiErrorMessage(data, $t('endurain.connection_error')));
 			}
@@ -328,16 +345,21 @@
 	}
 
 	async function enableWandererIntegration() {
-		const integrationId = newWandererIntegration.id || wandererIntegration?.id;
-		const isUpdate = !!integrationId;
+		const isUpdate = !!wandererIntegration?.id;
+		const apiKey = newWandererIntegration.api_key?.trim();
 		const url = '/api/integrations/wanderer/';
 		const method = isUpdate ? 'PATCH' : 'POST';
 
+		saving = true;
 		try {
 			const res = await fetch(url, {
 				method,
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(newWandererIntegration)
+				// A blank field on edit means leave the key alone.
+				body: JSON.stringify({
+					server_url: newWandererIntegration.server_url,
+					...((!isUpdate || apiKey) && { api_key: apiKey })
+				})
 			});
 			const responseData = await res.json();
 
@@ -345,642 +367,365 @@
 				addToast('success', $t(isUpdate ? 'wanderer.updated' : 'wanderer.connected'));
 				wandererIntegration = responseData;
 				wandererEnabled = true;
-				newWandererIntegration = { server_url: '', api_key: '', id: '' };
+				editing = null;
 			} else {
 				addToast('error', apiErrorMessage(responseData, $t('wanderer.connection_error')));
 			}
 		} catch {
 			addToast('error', $t('wanderer.connection_error'));
+		} finally {
+			saving = false;
 		}
 	}
 </script>
 
-<div class="space-y-8">
-	<!-- Your integrations -->
-	<section class="rounded-box border border-base-300 bg-base-100 shadow-sm p-8">
-		<div class="flex items-center gap-4 mb-6">
-			<div class="p-3 bg-primary/10 rounded-xl text-primary">
-				<LinkVariant class="w-6 h-6" />
+{#snippet manage(disconnect: () => void, service: 'immich' | 'wanderer' | 'strava' | 'endurain')}
+	{#if service === 'immich' || service === 'wanderer'}
+		<button
+			type="button"
+			class="btn btn-outline btn-sm"
+			disabled={editing === service}
+			onclick={() => edit(service)}
+		>
+			{$t('settings.integrations_hub.edit')}
+		</button>
+	{/if}
+	<TestConnectionButton integration={service} />
+	<button type="button" class="btn btn-outline btn-error btn-sm" onclick={disconnect}>
+		{$t('settings.integrations_hub.disconnect')}
+	</button>
+{/snippet}
+
+{#snippet connect(onclick: () => void, service?: string)}
+	{#if !service || editing !== service}
+		<button type="button" class="btn btn-sm btn-primary" {onclick}>
+			{$t('settings.integrations_hub.connect')}
+		</button>
+	{/if}
+{/snippet}
+
+{#snippet formButtons(label: string, disabled: boolean, busy: boolean)}
+	<div class="flex flex-wrap justify-end gap-2">
+		<button type="button" class="btn btn-outline" disabled={busy} onclick={() => (editing = null)}>
+			{$t('settings.integrations_hub.cancel')}
+		</button>
+		<button type="submit" class="btn btn-primary" disabled={disabled || busy}>
+			{#if busy}<span class="loading loading-sm loading-spinner"></span>{/if}
+			{label}
+		</button>
+	</div>
+{/snippet}
+
+{#snippet immichForm()}
+	<form
+		class="space-y-4"
+		onsubmit={(e) => {
+			e.preventDefault();
+			void enableImmichIntegration();
+		}}
+	>
+		<div>
+			<label class="field-label" for="immich-server-url">{$t('immich.server_url')}</label>
+			<input
+				id="immich-server-url"
+				type="url"
+				required
+				bind:value={newImmichIntegration.server_url}
+				class="input w-full"
+				placeholder="https://immich.example.com/api"
+			/>
+			{#if newImmichIntegration.server_url && !newImmichIntegration.server_url.endsWith('api')}
+				<p class="mt-1 text-sm text-caution">{$t('immich.api_note')}</p>
+			{/if}
+			{#if isLocal(newImmichIntegration.server_url)}
+				<p class="mt-1 text-sm text-caution">{$t('immich.localhost_note')}</p>
+			{/if}
+		</div>
+		<div>
+			<label class="field-label" for="immich-api-key">{$t('immich.api_key')}</label>
+			<input
+				id="immich-api-key"
+				type="password"
+				required={!immichIntegration}
+				bind:value={newImmichIntegration.api_key}
+				class="input w-full"
+				placeholder={$t('immich.api_key_placeholder')}
+				autocomplete="off"
+			/>
+			{#if immichIntegration}<p class="field-hint">{$t('immich.api_key_keep')}</p>{/if}
+		</div>
+		<label class="field-toggle">
+			<input
+				type="checkbox"
+				bind:checked={newImmichIntegration.copy_locally}
+				class="toggle toggle-primary"
+			/>
+			<span>
+				<span class="font-semibold">{$t('immich.copy_locally')}</span>
+				<span class="block text-sm text-base-content/70">{$t('immich.copy_locally_desc')}</span>
+			</span>
+		</label>
+		{@render formButtons(
+			$t(
+				immichIntegration ? 'settings.integrations_hub.update' : 'settings.integrations_hub.connect'
+			),
+			false,
+			saving
+		)}
+	</form>
+{/snippet}
+
+{#snippet wandererForm()}
+	<form
+		class="space-y-4"
+		onsubmit={(e) => {
+			e.preventDefault();
+			void enableWandererIntegration();
+		}}
+	>
+		<div>
+			<label class="field-label" for="wanderer-server-url">{$t('wanderer.server_url')}</label>
+			<input
+				id="wanderer-server-url"
+				type="url"
+				required
+				class="input w-full"
+				placeholder="https://wanderer.example.com"
+				bind:value={newWandererIntegration.server_url}
+			/>
+			{#if isLocal(newWandererIntegration.server_url)}
+				<p class="mt-1 text-sm text-caution">{$t('wanderer.localhost_note')}</p>
+			{/if}
+		</div>
+		<div>
+			<label class="field-label" for="wanderer-api-key">{$t('wanderer.api_key')}</label>
+			<input
+				id="wanderer-api-key"
+				type="password"
+				required={!wandererIntegration}
+				class="input w-full"
+				placeholder={$t('wanderer.api_key_placeholder')}
+				autocomplete="off"
+				bind:value={newWandererIntegration.api_key}
+			/>
+			{#if wandererIntegration}<p class="field-hint">{$t('immich.api_key_keep')}</p>{/if}
+		</div>
+		{@render formButtons(
+			$t(
+				wandererIntegration
+					? 'settings.integrations_hub.update'
+					: 'settings.integrations_hub.connect'
+			),
+			false,
+			saving
+		)}
+	</form>
+{/snippet}
+
+{#snippet endurainForm()}
+	<form
+		class="space-y-4"
+		onsubmit={(e) => {
+			e.preventDefault();
+			if (!endurainAuthStep) confirmEndurainServerUrl();
+			else if (endurainMfaRequired) void verifyEndurainMfa();
+			else void connectEndurainPassword();
+		}}
+	>
+		<div>
+			<label class="field-label" for="endurain-server-url">{$t('endurain.server_url')}</label>
+			<input
+				id="endurain-server-url"
+				type="url"
+				required
+				class="input w-full"
+				placeholder="https://endurain.example.com"
+				bind:value={endurainServerUrl}
+				disabled={endurainAuthStep}
+			/>
+			{#if isLocal(endurainServerUrl)}
+				<p class="mt-1 text-sm text-caution">{$t('endurain.localhost_note')}</p>
+			{/if}
+			{#if endurainAuthStep}
+				<button
+					type="button"
+					class="mt-1 link text-sm link-primary"
+					onclick={backToEndurainUrlStep}
+					disabled={endurainConnecting}
+				>
+					{$t('endurain.change_server')}
+				</button>
+			{/if}
+		</div>
+		{#if endurainMfaRequired}
+			<div>
+				<label class="field-label" for="endurain-mfa-code">{$t('endurain.mfa_code')}</label>
+				<input
+					id="endurain-mfa-code"
+					type="text"
+					inputmode="numeric"
+					autocomplete="one-time-code"
+					class="input w-full"
+					placeholder="123456"
+					bind:value={endurainMfaCode}
+				/>
+			</div>
+		{:else if endurainAuthStep}
+			<div>
+				<label class="field-label" for="endurain-username">{$t('endurain.username')}</label>
+				<input
+					id="endurain-username"
+					type="text"
+					class="input w-full"
+					autocomplete="off"
+					bind:value={endurainUsername}
+				/>
 			</div>
 			<div>
-				<h2 class="text-2xl font-bold">{$t('settings.integrations_hub.personal_title')}</h2>
-				<p class="text-base-content/80">{$t('settings.integrations_hub.personal_desc')}</p>
+				<label class="field-label" for="endurain-password">{$t('endurain.password')}</label>
+				<input
+					id="endurain-password"
+					type="password"
+					class="input w-full"
+					autocomplete="off"
+					bind:value={endurainPassword}
+				/>
 			</div>
-		</div>
+		{/if}
+		{@render formButtons(
+			$t(
+				!endurainAuthStep
+					? 'endurain.continue'
+					: endurainMfaRequired
+						? 'endurain.verify_mfa'
+						: 'settings.integrations_hub.connect'
+			),
+			!endurainServerUrl.trim(),
+			endurainConnecting
+		)}
+	</form>
+{/snippet}
 
-		<div class="space-y-4">
-			<!-- Immich -->
-			<div class="rounded-xl border border-base-300 bg-base-200/60 p-5">
-				<div class="flex items-start gap-4">
-					<img
-						src={ImmichLogo}
-						alt="Immich"
-						class="w-10 h-10 shrink-0 rounded-lg object-contain bg-base-100 p-1.5"
-					/>
-					<div class="min-w-0 flex-1">
-						<div class="flex items-start justify-between gap-3">
-							<h3 class="text-lg font-semibold">Immich</h3>
-							{#if immichIntegration}
-								<span class="badge badge-success badge-sm shrink-0">{$t('settings.connected')}</span
-								>
-							{:else}
-								<span class="badge badge-error badge-outline badge-sm shrink-0">
-									{$t('settings.disconnected')}
-								</span>
-							{/if}
-						</div>
-						<p class="text-sm text-base-content/80 mt-1">{$t('immich.immich_integration_desc')}</p>
-						<a
-							class="inline-block text-sm link link-primary mt-1"
-							href="https://adventurelog.app/docs/configuration/immich_integration.html"
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							{$t('settings.integrations_hub.learn_more')}
-						</a>
-					</div>
-				</div>
-
-				{#if immichIntegration && !newImmichIntegration.id}
-					<div class="mt-4 space-y-3">
-						<p class="text-sm text-base-content/80 truncate" title={immichIntegration.server_url}>
-							{immichIntegration.server_url}
-						</p>
-						<div class="flex flex-wrap gap-2">
-							<button
-								type="button"
-								class="btn btn-sm btn-outline"
-								onclick={() => {
-									if (immichIntegration)
-										newImmichIntegration = { ...immichIntegration, api_key: '' };
-								}}
-							>
-								{$t('settings.integrations_hub.edit')}
-							</button>
-							<TestConnectionButton integration="immich" />
-							<button
-								type="button"
-								class="btn btn-sm btn-error btn-outline"
-								onclick={disableImmichIntegration}
-							>
-								{$t('settings.integrations_hub.disconnect')}
-							</button>
-						</div>
-					</div>
-				{/if}
-
-				{#if !immichIntegration || newImmichIntegration.id}
-					<div class="mt-4 space-y-4">
-						<div class="flex flex-col">
-							<label class="field-label" for="immich-server-url">{$t('immich.server_url')}</label>
-							<input
-								id="immich-server-url"
-								type="url"
-								bind:value={newImmichIntegration.server_url}
-								class="input input-primary focus:input-primary w-full"
-								placeholder="https://immich.example.com/api"
-							/>
-							{#if newImmichIntegration.server_url && !newImmichIntegration.server_url.endsWith('api')}
-								<p class="text-sm text-caution mt-1">{$t('immich.api_note')}</p>
-							{/if}
-							{#if newImmichIntegration.server_url && (newImmichIntegration.server_url.includes('localhost') || newImmichIntegration.server_url.includes('127.0.0.1'))}
-								<p class="text-sm text-caution mt-1">{$t('immich.localhost_note')}</p>
-							{/if}
-						</div>
-
-						<div class="flex flex-col">
-							<label class="field-label" for="immich-api-key">{$t('immich.api_key')}</label>
-							<input
-								id="immich-api-key"
-								type="password"
-								bind:value={newImmichIntegration.api_key}
-								class="input input-primary focus:input-primary w-full"
-								placeholder={$t('immich.api_key_placeholder')}
-								autocomplete="off"
-							/>
-							{#if newImmichIntegration.id}
-								<p class="mt-1 text-sm text-base-content/70">{$t('immich.api_key_keep')}</p>
-							{/if}
-						</div>
-
-						<div class="flex flex-col">
-							<label class="field-toggle">
-								<input
-									type="checkbox"
-									bind:checked={newImmichIntegration.copy_locally}
-									class="toggle toggle-primary"
-								/>
-								<span>
-									<span class="font-semibold text-base-content">
-										{$t('immich.copy_locally') || 'Copy Locally'}
-									</span>
-									<p class="text-sm text-base-content/80">
-										{$t('immich.copy_locally_desc') || 'If enabled, files will be copied locally.'}
-									</p>
-								</span>
-							</label>
-						</div>
-
-						<div class="flex flex-wrap items-center gap-2">
-							<button
-								type="button"
-								onclick={enableImmichIntegration}
-								class="btn btn-primary w-full sm:w-auto"
-							>
-								{!immichIntegration?.id
-									? $t('settings.integrations_hub.connect')
-									: $t('settings.integrations_hub.update')}
-							</button>
-							{#if newImmichIntegration.id}
-								<button
-									type="button"
-									class="btn btn-ghost w-full sm:w-auto"
-									onclick={cancelImmichEdit}
-								>
-									{$t('settings.integrations_hub.cancel')}
-								</button>
-							{/if}
-						</div>
-					</div>
-				{/if}
-			</div>
-
-			<!-- Wanderer -->
-			<div class="rounded-xl border border-base-300 bg-base-200/60 p-5">
-				<div class="flex items-start gap-4">
-					<img
-						src={WandererLogoSrc}
-						alt="Wanderer"
-						class="w-10 h-10 shrink-0 rounded-lg object-contain bg-base-100 p-1.5"
-					/>
-					<div class="min-w-0 flex-1">
-						<div class="flex items-start justify-between gap-3">
-							<h3 class="text-lg font-semibold">Wanderer</h3>
-							{#if wandererEnabled}
-								<span class="badge badge-success badge-sm shrink-0">{$t('settings.connected')}</span
-								>
-							{:else}
-								<span class="badge badge-error badge-outline badge-sm shrink-0">
-									{$t('settings.disconnected')}
-								</span>
-							{/if}
-						</div>
-						<p class="text-sm text-base-content/80 mt-1">
-							{$t('wanderer.wanderer_integration_desc')}
-						</p>
-						<a
-							class="inline-block text-sm link link-primary mt-1"
-							href="https://adventurelog.app/docs/configuration/wanderer_integration.html"
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							{$t('settings.integrations_hub.learn_more')}
-						</a>
-					</div>
-				</div>
-
-				{#if wandererIntegration && !newWandererIntegration.id}
-					<div class="mt-4 space-y-3">
-						<p class="text-sm text-base-content/80 truncate" title={wandererIntegration.server_url}>
-							{wandererIntegration.server_url}
-						</p>
-						<div class="flex flex-wrap gap-2">
-							<button
-								type="button"
-								class="btn btn-sm btn-outline"
-								onclick={() => {
-									if (wandererIntegration) {
-										newWandererIntegration = { ...wandererIntegration, api_key: '' };
-									}
-								}}
-							>
-								{$t('settings.integrations_hub.edit')}
-							</button>
-							<TestConnectionButton integration="wanderer" />
-							<button
-								type="button"
-								class="btn btn-sm btn-error btn-outline"
-								onclick={wandererDisconnect}
-							>
-								{$t('settings.integrations_hub.disconnect')}
-							</button>
-						</div>
-					</div>
-				{/if}
-
-				{#if !wandererIntegration || newWandererIntegration.id}
-					<div class="mt-4 space-y-4">
-						<div class="flex flex-col">
-							<label class="field-label" for="wanderer-server-url"
-								>{$t('wanderer.server_url')}</label
-							>
-							<input
-								id="wanderer-server-url"
-								type="url"
-								class="input input-primary focus:input-primary w-full"
-								placeholder="https://wanderer.example.com"
-								bind:value={newWandererIntegration.server_url}
-							/>
-							{#if newWandererIntegration.server_url && (newWandererIntegration.server_url.includes('localhost') || newWandererIntegration.server_url.includes('127.0.0.1'))}
-								<p class="text-sm text-caution mt-1">{$t('wanderer.localhost_note')}</p>
-							{/if}
-						</div>
-
-						<div class="flex flex-col">
-							<label class="field-label" for="wanderer-api-key">{$t('wanderer.api_key')}</label>
-							<input
-								id="wanderer-api-key"
-								type="password"
-								class="input input-primary focus:input-primary w-full"
-								placeholder={$t('wanderer.api_key_placeholder')}
-								bind:value={newWandererIntegration.api_key}
-							/>
-						</div>
-
-						<div class="flex flex-wrap items-center gap-2">
-							<button
-								type="button"
-								class="btn btn-primary w-full sm:w-auto"
-								onclick={enableWandererIntegration}
-							>
-								{!wandererIntegration?.id
-									? $t('settings.integrations_hub.connect')
-									: $t('settings.integrations_hub.update')}
-							</button>
-							{#if newWandererIntegration.id}
-								<button
-									type="button"
-									class="btn btn-ghost w-full sm:w-auto"
-									onclick={cancelWandererEdit}
-								>
-									{$t('settings.integrations_hub.cancel')}
-								</button>
-							{/if}
-						</div>
-					</div>
-				{/if}
-			</div>
-
-			<!-- Endurain -->
-			<div class="rounded-xl border border-base-300 bg-base-200/60 p-5">
-				<div class="flex items-start gap-4">
-					<img
-						src={EndurainLogo}
-						alt="Endurain"
-						class="w-10 h-10 shrink-0 rounded-lg object-contain bg-base-100 p-1.5"
-					/>
-					<div class="min-w-0 flex-1">
-						<div class="flex items-start justify-between gap-3">
-							<h3 class="text-lg font-semibold">Endurain</h3>
-							{#if endurainEnabled}
-								<span class="badge badge-success badge-sm shrink-0">{$t('settings.connected')}</span
-								>
-							{:else}
-								<span class="badge badge-error badge-outline badge-sm shrink-0">
-									{$t('settings.disconnected')}
-								</span>
-							{/if}
-						</div>
-						<p class="text-sm text-base-content/80 mt-1">
-							{$t('endurain.endurain_integration_desc')}
-						</p>
-						<a
-							class="inline-block text-sm link link-primary mt-1"
-							href="https://adventurelog.app/docs/configuration/endurain_integration.html"
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							{$t('settings.integrations_hub.learn_more')}
-						</a>
-					</div>
-				</div>
-
-				{#if endurainIntegration}
-					<div class="mt-4 space-y-3">
-						<div class="text-sm text-base-content/80 space-y-1">
-							<p>
-								{$t('endurain.connected_as', {
-									values: { username: endurainIntegration.username || '—' }
-								})}
-							</p>
-							<p class="truncate text-base-content/80" title={endurainIntegration.server_url}>
-								{endurainIntegration.server_url}
-							</p>
-						</div>
-						<TestConnectionButton integration="endurain" />
-						<button
-							type="button"
-							class="btn btn-sm btn-error btn-outline"
-							onclick={endurainDisconnect}
-						>
-							{$t('settings.integrations_hub.disconnect')}
-						</button>
-					</div>
-				{:else}
-					<div class="mt-4 space-y-4">
-						<div class="flex flex-col">
-							<label class="field-label" for="endurain-server-url"
-								>{$t('endurain.server_url')}</label
-							>
-							<input
-								id="endurain-server-url"
-								type="url"
-								class="input input-primary focus:input-primary w-full"
-								placeholder="https://endurain.example.com"
-								bind:value={endurainServerUrl}
-								disabled={endurainAuthStep}
-							/>
-							{#if endurainServerUrl && (endurainServerUrl.includes('localhost') || endurainServerUrl.includes('127.0.0.1'))}
-								<p class="text-sm text-caution mt-1">{$t('endurain.localhost_note')}</p>
-							{/if}
-						</div>
-
-						{#if !endurainAuthStep}
-							<button
-								type="button"
-								class="btn btn-primary w-full sm:w-auto"
-								onclick={confirmEndurainServerUrl}
-								disabled={!endurainServerUrl.trim() || endurainConnecting}
-							>
-								{$t('endurain.continue')}
-							</button>
-						{:else}
-							<button
-								type="button"
-								class="btn btn-ghost btn-sm"
-								onclick={backToEndurainUrlStep}
-								disabled={endurainConnecting}
-							>
-								{$t('endurain.change_server')}
-							</button>
-
-							{#if endurainMfaRequired}
-								<div class="flex flex-col">
-									<label class="field-label" for="endurain-mfa-code"
-										>{$t('endurain.mfa_code')}</label
-									>
-									<input
-										id="endurain-mfa-code"
-										type="text"
-										class="input input-primary w-full"
-										placeholder="123456"
-										bind:value={endurainMfaCode}
-									/>
-								</div>
-								<button
-									type="button"
-									class="btn btn-primary w-full sm:w-auto"
-									onclick={verifyEndurainMfa}
-									disabled={endurainConnecting}
-								>
-									{$t('endurain.verify_mfa')}
-								</button>
-							{:else}
-								<div class="bg-base-100 rounded-lg p-4 border border-base-300 space-y-4">
-									<div class="flex flex-col">
-										<label class="field-label" for="endurain-username"
-											>{$t('endurain.username')}</label
-										>
-										<input
-											id="endurain-username"
-											type="text"
-											class="input input-primary w-full"
-											bind:value={endurainUsername}
-										/>
-									</div>
-									<div class="flex flex-col">
-										<label class="field-label" for="endurain-password"
-											>{$t('endurain.password')}</label
-										>
-										<input
-											id="endurain-password"
-											type="password"
-											class="input input-primary w-full"
-											bind:value={endurainPassword}
-										/>
-									</div>
-									<button
-										type="button"
-										class="btn btn-primary w-full sm:w-auto"
-										onclick={connectEndurainPassword}
-										disabled={endurainConnecting}
-									>
-										{$t('settings.integrations_hub.connect')}
-									</button>
-								</div>
-							{/if}
-						{/if}
-					</div>
-				{/if}
-			</div>
-
-			<!-- Strava (personal, when instance-enabled) -->
+<div class="space-y-4 sm:space-y-6">
+	<SettingsCard
+		icon={LinkVariant}
+		title={$t('settings.integrations_hub.personal_title')}
+		description={$t('settings.integrations_hub.personal_desc')}
+	>
+		<ul class="divide-y divide-base-300">
+			<IntegrationRow
+				name="Immich"
+				logo={ImmichLogo}
+				description={$t('immich.immich_integration_desc')}
+				docs="{DOCS}/immich_integration.html"
+				on={!!immichIntegration}
+				detail={immichIntegration?.server_url}
+				children={editing === 'immich' ? immichForm : undefined}
+			>
+				{#snippet actions()}
+					{#if immichIntegration}{@render manage(disableImmichIntegration, 'immich')}
+					{:else}{@render connect(() => edit('immich'), 'immich')}{/if}
+				{/snippet}
+			</IntegrationRow>
+			<IntegrationRow
+				name="Wanderer"
+				logo={WandererLogoSrc}
+				description={$t('wanderer.wanderer_integration_desc')}
+				docs="{DOCS}/wanderer_integration.html"
+				on={wandererEnabled}
+				detail={wandererIntegration?.server_url}
+				children={editing === 'wanderer' ? wandererForm : undefined}
+			>
+				{#snippet actions()}
+					{#if wandererIntegration}{@render manage(wandererDisconnect, 'wanderer')}
+					{:else}{@render connect(() => edit('wanderer'), 'wanderer')}{/if}
+				{/snippet}
+			</IntegrationRow>
+			<IntegrationRow
+				name="Endurain"
+				logo={EndurainLogo}
+				description={$t('endurain.endurain_integration_desc')}
+				docs="{DOCS}/endurain_integration.html"
+				on={endurainEnabled}
+				detail={endurainIntegration
+					? `${$t('endurain.connected_as', {
+							values: { username: endurainIntegration.username || '—' }
+						})}, ${endurainIntegration.server_url}`
+					: undefined}
+				children={editing === 'endurain' ? endurainForm : undefined}
+			>
+				{#snippet actions()}
+					{#if endurainIntegration}{@render manage(endurainDisconnect, 'endurain')}
+					{:else}{@render connect(() => edit('endurain'), 'endurain')}{/if}
+				{/snippet}
+			</IntegrationRow>
 			{#if stravaGlobalEnabled}
-				<div class="rounded-xl border border-base-300 bg-base-200/60 p-5">
-					<div class="flex items-start gap-4">
-						<img
-							src={StravaLogo}
-							alt="Strava"
-							class="w-10 h-10 shrink-0 rounded-lg object-contain bg-base-100 p-1.5"
-						/>
-						<div class="min-w-0 flex-1">
-							<div class="flex items-start justify-between gap-3">
-								<h3 class="text-lg font-semibold">Strava</h3>
-								{#if stravaUserEnabled}
-									<span class="badge badge-success badge-sm shrink-0"
-										>{$t('settings.connected')}</span
-									>
-								{:else}
-									<span class="badge badge-error badge-outline badge-sm shrink-0">
-										{$t('settings.disconnected')}
-									</span>
-								{/if}
-							</div>
-							<p class="text-sm text-base-content/80 mt-1">
-								{$t('strava.strava_integration_desc')}
-							</p>
-							<a
-								class="inline-block text-sm link link-primary mt-1"
-								href="https://adventurelog.app/docs/configuration/strava_integration.html"
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								{$t('settings.integrations_hub.learn_more')}
-							</a>
-						</div>
-					</div>
-
-					<div class="mt-4">
-						{#if !stravaUserEnabled}
-							<button
-								type="button"
-								class="btn btn-primary w-full sm:w-auto"
-								onclick={stravaAuthorizeRedirect}
-							>
-								{$t('settings.integrations_hub.connect')}
-							</button>
-						{:else}
-							<TestConnectionButton integration="strava" />
-							<button
-								type="button"
-								class="btn btn-sm btn-error btn-outline"
-								onclick={stravaDisconnect}
-							>
-								{$t('settings.integrations_hub.disconnect')}
-							</button>
-						{/if}
-					</div>
-				</div>
+				<IntegrationRow
+					name="Strava"
+					logo={StravaLogo}
+					description={$t('strava.strava_integration_desc')}
+					docs="{DOCS}/strava_integration.html"
+					on={stravaUserEnabled}
+				>
+					{#snippet actions()}
+						{#if stravaUserEnabled}{@render manage(stravaDisconnect, 'strava')}
+						{:else}{@render connect(stravaAuthorizeRedirect)}{/if}
+					{/snippet}
+				</IntegrationRow>
 			{/if}
-		</div>
-	</section>
+		</ul>
+	</SettingsCard>
 
-	<!-- Instance services -->
-	<section class="rounded-box border border-base-300 bg-base-100 shadow-sm p-8">
-		<div class="flex items-center gap-4 mb-6">
-			<div class="p-3 bg-accent/10 rounded-xl text-accent">
-				<ServerIcon class="w-6 h-6" />
-			</div>
-			<div>
-				<h2 class="text-2xl font-bold">{$t('settings.integrations_hub.instance_title')}</h2>
-				<p class="text-base-content/80">{$t('settings.integrations_hub.instance_desc')}</p>
-			</div>
-		</div>
-
-		<div class="space-y-4">
-			<!-- Google Maps -->
-			<div class="rounded-xl border border-base-300 bg-base-200/60 p-5">
-				<div class="flex items-start gap-4">
-					<img
-						src={GoogleMapsLogo}
-						alt="Google Maps"
-						class="w-10 h-10 shrink-0 rounded-lg object-contain bg-base-100 p-1.5"
-					/>
-					<div class="min-w-0 flex-1">
-						<div class="flex items-start justify-between gap-3">
-							<h3 class="text-lg font-semibold">Google Maps</h3>
-							{#if googleMapsEnabled}
-								<span class="badge badge-success badge-sm shrink-0">{$t('settings.enabled')}</span>
-							{:else}
-								<span class="badge badge-warning badge-sm shrink-0">{$t('settings.disabled')}</span>
-							{/if}
-						</div>
-						<p class="text-sm text-base-content/80 mt-1">
-							{$t('google_maps.google_maps_integration_desc')}
-						</p>
-						{#if googleMapsEnabled}
-							<a
-								class="inline-block text-sm link link-primary mt-1"
-								href="https://adventurelog.app/docs/configuration/google_maps_integration.html"
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								{$t('settings.integrations_hub.learn_more')}
-							</a>
-						{/if}
-					</div>
-				</div>
-
-				<div class="mt-4">
-					{#if googleMapsEnabled}
-						<p class="text-sm text-base-content/80">
-							{$t('settings.integrations_hub.google_maps_active_hint')}
-						</p>
-					{:else if user.is_staff}
-						<p class="text-sm text-base-content/80">
-							{$t('immich.need_help')}
-							<a
-								class="link link-primary"
-								href="https://adventurelog.app/docs/configuration/google_maps_integration.html"
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								{$t('navbar.documentation')}
-							</a>
-						</p>
-					{:else}
-						<p class="text-sm text-base-content/80">
-							{$t('google_maps.google_maps_integration_desc_no_staff')}
-						</p>
-					{/if}
-				</div>
-			</div>
-
-			<!-- Strava (instance, when not globally enabled) -->
+	<SettingsCard
+		icon={ServerIcon}
+		title={$t('settings.integrations_hub.instance_title')}
+		description={$t('settings.integrations_hub.instance_desc')}
+	>
+		<ul class="divide-y divide-base-300">
+			<IntegrationRow
+				name="Google Maps"
+				logo={GoogleMapsLogo}
+				description={$t('google_maps.google_maps_integration_desc')}
+				docs="{DOCS}/google_maps_integration.html"
+				on={googleMapsEnabled}
+				onLabel={$t('settings.enabled')}
+				offLabel={$t('settings.disabled')}
+				detail={googleMapsEnabled || user.is_staff
+					? undefined
+					: $t('google_maps.google_maps_integration_desc_no_staff')}
+			/>
 			{#if !stravaGlobalEnabled}
-				<div class="rounded-xl border border-base-300 bg-base-200/60 p-5">
-					<div class="flex items-start gap-4">
-						<img
-							src={StravaLogo}
-							alt="Strava"
-							class="w-10 h-10 shrink-0 rounded-lg object-contain bg-base-100 p-1.5"
-						/>
-						<div class="min-w-0 flex-1">
-							<div class="flex items-start justify-between gap-3">
-								<h3 class="text-lg font-semibold">Strava</h3>
-								<span class="badge badge-warning badge-sm shrink-0">{$t('settings.disabled')}</span>
-							</div>
-							<p class="text-sm text-base-content/80 mt-1">
-								{$t('strava.strava_integration_desc')}
-							</p>
-						</div>
-					</div>
-
-					<div class="mt-4 space-y-2">
-						<p class="text-sm text-base-content/80">{$t('strava.not_enabled')}</p>
-						{#if user.is_staff}
-							<p class="text-sm text-base-content/80">
-								{$t('immich.need_help')}
-								<a
-									class="link link-primary"
-									href="https://adventurelog.app/docs/configuration/strava_integration.html"
-									target="_blank"
-									rel="noopener noreferrer"
-								>
-									{$t('navbar.documentation')}
-								</a>
-							</p>
-						{:else}
-							<p class="text-sm text-base-content/80">
-								{$t('google_maps.google_maps_integration_desc_no_staff')}
-							</p>
-						{/if}
-					</div>
-				</div>
+				<IntegrationRow
+					name="Strava"
+					logo={StravaLogo}
+					description={$t('strava.strava_integration_desc')}
+					docs="{DOCS}/strava_integration.html"
+					on={false}
+					offLabel={$t('settings.disabled')}
+					detail={user.is_staff
+						? undefined
+						: $t('google_maps.google_maps_integration_desc_no_staff')}
+				/>
 			{/if}
-		</div>
-	</section>
+		</ul>
+	</SettingsCard>
 
-	<!-- Built-in services -->
-	<section class="rounded-box border border-base-300 bg-base-100 shadow-sm p-8">
-		<div class="flex items-center gap-4 mb-6">
-			<div class="p-3 bg-success/10 rounded-xl text-success">
-				<Sparkles class="w-6 h-6" />
-			</div>
-			<div>
-				<h2 class="text-2xl font-bold">{$t('settings.integrations_hub.builtin_title')}</h2>
-				<p class="text-base-content/80">{$t('settings.integrations_hub.builtin_desc')}</p>
-			</div>
-		</div>
-
-		<ul class="divide-y divide-base-300 rounded-xl border border-base-300 bg-base-200/60">
+	<SettingsCard
+		icon={Sparkles}
+		title={$t('settings.integrations_hub.builtin_title')}
+		description={$t('settings.integrations_hub.builtin_desc')}
+	>
+		<ul class="grid gap-x-6 gap-y-4 sm:grid-cols-2">
 			{#each BUILTIN_INTEGRATIONS as integration (integration.id)}
 				{@const Icon = builtinIcons[integration.icon]}
-				<li class="flex items-start gap-3 p-4">
-					<div class="p-1.5 text-primary shrink-0">
-						<Icon class="w-5 h-5" />
-					</div>
-					<div class="min-w-0 flex-1">
-						<div class="flex items-start justify-between gap-3">
-							<p class="font-medium">{$t(integration.nameKey)}</p>
-							<span class="badge badge-success badge-sm shrink-0">
-								{$t('settings.integrations_hub.included')}
-							</span>
-						</div>
-						<p class="text-sm text-base-content/80 mt-0.5">{$t(integration.descriptionKey)}</p>
+				<li class="flex items-start gap-3">
+					<Icon class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+					<div class="min-w-0">
+						<p class="font-medium">{$t(integration.nameKey)}</p>
+						<p class="text-sm text-base-content/70">{$t(integration.descriptionKey)}</p>
 					</div>
 				</li>
 			{/each}
 		</ul>
-	</section>
+	</SettingsCard>
 </div>

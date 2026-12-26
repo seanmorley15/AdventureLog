@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { t, locale, locales } from 'svelte-i18n';
 	import { themes } from '#lib';
+	import { appearance, setLanguage, setTheme, SYSTEM } from '#lib/appearance.svelte.js';
 	import { languageNames } from '#lib/i18n-locales.js';
 	import { sectionIcons } from '#lib/icons.js';
-	import { addToast } from '#lib/toasts.js';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import Menu from './shared/Menu.svelte';
 	import AboutModal from './AboutModal.svelte';
@@ -37,31 +37,7 @@
 			: user?.username || 'User'
 	);
 
-	const SYSTEM = 'system';
-	let theme = $state(
-		(typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme')) ||
-			SYSTEM
-	);
 	let aboutOpen = $state(false);
-
-	// Applied at once and remembered by the server, without leaving the page.
-	async function changeTheme() {
-		const chosen = theme;
-		if (chosen === SYSTEM) document.documentElement.removeAttribute('data-theme');
-		else document.documentElement.setAttribute('data-theme', chosen);
-		const res = await fetch(`/?/setTheme&theme=${chosen}`, {
-			method: 'POST',
-			body: new FormData()
-		}).catch(() => null);
-		if (!res?.ok) addToast('error', $t('navbar.theme_not_saved'));
-	}
-
-	function changeLanguage(event: Event) {
-		const chosen = (event.currentTarget as HTMLSelectElement).value;
-		document.cookie = `locale=${chosen}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
-		locale.set(chosen);
-		window.location.reload();
-	}
 
 	const help = [
 		{ href: 'https://adventurelog.app', icon: Documentation, label: 'navbar.documentation' },
@@ -123,7 +99,11 @@
 			<label class="flex items-center gap-2">
 				<Theme class={iconClass} />
 				<span class="flex-1">{$t('navbar.theme_selection')}</span>
-				<select class="select select-sm w-30" bind:value={theme} onchange={changeTheme}>
+				<select
+					class="select select-sm w-30"
+					value={appearance.theme}
+					onchange={(e) => setTheme(e.currentTarget.value)}
+				>
 					<option value={SYSTEM}>{$t('navbar.themes.system')}</option>
 					{#each themes as option (option.name)}
 						<option value={option.name}>{$t(`navbar.themes.${option.name}`)}</option>
@@ -133,7 +113,11 @@
 			<label class="flex items-center gap-2">
 				<Language class={iconClass} />
 				<span class="flex-1">{$t('navbar.language_selection')}</span>
-				<select class="select select-sm w-30" value={$locale} onchange={changeLanguage}>
+				<select
+					class="select select-sm w-30"
+					value={$locale}
+					onchange={(e) => setLanguage(e.currentTarget.value)}
+				>
 					{#each $locales as code (code)}
 						<option value={code}>{languageNames[code] ?? code}</option>
 					{/each}

@@ -1,59 +1,46 @@
+<!-- The sections: a column beside the open one, or the whole page on phones and tablets. -->
 <script lang="ts">
 	import { t } from 'svelte-i18n';
-
-	import Tabs from '#lib/components/shared/Tabs.svelte';
+	import { settingsSections } from '#lib/settings-sections.js';
+	import ChevronRight from '~icons/mdi/chevron-right';
+	import Information from '~icons/mdi/information-outline';
 
 	interface Props {
 		activeSection: string;
 		isStaff?: boolean;
-		onSelect: (sectionId: string) => void;
+		onAbout: () => void;
 	}
 
-	let { activeSection, isStaff = false, onSelect }: Props = $props();
+	let { activeSection, isStaff = false, onAbout }: Props = $props();
 
-	type NavItem = { id: string; icon: string; label: () => string };
-
-	let navItems = $derived([
-		{ id: 'profile', icon: '👤', label: () => $t('navbar.profile') },
-		{ id: 'emails', icon: '📧', label: () => $t('settings.emails') },
-		{ id: 'security', icon: '🔒', label: () => $t('settings.security') },
-		{ id: 'integrations', icon: '🔗', label: () => $t('settings.integrations') },
-		{ id: 'data', icon: '📦', label: () => $t('settings.data_and_storage') },
-		{ id: 'danger', icon: '⚠️', label: () => $t('settings.danger_zone') },
-		...(isStaff ? [{ id: 'admin', icon: '⚙️', label: () => $t('settings.administration') }] : []),
-		{ id: 'about', icon: 'ℹ️', label: () => $t('settings.about') }
-	] satisfies NavItem[]);
+	const rowClass =
+		'flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:py-2.5';
+	const tileClass = 'shrink-0 rounded-xl bg-primary/10 p-2 text-primary lg:bg-transparent lg:p-0';
 </script>
 
-<!-- One row on phones and tablets, so the settings themselves start near the top. -->
-<div class="lg:hidden">
-	<Tabs
-		label={$t('settings.settings_page')}
-		tabs={navItems.map((item) => ({ id: item.id, label: `${item.icon} ${item.label()}` }))}
-		value={activeSection}
-		onChange={onSelect}
-	/>
-</div>
 <div
-	class="sticky top-[calc(var(--navbar-height)+7rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-sm max-lg:hidden"
+	class="rounded-box border border-base-300 bg-base-100 p-2 shadow-sm lg:sticky lg:top-[calc(var(--navbar-height)+6.5rem)] lg:p-3"
 >
-	<nav class="flex flex-col gap-1">
-		{#each navItems as item (item.id)}
-			<button
-				type="button"
-				class={[
-					'flex items-center gap-3 w-full rounded-xl px-3 py-2.5 text-left font-semibold transition-colors',
-					activeSection === item.id
-						? item.id === 'danger'
-							? 'bg-error text-error-content'
-							: 'bg-primary text-primary-content'
-						: 'text-base-content hover:bg-base-200'
-				]}
-				onclick={() => onSelect(item.id)}
+	<nav aria-label={$t('settings.settings_page')} class="flex flex-col gap-1">
+		{#each settingsSections(isStaff) as section (section.id)}
+			{@const active = activeSection === section.id}
+			<a
+				href="/settings?tab={section.id}"
+				aria-current={active ? 'page' : undefined}
+				class={[rowClass, 'hover:bg-base-200', active && 'lg:bg-primary/10 lg:text-primary']}
 			>
-				<span class="w-6 text-center text-lg">{item.icon}</span>
-				<span>{item.label()}</span>
-			</button>
+				<span class={tileClass}><section.icon class="h-5 w-5" /></span>
+				<span class="min-w-0 flex-1">
+					<span class="block font-semibold">{$t(section.label)}</span>
+					<span class="block text-sm text-base-content/70 lg:hidden">{$t(section.hint)}</span>
+				</span>
+				<ChevronRight class="h-5 w-5 shrink-0 text-base-content/50 lg:hidden rtl:rotate-180" />
+			</a>
 		{/each}
+		<div class="mx-3 my-1 border-t border-base-300"></div>
+		<button type="button" class="{rowClass} hover:bg-base-200" onclick={onAbout}>
+			<span class={tileClass}><Information class="h-5 w-5" /></span>
+			<span class="font-semibold">{$t('settings.about_app')}</span>
+		</button>
 	</nav>
 </div>

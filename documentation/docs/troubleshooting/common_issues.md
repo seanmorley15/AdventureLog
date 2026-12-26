@@ -57,4 +57,4 @@ Immich, Wanderer, Endurain, and OIDC providers are called **from the AdventureLo
 
 ## Still stuck?
 
-Ask in the [Discord server](https://discord.gg/wRbQ9Egr8C) or open a [GitHub issue](https://github.com/seanmorley15/AdventureLog/issues). Include your install method, the AdventureLog version from **Settings → About**, and the relevant log lines with secrets removed.
+Ask in the [Discord server](https://discord.gg/wRbQ9Egr8C) or open a [GitHub issue](https://github.com/seanmorley15/AdventureLog/issues). Include your install method, the AdventureLog version from **About AdventureLog** in Settings, and the relevant log lines with secrets removed.

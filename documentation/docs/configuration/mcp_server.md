@@ -5,12 +5,12 @@ The AdventureLog MCP server lets AI assistants that support the [Model Context P
 It is a separate, optional container. It talks to your AdventureLog through the normal [REST API](api_keys.md) as you, so it sees and changes only what your API key could.
 
 ::: warning Your data goes to the AI
-Whatever the assistant reads through the tools is sent to the AI provider you use. API keys have full access to your account (there are no read-only keys yet), so only connect assistants you trust, and revoke the key under **Settings → Security** when you stop using it.
+Whatever the assistant reads through the tools is sent to the AI provider you use. API keys have full access to your account (there are no read-only keys yet), so only connect assistants you trust, and revoke the key under **Settings → Account and security** when you stop using it.
 :::
 
 ## Set it up
 
-1. **Create an API key** in **Settings → Security**. See [API Keys](api_keys.md).
+1. **Create an API key** in **Settings → Account and security**. See [API Keys](api_keys.md).
 
 2. **Add the service** to your `docker-compose.yml`, under `services:` next to `app`:
 

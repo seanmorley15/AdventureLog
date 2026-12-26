@@ -10,8 +10,8 @@
 		user?: AvatarUser & { profile_pic?: string | null };
 		profilePic?: string | null | undefined;
 		alt?: string;
+		/** Its size and shape, for the photo and the initials alike. */
 		className?: string;
-		imgClass?: string;
 		textClass?: string;
 	}
 
@@ -20,7 +20,6 @@
 		profilePic = undefined,
 		alt = '',
 		className = 'w-10 h-10 rounded-full',
-		imgClass = 'w-full h-full object-cover',
 		textClass = 'text-sm'
 	}: Props = $props();
 
@@ -30,7 +29,7 @@
 </script>
 
 {#if pic}
-	<img src={pic} {alt} class="{className} {imgClass}" />
+	<img src={pic} {alt} class="object-cover {className}" />
 {:else}
 	<div
 		class="flex items-center justify-center font-semibold select-none leading-none aspect-square {textClass} {className}"

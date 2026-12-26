@@ -1427,11 +1427,15 @@ export async function copyToClipboard(text: string): Promise<void> {
 		textarea.style.position = 'fixed';
 		textarea.style.left = '-9999px';
 		textarea.style.top = '-9999px';
-		document.body.appendChild(textarea);
+		// An open dialog makes the rest of the page unselectable, so it goes in there.
+		const focused = document.activeElement as HTMLElement | null;
+		const host = [...document.querySelectorAll('dialog[open]')].pop() ?? document.body;
+		host.appendChild(textarea);
 		textarea.focus();
 		textarea.select();
 		const ok = document.execCommand('copy');
-		document.body.removeChild(textarea);
+		textarea.remove();
+		focused?.focus({ preventScroll: true });
 		if (!ok) throw new Error('execCommand copy failed');
 	}
 }

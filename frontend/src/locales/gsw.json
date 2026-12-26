@@ -35,7 +35,6 @@
 		"trial_days_left": "Testzeitraum: {days} Tage übrig"
 	},
 	"about": {
-		"about": "Über",
 		"license": "Lizensiert unter de GPL-3.0 Lizenz.",
 		"message": "Gmacht mit ❤️ ide Vereinigte Staate.",
 		"nominatim_1": "Lokali Suechi und Geocoding isch bereitgstellt vo",
@@ -665,10 +664,8 @@
 	},
 	"settings": {
 		"update_error": "Fehler bim Aktualisiere vo de Istellige",
-		"update_success": "Istellige erfolgrich aktualisiert!",
 		"settings_page": "Istellige",
 		"account_settings": "Benutzerkontoistellige",
-		"update": "Aktualisiere",
 		"invalid_code": "Ungültige Code",
 		"password_auth": "Passwortauthentifizierig",
 		"password_login_enabled": "Passwort-Ameldig aktiviert",
@@ -678,10 +675,7 @@
 		"confirm_new_password": "Bestätige s'neue Passwort",
 		"email_change": "E-Mail ändere",
 		"no_email_set": "Kei E-Mail-Adresse gsetzt",
-		"email_management": "E-Mail Verwaltig",
-		"add_new_email": "Neui E-Mail hinzuefüege",
 		"add_new_email_address": "Neui E-Mail hinzuefüege",
-		"enter_new_email": "Gib en neui E-Mail ih",
 		"new_email": "Neui E-Mail",
 		"change_password": "Passwort ändere",
 		"reset_password": "Passwort zrugsetze",
@@ -693,7 +687,6 @@
 		"no_verified_email_warning": "Du muesch e verifizierti Email Adresse ha zum 2FA aktiviere.",
 		"social_auth": "Soziali Profil Authentifizierig",
 		"social_auth_desc_1": "Verwalt dini Soziale Login Optione und Passwort istellige",
-		"email_management_desc": "Verwalt dini Email Adressene und Verfizierigsstatus",
 		"error_change_password": "Has Passwort nöd chöne ändere. Bitte überprüef dis aktuelle Passwort und probiers namal.",
 		"possible_reset": "Wenn die Email Adresse wo du ageh hesch, zunerem Konto ghört, wirsch du es Email becho ha zum Passwort zruggsetze!",
 		"join_discord_desc": "zum dini Fotis teile. Post die Fotis in #travel-share Kanal.",

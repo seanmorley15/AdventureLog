@@ -1,21 +1,18 @@
 <script lang="ts">
-	import { preventDefault } from 'svelte/legacy';
-
 	import { t } from 'svelte-i18n';
 	import SettingsCard from './SettingsCard.svelte';
-	import SettingsSectionHeader from './SettingsSectionHeader.svelte';
+	import Email from '~icons/mdi/email-outline';
+	import Plus from '~icons/mdi/plus';
+
+	type Address = { email: string; verified?: boolean; primary?: boolean };
 
 	interface Props {
-		emails: { email: string; verified?: boolean; primary?: boolean }[];
+		emails: Address[];
 		newEmail: string;
-		onVerify: (email: { email: string; verified?: boolean; primary?: boolean }) => void;
-		onMakePrimary: (email: { email: string; verified?: boolean; primary?: boolean }) => void;
-		onRemove: (email: { email: string; verified?: boolean; primary?: boolean }) => void;
+		onVerify: (email: Address) => void;
+		onMakePrimary: (email: Address) => void;
+		onRemove: (email: Address) => void;
 		onAdd: () => void;
-		/** "Email me about trip activity": on unless turned off. */
-		tripEmails?: boolean;
-		/** Saves the switch; it stays where it was until this resolves. */
-		onTripEmailsChange?: (enabled: boolean) => Promise<void>;
 	}
 
 	let {
@@ -24,117 +21,76 @@
 		onVerify,
 		onMakePrimary,
 		onRemove,
-		onAdd,
-		tripEmails = true,
-		onTripEmailsChange
+		onAdd
 	}: Props = $props();
-
-	let savingTripEmails = $state(false);
-
-	async function toggleTripEmails(event: Event & { currentTarget: HTMLInputElement }) {
-		const enabled = event.currentTarget.checked;
-		// The box follows the saved value, not the click, until the save answers.
-		event.currentTarget.checked = tripEmails;
-		if (!onTripEmailsChange || savingTripEmails) return;
-		savingTripEmails = true;
-		try {
-			await onTripEmailsChange(enabled);
-		} finally {
-			savingTripEmails = false;
-		}
-	}
 </script>
 
-<SettingsCard>
-	<SettingsSectionHeader
-		icon="📧"
-		iconBgClass="bg-secondary/10"
-		title={$t('settings.email_management')}
-		description={$t('settings.email_management_desc')}
-	/>
-
+<SettingsCard
+	id="emails"
+	icon={Email}
+	title={$t('settings.email_addresses')}
+	description={$t('settings.email_addresses_desc')}
+>
 	{#if emails.length > 0}
-		<div class="space-y-3 mb-8">
-			{#each emails as email}
-				<div class="p-4 bg-base-200 rounded-xl">
-					<div class="flex items-center justify-between flex-wrap gap-4">
-						<div class="flex items-center gap-3 min-w-0">
-							<span class="font-medium truncate">{email.email}</span>
-							<div class="flex gap-2 shrink-0">
-								{#if email.verified}
-									<span class="badge badge-success">✅ {$t('settings.verified')}</span>
-								{:else}
-									<span class="badge badge-error">❌ {$t('settings.not_verified')}</span>
-								{/if}
-								{#if email.primary}
-									<span class="badge badge-primary">⭐ {$t('settings.primary')}</span>
-								{/if}
-							</div>
-						</div>
-						<div class="flex gap-2 flex-wrap">
-							{#if !email.verified}
-								<button class="btn btn-sm btn-secondary" onclick={() => onVerify(email)}>
-									{$t('settings.verify')}
-								</button>
+		<ul class="divide-y divide-base-300">
+			{#each emails as email (email.email)}
+				<li class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0">
+					<div class="min-w-0 max-sm:w-full sm:flex-1">
+						<p class="font-medium break-all">{email.email}</p>
+						<div class="mt-1 flex flex-wrap gap-2">
+							{#if email.primary}
+								<span class="badge badge-sm badge-primary">{$t('settings.primary')}</span>
 							{/if}
-							{#if !email.primary && email.verified}
-								<button class="btn btn-sm btn-primary" onclick={() => onMakePrimary(email)}>
-									{$t('settings.make_primary')}
-								</button>
-							{/if}
-							<button
-								class="btn btn-sm btn-warning"
-								onclick={() => onRemove(email)}
-								disabled={emails.length === 1 || email.primary}
-							>
-								{$t('adventures.remove')}
-							</button>
+							<span class="badge badge-sm {email.verified ? 'badge-success' : 'badge-warning'}">
+								{$t(email.verified ? 'settings.verified' : 'settings.not_verified')}
+							</span>
 						</div>
 					</div>
-				</div>
+					{#if !email.verified}
+						<button type="button" class="btn btn-outline btn-sm" onclick={() => onVerify(email)}>
+							{$t('settings.verify')}
+						</button>
+					{:else if !email.primary}
+						<button
+							type="button"
+							class="btn btn-outline btn-sm"
+							onclick={() => onMakePrimary(email)}
+						>
+							{$t('settings.make_primary')}
+						</button>
+					{/if}
+					{#if emails.length > 1 && !email.primary}
+						<button type="button" class="btn btn-outline btn-sm" onclick={() => onRemove(email)}>
+							{$t('adventures.remove')}
+						</button>
+					{/if}
+				</li>
 			{/each}
-		</div>
+		</ul>
 	{:else}
-		<div class="text-center py-8 mb-8">
-			<div class="text-6xl mb-4">📧</div>
-			<p class="text-lg text-base-content/80">{$t('settings.no_email_set')}</p>
-		</div>
+		<p class="text-base-content/70">{$t('settings.no_email_set')}</p>
 	{/if}
 
-	{#if onTripEmailsChange}
-		<div class="mb-8 rounded-xl border border-base-300 bg-base-200/70 p-4">
-			<label class="flex w-full cursor-pointer items-start justify-between gap-4">
-				<span class="min-w-0">
-					<span class="font-semibold text-base-content">{$t('settings.trip_emails')}</span>
-					<p class="field-hint">{$t('settings.trip_emails_desc')}</p>
-				</span>
-				<input
-					type="checkbox"
-					class="toggle toggle-primary mt-0.5 shrink-0"
-					checked={tripEmails}
-					disabled={savingTripEmails}
-					aria-busy={savingTripEmails}
-					onchange={toggleTripEmails}
-				/>
-			</label>
-		</div>
-	{/if}
-
-	<div class="divider font-semibold text-base-content">{$t('settings.add_new_email')}</div>
-	<form class="space-y-4" onsubmit={preventDefault(onAdd)}>
-		<div class="flex flex-col">
-			<label class="field-label" for="settings-new-email"
-				>{$t('settings.add_new_email_address')}</label
-			>
+	<form
+		class="mt-4 max-w-xl"
+		onsubmit={(e) => {
+			e.preventDefault();
+			onAdd();
+		}}
+	>
+		<label class="field-label" for="settings-new-email">
+			{$t('settings.add_new_email_address')}
+		</label>
+		<div class="flex flex-col gap-2 sm:flex-row sm:items-center">
 			<input
 				id="settings-new-email"
 				type="email"
 				bind:value={newEmail}
-				class="input input-primary w-full"
-				placeholder={$t('settings.enter_new_email')}
+				class="input w-full sm:flex-1"
+				placeholder="name@example.com"
 				required
 			/>
+			<button class="btn btn-primary"><Plus class="h-5 w-5" />{$t('settings.add_email')}</button>
 		</div>
-		<button class="btn btn-primary">➕ {$t('settings.add_email')}</button>
 	</form>
 </SettingsCard>

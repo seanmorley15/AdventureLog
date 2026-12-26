@@ -1,87 +1,50 @@
 <script lang="ts">
-	import { run } from 'svelte/legacy';
-
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { addToast } from '#lib/toasts.js';
-	import { jobErrorMessage, waitForJob } from '#lib/jobs.js';
-	import { sanitizeBasemapType } from '#lib';
-	import type {
-		EndurainIntegration,
-		ImmichIntegration,
-		WandererIntegration,
-		User,
-		APIKey,
-		MediaUsage,
-		AuthUserSession,
-		ProfileVisibility
-	} from '#lib/types.js';
-	import { onMount, untrack } from 'svelte';
-	import { browser } from '$app/env';
-	import { goto } from '$app/navigation';
+	import { goto, invalidate, invalidateAll } from '$app/navigation';
 	import { t } from 'svelte-i18n';
+	import { sanitizeBasemapType } from '#lib';
+	import { apiErrorMessage } from '#lib/api/index.js';
+	import { jobErrorMessage, waitForJob } from '#lib/jobs.js';
+	import { isReauthRequired, reauthenticateWithPassword } from '#lib/reauthenticate.js';
+	import { sectionForTab, settingsSections } from '#lib/settings-sections.js';
+	import { addToast } from '#lib/toasts.js';
 	import { translateCode } from '#lib/translate-code.js';
+	import type { DeletionPreview, PrivacyPreview } from '#lib/traveler-impact.js';
+	import type { APIKey, MediaUsage, ProfileVisibility, User } from '#lib/types.js';
+	import AboutModal from '#lib/components/AboutModal.svelte';
 	import DeleteWarning from '#lib/components/DeleteWarning.svelte';
+	import TotpModal from '#lib/components/TOTPModal.svelte';
+	import AdminSettingsPanel from '#lib/components/settings/AdminSettingsPanel.svelte';
+	import DangerZoneSettingsPanel from '#lib/components/settings/DangerZoneSettingsPanel.svelte';
+	import DataSettingsPanel from '#lib/components/settings/DataSettingsPanel.svelte';
+	import EmailsSettingsPanel from '#lib/components/settings/EmailsSettingsPanel.svelte';
+	import IntegrationsSettings from '#lib/components/settings/IntegrationsSettings.svelte';
+	import PreferencesSettingsPanel from '#lib/components/settings/PreferencesSettingsPanel.svelte';
+	import ProfileSettingsPanel from '#lib/components/settings/ProfileSettingsPanel.svelte';
+	import SecuritySettingsPanel from '#lib/components/settings/SecuritySettingsPanel.svelte';
+	import SettingsNav from '#lib/components/settings/SettingsNav.svelte';
 	import PageHeader from '#lib/components/shared/PageHeader.svelte';
 	import Cog from '~icons/mdi/cog';
-	import TotpModal from '#lib/components/TOTPModal.svelte';
-	import IntegrationsSettings from '#lib/components/settings/IntegrationsSettings.svelte';
-	import SettingsNav from '#lib/components/settings/SettingsNav.svelte';
-	import ProfileSettingsPanel from '#lib/components/settings/ProfileSettingsPanel.svelte';
-	import EmailsSettingsPanel from '#lib/components/settings/EmailsSettingsPanel.svelte';
-	import SecuritySettingsPanel from '#lib/components/settings/SecuritySettingsPanel.svelte';
-	import DataSettingsPanel from '#lib/components/settings/DataSettingsPanel.svelte';
-	import DangerZoneSettingsPanel from '#lib/components/settings/DangerZoneSettingsPanel.svelte';
-	import AboutSettingsPanel from '#lib/components/settings/AboutSettingsPanel.svelte';
-	import AdminSettingsPanel from '#lib/components/settings/AdminSettingsPanel.svelte';
-	import type { DeletionPreview, PrivacyPreview } from '#lib/traveler-impact.js';
-	import { isReauthRequired, reauthenticateWithPassword } from '#lib/reauthenticate.js';
 
-	let { data = $bindable() } = $props();
+	let { data } = $props();
 
-	const LEGACY_TAB_MAP: Record<string, string> = {
-		import_export: 'data',
-		advanced: 'about'
-	};
-
-	let user = $state({} as User);
-	let emails: typeof data.props.emails = $state([]);
-
-	type Provider = { name: string; usage_required: boolean };
-
-	let new_email = $state('');
-	let public_url: string = $derived(data.props.publicUrl);
-	let immichIntegration = $state<ImmichIntegration | null>(null);
-	let googleMapsEnabled = $state(false);
-	let stravaGlobalEnabled = $state(false);
-	let stravaUserEnabled = $state(false);
-	let wandererEnabled = $state(false);
-	let wandererIntegration: WandererIntegration | null = $state(null);
-	let endurainEnabled = $state(false);
-	let endurainIntegration: EndurainIntegration | null = $state(null);
-	let activeSection = $state('profile');
-
-	let socialProviders: Provider[] = $derived(data.props.socialProviders ?? []);
-	let passwordPolicy = $derived(data.props.passwordPolicy);
-	let newPassword = $state('');
-	let confirmPassword = $state('');
-	let acknowledgeRestoreOverride = $state(false);
-	let isRestoring = $state(false);
-	let isMFAModalOpen = $state(false);
-	// Its own value: writing into `data` would not update the page.
-	let mfaEnabled = $derived(data.props.authenticators);
-	let mfaDisableNeedsReauth = $state(false);
-	let mfaDisablePassword = $state('');
-	let mfaDisableReauthError = $state(false);
-	let isDisablingMfa = $state(false);
-	let isVerifyingMfaDisablePassword = $state(false);
-	let deletePassword = $state('');
-	let isDeletingAccount = false;
-
-	let apiKeys: APIKey[] = $state<APIKey[]>([]);
-	let sessions: AuthUserSession[] = $state<AuthUserSession[]>([]);
-
-	let mediaUsage: MediaUsage = $derived(
-		data.props.mediaUsage ??
+	// What the server last said; a change made here replaces it until the server says something new.
+	const loaded = $derived(data.props);
+	const account = $derived(data.user as User);
+	let user = $derived<User>({ ...account, map_style: sanitizeBasemapType(account.map_style) });
+	let emails = $derived(loaded.emails);
+	let immichIntegration = $derived(loaded.immichIntegration);
+	let stravaUserEnabled = $derived(loaded.stravaUserEnabled);
+	let wandererEnabled = $derived(loaded.wandererEnabled);
+	let wandererIntegration = $derived(loaded.wandererIntegration);
+	let endurainEnabled = $derived(loaded.endurainEnabled);
+	let endurainIntegration = $derived(loaded.endurainIntegration);
+	let apiKeys = $derived(loaded.apiKeys);
+	let sessions = $derived(loaded.sessions);
+	let mfaEnabled = $derived(loaded.authenticators);
+	const mediaUsage = $derived(
+		loaded.mediaUsage ??
 			({
 				total_bytes: 0,
 				limit_bytes: null,
@@ -94,119 +57,38 @@
 			} as MediaUsage)
 	);
 
-	$effect.pre(() => {
-		const nextUser = data.user;
-		const nextEmails = data.props.emails;
-		const nextImmich = data.props.immichIntegration;
-		const nextGoogleMaps = data.props.googleMapsEnabled;
-		const nextStravaGlobal = data.props.stravaGlobalEnabled;
-		const nextStravaUser = data.props.stravaUserEnabled;
-		const nextWandererEnabled = data.props.wandererEnabled;
-		const nextWanderer = data.props.wandererIntegration;
-		const nextEndurainEnabled = data.props.endurainEnabled;
-		const nextEndurain = data.props.endurainIntegration;
-		const nextApiKeys = data.props.apiKeys ?? [];
-		const nextSessions = data.props.sessions ?? [];
+	const tab = $derived(page.url.searchParams.get('tab'));
+	/** Null on `/settings` itself: phones show the list of sections, wide screens the first one. */
+	const chosen = $derived(sectionForTab(tab, user.is_staff));
+	const activeSection = $derived(chosen ?? 'profile');
+	const sectionLabel = $derived(
+		$t(settingsSections(user.is_staff).find((section) => section.id === activeSection)!.label)
+	);
 
-		untrack(() => {
-			if (nextUser) {
-				user = {
-					...nextUser,
-					map_style: sanitizeBasemapType(nextUser.map_style)
-				};
-				emails = nextEmails;
-			}
-			immichIntegration = nextImmich;
-			googleMapsEnabled = nextGoogleMaps;
-			stravaGlobalEnabled = nextStravaGlobal;
-			stravaUserEnabled = nextStravaUser;
-			wandererEnabled = nextWandererEnabled;
-			wandererIntegration = nextWanderer;
-			endurainEnabled = nextEndurainEnabled;
-			endurainIntegration = nextEndurain;
-			apiKeys = nextApiKeys;
-			sessions = nextSessions;
-		});
-	});
+	let new_email = $state('');
+	let newPassword = $state('');
+	let confirmPassword = $state('');
+	let isRestoring = $state(false);
+	let isMFAModalOpen = $state(false);
+	let mfaDisableNeedsReauth = $state(false);
+	let mfaDisablePassword = $state('');
+	let mfaDisableReauthError = $state(false);
+	let isDisablingMfa = $state(false);
+	let isVerifyingMfaDisablePassword = $state(false);
 	let isRevokingSession = $state(false);
 	let newApiKeyName = $state('');
 	let newlyCreatedKey: string | null = $state(null);
 	let keyCopied = $state(false);
-
-	const formatBytes = (bytes: number) => {
-		if (!bytes || bytes <= 0) return '0 B';
-		const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-		const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-		const value = bytes / Math.pow(1024, index);
-		const precision = value >= 10 || index === 0 ? 0 : 1;
-		return `${value.toFixed(precision)} ${units[index]}`;
-	};
-
-	let totalMediaBytes = $derived(mediaUsage?.total_bytes ?? 0);
-	let mediaLimitBytes = $derived(mediaUsage?.limit_bytes ?? null);
-	let totalMediaFiles = $derived(
-		(mediaUsage?.images_files ?? 0) +
-			(mediaUsage?.attachments_files ?? 0) +
-			(mediaUsage?.profile_pics_files ?? 0)
-	);
-
-	let overallUsagePercent = $derived(
-		mediaLimitBytes ? Math.min(100, Math.round((totalMediaBytes / mediaLimitBytes) * 100)) : 0
-	);
-
-	let imagesPercent = $derived(
-		mediaLimitBytes
-			? Math.min(100, Math.round((mediaUsage.images_bytes / mediaLimitBytes) * 100))
-			: 0
-	);
-
-	let attachmentsPercent = $derived(
-		mediaLimitBytes
-			? Math.min(100, Math.round((mediaUsage.attachments_bytes / mediaLimitBytes) * 100))
-			: 0
-	);
-
-	let profilePicsPercent = $derived(
-		mediaLimitBytes
-			? Math.min(100, Math.round((mediaUsage.profile_pics_bytes / mediaLimitBytes) * 100))
-			: 0
-	);
-
-	let mediaLimitLabel = $derived(mediaLimitBytes ? formatBytes(mediaLimitBytes) : 'Unlimited');
-	let profileSharingImpact = $derived(
-		(user?.shared_collection_count ?? 0) + (user?.pending_collection_invite_count ?? 0)
-	);
-
-	run(() => {
-		if (browser && page.form?.deleteAccountError) {
-			addToast('error', $t(page.form.deleteAccountError));
-		}
-	});
-
-	let canDeleteAccount = $derived(
-		!user?.is_staff && (!user?.has_password || user?.disable_password || deletePassword.length > 0)
-	);
-
-	function normalizeSection(tab: string | null) {
-		if (!tab) return 'profile';
-		if (tab === 'danger' || tab === 'about' || tab === 'data') return tab;
-		return LEGACY_TAB_MAP[tab] ?? tab;
-	}
-
-	function setActiveSection(sectionId: string) {
-		activeSection = sectionId;
-		if (browser) {
-			const url = new URL(page.url.href);
-			url.searchParams.set('tab', sectionId);
-			url.searchParams.delete('focus');
-			history.replaceState({}, '', url);
-		}
-	}
+	let aboutOpen = $state(false);
 
 	// What going private would do (trips left, copies kept, what is deleted), asked of the server once.
 	let privacyPreview = $state<PrivacyPreview | null>(null);
-	// What deleting the account would do to shared trips, asked once the danger zone opens.
+	// What deleting the account would do to shared trips, asked once that form opens.
 	let deletionPreview = $state<DeletionPreview | null>(null);
+	let deletionOpen = $state(false);
+	const profileSharingImpact = $derived(
+		(user.shared_collection_count ?? 0) + (user.pending_collection_invite_count ?? 0)
+	);
 
 	async function loadPreview<T>(url: string): Promise<T | null> {
 		try {
@@ -215,6 +97,74 @@
 		} catch {
 			return null;
 		}
+	}
+
+	$effect(() => {
+		if (deletionOpen && !deletionPreview) {
+			loadPreview<DeletionPreview>('/api/account/deletion-preview/').then(
+				(preview) => (deletionPreview = preview)
+			);
+		}
+	});
+
+	onMount(() => {
+		if (profileSharingImpact > 0) {
+			loadPreview<PrivacyPreview>('/api/account/privacy-preview/').then(
+				(preview) => (privacyPreview = preview)
+			);
+		}
+		// Links from before the sections were joined still end at what they name.
+		if (tab === 'about' || tab === 'advanced') aboutOpen = true;
+		if (tab === 'danger') deletionOpen = true;
+		if (tab === 'danger' || tab === 'emails') document.getElementById(tab)?.scrollIntoView();
+	});
+
+	type SavedAccount = User & {
+		left_shared_collections?: number;
+		revoked_collection_invites?: number;
+		kept_copies?: number;
+	};
+
+	/** The account as saved, or null after saying what went wrong. */
+	async function patchAccount(body: FormData | Partial<User>): Promise<SavedAccount | null> {
+		let answer: unknown = null;
+		try {
+			const res = await fetch('/api/account/', {
+				method: 'PATCH',
+				...(body instanceof FormData
+					? { body }
+					: { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+			});
+			answer = await res.json().catch(() => null);
+			if (res.ok) {
+				// The rest of the app shows names, units and dates from the same account.
+				void invalidate('app:user');
+				return answer as SavedAccount;
+			}
+		} catch {
+			// Said below.
+		}
+		addToast('error', apiErrorMessage(answer, $t('settings.update_error')));
+		return null;
+	}
+
+	/** Shows the choice at once and saves it; the old one comes back when that fails. */
+	async function saveNow(changes: Partial<User>) {
+		const before = Object.fromEntries(
+			Object.keys(changes).map((key) => [key, user[key as keyof User]])
+		);
+		user = { ...user, ...changes };
+		const saved = await patchAccount(changes);
+		if (saved) addToast('success', savedMessage(saved));
+		else user = { ...user, ...before };
+	}
+
+	async function saveDetails(details: FormData): Promise<boolean> {
+		const saved = await patchAccount(details);
+		if (!saved) return false;
+		user = { ...user, ...saved, map_style: user.map_style };
+		addToast('success', $t('settings.saved'));
+		return true;
 	}
 
 	/** The lines the privacy dialog shows under its question. */
@@ -240,28 +190,14 @@
 
 	let pendingPrivate = $state(false);
 
-	function applyProfileVisibility(next: ProfileVisibility) {
-		user.profile_visibility = next;
-		user.public_profile = next === 'public';
-	}
-
-	/** Returns false when the change waits on the privacy dialog; the radio then stays where it was. */
-	function handleProfileVisibilityChange(next: ProfileVisibility): boolean {
-		const current = user.profile_visibility ?? (user.public_profile ? 'public' : 'private');
-		if (current !== 'private' && next === 'private' && profileSharingImpact > 0) {
+	function changeProfileVisibility(next: ProfileVisibility) {
+		if (next === 'private' && user.profile_visibility !== 'private' && profileSharingImpact > 0) {
 			pendingPrivate = true;
-			return false;
-		}
-		applyProfileVisibility(next);
-		return true;
+		} else void saveNow({ profile_visibility: next });
 	}
 
-	function profileUpdateToastMessage(form: {
-		left_shared_collections?: number;
-		revoked_collection_invites?: number;
-		kept_copies?: number;
-	}) {
-		const messages: string[] = [$t('settings.update_success')];
+	function savedMessage(form: SavedAccount) {
+		const messages: string[] = [$t('settings.saved')];
 		if ((form.left_shared_collections ?? 0) > 0) {
 			messages.push(
 				$t('settings.public_profile_left_collections', {
@@ -285,67 +221,22 @@
 		return messages.join(' ');
 	}
 
-	$effect(() => {
-		if (browser && activeSection === 'danger' && !deletionPreview) {
-			loadPreview<DeletionPreview>('/api/account/deletion-preview/').then(
-				(preview) => (deletionPreview = preview)
-			);
-		}
-	});
-
-	onMount(() => {
-		if (!browser) return;
-		if (profileSharingImpact > 0) {
-			loadPreview<PrivacyPreview>('/api/account/privacy-preview/').then(
-				(preview) => (privacyPreview = preview)
-			);
-		}
-		activeSection = normalizeSection(page.url.searchParams.get('tab'));
-		if (page.url.searchParams.get('page') === 'success') {
-			addToast('success', $t('settings.update_success'));
-		}
-	});
-
-	run(() => {
-		if (browser && page.form?.success) {
-			const leftShared = page.form.left_shared_collections ?? 0;
-			const revokedInvites = page.form.revoked_collection_invites ?? 0;
-			if (leftShared > 0 || revokedInvites > 0) {
-				addToast('success', profileUpdateToastMessage(page.form));
-				user.shared_collection_count = 0;
-				user.pending_collection_invite_count = Math.max(
-					0,
-					(user.pending_collection_invite_count ?? 0) - revokedInvites
-				);
-				window.location.href = '/settings?tab=profile';
-			} else {
-				window.location.href = '/settings?page=success';
-			}
-		}
-		if (browser && page.form?.error) addToast('error', $t('settings.update_error'));
-		if (browser && page.form?.restoreJobId) {
-			followRestoreJob(page.form.restoreJobId);
-		} else if (browser && page.form) {
-			isRestoring = false;
-		}
-	});
-
 	// A restore runs on the server in the background; stay on "restoring" until it has finished.
-	let followedRestoreJob: string | null = null;
-	async function followRestoreJob(id: string) {
-		if (followedRestoreJob === id) return;
-		followedRestoreJob = id;
-		isRestoring = true;
-		addToast('info', $t('jobs.restoring'));
+	async function followRestore(jobId: string | null) {
 		try {
-			await waitForJob(id);
-			window.location.href = '/settings?page=success';
+			if (jobId) {
+				addToast('info', $t('jobs.restoring'));
+				await waitForJob(jobId);
+			}
+			await invalidateAll();
+			addToast('success', $t('settings.restore_done'));
 		} catch (e) {
-			isRestoring = false;
 			addToast(
 				'error',
 				$t('settings.restore_error', { values: { detail: jobErrorMessage(e, '') } })
 			);
+		} finally {
+			isRestoring = false;
 		}
 	}
 
@@ -379,28 +270,24 @@
 		}
 	}
 
-	async function disablePassword() {
-		const action = user.disable_password ? 'disable' : 'enable';
-		const res = await fetch(`/api/account/password-login/${action}/`, {
+	async function setPasswordDisabled(disabled: boolean) {
+		user = { ...user, disable_password: disabled };
+		const res = await fetch(`/api/account/password-login/${disabled ? 'disable' : 'enable'}/`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' }
-		});
-		if (res.ok) {
+		}).catch(() => null);
+		if (res?.ok) {
 			addToast(
 				'success',
-				$t(user.disable_password ? 'settings.password_disabled' : 'settings.password_enabled')
+				$t(disabled ? 'settings.password_disabled' : 'settings.password_enabled')
 			);
-		} else {
-			addToast(
-				'error',
-				$t(
-					user.disable_password
-						? 'settings.password_disabled_error'
-						: 'settings.password_enabled_error'
-				)
-			);
-			user.disable_password = !user.disable_password;
+			return;
 		}
+		user = { ...user, disable_password: !disabled };
+		addToast(
+			'error',
+			$t(disabled ? 'settings.password_disabled_error' : 'settings.password_enabled_error')
+		);
 	}
 
 	async function verifyEmail(email: { email: string; verified?: boolean; primary?: boolean }) {
@@ -429,25 +316,6 @@
 				'error',
 				translateCode($t, `settings.${error?.errors?.[0]?.code}`, 'settings.generic_error')
 			);
-		}
-	}
-
-	/** The trip emails switch: saved at once, like the other changes on this tab. */
-	async function setTripEmails(enabled: boolean) {
-		try {
-			const res = await fetch('/api/account/', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ email_trip_notifications: enabled })
-			});
-			if (res.ok) {
-				user = { ...user, email_trip_notifications: enabled };
-				addToast('success', $t('settings.update_success'));
-			} else {
-				addToast('error', $t('settings.update_error'));
-			}
-		} catch {
-			addToast('error', $t('settings.update_error'));
 		}
 	}
 
@@ -574,10 +442,17 @@
 		}
 	}
 
-	async function deleteApiKey(id: string) {
-		const res = await fetch(`/api/account/api-keys/${id}/`, { method: 'DELETE' });
-		if (res.ok) {
-			apiKeys = apiKeys.filter((k) => k.id !== id);
+	let askingRevokeKey = $state(false);
+	let revokingKey = $state<APIKey | null>(null);
+
+	async function deleteApiKey() {
+		const key = revokingKey;
+		if (!key) return;
+		const res = await fetch(`/api/account/api-keys/${key.id}/`, { method: 'DELETE' }).catch(
+			() => null
+		);
+		if (res?.ok) {
+			apiKeys = apiKeys.filter((k) => k.id !== key.id);
 			addToast('success', $t('api_keys.key_revoked'));
 		} else {
 			addToast('error', $t('api_keys.revoke_error'));
@@ -633,13 +508,25 @@
 	}
 </script>
 
+<svelte:head>
+	<meta
+		name="description"
+		content="Manage your AdventureLog profile, security, integrations, data, and account settings."
+	/>
+</svelte:head>
+
+{#if aboutOpen}
+	<AboutModal on:close={() => (aboutOpen = false)} />
+{/if}
+
 {#if pendingPrivate}
 	<DeleteWarning
 		title={$t('traveler_impact.privacy_confirm')}
 		button_text={$t('settings.privacy_make_private')}
 		description={privacyConfirmText()}
+		is_warning
 		on:close={() => (pendingPrivate = false)}
-		on:confirm={() => applyProfileVisibility('private')}
+		on:confirm={() => saveNow({ profile_visibility: 'private' })}
 	/>
 {/if}
 
@@ -653,84 +540,108 @@
 	/>
 {/if}
 
-{#if isMFAModalOpen}
-	<TotpModal
-		user={data.user}
-		on:close={() => (isMFAModalOpen = false)}
-		bind:is_enabled={mfaEnabled}
+{#if askingRevokeKey && revokingKey}
+	<DeleteWarning
+		title={$t('api_keys.revoke_title', { values: { name: revokingKey.name } })}
+		button_text={$t('api_keys.revoke')}
+		description={$t('api_keys.revoke_confirm')}
+		is_warning
+		on:close={() => (askingRevokeKey = false)}
+		on:confirm={deleteApiKey}
 	/>
 {/if}
 
-<div class="min-h-screen bg-gradient-to-br from-base-200 via-base-100 to-base-200">
-	<PageHeader title={$t('settings.settings_page')} icon={Cog} />
+{#if isMFAModalOpen}
+	<TotpModal {user} on:close={() => (isMFAModalOpen = false)} bind:is_enabled={mfaEnabled} />
+{/if}
 
-	<div class="mx-auto max-w-screen-2xl px-4 py-4 sm:px-6 sm:py-6">
-		<div class="flex flex-col gap-4 lg:flex-row lg:gap-6">
-			<aside class="lg:w-64 shrink-0">
-				<SettingsNav {activeSection} isStaff={user.is_staff} onSelect={setActiveSection} />
+<div class="min-h-screen bg-gradient-to-br from-base-200 via-base-100 to-base-200">
+	<!-- Below `lg` an open section is a page of its own, with the way back above its name. -->
+	{#if chosen}
+		<div class="lg:hidden">
+			<PageHeader
+				title={sectionLabel}
+				trail={[{ label: $t('settings.settings_page'), href: '/settings' }]}
+			/>
+		</div>
+	{/if}
+	<div class={chosen ? 'max-lg:hidden lg:contents' : 'contents'}>
+		<PageHeader title={$t('settings.settings_page')} icon={Cog} />
+	</div>
+
+	<div class="mx-auto max-w-6xl px-3 py-2 sm:px-6 sm:py-6">
+		<div class="flex gap-6">
+			<aside class={['shrink-0 max-lg:w-full lg:w-64', chosen && 'max-lg:hidden']}>
+				<SettingsNav {activeSection} isStaff={user.is_staff} onAbout={() => (aboutOpen = true)} />
 			</aside>
 
-			<div class="flex-1 min-w-0">
+			<div class={['min-w-0 flex-1', !chosen && 'max-lg:hidden']}>
 				{#if activeSection === 'profile'}
 					<ProfileSettingsPanel
 						{user}
-						onProfileVisibilityChange={handleProfileVisibilityChange}
+						onSaveDetails={saveDetails}
+						onProfileVisibilityChange={changeProfileVisibility}
 						{privacyPreview}
-						allowPublicAccess={data.props.allowPublicAccess}
+						allowPublicAccess={loaded.allowPublicAccess}
 					/>
-				{:else if activeSection === 'emails'}
-					<EmailsSettingsPanel
-						{emails}
-						bind:newEmail={new_email}
-						onVerify={verifyEmail}
-						onMakePrimary={primaryEmail}
-						onRemove={removeEmail}
-						onAdd={addEmail}
-						tripEmails={user.email_trip_notifications ?? true}
-						onTripEmailsChange={setTripEmails}
-					/>
+				{:else if activeSection === 'preferences'}
+					<PreferencesSettingsPanel {user} onSave={saveNow} />
 				{:else if activeSection === 'security'}
-					<SecuritySettingsPanel
-						{user}
-						{emails}
-						authenticators={mfaEnabled}
-						{socialProviders}
-						publicUrl={public_url}
-						{passwordPolicy}
-						bind:newPassword
-						bind:confirmPassword
-						{apiKeys}
-						bind:newApiKeyName
-						{newlyCreatedKey}
-						{keyCopied}
-						{sessions}
-						{isRevokingSession}
-						{mfaDisableNeedsReauth}
-						bind:mfaDisablePassword
-						{mfaDisableReauthError}
-						{isDisablingMfa}
-						{isVerifyingMfaDisablePassword}
-						onEnableMfa={() => (isMFAModalOpen = true)}
-						onDisableMfa={disableMfa}
-						onVerifyMfaDisablePassword={verifyMfaDisablePassword}
-						onCancelMfaDisableReauth={cancelMfaDisableReauth}
-						onDisablePassword={disablePassword}
-						onCreateApiKey={createApiKey}
-						onCopyKey={copyKey}
-						onDeleteApiKey={deleteApiKey}
-						onRevokeSession={revokeSession}
-						onRevokeOtherSessions={revokeOtherSessions}
-						onDismissNewKey={() => {
-							newlyCreatedKey = null;
-							keyCopied = false;
-						}}
-					/>
+					<div class="space-y-4 sm:space-y-6">
+						<EmailsSettingsPanel
+							{emails}
+							bind:newEmail={new_email}
+							onVerify={verifyEmail}
+							onMakePrimary={primaryEmail}
+							onRemove={removeEmail}
+							onAdd={addEmail}
+						/>
+						<SecuritySettingsPanel
+							{user}
+							{emails}
+							authenticators={mfaEnabled}
+							socialProviders={loaded.socialProviders ?? []}
+							publicUrl={loaded.publicUrl}
+							passwordPolicy={loaded.passwordPolicy}
+							bind:newPassword
+							bind:confirmPassword
+							{apiKeys}
+							bind:newApiKeyName
+							{newlyCreatedKey}
+							{keyCopied}
+							{sessions}
+							{isRevokingSession}
+							{mfaDisableNeedsReauth}
+							bind:mfaDisablePassword
+							{mfaDisableReauthError}
+							{isDisablingMfa}
+							{isVerifyingMfaDisablePassword}
+							onEnableMfa={() => (isMFAModalOpen = true)}
+							onDisableMfa={disableMfa}
+							onVerifyMfaDisablePassword={verifyMfaDisablePassword}
+							onCancelMfaDisableReauth={cancelMfaDisableReauth}
+							onDisablePassword={setPasswordDisabled}
+							onCreateApiKey={createApiKey}
+							onCopyKey={copyKey}
+							onDeleteApiKey={(key) => {
+								revokingKey = key;
+								askingRevokeKey = true;
+							}}
+							onRevokeSession={revokeSession}
+							onRevokeOtherSessions={revokeOtherSessions}
+							onDismissNewKey={() => {
+								newlyCreatedKey = null;
+								keyCopied = false;
+							}}
+						/>
+						<DangerZoneSettingsPanel {user} bind:open={deletionOpen} {deletionPreview} />
+					</div>
 				{:else if activeSection === 'integrations'}
 					<IntegrationsSettings
 						{user}
+						googleMapsEnabled={loaded.googleMapsEnabled}
+						stravaGlobalEnabled={loaded.stravaGlobalEnabled}
 						bind:immichIntegration
-						bind:googleMapsEnabled
-						bind:stravaGlobalEnabled
 						bind:stravaUserEnabled
 						bind:wandererEnabled
 						bind:wandererIntegration
@@ -740,49 +651,14 @@
 				{:else if activeSection === 'data'}
 					<DataSettingsPanel
 						{mediaUsage}
-						{formatBytes}
-						{totalMediaBytes}
-						{mediaLimitBytes}
-						{totalMediaFiles}
-						{overallUsagePercent}
-						{imagesPercent}
-						{attachmentsPercent}
-						{profilePicsPercent}
-						{mediaLimitLabel}
-						bind:acknowledgeRestoreOverride
-						{isRestoring}
-						onRestoreStart={() => (isRestoring = true)}
+						bind:isRestoring
+						onRestoreAccepted={followRestore}
 						onUpdateRegions={checkVisitedRegions}
 					/>
-				{:else if activeSection === 'danger'}
-					<DangerZoneSettingsPanel
-						{user}
-						bind:deletePassword
-						{isDeletingAccount}
-						{canDeleteAccount}
-						{deletionPreview}
-					/>
-				{:else if activeSection === 'about'}
-					<AboutSettingsPanel {user} />
 				{:else if activeSection === 'admin'}
-					{#if user.is_staff}
-						<AdminSettingsPanel publicUrl={public_url} />
-					{:else}
-						<div class="rounded-box border border-base-300 bg-base-100 shadow-sm p-12 text-center">
-							<div class="text-6xl mb-4">🔒</div>
-							<h2 class="text-2xl font-bold mb-2">{$t('settings.access_restricted')}</h2>
-							<p class="text-base-content/70">{$t('settings.access_restricted_desc')}</p>
-						</div>
-					{/if}
+					<AdminSettingsPanel publicUrl={loaded.publicUrl} />
 				{/if}
 			</div>
 		</div>
 	</div>
 </div>
-
-<svelte:head>
-	<meta
-		name="description"
-		content="Manage your AdventureLog profile, security, integrations, data, and account settings."
-	/>
-</svelte:head>
