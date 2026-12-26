@@ -29,6 +29,7 @@
 <div
 	class="sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-2xl border border-base-300 bg-base-100 px-3 py-2 shadow-lg"
 	role="toolbar"
+	data-selection-bar
 	aria-label={$t('collection.select_locations')}
 >
 	<span class="px-1 text-sm font-semibold" aria-live="polite">

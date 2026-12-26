@@ -3,6 +3,11 @@
 	import type { Collection } from '#lib/types.js';
 	import type { DateFormatPreference } from '#lib/dateFormat.js';
 	import CalendarComponent from '#lib/components/calendar/Calendar.svelte';
+	import CalendarAgenda from '#lib/components/calendar/CalendarAgenda.svelte';
+	import Tabs from '#lib/components/shared/Tabs.svelte';
+	import ViewAgenda from '~icons/mdi/view-agenda';
+	import ViewModule from '~icons/mdi/view-module';
+	import ViewWeek from '~icons/mdi/view-week';
 	import EventDetailsModal from '#lib/components/calendar/EventDetailsModal.svelte';
 	import {
 		buildCollectionCalendarEvents,
@@ -27,6 +32,8 @@
 	const timezoneModes = $derived(collectionTimezoneModes(collection));
 	let selectedEvent = $state<CalendarDisplayEvent | null>(null);
 	let showEvent = $state(false);
+	// A month's columns are too narrow for names on a phone, which starts with the list of days.
+	let view = $state(window.matchMedia('(max-width: 639px)').matches ? 'agenda' : 'dayGridMonth');
 
 	const labels = $derived({
 		eventTimezone: $t('collections.event_timezone'),
@@ -68,6 +75,16 @@
 						{$t('collections.events')}
 					</span>
 				</div>
+				<Tabs
+					label={$t('navbar.calendar')}
+					tabs={[
+						{ id: 'dayGridMonth', label: $t('calendar.month'), icon: ViewModule },
+						{ id: 'timeGridWeek', label: $t('calendar.week'), icon: ViewWeek },
+						{ id: 'agenda', label: $t('calendar.agenda'), icon: ViewAgenda }
+					]}
+					value={view}
+					onChange={(next) => (view = next)}
+				/>
 				<div class="join">
 					{#if timezoneModes.includes('trip')}
 						<button
@@ -94,19 +111,30 @@
 				</div>
 			</div>
 
-			{#if events.length === 0}
+			{#if events.length === 0 && view !== 'agenda'}
 				<p class="text-sm text-base-content/70">{$t('collections.no_calendar_events')}</p>
 			{/if}
 
 			<div class="collection-calendar min-h-0 flex-1 overflow-y-auto rounded-xl bg-base-100">
-				<CalendarComponent
-					{events}
-					{initialDate}
-					height="auto"
-					bare={true}
-					viewButtons={true}
-					on:eventClick={(e) => openEvent(e.detail)}
-				/>
+				{#if view === 'agenda'}
+					<div class="px-3 pb-4 sm:px-5">
+						<CalendarAgenda
+							{events}
+							showCollections={false}
+							emptyMessage={$t('collections.no_calendar_events')}
+							on:select={(e) => openEvent(e.detail)}
+						/>
+					</div>
+				{:else}
+					<CalendarComponent
+						{events}
+						{view}
+						{initialDate}
+						height="auto"
+						bare={true}
+						on:eventClick={(e) => openEvent(e.detail)}
+					/>
+				{/if}
 			</div>
 		</div>
 	</section>

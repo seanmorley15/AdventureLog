@@ -116,8 +116,11 @@
 	let highlightedDay = $state<number | null>(null);
 
 	let ideasOpen = $state(false);
+	/** A folder on a phone: the map is over the list. */
+	let showMap = $state(false);
 
 	async function scrollToPin(type: string, objectId: string, dayIndex: number | null) {
+		showMap = false;
 		if (dayIndex === null) {
 			ideasOpen = true;
 			await tick();
@@ -139,8 +142,14 @@
 	}
 </script>
 
-<!-- During the trip the plan opens over the whole phone screen: what is next comes first. -->
-<MapSheet bind:scroller={paneEl} startFull={!children && collection.status === 'in_progress'}>
+<!-- During the trip the plan opens over the whole phone screen: what is next comes first. A folder
+     is a list first, with a button for its map. -->
+<MapSheet
+	bind:scroller={paneEl}
+	startFull={!children && collection.status === 'in_progress'}
+	switchable={folder}
+	bind:showMap
+>
 	{#snippet mapPane()}
 		<CollectionMap
 			bind:collection
@@ -157,7 +166,7 @@
 			pinStyleToggle={Boolean(children) && !folder}
 			clusterEnabled={folder}
 			clusterOptions={{ radius: 300, maxZoom: 8, minPoints: 2 }}
-			autoFit={folder || !children}
+			autoFit
 			dayPicker={!children}
 			{onstale}
 		/>

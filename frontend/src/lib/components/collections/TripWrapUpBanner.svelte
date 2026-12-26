@@ -86,7 +86,7 @@
 {#if show}
 	<div
 		role="status"
-		class="alert alert-success alert-soft mx-3 mb-2 flex flex-wrap py-2 text-sm sm:mx-4"
+		class="alert alert-success alert-soft mx-3 mt-3 flex flex-wrap py-2 text-sm sm:mx-4"
 	>
 		<FlagCheckered class="h-4 w-4 shrink-0" />
 		<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">

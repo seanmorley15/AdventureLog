@@ -4,6 +4,7 @@ import {
 	canUnlinkPlace,
 	removeChoices,
 	dayLink,
+	dayStopNumbers,
 	initialPlanDay,
 	planPins,
 	canBulkSelect,
@@ -465,6 +466,43 @@ describe('planPins visited', () => {
 		twice.locations[0].trip_visit = { you: true, others: [], dates: [], visit_ids: ['v1'] };
 		const [, second] = planPins(twice);
 		expect(second).toMatchObject({ visited: true, visitId: 'v1' });
+	});
+});
+
+describe('dayStopNumbers', () => {
+	const stop = (type: string, id: string, order: number, day = 1, end?: number) => ({
+		id: `${type}-${id}-${day}-${order}`,
+		object_id: id,
+		content_type: type,
+		item_type: type,
+		day_index: day,
+		span_end_index: end ?? null,
+		order
+	});
+	const at = (id: string) => ({ id, latitude: 1, longitude: 2, visits: [] });
+
+	it("counts a day's locations in plan order, whatever order they were added in", () => {
+		const trip = {
+			itinerary: [
+				stop('location', 'c', 5),
+				stop('lodging', 'h', 0),
+				stop('location', 'a', 1),
+				stop('transportation', 't', 2),
+				stop('location', 'nowhere', 3),
+				stop('location', 'b', 4),
+				stop('location', 'a', 6),
+				stop('location', 'other', 0, 2)
+			],
+			locations: [at('a'), at('b'), at('c'), at('other'), { ...at('nowhere'), latitude: null }],
+			lodging: [at('h')],
+			transportations: [{ id: 't' }]
+		} as any;
+		expect([...dayStopNumbers(trip, 1)]).toEqual([
+			['a', 1],
+			['b', 2],
+			['c', 3]
+		]);
+		expect([...dayStopNumbers(trip, 2)]).toEqual([['other', 1]]);
 	});
 });
 

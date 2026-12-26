@@ -88,7 +88,10 @@
 	$effect(() => {
 		if (!map) return;
 		const pin = focusPin;
-		const bounds = activeChapter ? pinBounds(chapterPins) : pinBounds(pins);
+		// Not the way there: a flight from home would zoom the trip out to two continents.
+		const shown = activeChapter ? chapterPins : pins;
+		const stops = shown.filter((stop) => stop.kind !== 'transportation');
+		const bounds = pinBounds(stops.length ? stops : shown);
 		if (!pin && !bounds) return;
 		const duration = reducedMotion() ? 0 : 1000;
 		const id = ++moveId;

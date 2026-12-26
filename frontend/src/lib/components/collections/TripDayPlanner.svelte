@@ -49,6 +49,7 @@
 		errorMessage,
 		findObject,
 		dayPinColor,
+		dayStopNumbers,
 		indexedDays,
 		initialPlanDay,
 		recordedVisitId,
@@ -241,6 +242,16 @@
 
 	// Writable derived: drag previews assign to it, and it rebuilds whenever the plan changes.
 	let zones = $derived(buildZones());
+
+	/** The numbers on the map's pins, for the rows of the day selected there. */
+	const stopNumbers = $derived(
+		selectedDay == null ? null : dayStopNumbers(collection, selectedDay)
+	);
+	function stopNumber(row: PlanRow, dayIndex?: number | null): number | undefined {
+		if (row.type !== 'location') return undefined;
+		if ((dayIndex ?? row.item?.day_index) !== selectedDay) return undefined;
+		return stopNumbers?.get(String(row.objectId));
+	}
 
 	const continuing = $derived.by(() => {
 		const map = new Map<number, PlanRow[]>();
@@ -1914,6 +1925,7 @@
 		draggable={options.draggable}
 		continuation={options.continuation}
 		dayIndex={options.dayIndex}
+		stopNumber={stopNumber(row, options.dayIndex)}
 		{readMode}
 		{collection}
 		onLogVisit={logVisit}

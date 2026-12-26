@@ -16,6 +16,8 @@
 	import CheckboxMultipleMarkedOutline from '~icons/mdi/checkbox-multiple-marked-outline';
 	import ClipboardList from '~icons/mdi/clipboard-list';
 	import MapMarker from '~icons/mdi/map-marker';
+	import LinkVariant from '~icons/mdi/link-variant';
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import Plus from '~icons/mdi/plus';
 	import Airplane from '~icons/mdi/airplane';
 	import Bed from '~icons/mdi/bed';
@@ -60,6 +62,8 @@
 		showMapToggles?: boolean;
 		/** Opens the create flow for a type; the "new" buttons only show when this is set. */
 		onAdd?: (type: AddType) => void;
+		/** Opens the picker for items already in the account; offered beside "new" in an empty collection. */
+		onAddExisting?: () => void;
 		/** Editors only: shows "Select" for taking several locations out of, or into, collections. */
 		canSelect?: boolean;
 		/**
@@ -80,6 +84,7 @@
 		filters = new CatalogFilters(),
 		showMapToggles = false,
 		onAdd,
+		onAddExisting,
 		canSelect = false,
 		preselect,
 		onpreselectconsumed,
@@ -461,7 +466,11 @@
 
 {#snippet addButton(type: AddType, label: string)}
 	{#if onAdd}
-		<button type="button" class="btn btn-ghost btn-sm gap-1" onclick={() => onAdd(type)}>
+		<button
+			type="button"
+			class="btn btn-ghost btn-sm gap-1 max-sm:hidden"
+			onclick={() => onAdd(type)}
+		>
 			<Plus class="h-4 w-4" />
 			{label}
 		</button>
@@ -469,35 +478,40 @@
 {/snippet}
 
 <div class="space-y-4 pb-24">
-	<CollectionCatalogFilters
-		{filters}
-		{collection}
-		{showMapToggles}
-		showDayNumbers={showMapToggles}
-		showCatalog
-		{matchedCount}
-		{totalCount}
-	/>
+	{#if hasItems}
+		<CollectionCatalogFilters
+			{filters}
+			{collection}
+			{showMapToggles}
+			showDayNumbers={showMapToggles}
+			showCatalog
+			{matchedCount}
+			{totalCount}
+		/>
+	{/if}
 
 	{#if !hasItems}
 		<section class="card border border-base-300 bg-base-200">
-			<div class="card-body p-4 sm:p-5">
-				<p
-					class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
-				>
-					{$t('collections.no_items')}
-				</p>
+			<EmptyState compact icon={MapMarker} title={$t('collections.no_items')}>
 				{#if onAdd}
-					<button
-						type="button"
-						class="btn btn-primary btn-sm mx-auto gap-1"
-						onclick={() => onAdd('location')}
-					>
-						<Plus class="h-4 w-4" />
-						{$t('collection.new_location')}
-					</button>
+					<div class="flex flex-wrap justify-center gap-2">
+						{#if onAddExisting}
+							<button type="button" class="btn btn-outline btn-sm gap-1" onclick={onAddExisting}>
+								<LinkVariant class="h-4 w-4" />
+								{$t('itinerary.add_existing')}
+							</button>
+						{/if}
+						<button
+							type="button"
+							class="btn btn-primary btn-sm gap-1"
+							onclick={() => onAdd('location')}
+						>
+							<Plus class="h-4 w-4" />
+							{$t('collection.new_location')}
+						</button>
+					</div>
 				{/if}
-			</div>
+			</EmptyState>
 		</section>
 	{/if}
 

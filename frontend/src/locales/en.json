@@ -1025,6 +1025,7 @@
 		"count_archived": "{count, plural, one {# archived collection} other {# archived collections}}",
 		"count_invites": "{count, plural, one {# pending invitation} other {# pending invitations}}",
 		"undo": "Undo",
+		"visited_of": "{visited} of {total} visited",
 		"select_locations": "Select",
 		"select_location_named": "Select {name}",
 		"n_selected": "{count} selected",
@@ -1345,6 +1346,7 @@
 		}
 	},
 	"map": {
+		"list": "List",
 		"location_blocked": "Location access is blocked. Allow it in your browser settings, or search instead.",
 		"location_unavailable": "Your location couldn't be found. Try again, or search instead.",
 		"view_details": "View Details",

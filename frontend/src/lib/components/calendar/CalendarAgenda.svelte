@@ -12,9 +12,11 @@
 		emptyMessage?: string;
 		/** Each event opens its own page, instead of a `select` event. */
 		linked?: boolean;
+		/** Name the collection the events are in. Off on a collection's own page. */
+		showCollections?: boolean;
 	}
 
-	let { events = [], emptyMessage = '', linked = false }: Props = $props();
+	let { events = [], emptyMessage = '', linked = false, showCollections = true }: Props = $props();
 
 	const dispatch = createEventDispatcher<{ select: CalendarDisplayEvent }>();
 
@@ -45,7 +47,7 @@
 					class="sticky top-0 z-10 border-b border-base-300 bg-base-100/95 py-2 text-sm font-semibold text-primary backdrop-blur-sm"
 				>
 					{group.label}
-					{#if shared}
+					{#if shared && showCollections}
 						<span class="block truncate font-normal text-base-content/70">{shared}</span>
 					{/if}
 				</h3>
@@ -53,7 +55,7 @@
 					{#each group.events as event (event.id)}
 						<EventRow
 							{event}
-							showCollection={!shared}
+							showCollection={showCollections && !shared}
 							onclick={linked ? undefined : () => dispatch('select', event)}
 						/>
 					{/each}

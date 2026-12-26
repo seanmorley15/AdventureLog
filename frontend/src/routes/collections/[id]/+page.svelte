@@ -1637,20 +1637,16 @@
 								{#if isFolderView && (collection?.locations?.length ?? 0) > 0}
 									{@const total = collection?.locations?.length ?? 0}
 									{@const visited = collection?.locations?.filter((l) => l.is_visited).length ?? 0}
-									<div
-										class="mb-3 rounded-2xl border border-base-300/70 bg-base-100 px-4 py-3 shadow-sm"
-									>
-										<div class="mb-2 flex items-center justify-between text-sm">
-											<span class="flex items-center gap-2 font-semibold">
-												<CheckCircleOutline class="h-4 w-4 text-primary" />
-												{$t('worldtravel.progress')}
-											</span>
-											<span class="opacity-70">
-												{visited} / {total}
-												{$t('adventures.visited_lower')}
-											</span>
-										</div>
-										<progress class="progress progress-success w-full" value={visited} max={total}
+									<div class="mb-3 flex items-center gap-3 px-1 text-sm">
+										<CheckCircleOutline class="h-4 w-4 shrink-0 text-primary" />
+										<span class="shrink-0">
+											{$t('collection.visited_of', { values: { visited, total } })}
+										</span>
+										<progress
+											class="progress progress-success min-w-0 flex-1"
+											aria-label={$t('worldtravel.progress')}
+											value={visited}
+											max={total}
 										></progress>
 									</div>
 								{/if}
@@ -1664,6 +1660,9 @@
 									{preselect}
 									onpreselectconsumed={() => (preselect = undefined)}
 									onAdd={showComposer ? openCreate : undefined}
+									onAddExisting={showComposer
+										? () => (linkScope = { kind: 'collection' })
+										: undefined}
 									on:openEdit={handleOpenEdit}
 									onstale={refreshCollection}
 								/>

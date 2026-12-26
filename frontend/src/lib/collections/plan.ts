@@ -535,6 +535,8 @@ export function planPins(collection: Collection, now: Date = new Date()): PlanPi
 }
 
 function lngLat(latitude: unknown, longitude: unknown): [number, number] | null {
+	// A missing coordinate is not 0: that is a point in the Atlantic.
+	if (latitude == null || longitude == null) return null;
 	const lat = typeof latitude === 'number' ? latitude : Number(latitude);
 	const lon = typeof longitude === 'number' ? longitude : Number(longitude);
 	if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
@@ -546,11 +548,10 @@ function samePoint(a: [number, number], b: [number, number]): boolean {
 }
 
 /**
- * Map points for one day's stops, in plan order. Stays that started on an
- * earlier day come first, then this day's items. A transport contributes its
- * origin and then its destination.
+ * One day's stops that belong on a map, in plan order. Stays that started on an earlier day come
+ * first, then this day's items.
  */
-export function dayStopPath(collection: Collection, day: number): [number, number][] {
+function dayStops(collection: Collection, day: number): CollectionItineraryItem[] {
 	const items = (collection.itinerary ?? []).filter((item) => {
 		const type = placementType(item);
 		if (!type || !PIN_TYPES.has(type) || item.day_index == null) return false;
@@ -566,9 +567,30 @@ export function dayStopPath(collection: Collection, day: number): [number, numbe
 		if (aContinued === 0 && aStart !== bStart) return aStart - bStart;
 		return a.order - b.order;
 	});
+	return items;
+}
 
+/**
+ * The number each of a day's locations has on the map, by location id: 1 for the first one visited.
+ * Lodging and transportation keep their icons and take no number, nor does a location the map
+ * cannot show. A location planned twice that day keeps its first number.
+ */
+export function dayStopNumbers(collection: Collection, day: number): Map<string, number> {
+	const numbers = new Map<string, number>();
+	for (const item of dayStops(collection, day)) {
+		const id = String(item.object_id);
+		if (placementType(item) !== 'location' || numbers.has(id)) continue;
+		const location = findObject(collection, 'location', id) as Location | null;
+		if (!location || !lngLat(location.latitude, location.longitude)) continue;
+		numbers.set(id, numbers.size + 1);
+	}
+	return numbers;
+}
+
+/** Map points for one day's stops, in order. A transport adds its origin, then its destination. */
+export function dayStopPath(collection: Collection, day: number): [number, number][] {
 	const points: [number, number][] = [];
-	for (const item of items) {
+	for (const item of dayStops(collection, day)) {
 		const type = placementType(item);
 		if (!type) continue;
 		const obj = findObject(collection, type, String(item.object_id));

@@ -19,6 +19,7 @@
 		dateOnly,
 		daysBetween,
 		missedStopTarget,
+		dayPinColor,
 		directionsUrl,
 		markVisitedAction,
 		rowVisit,
@@ -73,6 +74,8 @@
 		continuation?: boolean;
 		/** The plan day this row is rendered on (a continuation row's own day, for "Night n of N"). */
 		dayIndex?: number | null;
+		/** This location's number on the map, while its day is the one selected there. */
+		stopNumber?: number;
 		draggable?: boolean;
 		readMode?: boolean;
 		collection?: Collection;
@@ -106,6 +109,7 @@
 		hasProjectedDate,
 		continuation = false,
 		dayIndex = null,
+		stopNumber,
 		draggable = false,
 		readMode = false,
 		collection,
@@ -564,7 +568,7 @@
 
 		<div
 			class={[
-				'flex shrink-0 items-center justify-center rounded-lg',
+				'relative flex shrink-0 items-center justify-center rounded-lg',
 				continuation ? 'h-7 w-7' : 'h-9 w-9',
 				row.type === 'lodging' && 'bg-info/15 text-info',
 				row.type === 'transportation' && 'bg-secondary/15 text-secondary',
@@ -598,6 +602,14 @@
 				<NoteText class="h-5 w-5" />
 			{:else}
 				<ListChecks class="h-5 w-5" />
+			{/if}
+			{#if stopNumber}
+				<span
+					class="absolute -top-1.5 -left-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] leading-none font-bold text-white ring-2 ring-base-100"
+					style:background={dayPinColor(dayIndex ?? item?.day_index ?? 1)}
+				>
+					{stopNumber}
+				</span>
 			{/if}
 		</div>
 

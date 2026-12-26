@@ -276,7 +276,9 @@
 				<p class="text-xs font-semibold uppercase tracking-[0.2em] text-white/80 sm:text-sm">
 					{collection.type === 'trip' ? $t('story.travel_story') : $t('story.collection_story')}
 				</p>
-				<h1 class="mt-2 text-4xl font-extrabold leading-tight sm:text-5xl">{collection.name}</h1>
+				<h1 class="mt-2 text-3xl font-extrabold leading-tight wrap-anywhere sm:text-5xl">
+					{collection.name}
+				</h1>
 				<div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/90">
 					{#if owner}
 						<a href={`/profile/${owner.username}`} class="flex items-center gap-2 hover:underline">
@@ -350,7 +352,13 @@
 
 		{#if collection.description}
 			<section data-chapter="" class="px-5 py-8 sm:px-8">
-				<div class="prose max-w-none sm:prose-lg first-letter:text-5xl first-letter:font-bold">
+				<!-- A large first letter only where there is a paragraph for it to open. -->
+				<div
+					class={[
+						'prose max-w-none sm:prose-lg',
+						collection.description.length > 200 && 'first-letter:text-5xl first-letter:font-bold'
+					]}
+				>
 					{@html markdown(collection.description)}
 				</div>
 			</section>

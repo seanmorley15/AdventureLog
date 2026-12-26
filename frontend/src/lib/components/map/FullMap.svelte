@@ -174,6 +174,20 @@
 		dispatch('mapClick', e);
 	}
 
+	// On a small map the full credits cover the pins, so they fold into their (i) button after a few
+	// seconds, as they do by themselves once the map is dragged.
+	const CREDITS_MS = 5000;
+	const SMALL_MAP_PX = 640;
+	$effect(() => {
+		const root = mapRootEl;
+		if (!map || !root) return;
+		const timer = setTimeout(() => {
+			if (root.clientWidth > SMALL_MAP_PX) return;
+			root.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+		}, CREDITS_MS);
+		return () => clearTimeout(timer);
+	});
+
 	function handleMapMove() {
 		if (!map) return;
 		const mapZoom = map.getZoom();

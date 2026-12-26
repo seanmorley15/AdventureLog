@@ -12,8 +12,6 @@
 		view?: string;
 		initialDate?: string | Date | null;
 		bare?: boolean;
-		/** Show the calendar's own Month / Week buttons. Off when the page has its own switcher. */
-		viewButtons?: boolean;
 	}
 
 	let {
@@ -21,8 +19,7 @@
 		height = 'auto',
 		view = 'dayGridMonth',
 		initialDate = null,
-		bare = false,
-		viewButtons = false
+		bare = false
 	}: Props = $props();
 
 	const dispatch = createEventDispatcher<{
@@ -41,12 +38,10 @@
 		headerToolbar: {
 			start: 'prev,next today',
 			center: 'title',
-			end: viewButtons ? 'dayGridMonth,timeGridWeek' : ''
+			end: ''
 		},
 		buttonText: {
-			today: $t('calendar.today'),
-			dayGridMonth: $t('calendar.month'),
-			timeGridWeek: $t('calendar.week')
+			today: $t('calendar.today')
 		},
 		height,
 		eventDisplay: 'block',

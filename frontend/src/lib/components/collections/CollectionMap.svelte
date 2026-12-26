@@ -29,6 +29,7 @@
 	} from '#lib/types.js';
 	import {
 		dayPinColor,
+		dayStopNumbers,
 		dayStopPath,
 		placementType,
 		errorMessage,
@@ -723,6 +724,14 @@
 		return matches.find((pin) => pin.dayIndex != null) ?? matches[0];
 	}
 
+	// With one day selected its pins count the stops; with all days they carry the day's number.
+	let stopNumbers = $derived(selectedDay == null ? null : dayStopNumbers(collection, selectedDay));
+	function pinNumber(props: MarkerProperties, pin: PlanPin | null): number | null {
+		if (!pin?.dayIndex) return null;
+		if (!stopNumbers) return pin.dayIndex;
+		return props.type === 'location' ? (stopNumbers.get(props.id) ?? null) : null;
+	}
+
 	let planDays = $derived(indexedDays(collection));
 	let addingKey = $state<string | null>(null);
 
@@ -912,7 +921,9 @@
 			if (hasFitted && selectedDay != null && planPins.length === 0) return;
 			// A first fit with every pin filtered out frames them all; later the view stays put.
 			const shown = filteredFeatures.length > 0 || hasFitted ? filteredFeatures : allFeatures;
-			const coords = shown.map((f) => f.geometry.coordinates);
+			// Not on the way there: a flight from home would zoom the trip out to two continents.
+			const stops = shown.filter((f) => f.properties.type !== 'transportation');
+			const coords = (stops.length ? stops : shown).map((f) => f.geometry.coordinates);
 			if (coords.length === 0) return;
 			const lngs = coords.map((c) => c[0]);
 			const lats = coords.map((c) => c[1]);
@@ -1136,6 +1147,7 @@
 				</Marker>
 			{:else if markerProps && markerLngLat}
 				{@const pin = showNumberedPins ? displayPin(markerProps) : null}
+				{@const number = pinNumber(markerProps, pin)}
 				<Marker lngLat={markerLngLat} class={isActive ? 'map-pin-active' : 'map-pin'}>
 					<div
 						class="relative group z-[1000] group-hover:z-[10000] focus-within:z-[10000]"
@@ -1162,7 +1174,7 @@
 							class:ring-primary={pinIsHighlighted(pin)}
 							class:cursor-pointer={canNavigate(markerProps)}
 							style={pin?.dayIndex
-								? `background:${dayPinColor(pin.dayIndex)}`
+								? `background:${dayPinColor(selectedDay ?? pin.dayIndex)}`
 								: pin?.ideas
 									? 'background:#78716c'
 									: undefined}
@@ -1187,8 +1199,8 @@
 								if (canNavigate(markerProps)) goto(getNavigationUrl(markerProps));
 							}}
 						>
-							{#if pin?.dayIndex}
-								{pin.dayIndex}
+							{#if number}
+								{number}
 							{:else if pin?.ideas}
 								?
 							{:else}
@@ -1390,12 +1402,7 @@
 
 	{#if canModify}
 		<div
-			class={[
-				'absolute left-3 top-3 z-30 flex max-h-[calc(100%-1.5rem)] flex-col',
-				pinStyleToggle && planPins.length > 0
-					? 'w-[calc(100%-10rem)] sm:w-[min(20rem,calc(100%-17rem))]'
-					: 'w-[calc(100%-1.5rem)] sm:w-[min(20rem,calc(100%-17rem))]'
-			]}
+			class="absolute left-3 top-3 z-30 flex max-h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] flex-col sm:w-[min(20rem,calc(100%-17rem))]"
 		>
 			<PlaceSearchAdd
 				bind:this={placeSearch}
@@ -1454,7 +1461,8 @@
 	{/if}
 
 	{#if pinStyleToggle && planPins.length > 0}
-		<div class="pointer-events-none absolute right-3 top-3 z-20 sm:top-16">
+		<!-- On a phone it is under Filter, with the other things the map can show. -->
+		<div class="pointer-events-none absolute right-3 top-16 z-20 max-sm:hidden">
 			<button
 				type="button"
 				class={[
