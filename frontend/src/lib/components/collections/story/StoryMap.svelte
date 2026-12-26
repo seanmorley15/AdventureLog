@@ -7,6 +7,8 @@
 	interface Props {
 		pins: StoryPin[];
 		tracks?: Activity[];
+		/** Transport lines, from start to end. */
+		routes?: GeoJSON.Feature<GeoJSON.LineString>[];
 		/** The chapter being read: its pins stay bright and the map fits to them. */
 		activeChapter?: string | null;
 		/** The stop being read: the map flies to it. */
@@ -20,6 +22,7 @@
 	let {
 		pins,
 		tracks = [],
+		routes = [],
 		activeChapter = null,
 		focusKey = null,
 		highlightKey = null,
@@ -173,6 +176,15 @@
 						'line-opacity': 0.8,
 						'line-dasharray': [1.5, 1.5]
 					}}
+				/>
+			</GeoJSON>
+		{/if}
+		{#if routes.length}
+			<GeoJSON id="story-transports" data={{ type: 'FeatureCollection', features: routes }}>
+				<LineLayer
+					id="story-transports-line"
+					layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+					paint={{ 'line-color': '#f59e0b', 'line-width': 3, 'line-opacity': 0.9 }}
 				/>
 			</GeoJSON>
 		{/if}

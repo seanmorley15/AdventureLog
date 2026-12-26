@@ -21,6 +21,7 @@ import type {
 	Transportation
 } from '#lib/types.js';
 import { dayPinColor, findObject, indexedDays, placementType } from '#lib/collections/plan.js';
+import { routeLine } from '#lib/map/routeArc.js';
 
 export const STORY_GROUP_NAMES: StoryGroup[] = [
 	'place_details',
@@ -83,6 +84,7 @@ export type Story = {
 	chapters: StoryChapter[];
 	pins: StoryPin[];
 	tracks: Activity[];
+	routes: GeoJSON.Feature<GeoJSON.LineString>[];
 	photos: ContentImage[];
 	placeCount: number;
 	dayCount: number;
@@ -171,6 +173,35 @@ function pinsFor(entries: StoryEntry[], chapterKey: string, color: string): Stor
 		}
 	}
 	return pins;
+}
+
+/** Start to end of each transport, when the story carries both: a flight arcs. */
+function transportRoutes(entries: StoryEntry[]): GeoJSON.Feature<GeoJSON.LineString>[] {
+	return entries.flatMap((entry) => {
+		if (entry.kind !== 'transportation') return [];
+		const t = entry.object;
+		if (
+			!isNumber(t.origin_latitude) ||
+			!isNumber(t.origin_longitude) ||
+			!isNumber(t.destination_latitude) ||
+			!isNumber(t.destination_longitude)
+		) {
+			return [];
+		}
+		if (
+			t.origin_latitude === t.destination_latitude &&
+			t.origin_longitude === t.destination_longitude
+		) {
+			return [];
+		}
+		return [
+			routeLine(
+				[t.origin_longitude, t.origin_latitude],
+				[t.destination_longitude, t.destination_latitude],
+				t.type === 'plane'
+			)
+		];
+	});
 }
 
 function dayImages(collection: Collection, day: CollectionItineraryDay): ContentImage[] {
@@ -385,6 +416,7 @@ export function buildStory(collection: Collection): Story {
 		chapters,
 		pins: chapters.flatMap((chapter) => chapter.pins),
 		tracks,
+		routes: chapters.flatMap((chapter) => transportRoutes(chapter.entries)),
 		photos,
 		placeCount: placeIds.size,
 		dayCount: chapters.filter((chapter) => chapter.index !== null).length,
