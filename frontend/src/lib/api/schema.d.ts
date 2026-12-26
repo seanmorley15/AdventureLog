@@ -6006,7 +6006,7 @@ export interface components {
             id: string;
             /**
              * Format: uri
-             * @description A preview served through this server, usable in `<img>`.
+             * @description A small thumbnail served through this server, usable in `<img>`. Drop `size` for a larger preview.
              */
             image_url: string;
             originalFileName?: string;
@@ -7000,7 +7000,8 @@ export interface components {
         /** @enum {unknown} */
         NullEnum: null;
         PaginatedImmichAssetList: {
-            count: number;
+            /** @description How many there are, or null while Immich has more pages (it does not say). */
+            count: number | null;
             /** Format: uri */
             next: string | null;
             /** Format: uri */
@@ -17165,7 +17166,15 @@ export interface operations {
     };
     immich_asset: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description `thumbnail` is small, for grids; `preview` is large enough to view.
+                 *
+                 *     * `preview` - preview
+                 *     * `thumbnail` - thumbnail
+                 */
+                size?: "preview" | "thumbnail";
+            };
             header?: never;
             path: {
                 /** @description The Immich asset id. */
@@ -17177,7 +17186,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A preview-sized image. */
+            /** @description The image, in the size asked for. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -17185,6 +17194,13 @@ export interface operations {
                 content: {
                     "image/*": string;
                 };
+            };
+            /** @description Unknown `size`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The photo is on records you cannot see (`immich.permission_denied`). */
             403: {

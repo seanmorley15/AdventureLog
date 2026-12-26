@@ -29,6 +29,37 @@
 		return [page, pageModule] as const;
 	}
 
+	const PHONE = '(max-width: 767px)';
+	/** Up from the bottom on a phone, in from the side elsewhere. */
+	const slide = () => ({
+		...(window.matchMedia(PHONE).matches ? { y: '100%' } : { x: '110%' }),
+		opacity: 1,
+		duration: prefersReducedMotion.current ? 0 : 280
+	});
+
+	// On a phone the bar at the top pulls the sheet down, and far enough closes it.
+	const CLOSE_AFTER_PX = 120;
+	let grabbedAt: number | null = null;
+	let pulled = $state(0);
+
+	function grab(event: PointerEvent) {
+		if (!window.matchMedia(PHONE).matches) return;
+		if (event.target instanceof Element && event.target.closest('a, button')) return;
+		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+		grabbedAt = event.clientY;
+	}
+
+	function pull(event: PointerEvent) {
+		if (grabbedAt !== null) pulled = Math.max(0, event.clientY - grabbedAt);
+	}
+
+	function letGo(event: PointerEvent) {
+		if (grabbedAt === null) return;
+		grabbedAt = null;
+		if (event.type === 'pointerup' && pulled > CLOSE_AFTER_PX) closeLocationDrawer();
+		else pulled = 0;
+	}
+
 	let dialogEl: HTMLDivElement | undefined = $state();
 	let opener: HTMLElement | null = null;
 
@@ -36,6 +67,7 @@
 	let isOpen = $derived(!!target);
 	$effect(() => {
 		if (isOpen) {
+			pulled = 0;
 			opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 			tick().then(() => dialogEl?.focus());
 			return () => {
@@ -112,43 +144,56 @@
 	<div class="fixed inset-0 z-[1100]">
 		<button
 			type="button"
-			class="absolute inset-0 bg-black/40"
+			class="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
 			aria-label={$t('about.close')}
 			onclick={closeLocationDrawer}
 			transition:fade={{ duration: prefersReducedMotion.current ? 0 : 150 }}
 		></button>
 
 		<div
-			class="absolute inset-y-0 right-0 flex h-full w-full shadow-2xl focus:outline-none md:w-[min(40rem,92vw)]"
+			class={[
+				'absolute inset-x-0 top-10 bottom-0 overflow-hidden rounded-t-3xl bg-base-100 shadow-2xl focus:outline-none md:inset-y-3 md:right-3 md:left-auto md:w-[min(40rem,92vw)] md:rounded-3xl md:border md:border-base-300',
+				pulled === 0 && 'transition-[translate] duration-200 motion-reduce:transition-none'
+			]}
+			style:translate={pulled ? `0 ${pulled}px` : undefined}
 			role="dialog"
 			aria-modal="true"
 			tabindex="-1"
 			bind:this={dialogEl}
 			aria-label={$t('map.view_details')}
-			transition:fly={{ x: 420, duration: prefersReducedMotion.current ? 0 : 220 }}
+			transition:fly={slide()}
 		>
 			<div
 				class="location-drawer relative h-full w-full overflow-y-auto overscroll-contain bg-base-100"
 			>
 				<div
-					class="sticky top-0 z-30 flex items-center justify-end gap-2 border-b border-base-300 bg-base-100/90 px-3 py-2 backdrop-blur"
+					class="sticky top-0 z-30 flex items-center justify-between gap-2 bg-base-100/90 px-3 pt-4 pb-2 backdrop-blur max-md:touch-none md:pt-2"
+					role="presentation"
+					onpointerdown={grab}
+					onpointermove={pull}
+					onpointerup={letGo}
+					onpointercancel={letGo}
 				>
+					<span
+						class="absolute top-2 left-1/2 h-1.5 w-12 -translate-x-1/2 rounded-full bg-base-content/25 md:hidden"
+						aria-hidden="true"
+					></span>
+					<button
+						type="button"
+						class="btn btn-circle btn-sm"
+						aria-label={$t('about.close')}
+						onclick={closeLocationDrawer}
+					>
+						<Close class="h-5 w-5" />
+					</button>
 					<a
-						class="btn btn-ghost btn-sm gap-1"
+						class="btn btn-sm gap-1.5 rounded-full"
 						href="/locations/{target.id}{target.hash}"
 						data-location-drawer="ignore"
 					>
 						<OpenInNew class="h-4 w-4" />
 						{$t('adventures.open_full_page')}
 					</a>
-					<button
-						type="button"
-						class="btn btn-circle btn-ghost btn-sm"
-						aria-label={$t('about.close')}
-						onclick={closeLocationDrawer}
-					>
-						<Close class="h-5 w-5" />
-					</button>
 				</div>
 
 				{#key target.id + target.hash}
