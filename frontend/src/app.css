@@ -309,6 +309,11 @@
 	min-height: 3rem;
 }
 
+/* A button attached to a field reads as one box: it has the field's border, not a brighter one. */
+.join > .input + .btn-outline:not(:hover, :active) {
+	border-color: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+}
+
 /* Flip date/time/timezone popovers above the trigger when they would overflow. */
 .dropdown[popover] {
 	position-try-fallbacks: flip-block;

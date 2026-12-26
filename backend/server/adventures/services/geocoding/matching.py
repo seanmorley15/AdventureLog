@@ -11,6 +11,7 @@ import re
 
 from django.contrib.gis.db.models.functions import Distance
 
+from adventures.services.geocoding.cities import find_city
 from adventures.services.geocoding.naming import clean_location_candidate
 from core.geo import distance_km, make_point
 from worldtravel.models import City, Country, Region, VisitedCity
@@ -391,72 +392,22 @@ def extract_iso_code(user, data, lat=None, lon=None):
     region_visited = False
     city_visited = False
 
-    locality_keys = [
-        "suburb",
-        "neighbourhood",
-        "neighborhood",
-        "city",
-        "city_district",
-        "town",
-        "village",
-        "hamlet",
-        "locality",
-        "municipality",
-        "county",
-    ]
-
-    normalized_names_by_region = {}
-
-    def normalized_city_names(target_region):
-        # Read and normalize a region's cities once, however many address keys are tried.
-        if target_region.pk not in normalized_names_by_region:
-            normalized_names_by_region[target_region.pk] = [
-                (city_id, normalize_name(city_name))
-                for city_id, city_name in City.objects.filter(region=target_region).values_list("id", "name")
-            ]
-        return normalized_names_by_region[target_region.pk]
-
-    def match_locality(key_name, target_region):
-        value = address.get(key_name)
-        if not value:
-            return None
-        qs = City.objects.filter(region=target_region)
-
-        exact_match = qs.filter(name__iexact=value).first()
-        if exact_match:
-            return exact_match
-
-        normalized_value = normalize_name(value)
-        if normalized_value:
-            for candidate_id, candidate_name in normalized_city_names(target_region):
-                if candidate_name == normalized_value:
-                    return qs.filter(id=candidate_id).first()
-
-        if key_name == "county":
-            return None
-
-        return qs.filter(name__icontains=value).first()
-
-    chosen_region = region
-    for candidate_region in region_candidates or [region]:
-        for key_name in locality_keys:
-            city = match_locality(key_name, candidate_region)
-            if city:
-                chosen_region = candidate_region
-                iso_code = chosen_region.id
-                break
-        if city:
-            break
-
-    region = chosen_region
-    iso_code = region.id
+    city, whole_city = find_city(address, country_code, region_candidates or [region], lat=lat, lon=lon)
+    # The label names the larger region, as people do ("Rome, Lazio, IT"), also where the dataset
+    # files the city under a smaller one.
+    named_region = region
+    if city and city.region_id != region.id:
+        if City.objects.filter(region=region).exists():
+            named_region = city.region
+        region = city.region
+        iso_code = region.id
     region_visited = is_region_visited(user.id, region)
-
     if city:
-        display_name = f"{city.name}, {region.name}, {country_code or region.country.country_code}"
         city_visited = VisitedCity.objects.filter(city=city, user=user).exists()
-    else:
-        display_name = f"{region.name}, {country_code or region.country.country_code}"
+    parts = [city.name] if city else []
+    if not city or normalize_name(city.name) != normalize_name(named_region.name):
+        parts.append(named_region.name)
+    display_name = ", ".join([*parts, country_code])
 
     return {
         "region_id": iso_code,
@@ -468,5 +419,6 @@ def extract_iso_code(user, data, lat=None, lon=None):
         "city": city.name if city else None,
         "city_id": city.id if city else None,
         "city_visited": city_visited,
+        "whole_city": whole_city,
         "location_name": location_name,
     }

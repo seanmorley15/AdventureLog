@@ -1,4 +1,5 @@
 <script lang="ts">
+	import EditorSection from './shared/EditorSection.svelte';
 	import type { Attachment, User } from '#lib/types.js';
 	import { createEventDispatcher } from 'svelte';
 	import { t } from 'svelte-i18n';
@@ -196,175 +197,166 @@
 	}
 </script>
 
-<div class="card bg-base-100 border border-base-300">
-	<div class="card-body p-6">
-		<div class="flex items-center gap-3 mb-6">
-			<div class="p-2 bg-secondary/10 rounded-lg">
-				<AttachmentIcon class="w-5 h-5 text-secondary" />
-			</div>
-			<h2 class="text-xl font-bold">{$t('adventures.attachment_management')}</h2>
-		</div>
-
-		<!-- transportation GPX tip box -->
-		{#if contentType === 'transportation'}
-			<div class="alert alert-neutral mb-6">
-				<div class="flex-1">
-					<div class="flex items-center gap-2">
-						<LightbubOnIcon class="w-5 h-5" />
-						<p class="text-sm">
-							{$t('adventures.transportation_gpx_tip')}
-						</p>
-					</div>
+<EditorSection title={$t('adventures.attachment_management')} icon={AttachmentIcon}>
+	<!-- transportation GPX tip box -->
+	{#if contentType === 'transportation'}
+		<div class="alert alert-neutral mb-6">
+			<div class="flex-1">
+				<div class="flex items-center gap-2">
+					<LightbubOnIcon class="w-5 h-5" />
+					<p class="text-sm">
+						{$t('adventures.transportation_gpx_tip')}
+					</p>
 				</div>
 			</div>
-		{/if}
-
-		<!-- Upload Options -->
-		<div class="grid gap-4 mb-6">
-			<!-- File Upload -->
-			<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
-				<h4 class="font-medium mb-3 text-base-content/80">
-					{$t('adventures.upload_attachment')}
-				</h4>
-				<div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-					<input
-						type="file"
-						bind:this={attachmentFileInput}
-						class="file-input w-full"
-						accept={allowedFileTypes.join(',')}
-						disabled={isAttachmentLoading}
-						onchange={handleAttachmentFileChange}
-					/>
-					<input
-						type="text"
-						bind:value={attachmentName}
-						class="input"
-						placeholder={$t('adventures.attachment_name')}
-						disabled={isAttachmentLoading}
-					/>
-					<button
-						class="btn btn-secondary btn-sm md:btn-md"
-						class:loading={isAttachmentLoading}
-						disabled={isAttachmentLoading || !selectedFile || !attachmentName.trim()}
-						onclick={uploadAttachment}
-					>
-						{$t('adventures.upload')}
-					</button>
-				</div>
-				{#if contentType === 'transportation'}
-					<StravaGpxList {start_date} {end_date} {user} />
-				{/if}
-				{#if attachmentError}
-					<div class="alert alert-error mt-2 py-2">
-						<span class="text-sm">{attachmentError}</span>
-					</div>
-				{/if}
-			</div>
 		</div>
+	{/if}
 
-		<!-- Attachment Gallery -->
-		{#if attachments.length > 0}
-			<div class="divider">{$t('adventures.current_attachments')}</div>
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-				{#each attachments as attachment (attachment.id)}
-					<div class="relative group">
-						{#if attachmentToEdit?.id === attachment.id}
-							<!-- Edit Mode -->
-							<div class="bg-warning/10 p-4 rounded-lg border border-warning/30">
-								<div class="flex items-center gap-2 mb-3">
-									<EditIcon class="w-4 h-4 text-warning" />
-									<span class="text-sm font-medium">Editing</span>
-								</div>
-								<input
-									type="text"
-									bind:value={editingAttachmentName}
-									class="input input-sm w-full mb-3"
-									placeholder="Attachment name"
-								/>
-								<div class="flex gap-2">
-									<button class="btn btn-success btn-xs flex-1" onclick={saveAttachmentEdit}>
-										<CheckIcon class="w-3 h-3" />
-										Save
-									</button>
-									<button class="btn btn-ghost btn-xs flex-1" onclick={cancelEditingAttachment}>
-										<CloseIcon class="w-3 h-3" />
-										{$t('adventures.cancel')}
-									</button>
-								</div>
+	<!-- Upload Options -->
+	<div class="grid gap-4 mb-6">
+		<!-- File Upload -->
+		<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
+			<h4 class="font-medium mb-3 text-base-content/80">
+				{$t('adventures.upload_attachment')}
+			</h4>
+			<div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+				<input
+					type="file"
+					bind:this={attachmentFileInput}
+					class="file-input w-full"
+					accept={allowedFileTypes.join(',')}
+					disabled={isAttachmentLoading}
+					onchange={handleAttachmentFileChange}
+				/>
+				<input
+					type="text"
+					bind:value={attachmentName}
+					class="input"
+					placeholder={$t('adventures.attachment_name')}
+					disabled={isAttachmentLoading}
+				/>
+				<button
+					class="btn btn-primary btn-sm md:btn-md"
+					class:loading={isAttachmentLoading}
+					disabled={isAttachmentLoading || !selectedFile || !attachmentName.trim()}
+					onclick={uploadAttachment}
+				>
+					{$t('adventures.upload')}
+				</button>
+			</div>
+			{#if contentType === 'transportation'}
+				<StravaGpxList {start_date} {end_date} {user} />
+			{/if}
+			{#if attachmentError}
+				<div class="alert alert-error mt-2 py-2">
+					<span class="text-sm">{attachmentError}</span>
+				</div>
+			{/if}
+		</div>
+	</div>
+
+	<!-- Attachment Gallery -->
+	{#if attachments.length > 0}
+		<div class="divider">{$t('adventures.current_attachments')}</div>
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			{#each attachments as attachment (attachment.id)}
+				<div class="relative group">
+					{#if attachmentToEdit?.id === attachment.id}
+						<!-- Edit Mode -->
+						<div class="bg-warning/10 p-4 rounded-lg border border-warning/30">
+							<div class="flex items-center gap-2 mb-3">
+								<EditIcon class="w-4 h-4 text-warning" />
+								<span class="text-sm font-medium">Editing</span>
 							</div>
-						{:else}
-							<!-- Normal Display -->
-							<div
-								class="bg-base-200/40 p-4 rounded-lg border border-base-300 hover:border-base-300 transition-colors"
-							>
-								<div class="flex items-center gap-3 mb-2">
-									<div class="p-2 bg-secondary/10 rounded-sm flex items-center justify-center">
-										<FileIcon class="w-4 h-4 text-secondary" />
-									</div>
-									<div class="flex-1 min-w-0">
-										{#if attachment.file}
-											<a
-												href={attachment.file}
-												target="_blank"
-												rel="noopener noreferrer"
-												class="block font-medium truncate hover:underline underline-offset-2"
-												aria-label="Open attachment in new tab">{attachment.name}</a
-											>
-										{:else}
-											<div class="font-medium truncate">{attachment.name}</div>
-										{/if}
-										<div class="text-xs text-base-content/70">
-											{attachment.extension.toUpperCase()}
-										</div>
-									</div>
+							<input
+								type="text"
+								bind:value={editingAttachmentName}
+								class="input input-sm w-full mb-3"
+								placeholder="Attachment name"
+							/>
+							<div class="flex gap-2">
+								<button class="btn btn-success btn-xs flex-1" onclick={saveAttachmentEdit}>
+									<CheckIcon class="w-3 h-3" />
+									Save
+								</button>
+								<button class="btn btn-ghost btn-xs flex-1" onclick={cancelEditingAttachment}>
+									<CloseIcon class="w-3 h-3" />
+									{$t('adventures.cancel')}
+								</button>
+							</div>
+						</div>
+					{:else}
+						<!-- Normal Display -->
+						<div
+							class="bg-base-200/40 p-4 rounded-lg border border-base-300 hover:border-base-300 transition-colors"
+						>
+							<div class="flex items-center gap-3 mb-2">
+								<div class="p-2 bg-primary/10 rounded-sm flex items-center justify-center">
+									<FileIcon class="w-4 h-4 text-primary" />
 								</div>
-
-								<!-- Attachment Controls -->
-								<div class="flex gap-2 mt-3 justify-end">
-									<!-- Open in new tab button -->
+								<div class="flex-1 min-w-0">
 									{#if attachment.file}
 										<a
 											href={attachment.file}
 											target="_blank"
 											rel="noopener noreferrer"
-											class="btn btn-xs btn-square neutral-200 hover:bg-neutral-300 text-base-content tooltip tooltip-top"
-											data-tip="Open in new tab"
-											aria-label="Open attachment in new tab"
+											class="block font-medium truncate hover:underline underline-offset-2"
+											aria-label="Open attachment in new tab">{attachment.name}</a
 										>
-											<LaunchIcon class="w-4 h-4" />
-										</a>
+									{:else}
+										<div class="font-medium truncate">{attachment.name}</div>
 									{/if}
-									<button
-										type="button"
-										class="btn btn-warning btn-xs btn-square tooltip tooltip-top"
-										data-tip="Edit Name"
-										onclick={() => startEditingAttachment(attachment)}
-									>
-										<EditIcon class="w-4 h-4" />
-									</button>
-									<button
-										type="button"
-										class="btn btn-error btn-xs btn-square tooltip tooltip-top"
-										data-tip="Remove Attachment"
-										onclick={() => removeAttachment(attachment.id)}
-									>
-										<TrashIcon class="w-4 h-4" />
-									</button>
+									<div class="text-xs text-base-content/70">
+										{attachment.extension.toUpperCase()}
+									</div>
 								</div>
 							</div>
-						{/if}
-					</div>
-				{/each}
-			</div>
-		{:else}
-			<div class="bg-base-200/50 rounded-lg p-8 text-center">
-				<div class="text-base-content/70 mb-2">
-					{$t('adventures.no_attachments_uploaded_yet')}
+
+							<!-- Attachment Controls -->
+							<div class="flex gap-2 mt-3 justify-end">
+								<!-- Open in new tab button -->
+								{#if attachment.file}
+									<a
+										href={attachment.file}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="btn btn-xs btn-square neutral-200 hover:bg-neutral-300 text-base-content tooltip tooltip-top"
+										data-tip="Open in new tab"
+										aria-label="Open attachment in new tab"
+									>
+										<LaunchIcon class="w-4 h-4" />
+									</a>
+								{/if}
+								<button
+									type="button"
+									class="btn btn-warning btn-xs btn-square tooltip tooltip-top"
+									data-tip="Edit Name"
+									onclick={() => startEditingAttachment(attachment)}
+								>
+									<EditIcon class="w-4 h-4" />
+								</button>
+								<button
+									type="button"
+									class="btn btn-error btn-xs btn-square tooltip tooltip-top"
+									data-tip="Remove Attachment"
+									onclick={() => removeAttachment(attachment.id)}
+								>
+									<TrashIcon class="w-4 h-4" />
+								</button>
+							</div>
+						</div>
+					{/if}
 				</div>
-				<div class="text-sm text-base-content/70">
-					{$t('adventures.upload_first_attachment')}
-				</div>
+			{/each}
+		</div>
+	{:else}
+		<div class="bg-base-200/50 rounded-lg p-8 text-center">
+			<div class="text-base-content/70 mb-2">
+				{$t('adventures.no_attachments_uploaded_yet')}
 			</div>
-		{/if}
-	</div>
-</div>
+			<div class="text-sm text-base-content/70">
+				{$t('adventures.upload_first_attachment')}
+			</div>
+		</div>
+	{/if}
+</EditorSection>

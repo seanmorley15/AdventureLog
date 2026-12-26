@@ -8,16 +8,17 @@
 	import MarkdownEditor from './MarkdownEditor.svelte';
 	import { normalizeLink } from '#lib/location-save.js';
 	import { renderMarkdown } from '#lib/markdown.js';
-	import DateInput from './shared/DateInput.svelte';
+	import DayField from './shared/DayField.svelte';
+	import EditorActions from './shared/EditorActions.svelte';
+	import EditorSection from './shared/EditorSection.svelte';
+	import NameField from './shared/NameField.svelte';
 	import { formSnapshot } from '#lib/form-draft.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import { addToast } from '#lib/toasts.js';
-	import InfoIcon from '~icons/mdi/information';
 	import CalendarIcon from '~icons/mdi/calendar';
 	import LinkIcon from '~icons/mdi/link';
 	import NoteIcon from '~icons/mdi/note-text';
 	import CloseIcon from '~icons/mdi/close';
-	import FileIcon from '~icons/mdi/file-document-outline';
 
 	interface Props {
 		note?: Note | null;
@@ -28,7 +29,9 @@
 
 	let { note = null, collection, user = null, initialVisitDate = null }: Props = $props();
 
-	let constrainDates: boolean = $state(true);
+	// The name is marked once saving without it was tried.
+	let showMissing = $state(false);
+	let nameField: NameField | null = $state(null);
 	// What the form held on opening.
 	let untouched = '';
 
@@ -72,7 +75,7 @@
 	let newNote = $state({
 		name: '',
 		content: '',
-		date: null as string | null | undefined,
+		date: null as string | null,
 		links: [] as string[],
 		collection: '',
 		is_public: false,
@@ -89,7 +92,7 @@
 			name: note?.name || '',
 			content: note?.content || '',
 			date: getSeedDate() || null,
-			links: note?.links || [],
+			links: [...(note?.links ?? [])],
 			collection: collection.id,
 			// A collection's visibility no longer sets its notes' own flag.
 			is_public: note?.is_public ?? false,
@@ -100,15 +103,6 @@
 
 	function isDirty(): boolean {
 		return !isReadOnly && formSnapshot({ ...newNote, newLink }) !== untouched;
-	}
-
-	const hasVisitDateSuggestion = $derived(!!initialVisitDate && !note?.date);
-
-	function useVisitDate() {
-		if (isReadOnly) return;
-		if (initialVisitDate) {
-			newNote = { ...newNote, date: initialVisitDate };
-		}
 	}
 
 	let initialName = $derived(note?.name || '');
@@ -123,6 +117,11 @@
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
 		if (isSaving || isReadOnly) return;
+		if (!newNote.name.trim()) {
+			showMissing = true;
+			nameField?.focus();
+			return;
+		}
 		// A link typed but not added yet belongs to the note too.
 		if (newLink.trim() && !addLink()) return;
 		// handles empty date
@@ -164,79 +163,65 @@
 	{isDirty}
 	onClose={close}
 >
-	<form id="{uid}-form" class="space-y-6" method="post" onsubmit={save}>
-		<section>
-			<div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">
-				<div class="space-y-4">
-					<div class="flex flex-col">
-						<label class="field-label" for="name">
-							{$t('adventures.name')}<span class="text-error ml-1">*</span>
-						</label>
+	<form
+		id="{uid}-form"
+		class="grid items-start gap-4 lg:grid-cols-[1fr_20rem]"
+		method="post"
+		novalidate
+		onsubmit={save}
+	>
+		<EditorSection title={$t('adventures.note')} icon={NoteIcon}>
+			<NameField
+				bind:this={nameField}
+				bind:value={newNote.name}
+				placeholder={$t('notes.enter_note_title')}
+				{showMissing}
+				readonly={isReadOnly}
+			/>
+			{#if !isReadOnly}
+				<MarkdownEditor
+					label={$t('notes.content')}
+					bind:text={newNote.content}
+					editor_height="h-80"
+				/>
+			{:else if note}
+				<article class="prose max-w-full">{@html renderMarkdown(note.content || '')}</article>
+			{/if}
+		</EditorSection>
+
+		<div class="space-y-4">
+			<EditorSection title={$t('adventures.details')} icon={CalendarIcon}>
+				<DayField bind:value={newNote.date} {collection} readonly={isReadOnly} />
+				{#if !isReadOnly}
+					<label class="flex cursor-pointer items-start gap-2 text-sm">
 						<input
-							type="text"
-							id="name"
-							name="name"
-							readonly={isReadOnly}
-							bind:value={newNote.name}
-							class="input w-full"
-							placeholder={$t('notes.enter_note_title')}
-							required
+							type="checkbox"
+							class="toggle toggle-primary toggle-sm mt-0.5"
+							bind:checked={newNote.is_private}
 						/>
-					</div>
+						<span>
+							{$t('share.private_from_story')}
+							<span class="block text-base-content/70">{$t('notes.private_from_story_hint')}</span>
+						</span>
+					</label>
+				{/if}
+			</EditorSection>
 
-					<div class="flex flex-col">
-						<label class="field-label flex items-center gap-2" for="date">
-							<CalendarIcon class="w-4 h-4" />
-							{$t('adventures.date')}
-						</label>
-						{#if !isReadOnly && hasVisitDateSuggestion}
-							<div class="flex flex-wrap items-center gap-2 mb-2 text-xs text-base-content/70">
-								<span class="badge badge-primary badge-soft">Itinerary day</span>
-								<span>Prefilled to match your selected day.</span>
-								<button type="button" class="btn btn-ghost btn-xs" onclick={useVisitDate}>
-									Reapply date
-								</button>
-							</div>
-						{/if}
-						{#if collection && collection.start_date && collection.end_date && !isReadOnly}
-							<label class="field-toggle mb-2">
-								<input
-									type="checkbox"
-									class="toggle toggle-primary toggle-sm"
-									id="constrain_dates"
-									name="constrain_dates"
-									bind:checked={constrainDates}
-								/>
-								<span class="text-sm text-base-content/70">{$t('adventures.date_constrain')}</span>
-							</label>
-						{/if}
-						<DateInput
-							id="date"
-							name="date"
-							readonly={isReadOnly}
-							min={constrainDates ? collection.start_date || undefined : undefined}
-							max={constrainDates ? collection.end_date || undefined : undefined}
-							bind:value={newNote.date}
-							clearable={!isReadOnly}
-						/>
-					</div>
-				</div>
-
-				<div class="space-y-4">
-					<div class="flex flex-col">
-						<label class="field-label flex items-center gap-2" for="new-link">
-							<LinkIcon class="w-4 h-4" />
-							{$t('adventures.links')}
-						</label>
-						{#if !isReadOnly}
+			{#if !isReadOnly || newNote.links.length > 0}
+				<EditorSection title={$t('adventures.links')} icon={LinkIcon}>
+					{#if !isReadOnly}
+						<div>
 							<div class="join w-full">
 								<input
 									type="text"
 									inputmode="url"
-									id="new-link"
-									class="input join-item flex-1"
+									aria-label={$t('adventures.links')}
+									class={['input join-item min-w-0 flex-1', warning && 'input-error']}
 									placeholder="https://example.com"
 									bind:value={newLink}
+									aria-invalid={warning ? 'true' : undefined}
+									aria-describedby={warning ? `${uid}-link-error` : undefined}
+									oninput={() => (warning = null)}
 									onkeydown={(e) => {
 										if (e.key === 'Enter') {
 											e.preventDefault();
@@ -244,105 +229,55 @@
 										}
 									}}
 								/>
-								<button
-									type="button"
-									class="btn btn-primary join-item"
-									aria-label={$t('adventures.add')}
-									title={$t('adventures.add')}
-									onclick={addLink}
-								>
+								<button type="button" class="btn btn-outline join-item" onclick={addLink}>
 									{$t('adventures.add')}
 								</button>
 							</div>
-						{/if}
-					</div>
-
+							{#if warning}
+								<p id="{uid}-link-error" class="mt-1 text-sm text-error" role="alert">{warning}</p>
+							{/if}
+						</div>
+					{/if}
 					{#if newNote.links.length > 0}
-						<div class="space-y-2">
-							{#each newNote.links as link, i (link)}
-								<div
-									class="flex items-center gap-2 p-3 bg-base-200/50 rounded-xl border border-base-300/50"
-								>
-									<LinkIcon class="w-4 h-4 text-primary shrink-0" />
+						<ul class="divide-y divide-base-300">
+							{#each newNote.links as link (link)}
+								<li class="flex items-center gap-2 py-1.5">
 									<a
 										href={link}
-										class="link link-primary text-sm truncate flex-1"
+										class="link link-primary min-w-0 flex-1 truncate text-sm"
 										target="_blank"
-										rel="noopener noreferrer"
+										rel="noopener noreferrer">{link.split('//')[1] ?? link}</a
 									>
-										{link}
-									</a>
 									{#if !isReadOnly}
 										<button
 											type="button"
-											class="btn btn-ghost btn-xs text-error"
+											class="btn btn-square btn-ghost btn-sm"
 											aria-label={$t('adventures.remove')}
 											title={$t('adventures.remove')}
-											onclick={() => {
-												newNote.links = newNote.links.filter((_, index) => index !== i);
-											}}
+											onclick={() => (newNote.links = newNote.links.filter((l) => l !== link))}
 										>
-											<CloseIcon class="w-4 h-4" />
+											<CloseIcon class="h-4 w-4" />
 										</button>
 									{/if}
-								</div>
+								</li>
 							{/each}
-						</div>
+						</ul>
 					{/if}
-				</div>
-			</div>
-		</section>
-
-		<section>
-			<div class="flex items-center gap-3 mb-3">
-				<div class="p-2 bg-primary/10 rounded-lg">
-					<FileIcon class="w-5 h-5 text-primary" />
-				</div>
-				<h2 class="text-lg font-bold">{$t('notes.content')}</h2>
-			</div>
-
-			{#if !isReadOnly}
-				<MarkdownEditor bind:text={newNote.content} editor_height="h-96" />
-			{:else if note}
-				<div class="bg-base-100 border border-base-300/50 rounded-xl p-6 max-h-96 overflow-y-auto">
-					<article class="prose max-w-full">
-						{@html renderMarkdown(note.content || '')}
-					</article>
-				</div>
+				</EditorSection>
 			{/if}
-		</section>
-
-		{#if warning}
-			<div role="alert" class="alert alert-error rounded-xl border border-error/20">
-				<InfoIcon class="h-6 w-6 shrink-0" />
-				<span class="font-medium">{warning}</span>
-			</div>
-		{/if}
-
-		{#if !isReadOnly}
-			<label class="field-toggle">
-				<input
-					type="checkbox"
-					class="toggle toggle-primary toggle-sm"
-					name="is_private"
-					bind:checked={newNote.is_private}
-				/>
-				<span>
-					<span class="font-semibold text-base-content">{$t('share.private_from_story')}</span>
-					<span class="field-hint block">{$t('notes.private_from_story_hint')}</span>
-				</span>
-			</label>
-		{/if}
+		</div>
 	</form>
 	{#snippet footer({ close })}
-		<button type="button" class="btn btn-outline" onclick={close}>
-			{$t(isReadOnly ? 'about.close' : 'adventures.cancel')}
-		</button>
-		{#if !isReadOnly}
-			<button type="submit" form="{uid}-form" class="btn btn-primary" disabled={isSaving}>
-				{#if isSaving}<span class="loading loading-spinner loading-sm"></span>{/if}
-				{$t('notes.save')}
-			</button>
+		{#if isReadOnly}
+			<button type="button" class="btn btn-outline" onclick={close}>{$t('about.close')}</button>
+		{:else}
+			<EditorActions
+				isNew={false}
+				canGoBack={false}
+				saving={isSaving}
+				onBack={close}
+				form="{uid}-form"
+			/>
 		{/if}
 	{/snippet}
 </AppDialog>

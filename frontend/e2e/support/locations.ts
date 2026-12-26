@@ -56,10 +56,10 @@ export async function pickPointOnMap(page: Page, dialog: Locator) {
  */
 export async function createLocationThroughWizard(page: Page, dialog: Locator, data: NewLocation) {
 	// Quick Start: skip the search and go to the details form.
-	await dialog.getByRole('button', { name: 'Continue' }).click();
+	await dialog.getByRole('button', { name: 'Add manually' }).click();
 
-	// Details. Pick the point first: choosing a place on the map fills in the place's own
-	// name, which would replace a name typed before it.
+	// Details, with the point picked on the map there.
+	await dialog.getByRole('button', { name: 'Find on map' }).click();
 	await pickPointOnMap(page, dialog);
 	await dialog.getByRole('textbox', { name: 'Name *' }).fill(data.name);
 	await chooseCategory(dialog, data.category);

@@ -449,6 +449,7 @@
 		"no_attachments_uploaded_yet": "No attachments uploaded yet",
 		"upload_first_attachment": "Upload your first attachment using the options above",
 		"trails_management": "Trails Management",
+		"edit_trail": "Edit trail",
 		"trails_management_description": "Manage trails associated with this location. Trails can be linked to external services like AllTrails or link to Wanderer trails.",
 		"add_new_trail": "Add New Trail",
 		"create_trail": "Create Trail",
@@ -1203,7 +1204,33 @@
 		"departure_timezone": "Departure Timezone",
 		"arrival_timezone": "Arrival Timezone",
 		"departure_date": "Departure Date",
-		"save_failed": "Couldn't save the transportation. Please try again."
+		"save_failed": "Couldn't save the transportation. Please try again.",
+		"route": "Route",
+		"plan_route": "Plan the route",
+		"from": "From",
+		"to": "To",
+		"swap": "Swap From and To",
+		"journey": "Journey",
+		"show_map": "Show map",
+		"find_airport": "Airport or code",
+		"find_station": "Station or city",
+		"find_stop": "Stop or city",
+		"find_port": "Port or city",
+		"find_place": "Name or address",
+		"train_number": "Train number",
+		"bus_number": "Bus number",
+		"boat_number": "Ferry or cruise number"
+	},
+	"place_search": {
+		"step": "Find",
+		"lodging_title": "Find lodging",
+		"location_title": "Find a location",
+		"hint": "Search or tap the map.",
+		"lodging_placeholder": "Name or address",
+		"location_placeholder": "Name, address or city",
+		"choose_another": "Choose another",
+		"add_manually": "Add manually",
+		"goes_on": "Goes on {day}"
 	},
 	"lodging": {
 		"new_lodging": "New Lodging",
@@ -1226,7 +1253,15 @@
 		"enter_lodging_name": "Enter lodging name",
 		"enter_reservation_number": "Enter reservation number",
 		"invalid_link": "Please enter a valid URL (e.g. https://example.com).",
-		"save_failed": "Failed to save lodging. Please try again."
+		"save_failed": "Failed to save lodging. Please try again.",
+		"stay": "Stay",
+		"booking": "Booking",
+		"address": "Address",
+		"enter_address": "Street, city, country",
+		"find_on_map": "Find on map",
+		"hide_map": "Hide map",
+		"name_required": "Enter a name",
+		"type_required": "Choose a type"
 	},
 	"search": {
 		"result": "Result",
@@ -2021,6 +2056,8 @@
 		"photo_from_visit": "From the visit on {date}"
 	},
 	"locations": {
+		"price_link_rating": "Price, link and rating",
+		"area_example": "Hartford, Connecticut, US",
 		"count": "{count, plural, one {# location} other {# locations}}",
 		"name_required": "A name is required",
 		"save_failed": "Failed to save location",

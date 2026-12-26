@@ -75,6 +75,10 @@
 	<AboutModal on:close={() => (aboutOpen = false)} />
 {/if}
 
+{#if user}
+	<form id="logout-form" method="post" action="/?/logout" hidden></form>
+{/if}
+
 <Menu
 	label={$t(user ? 'navbar.account_menu' : 'navbar.language_and_theme')}
 	triggerClass={user ? 'btn btn-ghost btn-circle p-0' : 'btn btn-ghost btn-square'}
@@ -169,11 +173,10 @@
 				</li>
 			{/if}
 			<li>
-				<form method="post" action="/?/logout" class="contents">
-					<button class="flex w-full items-center gap-2 px-3 py-1.5 text-left">
-						<Logout class={iconClass} />{$t('navbar.logout')}
-					</button>
-				</form>
+				<!-- Directly in the item, not in the form: the menu's hover style only reaches children. -->
+				<button type="submit" form="logout-form">
+					<Logout class={iconClass} />{$t('navbar.logout')}
+				</button>
 			</li>
 		{/if}
 	{/snippet}

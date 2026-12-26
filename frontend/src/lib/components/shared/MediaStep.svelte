@@ -1,13 +1,10 @@
 <script lang="ts">
 	import type { Attachment, ContentImage, User } from '#lib/types.js';
-	import { createEventDispatcher, onMount } from 'svelte';
+	import { createEventDispatcher, onMount, type Snippet } from 'svelte';
 	import { t } from 'svelte-i18n';
 
-	// Icons
-	import ArrowLeftIcon from '~icons/mdi/arrow-left';
-	import CheckIcon from '~icons/mdi/check';
-
 	import { addToast } from '#lib/toasts.js';
+	import DialogBody from './DialogBody.svelte';
 	import ImageManagement from '../ImageManagement.svelte';
 	import { parseImmichIntegration } from '#lib/integrations.js';
 	import AttachmentManagement from '../AttachmentManagement.svelte';
@@ -23,6 +20,14 @@
 		start_date?: string | null;
 		end_date?: string | null;
 		pendingGooglePhotoUrls?: string[];
+		/** Off where tabs lead back. */
+		showBack?: boolean;
+		/** The day the Immich picker opens on. */
+		defaultDate?: string;
+		/** The main button, when another step follows. */
+		doneLabel?: string;
+		/** More sections, below photos and files. */
+		children?: Snippet;
 	}
 
 	let {
@@ -34,10 +39,12 @@
 		user = null,
 		start_date = null,
 		end_date = null,
-		pendingGooglePhotoUrls = $bindable([])
+		pendingGooglePhotoUrls = $bindable([]),
+		showBack = true,
+		defaultDate = '',
+		doneLabel = $t('adventures.done'),
+		children
 	}: Props = $props();
-	// export let measurementSystem: 'metric' | 'imperial' = 'metric';
-	// export let user: User | null = null;
 
 	// Component state
 	let immichIntegration: boolean = $state(false);
@@ -83,54 +90,46 @@
 		} catch (error) {
 			console.error('Error checking integrations:', error);
 		}
-
-		// prefilled import moved into ImageManagement; no-op here
 	});
 </script>
 
-<div
-	class="h-full min-h-0 flex flex-col bg-gradient-to-br from-base-200/30 via-base-100 to-primary/5"
->
-	<div class="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 py-4 md:py-5">
-		<div class="max-w-full mx-auto space-y-6">
-			<!-- Image Management Section -->
-			<ImageManagement
-				bind:images
-				bind:pendingGooglePhotoUrls
-				objectId={itemId}
-				{contentType}
-				defaultSearchTerm={itemName}
-				{immichIntegration}
-				{copyImmichLocally}
-				on:imagesUpdated={handleImagesUpdated}
-				bind:importInProgress
-			/>
+<DialogBody>
+	<div class="space-y-4">
+		<!-- Image Management Section -->
+		<ImageManagement
+			bind:images
+			bind:pendingGooglePhotoUrls
+			objectId={itemId}
+			{contentType}
+			defaultSearchTerm={itemName}
+			{immichIntegration}
+			{copyImmichLocally}
+			{defaultDate}
+			on:imagesUpdated={handleImagesUpdated}
+			bind:importInProgress
+		/>
 
-			<!-- Attachment Management Section -->
-			<AttachmentManagement
-				bind:attachments
-				{itemId}
-				{contentType}
-				on:attachmentsUpdated={handleAttachmentsUpdated}
-				{start_date}
-				{end_date}
-				{user}
-			/>
-		</div>
+		<!-- Attachment Management Section -->
+		<AttachmentManagement
+			bind:attachments
+			{itemId}
+			{contentType}
+			on:attachmentsUpdated={handleAttachmentsUpdated}
+			{start_date}
+			{end_date}
+			{user}
+		/>
+		{@render children?.()}
 	</div>
 
-	<!-- Action Buttons -->
-	<div
-		class="shrink-0 border-t border-base-300 bg-base-100/90 backdrop-blur-lg px-4 md:px-6 py-3 md:py-4 flex gap-3 justify-end"
-	>
-		<button class="btn btn-ghost gap-2" onclick={handleBack} disabled={importInProgress}>
-			<ArrowLeftIcon class="w-5 h-5" />
-			{$t('adventures.back')}
+	{#snippet footer()}
+		{#if showBack}
+			<button class="btn btn-outline" onclick={handleBack} disabled={importInProgress}>
+				{$t('adventures.back')}
+			</button>
+		{/if}
+		<button class="btn btn-primary" onclick={handleClose} disabled={importInProgress}>
+			{doneLabel}
 		</button>
-
-		<button class="btn btn-primary gap-2" onclick={handleClose} disabled={importInProgress}>
-			<CheckIcon class="w-5 h-5" />
-			{$t('adventures.done')}
-		</button>
-	</div>
-</div>
+	{/snippet}
+</DialogBody>

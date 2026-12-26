@@ -188,7 +188,7 @@ describe('LocationVisits removing a visit', () => {
 		await vi.waitFor(() =>
 			expect(document.activeElement?.textContent).toContain(en.adventures.visits)
 		);
-		expect(document.activeElement?.tagName).toBe('H2');
+		expect(document.activeElement?.tagName).toBe('H3');
 	});
 
 	it('puts the visit back and says so when the request fails', async () => {

@@ -8093,6 +8093,10 @@ export interface components {
             city: string | null;
             city_id: string | null;
             city_visited: boolean;
+            /** @description The street address, when the point is on a street. */
+            address?: string | null;
+            /** @description The place at the point itself, with its photos and website when a provider has them. */
+            place?: components["schemas"]["PlaceSearchResult"] | null;
             provider?: string;
         };
         SearchHit: {

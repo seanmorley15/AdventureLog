@@ -57,18 +57,17 @@ def build_quick_add_description(base_description, detailed_description):
     return description or None
 
 
-def resolve_quick_add_location_label(payload, reverse_data, details):
-    """Prefer server reverse-geocoded display_name over raw provider address strings."""
+def resolve_quick_add_location_label(payload, reverse_data, details, exact=False):
+    """The area around it, from the server's own lookup, or with `exact` the street address first."""
     reverse_data = reverse_data if isinstance(reverse_data, dict) else {}
     details = details if isinstance(details, dict) else {}
     payload = payload if isinstance(payload, dict) else {}
 
-    return (
-        str(reverse_data.get('display_name') or '').strip()
-        or str(payload.get('location') or '').strip()
-        or str(details.get('formatted_address') or '').strip()
-        or None
-    )
+    area = str(reverse_data.get('display_name') or '').strip()
+    given = str(payload.get('location') or '').strip()
+    found = str(details.get('formatted_address') or (exact and reverse_data.get('address')) or '').strip()
+    label = (given or found or area)[:200] if exact else (area or given or found)
+    return label or None
 
 
 def resolve_quick_add_collection(collection_id, can_add: Callable[[Collection], bool], permission_error_message):
@@ -288,7 +287,7 @@ def read_quick_add_basics(payload):
 def lookup_reverse_geocode(user, latitude, longitude, language=None):
     """The address data for a point, or an empty dict when it cannot be found."""
     try:
-        selection = reverse_geocode_service(latitude, longitude, user, language=language)
+        selection = reverse_geocode_service(latitude, longitude, user, language=language, with_place=False)
         if selection and selection.data and not selection.data.get('error'):
             return selection.data
     except Exception:
@@ -391,7 +390,7 @@ def prepare_lodging_quick_add(user, payload, can_add_to_collection, language=Non
     reverse_data = lookup_reverse_geocode(user, latitude, longitude, language=language)
     _, details = extract_google_place_details(payload, fallback_query=name, language=language)
 
-    location_label = resolve_quick_add_location_label(payload, reverse_data, details)
+    location_label = resolve_quick_add_location_label(payload, reverse_data, details, exact=True)
 
     place_types = payload.get('types')
     if not isinstance(place_types, list) or not place_types:

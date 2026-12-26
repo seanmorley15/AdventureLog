@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { numberLabel } from '#lib/transportation.js';
 	import type { Transportation } from '#lib/types.js';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
@@ -528,7 +529,11 @@
 						</DetailFact>
 
 						{#if transportation.flight_number}
-							<DetailFact label={$t('transportation.flight_number')} icon={CardAccountDetails} mono>
+							<DetailFact
+								label={$t(numberLabel(transportation.type, transportation.flight_number)!)}
+								icon={CardAccountDetails}
+								mono
+							>
 								{transportation.flight_number}
 							</DetailFact>
 						{/if}

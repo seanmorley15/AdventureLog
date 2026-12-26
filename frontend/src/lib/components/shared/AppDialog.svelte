@@ -5,6 +5,7 @@
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import DialogBody from './DialogBody.svelte';
 	import DiscardConfirm from './DiscardConfirm.svelte';
 	import Close from '~icons/mdi/close';
 
@@ -19,7 +20,11 @@
 		/** Work is under way: nothing closes it. */
 		busy?: boolean;
 		isDirty?: () => boolean;
+		/** The content has steps, each with a `DialogBody` and footer of its own. */
+		steps?: boolean;
 		onClose: () => void;
+		/** "Keep editing" was the answer to "Discard changes?". */
+		onKeep?: () => void;
 		children: Snippet;
 		/** Stays put above the scrolling body: a search field, tabs. */
 		toolbar?: Snippet;
@@ -35,10 +40,12 @@
 		size = 'md',
 		busy = false,
 		isDirty = () => false,
+		steps = false,
 		onClose,
+		onKeep,
 		children,
 		toolbar,
-		footer
+		footer: actions
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -62,7 +69,8 @@
 	let discard: DiscardConfirm | null = $state(null);
 	let asking = $state(false);
 
-	function requestClose() {
+	/** Closes as X does: asks first when there are unsaved edits. */
+	export function requestClose() {
 		if (!busy) void discard?.requestClose();
 	}
 
@@ -143,19 +151,17 @@
 				<div class="shrink-0 border-b border-base-300 px-4 py-3 sm:px-6">{@render toolbar()}</div>
 			{/if}
 
-			<div class="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+			{#if steps}
 				{@render children()}
-			</div>
-
-			{#if footer}
-				<footer
-					class="flex shrink-0 flex-wrap justify-end gap-2 border-t border-base-300 bg-base-200/40 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:*:flex-1 sm:px-6"
-				>
-					{@render footer({ close: requestClose })}
-				</footer>
+			{:else if actions}
+				<DialogBody {children}>
+					{#snippet footer()}{@render actions?.({ close: requestClose })}{/snippet}
+				</DialogBody>
+			{:else}
+				<DialogBody {children} />
 			{/if}
 		</div>
-		<DiscardConfirm bind:this={discard} bind:open={asking} {isDirty} {onClose} />
+		<DiscardConfirm bind:this={discard} bind:open={asking} {isDirty} {onClose} {onKeep} />
 	</div>
 	<button
 		type="button"

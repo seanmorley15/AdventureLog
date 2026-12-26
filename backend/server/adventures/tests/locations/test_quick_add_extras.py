@@ -113,3 +113,16 @@ class QuickAddExtrasTests(APITestCase):
             )
 
             self.assertEqual(response.status_code, 400, (url, response.content))
+
+    def test_lodging_keeps_its_street_address_and_a_location_gets_its_area(self, import_photos):
+        street = '45 Bd Raspail, 75006 Paris, France'
+        area = {'display_name': 'Hartford, Connecticut, US'}
+        with patch('adventures.services.quick_add.lookup_reverse_geocode', return_value=area):
+            for url, expected in (
+                ('/api/lodgings/quick-add/', street),
+                ('/api/locations/quick-add/', area['display_name']),
+            ):
+                response = self.client.post(url, self.payload(location=street), format='json')
+
+                self.assertEqual(response.status_code, 201, response.content)
+                self.assertEqual(response.json()['location'], expected)

@@ -70,7 +70,7 @@ describe('LocationModal on Escape', () => {
 		await page.getByTitle(en.adventures.remove_visit).click();
 		await expect.element(page.getByText(en.adventures.no_visits)).toBeVisible();
 		// The row (and the button that had focus) is gone: focus is on the visits heading.
-		await vi.waitFor(() => expect(document.activeElement?.tagName).toBe('H2'));
+		await vi.waitFor(() => expect(document.activeElement?.tagName).toBe('H3'));
 		await userEvent.keyboard('{Escape}');
 		await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
 		expect(save).toHaveBeenCalledTimes(1);
@@ -101,7 +101,7 @@ describe('LocationModal on Escape', () => {
 		(document.activeElement as HTMLElement | null)?.blur();
 		await userEvent.keyboard('{Escape}');
 		await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
-		const dialog = document.getElementById('my_modal_1') as HTMLDialogElement;
+		const dialog = document.querySelector('dialog')!;
 		// Cancelled, not closed natively: the parent unmounts it.
 		expect(dialog.open).toBe(true);
 	});

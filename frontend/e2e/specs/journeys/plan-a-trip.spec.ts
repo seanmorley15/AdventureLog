@@ -109,7 +109,7 @@ test('plan a trip to Paris', async ({ page }) => {
 
 		await addTransportation(page, planSection(page, 3), {
 			name: 'Train to Mont Saint-Michel',
-			type: '🚆 Train',
+			type: 'Train',
 			from: 'Paris Montparnasse',
 			to: 'Pontorson',
 			price: '85'
@@ -166,7 +166,7 @@ test('plan a trip to Paris', async ({ page }) => {
 		// Rename the note.
 		await itemAction(planRow(planSection(page, 2), 'Book the Seine cruise'), 'Edit details');
 		const note = page.getByRole('dialog').last();
-		await note.getByRole('textbox', { name: 'Name*' }).fill('Book the sunset cruise');
+		await note.getByRole('textbox', { name: 'Name *' }).fill('Book the sunset cruise');
 		await note.getByRole('button', { name: 'Save' }).click();
 		await expect(note).toBeHidden();
 		await expect(planSection(page, 2)).toContainText('Book the sunset cruise');

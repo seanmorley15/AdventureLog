@@ -14,21 +14,22 @@
 		LODGING_CHECK_IN_CLOCK,
 		LODGING_CHECK_OUT_CLOCK
 	} from '#lib/dateUtils.js';
-	import type { Collection, Lodging, MoneyValue } from '#lib/types.js';
-	import LocationSearchMap from '../shared/LocationSearchMap.svelte';
+	import type { Collection, Lodging } from '#lib/types.js';
+	import PlaceField from '../shared/PlaceField.svelte';
 
 	// Icons
-	import MapIcon from '~icons/mdi/map';
-	import ClearIcon from '~icons/mdi/close';
-	import InfoIcon from '~icons/mdi/information';
-	import ArrowLeftIcon from '~icons/mdi/arrow-left';
-	import SaveIcon from '~icons/mdi/content-save';
+	import BedIcon from '~icons/mdi/bed';
+	import NotesIcon from '~icons/mdi/text';
+	import DialogBody from '../shared/DialogBody.svelte';
+	import EditorSection from '../shared/EditorSection.svelte';
+	import NameField from '../shared/NameField.svelte';
+	import DateRangeFields from '../shared/DateRangeFields.svelte';
+	import BookingFields from '../shared/BookingFields.svelte';
+	import EditorActions from '../shared/EditorActions.svelte';
 	import type { Category, User } from '#lib/types.js';
 	import MarkdownEditor from '../MarkdownEditor.svelte';
 	import TimezoneSelector from '../TimezoneSelector.svelte';
 	import { defaultTimezone } from '#lib/dateUtils.js';
-	import MoneyInput from '../shared/MoneyInput.svelte';
-	import DateInput from '../shared/DateInput.svelte';
 	import { DEFAULT_CURRENCY, normalizeMoneyPayload, toMoneyValue } from '#lib/money.js';
 	import { normalizeBasemapType } from '#lib';
 	// @ts-ignore
@@ -36,20 +37,11 @@
 	import { isAllDayEntry } from '#lib';
 	import { addToast } from '#lib/toasts.js';
 	import { formSnapshot } from '#lib/form-draft.js';
-	import { normalizeLink } from '#lib/location-save.js';
 
 	const dispatch = createEventDispatcher();
 
 	let isSaving = $state(false);
 	let isReverseGeocoding = $state(false);
-
-	let initialSelection: {
-		name: string;
-		lat: number;
-		lng: number;
-		location: string;
-		category?: any;
-	} | null = $state(null);
 
 	interface Props {
 		// Props (would be passed in from parent component)
@@ -57,6 +49,10 @@
 		currentUser?: any;
 		editingLodging?: any;
 		collection?: Collection | null;
+		/** Being added: the next step follows. Otherwise saving is all there is. */
+		isNew?: boolean;
+		/** Where the map opens without a point: around these. */
+		near?: [lng: number, lat: number][];
 		initialVisitDate?: string | null; // Used to pre-fill visit date when adding from itinerary planner
 	}
 
@@ -65,9 +61,12 @@
 		currentUser = null,
 		editingLodging = $bindable(null),
 		collection = null,
+		isNew = true,
+		near = [],
 		initialVisitDate = null
 	}: Props = $props();
 
+	const initial = untrack(() => initialLodging);
 	// Form data properties
 	let lodging: {
 		name: string;
@@ -88,7 +87,7 @@
 		collection?: string;
 		is_public?: boolean;
 	} = $state({
-		name: '',
+		name: initial?.name || '',
 		type: '',
 		description: '',
 		rating: NaN,
@@ -99,9 +98,9 @@
 		reservation_number: null,
 		price: null,
 		price_currency: DEFAULT_CURRENCY,
-		latitude: null,
-		longitude: null,
-		location: '',
+		latitude: initial?.latitude && initial?.longitude ? Number(initial.latitude) : null,
+		longitude: initial?.latitude && initial?.longitude ? Number(initial.longitude) : null,
+		location: initial?.location || '',
 		category: null,
 		collection: undefined,
 		is_public: true
@@ -114,9 +113,6 @@
 	let localStartDate: string = $state('');
 	let localEndDate: string = $state('');
 	let allDay: boolean = $state(true);
-	let constrainDates: boolean = $state(true);
-	let fullStartDate: string = $state('');
-	let fullEndDate: string = $state('');
 
 	let user: User | null = $state(null);
 	let lodgingToEdit: Lodging | null = $state(null);
@@ -131,7 +127,6 @@
 			allDay
 		})
 	);
-	let moneyValue: MoneyValue = $state({ amount: null, currency: DEFAULT_CURRENCY });
 	let preferredCurrency: string = $state(DEFAULT_CURRENCY);
 
 	run(() => {
@@ -154,64 +149,6 @@
 			lodging.price_currency = preferredCurrency;
 		}
 	});
-	run(() => {
-		moneyValue =
-			lodging.price === null
-				? { amount: null, currency: lodging.price_currency || preferredCurrency }
-				: toMoneyValue(lodging.price, lodging.price_currency, preferredCurrency);
-	});
-	run(() => {
-		initialSelection =
-			initialLodging && initialLodging.latitude && initialLodging.longitude
-				? {
-						name: initialLodging.name || '',
-						lat: Number(initialLodging.latitude),
-						lng: Number(initialLodging.longitude),
-						location: initialLodging.location || ''
-					}
-				: null;
-	});
-
-	// Set the full date range for constraining purposes
-	run(() => {
-		if (collection && collection.start_date && collection.end_date) {
-			fullStartDate = `${collection.start_date}T00:00`;
-			fullEndDate = `${collection.end_date}T23:59`;
-		}
-	});
-
-	// Reactive constraints
-	let constraintStartDate = $derived(
-		allDay
-			? fullStartDate && fullStartDate.includes('T')
-				? fullStartDate.split('T')[0]
-				: ''
-			: fullStartDate || ''
-	);
-	let constraintEndDate = $derived(
-		allDay
-			? fullEndDate && fullEndDate.includes('T')
-				? fullEndDate.split('T')[0]
-				: ''
-			: fullEndDate || ''
-	);
-
-	function handleLocationUpdate(
-		event: CustomEvent<{ name?: string; lat: number; lng: number; location: string }>
-	) {
-		const { name, lat, lng, location } = event.detail;
-		if (!lodging.name && name) lodging.name = name;
-		lodging.latitude = lat;
-		lodging.longitude = lng;
-		lodging.location = location;
-	}
-
-	function handleLocationClear() {
-		lodging.latitude = null;
-		lodging.longitude = null;
-		lodging.location = '';
-	}
-
 	function handleAllDayToggle(event: Event) {
 		const nextAllDay = (event.currentTarget as HTMLInputElement).checked;
 
@@ -267,6 +204,8 @@
 
 	async function handleSave() {
 		if (!lodging.name || !lodging.type) {
+			showMissing = true;
+			(lodging.name ? typeInput : nameField)?.focus();
 			return;
 		}
 
@@ -277,6 +216,7 @@
 		lodging.timezone = allDay ? null : selectedTimezone;
 
 		if (!syncAndValidateDates(true)) {
+			document.getElementById('check-out')?.focus();
 			return;
 		}
 
@@ -302,13 +242,9 @@
 			payload = normalizeMoneyPayload(payload, 'price', 'price_currency', preferredCurrency);
 		}
 
-		try {
-			payload.link = normalizeLink(payload.link ?? '');
-		} catch {
-			linkError = $t('adventures.invalid_link');
-			linkInput?.focus();
-			return;
-		}
+		const link = booking?.checkedLink();
+		if (link === undefined) return;
+		payload.link = link;
 
 		isSaving = true;
 
@@ -377,8 +313,11 @@
 		}
 	}
 
-	let linkError = $state('');
-	let linkInput: HTMLInputElement | undefined = $state();
+	// Name and type are marked once saving without them was tried.
+	let showMissing = $state(false);
+	let nameField: NameField | null = $state(null);
+	let booking: BookingFields | null = $state(null);
+	let typeInput: HTMLSelectElement | undefined = $state();
 
 	// What the form held when it opened, or when it was last saved.
 	let savedFields: string | null = null;
@@ -407,25 +346,22 @@
 		return savedFields !== null && formSnapshot(draftFields()) !== savedFields;
 	}
 
-	// The map names a clicked point by itself, a moment after opening: that is not an edit either.
-	function handleMapInitialized() {
+	// Only the point was known: what is found for it is not an edit.
+	function handlePlaceFilled() {
 		if (savedFields === null) return;
-		const { location, latitude, longitude } = draftFields();
-		savedFields = formSnapshot({ ...JSON.parse(savedFields), location, latitude, longitude });
+		const { name, location, latitude, longitude } = draftFields();
+		savedFields = formSnapshot({
+			...JSON.parse(savedFields),
+			...(isNew ? { name } : {}),
+			location,
+			latitude,
+			longitude
+		});
 	}
 
 	function handleBack() {
 		dispatch('back');
 	}
-
-	onMount(() => {
-		if (initialLodging && initialLodging.latitude && initialLodging.longitude) {
-			lodging.latitude = initialLodging.latitude;
-			lodging.longitude = initialLodging.longitude;
-			if (!lodging.name) lodging.name = initialLodging.name || '';
-			if (initialLodging.location) lodging.location = initialLodging.location;
-		}
-	});
 
 	onMount(() => {
 		// Prefer lodging timezone if present, otherwise keep current selection
@@ -467,7 +403,6 @@
 
 		if (initialLodging && typeof initialLodging === 'object') {
 			// Populate all fields from initialLodging
-			lodging.name = initialLodging.name || '';
 			lodging.type = initialLodging.type || '';
 			lodging.link = initialLodging.link || '';
 			lodging.description = initialLodging.description || '';
@@ -481,10 +416,6 @@
 			);
 			lodging.price = money.amount;
 			lodging.price_currency = money.currency || preferredCurrency;
-
-			if (initialLodging.location) {
-				lodging.location = initialLodging.location;
-			}
 
 			if (initialLodging.user) {
 				ownerUser = initialLodging.user;
@@ -508,312 +439,125 @@
 	});
 </script>
 
-<div
-	class="h-full min-h-0 flex flex-col bg-gradient-to-br from-base-200/30 via-base-100 to-primary/5"
->
-	<div class="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 py-4 md:py-5">
-		<div class="max-w-full mx-auto space-y-6">
-			<!-- Location Search & Map Section - FIRST! -->
-			<div class="card bg-base-100 border border-base-300 shadow-lg">
-				<div class="card-body p-6">
-					<div class="flex items-center gap-3 mb-6">
-						<div class="p-2 bg-secondary/10 rounded-lg">
-							<MapIcon class="w-5 h-5 text-secondary" />
-						</div>
-						<div>
-							<h2 class="text-xl font-bold">{$t('adventures.location_map')}</h2>
-						</div>
-					</div>
+<DialogBody>
+	<div class="space-y-4">
+		<PlaceField
+			label={$t('lodging.address')}
+			placeholder={$t('lodging.enter_address')}
+			bind:address={lodging.location}
+			bind:name={lodging.name}
+			bind:latitude={lodging.latitude}
+			bind:longitude={lodging.longitude}
+			nameWasFound={isNew}
+			exact
+			bind:locating={isReverseGeocoding}
+			basemapType={normalizeBasemapType(user?.map_style)}
+			{near}
+			onFilled={handlePlaceFilled}
+		/>
 
-					<LocationSearchMap
-						{initialSelection}
-						bind:isReverseGeocoding
-						bind:displayName={lodging.location}
-						basemapType={normalizeBasemapType(user?.map_style)}
-						displayNamePosition="after"
-						on:update={handleLocationUpdate}
-						on:clear={handleLocationClear}
-						on:initialized={handleMapInitialized}
-					/>
+		<div class="grid items-start gap-4 lg:grid-cols-2">
+			<EditorSection title={$t('lodging.stay')} icon={BedIcon}>
+				<NameField
+					bind:this={nameField}
+					bind:value={lodging.name}
+					placeholder={$t('lodging.enter_lodging_name')}
+					{showMissing}
+				/>
+
+				<div>
+					<label class="field-label" for="type"
+						>{$t('transportation.type')} <span class="text-error">*</span></label
+					>
+					<select
+						class={['select w-full', showMissing && !lodging.type && 'select-error']}
+						name="type"
+						id="type"
+						bind:this={typeInput}
+						bind:value={lodging.type}
+						aria-invalid={showMissing && !lodging.type ? 'true' : undefined}
+						aria-describedby={showMissing && !lodging.type ? 'type-error' : undefined}
+						required
+					>
+						<option disabled value="">{$t('transportation.select_type')}</option>
+						<option value="hotel">{$t('lodging.hotel')}</option>
+						<option value="hostel">{$t('lodging.hostel')}</option>
+						<option value="resort">{$t('lodging.resort')}</option>
+						<option value="bnb">{$t('lodging.bnb')}</option>
+						<option value="campground">{$t('lodging.campground')}</option>
+						<option value="cabin">{$t('lodging.cabin')}</option>
+						<option value="apartment">{$t('lodging.apartment')}</option>
+						<option value="house">{$t('lodging.house')}</option>
+						<option value="villa">{$t('lodging.villa')}</option>
+						<option value="motel">{$t('lodging.motel')}</option>
+						<option value="other">{$t('lodging.other')}</option>
+					</select>
+					{#if showMissing && !lodging.type}
+						<p id="type-error" class="mt-1 text-sm text-error" role="alert">
+							{$t('lodging.type_required')}
+						</p>
+					{/if}
 				</div>
-			</div>
 
-			<!-- Basic Information Section -->
-			<div class="card bg-base-100 border border-base-300 shadow-lg">
-				<div class="card-body p-6">
-					<div class="flex items-center gap-3 mb-6">
-						<div class="p-2 bg-primary/10 rounded-lg">
-							<InfoIcon class="w-5 h-5 text-primary" />
-						</div>
-						<h2 class="text-xl font-bold">{$t('adventures.basic_information')}</h2>
-					</div>
+				<DateRangeFields
+					bind:start={localStartDate}
+					bind:end={localEndDate}
+					startField={{
+						id: 'check-in',
+						label: $t('adventures.check_in'),
+						defaultTime: LODGING_CHECK_IN_CLOCK,
+						onchange: handleStartDateChange
+					}}
+					endField={{
+						id: 'check-out',
+						label: $t('adventures.check_out'),
+						defaultTime: LODGING_CHECK_OUT_CLOCK,
+						onchange: handleLocalDateChange
+					}}
+					{allDay}
+					onAllDay={handleAllDayToggle}
+					error={dateError}
+					{collection}
+				>
+					<TimezoneSelector bind:selectedTimezone />
+				</DateRangeFields>
+			</EditorSection>
 
-					<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-						<!-- Left Column -->
-						<div class="space-y-4">
-							<!-- Name Field -->
-							<div class="flex flex-col">
-								<label class="field-label" for="name"
-									>{$t('adventures.name')} <span class="text-error">*</span></label
-								>
-								<input
-									type="text"
-									id="name"
-									bind:value={lodging.name}
-									class="input bg-base-100/80 focus:bg-base-100"
-									placeholder={$t('lodging.enter_lodging_name')}
-									required
-								/>
-							</div>
-
-							<!-- Type Field -->
-							<div class="flex flex-col">
-								<label class="field-label" for="type">
-									{$t('transportation.type')} <span class="text-error">*</span>
-								</label>
-								<select
-									class="select w-full bg-base-100 text-base-content"
-									name="type"
-									id="type"
-									required
-									bind:value={lodging.type}
-								>
-									<option disabled value="">{$t('transportation.select_type')}</option>
-									<option value="hotel">{$t('lodging.hotel')}</option>
-									<option value="hostel">{$t('lodging.hostel')}</option>
-									<option value="resort">{$t('lodging.resort')}</option>
-									<option value="bnb">{$t('lodging.bnb')}</option>
-									<option value="campground">{$t('lodging.campground')}</option>
-									<option value="cabin">{$t('lodging.cabin')}</option>
-									<option value="apartment">{$t('lodging.apartment')}</option>
-									<option value="house">{$t('lodging.house')}</option>
-									<option value="villa">{$t('lodging.villa')}</option>
-									<option value="motel">{$t('lodging.motel')}</option>
-									<option value="other">{$t('lodging.other')}</option>
-								</select>
-							</div>
-
-							<!-- Rating Field -->
-							<div class="flex flex-col">
-								<label class="field-label" for="rating">{$t('adventures.rating')}</label>
-								<div
-									class="flex items-center gap-4 p-3 bg-base-100/80 border border-base-300 rounded-lg"
-								>
-									<div class="rating">
-										<input
-											type="radio"
-											name="rating"
-											id="rating"
-											class="rating-hidden"
-											checked={Number.isNaN(lodging.rating)}
-										/>
-										{#each [1, 2, 3, 4, 5] as star}
-											<input
-												type="radio"
-												name="rating"
-												class="mask mask-star-2 bg-warning"
-												onclick={() => (lodging.rating = star)}
-												checked={lodging.rating === star}
-											/>
-										{/each}
-									</div>
-									{#if !Number.isNaN(lodging.rating)}
-										<button
-											type="button"
-											class="btn btn-sm btn-error btn-outline gap-2"
-											onclick={() => (lodging.rating = NaN)}
-										>
-											<ClearIcon class="w-4 h-4" />
-											{$t('adventures.remove')}
-										</button>
-									{/if}
-								</div>
-							</div>
-
-							<!-- Reservation Number -->
-							<div class="flex flex-col">
-								<label class="field-label" for="reservation"
-									>{$t('lodging.reservation_number')}</label
-								>
-								<input
-									type="text"
-									id="reservation"
-									bind:value={lodging.reservation_number}
-									class="input bg-base-100/80 focus:bg-base-100"
-									placeholder={$t('lodging.enter_reservation_number')}
-								/>
-							</div>
-						</div>
-
-						<!-- Right Column -->
-						<div class="space-y-4">
-							<!-- Link Field -->
-							<div class="flex flex-col">
-								<label class="field-label" for="link">{$t('adventures.link')}</label>
-								<input
-									type="url"
-									id="link"
-									bind:this={linkInput}
-									bind:value={lodging.link}
-									oninput={() => (linkError = '')}
-									aria-invalid={linkError ? 'true' : undefined}
-									aria-describedby={linkError ? 'link-error' : undefined}
-									class="input bg-base-100/80 focus:bg-base-100"
-									placeholder={$t('transportation.enter_link')}
-								/>
-								{#if linkError}
-									<p id="link-error" class="mt-1 text-sm text-error" role="alert">{linkError}</p>
-								{/if}
-							</div>
-
-							<MoneyInput
-								label={$t('adventures.price')}
-								value={moneyValue}
-								defaultCurrency={preferredCurrency}
-								on:change={(event) => {
-									lodging.price = event.detail.amount;
-									lodging.price_currency = event.detail.currency || preferredCurrency;
-								}}
-							/>
-
-							<!-- Description Field -->
-							<div class="flex flex-col">
-								<label class="field-label" for="description">{$t('adventures.description')}</label>
-								<MarkdownEditor
-									id="description"
-									bind:text={lodging.description}
-									editor_height="h-32"
-									enableFetch
-									fetchName={lodging.name}
-									fetchLang={$locale || 'en'}
-									fetchDisabled={!lodging.name || !lodging.type}
-								/>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Check-in/Check-out Dates & Timezone Section -->
-			<div class="card bg-base-100 border border-base-300 shadow-lg">
-				<div class="card-body p-6">
-					<div class="flex items-center gap-3 mb-6">
-						<div class="p-2 bg-info/10 rounded-lg">
-							<svg class="w-5 h-5 text-info" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-								<path
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									stroke-width="2"
-									d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-								/>
-							</svg>
-						</div>
-						<h2 class="text-xl font-bold">{$t('adventures.dates')}</h2>
-					</div>
-
-					<div class="space-y-4">
-						<!-- All Day and Constrain Dates Toggles -->
-						<div class="flex flex-wrap gap-4">
-							<label class="flex items-center gap-2 cursor-pointer">
-								<input
-									type="checkbox"
-									class="toggle toggle-primary"
-									checked={allDay}
-									onchange={handleAllDayToggle}
-								/>
-								<span class="font-semibold text-sm text-base-content"
-									>{$t('adventures.all_day')}</span
-								>
-							</label>
-
-							{#if collection}
-								<label class="flex items-center gap-2 cursor-pointer">
-									<input
-										type="checkbox"
-										class="toggle toggle-secondary"
-										bind:checked={constrainDates}
-									/>
-									<span class="font-semibold text-sm text-base-content"
-										>{$t('adventures.date_constrain')}</span
-									>
-								</label>
-							{/if}
-						</div>
-
-						{#if dateError}
-							<div class="alert alert-error bg-error/10 border border-error/30 text-error">
-								<InfoIcon class="w-4 h-4" />
-								<span class="text-sm">{$t(dateError)}</span>
-							</div>
-						{/if}
-
-						<div class="grid grid-cols-1 items-start lg:grid-cols-3 gap-4">
-							<!-- Check-in Date -->
-							<div class="flex flex-col">
-								<label class="field-label" for="check-in">{$t('adventures.check_in')}</label>
-								<DateInput
-									id="check-in"
-									bind:value={localStartDate}
-									onchange={handleStartDateChange}
-									showTime={!allDay}
-									defaultTime={LODGING_CHECK_IN_CLOCK}
-									min={constrainDates ? constraintStartDate : undefined}
-									max={constrainDates ? constraintEndDate : undefined}
-								/>
-							</div>
-
-							<!-- Check-out Date -->
-							<div class="flex flex-col">
-								<label class="field-label" for="check-out">{$t('adventures.check_out')}</label>
-								<DateInput
-									id="check-out"
-									bind:value={localEndDate}
-									onchange={handleLocalDateChange}
-									showTime={!allDay}
-									defaultView={localStartDate}
-									defaultTime={LODGING_CHECK_OUT_CLOCK}
-									min={constrainDates ? constraintStartDate : undefined}
-									max={constrainDates ? constraintEndDate : undefined}
-								/>
-							</div>
-
-							<!-- Timezone Selector (only for timed stays) -->
-							{#if !allDay}
-								<TimezoneSelector bind:selectedTimezone />
-							{/if}
-						</div>
-					</div>
-				</div>
-			</div>
+			<BookingFields
+				bind:this={booking}
+				bind:number={lodging.reservation_number}
+				numberLabel={$t('lodging.reservation_number')}
+				numberPlaceholder={$t('lodging.enter_reservation_number')}
+				bind:price={lodging.price}
+				bind:currency={lodging.price_currency}
+				{preferredCurrency}
+				bind:link={lodging.link}
+				bind:rating={lodging.rating}
+			/>
 		</div>
+
+		<EditorSection title={$t('adventures.description')} icon={NotesIcon}>
+			<MarkdownEditor
+				id="description"
+				label={$t('adventures.description')}
+				bind:text={lodging.description}
+				editor_height="h-32"
+				enableFetch
+				fetchName={lodging.name}
+				fetchLang={$locale || 'en'}
+				fetchDisabled={!lodging.name || !lodging.type}
+			/>
+		</EditorSection>
 	</div>
 
-	<!-- Action Buttons -->
-	<div
-		class="shrink-0 border-t border-base-300 bg-base-100/90 backdrop-blur-lg px-4 md:px-6 py-3 md:py-4 flex gap-3 justify-end"
-	>
-		<button
-			class="btn btn-primary gap-2"
-			disabled={!lodging.name || !lodging.type || isReverseGeocoding || isSaving || !!dateError}
-			onclick={handleSave}
-		>
-			{#if isSaving}
-				<span class="loading loading-spinner loading-sm"></span>
-				{$t('adventures.saving') || 'Saving...'}
-			{:else if isReverseGeocoding}
-				<span class="loading loading-spinner loading-sm"></span>
-				{$t('adventures.processing')}...
-			{:else}
-				<SaveIcon class="w-5 h-5" />
-				{$t('adventures.continue')}
-			{/if}
-		</button>
-	</div>
-</div>
-
-<style>
-	select option {
-		background-color: var(--color-base-100);
-		color: var(--color-base-content);
-	}
-</style>
+	{#snippet footer()}
+		<EditorActions
+			{isNew}
+			canGoBack={isNew && !lodgingToEdit?.id}
+			saving={isSaving}
+			locating={isReverseGeocoding}
+			onBack={handleBack}
+			onSave={handleSave}
+		/>
+	{/snippet}
+</DialogBody>

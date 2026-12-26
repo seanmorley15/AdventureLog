@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isService } from '#lib/transportation.js';
 	import { createEventDispatcher } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { t } from 'svelte-i18n';
@@ -211,7 +212,7 @@
 				</a>
 				<p class="flex flex-wrap items-center gap-x-2 text-sm text-base-content/70">
 					{$t(`transportation.modes.${transportation.type}`)}
-					{#if transportation.type === 'plane' && transportation.flight_number}
+					{#if isService(transportation.type) && transportation.flight_number}
 						<span class="badge badge-primary badge-sm font-medium">
 							{transportation.flight_number}
 						</span>

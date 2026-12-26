@@ -22681,6 +22681,16 @@ components:
           nullable: true
         city_visited:
           type: boolean
+        address:
+          type: string
+          nullable: true
+          description: The street address, when the point is on a street.
+        place:
+          allOf:
+          - $ref: '#/components/schemas/PlaceSearchResult'
+          nullable: true
+          description: The place at the point itself, with its photos and website
+            when a provider has them.
         provider:
           type: string
       required:

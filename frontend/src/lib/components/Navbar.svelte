@@ -53,8 +53,8 @@
 		{ path: '/dashboard', icon: sectionIcons.home, label: 'navbar.home' },
 		{ path: '/locations', icon: sectionIcons.locations, label: 'locations.locations' },
 		{ path: '/collections', icon: sectionIcons.collections, label: 'navbar.collections' },
-		{ path: '/map', icon: sectionIcons.map, label: 'navbar.map' },
 		{ path: '/worldtravel', icon: sectionIcons.worldtravel, label: 'navbar.worldtravel' },
+		{ path: '/map', icon: sectionIcons.map, label: 'navbar.map' },
 		{ path: '/calendar', icon: sectionIcons.calendar, label: 'navbar.calendar' }
 	];
 	type NavigationItem = (typeof navigationItems)[number];
@@ -97,8 +97,9 @@
 	</span>
 {/snippet}
 
+<!-- An open menu can only be as high as the navbar, so the navbar goes above the page's own layers. -->
 <header
-	class="sticky top-0 z-40 flex h-(--navbar-height) items-center gap-1 border-b border-base-300 bg-base-100/95 px-2 backdrop-blur-lg sm:gap-2 sm:px-4"
+	class="sticky top-0 z-40 has-[.dropdown-open]:z-[1000] flex h-(--navbar-height) items-center gap-1 border-b border-base-300 bg-base-100/95 px-2 backdrop-blur-lg sm:gap-2 sm:px-4"
 >
 	{#if showFullNav}
 		<div class="lg:hidden">

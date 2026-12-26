@@ -125,14 +125,19 @@ def _score_google_result_types(types):
     return 0
 
 
-def extract_osm_location_name(data):
+def extract_osm_location_name(data, language=None):
     address = data.get("address", {}) or {}
     namedetails = data.get("namedetails", {}) or {}
     extratags = data.get("extratags", {}) or {}
 
+    # The lookup itself is in English, to match the world data. The place keeps its name in the
+    # reader's language, or its own.
+    primary = (language or "en").replace("_", "-").split("-")[0].lower()
     candidates = [
-        data.get("name"),
+        namedetails.get(f"name:{primary}"),
+        data.get("name") if primary == "en" else None,
         namedetails.get("name"),
+        data.get("name"),
         namedetails.get("official_name"),
         namedetails.get("short_name"),
         namedetails.get("brand"),
@@ -161,8 +166,10 @@ def extract_osm_location_name(data):
     if preferred:
         return preferred
 
+    # Nothing there has a name: the street does, better than the whole address.
+    street = " ".join(filter(None, [address.get("house_number"), address.get("road") or address.get("pedestrian")]))
     return first_preferred_location_name(
-        [data.get("name"), data.get("display_name")],
+        [data.get("name"), street, data.get("display_name")],
         allow_address_fallback=True,
     )
 
@@ -207,11 +214,7 @@ def parse_google_address_components(components):
     return parsed
 
 
-def extract_google_location_name(results, nearby_place_name=None):
-    preferred_nearby = first_preferred_location_name([nearby_place_name], allow_address_fallback=False)
-    if preferred_nearby:
-        return preferred_nearby
-
+def extract_google_location_name(results):
     scored_candidates = []
     for result in results or []:
         score = _score_google_result_types(result.get("types", []))
@@ -236,3 +239,23 @@ def extract_google_location_name(results, nearby_place_name=None):
 
     formatted_candidates = [result.get("formatted_address") for result in (results or [])]
     return first_preferred_location_name(formatted_candidates, allow_address_fallback=True)
+
+
+def google_street_address(result):
+    """The full address, when the result is as exact as a street."""
+    exact = {"street_address", "route", "premise", "subpremise", "establishment", "point_of_interest", "intersection"}
+    return result.get("formatted_address") if exact & set(result.get("types", [])) else None
+
+
+def osm_street_address(address):
+    """The full address, when it is as exact as a street."""
+    road = address.get("road") or address.get("pedestrian")
+    if not road:
+        return None
+    town = next((address[key] for key in ("city", "town", "village", "municipality") if address.get(key)), None)
+    parts = [
+        " ".join(filter(None, [address.get("house_number"), road])),
+        " ".join(filter(None, [address.get("postcode"), town])),
+        address.get("country"),
+    ]
+    return ", ".join(filter(None, parts))

@@ -45,6 +45,19 @@ export function toPlaceResult(result: Record<string, unknown>): PlaceSearchResul
 	};
 }
 
+/** Who found it, as shown under search results. */
+export function providerLabel(provider?: string | null): string | null {
+	const known: Record<string, string> = {
+		google: 'Google Maps',
+		osm: 'OpenStreetMap',
+		nominatim: 'OpenStreetMap',
+		mixed: 'Google Maps + OpenStreetMap',
+		'google+wikipedia': 'Google Maps + Wikipedia',
+		wikipedia: 'Wikipedia'
+	};
+	return known[(provider || '').trim().toLowerCase()] ?? (provider || null);
+}
+
 export async function searchPlaces(query: string): Promise<PlacesSearchMeta> {
 	const response = await fetch(`/api/places/search/?q=${encodeURIComponent(query)}`);
 	const payload = await response.json();
@@ -105,8 +118,47 @@ export type FormattedLocationData = {
 	country?: { name: string; country_code: string; visited: boolean };
 	display_name?: string;
 	location_name?: string;
+	/** The street address, when the point is on a street. */
+	address?: string;
+	/** The place at the point itself, with its photos and website when they are known. */
+	place?: PlaceSearchResult;
 	provider?: string;
 };
+
+/**
+ * Where to go for something you check in to: the street address a search found, not the area
+ * around it ("Paris, Île-de-France, FR"). The area stands in when only coordinates were found.
+ */
+export function exactAddress(found: string | null | undefined, area?: string | null): string {
+	const address = (found ?? '').trim();
+	const known = address && !/^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(address);
+	// As long as the server keeps.
+	return ((known ? address : area?.trim()) || address).slice(0, 200);
+}
+
+/** Where a trip goes: its locations, and where you sleep. */
+export function tripPoints(
+	trip: { locations?: Location[]; lodging?: Lodging[] } | null | undefined
+): [lng: number, lat: number][] {
+	return [...(trip?.locations ?? []), ...(trip?.lodging ?? [])]
+		.filter((item) => item.latitude && item.longitude)
+		.map((item) => [Number(item.longitude), Number(item.latitude)]);
+}
+
+/** A map view that shows all of these points: the area of a trip. */
+export function viewAround(
+	points: [lng: number, lat: number][]
+): { center: [number, number]; zoom: number } | null {
+	if (!points.length) return null;
+	const [lngs, lats] = [points.map((p) => p[0]), points.map((p) => p[1])];
+	const [west, east] = [Math.min(...lngs), Math.max(...lngs)];
+	const [south, north] = [Math.min(...lats), Math.max(...lats)];
+	const span = Math.max(east - west, (north - south) * 2, 0.01);
+	return {
+		center: [(west + east) / 2, (south + north) / 2],
+		zoom: Math.min(12, Math.max(1.5, Math.log2(360 / span)))
+	};
+}
 
 export async function fetchFormattedLocation(
 	lat: number,
@@ -144,11 +196,23 @@ export async function fetchFormattedLocation(
 				: undefined,
 			display_name: data.display_name,
 			location_name: data.location_name,
+			address: data.address ?? undefined,
+			place: data.place ? { ...toPlaceResult(data.place), lat, lng } : undefined,
 			provider: providerUsed
 		};
 	} catch {
 		return null;
 	}
+}
+
+/** What a clicked point is called: the place there, else the nearest named thing or its area. */
+export function nameAtPoint(here: FormattedLocationData | null, lat: number, lng: number): string {
+	return (
+		here?.place?.name ||
+		here?.location_name?.trim() ||
+		here?.display_name?.trim() ||
+		coordinatePlaceholderName(lat, lng)
+	);
 }
 
 export function resolveQuickAddLocationLabel(
@@ -496,17 +560,4 @@ const PLACEHOLDER_PREFIX = 'Location at ';
 /** The name given to a clicked point that no place was found for (the server knows it too). */
 export function coordinatePlaceholderName(lat: number, lng: number): string {
 	return `${PLACEHOLDER_PREFIX}${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-}
-
-export function isPlaceholderName(name: string): boolean {
-	return name.startsWith(PLACEHOLDER_PREFIX);
-}
-
-/**
- * The name to keep once a reverse-geocoded nearest place is found: a chosen search result keeps its
- * own name, and only a "Location at lat, lng" placeholder is replaced.
- */
-export function nameAfterEnrichment(current: string, resolved: string | null | undefined): string {
-	const name = (resolved ?? '').trim();
-	return isPlaceholderName(current) && name ? name : current;
 }

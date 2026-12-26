@@ -39,9 +39,7 @@ export async function createTrip(
 	const dialog = await openNewCollection(page);
 	await dialog.getByRole('textbox', { name: 'Name*' }).fill(trip.name);
 	if (trip.description) {
-		await dialog
-			.getByRole('textbox', { name: 'Write your markdown here...' })
-			.fill(trip.description);
+		await dialog.getByRole('textbox', { name: 'Description' }).fill(trip.description);
 	}
 	await dialog.getByRole('button', { name: 'Trip' }).click();
 	await typeDate(dialog.getByRole('textbox', { name: 'Start Date' }), trip.start);
@@ -97,13 +95,13 @@ export async function addNote(
 ) {
 	await chooseFromAddMenu(section, 'Note');
 	const dialog = page.getByRole('dialog').last();
-	await dialog.getByRole('textbox', { name: 'Name*' }).fill(note.name);
+	await dialog.getByRole('textbox', { name: 'Name *' }).fill(note.name);
 	if (note.link) {
 		await dialog.getByRole('textbox', { name: 'Links' }).fill(note.link);
 		await dialog.getByRole('button', { name: 'Add', exact: true }).click();
 	}
 	if (note.body) {
-		await dialog.getByRole('textbox', { name: 'Write your markdown here...' }).fill(note.body);
+		await dialog.getByRole('textbox', { name: 'Content' }).fill(note.body);
 	}
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(dialog).toBeHidden();
@@ -116,7 +114,7 @@ export async function addChecklist(
 ) {
 	await chooseFromAddMenu(section, 'Checklist');
 	const dialog = page.getByRole('dialog').last();
-	await dialog.getByRole('textbox', { name: 'Name*' }).fill(checklist.name);
+	await dialog.getByRole('textbox', { name: 'Name *' }).fill(checklist.name);
 	const input = dialog.getByRole('textbox', { name: 'Add New Item' });
 	for (const item of checklist.items) {
 		await input.fill(item);
@@ -138,7 +136,7 @@ export async function addChecklist(
 function dialogWithHeading(page: Page, heading: string) {
 	return page
 		.getByRole('dialog')
-		.filter({ has: page.getByRole('heading', { name: heading, level: 1 }) })
+		.filter({ has: page.getByRole('heading', { name: heading }) })
 		.last();
 }
 
@@ -192,19 +190,20 @@ export async function addTransportation(
 	const dialog = dialogWithHeading(page, 'New Transportation');
 	await expect(dialog).toBeVisible();
 
-	// Each end is found by searching for a place and choosing a result.
+	// How you travel, then each end: found by searching for a place and choosing a result.
+	await dialog.getByText(leg.type, { exact: true }).click();
 	for (const [label, query] of [
-		['Start Location', leg.from],
-		['End Location', leg.to]
+		['From', leg.from],
+		['To', leg.to]
 	] as const) {
-		await dialog.getByRole('textbox', { name: label }).fill(query);
+		await dialog.getByRole('textbox', { name: label, exact: true }).fill(query);
 		await dialog
 			.getByRole('button', { name: new RegExp(`^${query}`) })
 			.first()
 			.click();
 	}
+	await dialog.getByRole('button', { name: 'Add details' }).click();
 	await dialog.getByRole('textbox', { name: 'Name *' }).fill(leg.name);
-	await dialog.getByRole('combobox', { name: 'Type *' }).selectOption({ label: leg.type });
 	if (leg.price) await dialog.getByRole('spinbutton', { name: 'Price' }).fill(leg.price);
 	await dialog.getByRole('button', { name: 'Continue' }).click();
 	await finishMediaStep(dialog);
@@ -227,14 +226,11 @@ export function planRow(section: Locator, title: string) {
 
 /**
  * Tick (or untick) the nth item (from 0) in the checklist editor. Item names are editable
- * fields, not text, so items are found by position: the dialog's checkboxes are the
- * "constrain to collection dates" switch, the "new item" circle, then one per item.
+ * fields, not text, so items are found by position: the dialog's checkboxes are one per item,
+ * then the "constrain to collection dates" switch.
  */
 export async function tickChecklistItem(dialog: Locator, index: number, checked = true) {
-	await dialog
-		.getByRole('checkbox')
-		.nth(2 + index)
-		.setChecked(checked);
+	await dialog.getByRole('checkbox').nth(index).setChecked(checked);
 }
 
 /**

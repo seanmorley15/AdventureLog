@@ -1,4 +1,5 @@
 <script lang="ts">
+	import EditorSection from './shared/EditorSection.svelte';
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import type { ContentImage, ImageSource } from '#lib/types.js';
 	import { normalizeContentImage } from '#lib/images.js';
@@ -509,333 +510,322 @@
 	});
 </script>
 
-<div class="card bg-base-100 border border-base-300">
-	<div class="card-body p-6">
-		<div class="flex items-center gap-3 mb-6">
-			<div class="p-2 bg-primary/10 rounded-lg">
-				<ImageIcon class="w-5 h-5 text-primary" />
-			</div>
-			<h2 class="text-xl font-bold">{$t('adventures.image_management')}</h2>
+<EditorSection title={$t('adventures.image_management')} icon={ImageIcon}>
+	<!-- Upload Options Grid -->
+	<div class="grid gap-4 lg:grid-cols-2 mb-6">
+		<!-- File Upload -->
+		<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
+			<h4 class="font-medium mb-3 text-base-content/80">
+				{$t('adventures.upload_from_device')}
+			</h4>
+			<input
+				type="file"
+				bind:this={fileInput}
+				class="file-input w-full"
+				accept="image/*"
+				multiple
+				disabled={isLoading}
+				onchange={handleMultipleFiles}
+			/>
 		</div>
 
-		<!-- Upload Options Grid -->
-		<div class="grid gap-4 lg:grid-cols-2 mb-6">
-			<!-- File Upload -->
-			<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
-				<h4 class="font-medium mb-3 text-base-content/80">
-					{$t('adventures.upload_from_device')}
-				</h4>
+		<!-- URL Upload -->
+		<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
+			<h4 class="font-medium mb-3 text-base-content/80">
+				{$t('adventures.upload_from_url')}
+			</h4>
+			<div class="flex gap-2">
 				<input
-					type="file"
-					bind:this={fileInput}
-					class="file-input w-full"
-					accept="image/*"
-					multiple
+					type="url"
+					bind:value={url}
+					class="input flex-1"
+					placeholder="https://example.com/image.jpg"
 					disabled={isLoading}
-					onchange={handleMultipleFiles}
 				/>
+				<button
+					class="btn btn-primary btn-sm"
+					class:loading={isLoading}
+					disabled={isLoading || !url.trim()}
+					onclick={handleUrlUpload}
+				>
+					{$t('adventures.fetch_image')}
+				</button>
 			</div>
-
-			<!-- URL Upload -->
-			<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
-				<h4 class="font-medium mb-3 text-base-content/80">
-					{$t('adventures.upload_from_url')}
-				</h4>
-				<div class="flex gap-2">
-					<input
-						type="url"
-						bind:value={url}
-						class="input flex-1"
-						placeholder="https://example.com/image.jpg"
-						disabled={isLoading}
-					/>
-					<button
-						class="btn btn-primary btn-sm"
-						class:loading={isLoading}
-						disabled={isLoading || !url.trim()}
-						onclick={handleUrlUpload}
-					>
-						{$t('adventures.fetch_image')}
-					</button>
-				</div>
-				{#if imageError}
-					<div class="alert alert-error mt-2 py-2">
-						<span class="text-sm">{imageError}</span>
-					</div>
-				{/if}
-			</div>
-
-			<!-- Wikipedia Search -->
-			<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
-				<h4 class="font-medium mb-3 text-base-content/80">
-					{$t('adventures.wikipedia')}
-				</h4>
-				<div class="flex gap-2">
-					<input
-						type="text"
-						bind:value={imageSearch}
-						class="input flex-1"
-						placeholder={$t('adventures.search_wikipedia_images')}
-						disabled={isLoading}
-					/>
-					<button
-						class="btn btn-primary btn-sm"
-						class:loading={isLoading}
-						disabled={isLoading || !imageSearch.trim()}
-						onclick={handleWikiImageSearch}
-					>
-						{$t('navbar.search')}
-					</button>
-				</div>
-				{#if wikiImageError}
-					<div class="alert alert-error mt-2 py-2">
-						<span class="text-sm">{wikiImageError}</span>
-					</div>
-				{/if}
-
-				<!-- Wikipedia Image Results (Inside Box) -->
-				{#if wikiImageResults.length > 0}
-					<div class="mt-4">
-						<div class="flex items-center justify-between mb-3">
-							<span class="text-sm text-base-content/70">
-								{$t('adventures.wiki_results_found', {
-									values: { count: wikiImageResults.length, query: imageSearch }
-								})}
-							</span>
-							<button
-								class="btn btn-ghost btn-xs"
-								onclick={() => {
-									wikiImageResults = [];
-									imageSearch = defaultSearchTerm;
-								}}
-							>
-								<CloseIcon class="h-4 w-4" />
-							</button>
-						</div>
-						<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-96 overflow-y-auto">
-							{#each wikiImageResults as result, i (result.source + '-' + i)}
-								<button
-									type="button"
-									class="card bg-base-100 border border-base-300 hover:border-primary hover:shadow-lg transition-all duration-200 cursor-pointer group"
-									onclick={() => selectWikiImage(result.source)}
-									disabled={isLoading}
-								>
-									<figure class="aspect-square bg-base-200 overflow-hidden">
-										<img
-											src={result.source}
-											alt={result.title}
-											class="w-full h-full object-cover transition-transform group-hover:scale-105"
-											loading="lazy"
-										/>
-									</figure>
-									<div class="card-body p-2">
-										<h4 class="text-xs font-medium line-clamp-1 text-left" title={result.title}>
-											{result.title}
-										</h4>
-										<div
-											class="text-xs text-base-content/70 flex items-center justify-between gap-1"
-										>
-											<span class="truncate">{result.width} × {result.height}</span>
-										</div>
-									</div>
-									<div
-										class="absolute inset-0 bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center rounded-2xl"
-									>
-										<div class="btn btn-primary btn-sm gap-2">
-											<CheckIcon class="h-4 w-4" />
-											{$t('adventures.select')}
-										</div>
-									</div>
-								</button>
-							{/each}
-						</div>
-					</div>
-				{/if}
-			</div>
-
-			<!-- Immich Integration -->
-			{#if immichIntegration}
-				<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
-					<h4 class="font-medium mb-3 text-base-content/80">
-						{$t('immich.immich')}
-					</h4>
-					<ImmichSelect
-						{objectId}
-						{contentType}
-						{copyImmichLocally}
-						{defaultDate}
-						{timezone}
-						on:localImage={handleImmichLocalImage}
-						on:remoteImmichSaved={handleImmichImageSaved}
-					/>
+			{#if imageError}
+				<div class="alert alert-error mt-2 py-2">
+					<span class="text-sm">{imageError}</span>
 				</div>
 			{/if}
 		</div>
 
-		{#if pendingGooglePhotoUrls.length > 0}
-			<div class="bg-base-200/40 p-4 rounded-lg border border-base-300 mb-6 relative">
-				<div class="flex items-center gap-3 mb-3">
-					<div class="p-2 bg-primary/10 rounded-lg">
-						<GoogleIcon class="w-5 h-5 text-primary" />
-					</div>
-					<div class="flex-1">
-						<h4 class="font-medium text-base-content/80">
-							{$t('adventures.google_photos_available', {
-								values: { count: pendingGooglePhotoUrls.length }
-							})}
-						</h4>
-						<p class="text-sm text-base-content/70">
-							{$t('adventures.google_photos_select_hint')}
-						</p>
-					</div>
+		<!-- Wikipedia Search -->
+		<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
+			<h4 class="font-medium mb-3 text-base-content/80">
+				{$t('adventures.wikipedia')}
+			</h4>
+			<div class="flex gap-2">
+				<input
+					type="text"
+					bind:value={imageSearch}
+					class="input flex-1"
+					placeholder={$t('adventures.search_wikipedia_images')}
+					disabled={isLoading}
+				/>
+				<button
+					class="btn btn-primary btn-sm"
+					class:loading={isLoading}
+					disabled={isLoading || !imageSearch.trim()}
+					onclick={handleWikiImageSearch}
+				>
+					{$t('navbar.search')}
+				</button>
+			</div>
+			{#if wikiImageError}
+				<div class="alert alert-error mt-2 py-2">
+					<span class="text-sm">{wikiImageError}</span>
 				</div>
+			{/if}
 
-				<div class="relative mb-4">
-					<div
-						class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 transition-opacity duration-200 {importingGooglePhotos
-							? 'opacity-40 pointer-events-none'
-							: ''}"
-					>
-						{#each pendingGooglePhotoUrls as url, i (url + '-' + i)}
+			<!-- Wikipedia Image Results (Inside Box) -->
+			{#if wikiImageResults.length > 0}
+				<div class="mt-4">
+					<div class="flex items-center justify-between mb-3">
+						<span class="text-sm text-base-content/70">
+							{$t('adventures.wiki_results_found', {
+								values: { count: wikiImageResults.length, query: imageSearch }
+							})}
+						</span>
+						<button
+							class="btn btn-ghost btn-xs"
+							onclick={() => {
+								wikiImageResults = [];
+								imageSearch = defaultSearchTerm;
+							}}
+						>
+							<CloseIcon class="h-4 w-4" />
+						</button>
+					</div>
+					<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-96 overflow-y-auto">
+						{#each wikiImageResults as result, i (result.source + '-' + i)}
 							<button
 								type="button"
-								class="relative aspect-square overflow-hidden rounded-lg border-2 transition-all cursor-pointer group {!deselectedGooglePhotoUrls.has(
-									url
-								)
-									? 'border-primary ring-2 ring-primary/30'
-									: 'border-base-300 opacity-70 hover:opacity-100'}"
-								onclick={() => toggleGooglePhotoSelection(url)}
-								disabled={importingGooglePhotos}
+								class="card bg-base-100 border border-base-300 hover:border-primary hover:shadow-lg transition-all duration-200 cursor-pointer group"
+								onclick={() => selectWikiImage(result.source)}
+								disabled={isLoading}
 							>
-								<img
-									src={url}
-									alt={$t('adventures.google_place_alt')}
-									class="w-full h-full object-cover"
-									loading="lazy"
-								/>
-								{#if !deselectedGooglePhotoUrls.has(url)}
-									<div
-										class="absolute top-1 right-1 bg-primary text-primary-content rounded-full p-0.5"
-									>
-										<CheckIcon class="h-3 w-3" />
+								<figure class="aspect-square bg-base-200 overflow-hidden">
+									<img
+										src={result.source}
+										alt={result.title}
+										class="w-full h-full object-cover transition-transform group-hover:scale-105"
+										loading="lazy"
+									/>
+								</figure>
+								<div class="card-body p-2">
+									<h4 class="text-xs font-medium line-clamp-1 text-left" title={result.title}>
+										{result.title}
+									</h4>
+									<div class="text-xs text-base-content/70 flex items-center justify-between gap-1">
+										<span class="truncate">{result.width} × {result.height}</span>
 									</div>
-								{/if}
+								</div>
+								<div
+									class="absolute inset-0 bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center rounded-2xl"
+								>
+									<div class="btn btn-primary btn-sm gap-2">
+										<CheckIcon class="h-4 w-4" />
+										{$t('adventures.select')}
+									</div>
+								</div>
 							</button>
 						{/each}
 					</div>
-
-					{#if importingGooglePhotos}
-						<div
-							class="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-base-100/60 backdrop-blur-[2px]"
-							role="status"
-							aria-live="polite"
-						>
-							<span class="loading loading-spinner loading-md text-primary"></span>
-							<span class="text-sm font-medium text-base-content/80">
-								{$t('adventures.google_photos_importing')}
-							</span>
-						</div>
-					{/if}
 				</div>
+			{/if}
+		</div>
 
-				<div class="flex flex-wrap gap-2">
-					<button
-						type="button"
-						class="btn btn-primary btn-sm"
-						disabled={importingGooglePhotos || !objectId || pendingGooglePhotoUrls.length === 0}
-						onclick={importAllGooglePhotos}
-					>
-						{$t('adventures.google_photos_import_all')}
-					</button>
-					<button
-						type="button"
-						class="btn btn-outline btn-sm"
-						disabled={importingGooglePhotos || !objectId || selectedGooglePhotoUrls.length === 0}
-						onclick={importSelectedGooglePhotos}
-					>
-						{$t('adventures.google_photos_import_selected')}
-					</button>
-				</div>
-
-				{#if !objectId}
-					<p class="text-sm text-caution mt-2">Save the item first to import Google photos.</p>
-				{/if}
-
-				{#if googlePhotoError}
-					<div class="alert alert-error mt-2 py-2">
-						<span class="text-sm">{googlePhotoError}</span>
-					</div>
-				{/if}
-			</div>
-		{/if}
-
-		<!-- Image Gallery -->
-		{#if shownImages.length > 0}
-			<div class="divider">{$t('adventures.current_images')}</div>
-			<div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-				{#each shownImages as image, i (image.id ?? image.image ?? `img-${i}`)}
-					<div class="relative group">
-						<ImageFrame
-							source={image.source}
-							showSourceBadge
-							className="aspect-square overflow-hidden rounded-lg bg-base-200 border border-base-300"
-						>
-							<img
-								src={image.image}
-								alt={$t('adventures.uploaded_content_alt')}
-								class="w-full h-full object-cover transition-transform group-hover:scale-105"
-								loading="lazy"
-							/>
-							{#snippet overlays()}
-								<div>
-									{#if image.is_primary}
-										<div
-											class="absolute top-2 left-2 bg-warning text-warning-content rounded-full p-1 shadow-lg"
-										>
-											<Crown class="h-4 w-4" />
-										</div>
-									{/if}
-								</div>
-							{/snippet}
-						</ImageFrame>
-
-						<div
-							class="absolute inset-0 flex items-end justify-center gap-2 rounded-lg bg-gradient-to-t from-black/70 via-transparent to-transparent p-2 transition-all duration-200 sm:pointer-fine:items-center sm:pointer-fine:bg-black/60 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100"
-						>
-							{#if allowPrimary && !image.is_primary}
-								<button
-									type="button"
-									class="btn btn-success btn-sm"
-									aria-label={$t('adventures.image_make_primary')}
-									onclick={() => image.id && makePrimaryImage(image.id)}
-									disabled={!image.id}
-								>
-									<Star class="h-4 w-4" />
-									{$t('adventures.image_make_primary')}
-								</button>
-							{/if}
-
-							<button
-								type="button"
-								class="btn btn-error btn-sm"
-								aria-label={$t('adventures.image_remove')}
-								onclick={() => removeImage(image)}
-								disabled={!image.id}
-							>
-								<TrashIcon class="h-4 w-4" />
-								{$t('adventures.image_remove')}
-							</button>
-						</div>
-					</div>
-				{/each}
-			</div>
-		{:else}
-			<div class="bg-base-200/50 rounded-lg p-8 text-center">
-				<div class="text-base-content/70 mb-2">{$t('adventures.no_images_uploaded_yet')}</div>
-				<div class="text-sm text-base-content/70">
-					{$t('adventures.upload_first_image')}
-				</div>
+		<!-- Immich Integration -->
+		{#if immichIntegration}
+			<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
+				<h4 class="font-medium mb-3 text-base-content/80">
+					{$t('immich.immich')}
+				</h4>
+				<ImmichSelect
+					{objectId}
+					{contentType}
+					{copyImmichLocally}
+					{defaultDate}
+					{timezone}
+					on:localImage={handleImmichLocalImage}
+					on:remoteImmichSaved={handleImmichImageSaved}
+				/>
 			</div>
 		{/if}
 	</div>
-</div>
+
+	{#if pendingGooglePhotoUrls.length > 0}
+		<div class="bg-base-200/40 p-4 rounded-lg border border-base-300 mb-6 relative">
+			<div class="flex items-center gap-3 mb-3">
+				<div class="p-2 bg-primary/10 rounded-lg">
+					<GoogleIcon class="w-5 h-5 text-primary" />
+				</div>
+				<div class="flex-1">
+					<h4 class="font-medium text-base-content/80">
+						{$t('adventures.google_photos_available', {
+							values: { count: pendingGooglePhotoUrls.length }
+						})}
+					</h4>
+					<p class="text-sm text-base-content/70">
+						{$t('adventures.google_photos_select_hint')}
+					</p>
+				</div>
+			</div>
+
+			<div class="relative mb-4">
+				<div
+					class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 transition-opacity duration-200 {importingGooglePhotos
+						? 'opacity-40 pointer-events-none'
+						: ''}"
+				>
+					{#each pendingGooglePhotoUrls as url, i (url + '-' + i)}
+						<button
+							type="button"
+							class="relative aspect-square overflow-hidden rounded-lg border-2 transition-all cursor-pointer group {!deselectedGooglePhotoUrls.has(
+								url
+							)
+								? 'border-primary ring-2 ring-primary/30'
+								: 'border-base-300 opacity-70 hover:opacity-100'}"
+							onclick={() => toggleGooglePhotoSelection(url)}
+							disabled={importingGooglePhotos}
+						>
+							<img
+								src={url}
+								alt={$t('adventures.google_place_alt')}
+								class="w-full h-full object-cover"
+								loading="lazy"
+							/>
+							{#if !deselectedGooglePhotoUrls.has(url)}
+								<div
+									class="absolute top-1 right-1 bg-primary text-primary-content rounded-full p-0.5"
+								>
+									<CheckIcon class="h-3 w-3" />
+								</div>
+							{/if}
+						</button>
+					{/each}
+				</div>
+
+				{#if importingGooglePhotos}
+					<div
+						class="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-base-100/60 backdrop-blur-[2px]"
+						role="status"
+						aria-live="polite"
+					>
+						<span class="loading loading-spinner loading-md text-primary"></span>
+						<span class="text-sm font-medium text-base-content/80">
+							{$t('adventures.google_photos_importing')}
+						</span>
+					</div>
+				{/if}
+			</div>
+
+			<div class="flex flex-wrap gap-2">
+				<button
+					type="button"
+					class="btn btn-primary btn-sm"
+					disabled={importingGooglePhotos || !objectId || pendingGooglePhotoUrls.length === 0}
+					onclick={importAllGooglePhotos}
+				>
+					{$t('adventures.google_photos_import_all')}
+				</button>
+				<button
+					type="button"
+					class="btn btn-outline btn-sm"
+					disabled={importingGooglePhotos || !objectId || selectedGooglePhotoUrls.length === 0}
+					onclick={importSelectedGooglePhotos}
+				>
+					{$t('adventures.google_photos_import_selected')}
+				</button>
+			</div>
+
+			{#if !objectId}
+				<p class="text-sm text-caution mt-2">Save the item first to import Google photos.</p>
+			{/if}
+
+			{#if googlePhotoError}
+				<div class="alert alert-error mt-2 py-2">
+					<span class="text-sm">{googlePhotoError}</span>
+				</div>
+			{/if}
+		</div>
+	{/if}
+
+	<!-- Image Gallery -->
+	{#if shownImages.length > 0}
+		<div class="divider">{$t('adventures.current_images')}</div>
+		<div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+			{#each shownImages as image, i (image.id ?? image.image ?? `img-${i}`)}
+				<div class="relative group">
+					<ImageFrame
+						source={image.source}
+						showSourceBadge
+						className="aspect-square overflow-hidden rounded-lg bg-base-200 border border-base-300"
+					>
+						<img
+							src={image.image}
+							alt={$t('adventures.uploaded_content_alt')}
+							class="w-full h-full object-cover transition-transform group-hover:scale-105"
+							loading="lazy"
+						/>
+						{#snippet overlays()}
+							<div>
+								{#if image.is_primary}
+									<div
+										class="absolute top-2 left-2 bg-warning text-warning-content rounded-full p-1 shadow-lg"
+									>
+										<Crown class="h-4 w-4" />
+									</div>
+								{/if}
+							</div>
+						{/snippet}
+					</ImageFrame>
+
+					<div
+						class="absolute inset-0 flex items-end justify-center gap-2 rounded-lg bg-gradient-to-t from-black/70 via-transparent to-transparent p-2 transition-all duration-200 sm:pointer-fine:items-center sm:pointer-fine:bg-black/60 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100"
+					>
+						{#if allowPrimary && !image.is_primary}
+							<button
+								type="button"
+								class="btn btn-success btn-sm"
+								aria-label={$t('adventures.image_make_primary')}
+								onclick={() => image.id && makePrimaryImage(image.id)}
+								disabled={!image.id}
+							>
+								<Star class="h-4 w-4" />
+								{$t('adventures.image_make_primary')}
+							</button>
+						{/if}
+
+						<button
+							type="button"
+							class="btn btn-error btn-sm"
+							aria-label={$t('adventures.image_remove')}
+							onclick={() => removeImage(image)}
+							disabled={!image.id}
+						>
+							<TrashIcon class="h-4 w-4" />
+							{$t('adventures.image_remove')}
+						</button>
+					</div>
+				</div>
+			{/each}
+		</div>
+	{:else}
+		<div class="bg-base-200/50 rounded-lg p-8 text-center">
+			<div class="text-base-content/70 mb-2">{$t('adventures.no_images_uploaded_yet')}</div>
+			<div class="text-sm text-base-content/70">
+				{$t('adventures.upload_first_image')}
+			</div>
+		</div>
+	{/if}
+</EditorSection>

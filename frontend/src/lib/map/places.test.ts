@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	coordinatePlaceholderName,
-	nameAfterEnrichment,
+	exactAddress,
+	nameAtPoint,
 	placeFromSearchParams,
 	placeMapUrl,
 	placeToQuickAddPayload,
 	quickAddLocation,
 	quickAddLodging,
-	recommendationToQuickAddPayload
+	recommendationToQuickAddPayload,
+	viewAround
 } from './places';
 
 const place = {
@@ -80,11 +82,50 @@ describe('quick add payloads', () => {
 	});
 });
 
-describe('nameAfterEnrichment', () => {
-	it('keeps a chosen result name and only replaces a placeholder', () => {
-		expect(nameAfterEnrichment('Aachen', 'Rathaus Aachen')).toBe('Aachen');
-		expect(nameAfterEnrichment('Location at 50.7, 6.1', 'Rathaus Aachen')).toBe('Rathaus Aachen');
-		expect(nameAfterEnrichment('Location at 50.7, 6.1', '')).toBe('Location at 50.7, 6.1');
-		expect(nameAfterEnrichment(coordinatePlaceholderName(50.7, 6.1), 'Aachen')).toBe('Aachen');
+describe('nameAtPoint', () => {
+	it('is the place there, else the nearest name, its area, or the coordinates', () => {
+		const here = { display_name: 'Aachen, DE', location_name: 'Markt' };
+		expect(nameAtPoint({ ...here, place: { ...place, name: 'Rathaus' } }, 50.7, 6.1)).toBe(
+			'Rathaus'
+		);
+		expect(nameAtPoint(here, 50.7, 6.1)).toBe('Markt');
+		expect(nameAtPoint({ display_name: 'Aachen, DE' }, 50.7, 6.1)).toBe('Aachen, DE');
+		expect(nameAtPoint(null, 50.7, 6.1)).toBe(coordinatePlaceholderName(50.7, 6.1));
+	});
+});
+
+describe('exact address', () => {
+	const area = 'Île-de-France, FR';
+
+	it('keeps the street address, not the area around it', () => {
+		expect(exactAddress('45 Bd Raspail, 75006 Paris, France', area)).toBe(
+			'45 Bd Raspail, 75006 Paris, France'
+		);
+	});
+
+	it('uses the area when only coordinates were found, and those when there is nothing else', () => {
+		expect(exactAddress('48.8512, 2.3272', area)).toBe(area);
+		expect(exactAddress('', area)).toBe(area);
+		expect(exactAddress('48.8512, 2.3272', '')).toBe('48.8512, 2.3272');
+	});
+
+	it('is never longer than the server keeps', () => {
+		expect(exactAddress('a'.repeat(300))).toHaveLength(200);
+	});
+});
+
+describe('view around a trip', () => {
+	it('has none without points, and is close up on a single one', () => {
+		expect(viewAround([])).toBeNull();
+		expect(viewAround([[2.35, 48.85]])).toEqual({ center: [2.35, 48.85], zoom: 12 });
+	});
+
+	it('zooms out for points far apart', () => {
+		const view = viewAround([
+			[-74, 40],
+			[2, 48]
+		]);
+		expect(view?.center).toEqual([-36, 44]);
+		expect(view?.zoom).toBeLessThan(3);
 	});
 });

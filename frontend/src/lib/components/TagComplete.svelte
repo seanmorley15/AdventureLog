@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import CloseIcon from '~icons/mdi/close';
 
 	interface Props {
 		tags: string[] | undefined | null;
@@ -55,11 +56,12 @@
 </script>
 
 <div class="relative">
-	<div class="flex gap-2">
+	<div class="join w-full">
 		<input
 			type="text"
-			class="input w-full"
+			class="input join-item min-w-0 flex-1"
 			placeholder={$t('adventures.add_a_tag')}
+			aria-label={$t('adventures.add_a_tag')}
 			bind:value={inputVal}
 			onkeydown={(e) => {
 				if (e.key === 'Enter') {
@@ -68,45 +70,48 @@
 				}
 			}}
 		/>
-		<button type="button" class="btn btn-neutral" onclick={addActivity}
-			>{$t('adventures.add')}</button
-		>
+		<button type="button" class="btn btn-outline join-item h-auto" onclick={addActivity}>
+			{$t('adventures.add')}
+		</button>
 	</div>
 	{#if inputVal && filteredItems.length > 0}
-		<ul class="absolute z-10 w-full bg-base-100 shadow-lg max-h-60 overflow-auto">
-			<!-- svelte-ignore a11y_click_events_have_key_events -->
-			{#each filteredItems as item}
-				<!-- svelte-ignore a11y_click_events_have_key_events -->
-				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-				<li
-					class="p-2 hover:bg-base-200 cursor-pointer"
-					onclick={() => {
-						inputVal = item;
-						addActivity();
-					}}
-				>
-					{item}
+		<ul
+			class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+		>
+			{#each filteredItems as item (item)}
+				<li>
+					<button
+						type="button"
+						class="w-full cursor-pointer rounded-field px-3 py-2 text-left hover:bg-base-200"
+						onclick={() => {
+							inputVal = item;
+							addActivity();
+						}}
+					>
+						{item}
+					</button>
 				</li>
 			{/each}
 		</ul>
 	{/if}
 </div>
 
-<div class="mt-2">
-	<ul class="space-y-2">
-		{#if tags}
-			{#each tags as activity}
-				<li class="flex items-center justify-between bg-base-200 p-2 rounded-sm">
-					{activity}
-					<button
-						type="button"
-						class="btn btn-sm btn-error"
-						onclick={() => removeActivity(activity)}
-					>
-						{$t('adventures.remove')}
-					</button>
-				</li>
-			{/each}
-		{/if}
+{#if tags?.length}
+	<ul class="mt-2 flex flex-wrap gap-2">
+		{#each tags as tag (tag)}
+			<li
+				class="flex max-w-full items-center gap-1 rounded-field border border-base-300 bg-base-200 pl-3 text-sm"
+			>
+				<span class="truncate">{tag}</span>
+				<button
+					type="button"
+					class="btn btn-square btn-ghost btn-sm"
+					aria-label="{$t('adventures.remove')}: {tag}"
+					onclick={() => removeActivity(tag)}
+				>
+					<CloseIcon class="h-4 w-4" />
+				</button>
+			</li>
+		{/each}
 	</ul>
-</div>
+{/if}

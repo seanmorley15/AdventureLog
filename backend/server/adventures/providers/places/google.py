@@ -1,4 +1,4 @@
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
 
 import requests
 
@@ -24,7 +24,14 @@ DETAILS_FIELD_MASK = (
 )
 
 
-def search_places(query: str, api_key: str, max_results: int = 20) -> ProviderResult[List[Dict]]:
+def search_places(
+    query: str,
+    api_key: str,
+    max_results: int = 20,
+    near: Optional[Tuple[float, float]] = None,
+    language: Optional[str] = None,
+) -> ProviderResult[List[Dict]]:
+    """Places by name or address. ``near`` (lat, lon) puts those around a point first."""
     if not api_key:
         return ProviderResult(error="Google Maps API key not configured")
 
@@ -37,6 +44,12 @@ def search_places(query: str, api_key: str, max_results: int = 20) -> ProviderRe
         "textQuery": query,
         "maxResultCount": max_results,
     }
+    if near:
+        payload["locationBias"] = {
+            "circle": {"center": {"latitude": near[0], "longitude": near[1]}, "radius": 500.0}
+        }
+    if language:
+        payload["languageCode"] = language
 
     try:
         response = requests.post(SEARCH_URL, json=payload, headers=headers, timeout=(2, 5))

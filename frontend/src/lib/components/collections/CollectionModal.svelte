@@ -411,7 +411,12 @@
 						<!-- Description Field -->
 						<div class="flex flex-col">
 							<label class="field-label" for="description">{$t('adventures.description')}</label>
-							<MarkdownEditor bind:text={collection.description} editor_height="h-32" />
+							<MarkdownEditor
+								id="description"
+								label={$t('adventures.description')}
+								bind:text={collection.description}
+								editor_height="h-32"
+							/>
 						</div>
 
 						<!-- Link Field -->

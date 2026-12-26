@@ -99,6 +99,13 @@ class ReverseGeocodeSerializer(serializers.Serializer):
     city = serializers.CharField(allow_null=True)
     city_id = serializers.CharField(allow_null=True)
     city_visited = serializers.BooleanField()
+    address = serializers.CharField(
+        allow_null=True, required=False, help_text='The street address, when the point is on a street.'
+    )
+    place = PlaceSearchResultSerializer(
+        allow_null=True, required=False,
+        help_text='The place at the point itself, with its photos and website when a provider has them.',
+    )
     provider = serializers.CharField(required=False)
 
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { numberLabel } from '#lib/transportation.js';
 	import { t } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import { formatDistance } from '#lib';
@@ -263,7 +264,9 @@
 						{/if}
 					</p>
 					{#if leg.flight_number}
-						<p class="text-sm">{$t('story.flight')}: {leg.flight_number}</p>
+						<p class="text-sm">
+							{$t(numberLabel(leg.type, leg.flight_number)!)}: {leg.flight_number}
+						</p>
 					{/if}
 					{#if leg.price !== null && leg.price !== undefined}
 						<p class="text-sm">{money(leg.price, leg.price_currency)}</p>

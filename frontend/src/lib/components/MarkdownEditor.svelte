@@ -6,6 +6,8 @@
 	import type { IntegrationsResponse } from '#lib/integrations.js';
 
 	interface Props {
+		/** What the text is, for screen readers. */
+		label: string;
 		text?: string | null | undefined;
 		editor_height?: string;
 		id?: string;
@@ -16,6 +18,7 @@
 	}
 
 	let {
+		label,
 		text = $bindable(''),
 		editor_height = 'h-64',
 		id = undefined,
@@ -156,6 +159,7 @@
 	{#if !is_preview}
 		<textarea
 			{id}
+			aria-label={label}
 			class="{editor_height} w-full min-h-0 resize-y bg-transparent p-3 leading-relaxed text-base outline-none"
 			bind:value={text}
 			placeholder={$t('adventures.md_instructions')}
