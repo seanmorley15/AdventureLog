@@ -190,7 +190,7 @@
 					<p class="font-semibold truncate">
 						{sessionDeviceLabel(session.user_agent) || $t('settings.sessions_unknown_device')}
 					</p>
-					<p class="text-sm text-base-content/80">
+					<p class="text-sm text-base-content/70">
 						{session.ip} · {formatDisplayDate(
 							new Date(session.created_at * 1000).toISOString().split('T')[0],
 							dateFormat
@@ -244,7 +244,7 @@
 			</button>
 		{:else}
 			<button
-				class="btn btn-warning"
+				class="btn btn-outline"
 				onclick={onDisableMfa}
 				disabled={isDisablingMfa || mfaDisableNeedsReauth}
 			>
@@ -256,7 +256,7 @@
 		<div class="mt-4 p-4 bg-base-200 rounded-xl border border-warning/40 space-y-3 max-w-md">
 			<div>
 				<h3 class="font-semibold">{$t('settings.reauth_required_title')}</h3>
-				<p class="text-sm text-base-content/80 mt-1">
+				<p class="text-sm text-base-content/70 mt-1">
 					{$t('settings.reauth_required_disable_desc')}
 				</p>
 			</div>
@@ -282,7 +282,7 @@
 			</div>
 			<div class="flex gap-2 flex-wrap">
 				<button
-					class="btn btn-warning"
+					class="btn btn-primary"
 					onclick={onVerifyMfaDisablePassword}
 					disabled={!mfaDisablePassword || isVerifyingMfaDisablePassword}
 				>
@@ -313,7 +313,7 @@
 			<div class="flex items-center justify-between gap-4 flex-wrap">
 				<div>
 					<h3 class="font-semibold">{$t('settings.password_auth')}</h3>
-					<p class="text-sm text-base-content/80">
+					<p class="text-sm text-base-content/70">
 						{user.disable_password || socialProviders.some((p) => p.usage_required)
 							? $t('settings.password_login_disabled')
 							: $t('settings.password_login_enabled')}
@@ -379,7 +379,7 @@
 				<div class="flex items-center justify-between p-4 bg-base-200 rounded-xl gap-4">
 					<div class="min-w-0">
 						<p class="font-semibold truncate">{key.name}</p>
-						<p class="text-sm font-mono text-base-content/80">{key.key_prefix}…</p>
+						<p class="text-sm font-mono text-base-content/70">{key.key_prefix}…</p>
 					</div>
 					<button class="btn btn-outline btn-sm shrink-0" onclick={() => onDeleteApiKey(key)}>
 						{$t('api_keys.revoke')}

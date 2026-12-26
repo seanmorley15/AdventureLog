@@ -23,7 +23,7 @@ describe('ImpactDialog (collection delete)', () => {
 		const onconfirm = vi.fn(async () => true);
 		const onclose = vi.fn();
 		render(ImpactDialog, {
-			title: 'Delete Collection',
+			title: 'Delete collection',
 			description: 'Delete this collection?',
 			confirmLabel: 'Delete',
 			danger: true,
@@ -32,7 +32,7 @@ describe('ImpactDialog (collection delete)', () => {
 			onclose
 		});
 		await expect.element(page.getByText('They get a copy of 3 locations.')).toBeVisible();
-		await expect.element(page.getByRole('dialog', { name: 'Delete Collection' })).toBeVisible();
+		await expect.element(page.getByRole('dialog', { name: 'Delete collection' })).toBeVisible();
 		const del = page.getByRole('button', { name: 'Delete', exact: true });
 		await expect.element(del).toBeEnabled();
 		const el = (await del.element()) as HTMLButtonElement;
@@ -45,7 +45,7 @@ describe('ImpactDialog (collection delete)', () => {
 	it('keeps the button off while the preview is loading', async () => {
 		let release: (p: typeof preview) => void = () => {};
 		render(ImpactDialog, {
-			title: 'Delete Collection',
+			title: 'Delete collection',
 			confirmLabel: 'Delete',
 			load: () => new Promise((resolve) => (release = resolve)),
 			onconfirm: async () => true,
@@ -58,7 +58,7 @@ describe('ImpactDialog (collection delete)', () => {
 
 	it("shows the server's message when the preview is refused", async () => {
 		render(ImpactDialog, {
-			title: 'Delete Collection',
+			title: 'Delete collection',
 			confirmLabel: 'Delete',
 			load: async () => {
 				throw new PreviewError('Request was throttled.');
@@ -72,7 +72,7 @@ describe('ImpactDialog (collection delete)', () => {
 
 	it('says the translated message, not the raw error, when the request itself fails', async () => {
 		render(ImpactDialog, {
-			title: 'Delete Collection',
+			title: 'Delete collection',
 			confirmLabel: 'Delete',
 			load: async () => {
 				throw new TypeError('Failed to fetch');

@@ -259,7 +259,7 @@
 			{:else}
 				<div class="max-h-[60vh] overflow-y-auto mask-b-from-[calc(100%-1.5rem)] pb-5">
 					{#if shownNotifications.length > 0}
-						<h3 class="px-1 pt-1 text-xs font-semibold uppercase text-base-content/70">
+						<h3 class="px-1 pt-1 text-xs font-semibold text-base-content/70">
 							{$t('notifications.section_title')}
 						</h3>
 						<ul class="flex flex-col">
@@ -276,7 +276,7 @@
 					{/if}
 					{#if shownComments.length > 0}
 						{#if shownNotifications.length > 0}
-							<h3 class="px-1 pt-2 text-xs font-semibold uppercase text-base-content/70">
+							<h3 class="px-1 pt-2 text-xs font-semibold text-base-content/70">
 								{$t('notifications.comments_title')}
 							</h3>
 						{/if}

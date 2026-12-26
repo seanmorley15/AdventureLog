@@ -176,7 +176,7 @@ test('plan a trip to Paris', async ({ page }) => {
 	await test.step('take a place out of the trip without losing it', async () => {
 		await itemAction(planRow(planSection(page, 2), 'Café de Flore'), 'Remove…');
 		const dialog = page.getByRole('dialog', { name: 'Remove Café de Flore?' });
-		await dialog.getByRole('radio', { name: 'Remove from Collection' }).check();
+		await dialog.getByRole('radio', { name: 'Remove from collection' }).check();
 		await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
 		await expect(planSection(page, 2)).not.toContainText('Café de Flore');
 
@@ -209,7 +209,7 @@ test('plan a trip to Paris', async ({ page }) => {
 		await openTab('Calendar');
 		await expect(page.getByText('Hôtel Lutetia').first()).toBeVisible();
 
-		await openTab('All Items');
+		await openTab('All items');
 		for (const name of ['Eiffel Tower', 'Louvre', 'Hôtel Lutetia']) {
 			await expect(page.getByText(name).first()).toBeVisible();
 		}

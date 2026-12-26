@@ -22,7 +22,7 @@
 	title={$t('visits.delete_visit_title')}
 	onClose={onclose}
 >
-	<p class="text-base-content/80">{$t('visits.last_traveler_warning')}</p>
+	<p class="text-base-content/70">{$t('visits.last_traveler_warning')}</p>
 	{#snippet footer({ close })}
 		<button type="button" class="btn btn-outline" onclick={close}>{$t('adventures.cancel')}</button>
 		<button type="button" class="btn btn-error" onclick={onconfirm}>

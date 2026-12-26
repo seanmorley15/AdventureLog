@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from 'svelte-i18n';
 	import type { Component } from 'svelte';
 	import ImageDisplayModal from './ImageDisplayModal.svelte';
 	import ImageFrame from './ImageFrame.svelte';
@@ -97,7 +98,7 @@
 						changeSlide('prev');
 					}}
 					class="btn btn-circle btn-xs absolute start-2 top-1/2 -translate-y-1/2 border-none bg-base-100/85 text-base-content shadow-sm backdrop-blur-sm"
-					aria-label="Previous image"
+					aria-label={$t('adventures.previous_image')}
 				>
 					<ChevronLeft class="h-4 w-4" />
 				</button>
@@ -110,7 +111,7 @@
 						changeSlide('next');
 					}}
 					class="btn btn-circle btn-xs absolute end-2 top-1/2 -translate-y-1/2 border-none bg-base-100/85 text-base-content shadow-sm backdrop-blur-sm"
-					aria-label="Next image"
+					aria-label={$t('adventures.next_image')}
 				>
 					<ChevronRight class="h-4 w-4" />
 				</button>

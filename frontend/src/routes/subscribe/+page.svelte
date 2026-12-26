@@ -326,7 +326,7 @@
 						>
 							<div class="flex flex-wrap items-end gap-3 mb-4">
 								<div>
-									<p class="text-sm text-base-content/70 uppercase tracking-wide font-medium">
+									<p class="text-sm text-base-content/70 font-medium">
 										{$t('billing.monthly_price')}
 									</p>
 									<p class="text-4xl font-bold text-primary">
@@ -346,7 +346,7 @@
 										<div class="p-1.5 bg-base-100 rounded-lg shadow-xs">
 											<feature.icon class="w-4 h-4 text-primary" />
 										</div>
-										<span class="text-sm text-base-content/80 pt-0.5">{$t(feature.key)}</span>
+										<span class="text-sm text-base-content/70 pt-0.5">{$t(feature.key)}</span>
 									</li>
 								{/each}
 							</ul>
@@ -565,7 +565,7 @@
 									class="flex items-start gap-2 p-4 bg-success/10 rounded-xl border border-success/20"
 								>
 									<CheckCircle class="w-5 h-5 text-success shrink-0 mt-0.5" />
-									<p class="text-sm text-base-content/80">{$t('billing.active_description')}</p>
+									<p class="text-sm text-base-content/70">{$t('billing.active_description')}</p>
 								</div>
 							{/if}
 						</div>

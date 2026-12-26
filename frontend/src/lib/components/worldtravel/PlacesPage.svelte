@@ -250,7 +250,7 @@
 					<Info class="h-4 w-4" />
 					{$t('worldtravel.about_name', { values: { name: title } })}
 				</summary>
-				<p class="mt-2 max-w-prose text-sm leading-relaxed text-base-content/80">{description}</p>
+				<p class="mt-2 max-w-prose text-sm leading-relaxed text-base-content/70">{description}</p>
 			</details>
 		{/if}
 
@@ -290,7 +290,7 @@
 								: 'worldtravel.mark_as_visited',
 							{ values: { name: place.name } }
 						)}
-						<li class="-mb-px flex min-h-13 items-stretch border-b border-base-300/70 py-0.5">
+						<li class="-mb-px flex min-h-13 items-stretch border-b border-base-300 py-0.5">
 							{#if href}
 								{#if isTerritory(place)}
 									<!-- Its visits are marked on its own page, which the row opens. -->

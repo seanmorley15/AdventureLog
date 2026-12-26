@@ -444,6 +444,15 @@ body {
 		min-height: var(--size);
 	}
 
+	/* daisyUI goes down to 10 and 11 px here. */
+	:where(.badge-xs) {
+		font-size: 0.75rem;
+	}
+
+	:where(.btn-xs) {
+		--fontsize: 0.75rem;
+	}
+
 	/* Square, so it does not read as a radio button. */
 	:where(.checkbox) {
 		border-radius: 0.25rem;

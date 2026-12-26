@@ -45,7 +45,7 @@
 	{/if}
 
 	{#if links.length > 0}
-		<div class="mt-5 space-y-2 border-t border-base-300/70 pt-4">
+		<div class="mt-5 space-y-2 border-t border-base-300 pt-4">
 			<p class="text-sm font-semibold">{$t('adventures.links')}</p>
 			<div class="flex flex-wrap gap-2">
 				{#each links as link}

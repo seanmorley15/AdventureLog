@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateInput from '#lib/components/shared/DateInput.svelte';
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type {
@@ -233,7 +234,7 @@
 					'flex items-center gap-2 rounded-xl border px-3 py-2.5',
 					continuation
 						? 'border-dashed border-base-300 bg-base-100/70'
-						: 'border-base-300/80 bg-base-100 shadow-sm'
+						: 'border-base-300 bg-base-100 shadow-sm'
 				]}
 			>
 				<div
@@ -281,7 +282,7 @@
 
 		{#each activities as activity (activity.id)}
 			<div
-				class="flex flex-col gap-2 rounded-xl border border-base-300/80 bg-base-100 px-3 py-2.5 shadow-sm"
+				class="flex flex-col gap-2 rounded-xl border border-base-300 bg-base-100 px-3 py-2.5 shadow-sm"
 			>
 				<div class="flex items-center gap-2">
 					<div
@@ -388,15 +389,17 @@
 						}}
 					>
 						<label class="text-sm" for={`date-${activity.id}`}>{$t('itinerary.visit_date')}</label>
-						<input
+						<DateInput
 							id={`date-${activity.id}`}
-							type="date"
-							class="input input-sm"
+							size="sm"
+							class="w-40!"
 							bind:value={visitDate}
 							max={markableDate}
-							required
+							clearable={false}
 						/>
-						<button type="submit" class="btn btn-sm btn-primary">{$t('itinerary.log')}</button>
+						<button type="submit" class="btn btn-sm btn-primary" disabled={!visitDate}
+							>{$t('itinerary.log')}</button
+						>
 					</form>
 				{/if}
 			</div>

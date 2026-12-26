@@ -60,7 +60,7 @@
 	{@const invites = item === collections && pendingInviteCount > 0}
 	<a
 		href={item.path}
-		class={['min-w-0', current ? 'font-semibold text-primary' : 'text-base-content/80']}
+		class={['min-w-0', current ? 'font-semibold text-primary' : 'text-base-content/70']}
 		aria-current={current ? 'page' : undefined}
 		aria-label={invites
 			? `${$t(item.label)} (${pendingInviteCount} ${$t('invites.pending_invites')})`

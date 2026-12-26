@@ -67,7 +67,7 @@
 		{$t('collection.add_to_collection_ellipsis')}
 	</button>
 	{#if onremove}
-		<button type="button" class="btn btn-warning btn-sm" disabled={count === 0} onclick={onremove}>
+		<button type="button" class="btn btn-outline btn-sm" disabled={count === 0} onclick={onremove}>
 			{$t('collection.remove_from_this_collection')}
 		</button>
 	{/if}

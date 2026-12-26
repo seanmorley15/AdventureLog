@@ -503,7 +503,7 @@
 						<ul class="space-y-2">
 							{#each location.visits.slice(0, 5) as visit}
 								<li
-									class="flex items-center justify-between gap-2 text-xs text-base-content/80 bg-base-200/60 rounded-lg px-3 py-2"
+									class="flex items-center justify-between gap-2 text-xs text-base-content/70 bg-base-200/60 rounded-lg px-3 py-2"
 								>
 									<span>
 										{#if visit.start_date}
@@ -551,7 +551,7 @@
 							{@html renderMarkdown(descriptionText)}
 						</article>
 					{:else if descriptionIsLong}
-						<p class="text-sm text-base-content/80 leading-relaxed whitespace-pre-wrap">
+						<p class="text-sm text-base-content/70 leading-relaxed whitespace-pre-wrap">
 							{descriptionPreview}
 						</p>
 					{:else}

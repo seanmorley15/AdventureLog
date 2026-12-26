@@ -216,7 +216,7 @@
 	<div class="grid gap-4 mb-6">
 		<!-- File Upload -->
 		<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
-			<h4 class="font-medium mb-3 text-base-content/80">
+			<h4 class="font-medium mb-3 text-base-content/70">
 				{$t('adventures.upload_attachment')}
 			</h4>
 			<div class="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -263,23 +263,23 @@
 				<div class="relative group">
 					{#if attachmentToEdit?.id === attachment.id}
 						<!-- Edit Mode -->
-						<div class="bg-warning/10 p-4 rounded-lg border border-warning/30">
+						<div class="bg-base-200/40 p-4 rounded-lg border border-primary/40">
 							<div class="flex items-center gap-2 mb-3">
-								<EditIcon class="w-4 h-4 text-warning" />
-								<span class="text-sm font-medium">Editing</span>
+								<EditIcon class="w-4 h-4 text-primary" />
+								<span class="text-sm font-medium">{$t('adventures.rename_attachment')}</span>
 							</div>
 							<input
 								type="text"
 								bind:value={editingAttachmentName}
 								class="input input-sm w-full mb-3"
-								placeholder="Attachment name"
+								placeholder={$t('adventures.attachment_name')}
 							/>
 							<div class="flex gap-2">
-								<button class="btn btn-success btn-xs flex-1" onclick={saveAttachmentEdit}>
+								<button class="btn btn-primary btn-sm flex-1" onclick={saveAttachmentEdit}>
 									<CheckIcon class="w-3 h-3" />
-									Save
+									{$t('notes.save')}
 								</button>
-								<button class="btn btn-ghost btn-xs flex-1" onclick={cancelEditingAttachment}>
+								<button class="btn btn-ghost btn-sm flex-1" onclick={cancelEditingAttachment}>
 									<CloseIcon class="w-3 h-3" />
 									{$t('adventures.cancel')}
 								</button>
@@ -287,9 +287,7 @@
 						</div>
 					{:else}
 						<!-- Normal Display -->
-						<div
-							class="bg-base-200/40 p-4 rounded-lg border border-base-300 hover:border-base-300 transition-colors"
-						>
+						<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
 							<div class="flex items-center gap-3 mb-2">
 								<div class="p-2 bg-primary/10 rounded-sm flex items-center justify-center">
 									<FileIcon class="w-4 h-4 text-primary" />
@@ -301,7 +299,7 @@
 											target="_blank"
 											rel="noopener noreferrer"
 											class="block font-medium truncate hover:underline underline-offset-2"
-											aria-label="Open attachment in new tab">{attachment.name}</a
+											aria-label={$t('adventures.open_in_new_tab')}>{attachment.name}</a
 										>
 									{:else}
 										<div class="font-medium truncate">{attachment.name}</div>
@@ -320,25 +318,27 @@
 										href={attachment.file}
 										target="_blank"
 										rel="noopener noreferrer"
-										class="btn btn-xs btn-square neutral-200 hover:bg-neutral-300 text-base-content tooltip tooltip-top"
-										data-tip="Open in new tab"
-										aria-label="Open attachment in new tab"
+										class="btn btn-ghost btn-sm btn-square tooltip tooltip-top"
+										data-tip={$t('adventures.open_in_new_tab')}
+										aria-label={$t('adventures.open_in_new_tab')}
 									>
 										<LaunchIcon class="w-4 h-4" />
 									</a>
 								{/if}
 								<button
 									type="button"
-									class="btn btn-warning btn-xs btn-square tooltip tooltip-top"
-									data-tip="Edit Name"
+									class="btn btn-ghost btn-sm btn-square tooltip tooltip-top"
+									data-tip={$t('adventures.rename_attachment')}
+									aria-label={$t('adventures.rename_attachment')}
 									onclick={() => startEditingAttachment(attachment)}
 								>
 									<EditIcon class="w-4 h-4" />
 								</button>
 								<button
 									type="button"
-									class="btn btn-error btn-xs btn-square tooltip tooltip-top"
-									data-tip="Remove Attachment"
+									class="btn btn-ghost btn-sm btn-square text-error tooltip tooltip-top"
+									data-tip={$t('adventures.remove_attachment')}
+									aria-label={$t('adventures.remove_attachment')}
 									onclick={() => removeAttachment(attachment.id)}
 								>
 									<TrashIcon class="w-4 h-4" />

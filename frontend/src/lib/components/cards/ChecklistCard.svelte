@@ -303,7 +303,7 @@
 								type="button"
 								onclick={() => toggleItemStatus(item.id)}
 								disabled={updatingItemId === item.id}
-								class="flex w-full items-center gap-2 rounded-lg px-2 py-1 text-start text-sm text-base-content/80 transition-colors hover:bg-base-200 disabled:opacity-60"
+								class="flex w-full items-center gap-2 rounded-lg px-2 py-1 text-start text-sm text-base-content/70 transition-colors hover:bg-base-200 disabled:opacity-60"
 							>
 								{#if updatingItemId === item.id}
 									<span class="loading loading-spinner loading-xs text-primary"></span>

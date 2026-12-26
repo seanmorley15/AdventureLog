@@ -503,7 +503,7 @@
 													src={country.flag_url}
 													alt=""
 													loading="lazy"
-													class="h-4 w-6 rounded-xs border border-base-300/50 object-cover"
+													class="h-4 w-6 rounded-xs border border-base-300 object-cover"
 												/>
 											{/each}
 										</span>
@@ -528,7 +528,7 @@
 													src={country.flag_url}
 													alt=""
 													loading="lazy"
-													class="h-6 w-9 shrink-0 rounded-xs border border-base-300/50 object-cover"
+													class="h-6 w-9 shrink-0 rounded-xs border border-base-300 object-cover"
 												/>
 												<span class="min-w-0 wrap-anywhere">
 													<span class="font-medium">{country.name}</span>

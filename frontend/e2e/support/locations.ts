@@ -13,12 +13,12 @@ export type NewLocation = {
 	image?: string;
 };
 
-/** Open the "New Location" wizard from the locations page. */
+/** Open the "New location" wizard from the locations page. */
 export async function openNewLocation(page: Page): Promise<Locator> {
 	await page.goto('/locations');
 	// The floating "+" is on the page whether or not there are locations, and opens the form.
 	await page.getByRole('button', { name: 'Create new location', exact: true }).click();
-	const dialog = page.getByRole('dialog', { name: 'New Location' });
+	const dialog = page.getByRole('dialog', { name: 'New location' });
 	await expect(dialog).toBeVisible();
 	return dialog;
 }
@@ -31,7 +31,7 @@ async function chooseCategory(dialog: Locator, name: string) {
 		await existing.click();
 	} else {
 		await dialog.getByRole('button', { name: 'New category' }).click();
-		await dialog.getByRole('textbox', { name: 'Category Name' }).fill(name);
+		await dialog.getByRole('textbox', { name: 'Category name' }).fill(name);
 		await dialog.getByRole('button', { name: 'Add', exact: true }).first().click();
 	}
 	await expect(dialog.getByRole('button', { name: /Category/ }).first()).toContainText(name);
@@ -80,7 +80,7 @@ export async function createLocationThroughWizard(page: Page, dialog: Locator, d
 	await saved;
 
 	// Media
-	await expect(dialog.getByRole('heading', { name: 'Image Management' })).toBeVisible();
+	await expect(dialog.getByRole('heading', { name: 'Photos' })).toBeVisible();
 	if (data.image) {
 		await dialog.locator('input[type="file"]').first().setInputFiles(data.image);
 		await expect(dialog.getByRole('img', { name: /./ }).first()).toBeVisible();
@@ -88,15 +88,15 @@ export async function createLocationThroughWizard(page: Page, dialog: Locator, d
 	await dialog.getByRole('button', { name: 'Continue' }).click();
 
 	// Visits
-	await expect(dialog.getByRole('heading', { name: 'Add Visit' })).toBeVisible();
+	await expect(dialog.getByRole('heading', { name: 'Add visit' })).toBeVisible();
 	if (data.visit) {
-		const start = dialog.getByRole('textbox', { name: 'Start Date' });
+		const start = dialog.getByRole('textbox', { name: 'Start date' });
 		await start.fill(data.visit.start);
-		// The date is parsed when the field loses focus, which is what enables "Add Visit".
+		// The date is parsed when the field loses focus, which is what enables "Add visit".
 		await start.press('Tab');
 		if (data.visit.notes)
 			await dialog.getByRole('textbox', { name: 'Notes' }).fill(data.visit.notes);
-		await dialog.getByRole('button', { name: 'Add Visit' }).last().click();
+		await dialog.getByRole('button', { name: 'Add visit' }).last().click();
 		await expect(dialog.getByRole('heading', { name: 'Visits (1)' })).toBeVisible();
 	}
 	await dialog.getByRole('button', { name: 'Done' }).click();

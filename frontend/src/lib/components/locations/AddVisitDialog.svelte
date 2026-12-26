@@ -147,7 +147,7 @@
 				<span class="field-label">{$t('adventures.photos')}</span>
 				<button
 					type="button"
-					class="mt-1 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-base-content/30 px-4 py-4 text-sm font-medium text-base-content/80 transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary disabled:opacity-50"
+					class="mt-1 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-base-content/30 px-4 py-4 text-sm font-medium text-base-content/70 transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary disabled:opacity-50"
 					disabled={!ready || saving}
 					onclick={() => save(true)}
 				>

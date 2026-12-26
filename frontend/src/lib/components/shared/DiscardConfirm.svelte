@@ -101,7 +101,7 @@
 				<h2 id="discard-changes-title" class="card-title">
 					{$t('adventures.discard_changes_title')}
 				</h2>
-				<p id="discard-changes-body" class="text-base-content/80">{body}</p>
+				<p id="discard-changes-body" class="text-base-content/70">{body}</p>
 				<div class="card-actions justify-end">
 					<button
 						bind:this={keepButton}

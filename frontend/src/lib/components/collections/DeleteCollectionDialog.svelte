@@ -64,7 +64,7 @@
 		{#if rows.length > 0}
 			<div class="mb-3 text-sm" data-testid="collection-delete-counts">
 				<p class="font-medium">{$t('adventures.delete_collection_will_delete')}</p>
-				<ul class="mt-1 list-inside list-disc text-base-content/80">
+				<ul class="mt-1 list-inside list-disc text-base-content/70">
 					{#each rows as row (row.message)}
 						<li>{$t(row.message, { values: { count: row.count } })}</li>
 					{/each}

@@ -206,7 +206,7 @@
 {#if bare}
 	<Calendar bind:this={calendar} {plugins} {options} />
 {:else}
-	<div class="rounded-2xl border border-base-300/60 bg-base-100 overflow-hidden">
+	<div class="rounded-2xl border border-base-300 bg-base-100 overflow-hidden">
 		<Calendar bind:this={calendar} {plugins} {options} />
 	</div>
 {/if}

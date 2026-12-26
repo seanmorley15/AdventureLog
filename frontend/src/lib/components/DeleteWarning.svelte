@@ -53,7 +53,7 @@
 	tone={is_delete ? 'error' : is_warning ? 'warning' : 'primary'}
 	onClose={() => dispatch('close')}
 >
-	<p class="whitespace-pre-line text-base-content/80">{description}</p>
+	<p class="whitespace-pre-line text-base-content/70">{description}</p>
 	{#if confirm_text !== undefined}
 		<label class="field-label mt-4" for="{uid}-confirm">{confirm_label}</label>
 		<!-- svelte-ignore a11y_autofocus -->

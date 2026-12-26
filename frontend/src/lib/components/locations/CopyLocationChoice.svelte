@@ -24,7 +24,7 @@
 	title={$t('adventures.copy_to_my_locations')}
 	onClose={onclose}
 >
-	<p class="mb-4 text-base-content/80">
+	<p class="mb-4 text-base-content/70">
 		{$t('copy_location.you_have_visits', { values: { count: visitCount } })}
 	</p>
 	<div class="flex flex-col gap-3">

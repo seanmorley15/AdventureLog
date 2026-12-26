@@ -1329,11 +1329,11 @@
 				aria-hidden={!sidebarOpen}
 			></label>
 			<div
-				class="map-controls-panel w-80 h-full bg-base-100/95 backdrop-blur-xl flex flex-col overflow-hidden lg:overflow-visible border-base-300/80 lg:border"
+				class="map-controls-panel w-80 h-full bg-base-100/95 backdrop-blur-xl flex flex-col overflow-hidden lg:overflow-visible border-base-300 lg:border"
 			>
 				<button
 					type="button"
-					class="map-controls-toggle hidden lg:grid place-items-center h-10 w-8 bg-base-100/95 backdrop-blur-xl border border-base-300/80 border-s-0 rounded-e-xl text-base-content/70 hover:text-base-content hover:bg-base-200/80"
+					class="map-controls-toggle hidden lg:grid place-items-center h-10 w-8 bg-base-100/95 backdrop-blur-xl border border-base-300 border-s-0 rounded-e-xl text-base-content/70 hover:text-base-content hover:bg-base-200/80"
 					onclick={() => (sidebarCollapsed = !sidebarCollapsed)}
 					aria-expanded={!sidebarCollapsed}
 					aria-controls="map-controls-panel-body"
@@ -1587,7 +1587,7 @@
 					>
 						{#if recLoading}
 							<div
-								class="flex items-center gap-2 rounded-full border border-base-300/80 bg-base-100/95 px-3 py-2 shadow-lg backdrop-blur-md"
+								class="flex items-center gap-2 rounded-full border border-base-300 bg-base-100/95 px-3 py-2 shadow-lg backdrop-blur-md"
 							>
 								<span class="loading loading-spinner loading-sm text-primary"></span>
 								<span class="text-sm font-medium">{$t('map.searching_nearby')}</span>

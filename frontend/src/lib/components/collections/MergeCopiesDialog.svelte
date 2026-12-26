@@ -114,7 +114,7 @@
 </script>
 
 <AppDialog size="sm" icon={CallMerge} title={$t('merge_copies.title')} {busy} onClose={onclose}>
-	<p class="mb-3 text-base-content/80">{$t('merge_copies.intro')}</p>
+	<p class="mb-3 text-base-content/70">{$t('merge_copies.intro')}</p>
 	{#if phase === 'checking'}
 		<p class="flex items-center gap-2 py-2 text-sm text-base-content/70">
 			<span class="loading loading-spinner loading-sm"></span>

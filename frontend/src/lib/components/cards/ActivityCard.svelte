@@ -59,7 +59,7 @@
 		`${getElevation(measurementSystem, meters)}${elevationUnit}`;
 </script>
 
-<div class="rounded-lg border border-base-300/50 bg-base-200/50 p-4">
+<div class="rounded-lg border border-base-300 bg-base-200/50 p-4">
 	<div class="mb-3 flex items-start justify-between">
 		<div class="min-w-0 flex-1">
 			<div class="mb-2 flex items-center gap-2">
@@ -138,7 +138,7 @@
 
 	<ElevationProfile {profile} {measurementSystem} class="mb-3" />
 
-	<div class="space-y-2 text-xs text-base-content/80">
+	<div class="space-y-2 text-xs text-base-content/70">
 		{#if activity.elapsed_time || activity.rest_time}
 			<div class="flex items-center gap-1">
 				<ClockIcon class="h-3 w-3" />
@@ -217,7 +217,7 @@
 		{/if}
 
 		{#if activity.start_date}
-			<div class="border-t border-base-300/50 pt-2">
+			<div class="border-t border-base-300 pt-2">
 				<div>
 					{$t('activities.started')}: {formatDateInTimezone(
 						activity.start_date,
@@ -234,7 +234,7 @@
 		{/if}
 
 		{#if activity.gpx_file}
-			<div class="flex items-center gap-1 border-t border-base-300/50 pt-2">
+			<div class="flex items-center gap-1 border-t border-base-300 pt-2">
 				<FileIcon class="h-3 w-3" />
 				<a href={activity.gpx_file} target="_blank" class="link link-primary text-xs">
 					{$t('adventures.view_gpx')}

@@ -29,7 +29,7 @@
 	}
 </script>
 
-<div class="rounded-lg border border-base-300/80 bg-base-200/40 px-3 py-2 space-y-1">
+<div class="rounded-lg border border-base-300 bg-base-200/40 px-3 py-2 space-y-1">
 	<p class="text-xs font-medium text-base-content/70 mb-1">
 		{$t('auth.password_requirements_title')}
 	</p>

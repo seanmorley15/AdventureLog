@@ -42,7 +42,7 @@ test('select several locations, add them to another collection and remove them f
 	await page.getByRole('button', { name: 'Add to collection…' }).click();
 	const picker = page
 		.getByRole('dialog')
-		.filter({ has: page.getByRole('heading', { name: 'Add to Collection' }) });
+		.filter({ has: page.getByRole('heading', { name: 'Add to collection' }) });
 	await picker.getByRole('checkbox', { name: `Target ${suffix}` }).check();
 	await expect(picker.getByRole('checkbox', { checked: true })).toHaveCount(1);
 	await picker.getByRole('button', { name: 'Done' }).click();
@@ -74,8 +74,8 @@ test('select locations in the list and put them in a new collection', async ({ p
 	for (const name of names) await page.getByRole('checkbox', { name: `Select ${name}` }).check();
 	await page.getByRole('button', { name: 'Add to collection…' }).click();
 
-	const picker = page.getByRole('dialog', { name: 'Add to Collection' });
-	await picker.getByRole('button', { name: 'New Collection' }).click();
+	const picker = page.getByRole('dialog', { name: 'Add to collection' });
+	await picker.getByRole('button', { name: 'New collection' }).click();
 	await picker.getByRole('textbox', { name: 'Name of the new collection' }).fill(`Filed ${suffix}`);
 	await picker.getByRole('button', { name: 'Create', exact: true }).click();
 	await expect(picker.getByRole('checkbox', { name: `Filed ${suffix}` })).toBeChecked();

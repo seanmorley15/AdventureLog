@@ -35,7 +35,7 @@ test('the minimum rating filter hides lower-rated and unrated places', async ({ 
 	await page.goto(`/collections/${folder.id}?view=all`);
 	await expect(page.getByText('Three Star Cafe').first()).toBeVisible();
 
-	await page.getByRole('button', { name: 'Show Filters' }).click();
+	await page.getByRole('button', { name: 'Show filters' }).click();
 	await page.getByRole('button', { name: '4★+' }).click();
 
 	await expect(page.getByText('Four Star Museum').first()).toBeVisible();

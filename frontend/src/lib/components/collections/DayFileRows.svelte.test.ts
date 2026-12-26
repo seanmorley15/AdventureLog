@@ -71,7 +71,7 @@ describe('DayFileRows Log visit', () => {
 			// An undated trip asks which date to log.
 			setup([collaborators[0]], 'Pacific/Auckland', false);
 			await userEvent.click(page.getByRole('button', { name: en.itinerary.log_visit }));
-			await expect.element(page.getByLabelText(en.itinerary.visit_date)).toHaveValue('2026-03-02');
+			await expect.element(page.getByLabelText(en.itinerary.visit_date)).toHaveValue('Mar 2, 2026');
 		} finally {
 			vi.useRealTimers();
 		}

@@ -51,7 +51,7 @@
 	{busy}
 	onClose={onclose}
 >
-	<p class="mb-3 text-base-content/80">
+	<p class="mb-3 text-base-content/70">
 		{$t('share.add_to_visits_choose', { values: { name } })}
 	</p>
 	<VisitChecklist {visits} bind:selected legend={$t('share.add_to_visits_title')} />

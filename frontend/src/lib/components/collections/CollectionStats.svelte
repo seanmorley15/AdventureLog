@@ -711,10 +711,21 @@
 								innerRadius={0.62}
 								padAngle={0.02}
 								cRange={chartColors}
-								legend
 								class="h-full"
 							/>
 						</div>
+						<!-- The chart's own legend is one line and ran out of a narrow card. -->
+						<ul class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
+							{#each itemMix as row, index (row.key)}
+								<li class="flex items-center gap-1.5">
+									<span
+										class="h-3 w-3 rounded-full"
+										style:background={chartColors[index % chartColors.length]}
+									></span>
+									{row.label}
+								</li>
+							{/each}
+						</ul>
 					</div>
 				</section>
 			{/if}

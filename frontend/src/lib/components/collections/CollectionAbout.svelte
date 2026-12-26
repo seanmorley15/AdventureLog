@@ -28,7 +28,7 @@
 		</div>
 	{:else}
 		<p
-			class="line-clamp-2 text-sm wrap-anywhere text-base-content/80"
+			class="line-clamp-2 text-sm wrap-anywhere text-base-content/70"
 			{@attach (node) => {
 				void summary;
 				const measure = () => (cut = node.scrollHeight > node.clientHeight + 1);

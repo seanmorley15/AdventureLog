@@ -405,7 +405,7 @@
 							<h2 class="mt-1 text-3xl font-bold leading-tight">{chapter.name}</h2>
 						{/if}
 						{#if chapter.description}
-							<div class="prose mt-3 max-w-none text-base-content/80">
+							<div class="prose mt-3 max-w-none text-base-content/70">
 								{@html markdown(chapter.description)}
 							</div>
 						{/if}

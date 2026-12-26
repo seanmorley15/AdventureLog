@@ -55,13 +55,13 @@
 	}
 </script>
 
-<section class="relative overflow-hidden border-b border-base-300/60 bg-base-100">
+<section class="relative overflow-hidden border-b border-base-300 bg-base-100">
 	<div
 		class="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-secondary/10"
 	></div>
 	<div class="relative mx-auto max-w-6xl px-4 pb-6 pt-8 sm:px-6 sm:pt-12">
 		<div
-			class="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-end sm:text-start"
+			class="flex flex-col items-center gap-5 text-center sm:flex-row sm:flex-wrap sm:items-center sm:text-start lg:flex-nowrap lg:items-end"
 		>
 			<!-- A fixed box: a photo ignores size classes on the image itself. -->
 			<div
@@ -75,9 +75,10 @@
 				/>
 			</div>
 
-			<div class="min-w-0 flex-1 space-y-2">
+			<!-- The buttons go under the name until all three fit in a row. -->
+			<div class="max-w-full min-w-0 space-y-2 sm:basis-[calc(100%-9rem)] lg:flex-1">
 				<div>
-					<h1 class="truncate text-3xl font-bold tracking-tight sm:text-4xl">{fullName}</h1>
+					<h1 class="text-3xl font-bold tracking-tight wrap-anywhere sm:text-4xl">{fullName}</h1>
 					<p class="text-base-content/70">@{profile.username}</p>
 				</div>
 
@@ -169,7 +170,7 @@
 					]}
 					{#each tiles as tile}
 						<div
-							class="flex items-center gap-3 rounded-box border border-base-300/60 bg-base-100/80 p-3 backdrop-blur"
+							class="flex items-center gap-3 rounded-box border border-base-300 bg-base-100/80 p-3 backdrop-blur"
 						>
 							<div class="rounded-lg bg-primary/10 p-2 text-primary">
 								<tile.icon class="h-5 w-5" />

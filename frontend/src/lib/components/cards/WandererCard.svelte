@@ -158,7 +158,7 @@
 			<button
 				class="btn btn-primary btn-xs tooltip tooltip-top"
 				onclick={() => dispatch('link', trail)}
-				aria-label="Link Trail to Activity"
+				aria-label={$t('wanderer.link_trail')}
 			>
 				<LinkIcon class="w-3 h-3" />
 			</button>

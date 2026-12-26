@@ -1003,7 +1003,7 @@
 					</p>
 					{#each GROUP_SECTIONS as section (section.title)}
 						<div class="space-y-2">
-							<p class="text-xs font-semibold uppercase tracking-wide text-base-content/70">
+							<p class="text-xs font-semibold text-base-content/70">
 								{$t(section.title)}
 							</p>
 							{#each section.groups as group (group)}

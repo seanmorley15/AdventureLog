@@ -126,7 +126,7 @@
 	</div>
 
 	<div
-		class="min-h-0 flex-1 overflow-hidden rounded-2xl border border-base-300/70 bg-base-100 shadow-sm"
+		class="min-h-0 flex-1 overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm"
 	>
 		{#if story}
 			<CollectionStory collection={story} {dateFormat} {shareUrl} embedded />

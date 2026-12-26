@@ -13,8 +13,8 @@ export async function typeDate(field: Locator, value: string) {
  */
 export async function openNewCollection(page: Page): Promise<Locator> {
 	await page.goto('/collections');
-	await page.getByRole('button', { name: 'New Collection' }).first().click();
-	const dialog = page.getByRole('dialog', { name: 'New Collection' });
+	await page.getByRole('button', { name: 'New collection' }).first().click();
+	const dialog = page.getByRole('dialog', { name: 'New collection' });
 	await expect(dialog).toBeVisible();
 	return dialog;
 }
@@ -43,8 +43,8 @@ export async function createTrip(
 		await dialog.getByRole('textbox', { name: 'Description' }).fill(trip.description);
 	}
 	await dialog.getByRole('button', { name: /^Trip Planned/ }).click();
-	await typeDate(dialog.getByRole('textbox', { name: 'Start Date' }), trip.start);
-	await typeDate(dialog.getByRole('textbox', { name: 'End Date' }), trip.end);
+	await typeDate(dialog.getByRole('textbox', { name: 'Start date' }), trip.start);
+	await typeDate(dialog.getByRole('textbox', { name: 'End date' }), trip.end);
 	await dialog.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(dialog).toBeHidden();
 	return expectNewCollectionPage(page, trip.name);
@@ -121,7 +121,7 @@ export async function addChecklist(
 	await chooseFromAddMenu(section, 'Checklist');
 	const dialog = page.getByRole('dialog').last();
 	await dialog.getByRole('textbox', { name: 'Name *' }).fill(checklist.name);
-	const input = dialog.getByRole('textbox', { name: 'Add New Item' });
+	const input = dialog.getByRole('textbox', { name: 'Add new item' });
 	for (const item of checklist.items) {
 		await input.fill(item);
 		await dialog.getByRole('button', { name: 'Add', exact: true }).click();
@@ -148,7 +148,7 @@ function dialogWithHeading(page: Page, heading: string) {
 
 /** The last wizard step of lodging and transportation is Media: nothing to add, so finish. */
 async function finishMediaStep(dialog: Locator) {
-	await expect(dialog.getByRole('heading', { name: 'Image Management' })).toBeVisible();
+	await expect(dialog.getByRole('heading', { name: 'Photos' })).toBeVisible();
 	await dialog
 		.getByRole('button', { name: /^(Done|Continue)$/ })
 		.last()
@@ -158,7 +158,7 @@ async function finishMediaStep(dialog: Locator) {
 /** Create a brand-new place directly in a day (the full location wizard, from the day's menu). */
 export async function addNewLocation(page: Page, section: Locator, place: NewLocation) {
 	await chooseFromAddMenu(section, 'Location');
-	const dialog = page.getByRole('dialog', { name: 'New Location' });
+	const dialog = page.getByRole('dialog', { name: 'New location' });
 	await expect(dialog).toBeVisible();
 	await createLocationThroughWizard(page, dialog, place);
 }
@@ -169,7 +169,7 @@ export async function addLodging(
 	stay: { name: string; price?: string; checkOut?: string }
 ) {
 	await chooseFromAddMenu(section, 'Lodging');
-	const dialog = dialogWithHeading(page, 'New Lodging');
+	const dialog = dialogWithHeading(page, 'New lodging');
 	await expect(dialog).toBeVisible();
 
 	// Quick Start: pick a point on the map, then on to the details.
@@ -181,7 +181,7 @@ export async function addLodging(
 	if (stay.price) await dialog.getByRole('spinbutton', { name: 'Price' }).fill(stay.price);
 	// Check-in is prefilled from the day; check-out defaults to the next day.
 	if (stay.checkOut)
-		await typeDate(dialog.getByRole('textbox', { name: 'Check Out' }), stay.checkOut);
+		await typeDate(dialog.getByRole('textbox', { name: 'Check out' }), stay.checkOut);
 	await dialog.getByRole('button', { name: 'Continue' }).click();
 	await finishMediaStep(dialog);
 	await expect(dialog).toBeHidden();
@@ -193,7 +193,7 @@ export async function addTransportation(
 	leg: { name: string; type: string; from: string; to: string; price?: string }
 ) {
 	await chooseFromAddMenu(section, 'Transportation');
-	const dialog = dialogWithHeading(page, 'New Transportation');
+	const dialog = dialogWithHeading(page, 'New transportation');
 	await expect(dialog).toBeVisible();
 
 	// How you travel, then each end: found by searching for a place and choosing a result.

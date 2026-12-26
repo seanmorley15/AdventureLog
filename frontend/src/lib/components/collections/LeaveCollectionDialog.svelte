@@ -97,7 +97,7 @@
 	{busy}
 	onClose={onclose}
 >
-	<p class="text-base-content/80">
+	<p class="text-base-content/70">
 		{kind === 'trip'
 			? $t('adventures.leave_trip_warning')
 			: $t('adventures.leave_collection_warning')}

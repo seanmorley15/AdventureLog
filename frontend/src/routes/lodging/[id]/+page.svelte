@@ -261,7 +261,7 @@
 						</DetailMapPin>
 						{#snippet footer()}
 							<div class="flex flex-wrap items-center justify-between gap-3">
-								<span class="font-mono text-sm text-base-content/80">
+								<span class="font-mono text-sm text-base-content/70">
 									{lodging?.latitude}, {lodging?.longitude}
 								</span>
 								<ExternalMapLinks

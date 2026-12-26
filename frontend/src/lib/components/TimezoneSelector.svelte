@@ -129,7 +129,7 @@
 	<div class="tz-search">
 		<input
 			type="text"
-			placeholder="Search timezone"
+			placeholder={$t('adventures.search_timezone')}
 			class="input input-sm w-full"
 			{@attach captureSearch}
 			bind:value={searchQuery}

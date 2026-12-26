@@ -268,7 +268,7 @@
 				<div class="flex justify-end">
 					<button
 						type="button"
-						class="btn btn-warning btn-xs"
+						class="btn btn-outline btn-sm"
 						disabled={busy || picked.length === 0}
 						onclick={leavePicked}
 					>

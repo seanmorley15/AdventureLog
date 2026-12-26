@@ -592,7 +592,7 @@
 	>
 		{#snippet meta()}
 			{#if adventure?.location}
-				<p class="mt-1.5 flex items-start gap-1.5 text-base-content/80">
+				<p class="mt-1.5 flex items-start gap-1.5 text-base-content/70">
 					<MapMarker class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
 					<span class="min-w-0 break-words">{adventure.location}</span>
 				</p>
@@ -1043,7 +1043,7 @@
 							<div class="flex flex-wrap items-center justify-between gap-3">
 								{#if adventure && adventure.longitude && adventure.latitude}
 									<div class="flex items-center gap-1">
-										<span class="font-mono text-sm text-base-content/80">
+										<span class="font-mono text-sm text-base-content/70">
 											{adventure.latitude}, {adventure.longitude}
 										</span>
 										<div class="tooltip" data-tip={$t('detail.copy_coordinates')}>

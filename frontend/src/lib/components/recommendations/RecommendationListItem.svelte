@@ -60,7 +60,7 @@
 	role="presentation"
 	class={[
 		'rounded-xl border bg-base-100 px-3 py-2.5 shadow-sm transition-colors',
-		selected ? 'border-primary ring-1 ring-primary' : 'border-base-300/80',
+		selected ? 'border-primary ring-1 ring-primary' : 'border-base-300',
 		inTrip && 'opacity-80'
 	]}
 	onmouseenter={() => onHover?.(true)}

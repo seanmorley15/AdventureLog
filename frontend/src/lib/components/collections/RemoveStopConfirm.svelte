@@ -37,7 +37,7 @@
 	title={$t('itinerary.remove_stop_title', { values: { name } })}
 	onClose={oncancel}
 >
-	<p class="text-base-content/80">
+	<p class="text-base-content/70">
 		{#if date && who}
 			{$t('itinerary.remove_stop_keeps_visit_with', { values: { date, who } })}
 		{:else if date}

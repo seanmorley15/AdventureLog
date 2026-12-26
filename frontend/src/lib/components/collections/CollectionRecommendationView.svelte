@@ -547,7 +547,7 @@
 			<div class="pointer-events-none absolute bottom-10 left-1/2 z-20 -translate-x-1/2">
 				{#if loading}
 					<div
-						class="flex items-center gap-2 rounded-full border border-base-300/80 bg-base-100/95 px-4 py-2 shadow-lg backdrop-blur-md"
+						class="flex items-center gap-2 rounded-full border border-base-300 bg-base-100/95 px-4 py-2 shadow-lg backdrop-blur-md"
 					>
 						<span class="loading loading-spinner loading-sm text-primary"></span>
 						<span class="text-sm font-medium">{$t('map.searching_nearby')}</span>

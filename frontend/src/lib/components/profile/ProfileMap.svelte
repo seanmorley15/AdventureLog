@@ -109,7 +109,7 @@
 	<div
 		class="profile-map overflow-hidden bg-base-100 {embedded
 			? 'h-full w-full'
-			: 'rounded-box border border-base-300/60 shadow-sm'}"
+			: 'rounded-box border border-base-300 shadow-sm'}"
 	>
 		<FullMap
 			bind:map

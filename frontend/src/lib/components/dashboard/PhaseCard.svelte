@@ -102,7 +102,7 @@
 				>
 					{trip.name}
 				</h2>
-				<p class="mt-1 text-sm {image ? 'text-white/90' : 'text-base-content/80'}">
+				<p class="mt-1 text-sm {image ? 'text-white/90' : 'text-base-content/70'}">
 					{dates(trip)}
 				</p>
 			</div>

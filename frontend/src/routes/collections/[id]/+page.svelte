@@ -1629,7 +1629,7 @@
 								{#if isOwner && publicLinkedPlaces.length > 0}
 									<div
 										role="note"
-										class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-base-300/70 bg-base-100 px-3 py-2 text-sm"
+										class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-base-300 bg-base-100 px-3 py-2 text-sm"
 									>
 										<EyeOutline class="h-4 w-4 shrink-0 text-base-content/60" />
 										<span

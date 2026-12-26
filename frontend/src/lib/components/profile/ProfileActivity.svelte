@@ -94,8 +94,8 @@
 </script>
 
 {#snippet record(label: string, value: string, rec: ActivityRecord | null | undefined)}
-	<div class="rounded-lg border border-base-300/60 bg-base-200/40 p-3">
-		<div class="text-xs uppercase tracking-wide text-base-content/70">{label}</div>
+	<div class="rounded-lg border border-base-300 bg-base-200/40 p-3">
+		<div class="text-xs text-base-content/70">{label}</div>
 		<div class="text-lg font-semibold">{value}</div>
 		{#if rec?.location_id}
 			<a href={`/locations/${rec.location_id}`} class="link link-hover text-xs text-primary">
@@ -109,7 +109,7 @@
 <div class="space-y-6">
 	<div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
 		{#each summary as item}
-			<div class="flex items-center gap-3 rounded-box border border-base-300/60 bg-base-100 p-4">
+			<div class="flex items-center gap-3 rounded-box border border-base-300 bg-base-100 p-4">
 				<div class="rounded-lg bg-primary/10 p-2 text-primary"><item.icon class="h-5 w-5" /></div>
 				<div class="min-w-0">
 					<div class="truncate text-lg font-bold leading-tight">{item.value}</div>
@@ -122,7 +122,7 @@
 	<div class="space-y-3">
 		{#each byCategory as [key, data] (key)}
 			{@const meta = categories[key] ?? categories.other_sports}
-			<div class="rounded-box border border-base-300/60 bg-base-100">
+			<div class="rounded-box border border-base-300 bg-base-100">
 				<button
 					class="flex w-full items-center gap-4 p-4 text-start"
 					aria-expanded={!!open[key]}
@@ -152,7 +152,7 @@
 				</button>
 
 				{#if open[key]}
-					<div class="space-y-4 border-t border-base-300/60 p-4">
+					<div class="space-y-4 border-t border-base-300 p-4">
 						<div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
 							{@render record($t('profile.time'), formatDuration(data.total_moving_time), null)}
 							{@render record($t('profile.avg_speed'), formatSpeed(data.avg_speed, system), null)}
@@ -187,7 +187,7 @@
 
 						{#if Object.keys(data.sports).length > 1}
 							<div>
-								<div class="mb-2 text-xs uppercase tracking-wide text-base-content/70">
+								<div class="mb-2 text-xs text-base-content/70">
 									{$t('profile.sports')}
 								</div>
 								<div class="flex flex-wrap gap-2">

@@ -1096,7 +1096,7 @@
 <!-- On a phone the search box spans the map: the map's controls go under it and "Connect stops". -->
 <div
 	class={[
-		embedded ? 'relative h-full w-full' : 'relative w-full',
+		embedded ? '@container/map relative h-full w-full' : '@container/map relative w-full',
 		canModify && 'max-sm:[&_[role=toolbar]]:top-26'
 	]}
 	style={embedded ? undefined : 'min-height:600px; height:600px;'}

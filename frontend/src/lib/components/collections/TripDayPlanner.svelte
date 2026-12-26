@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateInput from '#lib/components/shared/DateInput.svelte';
 	import MoveStopsIcon from '~icons/mdi/calendar-arrow-right';
 	import DeleteDayIcon from '~icons/mdi/calendar-remove';
 	import AppDialog from '#lib/components/shared/AppDialog.svelte';
@@ -107,7 +108,7 @@
 	import Hiking from '~icons/mdi/hiking';
 	import RunFast from '~icons/mdi/run-fast';
 	import ImageMultipleOutline from '~icons/mdi/image-multiple-outline';
-	import DotsVertical from '~icons/mdi/dots-vertical';
+	import DotsHorizontal from '~icons/mdi/dots-horizontal';
 	import Lightbulb from '~icons/mdi/lightbulb-outline';
 	import CalendarEdit from '~icons/mdi/calendar-edit';
 	import CalendarArrowRight from '~icons/mdi/calendar-arrow-right';
@@ -2061,7 +2062,7 @@
 
 				{#if editingDuration}
 					<form
-						class="mt-1.5 flex flex-wrap items-end gap-2 border-t border-base-300/70 pt-2"
+						class="mt-1.5 flex flex-wrap items-end gap-2 border-t border-base-300 pt-2"
 						onsubmit={applyDuration}
 					>
 						<label class="flex flex-col gap-1">
@@ -2077,11 +2078,7 @@
 						<label class="flex flex-col gap-1">
 							<span class="text-xs text-base-content/70">{$t('itinerary.start_date_optional')}</span
 							>
-							<input
-								type="date"
-								class="input input-xs w-40 bg-base-100"
-								bind:value={durationStart}
-							/>
+							<DateInput size="xs" class="w-40!" bind:value={durationStart} />
 						</label>
 						<button type="submit" class="btn btn-xs btn-primary" disabled={saving}>
 							{$t('itinerary.apply')}
@@ -2091,7 +2088,7 @@
 
 				{#if shiftingDates}
 					<form
-						class="mt-1.5 flex flex-wrap items-end gap-2 border-t border-base-300/70 pt-2"
+						class="mt-1.5 flex flex-wrap items-end gap-2 border-t border-base-300 pt-2"
 						onsubmit={applyShift}
 					>
 						<label class="flex flex-col gap-1">
@@ -2106,12 +2103,12 @@
 						</label>
 						<label class="flex flex-col gap-1">
 							<span class="text-xs text-base-content/70">{$t('itinerary.new_start_date')}</span>
-							<input
-								type="date"
-								class="input input-xs w-40 bg-base-100"
+							<DateInput
+								size="xs"
+								class="w-40!"
 								value={shiftStart}
-								required
-								oninput={(e) => setShiftStart(e.currentTarget.value)}
+								clearable={false}
+								onchange={(value) => value && setShiftStart(value)}
 							/>
 						</label>
 						<button type="submit" class="btn btn-xs btn-primary" disabled={saving || !shiftDays}>
@@ -2351,7 +2348,7 @@
 									{@render addMenu({ dayIndex: day.index ?? null, isGlobal: false })}
 									{@const index = day.index ?? 1}
 									<Menu label={$t('itinerary.day_actions')}>
-										{#snippet trigger()}<DotsVertical class="h-5 w-5" />{/snippet}
+										{#snippet trigger()}<DotsHorizontal class="h-5 w-5" />{/snippet}
 										{#snippet children({ close })}
 											{@render menuItem(
 												$t(day.name ? 'itinerary.rename_day' : 'itinerary.name_day'),
@@ -2435,7 +2432,7 @@
 							onblur={(e) => commitDayField(day, 'description', e.currentTarget.value)}
 						></textarea>
 					{:else if day.description}
-						<p class="text-sm whitespace-pre-line text-base-content/80 wrap-anywhere">
+						<p class="text-sm whitespace-pre-line text-base-content/70 wrap-anywhere">
 							{day.description}
 						</p>
 					{/if}
@@ -2466,26 +2463,29 @@
 							{#if !anchored || logDayDateRequired}
 								<span class="text-sm">{$t('itinerary.visit_date')}</span>
 							{/if}
-							<div class="join">
+							<div class="flex flex-wrap items-center gap-2">
 								{#if !anchored || logDayDateRequired}
-									<input
-										type="date"
-										class="input input-sm join-item"
+									<DateInput
+										size="sm"
+										class="w-40!"
 										bind:value={logDayDate}
 										max={logDayMaxDate}
-										required
+										clearable={false}
+										aria-label={$t('itinerary.visit_date')}
 									/>
 								{/if}
 								<button
 									type="submit"
-									class="btn btn-sm btn-primary join-item"
-									disabled={loggingDay === day.id || (hasCompany && logDayTravelers.length === 0)}
+									class="btn btn-sm btn-primary"
+									disabled={loggingDay === day.id ||
+										!logDayDate ||
+										(hasCompany && logDayTravelers.length === 0)}
 								>
 									{$t('itinerary.log_day')}
 								</button>
 								<button
 									type="button"
-									class="btn btn-sm btn-ghost join-item"
+									class="btn btn-sm btn-ghost btn-square"
 									aria-label={$t('about.close')}
 									onclick={() => {
 										logDayPromptFor = null;
@@ -2653,7 +2653,7 @@
 	>
 		<form id="destination-form" class="space-y-4" onsubmit={resolveDestination}>
 			{#if destinationPrompt.kind === 'duration'}
-				<p class="text-base-content/80">
+				<p class="text-base-content/70">
 					{$t('itinerary.destination_desc_days', {
 						values: {
 							count: destinationPrompt.removed,
@@ -2663,13 +2663,13 @@
 					})}
 				</p>
 			{:else if destinationPrompt.day.name?.trim() || destinationPrompt.day.description?.trim()}
-				<p class="text-base-content/80">
+				<p class="text-base-content/70">
 					{#if destinationPrompt.day.name}<strong>{destinationPrompt.day.name}</strong>.{/if}
 					{$t('itinerary.delete_day_text_lost')}
 				</p>
 			{/if}
 			{#if destinationPrompt.kind === 'delete' && copiesOn(destinationPrompt.day).length > 0}
-				<p class="text-base-content/80">{$t('itinerary.delete_day_copies')}</p>
+				<p class="text-base-content/70">{$t('itinerary.delete_day_copies')}</p>
 			{/if}
 			{#if destinationPrompt.kind === 'duration' || destinationPrompt.count > 0}
 				<label class="block">

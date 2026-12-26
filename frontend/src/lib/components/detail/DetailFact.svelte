@@ -28,7 +28,7 @@
 		{/if}
 	</div>
 	<div class="min-w-0 flex-1">
-		<p class="text-xs font-medium uppercase tracking-wide text-base-content/70">{label}</p>
+		<p class="text-xs font-medium text-base-content/70">{label}</p>
 		<div class="break-words text-base {mono ? 'font-mono' : ''}">
 			{@render children()}
 		</div>

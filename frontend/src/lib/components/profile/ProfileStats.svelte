@@ -46,7 +46,7 @@
 
 <div class="grid gap-4 md:grid-cols-3">
 	{#each rows as row}
-		<div class="card border border-base-300/60 bg-base-100 shadow-sm">
+		<div class="card border border-base-300 bg-base-100 shadow-sm">
 			<div class="card-body gap-3 p-5">
 				<div class="flex items-center gap-3">
 					<div class="rounded-lg p-2 {row.tone}">

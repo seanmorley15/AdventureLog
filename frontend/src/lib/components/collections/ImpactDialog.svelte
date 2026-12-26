@@ -108,7 +108,7 @@
 		{busy}
 		onClose={onclose}
 	>
-		{#if description}<p class="mb-3 text-base-content/80">{description}</p>{/if}
+		{#if description}<p class="mb-3 text-base-content/70">{description}</p>{/if}
 
 		{#if phase === 'loading'}
 			<p class="flex items-center gap-2 py-2 text-sm text-base-content/70">

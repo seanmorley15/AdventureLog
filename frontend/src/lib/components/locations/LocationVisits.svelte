@@ -1142,7 +1142,7 @@
 		busy={isDeletingVisit}
 		onClose={() => (pendingDelete = null)}
 	>
-		<p class="text-base-content/80">
+		<p class="text-base-content/70">
 			{mine
 				? $t('visits.stays_for_others', { values: { names } })
 				: $t('visits.not_on_visit_owner', { values: { names } })}

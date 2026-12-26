@@ -243,7 +243,7 @@
 		{#if needsReauth}
 			<section>
 				<h3 class="mb-2 text-lg font-bold flex items-center gap-2">
-					<Lock class="w-5 h-5 text-warning" />
+					<Lock class="w-5 h-5 text-primary" />
 					{$t('settings.reauth_required_title')}
 				</h3>
 				<p class="text-sm text-base-content/70 mb-4">
@@ -268,7 +268,7 @@
 				</div>
 				<div class="mt-4">
 					<button
-						class="btn btn-warning gap-2"
+						class="btn btn-primary gap-2"
 						onclick={verifyReauthPassword}
 						disabled={!reauthPassword || isVerifyingPassword}
 					>

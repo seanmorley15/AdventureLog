@@ -119,7 +119,7 @@
 	{onClose}
 >
 	<div class="space-y-5">
-		<p class="text-sm text-base-content/80">
+		<p class="text-sm text-base-content/70">
 			{$t(isTrip ? 'pdf_export.description_trip' : 'pdf_export.description_folder')}
 		</p>
 

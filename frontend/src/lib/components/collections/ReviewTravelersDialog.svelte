@@ -35,7 +35,7 @@
 
 <AppDialog size="sm" icon={AccountGroup} title={$t('visits.who_was_there')} onClose={onclose}>
 	<form id="{uid}-form" onsubmit={confirm}>
-		<p class="mb-3 text-base-content/80">
+		<p class="mb-3 text-base-content/70">
 			{$t('collection.review_who_went', { values: { count } })}
 		</p>
 		<TravelerPicker {candidates} bind:selected={picked} {currentUserUuid} hideLegend />

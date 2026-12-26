@@ -518,7 +518,7 @@
 	<div class="grid gap-4 lg:grid-cols-2 mb-6">
 		<!-- File Upload -->
 		<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
-			<h4 class="font-medium mb-3 text-base-content/80">
+			<h4 class="font-medium mb-3 text-base-content/70">
 				{$t('adventures.upload_from_device')}
 			</h4>
 			<input
@@ -534,7 +534,7 @@
 
 		<!-- URL Upload -->
 		<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
-			<h4 class="font-medium mb-3 text-base-content/80">
+			<h4 class="font-medium mb-3 text-base-content/70">
 				{$t('adventures.upload_from_url')}
 			</h4>
 			<div class="flex gap-2">
@@ -563,7 +563,7 @@
 
 		<!-- Wikipedia Search -->
 		<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
-			<h4 class="font-medium mb-3 text-base-content/80">
+			<h4 class="font-medium mb-3 text-base-content/70">
 				{$t('adventures.wikipedia')}
 			</h4>
 			<div class="flex gap-2">
@@ -650,7 +650,7 @@
 		<!-- Immich Integration -->
 		{#if immichIntegration}
 			<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
-				<h4 class="font-medium mb-3 text-base-content/80">
+				<h4 class="font-medium mb-3 text-base-content/70">
 					{$t('immich.immich')}
 				</h4>
 				<ImmichSelect
@@ -673,7 +673,7 @@
 					<GoogleIcon class="w-5 h-5 text-primary" />
 				</div>
 				<div class="flex-1">
-					<h4 class="font-medium text-base-content/80">
+					<h4 class="font-medium text-base-content/70">
 						{$t('adventures.google_photos_available', {
 							values: { count: pendingGooglePhotoUrls.length }
 						})}
@@ -725,7 +725,7 @@
 						aria-live="polite"
 					>
 						<span class="loading loading-spinner loading-md text-primary"></span>
-						<span class="text-sm font-medium text-base-content/80">
+						<span class="text-sm font-medium text-base-content/70">
 							{$t('adventures.google_photos_importing')}
 						</span>
 					</div>

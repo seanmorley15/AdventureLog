@@ -445,7 +445,7 @@
 					{/if}
 				</p>
 			{/if}
-			<p class="mt-2 flex items-start gap-2 text-sm text-base-content/80">
+			<p class="mt-2 flex items-start gap-2 text-sm text-base-content/70">
 				<PinIcon class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
 				<span class="min-w-0 wrap-anywhere">{selectedLocation.location}</span>
 			</p>

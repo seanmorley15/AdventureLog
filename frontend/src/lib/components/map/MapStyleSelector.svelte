@@ -80,7 +80,7 @@
 		onclick={toggleDropdown}
 	>
 		<MapIcon class="w-4 h-4 shrink-0" />
-		<span class="text-xs font-medium hidden sm:inline truncate max-w-[5.5rem] md:max-w-none">
+		<span class="text-xs font-medium hidden truncate sm:inline max-w-36 @max-2xl/map:hidden">
 			{getBasemapLabel(basemapType)}
 		</span>
 		<svg class="w-3 h-3 shrink-0 fill-none" stroke="currentColor" viewBox="0 0 24 24">
@@ -97,8 +97,8 @@
 			tabindex="-1"
 			{@attach topLayerOnPhones}
 		>
-			<div class="px-3 py-2 border-b border-base-300/80">
-				<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
+			<div class="px-3 py-2 border-b border-base-300">
+				<p class="text-xs font-semibold text-base-content/70">
 					{$t('map.map_style')}
 				</p>
 			</div>
@@ -108,7 +108,7 @@
 					{#if groupedOptions[category]?.length}
 						<div class="px-2 pt-2 pb-0.5 first:pt-1">
 							<p
-								class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/70 sticky top-0 bg-base-100/95 backdrop-blur-xs z-[1]"
+								class="px-2 py-1 text-xs font-semibold text-base-content/70 sticky top-0 bg-base-100/95 backdrop-blur-xs z-[1]"
 							>
 								{category}
 							</p>

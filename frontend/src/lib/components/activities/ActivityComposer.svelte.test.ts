@@ -86,7 +86,7 @@ describe('ActivityComposer', () => {
 		await expect.element(page.getByLabelText(/elevation gain/i)).toHaveValue(640);
 		await expect.element(page.getByText('from device')).toBeVisible();
 
-		await page.getByRole('button', { name: 'Upload Activity' }).click();
+		await page.getByRole('button', { name: 'Upload activity' }).click();
 
 		const save = sent.find((request) => request.url === '/api/activities/');
 		expect(save?.method).toBe('POST');
@@ -101,7 +101,7 @@ describe('ActivityComposer', () => {
 		const sent = mockApi();
 		render(ActivityComposer, { dayId: 'day-3', timezone: 'UTC', onSaved: () => {} });
 		await dropFile();
-		await page.getByRole('button', { name: 'Upload Activity' }).click();
+		await page.getByRole('button', { name: 'Upload activity' }).click();
 		const save = sent.find((request) => request.url === '/api/activities/');
 		expect(save?.body?.get('day')).toBe('day-3');
 		expect(save?.body?.get('visit')).toBeNull();
@@ -119,7 +119,7 @@ describe('ActivityComposer', () => {
 		render(ActivityComposer, { visitId: 'visit-1', timezone: 'UTC', onSaved: () => {} });
 		await page.getByRole('button', { name: 'Enter manually' }).click();
 		await page.getByLabelText(/activity name/i).fill('Evening stroll');
-		await page.getByRole('button', { name: 'Upload Activity' }).click();
+		await page.getByRole('button', { name: 'Upload activity' }).click();
 		const save = sent.find((request) => request.url === '/api/activities/');
 		expect(save?.body?.get('name')).toBe('Evening stroll');
 		expect(save?.body?.get('gpx_file')).toBeNull();

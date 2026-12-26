@@ -108,7 +108,7 @@
 	</div>
 {/snippet}
 
-<section class={['rounded-2xl border border-base-300/70 bg-base-100 p-3 shadow-sm', className]}>
+<section class={['rounded-2xl border border-base-300 bg-base-100 p-3 shadow-sm', className]}>
 	<div class="flex flex-wrap items-center gap-2">
 		<label
 			class="input input-sm flex min-w-40 flex-1 items-center max-sm:basis-full gap-2 bg-base-200/60"
@@ -227,7 +227,7 @@
 	</div>
 
 	{#if open}
-		<div class="mt-3 space-y-3 border-t border-base-300/70 pt-3">
+		<div class="mt-3 space-y-3 border-t border-base-300 pt-3">
 			{#if categories.length}
 				{@render section(categoryIcon, $t('adventures.categories'), categoryBody, categoryClear)}
 			{/if}

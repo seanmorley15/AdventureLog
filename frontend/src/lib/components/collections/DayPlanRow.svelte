@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateInput from '#lib/components/shared/DateInput.svelte';
 	import Pencil from '~icons/mdi/pencil';
 	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { t } from 'svelte-i18n';
@@ -49,7 +50,7 @@
 	import Ferry from '~icons/mdi/ferry';
 	import NoteText from '~icons/mdi/note-text';
 	import ListChecks from '~icons/mdi/format-list-checks';
-	import DotsVertical from '~icons/mdi/dots-vertical';
+	import DotsHorizontal from '~icons/mdi/dots-horizontal';
 	import DragVertical from '~icons/mdi/drag-vertical';
 	import CheckCircle from '~icons/mdi/check-circle';
 	import CalendarClock from '~icons/mdi/calendar-clock';
@@ -548,7 +549,7 @@
 		visitLine && 'flex-wrap',
 		continuation
 			? 'border-dashed border-base-300 bg-base-100/70 py-1.5'
-			: 'border-base-300/80 bg-base-100 py-2 shadow-sm transition-colors hover:border-primary/40'
+			: 'border-base-300 bg-base-100 py-2 shadow-sm transition-colors hover:border-primary/40'
 	]}
 >
 	<!-- The whole block opens the item: its title's link is stretched over it. -->
@@ -729,17 +730,17 @@
 					</button>
 				{/if}
 			{:else if canLog && askingDate && !hasCompany}
-				<form class="join" onsubmit={confirmDate}>
-					<input
-						type="date"
-						class="input input-sm join-item w-36"
+				<form class="flex items-center gap-2" onsubmit={confirmDate}>
+					<DateInput
+						size="sm"
+						class="w-40!"
 						bind:value={visitDate}
 						min={tripStart ?? undefined}
 						max={maxVisitDate}
+						clearable={false}
 						aria-label={$t('itinerary.visit_date')}
-						required
 					/>
-					<button type="submit" class="btn btn-sm btn-primary join-item" disabled={logging}>
+					<button type="submit" class="btn btn-sm btn-primary" disabled={logging || !visitDate}>
 						{#if logging}
 							<span class="loading loading-spinner loading-xs"></span>
 						{/if}
@@ -811,14 +812,13 @@
 									hideLegend
 								/>
 								{#if !hasProjectedDate || dateRequired}
-									<input
-										type="date"
-										class="input input-sm w-full pe-3"
+									<DateInput
+										size="sm"
 										bind:value={visitDate}
 										min={tripStart ?? undefined}
 										max={maxVisitDate}
+										clearable={false}
 										aria-label={$t('itinerary.visit_date')}
-										required
 									/>
 								{/if}
 								<div class="flex justify-end gap-2">
@@ -832,7 +832,7 @@
 									<button
 										type="submit"
 										class="btn btn-sm btn-primary"
-										disabled={logging || noTravelers}
+										disabled={logging || noTravelers || !visitDate}
 									>
 										{#if logging}
 											<span class="loading loading-spinner loading-xs"></span>
@@ -865,7 +865,7 @@
 
 		{#if showMenu}
 			<Menu label={$t('itinerary.item_actions')}>
-				{#snippet trigger()}<DotsVertical class="h-5 w-5" />{/snippet}
+				{#snippet trigger()}<DotsHorizontal class="h-5 w-5" />{/snippet}
 				{#snippet children({ close })}
 					{#snippet action(label: string, run: () => void, danger = false)}
 						<li>

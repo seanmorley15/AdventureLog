@@ -329,7 +329,7 @@
 {#snippet section(title: string, items: CollectionMembership[])}
 	{#if items.length > 0}
 		<div class="mb-4">
-			<h3 class="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-base-content/70">
+			<h3 class="px-3 pb-1 text-xs font-semibold text-base-content/70">
 				{title}
 				<span class="badge badge-ghost badge-xs ms-1">{items.length}</span>
 			</h3>
