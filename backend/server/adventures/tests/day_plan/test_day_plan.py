@@ -6,6 +6,8 @@ from datetime import date, time
 
 from django.apps import apps as global_apps
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from adventures.models import (
     Checklist,
@@ -14,10 +16,11 @@ from adventures.models import (
     CollectionItineraryItem,
     Lodging,
     Note,
+    Trail,
     Transportation,
     Visit,
 )
-from adventures.services.day_plan import convert_collection
+from adventures.services.day_plan import DayPlanError, convert_collection, delete_day, set_duration
 from adventures.tests.day_plan.base import DayPlanTestBase, ct, utc, item_url, plan_request
 from users.models import CustomUser
 
@@ -601,6 +604,56 @@ class DayActionTests(DayPlanTestBase):
         self.assertEqual(extended.json()['collection']['end_date'], '2026-06-08')
         mismatch = self.post('duration', {'day_count': 8, 'end_date': '2026-06-20'})
         self.assertEqual(mismatch.status_code, 400)
+
+    def test_many_days_are_added_or_removed_in_one_go(self):
+        with CaptureQueriesContext(connection) as few:
+            set_duration(self.trip, 7)
+        with CaptureQueriesContext(connection) as many:
+            set_duration(self.trip, 60)
+        self.assertEqual(len(many), len(few))
+        days = self.days(self.trip)
+        self.assertEqual([day.index for day in days], list(range(1, 61)))
+        self.assertEqual(days[59].date, date(2026, 7, 30))
+
+        with CaptureQueriesContext(connection) as shorter:
+            set_duration(self.trip, 5)
+        self.assertLess(len(shorter), 55)  # fewer than one per day removed
+        self.assertEqual(len(self.days(self.trip)), 5)
+
+    def test_shortening_keeps_what_deleting_the_days_one_by_one_keeps(self):
+        """Empty days at the end go together; the result is the same as with one delete per day."""
+        results = []
+        for one_by_one in (False, True):
+            trip = self.make_trip(end=date(2026, 6, 12))
+            convert_collection(trip)
+            hotel = Lodging.objects.create(
+                user=self.user, name='Inn', collection=trip, check_in=utc(2026, 6, 2), check_out=utc(2026, 6, 10),
+            )
+            museum = self.location(f'Museum {one_by_one}', trip)
+            for obj, start, end in ((hotel, 2, 9), (museum, 6, None)):
+                CollectionItineraryItem.objects.update_or_create(
+                    collection=trip, content_type=ct(type(obj)), object_id=obj.id,
+                    defaults={'day': self.day(trip, start), 'date': self.day(trip, start).date, 'order': 0,
+                              'span_end_index': end},
+                )
+            Trail.objects.create(user=self.user, day=self.day(trip, 3), name='Loop', link='https://example.com/loop', span_end_index=10)
+            if one_by_one:
+                for day in reversed(self.days(trip)[4:]):
+                    delete_day(trip, day.pk, destination='ideas')
+            else:
+                with self.assertRaises(DayPlanError):  # the museum is on day 6
+                    set_duration(trip, 4)
+                self.assertEqual(len(self.days(trip)), 12)
+                set_duration(trip, 4, destination='ideas')
+            trip.refresh_from_db()
+            hotel.refresh_from_db()
+            results.append((
+                trip.end_date, [(d.index, d.date) for d in self.days(trip)], hotel.check_in, hotel.check_out,
+                self.placements(trip, hotel)[0].span_end_index, self.placements(trip, museum)[0].day,
+                Trail.objects.get(day__collection=trip).span_end_index,
+            ))
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(results[0][4:], (4, None, 4))
 
     def test_setting_an_anchor_fills_lodging(self):
         trip = Collection.objects.create(user=self.user, name='Loose', type='trip')

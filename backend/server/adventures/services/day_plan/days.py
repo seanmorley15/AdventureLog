@@ -10,7 +10,7 @@ from .errors import DayPlanError
 from .constants import SPAN_TYPES, TEMP_ORDER_OFFSET
 from .registry import get_day, has_legacy_dated_items, indexed_days, is_day_based, item_kind, require_day_based
 from .ordering import day_blocking_items, lock, next_order, place_after_existing, renumber, save_spans, spanning_items
-from .spans import rewrite_changed_spans, shift_spans, span_snapshot, sync_projection
+from .spans import clip_span, rewrite_changed_spans, shift_spans, span_snapshot, sync_projection
 from .conversion import build_days, convert_collection
 
 
@@ -69,6 +69,48 @@ def insert_day(collection, position=None, name=None, description=None):
         sync_projection(collection, days)
         rewrite_changed_spans(collection, before)
         return new_day
+
+def append_days(collection, days, count):
+    """
+    Add empty days after ``days`` until the trip has ``count``, in one go: nothing before them moves,
+    so unlike ``insert_day`` there is nothing to renumber.
+    """
+    from adventures.models import CollectionItineraryDay
+
+    before = span_snapshot(collection)
+    days = days + CollectionItineraryDay.objects.bulk_create(
+        CollectionItineraryDay(collection=collection, index=index) for index in range(len(days) + 1, count + 1)
+    )
+    sync_projection(collection, days)
+    rewrite_changed_spans(collection, before)
+
+def remove_empty_tail(collection, days, count):
+    """
+    Delete the empty days at the end of ``days`` (no stop, booking or file starts on them) in one go,
+    down to ``count``; spans that reach into them end earlier. Returns the days past ``count`` still there.
+    """
+    from adventures.models import CollectionItineraryDay, CollectionItineraryItem, Trail
+
+    from .files import days_with_files
+
+    used = days_with_files(days) | set(
+        CollectionItineraryItem.objects.filter(collection=collection, day__isnull=False).values_list('day_id', flat=True)
+    )
+    keep = max([count] + [day.index for day in days if day.pk in used])
+    kept, empty = days[:keep], days[keep:]
+    if not empty:
+        return kept[count:]
+    before = span_snapshot(collection)
+    items = spanning_items(collection)
+    trails = Trail.objects.filter(day__collection=collection, span_end_index__isnull=False).select_related('day')
+    for model, spans in ((CollectionItineraryItem, items), (Trail, list(trails))):
+        for span in spans:
+            span.span_end_index = clip_span(span.day.index, span.span_end_index, keep)
+        model.objects.bulk_update(spans, ['span_end_index'])
+    CollectionItineraryDay.objects.filter(pk__in=[day.pk for day in empty]).delete()
+    sync_projection(collection, kept)
+    rewrite_changed_spans(collection, before)
+    return kept[count:]
 
 def duplicate_day(collection, day_id):
     """Insert a copy of a day after it, with its location, note, and checklist stops."""
@@ -258,7 +300,12 @@ def set_duration(collection, count, anchor=..., destination=None, target_day_id=
         if count < current:
             from .files import blocking_file_count
 
-            trailing = days[count:]
+            if destination == 'day':
+                target = get_day(collection, target_day_id)
+                if target.index > count:
+                    raise DayPlanError('Choose a day that is kept.')
+            # Usually most of the days going are empty; only the others need looking at and moving.
+            trailing = remove_empty_tail(collection, days, count)
             blocked = [d for d in trailing if day_blocking_items(collection, d) or blocking_file_count(d)]
             if blocked and destination not in ('day', 'ideas'):
                 raise DayPlanError(
@@ -266,15 +313,10 @@ def set_duration(collection, count, anchor=..., destination=None, target_day_id=
                     code='destination_required',
                     extra={'day_indexes': [d.index for d in blocked]},
                 )
-            if destination == 'day':
-                target = get_day(collection, target_day_id)
-                if target.index > count:
-                    raise DayPlanError('Choose a day that is kept.')
             for day in reversed(trailing):
                 delete_day(collection, day.pk, destination=destination, target_day_id=target_day_id)
         elif count > current:
-            for _ in range(count - current):
-                insert_day(collection)
+            append_days(collection, days, count)
 
         collection.refresh_from_db()
         if anchor is not ...:
