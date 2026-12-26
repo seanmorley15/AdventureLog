@@ -6539,6 +6539,7 @@ export interface components {
             check_in?: string | null;
             /** Format: date-time */
             check_out?: string | null;
+            /** @description Always null through a guest link. */
             reservation_number?: string | null;
             /** Format: decimal */
             price?: string | null;
@@ -6580,6 +6581,7 @@ export interface components {
             check_in?: string | null;
             /** Format: date-time */
             check_out?: string | null;
+            /** @description Always null through a guest link. */
             reservation_number?: string | null;
             /** Format: decimal */
             price?: string | null;
@@ -6616,6 +6618,7 @@ export interface components {
             check_in?: string | null;
             /** Format: date-time */
             check_out?: string | null;
+            /** @description Always null through a guest link. */
             reservation_number?: string | null;
             /** Format: decimal */
             price?: string | null;
@@ -7276,6 +7279,7 @@ export interface components {
             check_in?: string | null;
             /** Format: date-time */
             check_out?: string | null;
+            /** @description Always null through a guest link. */
             reservation_number?: string | null;
             /** Format: decimal */
             price?: string | null;

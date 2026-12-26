@@ -1514,7 +1514,7 @@
 		"invite_revoked": "Invite canceled",
 		"invite_sent": "Invite sent",
 		"people": "People",
-		"people_hint": "People and guest links here see the full private plan, including costs, confirmation numbers, and files.",
+		"people_hint": "People and guest links here see the full private plan, including costs and files. Guest links don't show reservation numbers.",
 		"role": "Role",
 		"role_editor": "Editor",
 		"role_viewer": "Viewer",

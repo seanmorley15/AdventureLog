@@ -237,6 +237,23 @@ class StoryTests(AudienceTestBase):
         self.assertNotIn('reservation_number', preview['lodging'][0])
 
     @override_settings(ALLOW_PUBLIC_ACCESS=True)
+    def test_a_guest_link_never_shows_the_reservation_number(self):
+        link = CollectionGuestLink.objects.create(collection=self.trip, role='viewer')
+        passerby = make_user('passerby')
+        urls = [f'/api/collections/{self.trip.id}/', f'/api/lodgings/{self.hotel.id}/']
+        for sign_in in (self.as_anonymous, lambda: self.as_user(passerby)):
+            sign_in()
+            for url in urls:
+                response = self.client.get(url, HTTP_X_GUEST_TOKEN=link.token)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'Rorbu')
+                self.assertNotContains(response, 'ABC123')
+        # A member who also opened the link still sees it.
+        self.as_user(self.viewer)
+        for url in urls:
+            self.assertContains(self.client.get(url, HTTP_X_GUEST_TOKEN=link.token), 'ABC123')
+
+    @override_settings(ALLOW_PUBLIC_ACCESS=True)
     def test_unlisted_needs_the_secret(self):
         self.publish('unlisted')
         self.assertEqual(self.story().status_code, 404)

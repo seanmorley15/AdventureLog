@@ -19144,6 +19144,7 @@ components:
         reservation_number:
           type: string
           nullable: true
+          description: Always null through a guest link.
           maxLength: 100
         price:
           type: string
@@ -19259,6 +19260,7 @@ components:
         reservation_number:
           type: string
           nullable: true
+          description: Always null through a guest link.
           maxLength: 100
         price:
           type: string
@@ -19370,6 +19372,7 @@ components:
         reservation_number:
           type: string
           nullable: true
+          description: Always null through a guest link.
           maxLength: 100
         price:
           type: string
@@ -20821,6 +20824,7 @@ components:
         reservation_number:
           type: string
           nullable: true
+          description: Always null through a guest link.
           maxLength: 100
         price:
           type: string

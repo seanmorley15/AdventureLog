@@ -21,7 +21,7 @@ New accounts are private, so you may not find someone who just signed up. Choose
 
 A **guest link** lets someone view the private plan without an account. Guests can't change anything: to let someone edit, [invite them](#invite-people) instead, which needs an account. Give each link a label and an optional expiry date, and turn it off when it's no longer needed.
 
-Guests see who shared the collection with them and can open the locations, lodging and transportation in it, but nothing else of yours, and never who was on a visit.
+Guests see who shared the collection with them and can open the locations, lodging and transportation in it, but nothing else of yours, and never who was on a visit or a stay's reservation number.
 
 ### Share image
 
