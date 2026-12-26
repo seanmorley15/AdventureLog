@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { stripMarkdown } from '#lib/markdown.js';
 	import { createEventDispatcher } from 'svelte';
-	import { goto } from '$app/navigation';
 	import type { Location, Collection, User, SlimCollection, ContentImage } from '#lib/types.js';
 	import { addToast } from '#lib/toasts.js';
 	import { setArchived } from '#lib/collection-membership.js';
 	import { t } from 'svelte-i18n';
 	import { copyToClipboard } from '#lib/index.js';
-	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
+	import { dateFormatFromUser, formatDateRange } from '#lib/dateFormat.js';
 	import { tripDayOf } from '#lib/collections/plan.js';
 	import { inclusiveDayCount } from '#lib/dateUtils.js';
 	import {
@@ -17,7 +16,6 @@
 		exportCollectionZip
 	} from '#lib/collections/actions.js';
 
-	import Launch from '~icons/mdi/launch';
 	import FileDocumentEdit from '~icons/mdi/file-document-edit';
 	import ArchiveArrowDown from '~icons/mdi/archive-arrow-down';
 	import ArchiveArrowUp from '~icons/mdi/archive-arrow-up';
@@ -262,6 +260,7 @@
 			name={collection.name}
 			icon={ImageMultipleOutline}
 			showCount={false}
+			href="/collections/{collection.id}"
 		/>
 
 		<div class="absolute left-2 top-2">
@@ -323,11 +322,7 @@
 					<p class="flex items-center gap-1.5">
 						<CalendarRange class="h-4 w-4 shrink-0 text-primary" />
 						<span class="min-w-0">
-							{formatDisplayDate(collection.start_date, dateFormat, { timeZone: 'UTC' })} – {formatDisplayDate(
-								collection.end_date,
-								dateFormat,
-								{ timeZone: 'UTC' }
-							)}
+							{formatDateRange(collection.start_date, collection.end_date, dateFormat)}
 							{#if durationDays}
 								<span class="text-base-content/70">
 									· {$t('cards.day_count', { values: { count: durationDays } })}
@@ -348,14 +343,6 @@
 			</div>
 
 			<div class="-mr-1 -mt-1 flex shrink-0 items-center">
-				<button
-					class="btn btn-ghost btn-square btn-sm"
-					aria-label={$t('adventures.open_details')}
-					onclick={() => goto(`/collections/${collection.id}`)}
-				>
-					<Launch class="h-5 w-5" />
-				</button>
-
 				{#if !readOnly && actions.length > 0}
 					<Menu label={$t('cards.collection_actions')}>
 						{#snippet children({ close })}

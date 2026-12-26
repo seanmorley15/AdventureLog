@@ -23,6 +23,7 @@ test.describe('trip time zone', () => {
 		await typeDate(form.getByRole('textbox', { name: 'Start Date' }), '04/01/2027');
 		await typeDate(form.getByRole('textbox', { name: 'End Date' }), '04/03/2027');
 		// The trip's zone starts as this browser's.
+		await form.getByText('More options').click();
 		const tripZone = form.getByRole('button', { name: 'Trip time zone' });
 		await expect(tripZone).toContainText('America/New_York');
 		await chooseZone(page, form, 'Trip time zone', 'Asia/Tokyo');

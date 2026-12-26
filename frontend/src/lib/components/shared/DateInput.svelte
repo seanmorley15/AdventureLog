@@ -37,6 +37,10 @@
 		defaultView?: string | null;
 		/** The HH:MM a picked date gets when the value has no time yet. Else 00:00. */
 		defaultTime?: string;
+		/** The form found something wrong with it, and says what next to it. */
+		error?: boolean;
+		/** The id of what the form says about it. */
+		describedby?: string;
 	}
 
 	let {
@@ -55,7 +59,9 @@
 		onchange,
 		class: className,
 		defaultView = null,
-		defaultTime = undefined
+		defaultTime = undefined,
+		error = false,
+		describedby
 	}: Props = $props();
 
 	// Cally registers custom elements and touches `document` at import time — client only.
@@ -369,7 +375,7 @@
 					sizeClass,
 					controlHeightClass,
 					canClearDate && 'join-item',
-					invalid && 'input-error'
+					(invalid || error) && 'input-error'
 				]}
 				style:anchor-name={anchorName}
 			>
@@ -393,7 +399,8 @@
 					value={editing ? draft : displayDate}
 					{disabled}
 					{readonly}
-					aria-invalid={invalid}
+					aria-invalid={invalid || error}
+					aria-describedby={describedby}
 					onfocus={startEditing}
 					oninput={(e) => {
 						draft = (e.currentTarget as HTMLInputElement).value;

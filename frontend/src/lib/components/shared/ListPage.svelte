@@ -13,7 +13,7 @@
 		subtitle?: string;
 		stats?: HeaderStat[];
 		/** Sections of the filter panel, beside the list on wide screens and a drawer on others. */
-		filters: Snippet;
+		filters?: Snippet;
 		/** How many filters narrow the list, shown on the closed drawer's button. */
 		filterCount?: number;
 		/** How many items the list has now. */
@@ -60,20 +60,20 @@
 		<PageHeader {title} {icon} {image} {subtitle} {stats} children={controls}>
 			{#snippet actions()}
 				{@render headerActions?.()}
-				<button
-					type="button"
-					class="btn btn-outline btn-sm bg-base-100 max-sm:px-2.5 lg:hidden"
-					aria-label={$t('adventures.filters')}
-					title={$t('adventures.filters')}
-					aria-expanded={drawerOpen}
-					onclick={() => (drawerOpen = true)}
-				>
-					<FilterIcon class="h-5 w-5" />
-					<span class="max-sm:hidden">{$t('adventures.filters')}</span>
-					{#if filterCount > 0}
-						<span class="badge badge-primary badge-sm">{filterCount}</span>
-					{/if}
-				</button>
+				{#if filters}<button
+						type="button"
+						class="btn btn-outline btn-sm bg-base-100 max-sm:px-2.5 lg:hidden"
+						aria-label={$t('adventures.filters')}
+						title={$t('adventures.filters')}
+						aria-expanded={drawerOpen}
+						onclick={() => (drawerOpen = true)}
+					>
+						<FilterIcon class="h-5 w-5" />
+						<span class="max-sm:hidden">{$t('adventures.filters')}</span>
+						{#if filterCount > 0}
+							<span class="badge badge-primary badge-sm">{filterCount}</span>
+						{/if}
+					</button>{/if}
 			{/snippet}
 		</PageHeader>
 

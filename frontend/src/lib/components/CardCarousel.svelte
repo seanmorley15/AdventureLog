@@ -15,9 +15,11 @@
 		icon?: string | Component<any> | null;
 		/** Show the "2/5" counter when there are several photos. */
 		showCount?: boolean;
+		/** Opens this page instead of the photo. The card names the link itself. */
+		href?: string;
 	}
 
-	let { images = [], name = '', icon = null, showCount = true }: Props = $props();
+	let { images = [], name = '', icon = null, showCount = true, href }: Props = $props();
 
 	let currentSlide = $state(0);
 	let showImageModal = $state(false);
@@ -46,6 +48,17 @@
 	const emoji = $derived(typeof icon === 'string' && icon ? icon : null);
 </script>
 
+{#snippet photo()}
+	<ImageFrame source={sortedImages[currentSlide].source} className="h-full w-full">
+		<img
+			src={sortedImages[currentSlide].image}
+			class="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+			alt={href ? '' : name || 'Image'}
+			loading="lazy"
+		/>
+	</ImageFrame>
+{/snippet}
+
 {#if showImageModal && sortedImages.length > 0}
 	<ImageDisplayModal
 		images={sortedImages}
@@ -57,24 +70,23 @@
 
 <figure class="relative aspect-[16/10] w-full overflow-hidden bg-base-200">
 	{#if sortedImages.length > 0}
-		<button
-			type="button"
-			onclick={(e) => {
-				e.stopPropagation();
-				openImageModal(currentSlide);
-			}}
-			class="group block h-full w-full cursor-zoom-in"
-			aria-label={name || 'Image'}
-		>
-			<ImageFrame source={sortedImages[currentSlide].source} className="h-full w-full">
-				<img
-					src={sortedImages[currentSlide].image}
-					class="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
-					alt={name || 'Image'}
-					loading="lazy"
-				/>
-			</ImageFrame>
-		</button>
+		{#if href}
+			<a {href} class="group block h-full w-full" tabindex="-1" aria-hidden="true">
+				{@render photo()}
+			</a>
+		{:else}
+			<button
+				type="button"
+				onclick={(e) => {
+					e.stopPropagation();
+					openImageModal(currentSlide);
+				}}
+				class="group block h-full w-full cursor-zoom-in"
+				aria-label={name || 'Image'}
+			>
+				{@render photo()}
+			</button>
+		{/if}
 
 		{#if sortedImages.length > 1}
 			{#if currentSlide > 0}
@@ -114,7 +126,13 @@
 		{/if}
 	{:else}
 		<!-- No photo: a quiet field with the type in a tinted tile, like the detail page header. -->
-		<div class="flex h-full w-full items-center justify-center" aria-hidden="true">
+		<svelte:element
+			this={href ? 'a' : 'div'}
+			{href}
+			tabindex={href ? -1 : undefined}
+			class="flex h-full w-full items-center justify-center"
+			aria-hidden="true"
+		>
 			<div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10">
 				{#if Icon}
 					<Icon class="h-8 w-8 text-primary" />
@@ -124,6 +142,6 @@
 					<ImageOutline class="h-8 w-8 text-primary/60" />
 				{/if}
 			</div>
-		</div>
+		</svelte:element>
 	{/if}
 </figure>

@@ -5,7 +5,7 @@
 	import type { CalendarDisplayEvent } from '#lib/calendar/types.js';
 	import { tripDayOf } from '#lib/collections/plan.js';
 	import type { DashboardPhase } from '#lib/dashboard.js';
-	import { formatDisplayDate, type DateFormatPreference } from '#lib/dateFormat.js';
+	import { formatDateRange, type DateFormatPreference } from '#lib/dateFormat.js';
 	import type { SlimCollection } from '#lib/types.js';
 	import EventRow from '../calendar/EventRow.svelte';
 	import Airplane from '~icons/mdi/airplane';
@@ -64,10 +64,7 @@
 	}
 
 	function dates(collection: SlimCollection): string {
-		return [collection.start_date, collection.end_date]
-			.filter(Boolean)
-			.map((date) => formatDisplayDate(date, dateFormat, { timeZone: 'UTC' }))
-			.join(' – ');
+		return formatDateRange(collection.start_date, collection.end_date, dateFormat);
 	}
 </script>
 

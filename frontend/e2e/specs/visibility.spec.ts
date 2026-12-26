@@ -22,6 +22,7 @@ test('a collection shown to everyone signed in opens for other accounts only', a
 	const name = `Signed-in Story ${Date.now().toString(36)}`;
 	const form = await openNewCollection(page);
 	await form.getByRole('textbox', { name: 'Name*' }).fill(name);
+	await form.getByRole('button', { name: 'Folder' }).click();
 	await form.getByRole('button', { name: 'Save & share' }).click();
 
 	const sheet = page.getByRole('dialog', { name: 'Share' });

@@ -1,15 +1,14 @@
 <script lang="ts">
 	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { apiErrorCode, apiErrorMessage } from '#lib/api/index.js';
-	import { createEventDispatcher, onMount, untrack } from 'svelte';
+	import { createEventDispatcher, onMount, tick, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import MarkdownEditor from '../MarkdownEditor.svelte';
 	import { addToast } from '#lib/toasts.js';
 	import type { Collection, ContentImage, SlimCollection } from '#lib/types.js';
 	import DateInput from '../shared/DateInput.svelte';
 	import { addDays } from '#lib/collections/plan.js';
-	import { formatDisplayDate } from '#lib/dateFormat.js';
-	import { defaultTimezone } from '#lib/dateUtils.js';
+	import { defaultTimezone, inclusiveDayCount } from '#lib/dateUtils.js';
 	import TimezoneSelector from '../TimezoneSelector.svelte';
 	import CollectionShareSheet from './CollectionShareSheet.svelte';
 	import DeleteWarning from '../DeleteWarning.svelte';
@@ -20,6 +19,9 @@
 	import CollectionIcon from '~icons/mdi/folder-multiple';
 	import CalendarIcon from '~icons/mdi/calendar';
 	import LinkIcon from '~icons/mdi/link';
+	import TripIcon from '~icons/mdi/airplane-takeoff';
+	import FolderIcon from '~icons/mdi/folder-outline';
+	import ChevronDown from '~icons/mdi/chevron-down';
 	import ShareIcon from '~icons/mdi/share-variant';
 	import CloseIcon from '~icons/mdi/close';
 	import ImageIcon from '~icons/mdi/image-multiple';
@@ -28,11 +30,9 @@
 
 	interface Props {
 		collectionToEdit?: Collection | SlimCollection | null;
-		/** What a new collection starts as. */
-		initialType?: 'trip' | 'folder';
 	}
 
-	let { collectionToEdit = null, initialType = 'folder' }: Props = $props();
+	let { collectionToEdit = null }: Props = $props();
 
 	let collection: Collection = $state({
 		id: '',
@@ -95,6 +95,43 @@
 			? addDays(collection.start_date, dayCount - 1)
 			: null
 	);
+	// A folder needs no dates. One that has some keeps showing them, so they can be taken off.
+	const showDates = $derived(
+		collection.type === 'trip' ||
+			(collectionToEdit?.type === 'folder' &&
+				Boolean(collectionToEdit.start_date || collectionToEdit.end_date))
+	);
+	const datesRequired = $derived(collection.type === 'trip' && !usesDayCount && !convertingFolder);
+	const types = [
+		{
+			value: 'trip',
+			label: 'adventures.trip',
+			hint: 'adventures.trip_type_hint',
+			icon: TripIcon
+		},
+		{
+			value: 'folder',
+			label: 'adventures.folder',
+			hint: 'adventures.folder_type_hint',
+			icon: FolderIcon
+		}
+	] as const;
+	let dateError = $state<{ field: 'start' | 'end'; key: string } | null>(null);
+	let moreOpen = $state(false);
+
+	function failDate(field: 'start' | 'end', key: string) {
+		dateError = { field, key };
+		// Only the field: its calendar opens on a click.
+		document.getElementById(`${field}_date`)?.focus();
+	}
+
+	/** A trip planned by days ends when its days run out, so another end is another number of days. */
+	function setEnd(end: string | null) {
+		if (!end || !collection.start_date) return;
+		if (end < collection.start_date) return failDate('end', 'collection.end_before_start');
+		dateError = null;
+		dayCount = inclusiveDayCount(collection.start_date, end);
+	}
 	let availableImages = $derived(coverCandidates(collectionToEdit));
 	let previousCollectionId: string | null | undefined = undefined;
 
@@ -150,7 +187,7 @@
 					? collectionToEdit.start_date && collectionToEdit.end_date
 						? 'trip'
 						: 'folder'
-					: initialType),
+					: 'trip'),
 			user: collectionToEdit?.user || '',
 			is_public: collectionToEdit?.is_public || false,
 			locations,
@@ -169,6 +206,8 @@
 		planMode = collectionToEdit?.day_count ? 'days' : 'dates';
 		tripTimezone = defaultTimezone(collectionToEdit);
 		tripTimezonePicked = false;
+		moreOpen = Boolean(collection.description || collection.link);
+		dateError = null;
 		untouched = untrack(() => formSnapshot(draftFields()));
 	});
 
@@ -251,6 +290,7 @@
 		if (!collection.end_date) {
 			collection.end_date = null;
 		}
+		dateError = null;
 
 		if (convertingToFolder && !folderConfirmed) {
 			pendingSubmit = event;
@@ -273,7 +313,8 @@
 			!convertingFolder &&
 			(!collection.start_date || !collection.end_date)
 		) {
-			addToast('error', $t('adventures.trip_requires_dates'));
+			if (!collection.start_date) failDate('start', 'collection.start_date_missing');
+			else failDate('end', 'collection.end_date_missing');
 			return;
 		}
 
@@ -283,14 +324,15 @@
 			collection.end_date &&
 			collection.start_date > collection.end_date
 		) {
-			addToast('error', $t('adventures.start_before_end_error'));
+			failDate('end', 'collection.end_before_start');
 			return;
 		}
 
 		const payload: any = {
 			name: collection.name,
 			description: collection.description,
-			start_date: collection.start_date,
+			// Dates typed before a new collection became a folder are not on screen, so not saved.
+			start_date: collection.id || showDates ? collection.start_date : null,
 			type: collection.type,
 			link: collection.link,
 			primary_image_id: coverImageId
@@ -298,7 +340,7 @@
 		if (usesDayCount && dayCount) {
 			payload.day_count = dayCount;
 		} else if (!usesDayCount) {
-			payload.end_date = collection.end_date;
+			payload.end_date = collection.id || showDates ? collection.end_date : null;
 		}
 		if (collection.type === 'trip' && (!zonelessTrip || tripTimezonePicked)) {
 			payload.timezone = tripTimezone;
@@ -308,6 +350,8 @@
 			payload.link = normalizeLink(collection.link ?? '');
 		} catch {
 			linkError = $t('adventures.invalid_link');
+			moreOpen = true;
+			await tick();
 			linkInput?.focus();
 			return;
 		}
@@ -374,223 +418,187 @@
 	}
 </script>
 
+{#snippet dateProblem(field: 'start' | 'end')}
+	{#if dateError?.field === field}
+		<p id="{uid}-date-error" class="mt-1 text-sm text-error" role="alert">{$t(dateError.key)}</p>
+	{/if}
+{/snippet}
+
 {#if sharing}
 	<CollectionShareSheet bind:collection={sharing} initialTab="people" onClose={finishSharing} />
 {:else}
 	<AppDialog
-		size="lg"
 		icon={CollectionIcon}
 		title={collectionToEdit ? $t('adventures.edit_collection') : $t('collection.new_collection')}
-		subtitle={collectionToEdit?.name ?? $t('collection.create_new_collection')}
+		subtitle={collectionToEdit?.name}
 		busy={isSaving}
 		isDirty={() => formSnapshot(draftFields()) !== untouched}
 		onClose={close}
 	>
 		<form id="{uid}-form" method="post" onsubmit={handleSubmit} class="space-y-6">
-			<!-- Basic Information Section -->
-			<section>
-				<div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">
-					<!-- Left Column -->
-					<div class="space-y-4">
-						<!-- Name Field -->
-						<div class="flex flex-col">
-							<label class="field-label" for="name">
-								{$t('adventures.name')}<span class="text-error ml-1">*</span>
-							</label>
-							<input
-								type="text"
-								id="name"
-								name="name"
-								bind:value={collection.name}
-								class="input w-full"
-								placeholder={$t('collection.enter_collection_name')}
-								required
-							/>
-						</div>
+			<section class="space-y-5">
+				<!-- Name Field -->
+				<div class="flex flex-col">
+					<label class="field-label" for="name">
+						{$t('adventures.name')}<span class="text-error ml-1">*</span>
+					</label>
+					<input
+						type="text"
+						id="name"
+						name="name"
+						bind:value={collection.name}
+						class="input w-full"
+						placeholder={$t('collection.enter_collection_name')}
+						required
+					/>
+				</div>
 
-						<!-- Description Field -->
-						<div class="flex flex-col">
-							<label class="field-label" for="description">{$t('adventures.description')}</label>
-							<MarkdownEditor
-								id="description"
-								label={$t('adventures.description')}
-								bind:text={collection.description}
-								editor_height="h-32"
-							/>
+				<div class="flex flex-col gap-2">
+					<span class="field-label" id="collection-type-label"
+						>{$t('adventures.collection_type')}</span
+					>
+					<div
+						class="grid gap-3 sm:grid-cols-2"
+						role="group"
+						aria-labelledby="collection-type-label"
+					>
+						{#each types as type (type.value)}
+							{@const chosen = collection.type === type.value}
+							<button
+								type="button"
+								class={[
+									'flex items-start gap-3 rounded-box border p-3 text-left transition-colors',
+									chosen
+										? 'border-primary bg-primary/10 ring-1 ring-primary'
+										: 'border-base-300 bg-base-100 hover:border-primary/50'
+								]}
+								aria-pressed={chosen}
+								onclick={() => {
+									collection.type = type.value;
+									dateError = null;
+								}}
+							>
+								<span class="rounded-lg bg-primary/10 p-2 text-primary"
+									><type.icon class="h-5 w-5" /></span
+								>
+								<span class="min-w-0">
+									<span class="block font-semibold">{$t(type.label)}</span>
+									<span class="block text-sm text-base-content/70">{$t(type.hint)}</span>
+								</span>
+							</button>
+						{/each}
+					</div>
+					{#if convertingToFolder}
+						<div class="alert alert-warning py-2 text-sm">
+							{$t('collection.convert_to_folder_warning')}
 						</div>
+					{/if}
+					{#if convertingFolder && !collectionToEdit?.day_count}
+						<p class="field-hint">{$t('collection.folder_to_trip_hint')}</p>
+					{/if}
+				</div>
 
-						<!-- Link Field -->
-						<div class="flex flex-col">
-							<label class="field-label flex items-center gap-2" for="link">
-								<LinkIcon class="w-4 h-4" />
-								{$t('adventures.link')}
-							</label>
-							<input
-								type="text"
-								id="link"
-								name="link"
-								bind:this={linkInput}
-								bind:value={collection.link}
-								oninput={() => (linkError = '')}
-								class="input w-full"
-								class:input-error={linkError}
-								placeholder="https://example.com"
-								aria-invalid={linkError ? 'true' : undefined}
-								aria-describedby={linkError ? 'link-error' : undefined}
-							/>
-							{#if linkError}
-								<p id="link-error" class="mt-1 text-sm text-error" role="alert">
-									{linkError}
-								</p>
-							{/if}
+				{#if collection.type === 'trip' && canChoosePlanMode}
+					<div class="flex flex-col gap-2">
+						<span class="field-label" id="plan-mode-label">{$t('collection.plan_by')}</span>
+						<div class="join w-full" role="radiogroup" aria-labelledby="plan-mode-label">
+							<button
+								type="button"
+								class="btn btn-sm join-item flex-1 {planMode === 'dates' ? 'btn-primary' : ''}"
+								aria-pressed={planMode === 'dates'}
+								onclick={() => (planMode = 'dates')}
+							>
+								{$t('collection.plan_by_dates')}
+							</button>
+							<button
+								type="button"
+								class="btn btn-sm join-item flex-1 {planMode === 'days' ? 'btn-primary' : ''}"
+								aria-pressed={planMode === 'days'}
+								onclick={() => (planMode = 'days')}
+							>
+								{$t('collection.plan_by_day_count')}
+							</button>
 						</div>
 					</div>
+				{/if}
 
-					<!-- Right Column -->
-					<div class="space-y-4">
-						<div class="flex flex-col gap-2">
-							<span class="field-label" id="collection-type-label">
-								{$t('adventures.collection_type')}
-							</span>
-							<div class="join w-full" role="radiogroup" aria-labelledby="collection-type-label">
-								<button
-									type="button"
-									class="btn join-item flex-1 {collection.type === 'trip' ? 'btn-primary' : ''}"
-									aria-pressed={collection.type === 'trip'}
-									onclick={() => (collection.type = 'trip')}
-								>
-									{$t('adventures.trip')}
-								</button>
-								<button
-									type="button"
-									class="btn join-item flex-1 {collection.type === 'folder' ? 'btn-primary' : ''}"
-									aria-pressed={collection.type === 'folder'}
-									onclick={() => (collection.type = 'folder')}
-								>
-									{$t('adventures.folder')}
-								</button>
-							</div>
-							<p class="field-hint">
-								{collection.type === 'trip'
-									? $t('adventures.trip_type_hint')
-									: $t('adventures.folder_type_hint')}
-							</p>
-							{#if convertingToFolder}
-								<div class="alert alert-warning py-2 text-sm">
-									{$t('collection.convert_to_folder_warning')}
-								</div>
-							{/if}
-							{#if convertingFolder && !collectionToEdit?.day_count}
-								<p class="field-hint">{$t('collection.folder_to_trip_hint')}</p>
-							{/if}
-						</div>
-
-						{#if collection.type === 'trip' && canChoosePlanMode}
-							<div class="flex flex-col gap-2">
-								<span class="field-label" id="plan-mode-label">{$t('collection.plan_by')}</span>
-								<div class="join w-full" role="radiogroup" aria-labelledby="plan-mode-label">
-									<button
-										type="button"
-										class="btn btn-sm join-item flex-1 {planMode === 'dates' ? 'btn-primary' : ''}"
-										aria-pressed={planMode === 'dates'}
-										onclick={() => (planMode = 'dates')}
-									>
-										{$t('collection.plan_by_dates')}
-									</button>
-									<button
-										type="button"
-										class="btn btn-sm join-item flex-1 {planMode === 'days' ? 'btn-primary' : ''}"
-										aria-pressed={planMode === 'days'}
-										onclick={() => (planMode = 'days')}
-									>
-										{$t('collection.plan_by_day_count')}
-									</button>
-								</div>
-							</div>
-						{/if}
-
-						{#if usesDayCount}
-							<div class="flex flex-col">
-								<label class="field-label" for="day_count">
-									{$t('collection.day_count')}
-									{#if !(convertingFolder && !collectionToEdit?.day_count)}
-										<span class="text-error ml-1">*</span>
-									{/if}
-								</label>
-								<input
-									type="number"
-									id="day_count"
-									name="day_count"
-									class="input w-full"
-									min="1"
-									bind:value={dayCount}
-									required={!(convertingFolder && !collectionToEdit?.day_count)}
-								/>
-								<p class="field-hint">
-									{$t('collection.day_count_hint')}
-								</p>
-							</div>
-						{/if}
-
-						<!-- Start Date -->
-						<div class="flex flex-col">
-							<label class="field-label flex items-center gap-2" for="start_date">
-								<CalendarIcon class="w-4 h-4" />
-								{usesDayCount ? $t('itinerary.start_date_optional') : $t('adventures.start_date')}
-								{#if collection.type === 'trip' && !usesDayCount && !convertingFolder}
-									<span class="text-error">*</span>
-								{/if}
-							</label>
-							<DateInput
-								id="start_date"
-								name="start_date"
-								bind:value={collection.start_date}
-								clearable={true}
-							/>
-							{#if derivedEndDate}
-								<p class="field-hint">
-									{$t('collection.ends_on', {
-										values: { date: formatDisplayDate(derivedEndDate) }
-									})}
-								</p>
-							{/if}
-						</div>
-
-						{#if !usesDayCount}
-							<!-- End Date -->
-							<div class="flex flex-col">
-								<label class="field-label flex items-center gap-2" for="end_date">
-									<CalendarIcon class="w-4 h-4" />
-									{$t('adventures.end_date')}
-									{#if collection.type === 'trip'}
-										<span class="text-error">*</span>
-									{/if}
+				{#if showDates}
+					<div>
+						<div class="grid items-start gap-4 sm:grid-cols-2">
+							<div class="min-w-0">
+								<label class="field-label" for="start_date">
+									{usesDayCount ? $t('itinerary.start_date_optional') : $t('adventures.start_date')}
+									{#if datesRequired}<span class="text-error">*</span>{/if}
 								</label>
 								<DateInput
-									id="end_date"
-									name="end_date"
-									bind:value={collection.end_date}
-									clearable={true}
+									id="start_date"
+									name="start_date"
+									bind:value={collection.start_date}
+									error={dateError?.field === 'start'}
+									describedby={dateError?.field === 'start' ? `${uid}-date-error` : undefined}
+									onchange={() => (dateError = null)}
 								/>
+								{@render dateProblem('start')}
 							</div>
-						{/if}
+							{#if !usesDayCount}
+								<div class="min-w-0">
+									<label class="field-label" for="end_date">
+										{$t('adventures.end_date')}
+										{#if datesRequired}<span class="text-error">*</span>{/if}
+									</label>
+									<DateInput
+										id="end_date"
+										name="end_date"
+										bind:value={collection.end_date}
+										defaultView={collection.start_date}
+										error={dateError?.field === 'end'}
+										describedby={dateError?.field === 'end' ? `${uid}-date-error` : undefined}
+										onchange={() => (dateError = null)}
+									/>
+									{@render dateProblem('end')}
+								</div>
+							{:else if collection.start_date}
+								<div class="min-w-0">
+									<label class="field-label" for="end_date">{$t('adventures.end_date')}</label>
+									<DateInput
+										id="end_date"
+										bind:value={() => derivedEndDate, setEnd}
+										clearable={false}
+										defaultView={collection.start_date}
+										error={dateError?.field === 'end'}
+										describedby={dateError?.field === 'end' ? `${uid}-date-error` : undefined}
+									/>
+									{@render dateProblem('end')}
+								</div>
+							{/if}
+						</div>
+					</div>
+				{/if}
 
-						{#if collection.type === 'trip'}
-							<div class="flex flex-col">
-								<TimezoneSelector
-									bind:selectedTimezone={tripTimezone}
-									label={$t('collection.trip_timezone')}
-									onselect={() => (tripTimezonePicked = true)}
-								/>
-								<p class="field-hint">
-									{zonelessTrip && !tripTimezonePicked
-										? $t('collection.trip_timezone_unset')
-										: $t('collection.trip_timezone_hint')}
-								</p>
-							</div>
+				{#if usesDayCount}
+					<div class="flex flex-col">
+						<label class="field-label" for="day_count">
+							{$t('collection.day_count')}
+							{#if !(convertingFolder && !collectionToEdit?.day_count)}
+								<span class="text-error ml-1">*</span>
+							{/if}
+						</label>
+						<input
+							type="number"
+							id="day_count"
+							name="day_count"
+							class="input w-full"
+							min="1"
+							bind:value={dayCount}
+							required={!(convertingFolder && !collectionToEdit?.day_count)}
+						/>
+						{#if !collection.start_date}
+							<p class="field-hint">
+								{$t('collection.day_count_hint')}
+							</p>
 						{/if}
 					</div>
-				</div>
+				{/if}
 			</section>
 
 			<!-- Date Warning Alert -->
@@ -622,6 +630,81 @@
 					</div>
 				</div>
 			{/if}
+
+			<details class="group rounded-box border border-base-300 bg-base-100" bind:open={moreOpen}>
+				<summary
+					class="flex cursor-pointer list-none items-center gap-3 rounded-box p-4 [&::-webkit-details-marker]:hidden"
+				>
+					<span class="min-w-0 flex-1">
+						<span class="block font-semibold">{$t('collection.more_options')}</span>
+						<span class="block truncate text-sm text-base-content/70">
+							{[
+								$t('adventures.description'),
+								$t('adventures.link'),
+								collection.type === 'trip' &&
+									(zonelessTrip && !tripTimezonePicked
+										? $t('collection.trip_timezone')
+										: `${$t('collection.trip_timezone')}: ${tripTimezone}`)
+							]
+								.filter(Boolean)
+								.join(', ')}
+						</span>
+					</span>
+					<ChevronDown class="h-5 w-5 shrink-0 transition-transform group-open:rotate-180" />
+				</summary>
+				<div class="space-y-4 px-4 pb-4">
+					<!-- Description Field -->
+					<div class="flex flex-col">
+						<label class="field-label" for="description">{$t('adventures.description')}</label>
+						<MarkdownEditor
+							id="description"
+							label={$t('adventures.description')}
+							bind:text={collection.description}
+							editor_height="h-32"
+						/>
+					</div>
+
+					<!-- Link Field -->
+					<div class="flex flex-col">
+						<label class="field-label flex items-center gap-2" for="link">
+							<LinkIcon class="w-4 h-4" />
+							{$t('adventures.link')}
+						</label>
+						<input
+							type="text"
+							id="link"
+							name="link"
+							bind:this={linkInput}
+							bind:value={collection.link}
+							oninput={() => (linkError = '')}
+							class="input w-full"
+							class:input-error={linkError}
+							placeholder="https://example.com"
+							aria-invalid={linkError ? 'true' : undefined}
+							aria-describedby={linkError ? 'link-error' : undefined}
+						/>
+						{#if linkError}
+							<p id="link-error" class="mt-1 text-sm text-error" role="alert">
+								{linkError}
+							</p>
+						{/if}
+					</div>
+					{#if collection.type === 'trip'}
+						<div class="flex flex-col">
+							<TimezoneSelector
+								bind:selectedTimezone={tripTimezone}
+								label={$t('collection.trip_timezone')}
+								onselect={() => (tripTimezonePicked = true)}
+							/>
+							<p class="field-hint">
+								{zonelessTrip && !tripTimezonePicked
+									? $t('collection.trip_timezone_unset')
+									: $t('collection.trip_timezone_hint')}
+							</p>
+						</div>
+					{/if}
+				</div>
+			</details>
 
 			<!-- Cover Image Selection -->
 			{#if collection.id}

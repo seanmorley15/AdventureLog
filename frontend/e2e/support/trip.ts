@@ -39,9 +39,10 @@ export async function createTrip(
 	const dialog = await openNewCollection(page);
 	await dialog.getByRole('textbox', { name: 'Name*' }).fill(trip.name);
 	if (trip.description) {
+		await dialog.getByText('More options').click();
 		await dialog.getByRole('textbox', { name: 'Description' }).fill(trip.description);
 	}
-	await dialog.getByRole('button', { name: 'Trip' }).click();
+	await dialog.getByRole('button', { name: /^Trip Planned/ }).click();
 	await typeDate(dialog.getByRole('textbox', { name: 'Start Date' }), trip.start);
 	await typeDate(dialog.getByRole('textbox', { name: 'End Date' }), trip.end);
 	await dialog.getByRole('button', { name: 'Save', exact: true }).click();

@@ -24,5 +24,7 @@ export function collectionListQuery(search: URLSearchParams) {
 	if (type === 'folder' || type === 'trip') {
 		params.set('type', type);
 	}
-	return { order_by, order_direction, status, type, page, ordering, params };
+	// The plain list, which leads with the trips happening now or next.
+	const plain = !type && !status && ordering === '-updated_at';
+	return { order_by, order_direction, status, type, page, ordering, params, plain };
 }

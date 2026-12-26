@@ -14,17 +14,19 @@
 	import Archive from '~icons/mdi/archive';
 	import Share from '~icons/mdi/share-variant';
 	import CollectionIcon from '~icons/mdi/folder-multiple';
-	import ProgressClock from '~icons/mdi/progress-clock';
 	import Sort from '~icons/mdi/sort';
+	import Cog from '~icons/mdi/cog';
 	import Upload from '~icons/mdi/upload';
 	import MailIcon from '~icons/mdi/email';
 	import CheckIcon from '~icons/mdi/check';
 	import CloseIcon from '~icons/mdi/close';
 	import EmptyState from '#lib/components/shared/EmptyState.svelte';
+	import FilterChip from '#lib/components/shared/FilterChip.svelte';
 	import FilterSection from '#lib/components/shared/FilterSection.svelte';
 	import ListPage from '#lib/components/shared/ListPage.svelte';
 	import SegmentedControl from '#lib/components/shared/SegmentedControl.svelte';
 	import Tabs from '#lib/components/shared/Tabs.svelte';
+	import { nowAndNext, withLeads } from '#lib/collections/nowAndNext.js';
 	import { addToast } from '#lib/toasts.js';
 	import LeaveCollectionDialog from '#lib/components/collections/LeaveCollectionDialog.svelte';
 	import { dateFormatFromUser, formatLocalDate } from '#lib/dateFormat.js';
@@ -41,7 +43,6 @@
 	let sharedCollections: SlimCollection[] = $state<SlimCollection[]>([]);
 	let archivedCollections: SlimCollection[] = $state<SlimCollection[]>([]);
 
-	let newType: 'trip' | 'folder' = $state('folder');
 	let resultsPerPage: number = 25;
 	let isShowingCollectionModal: boolean = $state(false);
 	let activeView = $state<'owned' | 'shared' | 'archived' | 'invites'>(
@@ -73,7 +74,10 @@
 	$effect.pre(() => {
 		// Read the page from `data`, not from `collections`: reading the state this effect
 		// writes makes it re-run itself forever.
-		const pageCollections = data.props.adventures || [];
+		const pageCollections = withLeads<SlimCollection>(
+			data.props.leads || [],
+			data.props.adventures || []
+		);
 		collections = pageCollections;
 		sharedCollections = data.props.sharedCollections || [];
 		archivedCollections = data.props.archivedCollections || [];
@@ -99,6 +103,9 @@
 					: []
 	);
 
+	// People can only find and invite someone whose profile they may see.
+	const isPrivate = $derived(data.user?.profile_visibility === 'private');
+
 	let currentCount = $derived(
 		activeView === 'owned'
 			? count
@@ -111,59 +118,33 @@
 						: 0
 	);
 
-	async function goToPage(pageNum: number) {
+	/** Shows the list the URL asks for; the effect above reads what comes back. */
+	async function show(params: Record<string, string>, keepPlace = true) {
 		const url = new URL(page.url.href);
-		url.searchParams.set('page', pageNum.toString());
-		await goto(url.toString(), { refreshAll: true, replace: true });
-		if (data.props.adventures) {
-			collections = data.props.adventures;
-		}
-		if (data.props.archivedCollections) {
-			archivedCollections = data.props.archivedCollections;
-		}
-		currentPage = pageNum;
-	}
-
-	async function updateSort(by: string, direction: string) {
-		const url = new URL(page.url.href);
-		url.searchParams.set('order_by', by);
-		url.searchParams.set('order_direction', direction);
-		url.searchParams.set('page', '1'); // Reset to first page when sorting changes
-		currentPage = 1;
-		orderBy = by;
-		orderDirection = direction;
-		await goto(url.toString(), { refreshAll: true, replace: true });
-		if (data.props.adventures) {
-			collections = data.props.adventures;
-		}
-		if (data.props.sharedCollections) {
-			sharedCollections = data.props.sharedCollections;
-		}
-		if (data.props.archivedCollections) {
-			archivedCollections = data.props.archivedCollections;
-		}
-	}
-
-	async function updateFilter(key: 'type' | 'status', value: string) {
-		const url = new URL(page.url.href);
-		if (url.searchParams.get('status') === 'folder') url.searchParams.delete('status');
-		if (value) {
-			url.searchParams.set(key, value);
-		} else {
-			url.searchParams.delete(key);
-		}
-		// A legacy ?status=folder link means type=folder; keep it when only the status changes.
-		if (key === 'status' && page.url.searchParams.get('status') === 'folder') {
+		// A legacy ?status=folder link means type=folder.
+		if (url.searchParams.get('status') === 'folder') {
+			url.searchParams.delete('status');
 			url.searchParams.set('type', 'folder');
 		}
-		url.searchParams.set('page', '1'); // Reset to first page when filter changes
-		currentPage = 1;
+		for (const [key, value] of Object.entries({ page: '1', ...params })) {
+			if (value) url.searchParams.set(key, value);
+			else url.searchParams.delete(key);
+		}
+		await goto(url.toString(), { refreshAll: true, replace: true, reset: !keepPlace });
+	}
+
+	const goToPage = (number: number) => show({ page: String(number) }, false);
+
+	function updateSort(by: string, direction: string) {
+		orderBy = by;
+		orderDirection = direction;
+		return show({ order_by: by, order_direction: direction });
+	}
+
+	function updateFilter(key: 'type' | 'status', value: string) {
 		if (key === 'type') typeFilter = value;
 		else statusFilter = value;
-		await goto(url.toString(), { refreshAll: true, replace: true });
-		if (data.props.adventures) {
-			collections = data.props.adventures;
-		}
+		return show({ [key]: value });
 	}
 
 	// The type and status filters narrow the owned list only.
@@ -171,15 +152,28 @@
 		activeView === 'owned' ? (typeFilter ? 1 : 0) + (statusFilter ? 1 : 0) : 0
 	);
 
-	async function clearFilters() {
-		const url = new URL(page.url.href);
-		for (const key of ['type', 'status', 'page']) url.searchParams.delete(key);
+	function clearFilters() {
 		typeFilter = '';
 		statusFilter = '';
-		currentPage = 1;
-		await goto(url.toString(), { refreshAll: true, replace: true });
-		if (data.props.adventures) collections = data.props.adventures;
+		return show({ type: '', status: '' });
 	}
+
+	const statuses = [
+		{ value: '', label: 'adventures.all' },
+		{ value: 'in_progress', label: 'adventures.in_progress' },
+		{ value: 'upcoming', label: 'adventures.upcoming' },
+		{ value: 'completed', label: 'adventures.completed' }
+	];
+
+	// The trips happening now or next, above the rest. A filter or another sort lists all in order.
+	let leads = $derived(
+		data.props.plain && (activeView === 'owned' || activeView === 'shared')
+			? nowAndNext(currentCollections)
+			: []
+	);
+	let rest = $derived(currentCollections.filter((collection) => !leads.includes(collection)));
+	// They lead the first page only, but no other page repeats them.
+	let showLeads = $derived(leads.length > 0 && (activeView !== 'owned' || currentPage === 1));
 
 	let isImportOpen = $state(false);
 
@@ -194,7 +188,6 @@
 
 	function archiveCollection(event: CustomEvent<string>) {
 		const collectionId = event.detail;
-		console.log('Archiving collection with ID:', collectionId);
 		// Find the collection in owned collections
 		const collectionToArchive = collections.find((collection) => collection.id === collectionId);
 
@@ -273,7 +266,6 @@
 		if (page.url.searchParams.get('new') !== '1') return;
 		untrack(() => {
 			collectionToEdit = null;
-			newType = 'trip';
 			isShowingCollectionModal = true;
 		});
 		const url = new URL(page.url.href);
@@ -290,21 +282,15 @@
 		collections = collections.filter((collection) => collection.id !== id);
 	}
 
-	function saveEdit(event: CustomEvent<SlimCollection>) {
-		collections = collections.map((adventure) => {
-			if (adventure.id === event.detail.id) {
-				return event.detail;
-			}
-			return adventure;
-		});
-		isShowingCollectionModal = false;
-	}
-
 	function openCreateForm() {
 		collectionToEdit = null;
-		newType = 'folder';
 		isShowingCollectionModal = true;
 	}
+
+	const inviter = (invite: CollectionInvite) =>
+		[invite.collection_user_first_name, invite.collection_user_last_name]
+			.filter(Boolean)
+			.join(' ') || invite.collection_owner_username;
 
 	// Invite functions
 	async function acceptInvite(invite: CollectionInvite) {
@@ -373,9 +359,7 @@
 {#if isShowingCollectionModal}
 	<CollectionModal
 		{collectionToEdit}
-		initialType={newType}
 		on:close={() => (isShowingCollectionModal = false)}
-		on:saveEdit
 		on:save={saveOrCreate}
 	/>
 {/if}
@@ -394,12 +378,12 @@
 <ListPage
 	title={$t('navbar.collections')}
 	icon={CollectionIcon}
-	{filters}
+	filters={activeView === 'invites' ? undefined : filters}
 	filterCount={activeFilterCount}
 	resultCount={currentCount}
 	onClearFilters={clearFilters}
 	add={activeView === 'owned'
-		? { label: $t('collection.create_new_collection'), onclick: openCreateForm }
+		? { label: $t('collection.new_collection'), onclick: openCreateForm }
 		: undefined}
 >
 	{#snippet actions()}
@@ -418,7 +402,7 @@
 			tabs={[
 				{
 					id: 'owned',
-					label: $t('adventures.my_collections'),
+					label: $t('collection.mine'),
 					icon: CollectionIcon,
 					count
 				},
@@ -441,13 +425,33 @@
 		/>
 	{/snippet}
 
+	{#if activeView === 'owned' && (collections.length > 0 || activeFilterCount > 0)}
+		<!-- One row, which scrolls on phones. -->
+		<div
+			class="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:mb-6 sm:px-0"
+			role="group"
+			aria-label={$t('adventures.status_label')}
+		>
+			{#each statuses as status (status.value)}
+				<FilterChip
+					active={statusFilter === status.value}
+					onclick={() => updateFilter('status', status.value)}
+				>
+					{$t(status.label)}
+				</FilterChip>
+			{/each}
+		</div>
+	{/if}
+
 	{#if activeView === 'invites'}
 		{#if invites.length === 0}
 			<EmptyState
 				icon={MailIcon}
 				title={$t('invites.no_invites')}
-				text={$t('invites.no_invites_desc')}
-			/>
+				text={isPrivate ? $t('collection.invites_need_profile') : undefined}
+			>
+				{#if isPrivate}{@render profileSettings()}{/if}
+			</EmptyState>
 		{:else}
 			<div class="space-y-4">
 				{#each invites as invite}
@@ -464,15 +468,15 @@
 										<h3 class="font-semibold text-lg wrap-break-word">
 											{invite.name}
 										</h3>
-										<p class="text-xs text-base-content/70">
-											{$t('invites.invited_on')}
-											{formatLocalDate(invite.created_at, dateFormat)}
-											{$t('invites.by')}
-											{invite.collection_owner_username || ''}
-											({invite.collection_user_first_name || ''}
-											{invite.collection_user_last_name || ''})
+										<p class="text-sm text-base-content/70">
+											{$t('collection.invited_by', {
+												values: {
+													name: inviter(invite),
+													date: formatLocalDate(invite.created_at, dateFormat)
+												}
+											})}
 										</p>
-										<span class="badge badge-outline badge-sm mt-1">
+										<span class="badge badge-outline badge-sm mt-1 h-auto py-0.5">
 											{$t(`share.role_chip_${invite.role ?? 'editor'}`)}
 										</span>
 									</div>
@@ -510,19 +514,29 @@
 			<EmptyState
 				icon={CollectionIcon}
 				title={$t('collection.no_collections_yet')}
-				text={$t('collection.create_first')}
+				text={$t('collection.first_collection_text')}
 			>
-				<button class="btn btn-primary" onclick={openCreateForm}>
-					<Plus class="h-5 w-5" />
-					{$t('collection.create_new_collection')}
-				</button>
+				<div class="flex flex-wrap justify-center gap-2">
+					{#if sharedCollections.length > 0}
+						<button class="btn btn-outline" onclick={() => (activeView = 'shared')}>
+							<Share class="h-5 w-5" />
+							{$t('collection.see_shared', { values: { count: sharedCollections.length } })}
+						</button>
+					{/if}
+					<button class="btn btn-primary" onclick={openCreateForm}>
+						<Plus class="h-5 w-5" />
+						{$t('collection.new_collection')}
+					</button>
+				</div>
 			</EmptyState>
 		{:else if activeView === 'shared'}
 			<EmptyState
 				icon={Share}
 				title={$t('collection.no_shared_collections')}
-				text={$t('collection.make_sure_public')}
-			/>
+				text={isPrivate ? $t('collection.invites_need_profile') : undefined}
+			>
+				{#if isPrivate}{@render profileSettings()}{/if}
+			</EmptyState>
 		{:else}
 			<EmptyState
 				icon={Archive}
@@ -531,23 +545,14 @@
 			/>
 		{/if}
 	{:else}
-		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3 2xl:grid-cols-4">
-			{#each currentCollections as collection (collection.id)}
-				<CollectionCard
-					{collection}
-					on:delete={deleteCollection}
-					on:edit={editCollection}
-					on:archive={archiveCollection}
-					on:unarchive={unarchiveCollection}
-					on:duplicate={duplicateCollectionInList}
-					user={data.user}
-					on:leave={(e) => {
-						collectionIdToLeave = e.detail;
-						isShowingConfirmLeaveModal = true;
-					}}
-				/>
-			{/each}
-		</div>
+		{#if showLeads}
+			<h2 class="mb-3 text-lg font-bold">{$t('collection.now_and_next')}</h2>
+			{@render cards(leads)}
+			{#if rest.length > 0}
+				<h2 class="mt-8 mb-3 text-lg font-bold">{$t('collection.other_collections')}</h2>
+			{/if}
+		{/if}
+		{@render cards(rest)}
 
 		<!-- Pagination -->
 		{#if activeView === 'owned' && (next || previous)}
@@ -567,58 +572,67 @@
 	{/if}
 </ListPage>
 
+{#snippet profileSettings()}
+	<a href="/settings" class="btn btn-primary"
+		><Cog class="h-5 w-5" />{$t('collection.profile_settings')}</a
+	>
+{/snippet}
+
+{#snippet cards(list: SlimCollection[])}
+	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3 2xl:grid-cols-4">
+		{#each list as collection (collection.id)}
+			<CollectionCard
+				{collection}
+				on:delete={deleteCollection}
+				on:edit={editCollection}
+				on:archive={archiveCollection}
+				on:unarchive={unarchiveCollection}
+				on:duplicate={duplicateCollectionInList}
+				user={data.user}
+				on:leave={(e) => {
+					collectionIdToLeave = e.detail;
+					isShowingConfirmLeaveModal = true;
+				}}
+			/>
+		{/each}
+	</div>
+{/snippet}
+
 {#snippet filters()}
-	{#if activeView === 'invites'}
-		<p class="text-sm text-base-content/70">{$t('invites.no_filters')}</p>
-	{:else}
-		{#if activeView === 'owned'}
-			<FilterSection title={$t('adventures.type_filter')} icon={CollectionIcon}>
-				<SegmentedControl
-					label={$t('adventures.type_filter')}
-					options={[
-						{ value: '', label: $t('adventures.all') },
-						{ value: 'folder', label: `📁 ${$t('adventures.folders')}` },
-						{ value: 'trip', label: `🧳 ${$t('adventures.trips')}` }
-					]}
-					value={typeFilter}
-					onChange={(value) => updateFilter('type', value)}
-				/>
-			</FilterSection>
-			<FilterSection title={$t('adventures.status_label')} icon={ProgressClock}>
-				<select
-					class="select w-full"
-					aria-label={$t('adventures.status_label')}
-					value={statusFilter}
-					onchange={(e) => updateFilter('status', e.currentTarget.value)}
-				>
-					<option value="">{$t('adventures.all')}</option>
-					<option value="upcoming">🚀 {$t('adventures.upcoming')}</option>
-					<option value="in_progress">🎯 {$t('adventures.in_progress')}</option>
-					<option value="completed">✓ {$t('adventures.completed')}</option>
-				</select>
-			</FilterSection>
-		{/if}
-		<FilterSection title={$t('adventures.sort')} icon={Sort}>
-			<select
-				class="select w-full"
-				aria-label={$t('adventures.order_by')}
-				value={orderBy}
-				onchange={(e) => updateSort(e.currentTarget.value, orderDirection)}
-			>
-				<option value="updated_at">{$t('adventures.updated')}</option>
-				<option value="start_date">{$t('adventures.start_date')}</option>
-				<option value="status">{$t('adventures.status_label')}</option>
-				<option value="name">{$t('adventures.name')}</option>
-			</select>
+	{#if activeView === 'owned'}
+		<FilterSection title={$t('adventures.type_filter')} icon={CollectionIcon}>
 			<SegmentedControl
-				label={$t('adventures.order_direction')}
+				label={$t('adventures.type_filter')}
 				options={[
-					{ value: 'asc', label: $t('adventures.ascending') },
-					{ value: 'desc', label: $t('adventures.descending') }
+					{ value: '', label: $t('adventures.all') },
+					{ value: 'folder', label: `📁 ${$t('adventures.folders')}` },
+					{ value: 'trip', label: `🧳 ${$t('adventures.trips')}` }
 				]}
-				value={orderDirection}
-				onChange={(direction) => updateSort(orderBy, direction)}
+				value={typeFilter}
+				onChange={(value) => updateFilter('type', value)}
 			/>
 		</FilterSection>
 	{/if}
+	<FilterSection title={$t('adventures.sort')} icon={Sort}>
+		<select
+			class="select w-full"
+			aria-label={$t('adventures.order_by')}
+			value={orderBy}
+			onchange={(e) => updateSort(e.currentTarget.value, orderDirection)}
+		>
+			<option value="updated_at">{$t('adventures.updated')}</option>
+			<option value="start_date">{$t('adventures.start_date')}</option>
+			<option value="status">{$t('adventures.status_label')}</option>
+			<option value="name">{$t('adventures.name')}</option>
+		</select>
+		<SegmentedControl
+			label={$t('adventures.order_direction')}
+			options={[
+				{ value: 'asc', label: $t('adventures.ascending') },
+				{ value: 'desc', label: $t('adventures.descending') }
+			]}
+			value={orderDirection}
+			onChange={(direction) => updateSort(orderBy, direction)}
+		/>
+	</FilterSection>
 {/snippet}

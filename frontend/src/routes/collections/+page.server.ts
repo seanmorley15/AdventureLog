@@ -1,11 +1,12 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
-import type { Location, Collection, SlimCollection } from '#lib/types.js';
+import type { SlimCollection } from '#lib/types.js';
 
 import type { Actions } from '@sveltejs/kit';
 import { failLoad, fetchCSRFToken, requireUser } from '#lib/index.server.js';
 import { checkLink } from '#lib';
+import { nowAndNext } from '#lib/collections/nowAndNext.js';
 import { collectionListQuery } from './listQuery';
 
 const serverEndpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
@@ -15,9 +16,8 @@ export const load = (async (event) => {
 
 	const sessionId = event.cookies.get('sessionid');
 
-	const { order_by, order_direction, status, type, page, ordering, params } = collectionListQuery(
-		event.url.searchParams
-	);
+	const { order_by, order_direction, status, type, page, ordering, params, plain } =
+		collectionListQuery(event.url.searchParams);
 	const currentPage = parseInt(page);
 
 	// Common headers for all requests
@@ -29,14 +29,22 @@ export const load = (async (event) => {
 	const allOf = (extra: Record<string, string>) =>
 		new URLSearchParams({ ordering, page_size: '1000', ...extra });
 
-	let collectionsRes: Response, sharedRes: Response, archivedRes: Response, invitesRes: Response;
+	let collectionsRes: Response,
+		sharedRes: Response,
+		archivedRes: Response,
+		invitesRes: Response,
+		leadsRes: Response | null;
 	try {
 		// Execute all API calls in parallel
-		[collectionsRes, sharedRes, archivedRes, invitesRes] = await Promise.all([
+		[collectionsRes, sharedRes, archivedRes, invitesRes, leadsRes] = await Promise.all([
 			fetch(`${serverEndpoint}/api/collections/?${params}`, { headers, credentials: 'include' }),
 			fetch(`${serverEndpoint}/api/collections/?${allOf({ membership: 'shared' })}`, { headers }),
 			fetch(`${serverEndpoint}/api/collections/?${allOf({ archived: 'true' })}`, { headers }),
-			fetch(`${serverEndpoint}/api/collections/invitations/`, { headers })
+			fetch(`${serverEndpoint}/api/collections/invitations/`, { headers }),
+			// By status, the trips happening now come first and then the soonest.
+			plain
+				? fetch(`${serverEndpoint}/api/collections/?ordering=status&page_size=12`, { headers })
+				: null
 		]);
 	} catch (error) {
 		console.error('Error fetching data:', error);
@@ -50,16 +58,19 @@ export const load = (async (event) => {
 	}
 
 	// Parse responses in parallel
-	const [collectionsData, sharedData, archivedData, invitesData] = await Promise.all([
+	const [collectionsData, sharedData, archivedData, invitesData, leadsData] = await Promise.all([
 		collectionsRes.json(),
 		sharedRes.ok ? sharedRes.json() : { results: [] },
 		archivedRes.ok ? archivedRes.json() : { results: [] },
-		invitesRes.ok ? invitesRes.json() : []
+		invitesRes.ok ? invitesRes.json() : [],
+		leadsRes?.ok ? leadsRes.json() : { results: [] }
 	]);
 
 	return {
 		props: {
-			adventures: collectionsData.results as Location[],
+			adventures: collectionsData.results as SlimCollection[],
+			leads: nowAndNext(leadsData.results as SlimCollection[]),
+			plain,
 			next: collectionsData.next,
 			previous: collectionsData.previous,
 			count: collectionsData.count,
