@@ -78,20 +78,16 @@ export const quickNavActions: QuickNavAction[] = [
 	}
 ];
 
-export function filterQuickNavActions(query: string): QuickNavAction[] {
-	const trimmed = query.trim();
-	if (!trimmed || trimmed === '>') {
-		return quickNavActions;
-	}
-
-	const normalized = trimmed.startsWith('>')
-		? trimmed.slice(1).trim().toLowerCase()
-		: trimmed.toLowerCase();
-	if (!normalized) {
-		return quickNavActions;
-	}
-
+/** The pages a search names: by a keyword or a word of the translated title that starts with it. */
+export function matchingActions(
+	query: string,
+	translate: (key: string) => string
+): QuickNavAction[] {
+	const term = query.trim().toLowerCase();
+	if (term.length < 2) return [];
 	return quickNavActions.filter((action) =>
-		action.keywords.some((keyword) => keyword.includes(normalized) || normalized.includes(keyword))
+		[...action.keywords, ...translate(action.titleKey).toLowerCase().split(/\s+/)].some((word) =>
+			word.startsWith(term)
+		)
 	);
 }

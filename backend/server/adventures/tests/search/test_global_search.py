@@ -162,18 +162,72 @@ class GlobalSearchAPITestCase(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(set(response.json()['fields']), {'q'})
 
-    def test_locations_rank_before_other_entity_types(self):
-        self.client.force_authenticate(user=self.owner)
-        response = self.client.get('/api/search/?q=paris&limit=20')
-        self.assertEqual(response.status_code, 200)
 
-        results = response.json()['results']
-        self.assertTrue(results)
-        types = [hit['type'] for hit in results]
-        if 'location' in types and len(set(types)) > 1:
-            first_non_location = next(i for i, t in enumerate(types) if t != 'location')
-            self.assertEqual(types[0], 'location')
-            self.assertTrue(all(t == 'location' for t in types[:first_non_location]))
+class SearchRankingTests(APITestCase):
+    """The name decides first, then the kind of thing."""
+
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(username='ranker', password='pw-123456789')
+        self.client.force_authenticate(user=self.user)
+
+    def _titles(self, query, **params):
+        response = self.client.get('/api/search/', {'q': query, **params})
+        self.assertEqual(response.status_code, 200)
+        return [(hit['type'], hit['title']) for hit in response.json()['results']]
+
+    def test_equal_then_starting_then_containing_then_other_text(self):
+        Location.objects.create(user=self.user, name='Ramen shop', description='The best in Japan')
+        Location.objects.create(user=self.user, name='Little Japan')
+        Location.objects.create(user=self.user, name='Japan Alps hut')
+        Collection.objects.create(user=self.user, name='Winter in japan')
+        Collection.objects.create(user=self.user, name='Japan 2026')
+        Country.objects.create(name='Japan', country_code='JP')
+        self.assertEqual(
+            self._titles('japan'),
+            [
+                ('country', 'Japan'),
+                ('collection', 'Japan 2026'),
+                ('location', 'Japan Alps hut'),
+                ('collection', 'Winter in japan'),
+                ('location', 'Little Japan'),
+                ('location', 'Ramen shop'),
+            ],
+        )
+
+    def test_a_trip_comes_before_places_that_only_mention_it(self):
+        for number in range(12):
+            Location.objects.create(user=self.user, name=f'Hut {number}', location='Patagonia, Argentina')
+        Collection.objects.create(user=self.user, name='Patagonia')
+        self.assertEqual(self._titles('patagonia', limit=8)[0], ('collection', 'Patagonia'))
+
+    def test_country_code_and_full_name_count_as_equal(self):
+        Country.objects.create(name='France', country_code='FR')
+        Location.objects.create(user=self.user, name='Fresno')
+        self.assertEqual(self._titles('fr')[0], ('country', 'France'))
+        CustomUser.objects.create_user(
+            username='zz9', password='pw-123456789', first_name='Ada', last_name='Byron', public_profile=True
+        )
+        Location.objects.create(user=self.user, name='Ada Byron street')
+        self.assertEqual(self._titles('ada byron')[0], ('user', 'Ada Byron'))
+
+    def test_pages_hold_every_result_once(self):
+        country = Country.objects.create(name='Portugal', country_code='PT')
+        region = Region.objects.create(id='PT-1', name='Lagos region', country=country)
+        # More than one page of a single kind, with equal names, and past 50.
+        for number in range(40):
+            City.objects.create(id=f'PT-1-{number}', name='Lagos', region=region)
+        for _ in range(30):
+            Location.objects.create(user=self.user, name='Lagos')
+        seen, offset = [], 0
+        while True:
+            page = self.client.get('/api/search/', {'q': 'lagos', 'limit': 20, 'offset': offset}).json()
+            if not page['results']:
+                break
+            seen += [(hit['type'], hit['id']) for hit in page['results']]
+            offset += 20
+        self.assertEqual(len(seen), 71)
+        self.assertEqual(len(set(seen)), 71)
+        self.assertEqual(page['count'], 71)
 
 
 class MemberSearchTests(APITestCase):

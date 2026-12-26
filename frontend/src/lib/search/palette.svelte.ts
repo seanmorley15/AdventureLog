@@ -1,15 +1,14 @@
-import { writable } from 'svelte/store';
+import type { SearchTab } from './types.js';
 
-export const commandPaletteOpen = writable(false);
-export const commandPaletteInitialQuery = writable('');
+/** The search over every page: whether it is open, and what it starts with. */
+export const palette = $state({ open: false, query: '', tab: 'log' as SearchTab });
 
-export function openCommandPalette(initialQuery = '') {
-	commandPaletteInitialQuery.set(initialQuery);
-	commandPaletteOpen.set(true);
+export function openCommandPalette(query = '', tab: SearchTab = 'log') {
+	Object.assign(palette, { open: true, query, tab });
 }
 
 export function closeCommandPalette() {
-	commandPaletteOpen.set(false);
+	palette.open = false;
 }
 
 const RECENT_SEARCHES_KEY = 'adventurelog-recent-searches';

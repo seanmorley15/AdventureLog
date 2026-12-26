@@ -923,10 +923,8 @@
 	"search": {
 		"cities": "Byer",
 		"countries": "Land",
-		"found": "funnet",
 		"result": "Resultat",
 		"results": "Resultater",
-		"try_searching_desc": "Prøv å søke etter eventyr, samlinger, land, regioner, byer eller brukere.",
 		"actions": {
 			"calendar": "Gå til Kalender",
 			"calendar_desc": "Se reisekalenderen din",
@@ -947,27 +945,21 @@
 		"empty_prompt_desc": "Finn steder, samlinger, notater, transport, reisemål i verden og brukere fra ett sted.",
 		"empty_prompt_title": "Søk i AdventureLog",
 		"filters": {
-			"adventures": "Steder",
 			"all": "Alle",
 			"collections": "Samlinger",
 			"notes": "Notater",
 			"transport": "Transportere",
-			"users": "Brukere",
-			"world": "Verden"
+			"world": "Verden",
+			"locations": "Steder",
+			"people": "Brukere"
 		},
 		"load_more": "Last inn mer",
-		"navigate": "Navigere",
-		"no_actions": "Ingen samsvarende raske handlinger.",
-		"open": "Åpne",
-		"open_palette": "Åpne søk",
 		"places_heading": "Steder",
 		"places_min_chars": "Skriv inn minst 3 tegn for å søke etter steder.",
-		"quick_actions": "Raske handlinger",
 		"recent_searches": "Nylige søk",
 		"results_heading": "Resultater",
 		"retry": "Prøv på nytt",
 		"see_all_results": "Se alle resultater",
-		"switch_tab": "Bytt fane",
 		"tab_adventures": "Min logg",
 		"tab_places": "Steder",
 		"types": {

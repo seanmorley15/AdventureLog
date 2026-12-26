@@ -1,513 +1,288 @@
+<!-- Search from anywhere: your log, the pages of the app, and places in the world. -->
 <script lang="ts">
-	import { prefersReducedMotion } from 'svelte/motion';
-	import { run } from 'svelte/legacy';
-
-	import { browser } from '$app/env';
+	import { onMount, tick, untrack } from 'svelte';
+	import { t } from 'svelte-i18n';
 	import { goto } from '$app/navigation';
-	import { openLocationHref } from '#lib/location-drawer.svelte.js';
 	import { debounce } from '#lib';
-	import { placeMapUrl, searchPlaces } from '#lib/map/places.js';
-	import {
-		filterQuickNavActions,
-		quickNavActions,
-		type QuickNavAction
-	} from '#lib/search/actions.js';
+	import { openLocationHref } from '#lib/location-drawer.svelte.js';
+	import { searchPlaces } from '#lib/map/places.js';
+	import { matchingActions, quickNavActions } from '#lib/search/actions.js';
 	import { searchApp } from '#lib/search/api.js';
+	import { actionEntry, hitEntry, placeEntry, type SearchEntry } from '#lib/search/entries.js';
 	import {
 		addRecentSearch,
 		closeCommandPalette,
-		commandPaletteInitialQuery,
-		commandPaletteOpen,
-		getRecentSearches
-	} from '#lib/search/palette.js';
-	import SearchResultRow from '#lib/search/SearchResultRow.svelte';
-	import type { PaletteItem, SearchHit, SearchTab } from '#lib/search/types.js';
+		getRecentSearches,
+		openCommandPalette,
+		palette
+	} from '#lib/search/palette.svelte.js';
+	import SearchRow from '#lib/search/SearchRow.svelte';
+	import type { SearchTab } from '#lib/search/types.js';
+	import Tabs from '#lib/components/shared/Tabs.svelte';
+	import History from '~icons/mdi/history';
 	import Magnify from '~icons/mdi/magnify';
-	import MapMarker from '~icons/mdi/map-marker';
-	import { onMount, tick } from 'svelte';
-	import { t } from 'svelte-i18n';
 
-	let inputElement: HTMLInputElement | null = $state(null);
+	const uid = $props.id();
+	/** The shortest search each tab answers. */
+	const MIN: Record<SearchTab, number> = { log: 2, places: 3 };
+
 	let query = $state('');
-	let activeTab: SearchTab = $state('adventures');
-	let selectedIndex = $state(0);
+	let tab = $state<SearchTab>('log');
+	let selected = $state(0);
 	let loading = $state(false);
-	let error = $state('');
-	let appResults: SearchHit[] = $state([]);
-	let placeItems: Extract<PaletteItem, { kind: 'place' }>[] = $state([]);
-	let recentSearches: string[] = $state([]);
-	let searchAbort: AbortController | null = null;
-	let scrollContainer: HTMLDivElement | null = $state(null);
+	let failed = $state('');
+	/** What was found, and for which search: shown until the next answer comes. */
+	let found = $state<{ tab: SearchTab; term: string; entries: SearchEntry[] } | null>(null);
+	let recent = $state<string[]>([]);
+	let list: HTMLDivElement | null = $state(null);
 
-	const paletteEntryClass =
-		'w-full text-left flex items-center gap-3 mx-1 px-3 py-2.5 rounded-xl transition-colors mb-1.5 last:mb-0';
-	const paletteEntryIdleClass = 'bg-base-200/25 hover:bg-base-200/45';
+	const term = $derived(query.trim());
+	const actions = $derived(
+		tab === 'log' ? (term ? matchingActions(term, $t) : quickNavActions) : []
+	);
+	const results = $derived(found?.tab === tab && term.length >= MIN[tab] ? found.entries : []);
+	const entries = $derived([...actions.map((action) => actionEntry(action, $t)), ...results]);
+	const nothing = $derived(
+		!loading && !failed && found?.tab === tab && found.term === term && entries.length === 0
+	);
 
-	function entryStateClass(selected: boolean): string {
-		return selected ? 'bg-primary text-primary-content' : paletteEntryIdleClass;
-	}
-
-	function buildPaletteItems(
-		tab: SearchTab,
-		hits: SearchHit[],
-		places: Extract<PaletteItem, { kind: 'place' }>[],
-		includeActions: boolean,
-		actions: QuickNavAction[]
-	): PaletteItem[] {
-		const items: PaletteItem[] = [];
-
-		if (includeActions) {
-			for (const action of actions) {
-				items.push({ kind: 'action', action });
-			}
-		}
-
-		if (tab === 'places') {
-			return [...items, ...places];
-		}
-
-		for (const hit of hits) {
-			items.push({ kind: 'hit', hit });
-		}
-
-		return items;
-	}
-
-	async function focusInput() {
-		await tick();
-		inputElement?.focus();
-		inputElement?.select();
-	}
-
-	function closeDialog() {
-		searchAbort?.abort();
-		loading = false;
-		error = '';
-		query = '';
-		activeTab = 'adventures';
-		selectedIndex = 0;
-		appResults = [];
-		placeItems = [];
-		closeCommandPalette();
-	}
-
-	function navigateTo(url: string, searchTerm = '') {
-		if (searchTerm.trim().length >= 2) {
-			addRecentSearch(searchTerm);
-		}
-		closeDialog();
-		if (!openLocationHref(url)) goto(url);
-	}
-
-	function handleSelectItem(item: PaletteItem) {
-		if (item.kind === 'action') {
-			navigateTo(item.action.url, query);
-			return;
-		}
-
-		if (item.kind === 'place') {
-			navigateTo(item.url, query);
-			return;
-		}
-
-		navigateTo(item.hit.url, query);
-	}
-
-	function handleSeeAllResults() {
-		const searchTerm = query.trim();
-		if (searchTerm.length < 2) return;
-		addRecentSearch(searchTerm);
-		closeDialog();
-		goto(`/search?q=${encodeURIComponent(searchTerm)}`);
-	}
-
-	async function scrollSelectedIntoView() {
-		await tick();
-		const selectedEl = scrollContainer?.querySelector(`[data-palette-index="${selectedIndex}"]`);
-		selectedEl?.scrollIntoView({
-			block: 'nearest',
-			behavior: prefersReducedMotion.current ? 'auto' : 'smooth'
-		});
-	}
-
-	const runSearch = debounce(async () => {
-		searchAbort?.abort();
-		error = '';
-
-		const trimmed = query.trim();
-		if (activeTab === 'adventures') {
-			if (trimmed.length < 2 || trimmed.startsWith('>')) {
-				appResults = [];
-				loading = false;
-				return;
-			}
-
-			loading = true;
-			searchAbort = new AbortController();
-			try {
-				const response = await searchApp(trimmed, { limit: 8, signal: searchAbort.signal });
-				appResults = response.results;
-			} catch (err) {
-				if ((err as Error).name !== 'AbortError') {
-					error = (err as Error).message || 'Search failed';
-					appResults = [];
-				}
-			} finally {
-				loading = false;
-			}
-			return;
-		}
-
-		if (trimmed.length < 3) {
-			placeItems = [];
+	function show(node: HTMLDialogElement) {
+		query = palette.query;
+		tab = palette.tab;
+		selected = 0;
+		found = null;
+		failed = '';
+		recent = getRecentSearches();
+		const opener = document.activeElement as HTMLElement | null;
+		node.showModal();
+		void tick().then(() => node.querySelector('input')?.select());
+		if (query) search();
+		return () => {
+			// The answer to a search nobody waits for any more.
+			request++;
 			loading = false;
-			return;
-		}
+			node.close();
+			if (opener?.isConnected) opener.focus({ preventScroll: true });
+		};
+	}
 
-		loading = true;
+	let request = 0;
+	const lookUp = debounce(async (wanted: string, where: SearchTab, id: number) => {
+		if (id !== request) return;
 		try {
-			const response = await searchPlaces(trimmed);
-			placeItems = response.results.map((place) => ({
-				kind: 'place' as const,
-				id: place.id,
-				title: place.name,
-				subtitle: place.location,
-				url: placeMapUrl(place)
-			}));
-		} catch (err) {
-			error = (err as Error).message || 'Place search failed';
-			placeItems = [];
+			const entries =
+				where === 'log'
+					? (await searchApp(wanted, { limit: 8 })).results.map(hitEntry)
+					: (await searchPlaces(wanted)).results.map(placeEntry);
+			if (id === request) found = { tab: where, term: wanted, entries };
+		} catch (error) {
+			if (id === request) failed = (error as Error).message || $t('search.failed');
 		} finally {
-			loading = false;
+			if (id === request) loading = false;
 		}
 	}, 300);
 
+	function search() {
+		const id = ++request;
+		selected = 0;
+		failed = '';
+		loading = term.length >= MIN[tab];
+		if (loading) lookUp(term, tab, id);
+		else found = null;
+	}
+
+	function chooseTab(next: SearchTab) {
+		tab = next;
+		search();
+	}
+
+	/** Something was chosen: the search has done its work. */
+	function opened() {
+		if (term.length >= 2) addRecentSearch(term);
+		closeCommandPalette();
+	}
+
+	function seeAll() {
+		opened();
+		void goto(`/search?q=${encodeURIComponent(term)}`);
+	}
+
+	async function move(by: number) {
+		if (entries.length === 0) return;
+		selected = (selected + by + entries.length) % entries.length;
+		await tick();
+		list?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+	}
+
 	function handleKeydown(event: KeyboardEvent) {
-		if (!$commandPaletteOpen) return;
-
-		if (event.key === 'Escape') {
-			event.preventDefault();
-			closeDialog();
-			return;
-		}
-
-		if (event.key === 'Tab') {
-			event.preventDefault();
-			activeTab = activeTab === 'adventures' ? 'places' : 'adventures';
-			return;
-		}
-
-		if (event.key === 'ArrowDown') {
-			event.preventDefault();
-			if (paletteItems.length === 0) return;
-			selectedIndex = (selectedIndex + 1) % paletteItems.length;
-			return;
-		}
-
-		if (event.key === 'ArrowUp') {
-			event.preventDefault();
-			if (paletteItems.length === 0) return;
-			selectedIndex = (selectedIndex - 1 + paletteItems.length) % paletteItems.length;
-			return;
-		}
-
-		if (event.key === 'Enter') {
-			event.preventDefault();
-			const item = paletteItems[selectedIndex];
-			if (item) {
-				handleSelectItem(item);
-			}
-		}
+		if (event.key === 'ArrowDown') void move(1);
+		else if (event.key === 'ArrowUp') void move(-1);
+		else if (event.key === 'Enter' && !event.isComposing)
+			list?.querySelector<HTMLElement>('[aria-selected="true"]')?.click();
+		else return;
+		event.preventDefault();
 	}
 
 	onMount(() => {
-		const globalShortcut = (event: KeyboardEvent) => {
+		const shortcut = (event: KeyboardEvent) => {
 			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
 				event.preventDefault();
-				if ($commandPaletteOpen) {
-					closeDialog();
-				} else {
-					commandPaletteOpen.set(true);
-				}
+				if (palette.open) closeCommandPalette();
+				else openCommandPalette();
 			}
 		};
-
-		document.addEventListener('keydown', globalShortcut);
-		return () => document.removeEventListener('keydown', globalShortcut);
-	});
-	let isMac = $derived(browser && /Mac|iPhone|iPad/.test(navigator.platform));
-	let modifierHint = $derived(isMac ? '⌘K' : 'Ctrl+K');
-	run(() => {
-		if ($commandPaletteOpen) {
-			recentSearches = getRecentSearches();
-			if ($commandPaletteInitialQuery) {
-				query = $commandPaletteInitialQuery;
-				commandPaletteInitialQuery.set('');
-			}
-			focusInput();
-		}
-	});
-	let showActions = $derived(!query.trim() || query.trim().startsWith('>'));
-	let filteredActions = $derived(filterQuickNavActions(query));
-	let paletteItems = $derived(
-		buildPaletteItems(activeTab, appResults, placeItems, showActions, filteredActions)
-	);
-	run(() => {
-		if ($commandPaletteOpen) {
-			query;
-			activeTab;
-			runSearch();
-			selectedIndex = 0;
-		}
-	});
-	run(() => {
-		if ($commandPaletteOpen && paletteItems.length > 0) {
-			selectedIndex;
-			scrollSelectedIntoView();
-		}
+		document.addEventListener('keydown', shortcut);
+		return () => document.removeEventListener('keydown', shortcut);
 	});
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+{#snippet heading(text: string)}
+	<p class="px-3 pt-3 pb-1 text-sm font-semibold text-base-content/70 first:pt-0">{text}</p>
+{/snippet}
 
-{#if $commandPaletteOpen}
-	<dialog class="modal modal-open backdrop-blur-md" aria-modal="true">
+{#snippet rows(from: number, to: number)}
+	{#each entries.slice(from, to) as entry, index (entry.key)}
+		<SearchRow
+			{entry}
+			selected={selected === from + index}
+			id="{uid}-{from + index}"
+			role="option"
+			aria-selected={selected === from + index}
+			tabindex={-1}
+			data-location-drawer="ignore"
+			onclick={(event) => {
+				// A new tab leaves the search open.
+				if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+				opened();
+				// The side panel would take the click before the search could close.
+				if (openLocationHref(entry.url)) event.preventDefault();
+			}}
+		/>
+	{/each}
+{/snippet}
+
+{#if palette.open}
+	<dialog
+		class="modal modal-top justify-items-center sm:pt-[12vh]"
+		aria-label={$t('navbar.search')}
+		onclose={closeCommandPalette}
+		{@attach (node) => untrack(() => show(node))}
+	>
 		<div
-			class="modal-box max-w-3xl p-0 overflow-hidden rounded-2xl border border-base-content/10 bg-base-100/88 backdrop-blur-xl shadow-2xl shadow-base-content/10"
+			class="modal-box flex w-full max-w-2xl flex-col overflow-hidden border border-base-300 p-0 shadow-2xl max-sm:h-dvh max-sm:max-h-dvh max-sm:rounded-none sm:max-h-[70vh] sm:rounded-box"
 		>
-			<div class="border-b border-base-content/10 px-5 py-4 bg-base-100/40">
-				<div class="flex items-center gap-3">
-					<Magnify class="w-5 h-5 opacity-50 shrink-0" />
-					<input
-						bind:this={inputElement}
-						bind:value={query}
-						type="text"
-						class="input input-ghost w-full focus:outline-hidden pl-2 pr-0 text-lg h-12 min-h-0 bg-transparent"
-						placeholder={$t('navbar.search')}
-						autocomplete="off"
-						spellcheck="false"
-					/>
-					<kbd class="kbd kbd-sm hidden sm:inline-flex opacity-70">{modifierHint}</kbd>
+			<div class="shrink-0 space-y-3 border-b border-base-300 p-3 sm:p-4">
+				<div class="flex items-center gap-2">
+					<label class="input w-full input-lg">
+						{#if loading}<span
+								class="loading loading-sm shrink-0 loading-spinner text-base-content/60"
+							></span>
+						{:else}<Magnify class="h-5 w-5 shrink-0 text-base-content/60" />{/if}
+						<input
+							type="text"
+							role="combobox"
+							placeholder={$t('navbar.search')}
+							aria-label={$t('navbar.search')}
+							aria-expanded={entries.length > 0}
+							aria-controls="{uid}-list"
+							aria-activedescendant={entries.length > 0 ? `${uid}-${selected}` : undefined}
+							autocomplete="off"
+							spellcheck="false"
+							enterkeyhint="go"
+							bind:value={query}
+							oninput={search}
+							onkeydown={handleKeydown}
+						/>
+						<kbd class="kbd kbd-sm max-sm:hidden">Esc</kbd>
+					</label>
+					<button type="button" class="btn btn-ghost sm:hidden" onclick={closeCommandPalette}>
+						{$t('adventures.cancel')}
+					</button>
 				</div>
-				<div class="tabs tabs-box mt-4 bg-base-200/80 p-1 rounded-xl">
-					<button
-						type="button"
-						class="tab flex-1"
-						class:tab-active={activeTab === 'adventures'}
-						onclick={() => (activeTab = 'adventures')}>{$t('search.tab_adventures')}</button
-					>
-
-					<button
-						type="button"
-						class="tab flex-1"
-						class:tab-active={activeTab === 'places'}
-						onclick={() => (activeTab = 'places')}>{$t('search.tab_places')}</button
-					>
-				</div>
+				<Tabs
+					label={$t('navbar.search')}
+					tabs={[
+						{ id: 'log', label: $t('search.tab_adventures') },
+						{ id: 'places', label: $t('search.tab_places') }
+					]}
+					value={tab}
+					onChange={(id) => chooseTab(id as SearchTab)}
+				/>
 			</div>
 
-			<div
-				bind:this={scrollContainer}
-				class="max-h-[min(420px,50vh)] overflow-y-auto px-3 py-3 scroll-smooth bg-base-100/20"
-			>
-				{#if loading}
-					<div class="px-4 py-10 text-center text-base-content/70">
-						<span class="loading loading-spinner loading-md"></span>
-					</div>
-				{:else if error}
-					<div class="px-4 py-6 text-center text-error">{error}</div>
-				{:else if paletteItems.length === 0 && !query.trim()}
-					<div class="px-2 py-1">
-						<p class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2">
-							{$t('search.quick_actions')}
-						</p>
-						{#each quickNavActions as action, index}
-							<button
-								type="button"
-								data-palette-index={index}
-								class={`${paletteEntryClass} ${entryStateClass(selectedIndex === index)}`}
-								onclick={() => navigateTo(action.url)}
-							>
-								<div
-									class="flex h-10 w-10 items-center justify-center rounded-xl shrink-0"
-									class:bg-primary-content={selectedIndex === index}
-									class:text-primary={selectedIndex === index}
-									class:bg-base-200={selectedIndex !== index}
-								>
-									<action.icon class="w-5 h-5" />
-								</div>
-								<div class="min-w-0 flex-1">
-									<div class="font-medium leading-snug">{$t(action.titleKey)}</div>
-									<p class="text-sm opacity-70 leading-snug mt-0.5">{$t(action.subtitleKey)}</p>
-								</div>
-							</button>
-						{/each}
-
-						{#if recentSearches.length > 0}
-							<p
-								class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2 mt-3"
-							>
-								{$t('search.recent_searches')}
-							</p>
-							{#each recentSearches as recentQuery}
-								<button
-									type="button"
-									class="w-full text-left mx-1 px-3 py-2 rounded-lg hover:bg-base-200 truncate text-sm"
-									onclick={() => {
-										query = recentQuery;
-									}}
-								>
-									{recentQuery}
-								</button>
-							{/each}
-						{/if}
-					</div>
-				{:else if paletteItems.length === 0}
-					<div class="px-4 py-8 text-center text-base-content/70">
-						{#if activeTab === 'places' && query.trim().length > 0 && query.trim().length < 3}
-							{$t('search.places_min_chars')}
-						{:else if query.trim().startsWith('>')}
-							{$t('search.no_actions')}
-						{:else}
-							{$t('adventures.no_results')}
-						{/if}
-					</div>
-				{:else}
-					{#each paletteItems as item, index}
-						{#if item.kind === 'action'}
-							{#if index === 0 && showActions}
-								<p
-									class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2"
-								>
-									{$t('search.quick_actions')}
-								</p>
-							{/if}
-							<button
-								type="button"
-								data-palette-index={index}
-								class={`${paletteEntryClass} ${entryStateClass(selectedIndex === index)}`}
-								onclick={() => handleSelectItem(item)}
-							>
-								<div
-									class="flex h-10 w-10 items-center justify-center rounded-xl shrink-0"
-									class:bg-primary-content={selectedIndex === index}
-									class:text-primary={selectedIndex === index}
-									class:bg-base-200={selectedIndex !== index}
-								>
-									<item.action.icon class="w-5 h-5" />
-								</div>
-								<div class="min-w-0 flex-1">
-									<div class="font-medium leading-snug">{$t(item.action.titleKey)}</div>
-									<p class="text-sm opacity-70 leading-snug mt-0.5">
-										{$t(item.action.subtitleKey)}
-									</p>
-								</div>
-							</button>
-						{:else if item.kind === 'hit'}
-							{#if index === filteredActions.length && showActions && filteredActions.length > 0}
-								<p
-									class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2 mt-1"
-								>
-									{$t('search.results_heading')}
-								</p>
-							{:else if index === 0 && !showActions}
-								<p
-									class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2"
-								>
-									{$t('search.results_heading')}
-								</p>
-							{/if}
-							<div data-palette-index={index} class="mb-1.5 last:mb-0">
-								<SearchResultRow
-									hit={item.hit}
-									selected={selectedIndex === index}
-									spotlight
-									on:select={() => handleSelectItem(item)}
-								/>
-							</div>
-						{:else}
-							{#if index === filteredActions.length && showActions && filteredActions.length > 0}
-								<p
-									class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2 mt-1"
-								>
-									{$t('search.places_heading')}
-								</p>
-							{:else if index === 0}
-								<p
-									class="text-xs font-semibold uppercase tracking-wide text-base-content/70 px-3 py-2"
-								>
-									{$t('search.places_heading')}
-								</p>
-							{/if}
-							<button
-								type="button"
-								data-palette-index={index}
-								class={`${paletteEntryClass} ${entryStateClass(selectedIndex === index)}`}
-								onclick={() => handleSelectItem(item)}
-							>
-								<div
-									class="flex h-10 w-10 items-center justify-center rounded-xl shrink-0"
-									class:bg-primary-content={selectedIndex === index}
-									class:text-primary={selectedIndex === index}
-									class:bg-base-200={selectedIndex !== index}
-								>
-									<MapMarker class="w-5 h-5" />
-								</div>
-								<div class="min-w-0 flex-1">
-									<div class="font-medium truncate leading-snug">{item.title}</div>
-									{#if item.subtitle}
-										<p class="text-sm truncate opacity-70 leading-snug mt-0.5">{item.subtitle}</p>
-									{/if}
-								</div>
-							</button>
-						{/if}
-					{/each}
-
-					{#if !query.trim() && recentSearches.length > 0}
-						<p class="text-sm font-semibold text-base-content/70 mt-4 mb-2 px-2">
-							{$t('search.recent_searches')}
-						</p>
-						{#each recentSearches as recentQuery}
-							<button
-								type="button"
-								class="w-full text-left px-4 py-2 rounded-lg hover:bg-base-200 truncate"
-								onclick={() => {
-									query = recentQuery;
-								}}
-							>
-								{recentQuery}
-							</button>
-						{/each}
+			<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 sm:min-h-72">
+				<div
+					bind:this={list}
+					id="{uid}-list"
+					role="listbox"
+					aria-label={$t('search.results_heading')}
+				>
+					{#if actions.length > 0}
+						{@render heading($t('search.go_to'))}
+						{@render rows(0, actions.length)}
 					{/if}
+					{#if results.length > 0}
+						{@render heading(
+							$t(tab === 'log' ? 'search.results_heading' : 'search.places_heading')
+						)}
+						{@render rows(actions.length, entries.length)}
+					{/if}
+				</div>
+				{#if !term && recent.length > 0}
+					{@render heading($t('search.recent_searches'))}
+					{#each recent as earlier (earlier)}
+						<button
+							type="button"
+							class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-base-200"
+							onclick={(event) => {
+								query = earlier;
+								search();
+								event.currentTarget.closest('dialog')?.querySelector('input')?.focus();
+							}}
+						>
+							<History class="h-5 w-5 shrink-0 text-base-content/60" />
+							<span class="truncate">{earlier}</span>
+						</button>
+					{/each}
+				{/if}
+				{#if failed}
+					<p class="px-4 py-8 text-center text-error" role="alert">{failed}</p>
+				{:else if nothing}
+					<div class="px-4 py-8 text-center" role="status">
+						<p class="wrap-anywhere text-base-content/70">
+							{$t(tab === 'log' ? 'search.nothing_in_log' : 'search.no_places', {
+								values: { query: term }
+							})}
+						</p>
+						{#if tab === 'log' && term.length >= MIN.places}
+							<button
+								type="button"
+								class="btn mt-3 h-auto max-w-full py-2 btn-outline"
+								onclick={() => chooseTab('places')}
+							>
+								{$t('search.search_places_for', { values: { query: term } })}
+							</button>
+						{/if}
+					</div>
+				{:else if tab === 'places' && term.length < MIN.places}
+					<p class="px-4 py-8 text-center text-base-content/70">{$t('search.places_min_chars')}</p>
 				{/if}
 			</div>
 
-			<div
-				class="border-t border-base-content/10 px-5 py-3.5 flex items-center justify-between gap-3 bg-base-100/35 backdrop-blur-xs"
-			>
-				<div class="text-xs text-base-content/70 hidden sm:flex gap-3">
-					<span>↑↓ {$t('search.navigate')}</span>
-					<span>↵ {$t('search.open')}</span>
-					<span>Tab {$t('search.switch_tab')}</span>
-				</div>
-				{#if activeTab === 'adventures' && query.trim().length >= 2 && !query
-						.trim()
-						.startsWith('>')}
-					<button
-						type="button"
-						class="btn btn-primary btn-sm ml-auto"
-						onclick={handleSeeAllResults}
-					>
+			{#if tab === 'log' && results.length > 0}
+				<div class="flex shrink-0 justify-end border-t border-base-300 bg-base-200/40 p-3">
+					<button type="button" class="btn btn-sm btn-primary max-sm:w-full" onclick={seeAll}>
 						{$t('search.see_all_results')}
 					</button>
-				{/if}
-			</div>
+				</div>
+			{/if}
 		</div>
 		<button
 			type="button"
-			class="modal-backdrop bg-black/30 backdrop-blur-[2px]"
+			class="modal-backdrop"
+			tabindex="-1"
 			aria-label={$t('search.close')}
-			onclick={closeDialog}
+			onclick={closeCommandPalette}
 		></button>
 	</dialog>
 {/if}

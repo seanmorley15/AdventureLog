@@ -1017,10 +1017,8 @@
 	"search": {
 		"cities": "城市",
 		"countries": "国家",
-		"found": "成立",
 		"result": "结果",
 		"results": "结果",
-		"try_searching_desc": "尝试搜索地点，收藏，笔记，交通，国家，地区，城市或用户。",
 		"actions": {
 			"calendar": "前往日历",
 			"calendar_desc": "查看您的旅行日历",
@@ -1041,27 +1039,21 @@
 		"empty_prompt_desc": "从一处查找地点、馆藏、笔记、交通、世界旅行目的地和用户。",
 		"empty_prompt_title": "搜索你的冒险日志",
 		"filters": {
-			"adventures": "地点",
 			"all": "全部",
 			"collections": "收藏",
 			"notes": "笔记",
 			"transport": "运输",
-			"users": "用户",
-			"world": "世界"
+			"world": "世界",
+			"locations": "地点",
+			"people": "用户"
 		},
 		"load_more": "加载更多",
-		"navigate": "导航",
-		"no_actions": "没有匹配的快速操作。",
-		"open": "打开",
-		"open_palette": "打开搜索",
 		"places_heading": "地点",
 		"places_min_chars": "输入至少 3 个字符来搜索地点。",
-		"quick_actions": "快速行动",
 		"recent_searches": "最近的搜索",
 		"results_heading": "结果",
 		"retry": "重试",
 		"see_all_results": "查看所有结果",
-		"switch_tab": "切换选项卡",
 		"tab_adventures": "我的日志",
 		"tab_places": "地点",
 		"types": {

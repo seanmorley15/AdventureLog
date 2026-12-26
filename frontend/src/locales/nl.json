@@ -1155,10 +1155,8 @@
 	"search": {
 		"cities": "Steden",
 		"countries": "Landen",
-		"found": "gevonden",
 		"result": "Resultaat",
 		"results": "Resultaat",
-		"try_searching_desc": "Probeer op zoek naar locaties, collecties, notities, transport, landen, regio's, steden of gebruikers.",
 		"actions": {
 			"calendar": "Ga naar Agenda",
 			"calendar_desc": "Bekijk uw reiskalender",
@@ -1179,27 +1177,21 @@
 		"empty_prompt_desc": "Vind locaties, collecties, notities, transport, wereldreisbestemmingen en gebruikers vanaf één plek.",
 		"empty_prompt_title": "Zoek in je avonturenlogboek",
 		"filters": {
-			"adventures": "Locaties",
 			"all": "Alle",
 			"collections": "Collecties",
 			"notes": "Notities",
 			"transport": "Vervoer",
-			"users": "Gebruikers",
-			"world": "Wereld"
+			"world": "Wereld",
+			"locations": "Locaties",
+			"people": "Gebruikers"
 		},
 		"load_more": "Laad meer",
-		"navigate": "Navigeren",
-		"no_actions": "Geen bijpassende snelle acties.",
-		"open": "Open",
-		"open_palette": "Zoeken openen",
 		"places_heading": "Plaatsen",
 		"places_min_chars": "Typ minimaal 3 tekens om plaatsen te zoeken.",
-		"quick_actions": "Snelle acties",
 		"recent_searches": "Recente zoekopdrachten",
 		"results_heading": "Resultaten",
 		"retry": "Opnieuw proberen",
 		"see_all_results": "Bekijk alle resultaten",
-		"switch_tab": "Van tabblad wisselen",
 		"tab_adventures": "Mijn logboek",
 		"tab_places": "Plaatsen",
 		"types": {

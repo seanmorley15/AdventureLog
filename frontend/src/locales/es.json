@@ -956,10 +956,8 @@
 	"search": {
 		"cities": "Ciudades",
 		"countries": "Países",
-		"found": "encontró",
 		"result": "Resultado",
 		"results": "Resultados",
-		"try_searching_desc": "Intente buscar lugares, colecciones, notas, transporte, países, regiones, ciudades o usuarios.",
 		"actions": {
 			"calendar": "Ir al calendario",
 			"calendar_desc": "Ver tu calendario de viajes",
@@ -980,27 +978,21 @@
 		"empty_prompt_desc": "Encuentre ubicaciones, colecciones, notas, transporte, destinos de viajes mundiales y usuarios desde un solo lugar.",
 		"empty_prompt_title": "Busca en tu AdventureLog",
 		"filters": {
-			"adventures": "Ubicaciones",
 			"all": "Todo",
 			"collections": "Colecciones",
 			"notes": "Notas",
 			"transport": "Transporte",
-			"users": "Usuarios",
-			"world": "Mundo"
+			"world": "Mundo",
+			"locations": "Ubicaciones",
+			"people": "Usuarios"
 		},
 		"load_more": "Cargar más",
-		"navigate": "Navegar por",
-		"no_actions": "No hay acciones rápidas coincidentes.",
-		"open": "Abierto",
-		"open_palette": "abrir búsqueda",
 		"places_heading": "Sitios",
 		"places_min_chars": "Escriba al menos 3 caracteres para buscar lugares.",
-		"quick_actions": "Acciones rápidas",
 		"recent_searches": "Búsquedas recientes",
 		"results_heading": "Resultados",
 		"retry": "Rever",
 		"see_all_results": "Ver todos los resultados",
-		"switch_tab": "Cambiar pestaña",
 		"tab_adventures": "Mi registro",
 		"tab_places": "Sitios",
 		"types": {

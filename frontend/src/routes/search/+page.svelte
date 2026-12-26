@@ -1,117 +1,55 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { openLocationHref } from '#lib/location-drawer.svelte.js';
 	import { page } from '$app/state';
+	import { t } from 'svelte-i18n';
+	import { debounce } from '#lib';
 	import { searchApp } from '#lib/search/api.js';
-	import SearchResultRow from '#lib/search/SearchResultRow.svelte';
-	import { openCommandPalette } from '#lib/search/palette.js';
-	import type { SearchEntityType, SearchHit } from '#lib/search/types.js';
-	import type { PageData } from './$types';
+	import { hitEntry } from '#lib/search/entries.js';
+	import { filterTypes, searchFilters } from '#lib/search/filters.js';
+	import { openCommandPalette } from '#lib/search/palette.svelte.js';
+	import SearchRow from '#lib/search/SearchRow.svelte';
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import PageHeader from '#lib/components/shared/PageHeader.svelte';
 	import Tabs from '#lib/components/shared/Tabs.svelte';
-	import EmptyState from '#lib/components/shared/EmptyState.svelte';
+	import Alert from '~icons/mdi/alert-circle-outline';
 	import Magnify from '~icons/mdi/magnify';
-	import { t } from 'svelte-i18n';
 
-	interface Props {
-		data: PageData;
-	}
+	let { data } = $props();
 
-	let { data }: Props = $props();
-
-	type SearchFilter = {
-		id: string;
-		labelKey: string;
-		types?: SearchEntityType[];
-	};
-
-	const filters: SearchFilter[] = [
-		{ id: 'all', labelKey: 'search.filters.all' },
-		{
-			id: 'adventures',
-			labelKey: 'search.filters.adventures',
-			types: ['location']
-		},
-		{
-			id: 'collections',
-			labelKey: 'search.filters.collections',
-			types: ['collection', 'lodging', 'transportation', 'note', 'checklist', 'activity']
-		},
-		{
-			id: 'notes',
-			labelKey: 'search.filters.notes',
-			types: ['note', 'checklist']
-		},
-		{
-			id: 'transport',
-			labelKey: 'search.filters.transport',
-			types: ['transportation', 'lodging']
-		},
-		{
-			id: 'world',
-			labelKey: 'search.filters.world',
-			types: ['country', 'region', 'city']
-		},
-		{ id: 'users', labelKey: 'search.filters.users', types: ['user'] }
-	];
-
-	let results: SearchHit[] = $state<SearchHit[]>([]);
-	let total = $state(0);
-	let offset = $state(0);
-	let limit = $state(0);
+	// More are added by the button; a new search starts over.
+	let results = $derived(data.results);
 	let loadingMore = $state(false);
-	let loadMoreError = $state('');
-	let query = $derived(page.url.searchParams.get('q') || page.url.searchParams.get('query') || '');
-	let activeFilter = $derived(page.url.searchParams.get('filter') || 'all');
-	let hasQuery = $derived(query.trim().length > 0);
-	let hasResults = $derived(results.length > 0);
-	let canLoadMore = $derived(hasQuery && results.length < total);
+	let moreFailed = $state(false);
 
-	$effect.pre(() => {
-		results = data.results;
-		total = data.total;
-		offset = data.offset;
-		limit = data.limit;
-	});
+	const query = $derived(data.query);
+	const filter = $derived(data.filter);
+	const kinds = $derived(filterTypes(filter));
+	let typed = $derived(query);
 
-	function getFilterTypes(filterId: string): SearchEntityType[] | undefined {
-		return filters.find((filter) => filter.id === filterId)?.types;
+	/** The address says what is searched, so Back, reload and a copied link all work. */
+	function show(changes: { q?: string; filter?: string }, replace = false) {
+		const next = { q: query, filter, ...changes };
+		const params = new URLSearchParams();
+		if (next.q) params.set('q', next.q);
+		if (next.filter !== 'all') params.set('filter', next.filter);
+		void goto(`/search?${params}`, { replace, reset: false });
 	}
 
-	function applyFilter(filterId: string) {
-		const url = new URL(window.location.href);
-		if (filterId === 'all') {
-			url.searchParams.delete('filter');
-			url.searchParams.delete('types');
-		} else {
-			url.searchParams.set('filter', filterId);
-			const types = getFilterTypes(filterId);
-			if (types?.length) {
-				url.searchParams.set('types', types.join(','));
-			}
-		}
-		goto(url.toString(), { refreshAll: true });
-	}
+	const search = debounce(() => {
+		// The page may be gone, or the search already shown.
+		if (page.url.pathname === '/search' && typed.trim() !== query) show({ q: typed.trim() }, true);
+	}, 400);
 
 	async function loadMore() {
-		if (!hasQuery || loadingMore || !canLoadMore) return;
-
+		if (loadingMore) return;
 		loadingMore = true;
-		loadMoreError = '';
-		const nextOffset = offset + limit;
-		const types = getFilterTypes(activeFilter);
-
+		moreFailed = false;
+		const before = data;
 		try {
-			const response = await searchApp(query, {
-				types,
-				limit,
-				offset: nextOffset
-			});
-			results = [...results, ...response.results];
-			total = response.count;
-			offset = response.offset;
-		} catch (err) {
-			loadMoreError = (err as Error).message || 'Failed to load more results';
+			const more = await searchApp(query, { types: kinds, limit: 20, offset: results.length });
+			if (data === before) results = [...results, ...more.results];
+		} catch {
+			moreFailed = true;
 		} finally {
 			loadingMore = false;
 		}
@@ -119,93 +57,104 @@
 </script>
 
 <svelte:head>
-	<meta
-		name="description"
-		content={hasQuery
-			? `AdventureLog search results for ${query}`
-			: 'Search your adventures, collections, and travel data in AdventureLog'}
-	/>
+	<meta name="description" content="Search your locations, collections, and travel data." />
 </svelte:head>
-
-{#snippet kinds()}
-	<Tabs
-		label={$t('adventures.filters')}
-		tabs={filters.map((filter) => ({ id: filter.id, label: $t(filter.labelKey) }))}
-		value={activeFilter}
-		onChange={(id) => applyFilter(id as typeof activeFilter)}
-	/>
-{/snippet}
 
 <div class="min-h-screen bg-gradient-to-br from-base-200 via-base-100 to-base-200">
 	<PageHeader
-		title={hasQuery ? `${$t('navbar.search')}: ${query}` : $t('navbar.search')}
+		title={$t('navbar.search')}
+		tabTitle={query ? `${query} · ${$t('navbar.search')}` : $t('navbar.search')}
 		icon={Magnify}
-		subtitle={hasQuery && hasResults
-			? `${total} ${total !== 1 ? $t('search.results') : $t('search.result')} ${$t('search.found')}`
+		subtitle={query && !data.error
+			? $t('search.result_count', { values: { count: data.total } })
 			: undefined}
-		children={hasQuery ? kinds : undefined}
 	>
-		{#snippet actions()}
-			<button
-				type="button"
-				class="btn btn-outline btn-sm bg-base-100"
-				onclick={() => openCommandPalette(query)}
+		<div class="flex flex-col gap-2 sm:gap-3">
+			<form
+				role="search"
+				onsubmit={(event) => {
+					event.preventDefault();
+					if (typed.trim() !== query) show({ q: typed.trim() });
+				}}
 			>
-				{$t('search.open_palette')}
-			</button>
-		{/snippet}
+				<label class="input w-full bg-base-100 sm:max-w-xl">
+					<Magnify class="h-5 w-5 shrink-0 text-base-content/60" />
+					<input
+						type="search"
+						placeholder={$t('search.field_placeholder')}
+						aria-label={$t('search.field_placeholder')}
+						autocomplete="off"
+						bind:value={typed}
+						oninput={search}
+					/>
+				</label>
+			</form>
+			{#if query}
+				<Tabs
+					label={$t('adventures.filters')}
+					tabs={searchFilters.map(({ id }) => ({ id, label: $t(`search.filters.${id}`) }))}
+					value={filter}
+					onChange={(id) => show({ filter: id })}
+				/>
+			{/if}
+		</div>
 	</PageHeader>
 
-	<div class="mx-auto max-w-3xl px-4 py-4 sm:px-6 sm:py-6">
+	<div class="mx-auto max-w-3xl px-3 py-4 sm:px-6 sm:py-6">
 		{#if data.error}
-			<div class="alert alert-error mb-6">
-				<span>{data.error}</span>
-				<button
-					type="button"
-					class="btn btn-sm"
-					onclick={() => goto(page.url.pathname + page.url.search)}>{$t('search.retry')}</button
-				>
-			</div>
-		{:else if !hasQuery}
+			<EmptyState icon={Alert} failed title={data.error}>
+				<button type="button" class="btn btn-primary" onclick={() => window.location.reload()}>
+					{$t('search.retry')}
+				</button>
+			</EmptyState>
+		{:else if !query}
 			<EmptyState
 				icon={Magnify}
 				title={$t('search.empty_prompt_title')}
 				text={$t('search.empty_prompt_desc')}
-				><button type="button" class="btn btn-primary" onclick={() => openCommandPalette()}>
-					{$t('search.open_palette')}
-				</button></EmptyState
-			>
-		{:else if !hasResults}
+			/>
+		{:else if results.length === 0}
 			<EmptyState
 				icon={Magnify}
-				title={$t('adventures.no_results')}
-				text={$t('search.try_searching_desc')}
-			/>
-		{:else}
-			<div
-				class="bg-base-100 rounded-box border border-base-300 overflow-hidden shadow-sm divide-y divide-base-300"
+				title={$t('search.nothing_in_log', { values: { query } })}
+				text={filter === 'all'
+					? undefined
+					: $t('search.only_filter', { values: { filter: $t(`search.filters.${filter}`) } })}
 			>
-				{#each results as hit (hit.type + hit.id)}
-					<SearchResultRow
-						{hit}
-						spotlight
-						on:select={() => {
-							if (!openLocationHref(hit.url)) goto(hit.url);
-						}}
-					/>
+				<div class="flex flex-wrap justify-center gap-2">
+					{#if filter !== 'all'}
+						<button type="button" class="btn btn-primary" onclick={() => show({ filter: 'all' })}>
+							{$t('search.search_everything')}
+						</button>
+					{/if}
+					<button
+						type="button"
+						class="btn h-auto max-w-full py-2 btn-outline"
+						onclick={() => openCommandPalette(query, 'places')}
+					>
+						{$t('search.search_places_for', { values: { query } })}
+					</button>
+				</div>
+			</EmptyState>
+		{:else}
+			<div class="space-y-1 rounded-box border border-base-300 bg-base-100 p-2 shadow-sm">
+				{#each results.map(hitEntry) as entry (entry.key)}
+					<SearchRow {entry} hideKind={kinds?.length === 1} />
 				{/each}
 			</div>
 
-			{#if loadMoreError}
-				<div class="alert alert-error mt-4">{loadMoreError}</div>
+			{#if moreFailed}
+				<p class="mt-4 text-center text-error" role="alert">{$t('search.failed')}</p>
 			{/if}
-
-			{#if canLoadMore}
-				<div class="flex justify-center mt-6">
-					<button type="button" class="btn btn-outline" disabled={loadingMore} onclick={loadMore}>
-						{#if loadingMore}
-							<span class="loading loading-spinner loading-sm"></span>
-						{/if}
+			{#if results.length < data.total}
+				<div class="mt-4 flex justify-center">
+					<button
+						type="button"
+						class="btn btn-outline bg-base-100"
+						disabled={loadingMore}
+						onclick={loadMore}
+					>
+						{#if loadingMore}<span class="loading loading-sm loading-spinner"></span>{/if}
 						{$t('search.load_more')}
 					</button>
 				</div>

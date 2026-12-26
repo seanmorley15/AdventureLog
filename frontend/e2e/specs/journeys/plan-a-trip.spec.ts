@@ -237,12 +237,12 @@ test('plan a trip to Paris', async ({ page }) => {
 
 	await test.step('find a place with the search palette', async () => {
 		await page.keyboard.press('Control+k');
-		const palette = page.locator('dialog.modal-open');
+		const palette = page.getByRole('dialog', { name: 'Search' });
 		await expect(palette).toBeVisible();
 		await palette.getByPlaceholder('Search').fill('Louvre');
 		// Choosing the result opens the place (as a drawer over the current page).
 		await palette
-			.getByRole('button', { name: /Louvre/ })
+			.getByRole('option', { name: /Louvre/ })
 			.first()
 			.click();
 		await expect(palette).toBeHidden();

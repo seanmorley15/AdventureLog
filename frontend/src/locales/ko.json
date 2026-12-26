@@ -957,10 +957,8 @@
 	"search": {
 		"cities": "도시",
 		"countries": "국가",
-		"found": "설립하다",
 		"result": "결과",
 		"results": "결과",
-		"try_searching_desc": "모험, 컬렉션, 국가, 지역, 도시 또는 사용자를 검색하십시오.",
 		"actions": {
 			"calendar": "캘린더로 이동",
 			"calendar_desc": "여행 달력 보기",
@@ -981,27 +979,21 @@
 		"empty_prompt_desc": "위치, 컬렉션, 메모, 교통수단, 세계 여행 목적지, 사용자를 한 곳에서 찾아보세요.",
 		"empty_prompt_title": "AdventureLog 검색",
 		"filters": {
-			"adventures": "위치",
 			"all": "모두",
 			"collections": "컬렉션",
 			"notes": "메모",
 			"transport": "수송",
-			"users": "사용자",
-			"world": "세계"
+			"world": "세계",
+			"locations": "위치",
+			"people": "사용자"
 		},
 		"load_more": "더 로드하기",
-		"navigate": "탐색",
-		"no_actions": "일치하는 빠른 작업이 없습니다.",
-		"open": "열려 있는",
-		"open_palette": "검색 열기",
 		"places_heading": "장소",
 		"places_min_chars": "장소를 검색하려면 3자 이상 입력하세요.",
-		"quick_actions": "빠른 작업",
 		"recent_searches": "최근 검색어",
 		"results_heading": "결과",
 		"retry": "다시 해 보다",
 		"see_all_results": "모든 결과 보기",
-		"switch_tab": "스위치 탭",
 		"tab_adventures": "내 로그",
 		"tab_places": "장소",
 		"types": {

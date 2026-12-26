@@ -1035,10 +1035,8 @@
 	"search": {
 		"cities": "Orașe",
 		"countries": "Țări",
-		"found": "găsit",
 		"result": "Rezultat",
 		"results": "Rezultate",
-		"try_searching_desc": "Încercați să căutați aventuri, colecții, țări, regiuni, orașe sau utilizatori.",
 		"actions": {
 			"calendar": "Accesați Calendar",
 			"calendar_desc": "Vizualizați calendarul dvs. de călătorie",
@@ -1059,27 +1057,21 @@
 		"empty_prompt_desc": "Găsiți locații, colecții, note, transport, destinații de călătorie în lume și utilizatori dintr-un singur loc.",
 		"empty_prompt_title": "Căutați AdventureLog-ul dvs",
 		"filters": {
-			"adventures": "Locații",
 			"all": "Toate",
 			"collections": "Colecții",
 			"notes": "Note",
 			"transport": "Transport",
-			"users": "Utilizatori",
-			"world": "Lume"
+			"world": "Lume",
+			"locations": "Locații",
+			"people": "Utilizatori"
 		},
 		"load_more": "Încărcați mai multe",
-		"navigate": "Navigați",
-		"no_actions": "Nu se potrivesc acțiuni rapide.",
-		"open": "Deschide",
-		"open_palette": "Deschide căutarea",
 		"places_heading": "Locuri",
 		"places_min_chars": "Introduceți cel puțin 3 caractere pentru a căuta locuri.",
-		"quick_actions": "Acțiuni rapide",
 		"recent_searches": "Căutări recente",
 		"results_heading": "Rezultate",
 		"retry": "Reîncercați",
 		"see_all_results": "Vedeți toate rezultatele",
-		"switch_tab": "Comutare filă",
 		"tab_adventures": "Jurnalul meu",
 		"tab_places": "Locuri",
 		"types": {

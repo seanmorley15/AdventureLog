@@ -1268,35 +1268,29 @@
 	"search": {
 		"result": "Result",
 		"results": "Results",
-		"found": "found",
-		"try_searching_desc": "Try searching for locations, collections, notes, transport, countries, regions, cities, or users.",
-		"tab_adventures": "My Log",
+		"tab_adventures": "My log",
 		"tab_places": "Places",
-		"quick_actions": "Quick actions",
 		"recent_searches": "Recent searches",
 		"results_heading": "Results",
 		"places_heading": "Places",
-		"places_min_chars": "Type at least 3 characters to search places.",
-		"no_actions": "No matching quick actions.",
+		"places_min_chars": "Type at least 3 letters to search places.",
 		"see_all_results": "See all results",
-		"open_palette": "Open search",
-		"open": "Open",
 		"close": "Close",
-		"navigate": "Navigate",
-		"switch_tab": "Switch tab",
 		"visited": "Visited",
 		"empty_prompt_title": "Search your AdventureLog",
-		"empty_prompt_desc": "Find locations, collections, notes, transport, world travel destinations, and users from one place.",
+		"empty_prompt_desc": "Locations, collections, notes, transport, countries and people, all in one place.",
 		"retry": "Retry",
 		"load_more": "Load more",
 		"filters": {
 			"all": "All",
-			"adventures": "Locations",
+			"locations": "Locations",
 			"collections": "Collections",
-			"notes": "Notes",
+			"lodging": "Lodging",
 			"transport": "Transport",
+			"activities": "Activities",
+			"notes": "Notes and lists",
 			"world": "World",
-			"users": "Users"
+			"people": "People"
 		},
 		"types": {
 			"location": "Location",
@@ -1309,7 +1303,7 @@
 			"country": "Country",
 			"region": "Region",
 			"city": "City",
-			"user": "User"
+			"user": "Person"
 		},
 		"actions": {
 			"dashboard": "Go to Dashboard",
@@ -1324,11 +1318,21 @@
 			"worldtravel_desc": "Track countries, regions, and cities",
 			"calendar": "Go to Calendar",
 			"calendar_desc": "View your travel calendar",
-			"users": "Go to Users",
+			"users": "Go to Find people",
 			"users_desc": "Browse public profiles",
 			"settings": "Go to Settings",
 			"settings_desc": "Manage account and preferences"
-		}
+		},
+		"go_to": "Go to",
+		"failed": "Search did not work. Try again.",
+		"nothing_in_log": "Nothing in your log matches “{query}”.",
+		"no_places": "No places match “{query}”.",
+		"search_places_for": "Search places for “{query}”",
+		"shared": "Shared",
+		"field_placeholder": "Search your log",
+		"result_count": "{count, plural, one {# result} other {# results}}",
+		"only_filter": "The filter is set to {filter}.",
+		"search_everything": "Search everything"
 	},
 	"map": {
 		"list": "List",

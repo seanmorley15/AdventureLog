@@ -913,10 +913,8 @@
 	"search": {
 		"cities": "都市",
 		"countries": "国",
-		"found": "見つかった",
 		"result": "結果",
 		"results": "結果",
-		"try_searching_desc": "冒険、コレクション、国、地域、都市、またはユーザーを探してみてください。",
 		"actions": {
 			"calendar": "カレンダーに移動",
 			"calendar_desc": "旅行カレンダーを表示する",
@@ -937,27 +935,21 @@
 		"empty_prompt_desc": "場所、コレクション、メモ、交通機関、世界の旅行先、ユーザーを 1 か所から検索します。",
 		"empty_prompt_title": "冒険ログを検索する",
 		"filters": {
-			"adventures": "所在地",
 			"all": "全て",
 			"collections": "コレクション",
 			"notes": "注意事項",
 			"transport": "輸送",
-			"users": "ユーザー",
-			"world": "世界"
+			"world": "世界",
+			"locations": "所在地",
+			"people": "ユーザー"
 		},
 		"load_more": "さらにロードする",
-		"navigate": "ナビゲート",
-		"no_actions": "一致するクイックアクションはありません。",
-		"open": "開ける",
-		"open_palette": "検索を開く",
 		"places_heading": "場所",
 		"places_min_chars": "場所を検索するには、少なくとも 3 文字を入力します。",
-		"quick_actions": "クイックアクション",
 		"recent_searches": "最近の検索",
 		"results_heading": "結果",
 		"retry": "リトライ",
 		"see_all_results": "すべての結果を見る",
-		"switch_tab": "タブの切り替え",
 		"tab_adventures": "私のログ",
 		"tab_places": "場所",
 		"types": {

@@ -1040,8 +1040,6 @@
 	"search": {
 		"result": "Találat",
 		"results": "Találatok",
-		"found": "találat",
-		"try_searching_desc": "Próbálj kalandokra, gyűjteményekre, jegyzetekre, közlekedésekre, országokra, régiókra, városokra vagy felhasználókra keresni.",
 		"countries": "Országok",
 		"cities": "Városok",
 		"actions": {
@@ -1064,27 +1062,21 @@
 		"empty_prompt_desc": "Keressen helyeket, gyűjteményeket, jegyzeteket, közlekedést, világkörüli utazás célpontokat és felhasználókat egy helyről.",
 		"empty_prompt_title": "Keressen az AdventureLog-ban",
 		"filters": {
-			"adventures": "Helyszínek",
 			"all": "Minden",
 			"collections": "Gyűjtemények",
 			"notes": "Megjegyzések",
 			"transport": "Szállítás",
-			"users": "Felhasználók",
-			"world": "Világ"
+			"world": "Világ",
+			"locations": "Helyszínek",
+			"people": "Felhasználók"
 		},
 		"load_more": "Töltsön be többet",
-		"navigate": "Navigáljon",
-		"no_actions": "Nincsenek megfelelő gyors műveletek.",
-		"open": "Nyitott",
-		"open_palette": "Nyissa meg a keresést",
 		"places_heading": "Helyek",
 		"places_min_chars": "Írjon be legalább 3 karaktert a helyek kereséséhez.",
-		"quick_actions": "Gyors cselekvések",
 		"recent_searches": "Legutóbbi keresések",
 		"results_heading": "Eredmények",
 		"retry": "Próbálja újra",
 		"see_all_results": "Az összes eredmény megtekintése",
-		"switch_tab": "Váltás lapra",
 		"tab_adventures": "Saját Napló",
 		"tab_places": "Helyek",
 		"types": {

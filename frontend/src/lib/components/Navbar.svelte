@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { t } from 'svelte-i18n';
-	import { openCommandPalette } from '#lib/search/palette.js';
+	import { openCommandPalette } from '#lib/search/palette.svelte.js';
 	import { sectionIcons } from '#lib/icons.js';
 	import AccountMenu from './AccountMenu.svelte';
 	import CommentInbox from './CommentInbox.svelte';

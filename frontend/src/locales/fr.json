@@ -1125,22 +1125,14 @@
 	"search": {
 		"cities": "Villes",
 		"countries": "Pays",
-		"found": "trouvé",
 		"result": "Résultat",
 		"results": "Résultats",
-		"try_searching_desc": "Essayez de rechercher des lieux, collections, notes, moyen de transport, pays, régions, villes ou des utilisateurs.",
-		"quick_actions": "Actions rapides",
 		"recent_searches": "Recherches récentes",
 		"results_heading": "Résultats",
 		"places_heading": "Lieux",
 		"places_min_chars": "Saisissez au moins 3 caractères pour rechercher des lieux.",
-		"no_actions": "Aucune action rapide correspondante.",
 		"see_all_results": "Voir tous les résultats",
-		"open": "Ouvrir",
-		"open_palette": "Ouvrir la recherche",
 		"close": "Fermer",
-		"navigate": "Naviguer",
-		"switch_tab": "Changer d'onglet",
 		"visited": "Visité",
 		"empty_prompt_title": "Rechercher votre AdventureLog",
 		"tab_places": "Lieux",
@@ -1150,12 +1142,12 @@
 		"empty_prompt_desc": "Trouvez des lieux, des collections, des notes, des moyens de transport, des destinations de voyage dans le monde entier et des utilisateurs, le tout depuis un seul endroit.",
 		"filters": {
 			"all": "Tous",
-			"adventures": "Lieux",
 			"collections": "Collections",
 			"notes": "Notes",
 			"transport": "Transport",
 			"world": "Monde",
-			"users": "Utilisateurs"
+			"locations": "Lieux",
+			"people": "Utilisateurs"
 		},
 		"types": {
 			"location": "Lieux",

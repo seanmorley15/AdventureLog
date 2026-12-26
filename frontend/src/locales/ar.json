@@ -913,10 +913,8 @@
 	"search": {
 		"cities": "المدن",
 		"countries": "بلدان",
-		"found": "وجد",
 		"result": "نتيجة",
 		"results": "نتائج",
-		"try_searching_desc": "حاول البحث عن المغامرات أو المجموعات أو البلدان أو المناطق أو المدن أو المستخدمين.",
 		"actions": {
 			"calendar": "انتقل إلى التقويم",
 			"calendar_desc": "عرض تقويم السفر الخاص بك",
@@ -937,27 +935,21 @@
 		"empty_prompt_desc": "ابحث عن المواقع والمجموعات والملاحظات ووسائل النقل ووجهات السفر العالمية والمستخدمين من مكان واحد.",
 		"empty_prompt_title": "ابحث في سجل المغامرة الخاص بك",
 		"filters": {
-			"adventures": "المواقع",
 			"all": "الجميع",
 			"collections": "المجموعات",
 			"notes": "ملحوظات",
 			"transport": "ينقل",
-			"users": "المستخدمين",
-			"world": "عالم"
+			"world": "عالم",
+			"locations": "المواقع",
+			"people": "المستخدمين"
 		},
 		"load_more": "تحميل المزيد",
-		"navigate": "انتقل",
-		"no_actions": "لا توجد إجراءات سريعة مطابقة.",
-		"open": "يفتح",
-		"open_palette": "فتح البحث",
 		"places_heading": "الأماكن",
 		"places_min_chars": "اكتب 3 أحرف على الأقل للبحث في الأماكن.",
-		"quick_actions": "إجراءات سريعة",
 		"recent_searches": "عمليات البحث الأخيرة",
 		"results_heading": "نتائج",
 		"retry": "أعد المحاولة",
 		"see_all_results": "رؤية جميع النتائج",
-		"switch_tab": "علامة التبويب التبديل",
 		"tab_adventures": "السجل الخاص بي",
 		"tab_places": "الأماكن",
 		"types": {
