@@ -106,12 +106,17 @@
 	import CheckAll from '~icons/mdi/check-all';
 	import Close from '~icons/mdi/close';
 
+	import CollectionAbout from './CollectionAbout.svelte';
+	import SegmentedControl from '#lib/components/shared/SegmentedControl.svelte';
+
 	interface Props {
 		collection: Collection;
 		user: any;
 		canModify?: boolean;
 		/** Read keeps Log visit and hides drag, Add, and reorder. */
 		readMode?: boolean;
+		/** Someone who can edit switches between editing and viewing here. */
+		onReadMode?: (read: boolean) => void;
 		selectedDay?: number | null;
 		onSelectDay?: (dayIndex: number) => void;
 		onHighlightDay?: (dayIndex: number | null) => void;
@@ -123,6 +128,7 @@
 		user,
 		canModify = false,
 		readMode = false,
+		onReadMode,
 		selectedDay = null,
 		onSelectDay,
 		onHighlightDay,
@@ -130,6 +136,7 @@
 	}: Props = $props();
 
 	const planning = $derived(canModify && !readMode);
+	const canSwitch = $derived(canModify && Boolean(onReadMode));
 
 	const FLIP_MS = 150;
 	const OBJECT_LISTS: Record<
@@ -154,6 +161,7 @@
 	const days = $derived(indexedDays(collection));
 	const dayCount = $derived(days.length);
 	const anchored = $derived(Boolean(collection.start_date));
+	const showTimezone = $derived(anchored && Boolean(collection.timezone));
 	// Today where the trip happens, for the Today badge and opening on today (#1346).
 	const tripDate = $derived(tripToday(collection.timezone));
 	// The last day that can be marked visited: today in the trip's zone or on this device, whichever
@@ -270,14 +278,20 @@
 	let jumpNav: HTMLElement | null = $state(null);
 	let activeSection = $state('ideas');
 
+	/** The pane the plan scrolls in, or null when the whole page does. */
 	function nearestScroller(node: HTMLElement): HTMLElement | null {
 		let current: HTMLElement | null = node.parentElement;
-		while (current) {
+		while (current && current !== document.body) {
 			const overflow = getComputedStyle(current).overflowY;
 			if (overflow === 'auto' || overflow === 'scroll') return current;
 			current = current.parentElement;
 		}
 		return null;
+	}
+
+	/** Where the page's content starts below the navbar, when the page itself scrolls. */
+	function pageTop(): number {
+		return Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
 	}
 
 	function jumpLabel(id: string): string {
@@ -363,10 +377,11 @@
 
 	const trackSections: Attachment<HTMLElement> = (node) => {
 		sectionsRoot = node;
-		const scroller = nearestScroller(node);
 		let frame = 0;
 		const update = () => {
-			const anchor = (scroller?.getBoundingClientRect().top ?? 0) + 56;
+			// Looked up each time: on low screens (a phone turned on its side) the page scrolls.
+			const scroller = nearestScroller(node);
+			const anchor = (scroller?.getBoundingClientRect().top ?? pageTop()) + 56;
 			const sections = node.querySelectorAll<HTMLElement>('[data-plan-section]');
 			const atEnd =
 				scroller != null && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 8;
@@ -390,12 +405,12 @@
 			frame = requestAnimationFrame(update);
 		};
 		update();
-		const target: HTMLElement | Window = scroller ?? window;
-		target.addEventListener('scroll', onScroll, { passive: true });
+		// Captured, so it hears the pane and the page alike.
+		document.addEventListener('scroll', onScroll, { capture: true, passive: true });
 		return () => {
 			cancelAnimationFrame(frame);
 			if (sectionsRoot === node) sectionsRoot = null;
-			target.removeEventListener('scroll', onScroll);
+			document.removeEventListener('scroll', onScroll, { capture: true });
 		};
 	};
 
@@ -409,7 +424,8 @@
 		jumpNav = node;
 		const scroller = nearestScroller(node);
 		const apply = () => {
-			const height = Math.max(160, (scroller?.clientHeight ?? window.innerHeight) - 24);
+			const pane = nearestScroller(node)?.clientHeight ?? window.innerHeight - pageTop();
+			const height = Math.max(160, pane - 24);
 			node.style.maxHeight = `${height}px`;
 		};
 		apply();
@@ -1624,7 +1640,7 @@
 					{$t('itinerary.add_existing')}
 				</button>
 			</li>
-			<li class="menu-title pt-2">{$t('adventures.create_new')}</li>
+			<li class="menu-title pt-2">{$t('collection.create_new')}</li>
 			{#if !target.isGlobal}
 				<li>
 					<button type="button" role="menuitem" onclick={() => startCreate('location', target)}>
@@ -1778,142 +1794,146 @@
 
 <div class="flex gap-2">
 	<div class="plan-sections min-w-0 flex-1 space-y-4" {@attach trackSections}>
-		<!-- Trip summary and duration -->
-		<div class="rounded-xl bg-base-200 px-3 py-1.5">
-			<div class="flex min-h-8 items-center gap-2">
-				<p class="min-w-0 truncate text-sm">
-					<span class="font-medium tabular-nums text-base-content/70"
-						>{$t('cards.day_count', { values: { count: dayCount } })}</span
-					>
-					<span class="mx-1.5 text-base-content/30" aria-hidden="true">·</span>
-					{#if anchored}
-						<span class="text-base-content/70">
-							{formatDisplayDate(collection.start_date, dateFormat)} – {formatDisplayDate(
-								collection.end_date,
-								dateFormat
-							)}
-						</span>
-					{:else}
-						<span class="text-base-content/70">{$t('itinerary.dates_not_set')}</span>
-					{/if}
-				</p>
-				{#if anchored && collection.timezone}
-					<span class="hidden shrink-0 text-xs text-base-content/70 sm:inline">
-						{$t('itinerary.times_in', { values: { zone: collection.timezone } })}
-					</span>
+		<!-- About the trip, and how the plan is shown. The page header has the dates. -->
+		{#if canSwitch || showTimezone || collection.description || collection.link}
+			<div class="@container space-y-1.5 rounded-xl bg-base-200 px-3 py-2">
+				<CollectionAbout {collection} />
+				{#if canSwitch || showTimezone}
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+						{#if canSwitch}
+							<div class="w-44">
+								<SegmentedControl
+									label={$t('collection.plan_mode')}
+									options={[
+										{ value: 'edit', label: $t('collection.editing') },
+										{ value: 'read', label: $t('collection.viewing') }
+									]}
+									value={readMode ? 'read' : 'edit'}
+									onChange={(mode) => onReadMode?.(mode === 'read')}
+								/>
+							</div>
+						{/if}
+						{#if showTimezone}
+							<span class="text-xs text-base-content/70 max-sm:order-last max-sm:w-full">
+								{$t('itinerary.times_in', { values: { zone: collection.timezone } })}
+							</span>
+						{/if}
+						<div class="ml-auto flex shrink-0 items-center">
+							{#if saving}
+								<span class="loading loading-spinner loading-xs opacity-70"></span>
+							{/if}
+							{#if planning && anchored}
+								<button
+									type="button"
+									class="btn btn-ghost btn-sm gap-1.5 px-2"
+									aria-label={$t('itinerary.shift_dates')}
+									aria-expanded={shiftingDates}
+									title={$t('itinerary.shift_dates')}
+									onclick={() => (shiftingDates ? (shiftingDates = false) : openShift())}
+								>
+									{#if shiftingDates}
+										<Close class="h-4 w-4" />
+									{:else}
+										<CalendarArrowRight class="h-4 w-4" />
+									{/if}
+									<span class="hidden font-medium @xl:inline">{$t('itinerary.shift_dates')}</span>
+								</button>
+							{/if}
+							{#if planning}
+								<button
+									type="button"
+									class="btn btn-ghost btn-sm gap-1.5 px-2"
+									aria-label={$t('itinerary.edit_days')}
+									aria-expanded={editingDuration}
+									title={$t('itinerary.edit_days')}
+									onclick={() => (editingDuration ? (editingDuration = false) : openDuration())}
+								>
+									{#if editingDuration}
+										<Close class="h-4 w-4" />
+									{:else}
+										<CalendarEdit class="h-4 w-4" />
+									{/if}
+									<span class="hidden font-medium @xl:inline">{$t('itinerary.edit_days')}</span>
+								</button>
+							{/if}
+						</div>
+					</div>
 				{/if}
-				<div class="ml-auto flex shrink-0 items-center">
-					{#if saving}
-						<span class="loading loading-spinner loading-xs opacity-70"></span>
-					{/if}
-					{#if planning && anchored}
-						<button
-							type="button"
-							class="btn btn-sm btn-square btn-ghost tooltip tooltip-bottom"
-							aria-label={$t('itinerary.shift_dates')}
-							aria-expanded={shiftingDates}
-							data-tip={$t('itinerary.shift_dates')}
-							onclick={() => (shiftingDates ? (shiftingDates = false) : openShift())}
-						>
-							{#if shiftingDates}
-								<Close class="h-4 w-4" />
-							{:else}
-								<CalendarArrowRight class="h-4 w-4" />
-							{/if}
+
+				{#if editingDuration}
+					<form
+						class="mt-1.5 flex flex-wrap items-end gap-2 border-t border-base-300/70 pt-2"
+						onsubmit={applyDuration}
+					>
+						<label class="flex flex-col gap-1">
+							<span class="text-xs text-base-content/70">{$t('itinerary.days_label')}</span>
+							<input
+								type="number"
+								class="input input-xs w-20 bg-base-100"
+								min="1"
+								bind:value={durationCount}
+								required
+							/>
+						</label>
+						<label class="flex flex-col gap-1">
+							<span class="text-xs text-base-content/70">{$t('itinerary.start_date_optional')}</span
+							>
+							<input
+								type="date"
+								class="input input-xs w-40 bg-base-100"
+								bind:value={durationStart}
+							/>
+						</label>
+						<button type="submit" class="btn btn-xs btn-primary" disabled={saving}>
+							{$t('itinerary.apply')}
 						</button>
-					{/if}
-					{#if planning}
-						<button
-							type="button"
-							class="btn btn-sm btn-square btn-ghost tooltip tooltip-bottom"
-							aria-label={$t('itinerary.edit_days')}
-							aria-expanded={editingDuration}
-							data-tip={$t('itinerary.edit_days')}
-							onclick={() => (editingDuration ? (editingDuration = false) : openDuration())}
-						>
-							{#if editingDuration}
-								<Close class="h-4 w-4" />
-							{:else}
-								<CalendarEdit class="h-4 w-4" />
-							{/if}
+					</form>
+				{/if}
+
+				{#if shiftingDates}
+					<form
+						class="mt-1.5 flex flex-wrap items-end gap-2 border-t border-base-300/70 pt-2"
+						onsubmit={applyShift}
+					>
+						<label class="flex flex-col gap-1">
+							<span class="text-xs text-base-content/70">{$t('itinerary.shift_by_days')}</span>
+							<input
+								type="number"
+								class="input input-xs w-20 bg-base-100"
+								step="1"
+								value={shiftDays}
+								oninput={(e) => setShiftDays(e.currentTarget.valueAsNumber)}
+							/>
+						</label>
+						<label class="flex flex-col gap-1">
+							<span class="text-xs text-base-content/70">{$t('itinerary.new_start_date')}</span>
+							<input
+								type="date"
+								class="input input-xs w-40 bg-base-100"
+								value={shiftStart}
+								required
+								oninput={(e) => setShiftStart(e.currentTarget.value)}
+							/>
+						</label>
+						<button type="submit" class="btn btn-xs btn-primary" disabled={saving || !shiftDays}>
+							{$t('itinerary.shift')}
 						</button>
-					{/if}
-				</div>
+						<p class="w-full text-xs text-base-content/70">{$t('itinerary.shift_dates_hint')}</p>
+					</form>
+				{/if}
 			</div>
-			{#if anchored && collection.timezone}
-				<p class="text-xs text-base-content/70 sm:hidden">
-					{$t('itinerary.times_in', { values: { zone: collection.timezone } })}
-				</p>
-			{/if}
-
-			{#if editingDuration}
-				<form
-					class="mt-1.5 flex flex-wrap items-end gap-2 border-t border-base-300/70 pt-2"
-					onsubmit={applyDuration}
-				>
-					<label class="flex flex-col gap-1">
-						<span class="text-xs text-base-content/70">{$t('itinerary.days_label')}</span>
-						<input
-							type="number"
-							class="input input-xs w-20 bg-base-100"
-							min="1"
-							bind:value={durationCount}
-							required
-						/>
-					</label>
-					<label class="flex flex-col gap-1">
-						<span class="text-xs text-base-content/70">{$t('itinerary.start_date_optional')}</span>
-						<input type="date" class="input input-xs w-40 bg-base-100" bind:value={durationStart} />
-					</label>
-					<button type="submit" class="btn btn-xs btn-primary" disabled={saving}>
-						{$t('itinerary.apply')}
-					</button>
-				</form>
-			{/if}
-
-			{#if shiftingDates}
-				<form
-					class="mt-1.5 flex flex-wrap items-end gap-2 border-t border-base-300/70 pt-2"
-					onsubmit={applyShift}
-				>
-					<label class="flex flex-col gap-1">
-						<span class="text-xs text-base-content/70">{$t('itinerary.shift_by_days')}</span>
-						<input
-							type="number"
-							class="input input-xs w-20 bg-base-100"
-							step="1"
-							value={shiftDays}
-							oninput={(e) => setShiftDays(e.currentTarget.valueAsNumber)}
-						/>
-					</label>
-					<label class="flex flex-col gap-1">
-						<span class="text-xs text-base-content/70">{$t('itinerary.new_start_date')}</span>
-						<input
-							type="date"
-							class="input input-xs w-40 bg-base-100"
-							value={shiftStart}
-							required
-							oninput={(e) => setShiftStart(e.currentTarget.value)}
-						/>
-					</label>
-					<button type="submit" class="btn btn-xs btn-primary" disabled={saving || !shiftDays}>
-						{$t('itinerary.shift')}
-					</button>
-					<p class="w-full text-xs text-base-content/70">{$t('itinerary.shift_dates_hint')}</p>
-				</form>
-			{/if}
-		</div>
+		{/if}
 
 		<!-- Trip-wide notes and checklists -->
 		{#if zones.global.length > 0 || planning}
 			<section
 				id="plan-section-global"
 				data-plan-section="global"
-				class="card bg-base-200 shadow-xl"
+				class="card border border-base-300 bg-base-200"
 			>
 				<div class="card-body gap-3 p-4 sm:p-5">
 					<div class="flex items-center gap-3">
-						<Earth class="h-5 w-5 text-primary" />
+						<Earth class="icon-tile text-primary" />
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">{$t('itinerary.trip_wide')}</h3>
 							<p class="text-sm opacity-70">{$t('itinerary.trip_wide_desc')}</p>
@@ -1931,18 +1951,18 @@
 		<section
 			id="plan-section-ideas"
 			data-plan-section="ideas"
-			class="card bg-base-200 shadow-xl"
+			class="card border border-base-300 bg-base-200"
 			class:ring-2={highlightKey === 'ideas'}
 			class:ring-primary={highlightKey === 'ideas'}
 		>
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex items-center gap-3">
-					<Lightbulb class="h-5 w-5 text-warning" />
+					<Lightbulb class="icon-tile text-warning" />
 					<div class="min-w-0 flex-1">
 						<h3 class="flex items-center gap-2 text-lg font-bold">
 							{$t('itinerary.ideas')}
 							{#if ideasTotal > 0}
-								<span class="badge badge-ghost badge-sm font-medium">{ideasTotal}</span>
+								<span class="badge badge-sm bg-base-100 font-medium">{ideasTotal}</span>
 							{/if}
 						</h3>
 						<p class="text-sm opacity-70">{$t('itinerary.ideas_desc')}</p>
@@ -1962,7 +1982,7 @@
 				/>
 				{#if unplaced.length > 0}
 					<div class="space-y-2 pt-2">
-						<h4 class="text-xs font-semibold uppercase tracking-wide opacity-70">
+						<h4 class="field-label">
 							{$t('itinerary.not_on_plan')}
 						</h4>
 						{#each unplaced.slice(0, unplacedLimit) as row (row.id)}
@@ -1995,7 +2015,7 @@
 			<section
 				id={`plan-section-${day.index}`}
 				data-plan-section={String(day.index)}
-				class="card bg-base-200 shadow-xl"
+				class="card border border-base-300 bg-base-200"
 				class:ring-2={highlightKey === key || selectedDay === day.index}
 				class:ring-primary={highlightKey === key || selectedDay === day.index}
 			>
@@ -2359,7 +2379,7 @@
 	{#if days.length > 0}
 		<div class="w-8 shrink-0">
 			<nav
-				class="day-rail sticky top-2 z-30 flex w-8 flex-col items-center overflow-x-hidden overflow-y-auto rounded-full border border-base-300 bg-base-100/90 px-1 py-1.5 shadow-lg backdrop-blur-lg"
+				class="day-rail sticky top-2 z-30 short:top-[calc(var(--navbar-height)+0.5rem)] flex w-8 flex-col items-center overflow-x-hidden overflow-y-auto rounded-full border border-base-300 bg-base-100/90 px-1 py-1.5 shadow-lg backdrop-blur-lg"
 				aria-label={$t('itinerary.jump_to_day')}
 				{@attach fitRail}
 			>

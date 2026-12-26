@@ -23,6 +23,9 @@
 
 	let { tabs, value, onChange, label }: Props = $props();
 
+	// What is open may not have a tab here (a menu beside the row): the keyboard still gets in.
+	const noneChosen = $derived(!tabs.some((tab) => tab.id === value));
+
 	let row: HTMLDivElement | null = $state(null);
 	let cutStart = $state(false);
 	let cutEnd = $state(false);
@@ -54,7 +57,10 @@
 	});
 
 	function handleKeydown(event: KeyboardEvent) {
-		const at = tabs.findIndex((tab) => tab.id === value);
+		const at = Math.max(
+			0,
+			tabs.findIndex((tab) => tab.id === value)
+		);
 		const next = {
 			ArrowRight: at + 1,
 			ArrowLeft: at - 1,
@@ -84,13 +90,13 @@
 		cutEnd && !cutStart && 'mask-r-from-[calc(100%-2rem)]'
 	]}
 >
-	{#each tabs as tab (tab.id)}
+	{#each tabs as tab, index (tab.id)}
 		{@const Icon = tab.icon}
 		<button
 			type="button"
 			role="tab"
 			aria-selected={value === tab.id}
-			tabindex={value === tab.id ? 0 : -1}
+			tabindex={tab.id === value || (index === 0 && noneChosen) ? 0 : -1}
 			class={['tab shrink-0 gap-2', value === tab.id && 'tab-active']}
 			onclick={() => onChange(tab.id)}
 		>

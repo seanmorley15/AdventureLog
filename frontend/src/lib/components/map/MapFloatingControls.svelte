@@ -128,10 +128,21 @@
 			</div>
 		{/if}
 
-		<button type="button" class={btnClass} onclick={zoomIn} aria-label={$t('map.zoom_in')}>
+		<!-- Not on phones, where two fingers do it and every control covers map. -->
+		<button
+			type="button"
+			class="{btnClass} max-sm:hidden"
+			onclick={zoomIn}
+			aria-label={$t('map.zoom_in')}
+		>
 			<PlusIcon class="w-5 h-5" />
 		</button>
-		<button type="button" class={btnClass} onclick={zoomOut} aria-label={$t('map.zoom_out')}>
+		<button
+			type="button"
+			class="{btnClass} max-sm:hidden"
+			onclick={zoomOut}
+			aria-label={$t('map.zoom_out')}
+		>
 			<MinusIcon class="w-5 h-5" />
 		</button>
 		<button

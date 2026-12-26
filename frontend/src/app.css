@@ -196,6 +196,10 @@
 		monospace;
 }
 
+/* A phone on its side, or a laptop zoomed in: too low for panes that scroll on their own, so the
+   whole page scrolls instead. */
+@custom-variant short (@media (max-height: 599px) and (width < 64rem));
+
 /* Map contour lines in the theme's color, strongest on the right, behind a page header. */
 @utility contours {
 	pointer-events: none;
@@ -329,6 +333,16 @@
 	border: var(--border) solid var(--color-base-300);
 	border-radius: var(--radius-box);
 	background-color: var(--color-base-100);
+}
+
+/* A section's icon on a tint of its own color, on the svg itself. */
+@utility icon-tile {
+	flex-shrink: 0;
+	width: 2.25rem;
+	height: 2.25rem;
+	padding: 0.5rem;
+	border-radius: 0.5rem;
+	background-color: color-mix(in oklab, currentColor 12%, transparent);
 }
 
 /* Warning color for text: the plain one is too light to read on a light theme. */

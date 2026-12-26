@@ -23,7 +23,7 @@
 		isAllDayEnd,
 		allDayDatePart
 	} from '#lib';
-	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
+	import { dateFormatFromUser, formatDateRange } from '#lib/dateFormat.js';
 	import { isTripVisit, tripVisitState } from '#lib/collections/plan.js';
 	import ChartBar from '~icons/mdi/chart-bar';
 	import MapMarker from '~icons/mdi/map-marker';
@@ -354,7 +354,7 @@
 
 	let windowLabel = $derived(
 		tripStart && tripEnd
-			? `${formatDisplayDate(tripStart.toISODate(), dateFormat)} - ${formatDisplayDate(tripEnd.toISODate(), dateFormat)}`
+			? formatDateRange(tripStart.toISODate(), tripEnd.toISODate(), dateFormat)
 			: null
 	);
 
@@ -545,13 +545,17 @@
 		].filter((row) => row.value > 0)
 	);
 
+	/** Counts have no halves. */
+	const wholeTicks = (scale: { ticks?: (count?: number) => number[] }) =>
+		scale.ticks?.(4).filter(Number.isInteger);
+
 	const chartColors = [
 		'var(--color-primary)',
 		'var(--color-secondary)',
 		'var(--color-accent)',
-		'var(--color-info)',
-		'var(--color-success)',
-		'var(--color-warning)'
+		// Tints: in some themes info and success are the same colors as the first two.
+		'color-mix(in oklab, var(--color-primary) 45%, var(--color-base-100))',
+		'color-mix(in oklab, var(--color-secondary) 45%, var(--color-base-100))'
 	];
 
 	let totalAttachments = $derived(
@@ -566,11 +570,11 @@
 </script>
 
 <div class="flex w-full flex-col gap-3 pb-6">
-	<section class="card bg-base-200 shadow-xl">
+	<section class="card border border-base-300 bg-base-200">
 		<div class="card-body gap-4 p-4 sm:p-5">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div class="flex min-w-0 items-center gap-3">
-					<ChartBar class="h-5 w-5 shrink-0 text-primary" />
+					<ChartBar class="icon-tile text-primary" />
 					<div class="min-w-0">
 						<h2 class="text-lg font-bold">{$t('collections.statistics')}</h2>
 						<p class="truncate text-sm text-base-content/70">
@@ -656,10 +660,10 @@
 	{#if dayActivityHasValues || itemMix.length > 1}
 		<div class="grid grid-cols-1 gap-3 lg:grid-cols-3">
 			{#if dayActivityHasValues}
-				<section class="card bg-base-200 shadow-xl lg:col-span-2">
+				<section class="card border border-base-300 bg-base-200 lg:col-span-2">
 					<div class="card-body gap-3 p-4 sm:p-5">
 						<div class="flex items-center gap-3">
-							<CalendarRange class="h-5 w-5 shrink-0 text-primary" />
+							<CalendarRange class="icon-tile text-primary" />
 							<h3 class="text-lg font-bold">{$t('adventures.trip_timeline')}</h3>
 						</div>
 						<div class="h-56">
@@ -684,17 +688,21 @@
 								bandPadding={0.28}
 								legend
 								class="h-full"
-								padding={{ top: 8, right: 8, bottom: 24, left: 28 }}
+								padding={{ top: 8, right: 8, bottom: 52, left: 28 }}
+								props={{
+									bars: { strokeWidth: 0 },
+									yAxis: { ticks: wholeTicks, format: 'integer' }
+								}}
 							/>
 						</div>
 					</div>
 				</section>
 			{/if}
 			{#if itemMix.length > 1}
-				<section class="card bg-base-200 shadow-xl">
+				<section class="card border border-base-300 bg-base-200">
 					<div class="card-body gap-3 p-4 sm:p-5">
 						<div class="flex items-center gap-3">
-							<ChartBar class="h-5 w-5 shrink-0 text-primary" />
+							<ChartBar class="icon-tile text-primary" />
 							<h3 class="text-lg font-bold">{$t('collections.all_items')}</h3>
 						</div>
 						<div class="h-56">
@@ -715,10 +723,10 @@
 
 	<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
 		{#if countriesInTrip.length || regionsVisited.length || citiesVisited.length}
-			<section class="card bg-base-200 shadow-xl">
+			<section class="card border border-base-300 bg-base-200">
 				<div class="card-body gap-4 p-4 sm:p-5">
 					<div class="flex items-center gap-3">
-						<Earth class="h-5 w-5 shrink-0 text-primary" />
+						<Earth class="icon-tile text-primary" />
 						<h3 class="text-lg font-bold">{$t('adventures.geographic_breakdown')}</h3>
 					</div>
 
@@ -792,7 +800,7 @@
 		{/if}
 
 		<section
-			class="card bg-base-200 shadow-xl {countriesInTrip.length ||
+			class="card border border-base-300 bg-base-200 {countriesInTrip.length ||
 			regionsVisited.length ||
 			citiesVisited.length
 				? ''
@@ -800,7 +808,7 @@
 		>
 			<div class="card-body gap-4 p-4 sm:p-5">
 				<div class="flex items-center gap-3">
-					<CalendarRange class="h-5 w-5 shrink-0 text-primary" />
+					<CalendarRange class="icon-tile text-primary" />
 					<h3 class="text-lg font-bold">{$t('adventures.trip_totals')}</h3>
 				</div>
 				<div class="grid grid-cols-2 gap-3">
@@ -833,11 +841,11 @@
 	</div>
 
 	{#if totalDistance > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-4 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex items-center gap-3">
-						<RoadVariant class="h-5 w-5 shrink-0 text-primary" />
+						<RoadVariant class="icon-tile text-primary" />
 						<h3 class="text-lg font-bold">{$t('adventures.distance_traveled')}</h3>
 					</div>
 					<p class="text-2xl font-bold tabular-nums">
@@ -865,10 +873,10 @@
 	{/if}
 
 	{#if activitiesInRange.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-4 p-4 sm:p-5">
 				<div class="flex items-center gap-3">
-					<Run class="h-5 w-5 shrink-0 text-primary" />
+					<Run class="icon-tile text-primary" />
 					<h3 class="text-lg font-bold">{$t('adventures.physical_activities')}</h3>
 				</div>
 
@@ -918,10 +926,10 @@
 		</section>
 	{/if}
 
-	<section class="card bg-base-200 shadow-xl">
+	<section class="card border border-base-300 bg-base-200">
 		<div class="card-body gap-4 p-4 sm:p-5">
 			<div class="flex items-center gap-3">
-				<NoteText class="h-5 w-5 shrink-0 text-primary" />
+				<NoteText class="icon-tile text-primary" />
 				<h3 class="text-lg font-bold">{$t('adventures.content_media')}</h3>
 			</div>
 
@@ -989,10 +997,10 @@
 	{#if categoriesWithIcons.length > 0 || lodgingTypeBreakdown.length > 1}
 		<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
 			{#if categoriesWithIcons.length > 0}
-				<section class="card bg-base-200 shadow-xl">
+				<section class="card border border-base-300 bg-base-200">
 					<div class="card-body gap-4 p-4 sm:p-5">
 						<div class="flex items-center gap-3">
-							<Tag class="h-5 w-5 shrink-0 text-primary" />
+							<Tag class="icon-tile text-primary" />
 							<h3 class="text-lg font-bold">{$t('adventures.categories')}</h3>
 						</div>
 						<div style:height="{Math.max(140, categoriesWithIcons.length * 36)}px">
@@ -1012,10 +1020,10 @@
 			{/if}
 
 			{#if lodgingTypeBreakdown.length > 1}
-				<section class="card bg-base-200 shadow-xl">
+				<section class="card border border-base-300 bg-base-200">
 					<div class="card-body gap-4 p-4 sm:p-5">
 						<div class="flex items-center gap-3">
-							<Bed class="h-5 w-5 shrink-0 text-primary" />
+							<Bed class="icon-tile text-primary" />
 							<h3 class="text-lg font-bold">{$t('adventures.lodging_types')}</h3>
 						</div>
 						<div class="flex flex-wrap gap-2">

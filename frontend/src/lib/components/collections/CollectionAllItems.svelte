@@ -452,6 +452,13 @@
 	);
 </script>
 
+{#snippet countBadge(shown: number, total: number)}
+	<span class="badge badge-sm bg-base-100 font-medium">
+		{shown}
+		{#if shown !== total}{$t('collection.of_total', { values: { total } })}{/if}
+	</span>
+{/snippet}
+
 {#snippet addButton(type: AddType, label: string)}
 	{#if onAdd}
 		<button type="button" class="btn btn-ghost btn-sm gap-1" onclick={() => onAdd(type)}>
@@ -473,7 +480,7 @@
 	/>
 
 	{#if !hasItems}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body p-4 sm:p-5">
 				<p
 					class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
@@ -495,17 +502,15 @@
 	{/if}
 
 	{#if filters.showLocations && collection.locations && collection.locations.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
-						<MapMarker class="h-5 w-5 shrink-0 text-primary" />
+						<MapMarker class="icon-tile text-primary" />
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">{$t('locations.locations') || 'Locations'}</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{sortedLocations.length}/{collection.locations.length}
-						</span>
+						{@render countBadge(sortedLocations.length, collection.locations.length)}
 					</div>
 					<div class="flex items-center gap-1">
 						{#if canSelect && !selecting}
@@ -573,19 +578,17 @@
 	{/if}
 
 	{#if !isFolderView && filters.showTransportation && collection.transportations && collection.transportations.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
-						<Airplane class="h-5 w-5 shrink-0 text-secondary" />
+						<Airplane class="icon-tile text-secondary" />
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">
 								{$t('adventures.transportation') || 'Transportation'}
 							</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{filteredTransportations.length}/{collection.transportations.length}
-						</span>
+						{@render countBadge(filteredTransportations.length, collection.transportations.length)}
 					</div>
 					{@render addButton('transportation', $t('collection.new_transportation'))}
 				</div>
@@ -616,17 +619,15 @@
 	{/if}
 
 	{#if !isFolderView && filters.showLodging && collection.lodging && collection.lodging.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
-						<Bed class="h-5 w-5 shrink-0 text-info" />
+						<Bed class="icon-tile text-info" />
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">{$t('adventures.lodging') || 'Lodging'}</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{filteredLodging.length}/{collection.lodging.length}
-						</span>
+						{@render countBadge(filteredLodging.length, collection.lodging.length)}
 					</div>
 					{@render addButton('lodging', $t('collection.new_lodging'))}
 				</div>
@@ -657,7 +658,7 @@
 	{/if}
 
 	{#if filters.showNotes && collection.notes && collection.notes.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
@@ -665,9 +666,7 @@
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">{$t('adventures.notes')}</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{filteredNotes.length}/{collection.notes.length}
-						</span>
+						{@render countBadge(filteredNotes.length, collection.notes.length)}
 					</div>
 					{@render addButton('note', $t('collection.new_note'))}
 				</div>
@@ -698,7 +697,7 @@
 	{/if}
 
 	{#if filters.showChecklists && collection.checklists && collection.checklists.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
@@ -706,9 +705,7 @@
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">{$t('adventures.checklists')}</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{filteredChecklists.length}/{collection.checklists.length}
-						</span>
+						{@render countBadge(filteredChecklists.length, collection.checklists.length)}
 					</div>
 					{@render addButton('checklist', $t('collection.new_checklist'))}
 				</div>

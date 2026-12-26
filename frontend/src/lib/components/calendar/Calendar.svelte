@@ -140,9 +140,20 @@
 				border-width: 0 !important;
 			}
 			@media (max-width: 639px) {
+				/* The month on its own row, the buttons on one row under it. */
 				.ec-toolbar {
 					padding: 0.5rem !important;
-					gap: 0.25rem;
+					gap: 0.5rem;
+					flex-wrap: wrap;
+					justify-content: space-between;
+				}
+				.ec-toolbar > :nth-child(2) {
+					order: -1;
+					flex-basis: 100%;
+					justify-content: center;
+				}
+				.ec-toolbar > * {
+					flex-wrap: nowrap !important;
 				}
 				.ec-toolbar .ec-title {
 					font-size: 0.95rem !important;
@@ -152,6 +163,7 @@
 				}
 				.ec-button {
 					padding: 0.35rem 0.55rem !important;
+					font-size: 0.875rem;
 				}
 			}
 			.ec-view {

@@ -80,7 +80,7 @@
 	>
 		{#if visibility === 'private'}
 			<LockOutline class="h-5 w-5 shrink-0" />
-			<div class="min-w-0 flex-1">
+			<div class="min-w-0 flex-1 max-sm:basis-[calc(100%-2rem)]">
 				<p class="font-semibold">{$t('story.tab_private_title')}</p>
 				<p class="text-sm text-base-content/70">
 					{isOwner ? $t('story.tab_private_owner') : $t('story.tab_private_member')}
@@ -98,7 +98,7 @@
 			{:else}
 				<LinkVariant class="h-5 w-5 shrink-0 text-success" />
 			{/if}
-			<div class="min-w-0 flex-1">
+			<div class="min-w-0 flex-1 max-sm:basis-[calc(100%-2rem)]">
 				<p class="font-semibold">{$t(`share.story_is_live_${visibility}`)}</p>
 				{#if hidden.length}
 					<p class="truncate text-sm text-base-content/70">

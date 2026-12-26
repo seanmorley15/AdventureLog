@@ -1,28 +1,22 @@
 <script lang="ts">
 	import { canOpenProfile } from '#lib/profiles.js';
 	import { run } from 'svelte/legacy';
-	import { untrack } from 'svelte';
-	import type { Component } from 'svelte';
 
 	import type {
 		Collection,
 		ContentImage,
 		Location,
 		Collaborator,
-		Lodging,
-		SlimCollection,
-		StoryGroup
+		SlimCollection
 	} from '#lib/types.js';
 	import type { PageData } from './$types';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import DetailNotFound from '#lib/components/detail/DetailNotFound.svelte';
 	import { t } from 'svelte-i18n';
-	import { renderMarkdown } from '#lib/markdown.js';
 	import Calendar from '~icons/mdi/calendar';
-	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
+	import { dateFormatFromUser, formatDateRange } from '#lib/dateFormat.js';
 	import ImageDisplayModal from '#lib/components/ImageDisplayModal.svelte';
-	import ImageFrame from '#lib/components/ImageFrame.svelte';
 	import { normalizeContentImage } from '#lib/images.js';
 	import CollectionAllItems from '#lib/components/collections/CollectionAllItems.svelte';
 	import TripWorkspace from '#lib/components/collections/TripWorkspace.svelte';
@@ -53,13 +47,16 @@
 	import { DEFAULT_CURRENCY } from '#lib/money.js';
 	import FolderMultiple from '~icons/mdi/folder-multiple';
 	import FormatListBulleted from '~icons/mdi/format-list-bulleted';
+	import CollectionAbout from '#lib/components/collections/CollectionAbout.svelte';
+	import Menu from '#lib/components/shared/Menu.svelte';
+	import type { Tab } from '#lib/components/shared/Tabs.svelte';
+	import TabsWithMore from '#lib/components/shared/TabsWithMore.svelte';
+	import Lightbulb from '~icons/mdi/lightbulb';
+	import Airplane from '~icons/mdi/airplane';
 	import Timeline from '~icons/mdi/timeline';
 	import MapIcon from '~icons/mdi/map';
-	import BookOpenVariant from '~icons/mdi/book-open-variant';
-	import Lightbulb from '~icons/mdi/lightbulb';
 	import ChartBar from '~icons/mdi/chart-bar';
 	import Plus from '~icons/mdi/plus';
-	import DotsHorizontal from '~icons/mdi/dots-horizontal';
 	import FilePdfBox from '~icons/mdi/file-pdf-box';
 	import CalendarExport from '~icons/mdi/calendar-export';
 	import ContentCopy from '~icons/mdi/content-copy';
@@ -81,11 +78,8 @@
 	import TripWrapUpBanner from '#lib/components/collections/TripWrapUpBanner.svelte';
 	import MergeCopiesBanner from '#lib/components/collections/MergeCopiesBanner.svelte';
 	import ImageOutline from '~icons/mdi/image-outline';
-	import ChevronLeft from '~icons/mdi/chevron-left';
-	import ChevronRight from '~icons/mdi/chevron-right';
 	import CashMultiple from '~icons/mdi/cash-multiple';
 	import ImageMultiple from '~icons/mdi/image-multiple';
-	import InformationOutline from '~icons/mdi/information-outline';
 	import TextBoxOutline from '~icons/mdi/text-box-outline';
 	import CheckCircleOutline from '~icons/mdi/check-circle-outline';
 	import SocialShareModal from '#lib/components/SocialShareModal.svelte';
@@ -146,7 +140,6 @@
 			apply();
 		}
 	};
-	let currentSlide = $state(0);
 	let notFound: boolean = $state(false);
 	let isLocationModalOpen: boolean = $state(false);
 	let locationModalInitialStep: 'visits' | null = $state(null);
@@ -298,27 +291,6 @@
 		| 'stats'
 		| 'budget';
 	let currentView = $state<ViewType>('plan');
-	// How many view tabs fit in the row. The rest collapse into More.
-	let visibleTabCount = $state(Number.POSITIVE_INFINITY);
-
-	type ViewTab = {
-		id: ViewType;
-		label: string;
-		icon: Component<Record<string, unknown>>;
-	};
-
-	const viewTabClass =
-		'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors';
-
-	function tabButtonClass(active: boolean) {
-		return [
-			viewTabClass,
-			active
-				? 'bg-primary text-primary-content shadow-sm'
-				: 'text-base-content/70 hover:bg-base-100 hover:text-base-content'
-		];
-	}
-
 	// Get default view based on available views
 	let defaultView = $state<ViewType>('plan');
 
@@ -382,7 +354,6 @@
 
 	function resetCollectionPageUiState() {
 		isCollectionModalOpen = false;
-		currentSlide = 0;
 		isLocationModalOpen = false;
 		isLodgingModalOpen = false;
 		isTransportationModalOpen = false;
@@ -412,54 +383,6 @@
 		resetCollectionPageUiState();
 	}
 
-	function goToSlide(index: number) {
-		currentSlide = index;
-	}
-
-	function showPreviousImage() {
-		if (heroImages.length < 2) return;
-		const index = Math.min(currentSlide, heroImages.length - 1);
-		goToSlide(index > 0 ? index - 1 : heroImages.length - 1);
-	}
-
-	function showNextImage() {
-		if (heroImages.length < 2) return;
-		const index = Math.min(currentSlide, heroImages.length - 1);
-		goToSlide(index < heroImages.length - 1 ? index + 1 : 0);
-	}
-
-	function fitTabCount(node: HTMLElement): number | null {
-		const row = node.querySelector<HTMLElement>('[data-measure-row]');
-		if (!row) return null;
-		const tabs = [...row.querySelectorAll<HTMLElement>('[data-tab-measure]')];
-		const more = row.querySelector<HTMLElement>('[data-more-measure]');
-		if (tabs.length === 0) return 0;
-
-		const styles = getComputedStyle(row);
-		const pad =
-			(Number.parseFloat(styles.paddingLeft) || 0) + (Number.parseFloat(styles.paddingRight) || 0);
-		const gap = Number.parseFloat(styles.columnGap || styles.gap) || 0;
-		const limit = node.clientWidth - pad;
-		const moreWidth = more?.getBoundingClientRect().width ?? 0;
-		let used = 0;
-		let count = 0;
-
-		for (let index = 0; index < tabs.length; index += 1) {
-			const width = tabs[index].getBoundingClientRect().width;
-			const remaining = tabs.length - index - 1;
-			const next = used + (count > 0 ? gap : 0) + width;
-			const reserve = remaining > 0 ? gap + moreWidth : 0;
-			if (next + reserve <= limit + 1) {
-				used = next;
-				count += 1;
-			} else {
-				break;
-			}
-		}
-
-		return count;
-	}
-
 	function closeImageModal() {
 		isImageModalOpen = false;
 	}
@@ -467,11 +390,6 @@
 	function openImageModal(imageIndex: number) {
 		modalInitialIndex = imageIndex;
 		isImageModalOpen = true;
-	}
-
-	function formatDate(dateString: string | null) {
-		if (!dateString) return '';
-		return formatDisplayDate(dateString, dateFormat);
 	}
 
 	function collaboratorLabel(person: Collaborator): string {
@@ -862,8 +780,6 @@
 	}
 	// Define available views based on collection type
 	let dayPlanner = $derived(collection ? showsDayPlanner(collection) : false);
-	// Folders keep the catalog sidebar. Trip all-items uses the planner workspace chrome.
-	let catalogView = $derived(false);
 	// Plan, read, trip all-items, the map, calendar, and recommendations fill the space under the tab bar.
 	let lockedPane = $derived(
 		currentView === 'plan' ||
@@ -968,11 +884,6 @@
 		}
 	}
 
-	// A daisyUI dropdown stays open while it holds focus, so drop focus once an entry is chosen.
-	function closeAddMenu() {
-		(document.activeElement as HTMLElement | null)?.blur();
-	}
-
 	let availableViews = $derived({
 		all: true,
 		plan: dayPlanner && !storyMode,
@@ -998,39 +909,60 @@
 		stats: !storyMode,
 		budget: !isFolderView && !storyMode
 	});
+	// Viewing is the plan without its editing controls, so it is not a tab of its own.
+	let activeTab = $derived(currentView === 'read' ? 'plan' : currentView);
 	let viewTabs = $derived.by(() => {
-		const tabs: ViewTab[] = [];
-		const add = (id: ViewType, label: string, icon: ViewTab['icon']) => {
+		const tabs: Tab[] = [];
+		const add = (id: ViewType, label: string, icon: Tab['icon']) => {
 			if (availableViews[id]) tabs.push({ id, label, icon });
 		};
 
-		if (dayPlanner) {
-			add('plan', $t('collection.plan'), Timeline);
-			add('read', $t('collection.read'), BookOpenVariant);
-			add('all', $t('collections.all_items'), FormatListBulleted);
-		}
-		if (availableViews.map) add('map', $t('navbar.map'), MapIcon);
-		if (isFolderView && !tabs.some((tab) => tab.id === 'all')) {
-			add('all', $t('collections.all_items'), FormatListBulleted);
-		}
+		add('plan', $t('collection.plan'), Timeline);
+		add('map', $t('navbar.map'), MapIcon);
+		add('all', $t('collections.all_items'), FormatListBulleted);
 		add('story', $t('story.tab'), TextBoxOutline);
 		add('discussion', $t('comments.tab'), CommentMultipleOutline);
-		if (availableViews.calendar) add('calendar', $t('navbar.calendar'), Calendar);
-		if (availableViews.recommendations) {
-			add('recommendations', $t('recomendations.recommendations'), Lightbulb);
-		}
-		if (availableViews.stats) add('stats', $t('collections.statistics'), ChartBar);
-		if (availableViews.budget) add('budget', $t('collections.trip_costs'), CashMultiple);
-
+		add('calendar', $t('navbar.calendar'), Calendar);
+		add('recommendations', $t('recomendations.recommendations'), Lightbulb);
+		add('stats', $t('collections.statistics'), ChartBar);
+		add('budget', $t('collection.costs'), CashMultiple);
 		return tabs;
 	});
-	let shownTabs = $derived(viewTabs.slice(0, Math.min(visibleTabCount, viewTabs.length)));
-	let overflowTabs = $derived(viewTabs.slice(shownTabs.length));
-	let overflowHasActive = $derived(overflowTabs.some((tab) => tab.id === currentView));
-	let slideIndex = $derived(
-		heroImages.length === 0 ? 0 : Math.min(currentSlide, heroImages.length - 1)
+
+	let coverImage = $derived(heroImages[0] ?? null);
+	let dates = $derived(
+		collection ? formatDateRange(collection.start_date, collection.end_date, dateFormat) : ''
 	);
-	let coverImage = $derived(heroImages[slideIndex] ?? null);
+	let statusLabel = $derived(
+		collection?.status === 'upcoming'
+			? $t('adventures.upcoming')
+			: collection?.status === 'in_progress'
+				? $t('adventures.in_progress')
+				: collection?.status === 'completed'
+					? $t('adventures.completed')
+					: null
+	);
+	// One plain line under the name. A phone leaves out what the page shows further down.
+	let facts = $derived.by(() => {
+		if (!collection) return [];
+		const list: { text: string; wide?: boolean }[] = [];
+		if (dates) list.push({ text: dates });
+		if (dayPlanner) {
+			list.push({ text: $t('cards.day_count', { values: { count: collection.day_count ?? 0 } }) });
+			if (!dates) list.push({ text: $t('itinerary.dates_not_set') });
+		}
+		const count = collection.locations?.length ?? 0;
+		if (count > 0) {
+			const noun = count === 1 ? $t('locations.location') : $t('locations.locations');
+			list.push({ text: `${count} ${noun.toLocaleLowerCase()}`, wide: dayPlanner });
+		}
+		if (collection.is_archived) list.push({ text: $t('adventures.archived') });
+		if (canLeave && collection.audience) {
+			list.push({ text: $t(`share.role_chip_${collection.audience.role}`) });
+		}
+		if (!storyMode) list.push({ text: $t(`share.visibility_${visibility}`), wide: true });
+		return list;
+	});
 	run(() => {
 		defaultView = (dayPlanner ? (storyMode ? 'read' : 'plan') : 'all') as ViewType;
 	});
@@ -1074,100 +1006,15 @@
 </script>
 
 {#snippet collaboratorAvatar(person: Collaborator)}
-	<div
-		class="w-9 h-9 rounded-full ring-3 ring-base-200 ring-offset-base-100 ring-offset-2 overflow-hidden"
-	>
+	<div class="h-7 w-7 overflow-hidden rounded-full">
 		<UserAvatar
 			user={person}
 			alt={collaboratorDisplayName(person)}
-			className="w-9 h-9 rounded-full"
+			className="h-7 w-7 rounded-full"
 			imgClass="object-cover"
 			textClass="text-xs"
 		/>
 	</div>
-{/snippet}
-
-{#snippet collectionBadges()}
-	{#if collection}
-		<span
-			class="badge badge-sm font-medium {collection.status === 'completed'
-				? 'badge-primary'
-				: collection.status === 'in_progress'
-					? 'badge-success'
-					: collection.status === 'upcoming'
-						? 'badge-info'
-						: 'badge-neutral'}"
-		>
-			{collection.type === 'trip' ? $t('adventures.trip') : $t('adventures.folder')}
-			{#if collection.status === 'upcoming'}
-				· {$t('adventures.upcoming')}
-			{:else if collection.status === 'in_progress'}
-				· {$t('adventures.in_progress')}
-			{:else if collection.status === 'completed'}
-				· {$t('adventures.completed')}
-			{/if}
-		</span>
-		{#if dayPlanner}
-			<span class="badge badge-accent badge-sm gap-1 font-medium">
-				<Calendar class="h-3.5 w-3.5" />
-				{$t('cards.day_count', { values: { count: collection.day_count ?? 0 } })}
-				·
-				{#if collection.start_date && collection.end_date}
-					{formatDate(collection.start_date)} – {formatDate(collection.end_date)}
-				{:else}
-					{$t('itinerary.dates_not_set')}
-				{/if}
-			</span>
-		{:else if collection.start_date || collection.end_date}
-			<span class="badge badge-accent badge-sm gap-1 font-medium">
-				<Calendar class="h-3.5 w-3.5" />
-				{#if collection.start_date && collection.end_date}
-					{formatDate(collection.start_date)} – {formatDate(collection.end_date)}
-				{:else if collection.start_date}
-					{formatDate(collection.start_date)}
-				{:else if collection.end_date}
-					{formatDate(collection.end_date)}
-				{/if}
-			</span>
-		{/if}
-		{#if collection.locations && collection.locations.length > 0}
-			<span class="badge badge-primary badge-sm font-medium">
-				{collection.locations.length}
-				{collection.locations.length === 1 ? $t('locations.location') : $t('locations.locations')}
-			</span>
-		{/if}
-		{#if collection.is_archived}
-			<span class="badge badge-neutral badge-sm font-medium">{$t('adventures.archived')}</span>
-		{/if}
-		{#if canLeave && collection.audience}
-			<span class="badge badge-outline badge-sm font-medium">
-				{$t(`share.role_chip_${collection.audience.role}`)}
-			</span>
-		{/if}
-		{#if !storyMode}
-			<span
-				class="badge badge-sm font-medium {visibility === 'private'
-					? 'badge-ghost'
-					: 'badge-secondary'}"
-			>
-				{$t(`share.visibility_${visibility}`)}
-			</span>
-		{/if}
-	{/if}
-{/snippet}
-
-{#snippet viewTabLabel(tab: ViewTab, hideIconOnNarrow: boolean)}
-	{@const Icon = tab.icon}
-	<Icon
-		class="h-4 w-4 shrink-0 {hideIconOnNarrow ? 'max-[30rem]:hidden' : ''}"
-		aria-hidden="true"
-	/>
-	{tab.label}
-{/snippet}
-
-{#snippet moreTabLabel()}
-	<DotsHorizontal class="h-4 w-4 shrink-0 max-[30rem]:hidden" aria-hidden="true" />
-	{$t('collection.more_tab')}
 {/snippet}
 
 {#if notFound}
@@ -1415,11 +1262,9 @@
 	</div>
 {:else if collection}
 	<div
-		class={catalogView
-			? 'min-h-screen bg-gradient-to-b from-base-200 via-base-100 to-base-200'
-			: 'flex h-[calc(100dvh-var(--navbar-height))] min-h-0 flex-col'}
+		class="flex h-[calc(100dvh-var(--navbar-height))] min-h-0 flex-col short:h-auto short:min-h-[calc(100dvh-var(--navbar-height))]"
 	>
-		<header class="relative z-[100] shrink-0 bg-base-100">
+		<header class="relative z-30 shrink-0 border-b border-base-300 bg-base-100">
 			{#if coverImage}
 				<div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
 					<img src={coverImage.image} alt="" class="h-full w-full object-cover opacity-40" />
@@ -1427,70 +1272,66 @@
 						class="absolute inset-0 bg-gradient-to-r from-base-100 from-25% via-base-100/90 to-base-100/65"
 					></div>
 				</div>
+			{:else}
+				<div class="contours absolute inset-0" aria-hidden="true"></div>
 			{/if}
-			<div
-				class="relative flex flex-wrap items-center gap-3 px-3 py-3 sm:flex-nowrap sm:gap-4 sm:px-4 sm:py-4"
-			>
+			<div class="relative flex items-center gap-3 px-3 pt-2 sm:gap-4 sm:px-4 sm:pt-3">
 				{#if coverImage}
-					<div class="flex shrink-0 flex-col items-center gap-1">
-						<button
-							type="button"
-							class="h-16 w-[4.5rem] overflow-hidden rounded-xl shadow-sm ring-1 ring-base-content/15 sm:h-[4.5rem] sm:w-24"
-							onclick={() => openImageModal(slideIndex)}
-							aria-label={`View full image of ${collection.name}`}
-						>
-							<img src={coverImage.image} alt="" class="h-full w-full object-cover" />
-						</button>
+					<button
+						type="button"
+						class="relative h-16 w-24 shrink-0 cursor-pointer overflow-hidden rounded-xl shadow-sm ring-1 ring-base-content/15 max-sm:hidden"
+						onclick={() => openImageModal(0)}
+						aria-label={$t('collection.view_photos')}
+						title={$t('collection.view_photos')}
+					>
+						<img src={coverImage.image} alt="" class="h-full w-full object-cover" />
 						{#if heroImages.length > 1}
-							<div class="flex items-center">
-								<button
-									type="button"
-									class="btn btn-ghost btn-xs btn-circle"
-									onclick={showPreviousImage}
-									aria-label={$t('adventures.previous_image')}
-								>
-									<ChevronLeft class="h-4 w-4" />
-								</button>
-								<span
-									class="min-w-8 text-center text-[11px] font-medium tabular-nums text-base-content/70"
-								>
-									{slideIndex + 1}/{heroImages.length}
-								</span>
-								<button
-									type="button"
-									class="btn btn-ghost btn-xs btn-circle"
-									onclick={showNextImage}
-									aria-label={$t('adventures.next_image')}
-								>
-									<ChevronRight class="h-4 w-4" />
-								</button>
-							</div>
+							<span
+								class="absolute right-1 bottom-1 flex items-center gap-1 rounded-full bg-black/65 px-1.5 text-xs font-medium text-white tabular-nums"
+							>
+								<ImageMultiple class="h-3 w-3" />{heroImages.length}
+							</span>
 						{/if}
+					</button>
+				{:else}
+					{@const Icon = isFolderView ? FolderMultiple : Airplane}
+					<div class="shrink-0 rounded-xl bg-primary/10 p-2 max-sm:hidden">
+						<Icon class="h-8 w-8 text-primary" />
 					</div>
 				{/if}
-				<div class="min-w-0 flex-1 basis-32">
-					<h1 class="truncate text-2xl font-bold sm:text-3xl">
-						{#if isFolderView}
-							<FolderMultiple class="mr-2 inline h-7 w-7 align-text-bottom" />
-						{/if}
+				<div class="min-w-0 flex-1">
+					<h1
+						class="line-clamp-2 text-xl leading-tight font-bold wrap-anywhere text-primary sm:text-2xl lg:text-3xl"
+					>
 						{collection.name}
 					</h1>
-					<div class="mt-1.5 flex flex-wrap items-center gap-2">
-						{@render collectionBadges()}
-						{#if collection.collaborators && collection.collaborators.length > 0}
-							<div class="avatar-group -space-x-2">
-								{#each collection.collaborators as person (person.uuid)}
+					<div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 sm:mt-1">
+						{#if statusLabel}
+							<span
+								class="badge badge-sm font-medium max-sm:hidden {collection.status === 'completed'
+									? 'badge-primary'
+									: collection.status === 'in_progress'
+										? 'badge-success'
+										: 'badge-info'}">{statusLabel}</span
+							>
+						{/if}
+						<p class="text-sm text-base-content/70">
+							{#each facts as fact, index (fact.text)}<span class={fact.wide ? 'max-sm:hidden' : ''}
+									>{index > 0 ? ' · ' : ''}{fact.text}</span
+								>{/each}{#if statusLabel}<span class="sm:hidden"
+									>{facts.length > 0 ? ' · ' : ''}{statusLabel}</span
+								>{/if}
+						</p>
+						<!-- Alone on a trip, your own picture says nothing. -->
+						{#if (collection.collaborators?.length ?? 0) > 1}
+							<div class="flex gap-1">
+								{#each collection.collaborators ?? [] as person (person.uuid)}
 									{#if canOpenProfile(person, data.user)}
-										<a
-											href={`/profile/${person.username}`}
-											class="avatar tooltip"
-											data-tip={collaboratorLabel(person)}
-											title={collaboratorLabel(person)}
-										>
+										<a href={`/profile/${person.username}`} title={collaboratorLabel(person)}>
 											{@render collaboratorAvatar(person)}
 										</a>
 									{:else}
-										<div class="avatar tooltip" data-tip={collaboratorLabel(person)}>
+										<div title={collaboratorLabel(person)}>
 											{@render collaboratorAvatar(person)}
 										</div>
 									{/if}
@@ -1500,47 +1341,50 @@
 					</div>
 				</div>
 				{#if canExportCollection}
-					<div class="flex shrink-0 items-center gap-1.5">
+					<div class="flex shrink-0 items-center gap-1 self-start sm:self-center">
 						{#if canQuickAdd}
 							{@render addMenu()}
 						{/if}
 						{#if canDo('edit')}
 							<button
 								type="button"
-								class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom max-sm:hidden"
-								data-tip={$t('adventures.edit_collection')}
+								class="btn btn-ghost btn-square max-sm:hidden"
+								title={$t('adventures.edit_collection')}
 								aria-label={$t('adventures.edit_collection')}
 								onclick={() => (isCollectionModalOpen = true)}
 							>
-								<PencilIcon class="h-4 w-4" />
+								<PencilIcon class="h-5 w-5" />
 							</button>
 						{/if}
 						{#if canDo('share')}
 							<button
 								type="button"
-								class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom max-sm:hidden"
-								data-tip={$t('adventures.share')}
+								class="btn btn-ghost btn-square max-sm:hidden"
+								title={$t('adventures.share')}
 								aria-label={$t('adventures.share')}
 								onclick={() => openShareSheet('people')}
 							>
-								<ShareVariant class="h-4 w-4" />
+								<ShareVariant class="h-5 w-5" />
 							</button>
 						{/if}
 						{#if collectionMenu.length > 0}
-							<div class="dropdown dropdown-end">
-								<button
-									type="button"
-									class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom tooltip-end"
-									data-tip={$t('collection.more')}
-									aria-label={$t('collection.more')}
-									aria-haspopup="menu"
-								>
-									<DotsHorizontal class="h-4 w-4" />
-								</button>
-								<ul
-									tabindex="-1"
-									class="dropdown-content menu z-[110] w-56 rounded-box bg-base-300 p-2 text-base-content shadow-xl"
-								>
+							<Menu label={$t('collection.more')} triggerClass="btn btn-ghost btn-square">
+								{#snippet children({ close })}
+									{#if coverImage}
+										<!-- The thumbnail opens these on wider screens. -->
+										<li class="sm:hidden">
+											<button
+												type="button"
+												onclick={() => {
+													close();
+													openImageModal(0);
+												}}
+											>
+												<ImageMultiple class="h-4 w-4 opacity-70" />
+												{$t('collection.view_photos')}
+											</button>
+										</li>
+									{/if}
 									{#each collectionMenu as action (action)}
 										{#if action === 'edit'}
 											<!-- On a phone, Edit and Share are here instead of beside the menu. -->
@@ -1548,7 +1392,7 @@
 												<button
 													type="button"
 													onclick={() => {
-														closeAddMenu();
+														close();
 														isCollectionModalOpen = true;
 													}}
 												>
@@ -1561,7 +1405,7 @@
 												<button
 													type="button"
 													onclick={() => {
-														closeAddMenu();
+														close();
 														openShareSheet('people');
 													}}
 												>
@@ -1574,7 +1418,7 @@
 												<button
 													type="button"
 													onclick={() => {
-														closeAddMenu();
+														close();
 														isSocialShareModalOpen = true;
 													}}
 												>
@@ -1587,7 +1431,7 @@
 												<button
 													type="button"
 													onclick={() => {
-														closeAddMenu();
+														close();
 														copyCollectionLink();
 													}}
 												>
@@ -1600,7 +1444,7 @@
 												<button
 													type="button"
 													onclick={() => {
-														closeAddMenu();
+														close();
 														isPdfDialogOpen = true;
 													}}
 												>
@@ -1614,7 +1458,7 @@
 													type="button"
 													disabled={isExportingZip}
 													onclick={() => {
-														closeAddMenu();
+														close();
 														exportZip();
 													}}
 												>
@@ -1628,7 +1472,7 @@
 													type="button"
 													disabled={isDownloadingIcs}
 													onclick={() => {
-														closeAddMenu();
+														close();
 														downloadCalendar();
 													}}
 												>
@@ -1642,7 +1486,7 @@
 													type="button"
 													disabled={isDuplicating}
 													onclick={() => {
-														closeAddMenu();
+														close();
 														duplicateThisCollection();
 													}}
 												>
@@ -1655,11 +1499,11 @@
 												<button
 													type="button"
 													onclick={() => {
-														closeAddMenu();
+														close();
 														toggleArchived();
 													}}
 												>
-													{#if collection.is_archived}
+													{#if collection!.is_archived}
 														<ArchiveArrowUp class="h-4 w-4 opacity-70" />
 														{$t('adventures.unarchive')}
 													{:else}
@@ -1675,7 +1519,7 @@
 													class="text-error"
 													data-umami-event="Delete Collection"
 													onclick={() => {
-														closeAddMenu();
+														close();
 														isDeleteDialogOpen = true;
 													}}
 												>
@@ -1689,109 +1533,33 @@
 													type="button"
 													class="text-error"
 													onclick={() => {
-														closeAddMenu();
+														close();
 														isLeaveDialogOpen = true;
 													}}
 												>
 													<ExitRun class="h-4 w-4" />
-													{collection.type === 'trip'
+													{collection!.type === 'trip'
 														? $t('adventures.leave_trip')
 														: $t('adventures.leave_collection')}
 												</button>
 											</li>
 										{/if}
 									{/each}
-								</ul>
-							</div>
+								{/snippet}
+							</Menu>
 						{/if}
 					</div>
 				{/if}
 			</div>
 
-			<nav class="relative min-w-0 px-3 pb-3 sm:px-4" aria-label={collection.name}>
-				<div
-					class="relative min-w-0 w-full"
-					{@attach (node) => {
-						const signature = viewTabs.map((tab) => tab.id + tab.label).join('|');
-						void signature;
-						const apply = () => {
-							const next = fitTabCount(node);
-							if (next !== null && next !== untrack(() => visibleTabCount)) visibleTabCount = next;
-						};
-						const observer = new ResizeObserver(() => apply());
-						observer.observe(node);
-						const frame = requestAnimationFrame(apply);
-						let cancelled = false;
-						document.fonts?.ready.then(() => {
-							if (!cancelled) apply();
-						});
-						return () => {
-							cancelled = true;
-							cancelAnimationFrame(frame);
-							observer.disconnect();
-						};
-					}}
-				>
-					<div
-						class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-0 overflow-hidden"
-						aria-hidden="true"
-					>
-						<div data-measure-row class="flex w-max items-center gap-1 p-1">
-							{#each viewTabs as tab (tab.id)}
-								<button type="button" tabindex="-1" data-tab-measure class={viewTabClass}>
-									{@render viewTabLabel(tab, true)}
-								</button>
-							{/each}
-							<button type="button" tabindex="-1" data-more-measure class={viewTabClass}>
-								{@render moreTabLabel()}
-							</button>
-						</div>
-					</div>
-					<div
-						role="tablist"
-						class="flex w-max max-w-full items-center gap-1 rounded-full bg-base-200/70 p-1 ring-1 ring-base-content/10"
-					>
-						{#each shownTabs as tab (tab.id)}
-							<button
-								type="button"
-								role="tab"
-								class={tabButtonClass(currentView === tab.id)}
-								aria-selected={currentView === tab.id}
-								onclick={() => switchView(tab.id)}
-							>
-								{@render viewTabLabel(tab, true)}
-							</button>
-						{/each}
-						{#if overflowTabs.length > 0}
-							<div class="dropdown dropdown-end">
-								<button
-									type="button"
-									class={tabButtonClass(overflowHasActive)}
-									aria-haspopup="menu"
-								>
-									{@render moreTabLabel()}
-								</button>
-								<ul
-									class="dropdown-content menu z-[1100] mt-2 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
-								>
-									{#each overflowTabs as tab (tab.id)}
-										<li>
-											<button
-												type="button"
-												class="gap-2"
-												class:bg-base-200={currentView === tab.id}
-												onclick={() => switchView(tab.id)}
-											>
-												{@render viewTabLabel(tab, false)}
-											</button>
-										</li>
-									{/each}
-								</ul>
-							</div>
-						{/if}
-					</div>
-				</div>
-			</nav>
+			<div class="relative px-3 py-2 sm:px-4">
+				<TabsWithMore
+					tabs={viewTabs}
+					value={activeTab}
+					onChange={(id) => id !== activeTab && switchView(id as ViewType)}
+					label={collection.name}
+				/>
+			</div>
 		</header>
 		{#if canMergeCopies}
 			<!-- Once per trip opened: a member back on a trip they left may have copies to merge. -->
@@ -1810,414 +1578,173 @@
 				onarchive={toggleArchived}
 			/>
 		{/key}
-		<!-- Main Content -->
+		<!-- Main content, isolated so the map's and plan's own layers stay under the header's menus. -->
 		<div
-			class={catalogView
-				? 'container mx-auto w-full max-w-7xl px-3 pb-6 pt-1 sm:px-6 sm:pb-8'
-				: 'flex min-h-0 w-full flex-1 flex-col'}
+			class="isolate min-h-0 w-full flex-1 overflow-hidden px-3 py-3 max-lg:pb-0 sm:px-4 short:overflow-visible"
 		>
 			<div
-				class={catalogView
-					? 'grid grid-cols-1 items-start gap-6 lg:grid-cols-4'
-					: 'min-h-0 flex-1 overflow-hidden px-3 pb-3 pt-1 sm:px-4'}
+				class={[
+					'h-full min-h-0 short:h-auto short:overflow-visible',
+					lockedPane ? 'overflow-hidden' : 'overflow-y-auto pb-24'
+				]}
 			>
-				<!-- Left Column - Main Content -->
-				<div
-					class={catalogView
-						? 'space-y-6 lg:col-span-3'
-						: lockedPane
-							? 'h-full min-h-0 overflow-hidden'
-							: 'h-full min-h-0 overflow-y-auto pb-24'}
-				>
-					<!-- Description stays with the catalog. The planner and map start immediately. -->
-					{#if collection.description && catalogView}
-						<section class="rounded-2xl border border-base-300/70 bg-base-100 p-5 shadow-sm sm:p-6">
-							<h2 class="mb-4 flex items-center gap-2 text-lg font-semibold">
-								<TextBoxOutline class="h-5 w-5 text-primary" />
-								{$t('adventures.description')}
-							</h2>
-							<article class="prose max-w-none">
-								{@html renderMarkdown(collection.description)}
-							</article>
-						</section>
-					{/if}
-
-					<!-- All Items View -->
-					{#if currentView === 'all'}
-						<div class="h-full min-h-0">
-							<TripWorkspace
-								bind:this={workspace}
-								bind:collection
-								user={data.user}
-								canModify={canModifyCollection}
-								folder={isFolderView}
-								onstale={refreshCollection}
-							>
-								{#snippet children(filters)}
-									{#if isOwner && publicLinkedPlaces.length > 0}
-										<div
-											role="note"
-											class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-base-300/70 bg-base-100 px-3 py-2 text-sm"
-										>
-											<EyeOutline class="h-4 w-4 shrink-0 text-base-content/60" />
-											<span
-												class="min-w-0 flex-1 text-base-content/70"
-												title={publicLinkedPlaces.map((place) => place.name).join(', ')}
-											>
-												{$t('share.public_places_summary', {
-													values: { count: publicLinkedPlaces.length }
-												})}
-											</span>
-											<button
-												type="button"
-												class="btn btn-ghost btn-xs border-base-300"
-												disabled={makingPlacesPrivate}
-												onclick={makeLinkedPlacesPrivate}
-											>
-												{#if makingPlacesPrivate}
-													<span class="loading loading-spinner loading-xs"></span>
-												{/if}
-												{$t('share.make_all_private')}
-											</button>
-										</div>
-									{/if}
-									{#if isFolderView && showComposer}
-										<div
-											class="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-base-300/70 bg-base-100 p-2.5 shadow-sm"
-										>
-											<span class="px-1.5 text-sm font-semibold text-base-content/70">
-												{$t('itinerary.add_to_folder')}
-											</span>
-											<button
-												type="button"
-												class="btn btn-primary btn-sm gap-1.5"
-												onclick={() => {
-													adventureToEdit = null;
-													isLocationModalOpen = true;
-												}}
-											>
-												<Plus class="h-4 w-4" />
-												{$t('itinerary.new_place')}
-											</button>
-											<button
-												type="button"
-												class="btn btn-primary btn-soft btn-sm gap-1.5"
-												onclick={() => (linkScope = { kind: 'collection' })}
-											>
-												<LinkVariant class="h-4 w-4" />
-												{$t('itinerary.add_existing')}
-											</button>
-											<button
-												type="button"
-												class="btn btn-ghost btn-sm border-base-300"
-												onclick={() => {
-													noteToEdit = null;
-													isNoteModalOpen = true;
-												}}
-											>
-												{$t('adventures.note')}
-											</button>
-											<button
-												type="button"
-												class="btn btn-ghost btn-sm border-base-300"
-												onclick={() => {
-													checklistToEdit = null;
-													isChecklistModalOpen = true;
-												}}
-											>
-												{$t('adventures.checklist')}
-											</button>
-										</div>
-									{/if}
-									{#if isFolderView && (collection?.locations?.length ?? 0) > 0}
-										{@const total = collection?.locations?.length ?? 0}
-										{@const visited =
-											collection?.locations?.filter((l) => l.is_visited).length ?? 0}
-										<div
-											class="mb-3 rounded-2xl border border-base-300/70 bg-base-100 px-4 py-3 shadow-sm"
-										>
-											<div class="mb-2 flex items-center justify-between text-sm">
-												<span class="flex items-center gap-2 font-semibold">
-													<CheckCircleOutline class="h-4 w-4 text-primary" />
-													{$t('worldtravel.progress')}
-												</span>
-												<span class="opacity-70">
-													{visited} / {total}
-													{$t('adventures.visited_lower')}
-												</span>
-											</div>
-											<progress class="progress progress-success w-full" value={visited} max={total}
-											></progress>
-										</div>
-									{/if}
-									<CollectionAllItems
-										bind:collection={collection!}
-										user={data.user}
-										{isFolderView}
-										{filters}
-										showMapToggles
-										canSelect={canSelectItems}
-										{preselect}
-										onpreselectconsumed={() => (preselect = undefined)}
-										onAdd={showComposer ? openCreate : undefined}
-										on:openEdit={handleOpenEdit}
-										onstale={refreshCollection}
-									/>
-								{/snippet}
-							</TripWorkspace>
-						</div>
-					{/if}
-
-					<!-- Day plan and read, with the map -->
-					{#if currentView === 'plan' || currentView === 'read'}
-						<div class="h-full min-h-0">
-							<TripWorkspace
-								bind:this={workspace}
-								bind:collection
-								user={data.user}
-								canModify={canModifyCollection}
-								readMode={currentView === 'read'}
-								onOpenLink={(scope) => (linkScope = scope)}
-								onstale={refreshCollection}
-							/>
-						</div>
-					{/if}
-
-					{#if currentView === 'budget'}
-						<CollectionCosts {collection} currency={preferredCurrency} />
-					{/if}
-
-					<!-- Stats View -->
-					{#if currentView === 'story'}
-						<div class="h-full min-h-0">
-							<CollectionStoryTab
-								{collection}
-								{dateFormat}
-								{isOwner}
-								onOpenShare={() => openShareSheet('story')}
-							/>
-						</div>
-					{/if}
-
-					{#if currentView === 'discussion'}
-						<div class="h-full min-h-0 pt-1">
-							<CollectionDiscussion {collection} canEdit={!!collection.audience?.can_edit} />
-						</div>
-					{/if}
-
-					{#if currentView === 'stats'}
-						<CollectionStats {collection} user={data.user} />
-					{/if}
-
-					<!-- Map View -->
-					{#if currentView === 'map'}
-						<div class="card flex h-full min-h-0 flex-col bg-base-200 shadow-xl">
-							<div class="card-body flex min-h-0 flex-1 flex-col">
-								<h2 class="card-title text-2xl mb-4">🗺️ {$t('navbar.map')}</h2>
-								<div class="min-h-0 flex-1 overflow-hidden rounded-lg shadow-lg">
-									<CollectionMap
-										bind:collection
-										user={data.user}
-										canModify={canModifyCollection}
-										embedded
-										mapClass="h-full w-full"
-										onstale={refreshCollection}
-									/>
-								</div>
-							</div>
-						</div>
-					{/if}
-
-					{#if currentView === 'calendar'}
-						<div class="h-full min-h-0">
-							<CollectionCalendar {collection} {dateFormat} />
-						</div>
-					{/if}
-
-					<!-- Recommendations View -->
-					{#if currentView === 'recommendations' && canModifyCollection}
-						<div class="h-full min-h-0">
-							<CollectionRecommendationView
-								bind:collection
-								user={data.user}
-								onstale={refreshCollection}
-							/>
-						</div>
-					{/if}
-				</div>
-
-				<!-- Sidebar belongs to the item catalog. Planner, map, and calendar use the full width. -->
-				{#if catalogView}
-					<div class="space-y-4 lg:col-span-1 lg:sticky lg:top-20">
-						<!-- Progress Tracker (only for folder views) -->
-						{#if isFolderView && collection.locations && collection.locations.length > 0}
-							{@const visitedCount = collection.locations.filter((l) => l.is_visited).length}
-							{@const totalCount = collection.locations.length}
-							{@const progressPercent = totalCount > 0 ? (visitedCount / totalCount) * 100 : 0}
-							<div class="rounded-2xl border border-base-300/70 bg-base-100 shadow-sm">
-								<div class="card-body">
-									<h3 class="mb-4 flex items-center gap-2 text-lg font-semibold">
-										<CheckCircleOutline class="h-5 w-5 text-primary" />
-										{$t('worldtravel.progress')}
-									</h3>
-									<div class="space-y-4">
-										<div class="flex justify-between text-sm">
-											<span class="opacity-70">Visited</span>
-											<span class="font-bold">{visitedCount} / {totalCount}</span>
-										</div>
-										<div class="w-full bg-base-300 rounded-full h-4 overflow-hidden">
-											<div
-												class="bg-success h-full transition-all duration-500 rounded-full flex items-center justify-center text-xs font-bold text-success-content"
-												style="width: {progressPercent}%"
-											>
-												{#if progressPercent > 20}
-													{Math.round(progressPercent)}%
-												{/if}
-											</div>
-										</div>
-										{#if progressPercent < 20 && progressPercent > 0}
-											<div class="text-center text-xs opacity-70">
-												{Math.round(progressPercent)}%
-											</div>
-										{/if}
-										<div class="grid grid-cols-2 gap-2 pt-2">
-											<div class="stat bg-base-300 rounded-lg p-3">
-												<div class="stat-title text-xs">{$t('adventures.visited')}</div>
-												<div class="stat-value text-lg text-success">{visitedCount}</div>
-											</div>
-											<div class="stat bg-base-300 rounded-lg p-3">
-												<div class="stat-title text-xs">{$t('adventures.planned')}</div>
-												<div class="stat-value text-lg">
-													{totalCount - visitedCount}
-												</div>
-											</div>
-										</div>
-										{#if visitedCount === totalCount && totalCount > 0}
-											<div class="alert alert-success text-sm py-2">
-												<span>🎉 {$t('worldtravel.all_locations_visited')}</span>
-											</div>
-										{/if}
+				<!-- All Items View -->
+				{#if currentView === 'all'}
+					<div class="h-full min-h-0">
+						<TripWorkspace
+							bind:this={workspace}
+							bind:collection
+							user={data.user}
+							canModify={canModifyCollection}
+							folder={isFolderView}
+							onstale={refreshCollection}
+						>
+							{#snippet children(filters)}
+								{#if collection && (collection.description || collection.link)}
+									<div class="mb-3 space-y-1.5 rounded-xl bg-base-200 px-3 py-2">
+										<CollectionAbout {collection} />
 									</div>
-								</div>
-							</div>
-						{/if}
+								{/if}
+								{#if isOwner && publicLinkedPlaces.length > 0}
+									<div
+										role="note"
+										class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-base-300/70 bg-base-100 px-3 py-2 text-sm"
+									>
+										<EyeOutline class="h-4 w-4 shrink-0 text-base-content/60" />
+										<span
+											class="min-w-0 flex-1 text-base-content/70"
+											title={publicLinkedPlaces.map((place) => place.name).join(', ')}
+										>
+											{$t('share.public_places_summary', {
+												values: { count: publicLinkedPlaces.length }
+											})}
+										</span>
+										<button
+											type="button"
+											class="btn btn-ghost btn-xs border-base-300"
+											disabled={makingPlacesPrivate}
+											onclick={makeLinkedPlacesPrivate}
+										>
+											{#if makingPlacesPrivate}
+												<span class="loading loading-spinner loading-xs"></span>
+											{/if}
+											{$t('share.make_all_private')}
+										</button>
+									</div>
+								{/if}
+								{#if isFolderView && (collection?.locations?.length ?? 0) > 0}
+									{@const total = collection?.locations?.length ?? 0}
+									{@const visited = collection?.locations?.filter((l) => l.is_visited).length ?? 0}
+									<div
+										class="mb-3 rounded-2xl border border-base-300/70 bg-base-100 px-4 py-3 shadow-sm"
+									>
+										<div class="mb-2 flex items-center justify-between text-sm">
+											<span class="flex items-center gap-2 font-semibold">
+												<CheckCircleOutline class="h-4 w-4 text-primary" />
+												{$t('worldtravel.progress')}
+											</span>
+											<span class="opacity-70">
+												{visited} / {total}
+												{$t('adventures.visited_lower')}
+											</span>
+										</div>
+										<progress class="progress progress-success w-full" value={visited} max={total}
+										></progress>
+									</div>
+								{/if}
+								<CollectionAllItems
+									bind:collection={collection!}
+									user={data.user}
+									{isFolderView}
+									{filters}
+									showMapToggles
+									canSelect={canSelectItems}
+									{preselect}
+									onpreselectconsumed={() => (preselect = undefined)}
+									onAdd={showComposer ? openCreate : undefined}
+									on:openEdit={handleOpenEdit}
+									onstale={refreshCollection}
+								/>
+							{/snippet}
+						</TripWorkspace>
+					</div>
+				{/if}
 
-						<!-- Quick Info Card -->
-						<div class="rounded-2xl border border-base-300/70 bg-base-100 shadow-sm">
-							<div class="card-body">
-								<h3 class="mb-4 flex items-center gap-2 text-lg font-semibold">
-									<InformationOutline class="h-5 w-5 text-primary" />
-									{$t('adventures.basic_information')}
-								</h3>
-								<div class="space-y-3">
-									{#if collection.start_date || collection.end_date}
-										<div>
-											<div class="text-sm opacity-70 mb-1">{$t('adventures.dates')}</div>
-											<div class="text-sm">
-												{#if collection.start_date && collection.end_date}
-													{formatDate(collection.start_date)} - {formatDate(collection.end_date)}
-												{:else if collection.start_date}
-													From {formatDate(collection.start_date)}
-												{:else if collection.end_date}
-													Until {formatDate(collection.end_date)}
-												{/if}
-											</div>
-										</div>
-									{/if}
-									{#if collection.link}
-										<div>
-											<div class="text-sm opacity-70 mb-1">{$t('adventures.link')}</div>
-											<a
-												href={collection.link}
-												class="link link-primary text-sm break-all"
-												target="_blank"
-											>
-												{collection.link.length > 30
-													? `${collection.link.slice(0, 30)}...`
-													: collection.link}
-											</a>
-										</div>
-									{/if}
-									{#if collection.collaborators && collection.collaborators.length > 0}
-										<div>
-											<div class="text-sm opacity-70 mb-1">{$t('collection.collaborators')}</div>
-											<div class="avatar-group -space-x-3">
-												{#each collection.collaborators as person (person.uuid)}
-													{#if canOpenProfile(person, data.user)}
-														<a
-															href={`/profile/${person.username}`}
-															class="avatar tooltip"
-															data-tip={collaboratorLabel(person)}
-															title={collaboratorLabel(person)}
-															tabindex="0"
-														>
-															{@render collaboratorAvatar(person)}
-														</a>
-													{:else}
-														<div class="avatar tooltip" data-tip={collaboratorLabel(person)}>
-															{@render collaboratorAvatar(person)}
-														</div>
-													{/if}
-												{/each}
-											</div>
-										</div>
-									{:else if collection.shared_with && collection.shared_with.length > 0}
-										<div>
-											<div class="text-sm opacity-70 mb-1">{$t('share.shared_with')}</div>
-											<div class="flex flex-wrap gap-1">
-												{#each collection.shared_with as username}
-													<span class="badge badge-sm badge-outline">{username}</span>
-												{/each}
-											</div>
-										</div>
-									{/if}
-								</div>
+				<!-- Day plan and read, with the map -->
+				{#if currentView === 'plan' || currentView === 'read'}
+					<div class="h-full min-h-0">
+						<TripWorkspace
+							bind:this={workspace}
+							bind:collection
+							user={data.user}
+							canModify={canModifyCollection}
+							readMode={currentView === 'read'}
+							onReadMode={(read) => switchView(read ? 'read' : 'plan')}
+							onOpenLink={(scope) => (linkScope = scope)}
+							onstale={refreshCollection}
+						/>
+					</div>
+				{/if}
+
+				{#if currentView === 'budget'}
+					<CollectionCosts {collection} currency={preferredCurrency} />
+				{/if}
+
+				<!-- Stats View -->
+				{#if currentView === 'story'}
+					<div class="h-full min-h-0">
+						<CollectionStoryTab
+							{collection}
+							{dateFormat}
+							{isOwner}
+							onOpenShare={() => openShareSheet('story')}
+						/>
+					</div>
+				{/if}
+
+				{#if currentView === 'discussion'}
+					<div class="h-full min-h-0 pt-1">
+						<CollectionDiscussion {collection} canEdit={!!collection.audience?.can_edit} />
+					</div>
+				{/if}
+
+				{#if currentView === 'stats'}
+					<CollectionStats {collection} user={data.user} />
+				{/if}
+
+				<!-- Map View -->
+				{#if currentView === 'map'}
+					<div class="card flex h-full min-h-0 flex-col bg-base-200 shadow-xl">
+						<div class="card-body flex min-h-0 flex-1 flex-col">
+							<h2 class="card-title text-2xl mb-4">🗺️ {$t('navbar.map')}</h2>
+							<div class="min-h-0 flex-1 overflow-hidden rounded-lg shadow-lg">
+								<CollectionMap
+									bind:collection
+									user={data.user}
+									canModify={canModifyCollection}
+									embedded
+									mapClass="h-full w-full"
+									onstale={refreshCollection}
+								/>
 							</div>
 						</div>
+					</div>
+				{/if}
 
-						<!-- Additional Images (from locations) -->
-						{#if heroImages && heroImages.length > 0}
-							<div class="rounded-2xl border border-base-300/70 bg-base-100 shadow-sm">
-								<div class="card-body">
-									<h3 class="mb-4 flex items-center gap-2 text-lg font-semibold">
-										<ImageMultiple class="h-5 w-5 text-primary" />
-										{$t('adventures.images')}
-									</h3>
-									<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-										{#each heroImages.slice(0, 12) as image, index}
-											<ImageFrame source={image.source} className="relative group">
-												<div
-													class="aspect-square bg-cover bg-center rounded-lg cursor-pointer transition-transform duration-200 group-hover:scale-105"
-													style="background-image: url({image.image})"
-													onclick={() => openImageModal(index)}
-													onkeydown={(e) => e.key === 'Enter' && openImageModal(index)}
-													role="button"
-													tabindex="0"
-												></div>
-												{#snippet overlays()}
-													<div>
-														{#if image.is_primary}
-															<div class="absolute top-1 right-1">
-																<span class="badge badge-primary badge-xs"
-																	>{$t('settings.primary')}</span
-																>
-															</div>
-														{/if}
-													</div>
-												{/snippet}
-											</ImageFrame>
-										{/each}
-									</div>
-									{#if heroImages.length > 12}
-										<div class="text-center mt-2 text-sm opacity-70">
-											+{heroImages.length - 12} more {heroImages.length - 12 === 1
-												? 'image'
-												: 'images'}
-										</div>
-									{/if}
-								</div>
-							</div>
-						{/if}
+				{#if currentView === 'calendar'}
+					<div class="h-full min-h-0">
+						<CollectionCalendar {collection} {dateFormat} />
+					</div>
+				{/if}
+
+				<!-- Recommendations View -->
+				{#if currentView === 'recommendations' && canModifyCollection}
+					<div class="h-full min-h-0">
+						<CollectionRecommendationView
+							bind:collection
+							user={data.user}
+							onstale={refreshCollection}
+						/>
 					</div>
 				{/if}
 			</div>
@@ -2225,28 +1752,18 @@
 	</div>
 {/if}
 
-<!-- Floating Action Button (FAB) - Only shown if user can modify collection -->
 {#snippet addMenu()}
-	<div class="dropdown dropdown-end">
-		<button
-			type="button"
-			class="btn btn-outline btn-primary btn-sm btn-square tooltip tooltip-bottom"
-			data-tip={$t('collection.add')}
-			aria-label={$t('collection.add')}
-			aria-haspopup="menu"
-		>
-			<Plus class="h-4 w-4" />
-		</button>
-		<ul
-			tabindex="-1"
-			class="dropdown-content menu z-[110] w-60 gap-0.5 rounded-box bg-base-300 p-2 text-base-content shadow-xl"
-		>
+	<Menu label={$t('collection.add')} triggerClass="btn btn-primary max-sm:btn-square">
+		{#snippet trigger()}
+			<Plus class="h-5 w-5" />
+			<span class="max-sm:hidden">{$t('collection.add')}</span>
+		{/snippet}
+		{#snippet children({ close })}
 			<li>
 				<button
 					type="button"
-					class="font-medium"
 					onclick={() => {
-						closeAddMenu();
+						close();
 						linkScope = dayPlanner ? { kind: 'ideas' } : { kind: 'collection' };
 					}}
 				>
@@ -2259,7 +1776,7 @@
 				<button
 					type="button"
 					onclick={() => {
-						closeAddMenu();
+						close();
 						openCreate('location');
 					}}
 				>
@@ -2272,7 +1789,7 @@
 					<button
 						type="button"
 						onclick={() => {
-							closeAddMenu();
+							close();
 							openCreate('lodging');
 						}}
 					>
@@ -2280,13 +1797,11 @@
 						{$t('adventures.lodging')}
 					</button>
 				</li>
-			{/if}
-			{#if !isFolderView}
 				<li>
 					<button
 						type="button"
 						onclick={() => {
-							closeAddMenu();
+							close();
 							openCreate('transportation');
 						}}
 					>
@@ -2299,7 +1814,7 @@
 				<button
 					type="button"
 					onclick={() => {
-						closeAddMenu();
+						close();
 						openCreate('note');
 					}}
 				>
@@ -2311,7 +1826,7 @@
 				<button
 					type="button"
 					onclick={() => {
-						closeAddMenu();
+						close();
 						openCreate('checklist');
 					}}
 				>
@@ -2319,8 +1834,8 @@
 					{$t('adventures.checklist')}
 				</button>
 			</li>
-		</ul>
-	</div>
+		{/snippet}
+	</Menu>
 {/snippet}
 
 <svelte:head>

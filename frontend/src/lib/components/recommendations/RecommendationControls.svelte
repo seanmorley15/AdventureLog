@@ -116,7 +116,7 @@
 
 <div class="space-y-3">
 	<div class="flex items-center gap-3">
-		<Compass class="h-5 w-5 shrink-0 text-primary" />
+		<Compass class="icon-tile text-primary" />
 		<div class="min-w-0 flex-1">
 			<h3 class="text-lg font-bold">{$t('recomendations.recommendations')}</h3>
 			<p class="text-sm opacity-70">{$t('recomendations.subtitle')}</p>
@@ -124,7 +124,7 @@
 	</div>
 
 	<div class="space-y-1.5">
-		<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
+		<p class="field-label">
 			{$t('recomendations.search_near')}
 		</p>
 		<details class="dropdown w-full" bind:this={menu}>
@@ -221,7 +221,7 @@
 	</div>
 
 	<div class="space-y-1.5">
-		<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
+		<p class="field-label">
 			{$t('map.recommendation_radius')}
 		</p>
 		<div

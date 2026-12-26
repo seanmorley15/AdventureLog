@@ -199,7 +199,7 @@ test('plan a trip to Paris', async ({ page }) => {
 			await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
 		};
 
-		await openTab('Trip Costs');
+		await openTab('Costs');
 		// The hotel ($240) and the train ($85) add up.
 		await expect(page.getByText('$325.00').first()).toBeVisible();
 

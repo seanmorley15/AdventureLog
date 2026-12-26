@@ -15,6 +15,7 @@
 		Recommendation,
 		User
 	} from '#lib/types.js';
+	import MapSheet from '#lib/components/shared/MapSheet.svelte';
 	import FullMap from '#lib/components/map/FullMap.svelte';
 	import MapNearbyRadiusLayer from '#lib/components/map/MapNearbyRadiusLayer.svelte';
 	import MapRecommendationsLayer from '#lib/components/map/MapRecommendationsLayer.svelte';
@@ -501,201 +502,193 @@
 	const lodgingFirst = $derived(categoryMeta(category).isLodging);
 </script>
 
-<div class="relative h-full min-h-0 lg:grid lg:grid-cols-2 lg:gap-4">
-	<div
-		class="relative h-[42%] overflow-hidden rounded-box lg:col-start-2 lg:row-start-1 lg:h-full lg:min-h-0"
-		{@attach captureMapRoot}
-	>
-		<FullMap
-			bind:map
-			bind:basemapType
-			center={mapCenter}
-			zoom={mapZoom}
-			mapClass="h-full w-full"
-			clusterEnabled={false}
-			on:mapMove={rememberMove}
-		>
-			{#snippet overlays()}
-				<MapNearbyRadiusLayer visible center={circleCenter} {radiusMeters} />
-				<MapRecommendationsLayer
-					recommendations={visible}
-					selectedId={selected?.id ?? null}
-					{highlightedId}
-					{addedIds}
-					on:select={(event) => selectRecommendation(event.detail.item)}
-				/>
-				{#if searchedPlace}
-					<Marker lngLat={[searchedPlace.lng, searchedPlace.lat]}>
-						<div
-							class="grid h-9 w-9 place-items-center rounded-full border-2 border-base-100 bg-accent text-accent-content shadow-lg"
-						>
-							<PinIcon class="h-5 w-5" />
-						</div>
-					</Marker>
-				{/if}
-				{#each collectionPoints as point (point.id)}
-					<Marker lngLat={point.lngLat}>
-						<div
-							class="grid h-7 w-7 place-items-center rounded-full border-2 border-white bg-primary text-sm text-primary-content shadow"
-						>
-							{point.icon}
-						</div>
-					</Marker>
-				{/each}
-			{/snippet}
-		</FullMap>
-
-		<div class="pointer-events-none absolute bottom-10 left-1/2 z-20 -translate-x-1/2">
-			{#if loading}
-				<div
-					class="flex items-center gap-2 rounded-full border border-base-300/80 bg-base-100/95 px-4 py-2 shadow-lg backdrop-blur-md"
-				>
-					<span class="loading loading-spinner loading-sm text-primary"></span>
-					<span class="text-sm font-medium">{$t('map.searching_nearby')}</span>
-				</div>
-			{:else if showSearch}
-				<button
-					type="button"
-					class="btn btn-primary btn-sm pointer-events-auto gap-2 shadow-lg"
-					onclick={search}
-				>
-					<Compass class="h-4 w-4" />
-					{$t('map.search_this_area')}
-				</button>
-			{/if}
-		</div>
-	</div>
-
-	<div
-		bind:this={listScroller}
-		class="planner-pane absolute inset-x-0 bottom-0 top-[34%] z-10 overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-3xl bg-base-100 px-2 pb-8 shadow-2xl lg:static lg:z-auto lg:col-start-1 lg:row-start-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:px-0 lg:pb-2 lg:shadow-none"
-	>
-		<div class="mx-auto mb-3 mt-2 h-1.5 w-12 rounded-full bg-base-300 lg:hidden"></div>
-
-		{#if selected}
-			<section class="card bg-base-200 shadow-xl">
-				<div class="card-body gap-3 p-4 sm:p-5">
-					<button type="button" class="btn btn-ghost btn-sm w-fit gap-1 px-2" onclick={backToList}>
-						<ChevronLeft class="h-4 w-4" />
-						{$t('recomendations.back_to_results')}
-					</button>
-					<MapDetailPanel
-						embedded
-						selectionKind="recommendation"
-						recommendation={selected}
-						{isMetric}
-						isQuickAdding={busyIds.has(selected.id)}
-						showLodgingAdd={isLodgingRecommendation(selected)}
-						duplicateMatches={duplicates.matches}
-						isCheckingDuplicates={duplicates.checking}
-						showDuplicatePrompt={duplicates.visible}
-						on:quickAdd={() => selected && add(selected, { lodging: lodgingFirst })}
-						on:addDetails={() => selected && openDetails(selected)}
-						on:addLodging={() => selected && openLodging(selected)}
+<MapSheet bind:scroller={listScroller}>
+	{#snippet mapPane()}
+		<div class="relative h-full" {@attach captureMapRoot}>
+			<FullMap
+				bind:map
+				bind:basemapType
+				center={mapCenter}
+				zoom={mapZoom}
+				mapClass="h-full w-full"
+				clusterEnabled={false}
+				on:mapMove={rememberMove}
+			>
+				{#snippet overlays()}
+					<MapNearbyRadiusLayer visible center={circleCenter} {radiusMeters} />
+					<MapRecommendationsLayer
+						recommendations={visible}
+						selectedId={selected?.id ?? null}
+						{highlightedId}
+						{addedIds}
+						on:select={(event) => selectRecommendation(event.detail.item)}
 					/>
+					{#if searchedPlace}
+						<Marker lngLat={[searchedPlace.lng, searchedPlace.lat]}>
+							<div
+								class="grid h-9 w-9 place-items-center rounded-full border-2 border-base-100 bg-accent text-accent-content shadow-lg"
+							>
+								<PinIcon class="h-5 w-5" />
+							</div>
+						</Marker>
+					{/if}
+					{#each collectionPoints as point (point.id)}
+						<Marker lngLat={point.lngLat}>
+							<div
+								class="grid h-7 w-7 place-items-center rounded-full border-2 border-white bg-primary text-sm text-primary-content shadow"
+							>
+								{point.icon}
+							</div>
+						</Marker>
+					{/each}
+				{/snippet}
+			</FullMap>
+
+			<div class="pointer-events-none absolute bottom-10 left-1/2 z-20 -translate-x-1/2">
+				{#if loading}
+					<div
+						class="flex items-center gap-2 rounded-full border border-base-300/80 bg-base-100/95 px-4 py-2 shadow-lg backdrop-blur-md"
+					>
+						<span class="loading loading-spinner loading-sm text-primary"></span>
+						<span class="text-sm font-medium">{$t('map.searching_nearby')}</span>
+					</div>
+				{:else if showSearch}
+					<button
+						type="button"
+						class="btn btn-primary btn-sm pointer-events-auto gap-2 shadow-lg"
+						onclick={search}
+					>
+						<Compass class="h-4 w-4" />
+						{$t('map.search_this_area')}
+					</button>
+				{/if}
+			</div>
+		</div>
+	{/snippet}
+
+	{#if selected}
+		<section class="card border border-base-300 bg-base-200">
+			<div class="card-body gap-3 p-4 sm:p-5">
+				<button type="button" class="btn btn-ghost btn-sm w-fit gap-1 px-2" onclick={backToList}>
+					<ChevronLeft class="h-4 w-4" />
+					{$t('recomendations.back_to_results')}
+				</button>
+				<MapDetailPanel
+					embedded
+					selectionKind="recommendation"
+					recommendation={selected}
+					{isMetric}
+					isQuickAdding={busyIds.has(selected.id)}
+					showLodgingAdd={isLodgingRecommendation(selected)}
+					duplicateMatches={duplicates.matches}
+					isCheckingDuplicates={duplicates.checking}
+					showDuplicatePrompt={duplicates.visible}
+					on:quickAdd={() => selected && add(selected, { lodging: lodgingFirst })}
+					on:addDetails={() => selected && openDetails(selected)}
+					on:addLodging={() => selected && openLodging(selected)}
+				/>
+			</div>
+		</section>
+	{:else}
+		<div class="space-y-4">
+			<section class="card border border-base-300 bg-base-200">
+				<div class="card-body gap-3 p-4 sm:p-5">
+					<RecommendationControls
+						bind:category
+						bind:radius={() => radiusMeters, (value) => (radius = value)}
+						bind:sort
+						bind:hideAdded
+						{radiusOptions}
+						{anchor}
+						{anchorOptions}
+						onAnchor={setAnchor}
+					/>
+
+					<div class="divider my-0"></div>
+
+					<div class="space-y-1.5">
+						<p class="field-label">
+							{$t('collection.find_place')}
+						</p>
+						<PlaceSearchAdd
+							{collection}
+							{user}
+							onSelect={selectSearchedPlace}
+							onAdded={upsertLocation}
+							onDetails={(prefill) => (locationToEdit = prefill)}
+							onSearchNearby={searchAround}
+						/>
+					</div>
 				</div>
 			</section>
-		{:else}
-			<div class="space-y-4">
-				<section class="card bg-base-200 shadow-xl">
-					<div class="card-body gap-3 p-4 sm:p-5">
-						<RecommendationControls
-							bind:category
-							bind:radius={() => radiusMeters, (value) => (radius = value)}
-							bind:sort
-							bind:hideAdded
-							{radiusOptions}
-							{anchor}
-							{anchorOptions}
-							onAnchor={setAnchor}
-						/>
 
-						<div class="divider my-0"></div>
-
-						<div class="space-y-1.5">
-							<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
-								{$t('collection.find_place')}
-							</p>
-							<PlaceSearchAdd
-								{collection}
-								{user}
-								onSelect={selectSearchedPlace}
-								onAdded={upsertLocation}
-								onDetails={(prefill) => (locationToEdit = prefill)}
-								onSearchNearby={searchAround}
-							/>
-						</div>
-					</div>
-				</section>
-
-				<section class="card bg-base-200 shadow-xl">
-					<div class="card-body gap-3 p-4 sm:p-5">
-						<div class="flex items-center gap-3">
-							<Lightbulb class="h-5 w-5 shrink-0 text-warning" />
-							<h3 class="min-w-0 flex-1 text-lg font-bold">
-								{$t('map.recommendations_count', { values: { count: visible.length } })}
-							</h3>
-							{#if hasSearched && recommendations.length !== visible.length}
-								<span class="badge badge-ghost badge-sm font-medium">
-									{$t('collection.of_total', { values: { total: recommendations.length } })}
-								</span>
-							{/if}
-						</div>
-
-						<div>
-							<span class="field-label">{$t('collection.save_to_category')}</span>
-							<CategoryDropdown bind:selected_category={placeCategory.current} />
-						</div>
-
-						{#if error}
-							<div class="alert alert-warning alert-soft py-2 text-sm">{error}</div>
+			<section class="card border border-base-300 bg-base-200">
+				<div class="card-body gap-3 p-4 sm:p-5">
+					<div class="flex items-center gap-3">
+						<Lightbulb class="icon-tile text-warning" />
+						<h3 class="min-w-0 flex-1 text-lg font-bold">
+							{$t('map.recommendations_count', { values: { count: visible.length } })}
+						</h3>
+						{#if hasSearched && recommendations.length !== visible.length}
+							<span class="badge badge-ghost badge-sm font-medium">
+								{$t('collection.of_total', { values: { total: recommendations.length } })}
+							</span>
 						{/if}
-						{#each warnings as warning (warning)}
-							<div class="alert alert-info alert-soft py-2 text-sm">{warning}</div>
+					</div>
+
+					<div>
+						<span class="field-label">{$t('collection.save_to_category')}</span>
+						<CategoryDropdown bind:selected_category={placeCategory.current} />
+					</div>
+
+					{#if error}
+						<div class="alert alert-warning alert-soft py-2 text-sm">{error}</div>
+					{/if}
+					{#each warnings as warning (warning)}
+						<div class="alert alert-info alert-soft py-2 text-sm">{warning}</div>
+					{/each}
+
+					{#if loading && !recommendations.length}
+						{#each [0, 1, 2, 3] as n (n)}
+							<div class="skeleton h-[4.5rem] w-full rounded-xl"></div>
 						{/each}
-
-						{#if loading && !recommendations.length}
-							{#each [0, 1, 2, 3] as n (n)}
-								<div class="skeleton h-[4.5rem] w-full rounded-xl"></div>
+					{:else if visible.length}
+						<div class="space-y-2 {loading ? 'opacity-60' : ''}">
+							{#each visible as item (item.id)}
+								<RecommendationListItem
+									{item}
+									{isMetric}
+									{days}
+									selected={false}
+									inTrip={matches.has(item.id)}
+									busy={busyIds.has(item.id)}
+									canAddLodging={isLodgingRecommendation(item)}
+									lodgingDefault={lodgingFirst && isLodgingRecommendation(item)}
+									onSelect={() => selectRecommendation(item)}
+									onHover={(hovering) => (highlightedId = hovering ? item.id : null)}
+									onAdd={() =>
+										add(item, { lodging: lodgingFirst && isLodgingRecommendation(item) })}
+									onAddToDay={(date) =>
+										add(item, { date, lodging: lodgingFirst && isLodgingRecommendation(item) })}
+									onAddDetails={() => openDetails(item)}
+									onAddLodging={() => openLodging(item)}
+								/>
 							{/each}
-						{:else if visible.length}
-							<div class="space-y-2 {loading ? 'opacity-60' : ''}">
-								{#each visible as item (item.id)}
-									<RecommendationListItem
-										{item}
-										{isMetric}
-										{days}
-										selected={false}
-										inTrip={matches.has(item.id)}
-										busy={busyIds.has(item.id)}
-										canAddLodging={isLodgingRecommendation(item)}
-										lodgingDefault={lodgingFirst && isLodgingRecommendation(item)}
-										onSelect={() => selectRecommendation(item)}
-										onHover={(hovering) => (highlightedId = hovering ? item.id : null)}
-										onAdd={() =>
-											add(item, { lodging: lodgingFirst && isLodgingRecommendation(item) })}
-										onAddToDay={(date) =>
-											add(item, { date, lodging: lodgingFirst && isLodgingRecommendation(item) })}
-										onAddDetails={() => openDetails(item)}
-										onAddLodging={() => openLodging(item)}
-									/>
-								{/each}
-							</div>
-						{:else if !error}
-							<div
-								class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 px-3 py-6 text-center text-sm text-base-content/70"
-							>
-								{hasSearched
-									? $t('map.recommendations_empty')
-									: $t('recomendations.pick_anchor_hint')}
-							</div>
-						{/if}
-					</div>
-				</section>
-			</div>
-		{/if}
-	</div>
-</div>
+						</div>
+					{:else if !error}
+						<div
+							class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 px-3 py-6 text-center text-sm text-base-content/70"
+						>
+							{hasSearched
+								? $t('map.recommendations_empty')
+								: $t('recomendations.pick_anchor_hint')}
+						</div>
+					{/if}
+				</div>
+			</section>
+		</div>
+	{/if}
+</MapSheet>
 
 {#if locationToEdit}
 	<LocationModal
@@ -752,12 +745,3 @@
 		on:close={() => (lodgingToEdit = null)}
 	/>
 {/if}
-
-<style>
-	.planner-pane {
-		scrollbar-width: none;
-	}
-	.planner-pane::-webkit-scrollbar {
-		display: none;
-	}
-</style>

@@ -57,11 +57,11 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col">
-	<section class="card flex h-full min-h-0 flex-col bg-base-200 shadow-xl">
+	<section class="card flex h-full min-h-0 flex-col border border-base-300 bg-base-200">
 		<div class="card-body flex min-h-0 flex-1 flex-col gap-3 p-3 sm:p-4">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex min-w-0 items-center gap-2">
-					<CalendarIcon class="h-5 w-5 shrink-0 text-primary" />
+					<CalendarIcon class="icon-tile text-primary" />
 					<h3 class="text-lg font-bold">{$t('navbar.calendar')}</h3>
 					<span class="badge badge-ghost badge-sm">
 						{events.length}
