@@ -26,8 +26,8 @@
 		onclear: () => void;
 		/** Offers the current location while the box is empty. */
 		onlocate?: () => void;
-		/** Below the box as long as nothing is found, with how the last search ended. */
-		empty?: Snippet<[outcome: 'none' | 'failed' | null]>;
+		/** Below the box as long as nothing is found. */
+		empty?: Snippet;
 	}
 
 	let {
@@ -48,7 +48,6 @@
 	let results: PlaceSearchResult[] = $state([]);
 	let provider: string | null = $state(null);
 	let searching = $state(false);
-	let outcome: 'none' | 'failed' | null = $state(null);
 	let timer: ReturnType<typeof setTimeout>;
 	// Only the latest search may fill the list.
 	let latest = 0;
@@ -58,7 +57,6 @@
 		latest++;
 		searching = false;
 		results = [];
-		outcome = null;
 	}
 
 	function handleInput() {
@@ -74,23 +72,20 @@
 		void search();
 	}
 
-	/** Also for text that was filled in rather than typed. */
-	export async function search() {
+	async function search() {
 		clearTimeout(timer);
 		const text = value.trim();
 		if (text.length < 3) return reset();
 		const mine = ++latest;
 		searching = true;
-		outcome = null;
 		try {
 			const found = await searchPlaces(query(text));
 			if (mine !== latest) return;
 			results = found.results;
-			outcome = results.length ? null : 'none';
 			provider = providerLabel(found.provider_used);
 		} catch (error) {
 			console.error('Search error:', error);
-			if (mine === latest) [results, outcome] = [[], 'failed'];
+			if (mine === latest) results = [];
 		} finally {
 			if (mine === latest) searching = false;
 		}
@@ -179,6 +174,6 @@
 		</ul>
 		{#if provider}<p class="mt-2 text-xs text-base-content/70">{provider}</p>{/if}
 	{:else}
-		{@render empty?.(outcome)}
+		{@render empty?.()}
 	{/if}
 </div>

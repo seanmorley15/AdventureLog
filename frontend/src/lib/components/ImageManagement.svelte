@@ -3,7 +3,7 @@
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import type { ContentImage, ImageSource, PlaceSearchResult } from '#lib/types.js';
 	import { normalizeContentImage } from '#lib/images.js';
-	import { extractGooglePhotoUrls } from '#lib/map/places.js';
+	import { extractGooglePhotoUrls, searchPlaces } from '#lib/map/places.js';
 	import { createEventDispatcher, onMount, untrack } from 'svelte';
 	import { t, locale } from 'svelte-i18n';
 	import { deserialize } from '$app/forms';
@@ -13,7 +13,7 @@
 	import Crown from '~icons/mdi/crown';
 	import TrashIcon from '~icons/mdi/delete';
 	import CheckIcon from '~icons/mdi/check';
-	import CloseIcon from '~icons/mdi/close';
+	import PinIcon from '~icons/mdi/map-marker';
 	import ImageIcon from '~icons/mdi/image';
 	import GoogleIcon from '~icons/mdi/google';
 
@@ -22,12 +22,11 @@
 	import { startJob, waitForJob } from '#lib/jobs.js';
 	import ImmichSelect from './ImmichSelect.svelte';
 	import ImageFrame from './ImageFrame.svelte';
-	import PlaceSearchField from './shared/PlaceSearchField.svelte';
+	import PhotoSearchCard, { type FoundPhoto } from './shared/PhotoSearchCard.svelte';
 
 	// Component state
 	let fileInput: HTMLInputElement | undefined = $state();
 	let url: string = $state('');
-	let imageSearch: string = $state('');
 	let imageError: string = $state('');
 	let wikiImageError: string = $state('');
 	let isLoading: boolean = $state(false);
@@ -35,14 +34,7 @@
 	let googlePhotoError = $state('');
 	let deselectedGooglePhotoUrls = $state(new Set<string>());
 
-	// Wikipedia image selection
-	let wikiImageResults: Array<{
-		source: string;
-		width: number;
-		height: number;
-		title: string;
-		type: string;
-	}> = $state([]);
+	let wikiPhotos: FoundPhoto[] = $state([]);
 
 	const dispatch = createEventDispatcher<{
 		imagesUpdated: ContentImage[];
@@ -156,28 +148,47 @@
 		allowPrimary = true
 	}: Props = $props();
 
-	const uid = $props.id();
-	// Prefilled with the item's name; searching waits for the person.
+	// Both searches start from the item's name.
+	let imageSearch = $state(untrack(() => defaultSearchTerm));
+	// Google photos are found through a place: search, choose the place, then its photos.
 	let placeQuery = $state(untrack(() => defaultSearchTerm));
-	let placeSearch: ReturnType<typeof PlaceSearchField> | undefined = $state();
-	let noPlacePhotos = $state(false);
+	let places: PlaceSearchResult[] = $state([]);
+	let placeName = $state('');
+	let placePhotos: FoundPhoto[] = $state([]);
+	let placeMessage = $state('');
+	let searchingPlaces = $state(false);
+
+	function clearPlaces() {
+		places = [];
+		placePhotos = [];
+		placeMessage = '';
+	}
+
+	async function handlePlaceSearch() {
+		clearPlaces();
+		searchingPlaces = true;
+		try {
+			places = (await searchPlaces(placeQuery.trim())).results;
+			if (!places.length) placeMessage = $t('map.no_results');
+		} catch (error) {
+			console.error('Search error:', error);
+			placeMessage = $t('map.search_error');
+		} finally {
+			searchingPlaces = false;
+		}
+	}
 
 	function showPlacePhotos(place: PlaceSearchResult) {
-		placeQuery = place.name;
-		pendingGooglePhotoUrls = extractGooglePhotoUrls(place.photos);
-		deselectedGooglePhotoUrls = new Set();
-		googlePhotoError = '';
-		noPlacePhotos = pendingGooglePhotoUrls.length === 0;
+		placeName = place.name;
+		placePhotos = extractGooglePhotoUrls(place.photos).map((source) => ({
+			source,
+			title: place.name
+		}));
+		placeMessage = placePhotos.length ? '' : $t('adventures.google_photos_none_found');
 	}
 
 	// A location's gallery also holds its visits' photos; those are managed on their visit.
 	let shownImages = $derived(images.filter((image) => !image.visit));
-
-	$effect.pre(() => {
-		if (defaultSearchTerm && !imageSearch) {
-			imageSearch = defaultSearchTerm;
-		}
-	});
 
 	async function importPrefilledImagesIfNeeded() {
 		if (importInProgress) return;
@@ -301,35 +312,26 @@
 	}
 
 	async function handleWikiImageSearch() {
-		if (!imageSearch.trim()) return;
-
 		isLoading = true;
 		wikiImageError = '';
+		wikiPhotos = [];
 
 		try {
 			const res = await fetch(
 				`/api/places/images/?name=${encodeURIComponent(imageSearch)}&lang=${$locale || 'en'}`
 			);
-			const data = await res.json();
-
-			if (!res.ok || !data.images || data.images.length === 0) {
-				wikiImageError = $t('adventures.image_fetch_failed');
-				return;
-			}
-
-			// Store results to display inline (deduplicated by source)
-			{
-				const seen = new Set();
-				wikiImageResults = (data.images || []).filter((img: { source: unknown }) => {
-					if (!img || !img.source) return false;
-					if (seen.has(img.source)) return false;
-					seen.add(img.source);
-					return true;
-				});
-			}
+			if (!res.ok) throw new Error(String(res.status));
+			const found: { source?: string; title: string; width: number; height: number }[] =
+				(await res.json()).images ?? [];
+			// One of each: the same image can be on several pages.
+			const bySource = new Map(found.map((image) => [image?.source, image]));
+			wikiPhotos = [...bySource].flatMap(([source, image]) =>
+				source ? [{ source, title: image.title, detail: `${image.width} × ${image.height}` }] : []
+			);
+			if (!wikiPhotos.length) wikiImageError = $t('adventures.google_photos_none_found');
 		} catch (error) {
-			wikiImageError = $t('adventures.wiki_image_error');
-			addToast('error', $t('adventures.image_upload_error'));
+			console.error('Search error:', error);
+			wikiImageError = $t('map.search_error');
 		} finally {
 			isLoading = false;
 		}
@@ -565,7 +567,7 @@
 					disabled={isLoading}
 				/>
 				<button
-					class="btn btn-primary btn-sm"
+					class="btn btn-primary"
 					disabled={isLoading || !url.trim()}
 					onclick={handleUrlUpload}
 				>
@@ -580,135 +582,63 @@
 			{/if}
 		</div>
 
-		<!-- Wikipedia Search -->
-		<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
-			<h4 class="font-medium mb-3 text-base-content/70">
-				{$t('adventures.wikipedia')}
-			</h4>
-			<div class="flex gap-2">
-				<input
-					type="text"
-					bind:value={imageSearch}
-					class="input flex-1"
-					placeholder={$t('adventures.search_wikipedia_images')}
-					disabled={isLoading}
-				/>
-				<button
-					class="btn btn-primary btn-sm"
-					disabled={isLoading || !imageSearch.trim()}
-					onclick={handleWikiImageSearch}
-				>
-					{#if isLoading}<span class="loading loading-spinner loading-xs"></span>{/if}
-					{$t('navbar.search')}
-				</button>
-			</div>
-			{#if wikiImageError}
-				<div class="alert alert-error mt-2 py-2">
-					<span class="text-sm">{wikiImageError}</span>
-				</div>
-			{/if}
-
-			<!-- Wikipedia Image Results (Inside Box) -->
-			{#if wikiImageResults.length > 0}
-				<div class="mt-4">
-					<div class="flex items-center justify-between mb-3">
-						<span class="text-sm text-base-content/70">
-							{$t('adventures.wiki_results_found', {
-								values: { count: wikiImageResults.length, query: imageSearch }
-							})}
-						</span>
-						<button
-							class="btn btn-ghost btn-xs"
-							onclick={() => {
-								wikiImageResults = [];
-								imageSearch = defaultSearchTerm;
-							}}
-						>
-							<CloseIcon class="h-4 w-4" />
-						</button>
-					</div>
-					<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-96 overflow-y-auto">
-						{#each wikiImageResults as result, i (result.source + '-' + i)}
-							<button
-								type="button"
-								class="card bg-base-100 border border-base-300 hover:border-primary hover:shadow-lg transition-all duration-200 cursor-pointer group"
-								onclick={() => selectWikiImage(result.source)}
-								disabled={isLoading}
-							>
-								<figure class="aspect-square bg-base-200 overflow-hidden">
-									<img
-										src={result.source}
-										alt={result.title}
-										class="w-full h-full object-cover transition-transform group-hover:scale-105"
-										loading="lazy"
-									/>
-								</figure>
-								<div class="card-body p-2">
-									<h4 class="text-xs font-medium line-clamp-1 text-start" title={result.title}>
-										{result.title}
-									</h4>
-									<div class="text-xs text-base-content/70 flex items-center justify-between gap-1">
-										<span class="truncate">{result.width} × {result.height}</span>
-									</div>
-								</div>
-								<div
-									class="absolute inset-0 bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center rounded-2xl"
-								>
-									<div class="btn btn-primary btn-sm gap-2">
-										<CheckIcon class="h-4 w-4" />
-										{$t('adventures.select')}
-									</div>
-								</div>
-							</button>
-						{/each}
-					</div>
-				</div>
-			{/if}
-		</div>
+		<PhotoSearchCard
+			title={$t('adventures.wikipedia')}
+			placeholder={$t('adventures.search_wikipedia_images')}
+			bind:value={imageSearch}
+			busy={isLoading}
+			message={wikiImageError}
+			photos={wikiPhotos}
+			photosTitle={$t('adventures.wiki_results_found')}
+			onsearch={handleWikiImageSearch}
+			onpick={(photo) => selectWikiImage(photo.source)}
+			onclosephotos={() => (wikiPhotos = [])}
+			onclear={() => {
+				imageSearch = '';
+				wikiImageError = '';
+				wikiPhotos = [];
+			}}
+		/>
 
 		{#if placePhotoSearch}
-			<div class="bg-base-200/40 p-4 rounded-lg border border-base-300">
-				<h4 class="font-medium mb-3 text-base-content/70">
-					{$t('adventures.google_photos')}
-				</h4>
-				<div class="flex items-start gap-2">
-					<div class="min-w-0 flex-1">
-						<PlaceSearchField
-							bind:this={placeSearch}
-							id="{uid}-place"
-							bind:value={placeQuery}
-							label={$t('adventures.search_location')}
-							placeholder={$t('place_search.location_placeholder')}
-							onpick={showPlacePhotos}
-							onclear={() => {
-								placeQuery = '';
-								noPlacePhotos = false;
-								pendingGooglePhotoUrls = [];
-							}}
-						>
-							{#snippet empty(outcome)}
-								{#if outcome || noPlacePhotos}
-									<p class="mt-2 text-sm text-base-content/70" role="status">
-										{outcome === 'failed'
-											? $t('map.search_error')
-											: outcome === 'none'
-												? $t('map.no_results')
-												: $t('adventures.google_photos_none_found')}
-									</p>
-								{/if}
-							{/snippet}
-						</PlaceSearchField>
-					</div>
-					<button
-						type="button"
-						class="btn btn-primary h-12"
-						disabled={placeQuery.trim().length < 3}
-						onclick={() => placeSearch?.search()}
-					>
-						{$t('navbar.search')}
-					</button>
-				</div>
-			</div>
+			<PhotoSearchCard
+				title={$t('adventures.google_photos')}
+				placeholder={$t('place_search.location_placeholder')}
+				bind:value={placeQuery}
+				busy={searchingPlaces || importingGooglePhotos}
+				message={placeMessage}
+				photos={placePhotos}
+				photosTitle={placeName}
+				onsearch={handlePlaceSearch}
+				onpick={(photo) => importGooglePhotos([photo.source])}
+				onclosephotos={() => (placePhotos = [])}
+				onclear={() => {
+					placeQuery = '';
+					clearPlaces();
+				}}
+			>
+				{#if places.length > 0}
+					<ul class="mt-2 max-h-96 divide-y divide-base-300/60 overflow-y-auto">
+						{#each places as place, index (index)}
+							<li>
+								<button
+									type="button"
+									class="flex w-full items-start gap-3 rounded-field px-2 py-2.5 text-start hover:bg-base-200"
+									onclick={() => showPlacePhotos(place)}
+								>
+									<PinIcon class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+									<span class="min-w-0 flex-1">
+										<span class="block text-sm font-semibold wrap-anywhere">{place.name}</span>
+										<span class="block text-xs text-base-content/70 wrap-anywhere">
+											{place.location}
+										</span>
+									</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</PhotoSearchCard>
 		{/if}
 
 		<!-- Immich Integration -->
