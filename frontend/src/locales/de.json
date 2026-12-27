@@ -600,7 +600,14 @@
 		"mobile_login": "Handy Anmeldung",
 		"billing": "Abrechnung",
 		"access_paused": "Zugriff pausiert",
-		"trial_days_left": "Probephase: {days}d übrig"
+		"trial_days_left": "Probephase: {days}d übrig",
+		"theme_not_saved": "Design konnte nicht gespeichert werden.",
+		"loading": "Lade Seite",
+		"account_menu": "Konto",
+		"language_and_theme": "Sprache und Design",
+		"view_profile": "Zeige Profil",
+		"discord": "Discord",
+		"skip_to_content": "Inhalt überspringen"
 	},
 	"auth": {
 		"confirm_password": "Passwort bestätigen",
@@ -2123,7 +2130,12 @@
 		"importing": "Import läuft im Hintergrund.",
 		"failed": "Der Auftrag ist fehlgeschlagen.",
 		"timeout": "Es dauert etwas länger. Schau später nochmal vorbei, es läuft im Hintergrund weiter.",
-		"download_ready": "Deine Datei ist bereit."
+		"download_ready": "Deine Datei ist bereit.",
+		"recent_exports": "Aktuelle Exporte",
+		"recent_exports_desc": "Kürzlich exportierte Dateien stehen noch eine Weile zum Download bereit.",
+		"expires_on": "Verfügbar bis {date}",
+		"kind_collection_archive": "Sammlungsarchiv",
+		"kind_collection_pdf": "Sammlungs-PDF"
 	},
 	"pdf_export": {
 		"description_trip": "Eine PDF zum Reisen, sogar ohne Internet: Ein Titelbild, eine Übersichtskarte, deine Buchungen und Kosten, dann eine Seite für jeden Tag mit seiner eigenen Karte und Ablauf.",
