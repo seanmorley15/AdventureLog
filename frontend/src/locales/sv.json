@@ -182,7 +182,7 @@
 		"image_modal_navigate": "Använd piltangenterna eller klicka för att navigera",
 		"details": "Information",
 		"leave": "Lämna",
-		"leave_collection": "Lämna samlingen",
+		"leave_collection": "Lämna samling",
 		"left_collection_message": "Framgångsrikt lämnade samlingen",
 		"loading_collections": "Laddar samlingar ...",
 		"quick_start": "Snabbstart",
@@ -197,8 +197,8 @@
 		"add_activity": "Lägga till aktivitet",
 		"add_first_trail": "Lägg till ditt första spår med knappen ovan",
 		"add_new_activity": "Lägg till ny aktivitet",
-		"add_new_trail": "Lägg till nytt spår",
-		"add_trail": "Lägga till spår",
+		"add_new_trail": "Lägg till ny led",
+		"add_trail": "Lägg till led",
 		"add_visit": "Lägga till besök",
 		"add_wanderer_trail": "Lägg till Wanderer Trail",
 		"attachment_management": "Anknytningshantering",
@@ -207,8 +207,8 @@
 		"attachment_removed": "Bilagan har tagits bort",
 		"attachment_updated": "Bilaga uppdateras framgångsrikt",
 		"average_cadence": "Genomsnittlig kadens",
-		"average_speed": "Medelhastighet",
-		"avg_speed": "Medelhastighet",
+		"average_speed": "Genomsnittshastighet",
+		"avg_speed": "Genomsnittshastighet",
 		"back": "Tillbaka",
 		"cadence": "Kadens",
 		"calories": "Kalorier",
@@ -220,7 +220,7 @@
 		"connect_to_wanderer": "Anslut till Wanderer",
 		"continue": "Fortsätta",
 		"create_new_location": "Skapa en ny plats",
-		"create_trail": "Skapa spår",
+		"create_trail": "Skapa led",
 		"created": "Skapad",
 		"current_attachments": "Aktuella bilagor",
 		"date_selection": "Datumval",
@@ -228,9 +228,9 @@
 		"edit_visit": "Redigera besök",
 		"elapsed_time": "Förfluten tid",
 		"elevation": "Höjd",
-		"elevation_gain": "Höjdförstärkning",
+		"elevation_gain": "Stigning",
 		"elevation_high": "Höjd hög",
-		"elevation_loss": "Höjdförlust",
+		"elevation_loss": "Utförsmeter",
 		"elevation_low": "Höjd låg",
 		"end_lat": "Sluttning",
 		"end_lng": "Slutlongitud",
@@ -251,7 +251,7 @@
 		"location_map": "Plats",
 		"location_selected": "Plats vald",
 		"max_speed": "Maxhastighet",
-		"moving_time": "Flyttningstid",
+		"moving_time": "Tid i rörelse",
 		"next_image": "Nästa bild",
 		"no_attachments_uploaded_yet": "Inga bilagor laddas upp än",
 		"no_external_link": "Ingen extern länk tillgänglig",
@@ -259,7 +259,7 @@
 		"no_images_uploaded_yet": "Inga bilder laddas upp än",
 		"no_strava_activities": "Inga Strava-aktiviteter hittades under besöket",
 		"no_trails_added": "Inga spår tillagda än",
-		"no_trails_available": "Inga spår tillgängliga",
+		"no_trails_available": "Inga leder tillgängliga",
 		"no_trails_found_matching": "Inga spår hittades matchande",
 		"no_visits_description": "Lägg till dagens besök med ett klick eller välj anpassade datum ovan",
 		"notes_placeholder": "Lägg till anteckningar om detta besök",
@@ -290,18 +290,18 @@
 		"trail_creation_failed": "Det gick inte att skapa spår",
 		"trail_fetch_failed": "Det gick inte att hämta vandrare spår",
 		"trail_link_required": "En spårlänk krävs",
-		"trail_name": "Spårnamn",
+		"trail_name": "Ledens namn",
 		"trail_removal_failed": "Det gick inte att ta bort spåret",
 		"trail_removed_successfully": "Trail tog bort framgångsrikt",
 		"trail_update_failed": "Det gick inte att uppdatera spåret",
 		"trail_updated_successfully": "Spår uppdateras framgångsrikt",
 		"trails": "Spår",
 		"trails_found_for": "spår som finns för",
-		"trails_management": "Spårhantering",
+		"trails_management": "Leder",
 		"trails_management_description": "Hantera spår som hör till platsen. Spår kan länkas till externa tjänster som AllTrails eller Wanderer Trails.",
 		"update_location_details": "Uppdatera platsinformation",
 		"update_visit": "Uppdatera besöket",
-		"upload_activity": "Uppladdningsaktivitet",
+		"upload_activity": "Ladda upp aktivitet",
 		"upload_attachment": "Ladda upp bilagan",
 		"upload_first_attachment": "Ladda upp din första bilaga med alternativen ovan",
 		"upload_first_image": "Ladda upp din första bild med ett av alternativen ovan",
@@ -313,7 +313,7 @@
 		"view_gpx": "Visa GPX",
 		"view_on": "Se på",
 		"view_strava_activities": "Visa Strava-aktiviteter",
-		"view_trail": "Visa leden",
+		"view_trail": "Visa led",
 		"wanderer_integration_error": "Wanderer-integrationen är inte aktiverad. Anslut den under Inställningar → Integrationer.",
 		"wikipedia_error": "Kunde inte hämta beskrivning från Wikipedia",
 		"high": "Hög",
@@ -325,7 +325,7 @@
 		"activity_breakdown_by_category": "Aktivitetsfördelning efter kategori",
 		"distance_covered": "Täckt avstånd",
 		"recorded_sessions": "Inspelade sessioner",
-		"total_activities": "Totala aktiviteter",
+		"total_activities": "Totalt antal aktiviteter",
 		"total_climbed": "Total stigning",
 		"total_distance": "Totalt avstånd",
 		"dates_not_saved": "Besök ännu inte tillagd",
@@ -516,7 +516,7 @@
 		"transport_start": "Avresa",
 		"transport_end": "Ankomst",
 		"delete_collection_warning": "Ta bort samlingen? Det går inte att ångra. Platser som du äger stannar på ditt konto och platser som andra äger stannar hos dem.",
-		"leave_collection_warning": "Du lämnar samlingen och tas bort från besöken på platser som du inte äger. Dina egna platser förblir dina och alla andra behåller sina platser och besök.",
+		"leave_collection_warning": "Du lämnar samlingen och tas bort från besöken på platser du inte äger. Platser du äger förblir dina och samlingen behåller en kopia av var och en. Alla andra behåller platserna och besöken de deltog i.",
 		"trip_totals": "Resans totalsiffror",
 		"location_duplicate_quota": "Bilderna i kopian skulle göra att du överskrider lagringsgränsen för media. Frigör utrymme och försök igen.",
 		"delete_collection_error": "Det gick inte att ta bort samlingen.",
@@ -529,7 +529,7 @@
 		"ownership_filter": "Vems platser",
 		"ownership_owned": "Mina",
 		"ownership_shared": "Delade med mig",
-		"leave_trip": "Lämna resan",
+		"leave_trip": "Lämna samling",
 		"left_copied": "{count, plural, one {# plats kopierades till ditt konto.} other {# platser kopierades till ditt konto.}}",
 		"leave_keep_copies": "Behåll egna kopior av de platser du besökt ({count, plural, one {# plats} other {# platser}})",
 		"leave_retry": "Försök igen",
@@ -537,12 +537,20 @@
 		"leave_others_uploads": "{count, plural, one {# foto, fil eller aktivitet} other {# foton, filer eller aktiviteter}} som andra lagt till raderas med de besök där du var ensam.",
 		"location_delete_travelers": "{names} reste också hit. De behåller egna kopior med sina besök.",
 		"location_delete_uploads": "{count, plural, one {# foto, fil eller aktivitet på besöken som kopieras lades inte till av resenären och raderas därför med platsen. Varje kopia behåller bara det som resenären lagt till.} other {# foton, filer eller aktiviteter på besöken som kopieras lades inte till av resenären och raderas därför med platsen. Varje kopia behåller bara det som resenären lagt till.}}",
-		"leave_trip_warning": "Du lämnar resan och tas bort från besöken på platser som du inte äger. Dina egna platser förblir dina och alla andra behåller sina platser och besök.",
+		"leave_trip_warning": "Du lämnar samlingen och tas bort från besöken på platser du inte äger. Platser du äger förblir dina och resan behåller en kopia av var och en. Alla andra behåller platserna och besöken de deltog i.",
 		"delete_location_short": "Ta bort plats",
 		"location_delete_failed": "Det gick inte att ta bort platsen.",
 		"leave_take_uploads": "{count, plural, one {Ta med mitt eget uppladdade innehåll från {kind, select, trip {den här resan} other {den här samlingen}} (# foto, fil eller aktivitet)} other {Ta med mina egna uppladdade filer från {kind, select, trip {den här resan} other {den här samlingen}} (# foton, filer eller aktiviteter)}}",
 		"leave_take_uploads_on": "De flyttas till dina kopior och tas bort från de delade besöken. Foton och filer som andra lagt till stannar där de är.",
-		"leave_take_uploads_off": "De stannar på de delade besöken och finns också i dina kopior. Foton och filer som andra lagt till stannar där de är."
+		"leave_take_uploads_off": "De stannar på de delade besöken och finns också i dina kopior. Foton och filer som andra lagt till stannar där de är.",
+		"delete_collection_lodging": "{count, plural, one {# boendebokning} other {# boendebokningar}}",
+		"delete_collection_transportation": "{count, plural, one {# transportbokning} other {# transportbokningar}}",
+		"delete_collection_notes": "{count, plural, one {# anteckning} other {# anteckningar}}",
+		"delete_collection_checklists": "{count, plural, one {# checklista} other {# checklistor}}",
+		"delete_collection_day_files": "{count, plural, one {# dagsfil (aktivitet, led eller foto)} other {# dagsfiler (aktiviteter, leder och foton)}}",
+		"delete_collection_comments": "{count, plural, one {# kommentar} other {# kommentarer}}",
+		"trail_delete_keeps_activities": "{count, plural, =0 {Inga aktiviteter är kopplade till den här leden.} one {# aktivitet finns kvar, utan koppling till leden.} other {# aktiviteter finns kvar, utan koppling till leden.}}",
+		"show_results": "Visa {count, plural, one {# resultat} other {# resultat}}"
 	},
 	"home": {
 		"desc_1": "Upptäck, planera och utforska med lätthet",
@@ -657,7 +665,10 @@
 		"your_random_adventure_awaits": "Ditt slumpmässiga äventyr väntar!",
 		"show_less": "Visa mindre",
 		"show_more": "Visa mer",
-		"all_locations_visited": "Alla platser besökta!"
+		"all_locations_visited": "Alla platser besökta!",
+		"n_countries": "{count, plural, one {# land} other {# länder}}",
+		"n_regions": "{count, plural, one {# region} other {# regioner}}",
+		"n_cities": "{count, plural, one {# stad} other {# städer}}"
 	},
 	"auth": {
 		"confirm_password": "Bekräfta lösenord",
@@ -674,11 +685,11 @@
 		"profile_picture": "Profilbild",
 		"public_profile": "Offentlig profil",
 		"new_password": "Nytt lösenord",
-		"or_3rd_party": "Eller logga in med en tredjepartstjänst",
+		"or_3rd_party": "Eller",
 		"no_public_collections": "Inga offentliga samlingar hittades",
-		"user_collections": "Användarsamlingar",
+		"user_collections": "Användarens samlingar",
 		"no_public_locations": "Inga offentliga platser hittades",
-		"user_locations": "Användarplatser",
+		"user_locations": "Användarens platser",
 		"totp": "Tvåfaktors eller återställningskod",
 		"user_email_verification_required": "E-postverifiering krävs. Kontrollera din e-post för en verifieringslänk.",
 		"totp_hint": "Ange en 6-siffrig autentiseringskod eller en 8-siffrig återställningskod.",
@@ -715,7 +726,8 @@
 		"invite_invalid_desc": "Inbjudningslänken är ogiltig eller har redan använts.",
 		"invite_expired_desc": "Inbjudan har gått ut. Be serveradministratören att skicka en ny inbjudan.",
 		"invite_accepted_desc": "Inbjudan har redan accepterats. Logga in med ditt befintliga konto.",
-		"invite_registered_desc": "Det finns redan ett konto för den här inbjudna e-postadressen. Logga in i stället."
+		"invite_registered_desc": "Det finns redan ett konto för den här inbjudna e-postadressen. Logga in i stället.",
+		"verify_link_expired": "Länken har gått ut eller har redan använts. Logga in. Om din adress fortfarande behöver verifieras får du en ny länk via e-post."
 	},
 	"users": {
 		"no_users_found": "Inga användare hittades med offentliga profiler.",
@@ -729,7 +741,8 @@
 		"browse_options": "Bläddra bland alternativ",
 		"overview": "Översikt",
 		"sort_name": "Namn",
-		"sort_recent": "Nyaste"
+		"sort_recent": "Nyaste",
+		"count": "{count, plural, one {# profil} other {# profiler}}"
 	},
 	"settings": {
 		"account_settings": "Användarkontoinställningar",
@@ -788,7 +801,7 @@
 		"password_disabled_error": "Det gick inte att inaktivera lösenordsautentisering. Kontrollera att en social inloggning eller OIDC-leverantör är kopplad till ditt konto.",
 		"password_enabled": "Lösenordsautentisering aktiverad",
 		"password_enabled_error": "Fel som aktiverar lösenordsautentisering.",
-		"add_new_email_address": "Lägg till ny e-postadress",
+		"add_new_email_address": "Lägg till en e-postadress",
 		"admin": "Administration",
 		"administration": "Administration",
 		"advanced": "Avancerad",
@@ -809,7 +822,7 @@
 		"mfa_desc": "Lägg till ett extra lager av säkerhet till ditt konto",
 		"mfa_is_enabled": "MFA är aktiverad",
 		"pass_change_desc": "Uppdatera ditt kontolösenord för bättre säkerhet",
-		"password_auth": "Lösenordsautentisering",
+		"password_auth": "Inloggning med lösenord",
 		"password_login_disabled": "Lösenordsinloggning inaktiverad",
 		"password_login_enabled": "Lösenordsinloggning aktiverad",
 		"public_profile_desc": "Gör din profil synlig för andra användare",
@@ -817,7 +830,7 @@
 		"region_updates": "Regionuppdateringar",
 		"region_updates_desc": "Uppdatera besökta regioner och städer",
 		"settings_menu": "Inställningsmeny",
-		"social_auth": "Social autentisering",
+		"social_auth": "Social inloggning",
 		"social_auth_desc_1": "Hantera sociala inloggningsalternativ och lösenordsinställningar",
 		"social_auth_setup": "Social autentiseringsinställning",
 		"invalid_credentials": "Ogiltiga referenser",
@@ -837,7 +850,7 @@
 		"verify_setup": "Verifiera installationen",
 		"whats_included": "Vad ingår",
 		"backup_your_data": "Säkerhetskopiera dina data",
-		"backup_your_data_desc": "Ladda ner en fullständig säkerhetskopia av dina kontodata inklusive platser, samlingar, media och besök.",
+		"backup_your_data_desc": "Ladda ner en säkerhetskopia av dina platser, besök, medier och samlingar som du äger, inklusive allt som medlemmar har lagt till utom deras egna besök. Från samlingar som andra har delat med dig ingår de boenden, transporter, anteckningar och checklistor du lagt till samt platserna du besökt.",
 		"data_override_acknowledge_desc": "Denna åtgärd är irreversibel och kommer att ersätta alla platser, samlingar och besök på ditt konto.",
 		"integrations_settings": "Integrationsinställningar",
 		"media": "Media",
@@ -950,7 +963,7 @@
 		"password_too_short": "Lösenordet måste innehålla minst {min} tecken",
 		"password_does_not_match": "Lösenorden matchar inte",
 		"restore_error": "Återställningen misslyckades: {detail}",
-		"profile_visibility_desc": "Vem som kan se din profil och hitta dig för att dela samlingar.",
+		"profile_visibility_desc": "Vem som kan se din profil och hitta dig för att dela samlingar. Välj ”Inloggade användare” för att kunna bli inbjuden till en resa.",
 		"profile_visibility_private": "Privat",
 		"profile_visibility_private_hint": "Bara du kan se den. Ingen kan hitta dig för att dela en samling.",
 		"profile_visibility_signed_in": "Inloggade användare",
@@ -958,10 +971,13 @@
 		"profile_visibility_public": "Offentlig",
 		"profile_visibility_public_hint": "Alla kan se profilen, oavsett om de är inloggade eller inte.",
 		"profile_visibility_public_off": "Inte tillgängligt: den här servern är bara till för inloggade användare.",
-		"delete_account_travelers_keep": "Alla andra som rest till en av dina platser behåller en egen kopia med sina besök.",
+		"delete_account_travelers_keep": "Samlingar du är medlem i behåller en kopia av dina platser med andra personers besök. Andra som har besökt en av dina platser behåller sin egen kopia. Det du har lagt till i andras samlingar tas bort tillsammans med ditt konto.",
 		"public_profile_kept_copies": "{count, plural, one {Du har nu en egen kopia av # plats du reste till där, med dina besök.} other {Du har nu egna kopior av # platser du reste till där, med dina besök.}}",
 		"trip_emails": "Mejla mig om reseaktivitet (tillagda besök och kommentarer)",
-		"trip_emails_desc": "När detta är avstängt ser du fortfarande allt i inkorgen, men inga mejl skickas."
+		"trip_emails_desc": "När detta är avstängt ser du fortfarande allt i inkorgen, men inga mejl skickas.",
+		"delete_account_done": "Ditt konto har raderats och du har loggats ut.",
+		"restore_confirm_replaces": "Dina platser, besök och samlingar ersätts med innehållet i filen. Allt som saknas i filen raderas, även sådant som medlemmar har lagt till. Detta kan inte ångras.",
+		"restore_confirm_members": "Medlemmar i dina samlingar förlorar åtkomsten och bjuds in igen om deras profil tillåter det. Gästlänkar får nya adresser, så de gamla slutar fungera."
 	},
 	"checklist": {
 		"checklist_delete_error": "Ett fel uppstod vid borttagning av checklista",
@@ -1083,7 +1099,12 @@
 		"wrapup_dismiss": "Avfärda",
 		"trip_to_folder_title": "Gör om till en mapp",
 		"trip_to_folder_button": "Gör om till mapp",
-		"trip_to_folder_confirm": "Göra om resan till en mapp? Dina dagar sparas och kommer tillbaka om du gör om den till en resa igen."
+		"trip_to_folder_confirm": "Göra om resan till en mapp? Dina dagar sparas och kommer tillbaka om du gör om den till en resa igen.",
+		"review_marked": "Markerade {count, plural, one {# plats} other {# platser}} som besökt.",
+		"review_skipped_no_day": "Hoppade över {count, plural, one {# plats} other {# platser}} utan dag i planen.",
+		"review_who_went": "Alla du väljer deltar i besöket på var och en av de {count, plural, one {# plats} other {# platser}} du markerar.",
+		"trip_timezone_unset": "Resan har ännu ingen tidszon, så planerade tider visas med samma klockslag för alla. Välj en tidszon för att ställa in den.",
+		"wrapup_done": "Resan är avslutad. {visited} av {total} {total, plural, one {plats} other {platser}} besökta"
 	},
 	"notes": {
 		"content": "Innehåll",
@@ -1166,7 +1187,8 @@
 			"transport": "Transport",
 			"world": "Värld",
 			"locations": "Platser",
-			"people": "Användare"
+			"people": "Användare",
+			"activities": "Aktiviteter"
 		},
 		"types": {
 			"location": "Plats",
@@ -1196,7 +1218,8 @@
 			"users_desc": "Bläddra bland offentliga profiler",
 			"settings": "Gå till Inställningar",
 			"settings_desc": "Hantera konto och preferenser"
-		}
+		},
+		"result_count": "Visa {count, plural, one {# resultat} other {# resultat}}"
 	},
 	"map": {
 		"clear_marker": "Rensa markör",
@@ -1316,7 +1339,7 @@
 		"cancel_invite": "Återkalla inbjudan",
 		"new_link": "Ny länk",
 		"create_and_copy": "Skapa och kopiera länken",
-		"inactive_links": "{count, plural, one {# länk har} other {# länkar har}} upphört att gälla eller återkallats.",
+		"inactive_links": "{count, plural, one {# länk har} other {# länkar har}} upphört att gälla eller stängts av.",
 		"visibility_private_short": "Bara personer på fliken Personer",
 		"visibility_unlisted_short": "Alla med länken",
 		"visibility_public_short": "Alla, och synlig på din profil",
@@ -1339,7 +1362,7 @@
 		"done": "Klart",
 		"sheet_desc": "Välj vilka som får arbeta med resplanen och vad som visas i en publicerad berättelse.",
 		"people": "Personer",
-		"people_hint": "Personer och gäster med länken kan se hela den privata resplanen, inklusive kostnader, bekräftelsenummer och filer.",
+		"people_hint": "Personer och gästlänkar här ger tillgång till hela den privata planen, inklusive kostnader och filer. Gästlänkar visar inte bokningsnummer.",
 		"role": "Roll",
 		"role_owner": "Ägare",
 		"role_editor": "Redigerare",
@@ -1428,7 +1451,9 @@
 		"story_link_copied": "Länken till den skrivskyddade berättelsen har kopierats",
 		"add_to_visits_choose": "Välj de besök som {name} var med på. Personen får en avisering och kan ta bort sig själv.",
 		"already_on_visit": "{name} är redan med på besöket",
-		"add_to_n_visits": "{count, plural, =0 {Lägg till på besök} one {Lägg till på # besök} other {Lägg till på # besök}}"
+		"add_to_n_visits": "{count, plural, =0 {Lägg till på besök} one {Lägg till på # besök} other {Lägg till på # besök}}",
+		"guest_links_view_only": "Alla med en gästlänk kan visa den privata planen utan konto. Bjud i stället in personen för att låta den redigera planen.",
+		"invite_instructions": "Jag skulle vilja bjuda in dig till ”{name}” på AdventureLog. För att jag ska hitta dig, öppna {url} och ställ in ”Profilens synlighet” på ”Inloggade användare”. Berätta sedan ditt användarnamn."
 	},
 	"profile": {
 		"member_since": "Medlem sedan",
@@ -1522,7 +1547,11 @@
 		"embed_layout": "Profilpanel",
 		"powered_by_prefix": "Drivs av",
 		"embed_layout_open": "Öppen",
-		"embed_layout_collapsed": "Hopfälld"
+		"embed_layout_collapsed": "Hopfälld",
+		"locations_label": "{count, plural, one {Plats} other {Platser}}",
+		"collections_label": "{count, plural, one {Samling} other {Samlingar}}",
+		"countries_label": "{count, plural, one {Land} other {Länder}}",
+		"cities_label": "{count, plural, one {Stad} other {Städer}}"
 	},
 	"categories": {
 		"category_name": "Kategorinamn",
@@ -1587,7 +1616,8 @@
 		"stats_error": "Det gick inte att läsa in data till instrumentpanelen. Försök igen.",
 		"upcoming_trips": "Kommande resor",
 		"view_profile": "Visa profil",
-		"whats_next": "Vad är nästa"
+		"whats_next": "Vad är nästa",
+		"countries_explored": "{count, plural, one {# land} other {# länder}} utforskade"
 	},
 	"immich": {
 		"api_key": "Immich API-nyckel",
@@ -1736,7 +1766,9 @@
 		"upcoming_agenda": "Kommande evenemang",
 		"view_collection": "Se samling",
 		"type_stop": "Resans stopp",
-		"type_activity": "Resans aktiviteter"
+		"type_activity": "Resans aktiviteter",
+		"one_activity": "Reseaktivitet",
+		"count_upcoming": "{count, plural, =0 {Inget kommande} one {# kommande händelse} other {# kommande händelser}}"
 	},
 	"locations": {
 		"location": "Plats",
@@ -1745,7 +1777,8 @@
 		"my_locations": "Mina platser",
 		"best_happened_at": "Bäst hände kl",
 		"name_required": "Ett namn krävs",
-		"owned_by_collection_owner": "{owner} kommer att äga platsen"
+		"owned_by_collection_owner": "{owner} kommer att äga platsen",
+		"count": "{count, plural, one {# plats} other {# platser}}"
 	},
 	"invites": {
 		"accept": "Acceptera",
@@ -1851,12 +1884,12 @@
 		"trip_wide_desc": "Anteckningar och checklistor för hela resan.",
 		"optional": "Valfritt",
 		"visited": "Besökt",
-		"log_visit": "Registrera besök",
+		"log_visit": "Markera som besökt",
 		"log_day": "Registrera dagen",
 		"visit_date": "Besöksdatum",
 		"log": "Registrera",
 		"visit_logged": "Besöket har registrerats",
-		"day_logged": "{count, plural, one {# besök registrerat} other {# besök registrerade}}",
+		"day_logged": "Markerade {count, plural, one {# stopp} other {# stopp}} som besökt",
 		"nothing_to_log": "Alla stopp den här dagen har redan registrerats.",
 		"span": "Dag {start} → {end}",
 		"continues_from": "Fortsätter från dag {n}",
@@ -1959,7 +1992,11 @@
 		"you_lowercase": "du",
 		"log_with": "Med {names}",
 		"change": "Ändra",
-		"change_who_went": "Ändra vilka som var där"
+		"change_who_went": "Ändra vilka som var där",
+		"n_nights": "{count, plural, one {# natt} other {# nätter}}",
+		"check_in": "Checka in",
+		"check_out": "Checka ut",
+		"delete_day_move": "{count, plural, one {Flytta dess # objekt till} other {Flytta dess # objekt till}}"
 	},
 	"api_keys": {
 		"copied": "Kopierade!",
@@ -2022,7 +2059,8 @@
 		"server_url": "Serveradress",
 		"server_url_required": "Server-URL krävs",
 		"username": "Användarnamn",
-		"verify_mfa": "Verifiera MFA"
+		"verify_mfa": "Verifiera MFA",
+		"api_key_hint": "Gå till Inställningar → Säkerhet → Sessioner och åtkomst → API-nycklar i Endurain och skapa en nyckel med behörigheten activities:read. Kräver Endurain 0.22 eller senare."
 	},
 	"images": {
 		"map_pin_title": "Foto plats",
@@ -2388,16 +2426,17 @@
 		"picker_hint": "Bara personer på platsens resor kan läggas till. De får en avisering och kan ta bort sig själva.",
 		"account_title": "Vad händer med delade resor",
 		"account_deleted": "{locations, plural, one {# plats} other {# platser}} och {collections, plural, one {# samling} other {# samlingar}} som du äger raderas.",
-		"account_left": "{count, plural, one {Du lämnar # resa som delats med dig.} other {Du lämnar # resor som delats med dig.}}",
+		"account_left": "{count, plural, one {Du lämnar # samling som delats med dig.} other {Du lämnar # samlingar som delats med dig.}}",
 		"account_detached": "{count, plural, one {Du tas bort från # besök som andra också deltog i. Det finns kvar för dem.} other {Du tas bort från # besök som andra också deltog i. De finns kvar för dem.}}",
 		"account_visits_deleted": "{count, plural, one {# besök på någon annans plats där du var ensam raderas.} other {# besök på andras platser där du var ensam raderas.}}",
 		"privacy_title": "Gör din profil privat",
-		"privacy_left": "{count, plural, one {Du lämnar # resa som delats med dig.} other {Du lämnar # resor som delats med dig.}}",
+		"privacy_left": "{count, plural, one {Du lämnar # samling som delats med dig.} other {Du lämnar # samlingar som delats med dig.}}",
 		"privacy_copies": "{count, plural, one {Du behåller en egen kopia av # plats du besökt där, med dina besök.} other {Du behåller egna kopior av # platser du besökt där, med dina besök.}}",
 		"privacy_invites": "{count, plural, one {# obesvarad inbjudan avbryts.} other {# obesvarade inbjudningar avbryts.}}",
 		"privacy_visits_deleted": "{count, plural, one {# besök där du var ensam tas bort från ursprungsplatsen.} other {# besök där du var ensam tas bort från ursprungsplatserna.}}",
 		"privacy_confirm": "Göra din profil privat?",
-		"others_keep_visits": "Alla andra behåller besöken som de deltog i."
+		"others_keep_visits": "Alla andra behåller besöken som de deltog i.",
+		"account_collection_copies": "Samlingar du är medlem i behåller {count, plural, one {# kopia} other {# kopior}} av dina platser, med andra personers besök."
 	},
 	"copy_location": {
 		"you_have_visits": "{count, plural, one {Du har # besök här.} other {Du har # besök här.}} Vad ska din kopia innehålla?",
@@ -2485,7 +2524,9 @@
 		"companions_hint": "Reser du med någon som saknar konto? Nämn personen i besöksanteckningarna.",
 		"selected_count": "{count} av {total} valda",
 		"did_you_go": "Du lades till på besöket innan det ägde rum. Var du med?",
-		"not_confirmed": "inte bekräftat ännu"
+		"not_confirmed": "inte bekräftat ännu",
+		"rated_visits": "{count, plural, one {# besök} other {# besök}}",
+		"rate_stars": "{count, plural, one {# stjärna} other {# stjärnor}}"
 	},
 	"merge_copies": {
 		"banner": "{count, plural, one {Du har redan # kopia av en plats på den här resan.} other {Du har redan # kopior av platser på den här resan.}}",
