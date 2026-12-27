@@ -30,11 +30,5 @@ export type SearchResponse = {
 	facets: Partial<Record<SearchEntityType, number>>;
 };
 
-export type SearchTab = 'adventures' | 'places';
-
-import type { QuickNavAction } from './actions';
-
-export type PaletteItem =
-	| { kind: 'hit'; hit: SearchHit }
-	| { kind: 'place'; id: string; title: string; subtitle: string; url: string }
-	| { kind: 'action'; action: QuickNavAction };
+/** Your own things, or places in the world. */
+export type SearchTab = 'log' | 'places';

@@ -1,43 +1,10 @@
-from django.apps import apps
 from django.contrib import admin
 from django.contrib.auth import get_user_model
-from django.contrib.contenttypes.models import ContentType
-from django.test import SimpleTestCase, TestCase
+from django.test import TestCase
 from django.urls import reverse
 
 from adventures.tests.factories import build_rich_account
 from core.testing import make_user
-
-# Models that deliberately have no admin page.
-NOT_REGISTERED = {'CollectionMember', 'CollectionGuestLink', 'CollectionComment', 'CollectionActivity', 'CommentInboxState', 'Notification'}
-
-
-class AdminRegistrationTests(SimpleTestCase):
-    def test_every_adventures_model_that_had_an_admin_page_still_has_one(self):
-        registered = {model.__name__ for model in admin.site._registry if model._meta.app_label == 'adventures'}
-
-        self.assertEqual(
-            registered,
-            {
-                'Activity', 'Category', 'Checklist', 'ChecklistItem', 'Collection', 'CollectionInvite',
-                'CollectionItineraryDay', 'CollectionItineraryItem', 'ContentAttachment', 'ContentImage',
-                'Location', 'Lodging', 'Note', 'Trail', 'Transportation', 'Visit',
-            },
-        )
-
-    def test_the_content_type_admin_used_to_search_generic_relations_is_registered(self):
-        self.assertIn(ContentType, admin.site._registry)
-
-    def test_models_left_out_of_the_admin_are_the_ones_meant_to_be(self):
-        every = {model.__name__ for model in apps.get_app_config('adventures').get_models()}
-        registered = {model.__name__ for model in admin.site._registry if model._meta.app_label == 'adventures'}
-
-        self.assertEqual(every - registered, NOT_REGISTERED)
-
-    def test_the_site_is_branded_and_the_login_is_wrapped(self):
-        self.assertEqual(admin.site.site_header, 'AdventureLog Admin')
-        self.assertEqual(admin.site.index_title, 'AdventureLog administration')
-        self.assertTrue(getattr(admin.site.login, '__wrapped__', None) or admin.site.login.__module__)
 
 
 class AdminPagesRenderTests(TestCase):

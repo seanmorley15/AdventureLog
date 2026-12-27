@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateInput from '#lib/components/shared/DateInput.svelte';
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type {
@@ -233,7 +234,7 @@
 					'flex items-center gap-2 rounded-xl border px-3 py-2.5',
 					continuation
 						? 'border-dashed border-base-300 bg-base-100/70'
-						: 'border-base-300/80 bg-base-100 shadow-sm'
+						: 'border-base-300 bg-base-100 shadow-sm'
 				]}
 			>
 				<div
@@ -256,11 +257,11 @@
 							<span class="truncate font-medium">{trail.name}</span>
 						{/if}
 						{#if continuation}
-							<span class="text-xs text-base-content/60">
+							<span class="text-xs text-base-content/70">
 								{$t('itinerary.continues_trail', { values: { n: trail.day_index } })}
 							</span>
 						{:else if trail.span_end_index && trail.day_index && trail.span_end_index > trail.day_index}
-							<span class="text-xs text-base-content/60">
+							<span class="text-xs text-base-content/70">
 								{$t('itinerary.listed_through', { values: { n: trail.span_end_index } })}
 							</span>
 						{/if}
@@ -281,7 +282,7 @@
 
 		{#each activities as activity (activity.id)}
 			<div
-				class="flex flex-col gap-2 rounded-xl border border-base-300/80 bg-base-100 px-3 py-2.5 shadow-sm"
+				class="flex flex-col gap-2 rounded-xl border border-base-300 bg-base-100 px-3 py-2.5 shadow-sm"
 			>
 				<div class="flex items-center gap-2">
 					<div
@@ -291,9 +292,9 @@
 					</div>
 					<div class="min-w-0 flex-1">
 						<p class="truncate font-medium">{activity.name}</p>
-						<p class="text-xs text-base-content/60">{activity.sport_type}</p>
+						<p class="text-xs text-base-content/70">{activity.sport_type}</p>
 						{#if activity.source_attribution}
-							<p class="text-xs text-base-content/60">{activity.source_attribution}</p>
+							<p class="text-xs text-base-content/70">{activity.source_attribution}</p>
 						{/if}
 					</div>
 					{#if activity.promoted_visit && activity.promoted_location}
@@ -388,15 +389,17 @@
 						}}
 					>
 						<label class="text-sm" for={`date-${activity.id}`}>{$t('itinerary.visit_date')}</label>
-						<input
+						<DateInput
 							id={`date-${activity.id}`}
-							type="date"
-							class="input input-sm"
+							size="sm"
+							class="w-40!"
 							bind:value={visitDate}
 							max={markableDate}
-							required
+							clearable={false}
 						/>
-						<button type="submit" class="btn btn-sm btn-primary">{$t('itinerary.log')}</button>
+						<button type="submit" class="btn btn-sm btn-primary" disabled={!visitDate}
+							>{$t('itinerary.log')}</button
+						>
 					</form>
 				{/if}
 			</div>
@@ -410,7 +413,7 @@
 						{#if planning}
 							<button
 								type="button"
-								class="btn btn-xs btn-circle btn-ghost absolute -right-1 -top-1 bg-base-100"
+								class="btn btn-xs btn-circle btn-ghost absolute -end-1 -top-1 bg-base-100"
 								aria-label={$t('itinerary.remove')}
 								onclick={() => removePhoto(photo.id)}
 							>

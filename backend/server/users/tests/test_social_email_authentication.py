@@ -5,12 +5,10 @@ social sign-in). Accounts that existed when the rule came in keep their email as
 ``legacy_email_login`` and are not locked out.
 """
 
-import importlib
 
 from allauth.account.models import EmailAddress
 from allauth.core import context
 from allauth.socialaccount.models import SocialAccount, SocialApp, SocialLogin
-from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.sites.models import Site
 from django.test import RequestFactory, TestCase
@@ -100,17 +98,3 @@ class LegacyEmailLoginTests(SocialEmailAuthenticationTests):
         login = self._lookup()
 
         self.assertFalse(login.is_existing)
-
-
-class GrandfatherMigrationTests(TestCase):
-    def test_existing_emails_are_copied_lowercased(self):
-        with_email = User.objects.create_user('a', 'Mixed@Example.COM', 'a-password-12')
-        without_email = User.objects.create_user('b', None, 'b-password-12')
-        migration = importlib.import_module('users.migrations.0015_customuser_legacy_email_login')
-
-        migration.grandfather_existing_emails(apps, None)
-
-        with_email.refresh_from_db()
-        without_email.refresh_from_db()
-        self.assertEqual(with_email.legacy_email_login, 'mixed@example.com')
-        self.assertIsNone(without_email.legacy_email_login)

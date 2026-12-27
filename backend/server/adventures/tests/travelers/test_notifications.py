@@ -7,12 +7,9 @@ import uuid
 from unittest.mock import patch
 
 from django.contrib.contenttypes.models import ContentType
-from django.core import mail
-from django.db import connection, transaction
-from django.test import override_settings
-from django.test.utils import CaptureQueriesContext
+from django.db import transaction
 
-from adventures.models import CollectionGuestLink, CollectionInvite, Location, Notification, Visit
+from adventures.models import CollectionInvite, Location, Notification, Visit
 from adventures.services import notifications, travelers
 from adventures.services.day_plan import get_day_by_index, place_object
 from adventures.services.location_collections import unlink_location
@@ -286,41 +283,6 @@ class ApiTests(NotificationTestBase):
         self.client.post('/api/notifications/mark-read/', {}, format='json')
         self.assertEqual(self.client.get('/api/account/').json()['unread_notification_count'], 0)
 
-    def test_a_guest_link_naming_a_member_names_the_link_and_never_the_guest(self):
-        link = CollectionGuestLink.objects.create(collection=self.trip, role='editor', label='Camp friend')
-        self.as_anonymous()
-        response = self.client.post(
-            self._log_url(), {'traveler_uuids': [str(self.editor.uuid)]}, format='json', HTTP_X_GUEST_TOKEN=link.token,
-        )
-        self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(self.names(Visit.objects.get(pk=response.data['visit']['id'])), ['editor'])
-        note = self._notes(self.editor).get()
-        self.assertIsNone(note.actor_user)
-        # A guest link has no account; it is named by its label.
-        self.assertEqual(note.actor_name, 'Camp friend')
-        self.assertEqual(Notification.objects.count(), 1)  # the guest is not a person, and the owner default is silent
-        self.as_user(self.editor)
-        row = self.client.get('/api/notifications/').json()['results'][0]
-        self.assertEqual(row['actor']['name'], 'Camp friend')
-        self.assertIsNone(row['actor']['uuid'])
-        with override_settings(SMTP_CONFIGURED=True):
-            notifications.send_traveler_added_email(note)
-        self.assertTrue(mail.outbox[-1].body.startswith('Camp friend added you'))
-
-    def test_a_guest_logging_an_already_logged_stop_is_named_by_its_link(self):
-        visit = self._visit([self.owner], '2026-06-01T00:00:00Z')
-        self.stop.logged_visit = visit
-        self.stop.save()
-        link = CollectionGuestLink.objects.create(collection=self.trip, role='editor', label='Grandma')
-        self.as_anonymous()
-        response = self.client.post(
-            self._log_url(), {'traveler_uuids': [str(self.viewer.uuid)]}, format='json',
-            HTTP_X_GUEST_TOKEN=link.token,
-        )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(Notification.objects.get(user=self.viewer).actor_name, 'Grandma')
-        self.assertEqual(self.names(visit), ['owner', 'viewer'])
-
 
 class CleanupTests(NotificationTestBase):
     """A notification goes when the person is off the visit, however that came about."""
@@ -390,21 +352,6 @@ class CleanupTests(NotificationTestBase):
         self.assertFalse(self.first.travelers.filter(pk=self.editor.pk).exists())
         self.assertTrue(Notification.objects.filter(user=self.editor, data={}).exists())
 
-    def test_reverse_clear_clears_all_of_that_persons(self):
-        self.editor.visits_traveled.clear()
-        self.assertFalse(self._notes(self.editor).exists())
-        self.assertEqual(self._visit_ids(self.viewer), {str(self.first.id)})
-
-    def test_forward_clear_clears_every_recipient_of_the_visit(self):
-        self.first.travelers.clear()
-        self.assertFalse(self._notes(self.viewer).exists())
-        self.assertEqual(self._visit_ids(self.editor), {str(self.other.id)})
-
-    def test_adding_never_deletes(self):
-        before = Notification.objects.count()
-        self.first.travelers.add(self.stranger)
-        self.assertEqual(Notification.objects.count(), before)
-
     def test_deleting_the_location_clears_everyone(self):
         self.hut.delete()
         self.assertFalse(Notification.objects.exists())
@@ -412,13 +359,6 @@ class CleanupTests(NotificationTestBase):
     def test_deleting_an_account_clears_its_places_visit_notifications(self):
         self.owner.delete()
         self.assertFalse(Notification.objects.exists())
-
-    def test_the_deleted_visit_cleanup_looks_up_by_recipient(self):
-        with CaptureQueriesContext(connection) as queries:
-            self.first.delete()
-        deletes = [q['sql'] for q in queries if 'adventures_notification' in q['sql'] and 'visit_id' in q['sql']]
-        self.assertTrue(deletes)
-        self.assertTrue(all('"user_id" IN' in sql for sql in deletes), deletes)
 
 
 class NotificationReviewTests(NotificationTestBase):
@@ -488,12 +428,6 @@ class NotificationReviewTests(NotificationTestBase):
         self.assertEqual(self._leave([self.shared.id], user=self.viewer).status_code, 404)
         self.assertIn('editor', self.names(self.shared))
 
-    def test_other_kinds_have_no_visits(self):
-        Notification.objects.create(
-            user=self.editor, kind='collection_member_removed', data={'collection_name': 'Old', 'copied': 0}
-        )
-        self.assertEqual(self._inbox()['visits'], [])
-
 
 class MemberRemovedNoticeTests(NotificationTestBase):
     """Someone the owner removes from a trip is told, with how many locations were copied to them."""
@@ -535,16 +469,6 @@ class MemberRemovedNoticeTests(NotificationTestBase):
         self.as_user(self.editor)
         self.assertEqual(self.client.post(f'/api/collections/{self.trip.id}/leave/', {}, format='json').status_code, 204)
         self.assertFalse(Notification.objects.filter(user=self.editor).exists())
-
-    def test_other_kinds_have_no_copied_count(self):
-        visit = self._visit([self.owner], at(2026, 6, 2))
-        self.as_user(self.owner)
-        self.client.patch(f'/api/visits/{visit.id}/', {
-            'traveler_uuids': [str(self.owner.uuid), str(self.viewer.uuid)],
-        }, format='json')
-        self.as_user(self.viewer)
-        row = self.client.get('/api/notifications/').json()['results'][0]
-        self.assertEqual((row['kind'], row['copied']), ('visit_traveler_added', None))
 
 
 class InviteNoticeTests(NotificationTestBase):

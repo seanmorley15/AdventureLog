@@ -47,6 +47,23 @@ export function canUnlinkPlace(
 	return role === 'editor';
 }
 
+/** How far "Remove…" may take a row: off its day, out of the collection, or deleted for good. */
+export type RemoveChoice = 'day' | 'collection' | 'delete';
+
+export function removeChoices(
+	collection: Parameters<typeof canUnlinkPlace>[0],
+	row: Pick<PlanRow, 'type' | 'object' | 'item'>,
+	currentUserUuid: string | null | undefined
+): RemoveChoice[] {
+	const place = row.type === 'location';
+	const choices: RemoveChoice[] = [];
+	if (row.item?.day_index) choices.push('day');
+	if (place && canUnlinkPlace(collection, row, currentUserUuid)) choices.push('collection');
+	const mayDelete = place ? (row.object as Location | null)?.can_delete : currentUserUuid;
+	if (row.object && mayDelete) choices.push('delete');
+	return choices;
+}
+
 export type LogVisitResult = 'ok' | 'date_required' | 'error';
 
 /**
@@ -121,17 +138,6 @@ export function indexedDays(collection: Collection): CollectionItineraryDay[] {
 	return (collection.itinerary_days ?? [])
 		.filter((day) => day.index != null)
 		.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-}
-
-/**
- * Whether Select mode and the wrap-up review are offered: they end in bulk actions that need a
- * signed-in member, so an editor who arrived by a guest link does not get them.
- */
-export function canBulkSelect(
-	canModify: boolean,
-	audience: { is_guest?: boolean } | null | undefined
-): boolean {
-	return canModify && !audience?.is_guest;
 }
 
 /**
@@ -518,6 +524,8 @@ export function planPins(collection: Collection, now: Date = new Date()): PlanPi
 }
 
 function lngLat(latitude: unknown, longitude: unknown): [number, number] | null {
+	// A missing coordinate is not 0: that is a point in the Atlantic.
+	if (latitude == null || longitude == null) return null;
 	const lat = typeof latitude === 'number' ? latitude : Number(latitude);
 	const lon = typeof longitude === 'number' ? longitude : Number(longitude);
 	if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
@@ -529,11 +537,10 @@ function samePoint(a: [number, number], b: [number, number]): boolean {
 }
 
 /**
- * Map points for one day's stops, in plan order. Stays that started on an
- * earlier day come first, then this day's items. A transport contributes its
- * origin and then its destination.
+ * One day's stops that belong on a map, in plan order. Stays that started on an earlier day come
+ * first, then this day's items.
  */
-export function dayStopPath(collection: Collection, day: number): [number, number][] {
+function dayStops(collection: Collection, day: number): CollectionItineraryItem[] {
 	const items = (collection.itinerary ?? []).filter((item) => {
 		const type = placementType(item);
 		if (!type || !PIN_TYPES.has(type) || item.day_index == null) return false;
@@ -549,9 +556,30 @@ export function dayStopPath(collection: Collection, day: number): [number, numbe
 		if (aContinued === 0 && aStart !== bStart) return aStart - bStart;
 		return a.order - b.order;
 	});
+	return items;
+}
 
+/**
+ * The number each of a day's locations has on the map, by location id: 1 for the first one visited.
+ * Lodging and transportation keep their icons and take no number, nor does a location the map
+ * cannot show. A location planned twice that day keeps its first number.
+ */
+export function dayStopNumbers(collection: Collection, day: number): Map<string, number> {
+	const numbers = new Map<string, number>();
+	for (const item of dayStops(collection, day)) {
+		const id = String(item.object_id);
+		if (placementType(item) !== 'location' || numbers.has(id)) continue;
+		const location = findObject(collection, 'location', id) as Location | null;
+		if (!location || !lngLat(location.latitude, location.longitude)) continue;
+		numbers.set(id, numbers.size + 1);
+	}
+	return numbers;
+}
+
+/** Map points for one day's stops, in order. A transport adds its origin, then its destination. */
+export function dayStopPath(collection: Collection, day: number): [number, number][] {
 	const points: [number, number][] = [];
-	for (const item of items) {
+	for (const item of dayStops(collection, day)) {
 		const type = placementType(item);
 		if (!type) continue;
 		const obj = findObject(collection, type, String(item.object_id));
@@ -1242,11 +1270,17 @@ export async function planRequest<T = any>(
 	method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
 	body?: unknown
 ): Promise<PlanResponse<T>> {
-	const res = await fetch(url, {
-		method,
-		headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-		body: body === undefined ? undefined : JSON.stringify(body)
-	});
+	let res: Response;
+	try {
+		res = await fetch(url, {
+			method,
+			headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+			body: body === undefined ? undefined : JSON.stringify(body)
+		});
+	} catch {
+		// No connection: a failed request like any other, so the caller says so.
+		return { ok: false, status: 0, data: null as any };
+	}
 	let data: any = null;
 	if (res.status !== 204) {
 		data = await res.json().catch(() => null);

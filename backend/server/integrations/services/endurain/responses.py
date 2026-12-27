@@ -1,35 +1,29 @@
-"""Reading the bodies Endurain sends back, across its legacy and RFC 9457 error shapes."""
+"""Reading the bodies Endurain sends back. Its errors are RFC 9457 problems."""
 
 import requests
 
-
-def problem_message(data, default: str) -> str:
-    """Read a human-readable error from either a legacy or RFC 9457 body."""
-    if isinstance(data, dict):
-        for key in ('detail', 'title'):
-            value = data.get(key)
-            if value:
-                return str(value)
-    return default
+from integrations.errors import IntegrationError
 
 
-def _is_html_response(response: requests.Response) -> bool:
-    raw = response.headers.get('Content-Type', '')
-    if not isinstance(raw, str):
-        return False
-    media_type = raw.split(';', 1)[0].strip().lower()
-    return media_type in {'text/html', 'application/xhtml+xml'}
+def invalid_response() -> IntegrationError:
+    """An older Endurain answers a route it doesn't have with its web app, as does another site."""
+    return IntegrationError(
+        "This doesn't look like Endurain 0.22 or newer. Check the address and version.",
+        code='endurain.invalid_response',
+    )
 
 
-# Distinct from a JSON null body, which older list routes used for "no activities".
-UNUSABLE_BODY = object()
-
-
-def read_json(response: requests.Response):
-    """Parse a JSON body. HTML and other non-JSON payloads are unusable."""
-    if _is_html_response(response):
-        return UNUSABLE_BODY
+def read_json(response: requests.Response, failure: str):
+    """The JSON body. An error status raises, with Endurain's own explanation or else ``failure``."""
     try:
-        return response.json()
-    except ValueError:
-        return UNUSABLE_BODY
+        data = response.json()
+    except ValueError as exc:
+        raise invalid_response() from exc
+    if response.status_code >= 400:
+        problem = data if isinstance(data, dict) else {}
+        raise IntegrationError(
+            str(problem.get('detail') or problem.get('title') or failure),
+            code='endurain.fetch_failed',
+            status_code=response.status_code,
+        )
+    return data

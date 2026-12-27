@@ -175,7 +175,6 @@ export type CollectionAudience = {
 export type CollectionGuestLink = {
 	id: string;
 	token: string;
-	role: 'editor' | 'viewer';
 	label: string;
 	expires_at: string | null;
 	revoked_at: string | null;
@@ -580,9 +579,6 @@ export type WandererIntegration = {
 export type EndurainIntegration = {
 	id: string;
 	server_url: string;
-	username?: string;
-	auth_method?: 'password';
-	endurain_user_id?: number;
 };
 
 export type APIKey = {
@@ -699,7 +695,7 @@ export type Trail = {
 };
 
 export type StravaActivity = {
-	id: string | number; // Strava sends a string (64-bit ids); Endurain a number
+	id: string; // Strava's 64-bit number as a string; Endurain's UUID
 	name: string;
 	type: string;
 	sport_type: string;
@@ -1148,6 +1144,10 @@ export type DashboardData = {
 	recent_locations: Location[];
 	upcoming_trips: SlimCollection[];
 	active_trip: SlimCollection | null;
+	/** What the active trip has planned today. */
+	today_events: CalendarApiEvent[];
+	/** The trip that ended last, for its first two weeks at home. */
+	recent_trip: SlimCollection | null;
 	upcoming_events: CalendarApiEvent[];
 	invite_count: number;
 };

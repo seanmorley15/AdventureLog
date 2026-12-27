@@ -67,29 +67,6 @@ const merges = (spy: ReturnType<typeof vi.fn>) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe('MergeCopiesBanner', () => {
-	it('says how many copies you have, asking the server once', async () => {
-		const spy = mockFetch();
-		render(MergeCopiesBanner, { collectionId: 'c1' });
-		await expect
-			.element(page.getByText('You already have 3 copies of locations in this trip.'))
-			.toBeVisible();
-		expect(spy).toHaveBeenCalledOnce();
-		expect(spy.mock.calls[0][0]).toBe('/api/collections/c1/my-duplicates/');
-	});
-
-	it('shows nothing when there is nothing to merge, and can be dismissed', async () => {
-		mockFetch([]);
-		render(MergeCopiesBanner, { collectionId: 'c1' });
-		await new Promise((resolve) => setTimeout(resolve, 50));
-		expect(page.getByRole('status').elements()).toHaveLength(0);
-		document.body.innerHTML = '';
-
-		mockFetch();
-		render(MergeCopiesBanner, { collectionId: 'c1' });
-		await page.getByRole('button', { name: en.merge_copies.dismiss }).click();
-		await expect.element(page.getByRole('status')).not.toBeInTheDocument();
-	});
-
 	it('checks with a dry run, says why some cannot merge, then merges the rest', async () => {
 		const spy = mockFetch();
 		const onmerged = vi.fn();

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import DateInput from '#lib/components/shared/DateInput.svelte';
+	import Pencil from '~icons/mdi/pencil';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { t } from 'svelte-i18n';
 	import type { Attachment } from 'svelte/attachments';
 	import { dragHandle } from 'svelte-dnd-action';
@@ -8,16 +11,16 @@
 		formatDisplayTime,
 		type DateFormatPreference
 	} from '#lib/dateFormat.js';
-	import { applyDropdownFlip, closeMenuAfterAction } from '#lib/utils/flipDropdown.js';
+	import { stripMarkdown } from '#lib/markdown.js';
+	import Menu from '#lib/components/shared/Menu.svelte';
 	import {
 		bookedStart,
 		bookedEnd,
-		nightOf,
-		canUnlinkPlace,
 		clockValue,
 		dateOnly,
 		daysBetween,
 		missedStopTarget,
+		dayPinColor,
 		directionsUrl,
 		markVisitedAction,
 		rowVisit,
@@ -31,6 +34,7 @@
 		type PlanRow,
 		type VisitDetails
 	} from '#lib/collections/plan.js';
+	import { bookingMark } from '#lib/collections/plan-labels.js';
 	import type { Collection } from '#lib/types.js';
 	import VisitPhotoDialog from '#lib/components/locations/VisitPhotoDialog.svelte';
 	import ImagePlus from '~icons/mdi/image-plus';
@@ -46,12 +50,13 @@
 	import Ferry from '~icons/mdi/ferry';
 	import NoteText from '~icons/mdi/note-text';
 	import ListChecks from '~icons/mdi/format-list-checks';
-	import DotsVertical from '~icons/mdi/dots-vertical';
+	import DotsHorizontal from '~icons/mdi/dots-horizontal';
 	import DragVertical from '~icons/mdi/drag-vertical';
 	import CheckCircle from '~icons/mdi/check-circle';
 	import CalendarClock from '~icons/mdi/calendar-clock';
 	import Close from '~icons/mdi/close';
-	import Plus from '~icons/mdi/plus';
+	import CalendarPlus from '~icons/mdi/calendar-plus';
+	import CheckCircleOutline from '~icons/mdi/check-circle-outline';
 	import PersonAvatar from '#lib/components/collections/discussion/PersonAvatar.svelte';
 	import TravelerPicker from '#lib/components/locations/TravelerPicker.svelte';
 	import LastTravelerConfirm from '#lib/components/locations/LastTravelerConfirm.svelte';
@@ -70,6 +75,8 @@
 		continuation?: boolean;
 		/** The plan day this row is rendered on (a continuation row's own day, for "Night n of N"). */
 		dayIndex?: number | null;
+		/** This location's number on the map, while its day is the one selected there. */
+		stopNumber?: number;
 		draggable?: boolean;
 		readMode?: boolean;
 		collection?: Collection;
@@ -86,22 +93,14 @@
 		onLeaveVisit?: (visitId: string) => Promise<boolean>;
 		onEditObject?: (row: PlanRow) => void;
 		onViewObject?: (row: PlanRow) => void;
+		/** "Day and time…": where the row sits, and when. */
 		onEditPlacement?: (row: PlanRow) => void;
-		/** "Move to day…": the placement dialog with a position in the day. */
-		onMovePlacement?: (row: PlanRow) => void;
 		/** "Move to today" for a missed past stop, to the given day. */
 		onMoveToDay?: (row: PlanRow, dayIndex: number) => void;
-		onToggleOptional?: (row: PlanRow) => void;
+		onMoveToIdeas?: (row: PlanRow) => void;
 		onAddAgain?: (row: PlanRow) => void;
+		/** "Remove…": off the plan, out of the collection, or gone for good. The planner asks which. */
 		onRemove?: (row: PlanRow) => void;
-		onRemoveFromCollection?: (row: PlanRow) => void;
-		/** A removal from the trip is being checked: ``'this'`` row's, or ``'other'`` row's (this one waits). */
-		removingFromCollection?: 'this' | 'other' | null;
-		/** "Delete location", for a place you may delete (yours, or one you added that is only yours). */
-		onDeleteLocation?: (row: PlanRow) => void;
-		/** This row's delete is checking who keeps a copy. */
-		deletingLocation?: boolean;
-		onAddToPlan?: (row: PlanRow) => void;
 	}
 
 	let {
@@ -111,6 +110,7 @@
 		hasProjectedDate,
 		continuation = false,
 		dayIndex = null,
+		stopNumber,
 		draggable = false,
 		readMode = false,
 		collection,
@@ -123,17 +123,14 @@
 		onEditObject,
 		onViewObject,
 		onEditPlacement,
-		onMovePlacement,
 		onMoveToDay,
-		onToggleOptional,
+		onMoveToIdeas,
 		onAddAgain,
-		onRemove,
-		onRemoveFromCollection,
-		removingFromCollection = null,
-		onDeleteLocation,
-		deletingLocation = false,
-		onAddToPlan
+		onRemove
 	}: Props = $props();
+
+	const TITLE =
+		"line-clamp-2 leading-snug font-semibold wrap-anywhere hover:text-primary after:absolute after:inset-0 after:content-['']";
 
 	let askingDate = $state(false);
 	let logAnchor = $state<HTMLElement | null>(null);
@@ -194,7 +191,7 @@
 		}
 		if (row.type === 'note') {
 			const content = (obj as Note).content?.trim();
-			return content ? content.slice(0, 120) : null;
+			return content ? stripMarkdown(content, 120) : null;
 		}
 		if (row.type === 'checklist') {
 			const items = (obj as Checklist).items ?? [];
@@ -212,6 +209,13 @@
 	const spanLabel = $derived.by(() => {
 		if (!item?.day_index || !item.span_end_index || item.span_end_index <= item.day_index) {
 			return null;
+		}
+		// Only its first day says how long it is; a stay counts nights.
+		if (continuation) return null;
+		if (row.type === 'lodging') {
+			return $t('itinerary.n_nights', {
+				values: { count: item.span_end_index - item.day_index + 1 }
+			});
 		}
 		return $t('itinerary.span', { values: { start: item.day_index, end: item.span_end_index } });
 	});
@@ -235,8 +239,29 @@
 				.join(' → ') || null
 		);
 	});
-	const night = $derived(nightOf(row.type, row.object, item?.day_index, dayIndex));
+	// A stay or an overnight journey says what happens on this day, not its whole range.
+	const markLabel = $derived.by(() => {
+		const mark = bookingMark(row.type, row.object, item, dayIndex ?? item?.day_index);
+		if (!mark) return null;
+		if (mark.kind === 'night') {
+			return $t('itinerary.night_of', { values: { n: mark.n, total: mark.of } });
+		}
+		if (!mark.clock) return $t(`itinerary.${mark.kind}`);
+		const zone = mark.abbrev && !inTripZone ? ` ${mark.abbrev}` : '';
+		return $t(`itinerary.${mark.kind}_at`, {
+			values: { time: formatDisplayTime(mark.clock, dateFormat) + zone }
+		});
+	});
+	/** The booking's own zone is the trip's, so its times need no zone name. */
+	const inTripZone = $derived.by(() => {
+		const zone = (bookedStart(row.type, row.object) ?? bookedEnd(row.type, row.object))?.zone;
+		return !zone || zone === collection?.timezone;
+	});
 	const timeLabel = $derived.by(() => {
+		if (markLabel) return markLabel;
+		if (continuation) {
+			return $t('itinerary.continues_from', { values: { n: item?.day_index ?? 1 } });
+		}
 		const start = clockValue(item?.start_time);
 		const end = clockValue(item?.end_time);
 		if (!start && !end) return bookingTimeLabel;
@@ -268,6 +293,7 @@
 	// is later (the server accepts the same days from the zone the planner sends).
 	const today = $derived(markableToday(collection?.timezone));
 	const stopDate = $derived(dateOnly(item?.date));
+	const tripStart = $derived(dateOnly(collection?.start_date));
 	// Mark visited is for stops, Ideas and unplaced trip locations; not on a day still to come. A
 	// viewer on the trip is told to ask an editor instead.
 	const markAction = $derived(
@@ -282,13 +308,13 @@
 			logged: Boolean(recordedVisit),
 			placed: Boolean(item),
 			signedIn: Boolean(currentUserUuid),
-			stopDate,
+			// Before the trip starts nothing in Ideas can have been visited either.
+			stopDate: stopDate ?? tripStart,
 			today
 		})
 	);
 	const canLog = $derived(markAction === 'mark');
 	// The date picked for a visit: today or earlier, and within the trip when it has dates.
-	const tripStart = $derived(dateOnly(collection?.start_date));
 	const tripEnd = $derived(dateOnly(collection?.end_date));
 	const maxVisitDate = $derived(tripEnd && tripEnd < today ? tripEnd : today);
 	/** The stop has a logged visit; whether it reads as yours is ``visitState``. */
@@ -334,6 +360,8 @@
 	);
 
 	const showMenu = $derived(canModify && !readMode && Boolean(item || onEditObject));
+	/** In Ideas, on the plan or only in the collection: the next step is giving it a day. */
+	const inIdeas = $derived(!item || (!item.day_index && !item.is_global));
 	const directionsHref = $derived(
 		directionsUrl(
 			row.type,
@@ -373,6 +401,12 @@
 			!travelers.some((person) => person.uuid === currentUserUuid)
 	);
 
+	// Only what needs words gets a line of its own on phones: who went, or picking a date.
+	const visitLine = $derived(
+		isLogged
+			? (hasCompany && travelers.length > 0) || Boolean(visitOn)
+			: markAction === 'ask_editor' || (canLog && (oneTap || (askingDate && !hasCompany)))
+	);
 	const canLeave = $derived(
 		isLogged &&
 			!planned &&
@@ -506,21 +540,26 @@
 <svelte:window onpointerdown={dismissOutside} onkeydown={dismissOnEscape} />
 
 <div
+	data-plan-row={row.id}
 	id={!continuation && row.type
 		? `plan-${row.type}-${row.objectId}-day-${item?.day_index ?? 'ideas'}`
 		: undefined}
 	class={[
-		'flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2.5 sm:flex-nowrap',
+		'flex items-center gap-x-1 gap-y-1.5 rounded-xl border px-2.5 sm:flex-nowrap',
+		visitLine && 'flex-wrap',
 		continuation
-			? 'border-dashed border-base-300 bg-base-100/70'
-			: 'border-base-300/80 bg-base-100 shadow-sm'
+			? 'border-dashed border-base-300 bg-base-100/70 py-1.5'
+			: 'border-base-300 bg-base-100 py-2 shadow-sm transition-colors hover:border-primary/40'
 	]}
 >
-	<div class={['flex min-w-0 flex-1 items-center gap-2', item?.is_optional && 'opacity-80']}>
+	<!-- The whole block opens the item: its title's link is stretched over it. -->
+	<div
+		class={['relative flex min-w-0 flex-1 items-center gap-2', item?.is_optional && 'opacity-80']}
+	>
 		{#if draggable && canModify}
 			<span
 				use:dragHandle
-				class="flex h-8 w-6 shrink-0 items-center justify-center rounded text-base-content/40 hover:text-base-content"
+				class="relative z-10 -ms-1 flex h-10 w-6 shrink-0 items-center justify-center rounded text-base-content/40 hover:text-base-content"
 				aria-label={$t('itinerary.drag_to_reorder')}
 				title={$t('itinerary.drag_to_reorder')}
 			>
@@ -530,7 +569,8 @@
 
 		<div
 			class={[
-				'flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
+				'relative flex shrink-0 items-center justify-center rounded-lg',
+				continuation ? 'h-7 w-7' : 'h-9 w-9',
 				row.type === 'lodging' && 'bg-info/15 text-info',
 				row.type === 'transportation' && 'bg-secondary/15 text-secondary',
 				row.type === 'location' && 'bg-primary/15 text-primary',
@@ -539,71 +579,82 @@
 		>
 			{#if row.type === 'location'}
 				{#if categoryIcon}
-					<span class="text-base leading-none">{categoryIcon}</span>
+					<span class="text-lg leading-none">{categoryIcon}</span>
 				{:else}
-					<MapMarker class="h-4 w-4" />
+					<MapMarker class="h-5 w-5" />
 				{/if}
 			{:else if row.type === 'lodging'}
-				<Bed class="h-4 w-4" />
+				<Bed class="h-5 w-5" />
 			{:else if row.type === 'transportation'}
 				{#if transportType === 'plane'}
-					<Airplane class="h-4 w-4" />
+					<Airplane class="h-5 w-5" />
 				{:else if transportType === 'train'}
-					<Train class="h-4 w-4" />
+					<Train class="h-5 w-5" />
 				{:else if transportType === 'bus'}
-					<Bus class="h-4 w-4" />
+					<Bus class="h-5 w-5" />
 				{:else if transportType === 'motorcycle'}
-					<Motorbike class="h-4 w-4" />
+					<Motorbike class="h-5 w-5" />
 				{:else if transportType === 'boat'}
-					<Ferry class="h-4 w-4" />
+					<Ferry class="h-5 w-5" />
 				{:else}
-					<Car class="h-4 w-4" />
+					<Car class="h-5 w-5" />
 				{/if}
 			{:else if row.type === 'note'}
-				<NoteText class="h-4 w-4" />
+				<NoteText class="h-5 w-5" />
 			{:else}
-				<ListChecks class="h-4 w-4" />
+				<ListChecks class="h-5 w-5" />
+			{/if}
+			{#if stopNumber}
+				<span
+					class="absolute -top-1.5 -start-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] leading-none font-bold text-white ring-2 ring-base-100"
+					style:background={dayPinColor(dayIndex ?? item?.day_index ?? 1)}
+				>
+					{stopNumber}
+				</span>
 			{/if}
 		</div>
 
 		<div class="min-w-0 flex-1">
-			<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+			<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
 				{#if href}
-					<a {href} class="truncate font-semibold hover:text-primary">{name}</a>
+					<a {href} class={TITLE}>{name}</a>
 				{:else if (onViewObject || onEditObject) && row.object}
 					<button
 						type="button"
-						class="truncate text-left font-semibold hover:text-primary"
+						class="{TITLE} cursor-pointer text-start"
 						onclick={() => (onViewObject ?? onEditObject)?.(row)}
 					>
 						{name}
 					</button>
 				{:else}
-					<span class="truncate font-semibold">{name}</span>
+					<span class="line-clamp-2 leading-snug font-semibold wrap-anywhere">{name}</span>
+				{/if}
+				{#if timeLabel}
+					{#if showMenu && item?.day_index && !continuation}
+						<button
+							type="button"
+							class="badge badge-sm relative z-10 h-auto cursor-pointer bg-base-200 font-medium hover:bg-base-300"
+							title={$t('itinerary.edit_placement')}
+							onclick={() => onEditPlacement?.(row)}
+						>
+							{timeLabel}
+						</button>
+					{:else}
+						<span class="badge badge-sm h-auto bg-base-200 font-medium">{timeLabel}</span>
+					{/if}
+				{/if}
+				{#if spanLabel}
+					<span class="badge badge-info badge-soft badge-sm h-auto">{spanLabel}</span>
 				{/if}
 				{#if item?.is_optional}
 					<span class="badge badge-outline badge-sm">{$t('itinerary.optional')}</span>
 				{/if}
-				{#if timeLabel}
-					<span class="badge badge-ghost badge-sm h-auto">{timeLabel}</span>
-				{/if}
-				{#if spanLabel}
-					<span class="badge badge-info badge-outline badge-sm">{spanLabel}</span>
-				{/if}
 			</div>
-			{#if continuation && item?.day_index}
-				<p class="truncate text-xs opacity-60">
-					{row.type === 'lodging'
-						? night
-							? $t('itinerary.night_of', { values: { n: night.n, total: night.of } })
-							: $t('itinerary.staying_overnight')
-						: $t('itinerary.continues_from', { values: { n: item.day_index } })}
-				</p>
-			{:else if secondary}
+			{#if secondary && !continuation}
 				<!-- The visit's rating and a note mark ride on this line only, never adding one of their own,
 				     and come first so a long address cut off never takes them with it. "Add visit details"
 				     in the menu changes them (and the cost, never shown here). -->
-				<p class="truncate text-xs opacity-60">
+				<p class="truncate text-xs text-base-content/70">
 					{#if showVisitMeta && visitRating}★ {visitRating}{/if}{#if showVisitMeta && visitNotes}
 						<span title={visitNotes} aria-label={$t('adventures.note')} role="img"
 							><NoteText class="mx-0.5 inline h-3 w-3 align-[-2px]" /></span
@@ -611,21 +662,24 @@
 				</p>
 			{/if}
 			{#if bookedLabel}
-				<p class="truncate text-xs opacity-60">{bookedLabel}</p>
+				<p class="truncate text-xs text-base-content/70">{bookedLabel}</p>
 			{/if}
 		</div>
 	</div>
 
-	<!-- Below sm the visit status and its actions wrap onto their own line, under the name. -->
+	<!-- On phones who went, and picking a date, wrap onto a line under the name. -->
 	{#if isLogged || canLog || markAction === 'ask_editor'}
 		<div
-			class="flex shrink-0 items-center gap-1 max-sm:order-last max-sm:w-full max-sm:flex-wrap max-sm:justify-end"
+			class={[
+				'flex shrink-0 items-center gap-1',
+				visitLine && 'max-sm:order-last max-sm:w-full max-sm:flex-wrap max-sm:justify-end'
+			]}
 		>
 			{#if isLogged}
 				<a
 					href={`/locations/${row.objectId}#visit-${recordedVisit}`}
 					class={[
-						'badge gap-1 px-2 py-3 font-medium',
+						'badge gap-1 px-2 font-medium',
 						!planned && visitState === 'visited' ? 'badge-success' : 'badge-ghost'
 					]}
 				>
@@ -634,9 +688,11 @@
 					{:else}
 						<CheckCircle class="h-3.5 w-3.5" />
 					{/if}
-					{visitLabel}{#if visitOn}<span class="font-normal opacity-80">· {visitOn}</span>{/if}
+					<span class={[!visitLine && 'max-sm:sr-only']}>{visitLabel}</span>{#if visitOn}<span
+							class="font-normal opacity-80">· {visitOn}</span
+						>{/if}
 				</a>
-				{#if travelers.length}
+				{#if hasCompany && travelers.length}
 					<span
 						class="flex -space-x-1.5"
 						role="img"
@@ -665,26 +721,26 @@
 						{/if}
 						{$t('visits.i_was_there_too')}
 					</button>
-				{:else if canLeave}
+				{:else if canLeave && !showMenu}
 					<button type="button" class="btn btn-sm btn-ghost" disabled={joining} onclick={askLeave}>
 						{#if joining}
 							<span class="loading loading-spinner loading-xs"></span>
 						{/if}
-						{$t('visits.i_wasnt_there')}
+						{$t(hasCompany ? 'visits.i_wasnt_there' : 'itinerary.mark_not_visited')}
 					</button>
 				{/if}
 			{:else if canLog && askingDate && !hasCompany}
-				<form class="join" onsubmit={confirmDate}>
-					<input
-						type="date"
-						class="input input-sm join-item w-36"
+				<form class="flex items-center gap-2" onsubmit={confirmDate}>
+					<DateInput
+						size="sm"
+						class="w-40!"
 						bind:value={visitDate}
 						min={tripStart ?? undefined}
 						max={maxVisitDate}
+						clearable={false}
 						aria-label={$t('itinerary.visit_date')}
-						required
 					/>
-					<button type="submit" class="btn btn-sm btn-primary join-item" disabled={logging}>
+					<button type="submit" class="btn btn-sm btn-primary" disabled={logging || !visitDate}>
 						{#if logging}
 							<span class="loading loading-spinner loading-xs"></span>
 						{/if}
@@ -704,8 +760,10 @@
 					<button
 						bind:this={logTrigger}
 						type="button"
-						class="btn btn-sm btn-ghost"
+						class="btn btn-sm btn-ghost gap-1 max-sm:px-2"
 						disabled={logging}
+						aria-label={$t('itinerary.log_visit')}
+						title={$t('itinerary.log_visit')}
 						aria-haspopup={needsPrompt ? 'dialog' : undefined}
 						aria-expanded={needsPrompt ? askingDate : undefined}
 						aria-controls={askingDate ? popoverId : undefined}
@@ -713,11 +771,13 @@
 					>
 						{#if logging}
 							<span class="loading loading-spinner loading-xs"></span>
+						{:else}
+							<CheckCircleOutline class="h-5 w-5 sm:h-4 sm:w-4" />
 						{/if}
-						{$t('itinerary.log_visit')}
+						<span class={[!oneTap && 'max-sm:hidden']}>{$t('itinerary.log_visit')}</span>
 					</button>
 					{#if oneTap && !askingDate}
-						<span class="ml-1 text-xs text-base-content/60">
+						<span class="ms-1 text-xs text-base-content/70">
 							{$t('itinerary.log_with', { values: { names: rememberedNames } })}
 							<span aria-hidden="true">·</span>
 							<button
@@ -737,7 +797,7 @@
 							role="dialog"
 							aria-labelledby="{popoverId}-title"
 							tabindex="-1"
-							class="absolute right-0 top-full z-[250] mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-lg"
+							class="absolute end-0 top-full z-[250] mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-lg"
 							{@attach focusFirstField}
 						>
 							<form class="flex flex-col gap-3" onsubmit={confirmDate}>
@@ -752,14 +812,13 @@
 									hideLegend
 								/>
 								{#if !hasProjectedDate || dateRequired}
-									<input
-										type="date"
-										class="input input-sm w-full pr-3"
+									<DateInput
+										size="sm"
 										bind:value={visitDate}
 										min={tripStart ?? undefined}
 										max={maxVisitDate}
+										clearable={false}
 										aria-label={$t('itinerary.visit_date')}
-										required
 									/>
 								{/if}
 								<div class="flex justify-end gap-2">
@@ -773,7 +832,7 @@
 									<button
 										type="submit"
 										class="btn btn-sm btn-primary"
-										disabled={logging || noTravelers}
+										disabled={logging || noTravelers || !visitDate}
 									>
 										{#if logging}
 											<span class="loading loading-spinner loading-xs"></span>
@@ -786,146 +845,77 @@
 					{/if}
 				</div>
 			{:else if markAction === 'ask_editor'}
-				<span class="text-xs text-base-content/60">{$t('itinerary.ask_editor_to_mark')}</span>
+				<span class="text-xs text-base-content/70">{$t('itinerary.ask_editor_to_mark')}</span>
 			{/if}
 		</div>
 	{/if}
 
-	<div class="ml-auto flex shrink-0 items-center gap-1">
-		{#if canModify && !readMode && !item && onAddToPlan}
-			<button type="button" class="btn btn-sm btn-ghost gap-1" onclick={() => onAddToPlan?.(row)}>
-				<Plus class="h-4 w-4" />
-				<span class="hidden sm:inline">{$t('itinerary.add_to_plan')}</span>
+	<div class="ms-auto flex shrink-0 items-center gap-1">
+		{#if showMenu && inIdeas && !isLogged}
+			<button
+				type="button"
+				class="btn btn-ghost btn-square btn-sm"
+				aria-label={$t('itinerary.add_to_day_label')}
+				title={$t('itinerary.add_to_day_label')}
+				onclick={() => onEditPlacement?.(row)}
+			>
+				<CalendarPlus class="h-5 w-5" />
 			</button>
 		{/if}
 
 		{#if showMenu}
-			<div
-				class="dropdown dropdown-end relative z-50 focus-within:z-[200]"
-				role="group"
-				onpointerdown={(e) => applyDropdownFlip(e.currentTarget)}
-			>
-				<div
-					tabindex="0"
-					role="button"
-					class="btn btn-sm btn-ghost btn-square"
-					aria-label={$t('itinerary.item_actions')}
-					title={$t('itinerary.item_actions')}
-				>
-					<DotsVertical class="h-4 w-4" />
-				</div>
-				<ul
-					tabindex="-1"
-					class="dropdown-content menu z-[9999] w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg max-h-[min(24rem,calc(100vh-2rem))] overflow-y-auto"
-					role="menu"
-					use:closeMenuAfterAction
-				>
-					{#if row.object && onEditObject}
+			<Menu label={$t('itinerary.item_actions')}>
+				{#snippet trigger()}<DotsHorizontal class="h-5 w-5" />{/snippet}
+				{#snippet children({ close })}
+					{#snippet action(label: string, run: () => void, danger = false)}
 						<li>
-							<button type="button" role="menuitem" onclick={() => onEditObject?.(row)}>
-								{$t('itinerary.edit_details')}
+							<button
+								type="button"
+								class={[danger && 'text-error']}
+								onclick={() => {
+									close();
+									run();
+								}}
+							>
+								{label}
 							</button>
 						</li>
+					{/snippet}
+					{#if row.object && onEditObject}
+						{@render action($t('itinerary.edit_details'), () => onEditObject(row))}
 					{/if}
 					{#if directionsHref}
 						<li>
-							<a href={directionsHref} target="_blank" rel="noopener noreferrer" role="menuitem">
+							<a href={directionsHref} target="_blank" rel="noopener noreferrer">
 								{$t('itinerary.directions')}
 							</a>
 						</li>
 					{/if}
 					{#if canEditVisit && !planned && !continuation}
-						<li>
-							<button type="button" role="menuitem" onclick={openVisitEditor}>
-								{$t('visits.add_visit_details')}
-							</button>
-						</li>
+						{@render action($t('visits.add_visit_details'), openVisitEditor)}
 					{/if}
-					{#if item}
-						<li>
-							<button type="button" role="menuitem" onclick={() => onEditPlacement?.(row)}>
-								{$t('itinerary.edit_placement')}
-							</button>
-						</li>
-						{#if !continuation}
-							<li>
-								<button type="button" role="menuitem" onclick={() => onMovePlacement?.(row)}>
-									{$t('itinerary.move_to_day')}
-								</button>
-							</li>
-						{/if}
-						{#if canModify && !continuation && moveToToday !== null}
-							<li>
-								<button
-									type="button"
-									role="menuitem"
-									onclick={() => onMoveToDay?.(row, moveToToday!)}
-								>
-									{$t('itinerary.move_to_today')}
-								</button>
-							</li>
-						{/if}
-						{#if !continuation && !item.is_global}
-							<li>
-								<button type="button" role="menuitem" onclick={() => onToggleOptional?.(row)}>
-									{item.is_optional ? $t('itinerary.mark_required') : $t('itinerary.mark_optional')}
-								</button>
-							</li>
-						{/if}
-						{#if row.type === 'location'}
-							<li>
-								<button type="button" role="menuitem" onclick={() => onAddAgain?.(row)}>
-									{$t('itinerary.add_again')}
-								</button>
-							</li>
-						{/if}
-						<li>
-							<button
-								type="button"
-								role="menuitem"
-								class="text-error"
-								onclick={() => onRemove?.(row)}
-							>
-								{$t('itinerary.remove_from_plan')}
-							</button>
-						</li>
-						{#if row.type === 'location' && canUnlinkPlace(collection, row, currentUserUuid)}
-							<li>
-								<button
-									type="button"
-									role="menuitem"
-									class="text-error"
-									disabled={removingFromCollection !== null}
-									aria-busy={removingFromCollection === 'this'}
-									onclick={() => onRemoveFromCollection?.(row)}
-								>
-									{#if removingFromCollection === 'this'}
-										<span class="loading loading-spinner loading-xs"></span>
-									{/if}
-									{$t('adventures.remove_from_collection')}
-								</button>
-							</li>
-						{/if}
-						{#if row.type === 'location' && onDeleteLocation && (row.object as Location | null)?.can_delete}
-							<li>
-								<button
-									type="button"
-									role="menuitem"
-									class="text-error"
-									disabled={removingFromCollection !== null || deletingLocation}
-									aria-busy={deletingLocation}
-									onclick={() => onDeleteLocation?.(row)}
-								>
-									{#if deletingLocation}
-										<span class="loading loading-spinner loading-xs"></span>
-									{/if}
-									{$t('adventures.delete_location_short')}
-								</button>
-							</li>
-						{/if}
+					{@render action(`${$t('itinerary.edit_placement')}…`, () => onEditPlacement?.(row))}
+					{#if !continuation && moveToToday !== null}
+						{@render action($t('itinerary.move_to_today'), () => onMoveToDay?.(row, moveToToday))}
 					{/if}
-				</ul>
-			</div>
+					{#if item && row.type === 'location'}
+						{@render action($t('itinerary.add_again'), () => onAddAgain?.(row))}
+					{/if}
+					{#if item && !inIdeas}
+						{@render action($t('itinerary.move_to_ideas'), () => onMoveToIdeas?.(row))}
+					{/if}
+					{#if canLeave}
+						{@render action(
+							$t(hasCompany ? 'visits.i_wasnt_there' : 'itinerary.mark_not_visited'),
+							askLeave
+						)}
+					{/if}
+					{#if onRemove}
+						<li class="my-1 h-px bg-base-300" role="separator"></li>
+						{@render action(`${$t('adventures.remove')}…`, () => onRemove(row), true)}
+					{/if}
+				{/snippet}
+			</Menu>
 		{:else if directionsHref}
 			<a
 				href={directionsHref}
@@ -942,14 +932,17 @@
 
 	<!-- Inside the row, so a drag-and-drop list still sees one element per row. -->
 	{#if editingVisit}
-		<dialog
-			class="modal"
-			aria-labelledby="{popoverId}-visit"
-			{@attach (node: HTMLDialogElement) => node.showModal()}
-			onclose={() => (editingVisit = false)}
+		<AppDialog
+			size="sm"
+			icon={Pencil}
+			title={$t('visits.add_visit_details')}
+			subtitle={name}
+			busy={savingVisit}
+			onClose={() => (editingVisit = false)}
 		>
 			<form
-				class="modal-box flex max-w-sm flex-col gap-3"
+				id="{popoverId}-visit"
+				class="flex flex-col gap-3"
 				onsubmit={(event) => {
 					event.preventDefault();
 					void saveVisit({
@@ -960,10 +953,6 @@
 					});
 				}}
 			>
-				<div>
-					<h3 id="{popoverId}-visit" class="text-lg font-bold">{$t('visits.add_visit_details')}</h3>
-					<p class="text-sm opacity-70">{name}</p>
-				</div>
 				<VisitDetailsFields
 					bind:notes={draftNotes}
 					bind:rating={draftRating}
@@ -979,33 +968,30 @@
 					<ImagePlus class="h-4 w-4" aria-hidden="true" />
 					{$t('visits.add_photos')}
 				</button>
-				<div class="modal-action mt-0">
-					<button
-						type="button"
-						class="btn btn-sm btn-ghost"
-						disabled={savingVisit}
-						onclick={() => (editingVisit = false)}
-					>
-						{$t('adventures.cancel')}
-					</button>
-					<button type="submit" class="btn btn-sm btn-primary" disabled={savingVisit}>
-						{#if savingVisit}
-							<span class="loading loading-spinner loading-xs"></span>
-						{/if}
-						{$t('notes.save')}
-					</button>
-				</div>
 			</form>
-			<!-- Inside the details dialog, which is in the top layer, so it shows above it. -->
-			{#if managingPhotos && visit}
-				<VisitPhotoDialog
-					{visit}
-					{name}
-					onchange={() => onVisitPhotos?.()}
-					onClose={() => (managingPhotos = false)}
-				/>
-			{/if}
-		</dialog>
+			{#snippet footer({ close })}
+				<button type="button" class="btn btn-outline" disabled={savingVisit} onclick={close}
+					>{$t('adventures.cancel')}</button
+				>
+				<button
+					type="submit"
+					form="{popoverId}-visit"
+					class="btn btn-primary"
+					disabled={savingVisit}
+				>
+					{#if savingVisit}<span class="loading loading-spinner loading-sm"></span>{/if}
+					{$t('notes.save')}
+				</button>
+			{/snippet}
+		</AppDialog>
+		{#if managingPhotos && visit}
+			<VisitPhotoDialog
+				{visit}
+				{name}
+				onchange={() => onVisitPhotos?.()}
+				onClose={() => (managingPhotos = false)}
+			/>
+		{/if}
 	{/if}
 	{#if confirmingLeave}
 		<LastTravelerConfirm

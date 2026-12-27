@@ -215,46 +215,45 @@ class AccountPreviewTests(PreviewBase):
 
 
 class SignedOutPreviewTests(PreviewBase):
-    """Signed out, with or without an editor guest link, each preview is refused exactly as its action is."""
+    """Signed out, with or without a guest link, each preview is refused exactly as its action is."""
 
-    # (name, real method, real path, preview path, status signed out, status with a guest link)
+    # (name, real method, real path, preview path)
     def _pairs(self):
         trip = f'/api/collections/{self.trip.id}'
         unlink = f'/api/locations/{self.hut.id}/collections/{self.trip.id}/'
         member = f'{trip}/members/{self.editor.uuid}/'
         return [
-            ('unlink', 'delete', unlink, f'{unlink}unlink-preview/', 401, 404),
-            ('delete', 'delete', f'{trip}/', f'{trip}/deletion-preview/', 401, 401),
-            ('leave', 'post', f'{trip}/leave/', f'{trip}/leave-preview/', 401, 401),
-            ('removal', 'delete', member, f'{member}removal-preview/', 401, 401),
-            ('add', 'post', f'{trip}/add-travelers/', f'{trip}/add-travelers-preview/?user_uuids={self.editor.uuid}',
-             401, 401),
+            ('unlink', 'delete', unlink, f'{unlink}unlink-preview/'),
+            ('delete', 'delete', f'{trip}/', f'{trip}/deletion-preview/'),
+            ('leave', 'post', f'{trip}/leave/', f'{trip}/leave-preview/'),
+            ('removal', 'delete', member, f'{member}removal-preview/'),
+            ('add', 'post', f'{trip}/add-travelers/', f'{trip}/add-travelers-preview/?user_uuids={self.editor.uuid}'),
         ]
 
-    def _check(self, headers, column):
+    def _check(self, headers):
         self.hut.is_public = True
         self.hut.save()
         before = (self._state(), self.trip.shared_with.count())
         self.as_anonymous()
-        for name, method, real, preview, *expected in self._pairs():
+        for name, method, real, preview in self._pairs():
             with self.subTest(name=name):
                 answer = self.client.get(preview, **headers)
-                self.assertEqual(answer.status_code, expected[column], answer.content)
+                self.assertEqual(answer.status_code, 401, answer.content)
                 for key in ('people_released', 'locations', 'visits', 'others_uploads'):
                     self.assertNotIn(key, answer.json())
                 body = {'user_uuids': [str(self.editor.uuid)]} if name == 'add' else None
                 acted = getattr(self.client, method)(real, body, format='json', **headers)
-                self.assertEqual(acted.status_code, expected[column], acted.content)
+                self.assertEqual(acted.status_code, 401, acted.content)
         self.assertEqual((self._state(), self.trip.shared_with.count()), before)
 
     def test_signed_out(self):
-        self._check({}, 0)
+        self._check({})
 
-    def test_with_an_editor_guest_link(self):
+    def test_with_a_guest_link(self):
         link = CollectionGuestLink.objects.create(collection=self.trip, role='editor')
         self.as_anonymous()
         self.assertEqual(self.client.get(f'/api/collections/{self.trip.id}/', HTTP_X_GUEST_TOKEN=link.token).status_code, 200)
-        self._check({'HTTP_X_GUEST_TOKEN': link.token}, 1)
+        self._check({'HTTP_X_GUEST_TOKEN': link.token})
 
 
 class PreviewCacheAndThrottleTests(PreviewBase):

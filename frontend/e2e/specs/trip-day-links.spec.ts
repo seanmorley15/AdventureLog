@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { createTrip, planSection } from '../support/trip';
+import { createTrip, menuEntry, planSection } from '../support/trip';
 
 /** A date `offset` days from today, typed the way the date fields expect (MM/DD/YYYY). */
 function typedDate(offset: number): string {
@@ -45,7 +45,7 @@ test.describe('links to a day of a trip', () => {
 		const day3 = planSection(page, 3);
 		await day3.scrollIntoViewIfNeeded();
 		await day3.getByRole('button', { name: 'Day actions' }).click();
-		await day3.getByRole('menuitem', { name: 'Copy link to this day' }).click();
+		await menuEntry(day3, 'Copy link to this day').click();
 		const copied = await page.evaluate(() => navigator.clipboard.readText());
 		expect(copied).toBe(`${tripUrl}?view=itinerary&day=3`);
 	});

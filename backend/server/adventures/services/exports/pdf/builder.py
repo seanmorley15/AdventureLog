@@ -36,9 +36,12 @@ def collection_pdf_for(user, collection_id, *, params, story, guest) -> tuple[by
     """
     The PDF ``user`` (or someone signed out) downloads, and its file name: the one rule for the direct
     download and the background job. A guest link shows the trip's visits, also to someone signed in,
-    who may have none of their own there.
+    who may have none of their own there, and leaves out reservation numbers as the page does.
     """
     collection = get_collection_for_pdf(collection_id)
+    if guest:
+        for lodging in collection.lodging_set.all():
+            lodging.reservation_number = None
     options = PdfOptions.from_params(params, user=user, collection=collection)
     viewer = user if user.is_authenticated and not guest else None
     pdf = build_collection_pdf(collection, story=story, options=options, viewer=viewer)

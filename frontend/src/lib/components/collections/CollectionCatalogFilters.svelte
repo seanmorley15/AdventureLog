@@ -99,7 +99,7 @@
 
 {#snippet section(icon: Snippet, title: string, body: Snippet, action?: Snippet)}
 	<div class="space-y-1.5">
-		<div class="flex items-center gap-1.5 text-xs font-semibold text-base-content/60">
+		<div class="flex items-center gap-1.5 text-xs font-semibold text-base-content/70">
 			{@render icon()}
 			<span class="flex-1">{title}</span>
 			{#if action}{@render action()}{/if}
@@ -108,9 +108,11 @@
 	</div>
 {/snippet}
 
-<section class={['rounded-2xl border border-base-300/70 bg-base-100 p-3 shadow-sm', className]}>
+<section class={['rounded-2xl border border-base-300 bg-base-100 p-3 shadow-sm', className]}>
 	<div class="flex flex-wrap items-center gap-2">
-		<label class="input input-sm flex min-w-40 flex-1 items-center gap-2 bg-base-200/60">
+		<label
+			class="input input-sm flex min-w-40 flex-1 items-center max-sm:basis-full gap-2 bg-base-200/60"
+		>
 			<Magnify class="h-4 w-4 shrink-0 opacity-60" />
 			<input
 				type="text"
@@ -131,7 +133,7 @@
 		</label>
 		{#if showCatalog}
 			<select
-				class="select select-sm w-auto bg-base-100"
+				class="select select-sm w-auto bg-base-100 max-sm:flex-1"
 				aria-label={$t('adventures.sort')}
 				bind:value={filters.sort}
 			>
@@ -150,12 +152,15 @@
 			onclick={() => (open = !open)}
 		>
 			<FilterIcon class="h-4 w-4" />
-			<span class="hidden sm:inline">{$t('adventures.filter')}</span>
+			{$t('adventures.filter')}
 			{#if advancedCount}<span class="badge badge-primary badge-xs">{advancedCount}</span>{/if}
 		</button>
 	</div>
 
-	<div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+	<!-- On a phone the chips scroll sideways, so the first location is not pushed off the screen. -->
+	<div
+		class="mt-2.5 flex items-center gap-1.5 max-sm:-mx-3 max-sm:overflow-x-auto max-sm:px-3 max-sm:[scrollbar-width:none] max-sm:*:shrink-0 sm:flex-wrap"
+	>
 		{#if counts.locations}
 			{@render chip(
 				filters.showLocations,
@@ -206,8 +211,13 @@
 			$t('adventures.planned'),
 			'info'
 		)}
-		<span class="ml-auto flex items-center gap-2 text-xs text-base-content/60">
-			{#if totalCount}<span class="whitespace-nowrap">{matchedCount}/{totalCount}</span>{/if}
+		<span class="ms-auto flex items-center gap-2 text-xs text-base-content/70">
+			{#if matchedCount !== totalCount}
+				<span class="whitespace-nowrap">
+					{matchedCount}
+					{$t('collection.of_total', { values: { total: totalCount } })}
+				</span>
+			{/if}
 			{#if !pristine}
 				<button type="button" class="btn btn-xs btn-ghost" onclick={() => filters.reset()}>
 					{$t('adventures.reset_filters')}
@@ -217,7 +227,7 @@
 	</div>
 
 	{#if open}
-		<div class="mt-3 space-y-3 border-t border-base-300/70 pt-3">
+		<div class="mt-3 space-y-3 border-t border-base-300 pt-3">
 			{#if categories.length}
 				{@render section(categoryIcon, $t('adventures.categories'), categoryBody, categoryClear)}
 			{/if}

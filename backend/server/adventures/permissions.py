@@ -1,7 +1,7 @@
 from rest_framework import permissions
 from rest_framework.exceptions import PermissionDenied
 
-from adventures.access.audience import audience_for_request, can_edit, has_guest_token, is_member
+from adventures.access.audience import audience_for_request, can_edit, is_member
 from core.visibility import can_read_published
 
 class IsOwnerOrReadOnly(permissions.BasePermission):
@@ -63,8 +63,8 @@ class IsOwnerOrSharedWithFullAccess(permissions.BasePermission):
     Records reached through a collection follow that collection's audience.
 
     - Owners of the record have full access.
-    - Collection owners, editors, and guest editors can change records in it.
-    - Viewers and guest viewers can read them and change nothing.
+    - Collection owners and editors can change records in it.
+    - Viewers and guest links can read them and change nothing.
     - ``is_public`` still opens a location (its own page) and records that are
       not in a collection. It does not open lodging, transport, notes, or
       checklists that belong to a collection, and it never grants a write.
@@ -154,12 +154,10 @@ class IsOwnerOrSharedWithFullAccess(permissions.BasePermission):
                 obj.shared_with.filter(id=user.id).exists())
 
     def has_permission(self, request, view):
-        # Authenticated users, anonymous reads, and requests carrying a live guest link.
+        # Changing anything needs an account; a guest link only reads.
         # Object permissions decide the rest.
         return (request.user and request.user.is_authenticated) or \
-               request.method in permissions.SAFE_METHODS or \
-               has_guest_token(request)
-    
+               request.method in permissions.SAFE_METHODS
 
 class ContentImagePermission(IsOwnerOrSharedWithFullAccess):
     """

@@ -1,12 +1,18 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { pickPointOnMap } from '../support/locations';
-import { expectNewCollectionPage, openNewCollection, planSection, typeDate } from '../support/trip';
+import {
+	expectNewCollectionPage,
+	menuEntry,
+	openNewCollection,
+	planSection,
+	typeDate
+} from '../support/trip';
 
 /** Choose a zone in the TimezoneSelector labelled `label`. */
 async function chooseZone(page: Page, scope: Locator, label: string, zone: string) {
 	await scope.getByRole('button', { name: label }).click();
-	await page.getByPlaceholder('Search timezone').fill(zone);
+	await page.getByPlaceholder('Search time zones').fill(zone);
 	await page.getByRole('option', { name: zone, exact: true }).click();
 }
 
@@ -20,9 +26,10 @@ test.describe('trip time zone', () => {
 		const form = await openNewCollection(page);
 		await form.getByRole('textbox', { name: 'Name*' }).fill(name);
 		await form.getByRole('button', { name: 'Trip' }).click();
-		await typeDate(form.getByRole('textbox', { name: 'Start Date' }), '04/01/2027');
-		await typeDate(form.getByRole('textbox', { name: 'End Date' }), '04/03/2027');
+		await typeDate(form.getByRole('textbox', { name: 'Start date' }), '04/01/2027');
+		await typeDate(form.getByRole('textbox', { name: 'End date' }), '04/03/2027');
 		// The trip's zone starts as this browser's.
+		await form.getByText('More options').click();
 		const tripZone = form.getByRole('button', { name: 'Trip time zone' });
 		await expect(tripZone).toContainText('America/New_York');
 		await chooseZone(page, form, 'Trip time zone', 'Asia/Tokyo');
@@ -33,8 +40,8 @@ test.describe('trip time zone', () => {
 		await expectNewCollectionPage(page, name);
 		const day1 = planSection(page, 1);
 		await day1.getByRole('button', { name: 'Add', exact: true }).click();
-		await day1.getByRole('menuitem', { name: 'Lodging', exact: true }).click();
-		const stay = page.getByRole('dialog').filter({ hasText: 'New Lodging' });
+		await menuEntry(day1, 'Lodging').click();
+		const stay = page.getByRole('dialog').filter({ hasText: 'New lodging' });
 		await pickPointOnMap(page, stay);
 		await stay.getByRole('button', { name: 'Continue' }).click();
 		// The zone picker shows for timed stays.

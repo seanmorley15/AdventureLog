@@ -45,6 +45,8 @@ export type CalendarExtendedProps = {
 	timezoneMode?: CalendarTimezoneMode;
 	isAllDay: boolean;
 	formattedStart: string;
+	/** The start's time and zone, without the day. None for an all-day event. */
+	formattedTime?: string;
 	formattedEnd: string;
 	// The time-grid block's label when its end is on another clock than its start.
 	gridTimeText?: string;
@@ -71,13 +73,6 @@ export type CalendarDisplayEvent = {
 export type CalendarEventFilters = {
 	search: string;
 	types: Set<CalendarEventType>;
-};
-
-export type CalendarStats = {
-	total: number;
-	byType: Record<CalendarEventType, number>;
-	upcoming: number;
-	thisMonth: number;
 };
 
 export type CalendarViewMode = 'dayGridMonth' | 'timeGridWeek' | 'agenda';

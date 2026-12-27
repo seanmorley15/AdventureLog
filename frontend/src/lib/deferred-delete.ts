@@ -61,7 +61,7 @@ export function deferredDelete<T extends { id: string }>(options: DeferredDelete
 		if (hidden.has(item.id)) return;
 		hidden.add(item.id);
 		const restore = options.hide(item);
-		const toastId = addToast('info', options.message(), undefined, {
+		const toastId = addToast('success', options.message(), undefined, {
 			label: options.undoLabel(),
 			run: () => undo(item.id),
 			onExpire: () => void send(item.id)

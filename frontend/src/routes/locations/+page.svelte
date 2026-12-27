@@ -1,23 +1,33 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import LocationCard from '#lib/components/cards/LocationCard.svelte';
 	import CategoryFilterDropdown from '#lib/components/CategoryFilterDropdown.svelte';
 	import CategoryModal from '#lib/components/CategoryModal.svelte';
 	import { createEmptyLocation } from '#lib/location-draft.js';
-	import type { Location } from '#lib/types.js';
+	import type { Location, Visit } from '#lib/types.js';
 	import { t } from 'svelte-i18n';
+	import { SvelteSet } from 'svelte/reactivity';
+	import CollectionPicker from '#lib/components/collections/CollectionPicker.svelte';
+	import SelectableCard from '#lib/components/collections/SelectableCard.svelte';
+	import SelectionBar from '#lib/components/collections/SelectionBar.svelte';
 
 	import Plus from '~icons/mdi/plus';
-	import Sort from '~icons/mdi/sort';
-	import Filter from '~icons/mdi/filter-variant';
 	import Eye from '~icons/mdi/eye';
 	import Calendar from '~icons/mdi/calendar';
+	import Magnify from '~icons/mdi/magnify';
+	import Filter from '~icons/mdi/filter-variant';
+	import Sort from '~icons/mdi/sort';
 	import Tag from '~icons/mdi/tag';
-	import Clear from '~icons/mdi/close';
+	import CheckboxMultiple from '~icons/mdi/checkbox-multiple-marked-outline';
 	import Compass from '~icons/mdi/compass';
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
+	import FilterSection from '#lib/components/shared/FilterSection.svelte';
+	import ListPage from '#lib/components/shared/ListPage.svelte';
+	import SegmentedControl from '#lib/components/shared/SegmentedControl.svelte';
 	import { defaultSortDirection } from '#lib/locations/sort.js';
+	import AddVisitDialog from '#lib/components/locations/AddVisitDialog.svelte';
 	import NewLocationModal from '#lib/components/locations/LocationModal.svelte';
 
 	interface Props {
@@ -27,6 +37,7 @@
 	let { data }: Props = $props();
 
 	const resultsPerPage = 25;
+	let resultsList: HTMLElement | undefined = $state();
 
 	let adventures: Location[] = $state([]);
 	let count = $derived(data?.props?.count ?? 0);
@@ -87,7 +98,6 @@
 	let isLocationModalOpen: boolean = $state(false);
 	let locationModalInitialStep: 'visits' | null = $state(null);
 	let editingLocationId: string | null = $state(null);
-	let sidebarOpen = $state(false);
 
 	type LocationFilterOverrides = {
 		types?: string;
@@ -182,6 +192,21 @@
 		const target = `${url.pathname}${url.search}`;
 		await goto(target, { reset: false });
 		await invalidate('locations:list');
+		// The new page opens at its first card, not where the last one was left.
+		await tick();
+		resultsList?.focus({ preventScroll: true });
+		resultsList?.scrollIntoView({ block: 'start' });
+	}
+
+	/** The card says Visited at once; the reload brings the counts and rating. */
+	function visitAdded(event: CustomEvent<{ locationId: string; visit: Visit }>) {
+		const { locationId, visit } = event.detail;
+		if (visit.you_went) {
+			adventures = adventures.map((adventure) =>
+				adventure.id === locationId ? { ...adventure, is_visited: true } : adventure
+			);
+		}
+		void refreshAfterEdit();
 	}
 
 	function deleteAdventure(event: CustomEvent<string>) {
@@ -226,22 +251,21 @@
 		isLocationModalOpen = true;
 	}
 
-	// Links elsewhere (the dashboard's "Add location") open the form here with ?new=1.
+	/** The form was opened to note a visit, which is asked for once the location is saved. */
+	let visitNext = $state(false);
+	let addingVisitTo: Location | null = $state(null);
+
+	// Links elsewhere (the dashboard's "Add location") open the form here with ?new=1, and
+	// "I've been here" with ?new=visited when it is a new one.
 	$effect(() => {
-		if (page.url.searchParams.get('new') !== '1') return;
+		const what = page.url.searchParams.get('new');
+		if (what !== '1' && what !== 'visited') return;
 		untrack(openCreateForm);
+		visitNext = what === 'visited';
 		const url = new URL(page.url.href);
 		url.searchParams.delete('new');
 		void goto(`${url.pathname}${url.search}`, { replace: true, reset: false });
 	});
-
-	function toggleSidebar() {
-		sidebarOpen = !sidebarOpen;
-	}
-
-	function getVisitedCount() {
-		return data?.props?.visitedCount ?? 0;
-	}
 
 	// Filters that narrow the list; sorting is not one of them.
 	let activeFilterCount = $derived(
@@ -253,6 +277,49 @@
 			(isVisitedFilter !== 'all' ? 1 : 0) +
 			(includeCollections ? 0 : 1)
 	);
+
+	// Select mode: tick locations, on as many pages as you like, then add them all to a collection.
+	let selecting = $state(false);
+	let addingToCollection = $state(false);
+	const selected = new SvelteSet<string>();
+	/** What an add left behind, once one was tried: it stays picked when the picker closes. */
+	let notAdded: string[] | null = null;
+
+	function toggleSelecting() {
+		selecting = !selecting;
+		selected.clear();
+	}
+
+	function toggleSelected(id: string) {
+		if (!selected.delete(id)) selected.add(id);
+	}
+
+	function pickerClosed() {
+		addingToCollection = false;
+		if (!notAdded) return;
+		selected.clear();
+		for (const id of notAdded) selected.add(id);
+		if (selected.size === 0) selecting = false;
+		notAdded = null;
+		void refreshAfterEdit();
+	}
+
+	// Another filter shows other locations: none may stay picked out of sight.
+	const filterKey = $derived(
+		JSON.stringify([
+			searchText,
+			countryFilter,
+			regionFilter,
+			categoryTypes,
+			ownershipFilter,
+			isVisitedFilter,
+			includeCollections
+		])
+	);
+	$effect(() => {
+		void filterKey;
+		untrack(() => selected.clear());
+	});
 
 	async function clearFilters() {
 		const url = new URL(page.url.href);
@@ -271,21 +338,21 @@
 		await goto(`${url.pathname}${url.search}`, { reset: false });
 		await invalidate('locations:list');
 	}
-
-	function getPlannedCount() {
-		return data?.props?.plannedCount ?? 0;
-	}
 </script>
 
 <svelte:head>
-	<title>{$t('locations.locations')}</title>
 	<meta name="description" content="View your completed and planned adventures." />
 </svelte:head>
 
 {#if isLocationModalOpen}
 	<NewLocationModal
+		on:create={(event) => {
+			// Not when the visit was already added in the form.
+			if (visitNext && !event.detail.visits?.length) addingVisitTo = event.detail;
+		}}
 		on:close={() => {
 			isLocationModalOpen = false;
+			visitNext = false;
 			locationModalInitialStep = null;
 			refreshAfterEdit();
 		}}
@@ -293,6 +360,24 @@
 		locationToEdit={adventureToEdit}
 		bind:location={locationBeingUpdated}
 		initialStep={locationModalInitialStep}
+	/>
+{/if}
+
+{#if addingVisitTo}
+	<AddVisitDialog
+		location={addingVisitTo}
+		currentUserUuid={data.user.uuid}
+		onadded={() => void refreshAfterEdit()}
+		onclose={() => (addingVisitTo = null)}
+	/>
+{/if}
+
+{#if addingToCollection}
+	<CollectionPicker
+		locationIds={[...selected]}
+		locationName={$t('collection.n_selected', { values: { count: selected.size } })}
+		onadded={(failed) => (notAdded = failed)}
+		onclose={pickerClosed}
 	/>
 {/if}
 
@@ -305,348 +390,237 @@
 	/>
 {/if}
 
-<div class="min-h-screen bg-gradient-to-br from-base-200 via-base-100 to-base-200">
-	<div class="drawer lg:drawer-open">
-		<input id="my-drawer" type="checkbox" class="drawer-toggle" bind:checked={sidebarOpen} />
-
-		<div class="drawer-content">
-			<!-- Header Section -->
-			<div class="sticky top-0 z-30 bg-base-100/80 backdrop-blur-lg border-b border-base-300">
-				<div class="container mx-auto px-6 py-4">
-					<div class="flex items-center justify-between">
-						<div class="flex items-center gap-4">
-							<button class="btn btn-ghost btn-square lg:hidden" onclick={toggleSidebar}>
-								<Filter class="w-5 h-5" />
-							</button>
-							<div class="flex items-center gap-3">
-								<div class="p-2 bg-primary/10 rounded-xl">
-									<Compass class="w-8 h-8 text-primary" />
-								</div>
-								<div>
-									<h1 class="text-3xl font-bold bg-clip-text text-primary">
-										{$t('locations.my_locations')}
-									</h1>
-									<p class="text-sm text-base-content/60">
-										{count}
-										{$t('locations.locations')} • {getVisitedCount()}
-										{$t('adventures.visited')} • {getPlannedCount()}
-										{$t('adventures.planned')}
-									</p>
-								</div>
-							</div>
-						</div>
-
-						<!-- Quick Stats -->
-						<div class="hidden md:flex items-center gap-3">
-							<div class="stats stats-horizontal bg-base-200/50 border border-base-300/50">
-								<div class="stat py-2 px-4">
-									<div class="stat-figure text-primary">
-										<Eye class="w-5 h-5" />
-									</div>
-									<div class="stat-title text-xs">{$t('adventures.visited')}</div>
-									<div class="stat-value text-lg">{getVisitedCount()}</div>
-								</div>
-								<div class="stat py-2 px-4">
-									<div class="stat-figure text-secondary">
-										<Calendar class="w-5 h-5" />
-									</div>
-									<div class="stat-title text-xs">{$t('adventures.planned')}</div>
-									<div class="stat-value text-lg">{getPlannedCount()}</div>
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Main Content -->
-			<div class="container mx-auto px-6 py-8">
-				{#if adventures.length === 0}
-					<div class="flex flex-col items-center justify-center py-16">
-						<div class="p-6 bg-base-200/50 rounded-2xl mb-6">
-							<Compass class="w-16 h-16 text-base-content/30" />
-						</div>
-						{#if activeFilterCount > 0}
-							<h3 class="text-xl font-semibold text-base-content/70 mb-2">
-								{$t('adventures.no_matches')}
-							</h3>
-							<button class="btn btn-primary btn-wide mt-6 gap-2" onclick={clearFilters}>
-								{$t('worldtravel.clear_filters')}
-							</button>
-						{:else}
-							<h3 class="text-xl font-semibold text-base-content/70 mb-2">
-								{$t('adventures.no_locations_found')}
-							</h3>
-							<p class="text-base-content/50 text-center max-w-md">
-								{$t('adventures.no_adventures_message')}
-							</p>
-							<button class="btn btn-primary btn-wide mt-6 gap-2" onclick={openCreateForm}>
-								<Plus class="w-5 h-5" />
-								{$t('adventures.create_location')}
-							</button>
-						{/if}
-					</div>
-				{:else}
-					<!-- Adventures Grid -->
-					<div
-						class="grid grid-cols-1 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6"
-					>
-						{#each adventures as adventure (adventure.id)}
-							<LocationCard
-								user={data.user}
-								{adventure}
-								isEditLoading={editingLocationId === adventure.id}
-								on:delete={deleteAdventure}
-								on:edit={editAdventure}
-								on:editVisits={editVisits}
-								on:duplicate={(e) => {
-									// Add the new location to the beginning of the list
-									adventures = [e.detail, ...adventures];
-								}}
-							/>
-						{/each}
-					</div>
-
-					<!-- Pagination -->
-					{#if totalPages > 1}
-						<div class="flex justify-center mt-12">
-							<div class="join bg-base-100 shadow-lg rounded-2xl p-2">
-								{#each Array.from({ length: totalPages }, (_, i) => i + 1) as page}
-									<button
-										class="join-item btn btn-sm {currentPage === page
-											? 'btn-primary'
-											: 'btn-ghost'}"
-										onclick={() => handleChangePage(page)}
-									>
-										{page}
-									</button>
-								{/each}
-							</div>
-						</div>
-					{/if}
-				{/if}
-			</div>
+<ListPage
+	title={$t('locations.my_locations')}
+	icon={Compass}
+	subtitle={$t('locations.count', { values: { count } })}
+	stats={[
+		{
+			label: $t('adventures.visited'),
+			value: data?.props?.visitedCount ?? 0,
+			icon: Eye,
+			tone: 'text-primary'
+		},
+		{
+			label: $t('adventures.planned'),
+			value: data?.props?.plannedCount ?? 0,
+			icon: Calendar,
+			tone: 'text-secondary'
+		}
+	]}
+	{filters}
+	filterCount={activeFilterCount}
+	resultCount={count}
+	onClearFilters={clearFilters}
+	{actions}
+	add={selecting
+		? undefined
+		: { label: $t('adventures.create_new_location'), onclick: openCreateForm }}
+>
+	{#if adventures.length === 0}
+		{#if activeFilterCount > 0}
+			<EmptyState icon={Compass} title={$t('adventures.no_matches')}>
+				<button class="btn btn-primary" onclick={clearFilters}>
+					{$t('worldtravel.clear_filters')}
+				</button>
+			</EmptyState>
+		{:else}
+			<EmptyState
+				icon={Compass}
+				title={$t('adventures.no_locations_found')}
+				text={$t('adventures.no_adventures_message')}
+			>
+				<button class="btn btn-primary" onclick={openCreateForm}>
+					<Plus class="h-5 w-5" />
+					{$t('adventures.create_location')}
+				</button>
+			</EmptyState>
+		{/if}
+	{:else}
+		<div
+			bind:this={resultsList}
+			tabindex="-1"
+			class="grid scroll-mt-24 grid-cols-1 gap-4 outline-none sm:grid-cols-2 sm:gap-6 xl:grid-cols-3 2xl:grid-cols-4"
+		>
+			{#each adventures as adventure (adventure.id)}
+				<SelectableCard
+					{selecting}
+					checked={selected.has(adventure.id)}
+					name={adventure.name}
+					ontoggle={() => toggleSelected(adventure.id)}
+				>
+					<LocationCard
+						user={data.user}
+						{adventure}
+						isEditLoading={editingLocationId === adventure.id}
+						on:delete={deleteAdventure}
+						on:edit={editAdventure}
+						on:editVisits={editVisits}
+						on:visitAdded={visitAdded}
+						on:duplicate={(e) => {
+							// Add the new location to the beginning of the list
+							adventures = [e.detail, ...adventures];
+						}}
+					/>
+				</SelectableCard>
+			{/each}
 		</div>
 
-		<!-- Sidebar -->
-		<div class="drawer-side z-50">
-			<label
-				for="my-drawer"
-				class="drawer-overlay lg:hidden"
-				class:pointer-events-none={!sidebarOpen}
-				aria-hidden={!sidebarOpen}
-			></label>
-			<div class="w-80 min-h-full bg-base-100 shadow-2xl">
-				<div class="p-6">
-					<div class="flex items-center gap-3 mb-8">
-						<div class="p-2 bg-primary/10 rounded-lg">
-							<Sort class="w-6 h-6 text-primary" />
-						</div>
-						<h2 class="text-xl font-bold">{$t('adventures.filters_and_sort')}</h2>
-					</div>
+		<!-- Pagination -->
+		{#if totalPages > 1}
+			<nav class="mt-8 flex items-center justify-center gap-2" aria-label={$t('adventures.pages')}>
+				<button
+					type="button"
+					class="btn"
+					disabled={currentPage <= 1}
+					onclick={() => handleChangePage(currentPage - 1)}
+				>
+					{$t('adventures.previous')}
+				</button>
+				<span class="px-2 text-sm whitespace-nowrap">
+					{$t('adventures.page_n_of_total', {
+						values: { n: currentPage, total: totalPages }
+					})}
+				</span>
+				<button
+					type="button"
+					class="btn"
+					disabled={currentPage >= totalPages}
+					onclick={() => handleChangePage(currentPage + 1)}
+				>
+					{$t('adventures.next')}
+				</button>
+			</nav>
+		{/if}
+	{/if}
 
-					<div class="location-filters">
-						<div class="card bg-base-200/50 p-4 mb-4">
-							<form onsubmit={submitSearch} class="mb-4">
-								<input
-									type="search"
-									name="q"
-									class="input input-sm w-full"
-									placeholder={$t('map.search_locations')}
-									aria-label={$t('map.search_locations')}
-									value={searchText}
-								/>
-							</form>
-							<select
-								class="select select-sm w-full"
-								aria-label={$t('adventures.country_filter')}
-								value={countryFilter}
-								onchange={(e) => updateCountryFilter(e.currentTarget.value)}
-							>
-								<option value="">{$t('adventures.all_countries')}</option>
-								{#each countries as c (c.country_code)}
-									<option value={c.country_code}>{c.name}</option>
-								{/each}
-							</select>
-						</div>
-
-						<div class="card bg-base-200/50 p-4 mb-4">
-							<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
-								<Tag class="w-5 h-5" />
-								{$t('adventures.categories')}
-							</h3>
-							<CategoryFilterDropdown
-								types={categoryTypes}
-								refreshKey={categoriesVersion}
-								on:change={onCategoryChange}
-							/>
-							<button
-								type="button"
-								onclick={() => (is_category_modal_open = true)}
-								class="btn btn-outline btn-sm w-full mt-2 gap-2"
-							>
-								<Tag class="w-4 h-4" />
-								{$t('categories.manage_categories')}
-							</button>
-						</div>
-
-						<div class="card bg-base-200/50 p-4 mb-4">
-							<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
-								<Filter class="w-5 h-5" />
-								{$t('adventures.show')}
-							</h3>
-							<div class="mb-4 last:mb-0">
-								<p class="text-sm font-medium mb-2">{$t('adventures.ownership_filter')}</p>
-								<div
-									class="join w-full"
-									role="group"
-									aria-label={$t('adventures.ownership_filter')}
-								>
-									<button
-										type="button"
-										class="join-item btn btn-sm flex-1 {ownershipFilter === 'all'
-											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
-										onclick={() => updateOwnershipFilter('all')}
-									>
-										{$t('adventures.all')}
-									</button>
-									<button
-										type="button"
-										class="join-item btn btn-sm flex-1 {ownershipFilter === 'owned'
-											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
-										onclick={() => updateOwnershipFilter('owned')}
-									>
-										{$t('adventures.ownership_owned')}
-									</button>
-									<button
-										type="button"
-										class="join-item btn btn-sm flex-1 {ownershipFilter === 'shared'
-											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
-										onclick={() => updateOwnershipFilter('shared')}
-									>
-										{$t('adventures.ownership_shared')}
-									</button>
-								</div>
-							</div>
-							<div class="mb-4 last:mb-0">
-								<p class="text-sm font-medium mb-2">{$t('adventures.status_filter')}</p>
-								<div class="join w-full" role="group" aria-label={$t('adventures.status_filter')}>
-									<button
-										type="button"
-										class="join-item btn btn-sm flex-1 {isVisitedFilter === 'all'
-											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
-										onclick={() => updateVisitedFilter('all')}
-									>
-										{$t('adventures.all')}
-									</button>
-									<button
-										type="button"
-										class="join-item btn btn-sm flex-1 {isVisitedFilter === 'true'
-											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
-										onclick={() => updateVisitedFilter('true')}
-									>
-										{$t('adventures.visited')}
-									</button>
-									<button
-										type="button"
-										class="join-item btn btn-sm flex-1 {isVisitedFilter === 'false'
-											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
-										onclick={() => updateVisitedFilter('false')}
-									>
-										{$t('adventures.status_planned')}
-									</button>
-								</div>
-							</div>
-
-							<label class="filter-option">
-								<input
-									type="checkbox"
-									id="include_collections"
-									class="checkbox checkbox-primary"
-									checked={includeCollections}
-									onchange={(e) => updateIncludeCollections(e.currentTarget.checked)}
-								/>
-								<span class="text-sm leading-snug min-w-0"
-									>{$t('adventures.collection_locations')}</span
-								>
-							</label>
-						</div>
-
-						<div class="card bg-base-200/50 p-4 mb-4">
-							<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
-								<Sort class="w-5 h-5" />
-								{$t('adventures.sort')}
-							</h3>
-							<div class="space-y-3">
-								<select
-									class="select select-sm w-full"
-									aria-label={$t('adventures.order_by')}
-									value={orderBy}
-									onchange={(e) =>
-										updateSort(e.currentTarget.value, defaultSortDirection(e.currentTarget.value))}
-								>
-									<option value="updated_at">{$t('adventures.updated')}</option>
-									<option value="name">{$t('adventures.name')}</option>
-									<option value="date">{$t('adventures.date')}</option>
-									<option value="rating">{$t('adventures.rating')}</option>
-									<option value="created_at">{$t('adventures.created')}</option>
-								</select>
-								<div class="join w-full" role="group" aria-label={$t('adventures.order_direction')}>
-									<button
-										type="button"
-										class="join-item btn btn-sm flex-1 {orderDirection === 'asc'
-											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
-										onclick={() => updateSort(orderBy, 'asc')}
-									>
-										{$t('adventures.ascending')}
-									</button>
-									<button
-										type="button"
-										class="join-item btn btn-sm flex-1 {orderDirection === 'desc'
-											? 'btn-primary shadow-md'
-											: 'btn-ghost text-base-content/60'}"
-										onclick={() => updateSort(orderBy, 'desc')}
-									>
-										{$t('adventures.descending')}
-									</button>
-								</div>
-							</div>
-						</div>
-
-						<button
-							type="button"
-							class="btn btn-ghost w-full gap-2"
-							disabled={activeFilterCount === 0}
-							onclick={clearFilters}
-						>
-							<Clear class="w-4 h-4" />
-							{$t('worldtravel.clear_all_filters')}
-							{#if activeFilterCount > 0}
-								<span class="badge badge-sm badge-primary">{activeFilterCount}</span>
-							{/if}
-						</button>
-					</div>
-				</div>
-			</div>
+	{#if selecting}
+		<div class="sticky bottom-[calc(1rem+var(--dock-h))] z-20 mt-6">
+			<SelectionBar
+				count={selected.size}
+				onselectall={() => adventures.forEach((adventure) => selected.add(adventure.id))}
+				selectAllLabel={totalPages > 1 ? $t('collection.select_page') : undefined}
+				onadd={() => (addingToCollection = true)}
+				oncancel={toggleSelecting}
+			/>
 		</div>
-	</div>
+	{/if}
+</ListPage>
 
-	<!-- Floating Action Button: one thing to create here, so it opens the form. -->
-	<div class="fixed bottom-6 right-6 z-[999]">
+{#snippet actions()}
+	{#if adventures.length > 0}
 		<button
 			type="button"
-			aria-label={$t('adventures.create_new_location')}
-			class="btn btn-primary btn-circle w-16 h-16 shadow-2xl hover:shadow-primary/25 transition-all duration-200"
-			onclick={openCreateForm}
+			class="btn btn-outline btn-sm bg-base-100 max-lg:px-2.5"
+			aria-pressed={selecting}
+			aria-label={$t('collection.select_locations')}
+			title={$t('collection.select_locations')}
+			onclick={toggleSelecting}
 		>
-			<Plus class="w-8 h-8" />
+			<CheckboxMultiple class="h-5 w-5" />
+			<span class="max-lg:hidden">{$t('collection.select_locations')}</span>
 		</button>
-	</div>
-</div>
+	{/if}
+{/snippet}
+
+{#snippet filters()}
+	<FilterSection title={$t('navbar.search')} icon={Magnify}>
+		<form onsubmit={submitSearch}>
+			<input
+				type="search"
+				name="q"
+				class="input w-full"
+				placeholder={$t('map.search_locations')}
+				aria-label={$t('map.search_locations')}
+				value={searchText}
+			/>
+		</form>
+		<select
+			class="select w-full"
+			aria-label={$t('adventures.country_filter')}
+			value={countryFilter}
+			onchange={(e) => updateCountryFilter(e.currentTarget.value)}
+		>
+			<option value="">{$t('adventures.all_countries')}</option>
+			{#each countries as c (c.country_code)}
+				<option value={c.country_code}>{c.name}</option>
+			{/each}
+		</select>
+	</FilterSection>
+
+	<FilterSection title={$t('adventures.categories')} icon={Tag}>
+		<CategoryFilterDropdown
+			types={categoryTypes}
+			refreshKey={categoriesVersion}
+			on:change={onCategoryChange}
+		/>
+		<button
+			type="button"
+			onclick={() => (is_category_modal_open = true)}
+			class="btn btn-outline btn-sm w-full"
+		>
+			<Tag class="h-4 w-4" />
+			{$t('categories.manage_categories')}
+		</button>
+	</FilterSection>
+
+	<FilterSection title={$t('adventures.show')} icon={Filter}>
+		<p class="mb-2 text-sm font-medium">{$t('adventures.ownership_filter')}</p>
+		<SegmentedControl
+			label={$t('adventures.ownership_filter')}
+			options={[
+				{ value: 'all', label: $t('adventures.all') },
+				{ value: 'owned', label: $t('adventures.ownership_owned') },
+				{ value: 'shared', label: $t('adventures.ownership_shared') }
+			]}
+			value={ownershipFilter}
+			onChange={updateOwnershipFilter}
+		/>
+		<p class="mb-2 text-sm font-medium">{$t('adventures.status_filter')}</p>
+		<SegmentedControl
+			label={$t('adventures.status_filter')}
+			options={[
+				{ value: 'all', label: $t('adventures.all') },
+				{ value: 'true', label: $t('adventures.visited') },
+				{ value: 'false', label: $t('adventures.status_planned') }
+			]}
+			value={isVisitedFilter}
+			onChange={updateVisitedFilter}
+		/>
+		<label class="filter-option mt-2">
+			<input
+				type="checkbox"
+				id="include_collections"
+				class="checkbox checkbox-primary"
+				checked={includeCollections}
+				onchange={(e) => updateIncludeCollections(e.currentTarget.checked)}
+			/>
+			<span class="min-w-0 text-sm leading-snug">{$t('adventures.collection_locations')}</span>
+		</label>
+	</FilterSection>
+
+	<FilterSection title={$t('adventures.sort')} icon={Sort}>
+		<select
+			class="select w-full"
+			aria-label={$t('adventures.order_by')}
+			value={orderBy}
+			onchange={(e) =>
+				updateSort(e.currentTarget.value, defaultSortDirection(e.currentTarget.value))}
+		>
+			<option value="updated_at">{$t('adventures.updated')}</option>
+			<option value="name">{$t('adventures.name')}</option>
+			<option value="date">{$t('adventures.date')}</option>
+			<option value="rating">{$t('adventures.rating')}</option>
+			<option value="created_at">{$t('adventures.created')}</option>
+		</select>
+		<SegmentedControl
+			label={$t('adventures.order_direction')}
+			options={[
+				{ value: 'asc', label: $t('adventures.ascending') },
+				{ value: 'desc', label: $t('adventures.descending') }
+			]}
+			value={orderDirection}
+			onChange={(direction) => updateSort(orderBy, direction)}
+		/>
+	</FilterSection>
+{/snippet}

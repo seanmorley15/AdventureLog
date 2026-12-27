@@ -79,6 +79,10 @@ class GuestLinkPdfTests(TempMedia, BookFixtureMixin, TestCase):
             self.assertNotIn('Travelers', text)
             self.assertNotIn('Sam', text)
 
+    def test_the_guest_copy_leaves_out_reservation_numbers(self):
+        for text in self._texts(self.make_trip()):
+            self.assertNotIn('HDM-48213', text)
+
     def test_a_guest_who_makes_it_in_the_background_gets_the_same(self):
         trip = self.make_trip()
         self._visit(self.eiffel, utc(2026, 6, 12, 10), 4, collection=trip)
@@ -86,7 +90,7 @@ class GuestLinkPdfTests(TempMedia, BookFixtureMixin, TestCase):
         link = CollectionGuestLink.objects.create(collection=trip, role='viewer')
         text = background_pdf_text(self, self.stranger, trip, HTTP_X_GUEST_TOKEN=link.token)
         self.assertIn('Visited Jun 12', text)
-        self.assertIn('HDM-48213', text)
+        self.assertNotIn('HDM-48213', text)
         self.assertNotIn('Visited Mar 03', text)
 
     def test_a_signed_in_guest_reads_distances_in_their_own_units(self):

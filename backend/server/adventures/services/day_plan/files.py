@@ -162,6 +162,18 @@ def blocking_file_count(day):
     return len(activities) + len(trails) + len(photos)
 
 
+def days_with_files(days):
+    """The ids of the ``days`` that have an activity, a trail or a photo of their own."""
+    ids = [day.pk for day in days]
+    return {
+        *Activity.objects.filter(day__in=ids).values_list('day_id', flat=True),
+        *Trail.objects.filter(day__in=ids).values_list('day_id', flat=True),
+        *ContentImage.objects.filter(
+            content_type=_content_type(CollectionItineraryDay), object_id__in=ids
+        ).values_list('object_id', flat=True),
+    }
+
+
 def move_blocking_files(day, destination, target_day, collection):
     """Move this day's own files onto another day, or into Ideas."""
     activities, trails, photos = blocking_day_files(day)

@@ -7,6 +7,7 @@
 	import NoteCard from '#lib/components/cards/NoteCard.svelte';
 	import ChecklistCard from '#lib/components/cards/ChecklistCard.svelte';
 	import CollectionCatalogFilters from './CollectionCatalogFilters.svelte';
+	import SelectableCard from './SelectableCard.svelte';
 	import SelectionBar from './SelectionBar.svelte';
 	import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
 	import CollectionPicker from './CollectionPicker.svelte';
@@ -16,6 +17,8 @@
 	import CheckboxMultipleMarkedOutline from '~icons/mdi/checkbox-multiple-marked-outline';
 	import ClipboardList from '~icons/mdi/clipboard-list';
 	import MapMarker from '~icons/mdi/map-marker';
+	import LinkVariant from '~icons/mdi/link-variant';
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import Plus from '~icons/mdi/plus';
 	import Airplane from '~icons/mdi/airplane';
 	import Bed from '~icons/mdi/bed';
@@ -60,6 +63,8 @@
 		showMapToggles?: boolean;
 		/** Opens the create flow for a type; the "new" buttons only show when this is set. */
 		onAdd?: (type: AddType) => void;
+		/** Opens the picker for items already in the account; offered beside "new" in an empty collection. */
+		onAddExisting?: () => void;
 		/** Editors only: shows "Select" for taking several locations out of, or into, collections. */
 		canSelect?: boolean;
 		/**
@@ -80,6 +85,7 @@
 		filters = new CatalogFilters(),
 		showMapToggles = false,
 		onAdd,
+		onAddExisting,
 		canSelect = false,
 		preselect,
 		onpreselectconsumed,
@@ -452,9 +458,20 @@
 	);
 </script>
 
+{#snippet countBadge(shown: number, total: number)}
+	<span class="badge badge-sm bg-base-100 font-medium">
+		{shown}
+		{#if shown !== total}{$t('collection.of_total', { values: { total } })}{/if}
+	</span>
+{/snippet}
+
 {#snippet addButton(type: AddType, label: string)}
 	{#if onAdd}
-		<button type="button" class="btn btn-ghost btn-sm gap-1" onclick={() => onAdd(type)}>
+		<button
+			type="button"
+			class="btn btn-ghost btn-sm gap-1 max-sm:hidden"
+			onclick={() => onAdd(type)}
+		>
 			<Plus class="h-4 w-4" />
 			{label}
 		</button>
@@ -462,50 +479,53 @@
 {/snippet}
 
 <div class="space-y-4 pb-24">
-	<CollectionCatalogFilters
-		{filters}
-		{collection}
-		{showMapToggles}
-		showDayNumbers={showMapToggles}
-		showCatalog
-		{matchedCount}
-		{totalCount}
-	/>
+	{#if hasItems}
+		<CollectionCatalogFilters
+			{filters}
+			{collection}
+			{showMapToggles}
+			showDayNumbers={showMapToggles}
+			showCatalog
+			{matchedCount}
+			{totalCount}
+		/>
+	{/if}
 
 	{#if !hasItems}
-		<section class="card bg-base-200 shadow-xl">
-			<div class="card-body p-4 sm:p-5">
-				<p
-					class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
-				>
-					{$t('collections.no_items')}
-				</p>
+		<section class="card border border-base-300 bg-base-200">
+			<EmptyState compact icon={MapMarker} title={$t('collections.no_items')}>
 				{#if onAdd}
-					<button
-						type="button"
-						class="btn btn-primary btn-sm mx-auto gap-1"
-						onclick={() => onAdd('location')}
-					>
-						<Plus class="h-4 w-4" />
-						{$t('collection.new_location')}
-					</button>
+					<div class="flex flex-wrap justify-center gap-2">
+						{#if onAddExisting}
+							<button type="button" class="btn btn-outline btn-sm gap-1" onclick={onAddExisting}>
+								<LinkVariant class="h-4 w-4" />
+								{$t('itinerary.add_existing')}
+							</button>
+						{/if}
+						<button
+							type="button"
+							class="btn btn-primary btn-sm gap-1"
+							onclick={() => onAdd('location')}
+						>
+							<Plus class="h-4 w-4" />
+							{$t('collection.new_location')}
+						</button>
+					</div>
 				{/if}
-			</div>
+			</EmptyState>
 		</section>
 	{/if}
 
 	{#if filters.showLocations && collection.locations && collection.locations.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
-						<MapMarker class="h-5 w-5 shrink-0 text-primary" />
+						<MapMarker class="icon-tile text-primary" />
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">{$t('locations.locations') || 'Locations'}</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{sortedLocations.length}/{collection.locations.length}
-						</span>
+						{@render countBadge(sortedLocations.length, collection.locations.length)}
 					</div>
 					<div class="flex items-center gap-1">
 						{#if canSelect && !selecting}
@@ -524,46 +544,33 @@
 
 				<div class="grid auto-rows-fr grid-cols-1 items-stretch gap-4 sm:grid-cols-2">
 					{#each sortedLocations as location (location.id)}
-						<div id={`catalog-location-${location.id}`} class="relative h-full">
-							{#if selecting}
-								<!-- Covers the card, so a click ticks it instead of opening it. -->
-								<label
-									class="absolute inset-0 z-10 cursor-pointer rounded-box ring-2 ring-offset-2 ring-offset-base-200 {selected.has(
-										String(location.id)
-									)
-										? 'bg-primary/10 ring-primary'
-										: 'ring-transparent hover:ring-primary/40'}"
-								>
-									<input
-										type="checkbox"
-										class="checkbox checkbox-primary absolute left-3 top-3"
-										aria-label={$t('collection.select_location_named', {
-											values: { name: location.name }
-										})}
-										checked={selected.has(String(location.id))}
-										onchange={() => toggleSelected(String(location.id))}
-									/>
-								</label>
-							{/if}
-							<LocationCard
-								adventure={location}
-								{user}
-								{collection}
-								on:delete={(e) => handleItemDelete('locations', e.detail)}
-								on:edit={(e) => handleItemEdit('locations', e.detail)}
-								on:editVisits={(e) => handleLocationEditVisits(e.detail)}
-								on:visitAdded={(e) => handleLocationVisitAdded(e.detail)}
-								on:duplicate={(e) => handleLocationDuplicate(e.detail)}
-								on:unlink={(e) => handleItemDelete('locations', e.detail)}
-								on:relink={(e) => handleLocationRelink(e.detail)}
-							/>
+						<div id={`catalog-location-${location.id}`} class="h-full">
+							<SelectableCard
+								{selecting}
+								checked={selected.has(String(location.id))}
+								name={location.name}
+								ontoggle={() => toggleSelected(String(location.id))}
+							>
+								<LocationCard
+									adventure={location}
+									{user}
+									{collection}
+									on:delete={(e) => handleItemDelete('locations', e.detail)}
+									on:edit={(e) => handleItemEdit('locations', e.detail)}
+									on:editVisits={(e) => handleLocationEditVisits(e.detail)}
+									on:visitAdded={(e) => handleLocationVisitAdded(e.detail)}
+									on:duplicate={(e) => handleLocationDuplicate(e.detail)}
+									on:unlink={(e) => handleItemDelete('locations', e.detail)}
+									on:relink={(e) => handleLocationRelink(e.detail)}
+								/>
+							</SelectableCard>
 						</div>
 					{/each}
 				</div>
 
 				{#if sortedLocations.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>
@@ -573,19 +580,17 @@
 	{/if}
 
 	{#if !isFolderView && filters.showTransportation && collection.transportations && collection.transportations.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
-						<Airplane class="h-5 w-5 shrink-0 text-secondary" />
+						<Airplane class="icon-tile text-secondary" />
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">
 								{$t('adventures.transportation') || 'Transportation'}
 							</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{filteredTransportations.length}/{collection.transportations.length}
-						</span>
+						{@render countBadge(filteredTransportations.length, collection.transportations.length)}
 					</div>
 					{@render addButton('transportation', $t('collection.new_transportation'))}
 				</div>
@@ -606,7 +611,7 @@
 
 				{#if filteredTransportations.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>
@@ -616,17 +621,15 @@
 	{/if}
 
 	{#if !isFolderView && filters.showLodging && collection.lodging && collection.lodging.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
-						<Bed class="h-5 w-5 shrink-0 text-info" />
+						<Bed class="icon-tile text-info" />
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">{$t('adventures.lodging') || 'Lodging'}</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{filteredLodging.length}/{collection.lodging.length}
-						</span>
+						{@render countBadge(filteredLodging.length, collection.lodging.length)}
 					</div>
 					{@render addButton('lodging', $t('collection.new_lodging'))}
 				</div>
@@ -647,7 +650,7 @@
 
 				{#if filteredLodging.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>
@@ -657,7 +660,7 @@
 	{/if}
 
 	{#if filters.showNotes && collection.notes && collection.notes.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
@@ -665,9 +668,7 @@
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">{$t('adventures.notes')}</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{filteredNotes.length}/{collection.notes.length}
-						</span>
+						{@render countBadge(filteredNotes.length, collection.notes.length)}
 					</div>
 					{@render addButton('note', $t('collection.new_note'))}
 				</div>
@@ -688,7 +689,7 @@
 
 				{#if filteredNotes.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>
@@ -698,7 +699,7 @@
 	{/if}
 
 	{#if filters.showChecklists && collection.checklists && collection.checklists.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-3">
@@ -706,9 +707,7 @@
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">{$t('adventures.checklists')}</h3>
 						</div>
-						<span class="badge badge-ghost badge-sm font-medium">
-							{filteredChecklists.length}/{collection.checklists.length}
-						</span>
+						{@render countBadge(filteredChecklists.length, collection.checklists.length)}
 					</div>
 					{@render addButton('checklist', $t('collection.new_checklist'))}
 				</div>
@@ -729,7 +728,7 @@
 
 				{#if filteredChecklists.length === 0}
 					<p
-						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/60"
+						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>
 						{$t('itinerary.no_matching_items')}
 					</p>

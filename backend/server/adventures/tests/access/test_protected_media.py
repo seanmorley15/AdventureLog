@@ -18,8 +18,9 @@ User = get_user_model()
 
 
 @override_settings(DEBUG=True)
-class ProtectedMediaTestCase(TestCase):
+class ProtectedMediaTestCase(TempMedia, TestCase):
     def setUp(self):
+        super().setUp()
         self.owner = User.objects.create_user(
             username='media-owner',
             email='media-owner@example.com',

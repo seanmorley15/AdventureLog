@@ -10,7 +10,7 @@ from geopy.distance import geodesic
 from adventures.utils.geojson import cached_gpx_distance_km
 from core.geo import point_to_lat_lon
 from adventures.serializers.geo_fields import CoordinateSerializerMixin, TransportationCoordinateMixin
-from adventures.access.audience import is_member
+from adventures.access.audience import audience_for_request, is_member
 from adventures.services.day_plan.dates import is_all_day
 from .media import MediaFieldsMixin
 
@@ -145,6 +145,17 @@ class LodgingSerializer(TripNameMixin, MediaFieldsMixin, CoordinateSerializerMix
             'collection', 'collection_name', 'created_at', 'updated_at', 'type', 'timezone', 'images', 'attachments'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'user']
+        extra_kwargs = {'reservation_number': {'help_text': 'Always null through a guest link.'}}
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if data.get('reservation_number') and request is not None:
+            # A guest link is easily passed on, and a hotel changes a booking for whoever has its number.
+            audience = audience_for_request(request, instance.collection)
+            if audience and audience.is_guest:
+                data['reservation_number'] = None
+        return data
 
     def validate(self, attrs):
         attrs = super().validate(attrs)

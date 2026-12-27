@@ -1,24 +1,30 @@
 <script lang="ts">
-	import { run } from 'svelte/legacy';
-
 	import { goto } from '$app/navigation';
 	import CountryCard from '#lib/components/cards/CountryCard.svelte';
-	import { matchesName } from '#lib/worldtravel.js';
+	import {
+		countryStatus,
+		groupBySubregion,
+		localName,
+		matchesName,
+		toPoints
+	} from '#lib/worldtravel.js';
 	import ClusterMap from '#lib/components/ClusterMap.svelte';
 	import type { Country } from '#lib/types.js';
 	import type { PageData } from './$types';
 	import { t } from 'svelte-i18n';
-	import type { ClusterOptions } from 'svelte-maplibre';
 
 	// Icons
+	import FilterSection from '#lib/components/shared/FilterSection.svelte';
+	import ListPage from '#lib/components/shared/ListPage.svelte';
+	import ListControls from '#lib/components/worldtravel/ListControls.svelte';
+	import ShowMore, { ROWS } from '#lib/components/shared/ShowMore.svelte';
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
+	import Dice from '~icons/mdi/dice-multiple';
 	import Globe from '~icons/mdi/earth';
-	import Search from '~icons/mdi/magnify';
-	import Clear from '~icons/mdi/close';
-	import Filter from '~icons/mdi/filter-variant';
+	import ChevronRight from '~icons/mdi/chevron-right';
 	import Map from '~icons/mdi/map';
 	import Pin from '~icons/mdi/map-marker';
 	import Check from '~icons/mdi/check-circle';
-	import Progress from '~icons/mdi/progress-check';
 	import Cancel from '~icons/mdi/cancel';
 	import { normalizeBasemapType } from '#lib';
 
@@ -27,220 +33,76 @@
 	}
 
 	let { data }: Props = $props();
-	$effect(() => {
-		console.log(data);
-	});
-
-	let searchQuery: string = $state('');
-	let filteredCountries: Country[] = $state([]);
 	const allCountries: Country[] = $derived(data.props?.countries || []);
-	let worldSubregions: string[] = $derived(
-		[
-			...new Set(
-				allCountries
-					.map((country) => country.subregion)
-					.filter((subregion): subregion is string => subregion !== null)
-			)
-		].filter((subregion) => subregion !== '')
+	const worldSubregions = $derived(
+		[...new Set(allCountries.map(({ subregion }) => subregion || ''))].filter(Boolean).sort()
 	);
-	let showMap: boolean = $state(false);
-	let showGlobeSpin: boolean = $state(false);
-	let sidebarOpen = $state(false);
 
-	type VisitStatus = 'not_visited' | 'partial' | 'complete';
+	let query = $state('');
+	let tab = $state('all');
+	let subregion = $state('');
+	let limit = $state(ROWS);
+	/** The parts of the world that are unfolded. */
+	let openGroups: string[] = $state([]);
+	let showMap = $state(false);
+	let showGlobeSpin = $state(false);
 
-	type CountryFeatureProperties = {
-		id: string;
-		name: string;
-		country_code: string;
-		visitStatus: VisitStatus;
-		num_visits: number;
-		num_regions: number;
-	};
+	const withStatus = (status: string) =>
+		allCountries.filter((country) => countryStatus(country) === status);
+	const complete = $derived(withStatus('complete'));
+	const partial = $derived(withStatus('partial'));
+	const visitedCount = $derived(complete.length + partial.length);
 
-	type CountryFeature = {
-		type: 'Feature';
-		geometry: {
-			type: 'Point';
-			coordinates: [number, number];
-		};
-		properties: CountryFeatureProperties;
-	};
-
-	type CountryFeatureCollection = {
-		type: 'FeatureCollection';
-		features: CountryFeature[];
-	};
-	const COUNTRY_SOURCE_ID = 'worldtravel-countries';
-	const countryClusterOptions: ClusterOptions = {
-		radius: 300,
-		maxZoom: 5,
-		minPoints: 1
-	};
-
-	let countriesGeoJson: CountryFeatureCollection = $state({
-		type: 'FeatureCollection',
-		features: []
-	});
-
-	function parseCoordinate(value: number | string | null | undefined): number | null {
-		if (value === null || value === undefined) {
-			return null;
-		}
-
-		const numeric = typeof value === 'number' ? value : Number(value);
-		return Number.isFinite(numeric) ? numeric : null;
-	}
-
-	function getCountryCoordinates(country: Country): [number, number] | null {
-		const latitude = parseCoordinate(country.latitude);
-		const longitude = parseCoordinate(country.longitude);
-
-		if (latitude === null || longitude === null) {
-			return null;
-		}
-
-		return [longitude, latitude];
-	}
-
-	function getVisitStatus(country: Country): VisitStatus {
-		if (country.num_visits === 0) {
-			return 'not_visited';
-		}
-		if (country.num_regions > 0 && country.num_visits >= country.num_regions) {
-			return 'complete';
-		}
-		return 'partial';
-	}
-
-	function countryToFeature(country: Country, coordinates: [number, number]): CountryFeature {
-		const visitStatus = getVisitStatus(country);
-		return {
-			type: 'Feature',
-			geometry: {
-				type: 'Point',
-				coordinates
-			},
-			properties: {
-				id: country.country_code,
-				name: country.name,
-				country_code: country.country_code,
-				visitStatus,
-				num_visits: country.num_visits,
-				num_regions: country.num_regions
-			}
-		};
-	}
-
-	function getVisitStatusClass(status: VisitStatus): string {
-		switch (status) {
-			case 'not_visited':
-				return 'bg-red-200';
-			case 'complete':
-				return 'bg-green-200';
-			default:
-				return 'bg-blue-200';
-		}
-	}
-
-	function getMarkerProps(feature: any): CountryFeatureProperties | null {
-		if (!feature) {
-			return null;
-		}
-
-		return feature.properties ?? null;
-	}
-
-	function markerClassResolver(props: { visitStatus?: string } | null): string {
-		if (!props?.visitStatus) {
-			return '';
-		}
-
-		if (
-			props.visitStatus === 'not_visited' ||
-			props.visitStatus === 'partial' ||
-			props.visitStatus === 'complete'
-		) {
-			return getVisitStatusClass(props.visitStatus);
-		}
-
-		return '';
-	}
-
-	function handleMarkerSelect(event: CustomEvent<{ countryCode?: string }>) {
-		const countryCode = event.detail.countryCode;
-		if (!countryCode) {
-			return;
-		}
-
-		goto(`/worldtravel/${countryCode}`);
-	}
-
-	$effect(() => {
-		console.log(worldSubregions);
-	});
-
-	let filterOption: string = $state('all');
-	let subRegionOption: string = $state('');
-
-	// Statistics
-	let totalCountries = $derived(allCountries.length);
-	let visitedCountries = $derived(allCountries.filter((country) => country.num_visits > 0).length);
-	let completeCountries = $derived(
-		allCountries.filter((country) => country.num_visits === country.num_regions).length
-	);
-	let partialCountries = $derived(
+	const matching = $derived(
 		allCountries.filter(
-			(country) => country.num_visits > 0 && country.num_visits < country.num_regions
-		).length
+			(country) =>
+				(tab === 'all' || countryStatus(country) === tab) &&
+				(!subregion || country.subregion === subregion) &&
+				(!query.trim() || matchesName(query.trim(), country.name, country.native_name))
+		)
 	);
-	let notVisitedCountries = $derived(
-		allCountries.filter((country) => country.num_visits === 0).length
+	const visited = $derived(matching.filter(({ num_visits }) => num_visits > 0));
+	const notVisited = $derived(matching.filter(({ num_visits }) => num_visits === 0));
+	// Looking for something shows it at once; otherwise what is left waits folded, by part of the world.
+	const searching = $derived(Boolean(query.trim() || subregion));
+	const rows = $derived(searching ? [...visited, ...notVisited] : visited);
+	const groups = $derived(
+		searching ? [] : groupBySubregion(notVisited, $t('worldtravel.elsewhere'))
 	);
 
-	run(() => {
-		if (searchQuery === '') {
-			filteredCountries = allCountries;
-		} else {
-			filteredCountries = allCountries.filter((country) =>
-				matchesName(searchQuery, country.name, country.native_name)
-			);
-		}
+	// Where you have been, unless you ask for more or have not been anywhere yet.
+	const points = $derived(
+		toPoints(searching || visited.length === 0 ? matching : visited, (country) => ({
+			name: country.name,
+			country_code: country.country_code,
+			flag_url: country.flag_url,
+			visited: country.num_visits > 0
+		}))
+	);
 
-		if (filterOption === 'partial') {
-			filteredCountries = filteredCountries.filter(
-				(country) => country.num_visits > 0 && country.num_visits < country.num_regions
-			);
-		} else if (filterOption === 'complete') {
-			filteredCountries = filteredCountries.filter(
-				(country) => country.num_visits === country.num_regions
-			);
-		} else if (filterOption === 'not') {
-			filteredCountries = filteredCountries.filter((country) => country.num_visits === 0);
-		}
+	function show(change: { tab?: string; query?: string; subregion?: string }) {
+		tab = change.tab ?? tab;
+		query = change.query ?? query;
+		subregion = change.subregion ?? subregion;
+		limit = ROWS;
+	}
 
-		if (subRegionOption !== '') {
-			filteredCountries = filteredCountries.filter(
-				(country) => country.subregion === subRegionOption
-			);
-		}
-	});
+	function clearFilters() {
+		show({ tab: 'all', query: '', subregion: '' });
+	}
 
-	run(() => {
-		countriesGeoJson = {
-			type: 'FeatureCollection',
-			features: filteredCountries
-				.map((country) => {
-					const coordinates = getCountryCoordinates(country);
-					if (!coordinates) {
-						return null;
-					}
-
-					return countryToFeature(country, coordinates);
-				})
-				.filter((feature): feature is CountryFeature => feature !== null)
-		};
-	});
+	// Going back from a country finds the list as it was left.
+	export const snapshot = {
+		capture: () => ({ query, tab, subregion, limit, openGroups, showMap }),
+		restore: (was: {
+			query: string;
+			tab: string;
+			subregion: string;
+			limit: number;
+			openGroups: string[];
+			showMap: boolean;
+		}) => ({ query, tab, subregion, limit, openGroups, showMap } = was)
+	};
 
 	// when isGlobeSpin is enabled, fetch /api/globe-spin/
 	type GlobeSpinData = {
@@ -274,507 +136,413 @@
 			isLoadingGlobeSpin = false;
 		}
 	}
-
-	function toggleSidebar() {
-		sidebarOpen = !sidebarOpen;
-	}
-
-	function clearFilters() {
-		searchQuery = '';
-		filterOption = 'all';
-		subRegionOption = '';
-	}
 </script>
 
 <svelte:head>
-	<title>Countries | World Travel</title>
 	<meta name="description" content="Explore the world and add countries to your visited list!" />
 </svelte:head>
 
-<div class="min-h-screen bg-gradient-to-br from-base-200 via-base-100 to-base-200">
-	<div class="drawer lg:drawer-open">
-		<input id="travel-drawer" type="checkbox" class="drawer-toggle" bind:checked={sidebarOpen} />
+<ListPage
+	title={$t('navbar.worldtravel')}
+	icon={Globe}
+	subtitle={$t('worldtravel.n_countries', { values: { count: allCountries.length } })}
+	stats={[
+		{ label: $t('adventures.visited'), value: visitedCount, icon: Check, tone: 'text-success' },
+		{
+			label: $t('worldtravel.remaining'),
+			value: allCountries.length - visitedCount,
+			icon: Globe,
+			tone: 'text-base-content/60'
+		}
+	]}
+	filterCount={subregion ? 1 : 0}
+	resultCount={matching.length}
+	onClearFilters={clearFilters}
+>
+	{#snippet actions()}
+		<button
+			type="button"
+			class={['btn btn-sm max-sm:px-2.5', showMap ? 'btn-primary' : 'btn-outline bg-base-100']}
+			aria-label={showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
+			aria-pressed={showMap}
+			onclick={() => (showMap = !showMap)}
+		>
+			<Map class="h-5 w-5" />
+			<span class="max-sm:hidden">
+				{showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
+			</span>
+		</button>
+		<button
+			type="button"
+			class={[
+				'btn btn-sm max-sm:px-2.5',
+				showGlobeSpin ? 'btn-primary' : 'btn-outline bg-base-100'
+			]}
+			aria-label={showGlobeSpin
+				? $t('worldtravel.hide_globe_spin')
+				: $t('worldtravel.show_globe_spin')}
+			aria-pressed={showGlobeSpin}
+			onclick={() => {
+				showGlobeSpin = !showGlobeSpin;
+				if (showGlobeSpin) fetchGlobeSpin();
+			}}
+		>
+			<Dice class="h-5 w-5" />
+			<span class="max-sm:hidden">
+				{showGlobeSpin ? $t('worldtravel.hide_globe_spin') : $t('worldtravel.show_globe_spin')}
+			</span>
+		</button>
+	{/snippet}
 
-		<div class="drawer-content">
-			<!-- Header Section -->
-			<div class="sticky top-0 z-40 bg-base-100/80 backdrop-blur-lg border-b border-base-300">
-				<div class="container mx-auto px-4 sm:px-6 py-2 sm:py-4">
-					<div class="flex items-center justify-between">
-						<div class="flex items-center gap-2 sm:gap-4">
-							<button
-								class="btn btn-ghost btn-square lg:hidden"
-								aria-label={$t('adventures.filter')}
-								onclick={toggleSidebar}
-							>
-								<Filter class="w-5 h-5" />
-							</button>
+	{#snippet controls()}
+		<ListControls
+			tabs={[
+				{ id: 'all', label: $t('adventures.all') },
+				{ id: 'complete', label: $t('worldtravel.complete'), count: complete.length },
+				{ id: 'partial', label: $t('worldtravel.partial'), count: partial.length },
+				{ id: 'none', label: $t('adventures.not_visited') }
+			]}
+			bind:tab={() => tab, (tab) => show({ tab })}
+			bind:query={() => query, (query) => show({ query })}
+			placeholder={$t('worldtravel.search_countries')}
+		/>
+	{/snippet}
+
+	{#snippet filters()}
+		<FilterSection title={$t('adventures.region')} icon={Pin}>
+			<div class="flex flex-col">
+				<label class="filter-option">
+					<input
+						type="radio"
+						name="region"
+						class="radio radio-primary"
+						checked={subregion === ''}
+						onchange={() => show({ subregion: '' })}
+					/>
+					<span class="text-sm leading-snug min-w-0">{$t('worldtravel.all_regions')}</span>
+				</label>
+				{#each worldSubregions as part (part)}
+					<label class="filter-option">
+						<input
+							type="radio"
+							name="region"
+							class="radio radio-primary"
+							checked={subregion === part}
+							onchange={() => show({ subregion: part })}
+						/>
+						<span class="text-sm leading-snug min-w-0">{part}</span>
+					</label>
+				{/each}
+			</div>
+		</FilterSection>
+	{/snippet}
+
+	<div class="space-y-4">
+		{#if visitedCount === 0}
+			<p class="text-sm text-base-content/70">{$t('worldtravel.no_visits_hint')}</p>
+		{/if}
+
+		<!-- Map Section -->
+		{#if showMap}
+			<div class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+				<ClusterMap
+					geoJson={points}
+					sourceId="worldtravel-countries"
+					clusterOptions={{ radius: 550, maxZoom: 4, minPoints: 2 }}
+					basemapType={normalizeBasemapType(data.user?.map_style)}
+					mapClass="h-[min(28rem,60dvh)] w-full"
+					fitLevel="country"
+					on:markerSelect={({ detail }) => goto(`/worldtravel/${detail.countryCode}`)}
+				>
+					{#snippet marker({ markerProps })}
+						<button
+							type="button"
+							class={[
+								'block h-6 w-9 cursor-pointer overflow-hidden rounded-sm border-2 border-white shadow-md',
+								!markerProps.visited && 'opacity-60'
+							]}
+							title={markerProps.name}
+							aria-label={markerProps.name}
+						>
+							<img src={markerProps.flag_url} alt="" class="h-full w-full object-cover" />
+						</button>
+					{/snippet}
+				</ClusterMap>
+			</div>
+		{/if}
+
+		<!-- Globe Spin Section -->
+		{#if showGlobeSpin}
+			<div>
+				<div class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+					<div class="card-body p-3 sm:p-4">
+						{#if isLoadingGlobeSpin}
 							<div class="flex items-center gap-3">
-								<div class="hidden sm:block p-2 bg-primary/10 rounded-xl">
-									<Globe class="w-8 h-8 text-primary" />
-								</div>
-								<div>
-									<h1 class="text-xl sm:text-3xl font-bold text-primary bg-clip-text">
-										{$t('worldtravel.country_list')}
-									</h1>
-									<p class="hidden sm:block text-sm text-base-content/60">
-										{filteredCountries.length}
-										{$t('worldtravel.of')}
-										{totalCountries}
-										{$t('worldtravel.countries')} ·
-										<span class="text-success">{visitedCountries} {$t('adventures.visited')}</span>
-										·
-										<span class="text-warning">{partialCountries} {$t('worldtravel.partial')}</span>
-									</p>
-									{#if visitedCountries === 0}
-										<p class="hidden sm:block mt-1 text-sm text-base-content/60">
-											{$t('worldtravel.no_visits_hint')}
-										</p>
-									{/if}
-								</div>
-							</div>
-						</div>
-
-						<div class="hidden md:flex items-center gap-3">
-							<div class="stats stats-horizontal bg-base-200/50 border border-base-300/50">
-								<div class="stat py-2 px-4">
-									<div class="stat-title text-xs">{$t('adventures.visited')}</div>
-									<div class="stat-value text-lg text-success">{visitedCountries}</div>
-								</div>
-								<div class="stat py-2 px-4">
-									<div class="stat-title text-xs">{$t('worldtravel.remaining')}</div>
-									<div class="stat-value text-lg text-error">{notVisitedCountries}</div>
-								</div>
-							</div>
-						</div>
-					</div>
-
-					<!-- Search Bar -->
-					<div class="mt-2 sm:mt-4 flex items-center gap-2 sm:flex-wrap sm:gap-4">
-						<div class="relative flex-1 min-w-0 max-w-md">
-							<Search
-								class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-base-content/40"
-							/>
-							<input
-								type="text"
-								placeholder={$t('navbar.search')}
-								class="input w-full pl-10 pr-10 bg-base-100/80"
-								bind:value={searchQuery}
-							/>
-							{#if searchQuery.length > 0}
-								<button
-									class="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/40 hover:text-base-content"
-									aria-label={$t('adventures.clear_search')}
-									onclick={() => (searchQuery = '')}
+								<div
+									class="w-10 h-10 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center shrink-0 animate-spin"
+									style="animation-duration: 3s;"
 								>
-									<Clear class="w-4 h-4" />
-								</button>
-							{/if}
-						</div>
+									<Globe class="w-5 h-5 text-primary" />
+								</div>
+								<div class="min-w-0">
+									<p class="font-semibold text-primary leading-tight">
+										{$t('worldtravel.spinning_globe') + '...'}
+									</p>
+									<p class="text-sm text-base-content/70">
+										{$t('worldtravel.loading_globe_spin')}
+									</p>
+								</div>
+							</div>
+						{:else if globeSpinData}
+							<div class="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+								<img
+									src={globeSpinData.country.flag_url}
+									alt="{globeSpinData.country.name} flag"
+									class="w-28 h-[4.5rem] sm:w-32 sm:h-20 object-cover rounded-xl border border-base-300 shadow-md shrink-0"
+								/>
 
-						<!-- Map Toggle -->
-						<button
-							class="btn btn-outline gap-2 px-3 sm:px-4 {showMap ? 'btn-active' : ''}"
-							aria-label={showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
-							onclick={() => (showMap = !showMap)}
-						>
-							{#if showMap}
-								<Map class="w-4 h-4" />
-								<span class="hidden sm:inline">{$t('worldtravel.hide_map')}</span>
-							{:else}
-								<Map class="w-4 h-4" />
-								<span class="hidden sm:inline">{$t('worldtravel.show_map')}</span>
-							{/if}
-						</button>
-						<!-- Globe Spin Toggle -->
-						<button
-							class="btn btn-outline gap-2 px-3 sm:px-4 {showGlobeSpin ? 'btn-active' : ''}"
-							aria-label={showGlobeSpin
-								? $t('worldtravel.hide_globe_spin')
-								: $t('worldtravel.show_globe_spin')}
-							onclick={() => {
-								showGlobeSpin = !showGlobeSpin;
-								if (showGlobeSpin) {
-									fetchGlobeSpin();
-								}
-							}}
-						>
-							{#if showGlobeSpin}
-								<Globe class="w-4 h-4" />
-								<span class="hidden sm:inline">{$t('worldtravel.hide_globe_spin')}</span>
-							{:else}
-								<Globe class="w-4 h-4" />
-								<span class="hidden sm:inline">{$t('worldtravel.show_globe_spin')}</span>
-							{/if}
-						</button>
-					</div>
+								<div class="min-w-0 flex-1 space-y-1.5">
+									<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+										<h2 class="text-lg sm:text-xl font-bold text-primary leading-tight">
+											{globeSpinData.country.name}
+										</h2>
+										<div class="badge badge-primary badge-sm">
+											{globeSpinData.country.country_code}
+										</div>
+										{#if globeSpinData.country.num_visits > 0}
+											<div class="badge badge-success badge-sm gap-1">
+												<Check class="w-3 h-3" />
+												{$t('adventures.visited')}
+											</div>
+										{/if}
+										<div class="badge badge-outline badge-sm gap-1">
+											<Pin class="w-3 h-3" />
+											{globeSpinData.country.subregion}
+										</div>
+										{#if globeSpinData.country.capital}
+											<div class="badge badge-outline badge-sm gap-1">
+												<Globe class="w-3 h-3" />
+												{globeSpinData.country.capital}
+											</div>
+										{/if}
+										{#if globeSpinData.region}
+											<div class="badge badge-accent badge-soft badge-sm gap-1">
+												<Pin class="w-3 h-3" />
+												{globeSpinData.region.name}
+											</div>
+										{/if}
+										{#if globeSpinData.city}
+											<div class="badge badge-success badge-soft badge-sm gap-1">
+												<Map class="w-3 h-3" />
+												{globeSpinData.city.name}
+											</div>
+										{/if}
+									</div>
 
-					<!-- Filter Chips -->
-					<div
-						class="mt-2 sm:mt-4 flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible"
-					>
-						<span class="hidden sm:inline text-sm font-medium text-base-content/60"
-							>{$t('worldtravel.filter_by')}:</span
-						>
-						<div class="tabs tabs-box bg-base-200 shrink-0">
-							<button
-								class="tab tab-sm gap-2 {filterOption === 'all' ? 'tab-active' : ''}"
-								onclick={() => (filterOption = 'all')}
-							>
-								<Globe class="w-3 h-3" />
-								{$t('adventures.all')}
-							</button>
-							<button
-								class="tab tab-sm gap-2 {filterOption === 'complete' ? 'tab-active' : ''}"
-								onclick={() => (filterOption = 'complete')}
-							>
-								<Check class="w-3 h-3" />
-								{$t('worldtravel.complete')}
-							</button>
-							<button
-								class="tab tab-sm gap-2 {filterOption === 'partial' ? 'tab-active' : ''}"
-								onclick={() => (filterOption = 'partial')}
-							>
-								<Progress class="w-3 h-3" />
-								{$t('worldtravel.partial')}
-							</button>
-							<button
-								class="tab tab-sm gap-2 {filterOption === 'not' ? 'tab-active' : ''}"
-								onclick={() => (filterOption = 'not')}
-							>
-								<Cancel class="w-3 h-3" />
-								{$t('adventures.not_visited')}
-							</button>
-						</div>
+									<div class="flex items-center gap-2 max-w-md">
+										<progress
+											class="progress progress-primary h-2 flex-1"
+											value={globeSpinData.country.num_visits}
+											max={globeSpinData.country.num_regions}
+										></progress>
+										<span class="text-xs font-medium text-primary whitespace-nowrap">
+											{globeSpinData.country.num_visits}/{globeSpinData.country.num_regions}
+										</span>
+										<span class="text-xs text-base-content/70 whitespace-nowrap hidden sm:inline">
+											{globeSpinData.country.num_regions
+												? Math.round(
+														(globeSpinData.country.num_visits / globeSpinData.country.num_regions) *
+															100
+													)
+												: 0}%
+										</span>
+									</div>
+								</div>
 
-						{#if subRegionOption}
-							<div class="badge badge-primary gap-1">
-								{subRegionOption}
-								<button onclick={() => (subRegionOption = '')}>
-									<Clear class="w-3 h-3" />
+								<div class="flex sm:flex-col gap-2 shrink-0">
+									<a
+										href="/worldtravel/{globeSpinData.country.country_code}"
+										class="btn btn-primary btn-sm gap-1.5 flex-1 sm:flex-none"
+									>
+										<Globe class="w-4 h-4" />
+										{$t('worldtravel.explore_country')}
+									</a>
+									<button
+										class="btn btn-outline btn-sm gap-1.5 flex-1 sm:flex-none"
+										onclick={fetchGlobeSpin}
+									>
+										<Dice class="w-4 h-4" />
+										{$t('worldtravel.spin_again')}
+									</button>
+								</div>
+							</div>
+						{:else}
+							<div class="flex flex-col sm:flex-row sm:items-center gap-3">
+								<Cancel class="w-8 h-8 text-error/50 shrink-0" />
+								<div class="min-w-0 flex-1">
+									<p class="font-semibold leading-tight">
+										{$t('worldtravel.no_globe_spin_data')}
+									</p>
+									<p class="text-sm text-base-content/70">
+										{$t('worldtravel.globe_spin_error_desc')}
+									</p>
+								</div>
+								<button class="btn btn-primary btn-sm gap-1.5 shrink-0" onclick={fetchGlobeSpin}>
+									<Globe class="w-4 h-4" />
+									{$t('worldtravel.try_again')}
 								</button>
 							</div>
-						{/if}
-
-						{#if searchQuery || filterOption !== 'all' || subRegionOption}
-							<button class="btn btn-ghost btn-xs gap-1" onclick={clearFilters}>
-								<Clear class="w-3 h-3" />
-								{$t('worldtravel.clear_all')}
-							</button>
 						{/if}
 					</div>
 				</div>
 			</div>
+		{/if}
 
-			<!-- Map Section -->
-			{#if showMap}
-				<div class="container mx-auto px-6 py-4">
-					<div class="card bg-base-100 shadow-xl">
-						<div class="card-body p-4">
-							<ClusterMap
-								geoJson={countriesGeoJson}
-								sourceId={COUNTRY_SOURCE_ID}
-								clusterOptions={countryClusterOptions}
-								basemapType={normalizeBasemapType(data.user?.map_style)}
-								mapClass="aspect-[16/10] w-full rounded-lg"
-								fitLevel="country"
-								on:markerSelect={handleMarkerSelect}
-								{getMarkerProps}
-								markerClass={markerClassResolver}
-							/>
-						</div>
-					</div>
-				</div>
-			{/if}
+		{#if matching.length === 0}
+			<EmptyState
+				icon={Globe}
+				title={$t('worldtravel.no_countries_found')}
+				text={$t('worldtravel.no_countries_found_desc')}
+				><button class="btn btn-primary" onclick={clearFilters}>
+					{$t('worldtravel.clear_filters')}
+				</button>
 
-			<!-- Globe Spin Section -->
-			{#if showGlobeSpin}
-				<div class="container mx-auto px-6 py-2">
-					<div class="card bg-base-100 shadow-xl overflow-hidden">
-						<div class="card-body p-3 sm:p-4">
-							{#if isLoadingGlobeSpin}
-								<div class="flex items-center gap-3">
-									<div
-										class="w-10 h-10 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center shrink-0 animate-spin"
-										style="animation-duration: 3s;"
-									>
-										<Globe class="w-5 h-5 text-primary" />
-									</div>
-									<div class="min-w-0">
-										<p class="font-semibold text-primary leading-tight">
-											{$t('worldtravel.spinning_globe') + '...'}
-										</p>
-										<p class="text-sm text-base-content/70">
-											{$t('worldtravel.loading_globe_spin')}
-										</p>
-									</div>
-								</div>
-							{:else if globeSpinData}
-								<div class="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-									<img
-										src={globeSpinData.country.flag_url}
-										alt="{globeSpinData.country.name} flag"
-										class="w-28 h-[4.5rem] sm:w-32 sm:h-20 object-cover rounded-xl border border-base-300 shadow-md shrink-0"
-									/>
-
-									<div class="min-w-0 flex-1 space-y-1.5">
-										<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-											<h2 class="text-lg sm:text-xl font-bold text-primary leading-tight">
-												{globeSpinData.country.name}
-											</h2>
-											<div class="badge badge-primary badge-sm">
-												{globeSpinData.country.country_code}
-											</div>
-											{#if globeSpinData.country.num_visits > 0}
-												<div class="badge badge-success badge-sm gap-1">
-													<Check class="w-3 h-3" />
-													{$t('adventures.visited')}
-												</div>
-											{/if}
-											<div class="badge badge-outline badge-sm gap-1">
-												<Pin class="w-3 h-3" />
-												{globeSpinData.country.subregion}
-											</div>
-											{#if globeSpinData.country.capital}
-												<div class="badge badge-outline badge-sm gap-1">
-													<Globe class="w-3 h-3" />
-													{globeSpinData.country.capital}
-												</div>
-											{/if}
-											{#if globeSpinData.region}
-												<div class="badge badge-accent badge-soft badge-sm gap-1">
-													<Pin class="w-3 h-3" />
-													{globeSpinData.region.name}
-												</div>
-											{/if}
-											{#if globeSpinData.city}
-												<div class="badge badge-success badge-soft badge-sm gap-1">
-													<Map class="w-3 h-3" />
-													{globeSpinData.city.name}
-												</div>
-											{/if}
-										</div>
-
-										<div class="flex items-center gap-2 max-w-md">
-											<progress
-												class="progress progress-primary h-2 flex-1"
-												value={globeSpinData.country.num_visits}
-												max={globeSpinData.country.num_regions}
-											></progress>
-											<span class="text-xs font-medium text-primary whitespace-nowrap">
-												{globeSpinData.country.num_visits}/{globeSpinData.country.num_regions}
-											</span>
-											<span class="text-xs text-base-content/60 whitespace-nowrap hidden sm:inline">
-												{globeSpinData.country.num_regions
-													? Math.round(
-															(globeSpinData.country.num_visits /
-																globeSpinData.country.num_regions) *
-																100
-														)
-													: 0}%
-											</span>
-										</div>
-									</div>
-
-									<div class="flex sm:flex-col gap-2 shrink-0">
-										<a
-											href="/worldtravel/{globeSpinData.country.country_code}"
-											class="btn btn-primary btn-sm gap-1.5 flex-1 sm:flex-none"
-										>
-											<Globe class="w-4 h-4" />
-											{$t('worldtravel.explore_country')}
-										</a>
-										<button
-											class="btn btn-outline btn-sm gap-1.5 flex-1 sm:flex-none"
-											onclick={fetchGlobeSpin}
-										>
-											<Globe class="w-4 h-4" />
-											{$t('worldtravel.spin_again')}
-										</button>
-									</div>
-								</div>
-							{:else}
-								<div class="flex flex-col sm:flex-row sm:items-center gap-3">
-									<Cancel class="w-8 h-8 text-error/50 shrink-0" />
-									<div class="min-w-0 flex-1">
-										<p class="font-semibold leading-tight">
-											{$t('worldtravel.no_globe_spin_data')}
-										</p>
-										<p class="text-sm text-base-content/60">
-											{$t('worldtravel.globe_spin_error_desc')}
-										</p>
-									</div>
-									<button class="btn btn-primary btn-sm gap-1.5 shrink-0" onclick={fetchGlobeSpin}>
-										<Globe class="w-4 h-4" />
-										{$t('worldtravel.try_again')}
-									</button>
-								</div>
-							{/if}
-						</div>
-					</div>
-				</div>
-			{/if}
-
-			<!-- Main Content -->
-			<div class="container mx-auto px-6 py-6">
-				{#if filteredCountries.length === 0}
-					<div class="flex flex-col items-center justify-center py-16">
-						<div class="p-6 bg-base-200/50 rounded-2xl mb-6">
-							<Globe class="w-16 h-16 text-base-content/30" />
-						</div>
-						<h3 class="text-xl font-semibold text-base-content/70 mb-2">
-							{$t('worldtravel.no_countries_found')}
-						</h3>
-						<p class="text-base-content/50 text-center max-w-md mb-6">
-							{$t('worldtravel.no_countries_found_desc')}
-						</p>
-						<button class="btn btn-primary gap-2" onclick={clearFilters}>
-							<Clear class="w-4 h-4" />
-							{$t('worldtravel.clear_filters')}
-						</button>
-
-						{#if allCountries.length === 0}
-							<div class="mt-8 text-center">
-								<div class="alert alert-warning max-w-md">
-									<div>
-										<h4 class="font-bold">{$t('worldtravel.no_country_data_available')}</h4>
-										<p class="text-sm">{$t('worldtravel.no_country_data_available_desc')}</p>
-									</div>
-								</div>
-								<a
-									class="link link-primary mt-4 inline-block"
-									href="https://adventurelog.app/docs/configuration/updating.html#updating-the-region-data"
-									target="_blank"
-								>
-									{$t('settings.documentation_link')}
-								</a>
+				{#if allCountries.length === 0}
+					<div class="mt-8 text-center">
+						<div class="alert alert-warning max-w-md">
+							<div>
+								<h4 class="font-bold">{$t('worldtravel.no_country_data_available')}</h4>
+								<p class="text-sm">{$t('worldtravel.no_country_data_available_desc')}</p>
 							</div>
-						{/if}
-					</div>
-				{:else}
-					<div class="card bg-base-100 shadow-xl overflow-hidden">
-						<div
-							class="hidden md:grid items-center gap-4 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-base-content/50 bg-base-200/50 border-b border-base-300"
-							style="grid-template-columns: 3rem 1fr 9rem 8rem 8rem 6rem 1.5rem"
-						>
-							<span></span>
-							<span>{$t('worldtravel.countries')}</span>
-							<span>{$t('worldtravel.filter_by_region')}</span>
-							<span>Capital</span>
-							<span>{$t('worldtravel.progress')}</span>
-							<span>{$t('adventures.visited')}</span>
-							<span></span>
 						</div>
-						<div class="divide-y divide-base-300/50">
-							{#each filteredCountries as country (country.country_code)}
-								<CountryCard {country} />
-							{/each}
+						<a
+							class="link link-primary mt-4 inline-block"
+							href="https://adventurelog.app/docs/configuration/updating.html#updating-the-region-data"
+							target="_blank"
+						>
+							{$t('settings.documentation_link')}
+						</a>
+					</div>
+				{/if}</EmptyState
+			>
+		{/if}
+
+		{#if rows.length > 0}
+			<section>
+				{#if !searching && tab === 'all'}
+					<div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+						<h2 class="text-xl font-bold">{$t('worldtravel.your_countries')}</h2>
+						<div class="flex min-w-40 flex-1 items-center gap-3 sm:max-w-xs">
+							<progress
+								class="progress h-2 flex-1 progress-primary"
+								value={visitedCount}
+								max={allCountries.length}
+								aria-label={$t('worldtravel.progress')}
+							></progress>
+							<span class="text-sm font-semibold text-primary">
+								{Math.round((visitedCount / allCountries.length) * 100)}%
+							</span>
 						</div>
 					</div>
 				{/if}
-			</div>
-		</div>
-
-		<!-- Sidebar -->
-		<div class="drawer-side z-50">
-			<label for="travel-drawer" class="drawer-overlay"></label>
-			<div class="w-80 min-h-full bg-base-100 shadow-2xl">
-				<div class="p-6">
-					<div class="flex items-center gap-3 mb-8">
-						<div class="p-2 bg-primary/10 rounded-lg">
-							<Filter class="w-6 h-6 text-primary" />
-						</div>
-						<h2 class="text-xl font-bold">{$t('adventures.filters_and_stats')}</h2>
+				<div class="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+					<div
+						class="hidden xl:grid items-center gap-4 px-4 py-2.5 text-xs font-semibold text-base-content/70 bg-base-200/50 border-b border-base-300"
+						style="grid-template-columns: 3rem minmax(12rem, 1fr) 9rem 9rem 8rem 7rem 1.5rem"
+					>
+						<span></span>
+						<span class="first-letter:uppercase">{$t('worldtravel.countries')}</span>
+						<span>{$t('adventures.region')}</span>
+						<span>{$t('worldtravel.capital')}</span>
+						<span>{$t('worldtravel.progress')}</span>
+						<span>{$t('adventures.visited')}</span>
+						<span></span>
 					</div>
-
-					<div class="card bg-base-200/50 p-4 mb-6">
-						<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
-							<Globe class="w-5 h-5" />
-							{$t('adventures.travel_progress')}
-						</h3>
-
-						<div class="space-y-4">
-							<div class="stat p-0">
-								<div class="stat-title text-sm">{$t('worldtravel.total_countries')}</div>
-								<div class="stat-value text-2xl">{totalCountries}</div>
-							</div>
-
-							<div class="grid grid-cols-2 gap-4">
-								<div class="stat p-0">
-									<div class="stat-title text-xs">{$t('adventures.visited')}</div>
-									<div class="stat-value text-lg text-success">{visitedCountries}</div>
-								</div>
-								<div class="stat p-0">
-									<div class="stat-title text-xs">{$t('worldtravel.complete')}</div>
-									<div class="stat-value text-lg text-success">{completeCountries}</div>
-								</div>
-								<div class="stat p-0">
-									<div class="stat-title text-xs">{$t('worldtravel.partial')}</div>
-									<div class="stat-value text-lg text-warning">{partialCountries}</div>
-								</div>
-								<div class="stat p-0">
-									<div class="stat-title text-xs">{$t('worldtravel.remaining')}</div>
-									<div class="stat-value text-lg text-error">{notVisitedCountries}</div>
-								</div>
-							</div>
-
-							<div class="space-y-2">
-								<div class="flex justify-between text-sm">
-									<span>{$t('worldtravel.progress')}</span>
-									<span>{Math.round((visitedCountries / totalCountries) * 100)}%</span>
-								</div>
-								<progress
-									class="progress progress-primary w-full"
-									value={visitedCountries}
-									max={totalCountries}
-								></progress>
-							</div>
-						</div>
-					</div>
-
-					<div class="card bg-base-200/50 p-4 mb-6">
-						<h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
-							<Pin class="w-5 h-5" />
-							{$t('worldtravel.filter_by_region')}
-						</h3>
-
-						<div class="flex flex-col max-h-64 overflow-y-auto">
-							<label class="filter-option">
-								<input
-									type="radio"
-									name="region"
-									class="radio radio-primary"
-									checked={subRegionOption === ''}
-									onchange={() => (subRegionOption = '')}
-								/>
-								<span class="text-sm leading-snug min-w-0">{$t('worldtravel.all_regions')}</span>
-							</label>
-							{#each worldSubregions as subregion}
-								<label class="filter-option">
-									<input
-										type="radio"
-										name="region"
-										class="radio radio-primary"
-										checked={subRegionOption === subregion}
-										onchange={() => (subRegionOption = subregion)}
-									/>
-									<span class="text-sm leading-snug min-w-0">{subregion}</span>
-								</label>
-							{/each}
-						</div>
-					</div>
-
-					<div class="space-y-3">
-						<button class="btn btn-outline w-full gap-2" onclick={() => (showMap = !showMap)}>
-							<Map class="w-4 h-4" />
-							{showMap ? $t('worldtravel.hide_map') : $t('worldtravel.show_map')}
-						</button>
-						<button class="btn btn-ghost w-full gap-2" onclick={clearFilters}>
-							<Clear class="w-4 h-4" />
-							{$t('worldtravel.clear_all_filters')}
-						</button>
+					<div class="divide-y divide-base-300/50">
+						{#each rows.slice(0, limit) as country (country.country_code)}
+							<CountryCard {country} />
+						{/each}
 					</div>
 				</div>
-			</div>
-		</div>
+				<ShowMore bind:limit total={rows.length} />
+			</section>
+		{/if}
+
+		{#if groups.length > 0}
+			<section class={rows.length > 0 ? 'pt-4' : ''}>
+				{#if tab === 'all'}
+					<h2 class="mb-3 text-xl font-bold">{$t('worldtravel.other_countries')}</h2>
+				{/if}
+				<div
+					class="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm"
+				>
+					{#each groups as group (group.name)}
+						{@const open = openGroups.includes(group.name)}
+						<div>
+							<h3>
+								<button
+									type="button"
+									class="flex min-h-13 w-full cursor-pointer items-center gap-3 px-4 py-2 text-start hover:bg-base-200/60"
+									aria-expanded={open}
+									onclick={() =>
+										(openGroups = open
+											? openGroups.filter((name) => name !== group.name)
+											: [...openGroups, group.name])}
+								>
+									<ChevronRight
+										class={[
+											'h-5 w-5 shrink-0 text-base-content/60 transition-transform',
+											open && 'rotate-90 rtl:-rotate-90'
+										]}
+									/>
+									<span class="min-w-0 flex-1 font-semibold wrap-anywhere">{group.name}</span>
+									{#if !open}
+										<span class="flex gap-1 max-sm:hidden" aria-hidden="true">
+											{#each group.countries.slice(0, 5) as country (country.country_code)}
+												<img
+													src={country.flag_url}
+													alt=""
+													loading="lazy"
+													class="h-4 w-6 rounded-xs border border-base-300 object-cover"
+												/>
+											{/each}
+										</span>
+									{/if}
+									<span
+										class="shrink-0 text-sm text-base-content/70 tabular-nums sm:w-24 sm:text-end"
+									>
+										{$t('worldtravel.n_countries', { values: { count: group.countries.length } })}
+									</span>
+								</button>
+							</h3>
+							{#if open}
+								<ul class="grid gap-x-4 px-2 pb-3 sm:grid-cols-2 xl:grid-cols-3">
+									{#each group.countries as country (country.country_code)}
+										{@const local = localName(country.name, country.native_name)}
+										<li>
+											<a
+												href="/worldtravel/{country.country_code}"
+												class="flex min-h-12 items-center gap-3 rounded-field px-3 py-2 hover:bg-base-200"
+											>
+												<img
+													src={country.flag_url}
+													alt=""
+													loading="lazy"
+													class="h-6 w-9 shrink-0 rounded-xs border border-base-300 object-cover"
+												/>
+												<span class="min-w-0 wrap-anywhere">
+													<span class="font-medium">{country.name}</span>
+													{#if local}<span class="text-sm text-base-content/70">{local}</span>{/if}
+												</span>
+											</a>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</div>
+					{/each}
+				</div>
+			</section>
+		{/if}
 	</div>
-</div>
+</ListPage>

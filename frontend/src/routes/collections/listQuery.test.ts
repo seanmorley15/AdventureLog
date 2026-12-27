@@ -26,6 +26,14 @@ describe('collectionListQuery', () => {
 		expect(r.params.get('ordering')).toBe('status');
 	});
 
+	it('is the plain list only without a filter or another sort', () => {
+		expect(q('').plain).toBe(true);
+		expect(q('page=2').plain).toBe(true);
+		expect(q('order_by=updated_at&order_direction=desc').plain).toBe(true);
+		for (const search of ['type=folder', 'status=upcoming', 'order_by=name', 'order_direction=asc'])
+			expect(q(search).plain).toBe(false);
+	});
+
 	it('respects an explicit sort for Trips', () => {
 		expect(q('type=trip&order_by=name&order_direction=asc').params.get('ordering')).toBe('name');
 	});

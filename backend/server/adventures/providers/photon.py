@@ -41,6 +41,10 @@ def _place(feature):
     kind = text("type")
     if kind in address and not address[kind]:
         address[kind] = text("name")
+    address["city_district"] = address.pop("district")
+    address["road"] = text("street")
+    address["house_number"] = text("housenumber")
+    address["postcode"] = text("postcode")
     address["country_code"] = text("countrycode")
     address["ISO3166-2"] = text("state_code")
     return {

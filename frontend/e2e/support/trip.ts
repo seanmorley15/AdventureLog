@@ -8,15 +8,13 @@ export async function typeDate(field: Locator, value: string) {
 }
 
 /**
- * Open the New Collection form from My Collections. Uses the floating "Create New" button,
- * which is there whether or not the account has collections yet (the big "Create" button
- * only shows on an empty list).
+ * Open the New Collection form from My Collections. Uses the + button or, on an
+ * empty list, the one in the middle of the page: both open the form.
  */
 export async function openNewCollection(page: Page): Promise<Locator> {
 	await page.goto('/collections');
-	await page.getByRole('button', { name: 'Create New' }).click();
-	await page.getByRole('button', { name: 'Collection', exact: true }).click();
-	const dialog = page.getByRole('dialog', { name: 'New Collection' });
+	await page.getByRole('button', { name: 'New collection' }).first().click();
+	const dialog = page.getByRole('dialog', { name: 'New collection' });
 	await expect(dialog).toBeVisible();
 	return dialog;
 }
@@ -41,13 +39,12 @@ export async function createTrip(
 	const dialog = await openNewCollection(page);
 	await dialog.getByRole('textbox', { name: 'Name*' }).fill(trip.name);
 	if (trip.description) {
-		await dialog
-			.getByRole('textbox', { name: 'Write your markdown here...' })
-			.fill(trip.description);
+		await dialog.getByText('More options').click();
+		await dialog.getByRole('textbox', { name: 'Description' }).fill(trip.description);
 	}
-	await dialog.getByRole('button', { name: 'Trip' }).click();
-	await typeDate(dialog.getByRole('textbox', { name: 'Start Date' }), trip.start);
-	await typeDate(dialog.getByRole('textbox', { name: 'End Date' }), trip.end);
+	await dialog.getByRole('button', { name: /^Trip Planned/ }).click();
+	await typeDate(dialog.getByRole('textbox', { name: 'Start date' }), trip.start);
+	await typeDate(dialog.getByRole('textbox', { name: 'End date' }), trip.end);
 	await dialog.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(dialog).toBeHidden();
 	return expectNewCollectionPage(page, trip.name);
@@ -58,10 +55,15 @@ export function planSection(page: Page, section: number | 'global' | 'ideas') {
 	return page.locator(`#plan-section-${section}`);
 }
 
+/** An entry of the menu that is open inside `scope`. */
+export function menuEntry(scope: Locator, name: string) {
+	return scope.locator('.dropdown-content').getByRole('button', { name, exact: true });
+}
+
 /** Choose an entry from a section's "+" menu. */
 async function chooseFromAddMenu(section: Locator, item: string) {
 	await section.getByRole('button', { name: 'Add', exact: true }).click();
-	await section.getByRole('menuitem', { name: item, exact: true }).click();
+	await menuEntry(section, item).click();
 }
 
 /**
@@ -99,13 +101,13 @@ export async function addNote(
 ) {
 	await chooseFromAddMenu(section, 'Note');
 	const dialog = page.getByRole('dialog').last();
-	await dialog.getByRole('textbox', { name: 'Name*' }).fill(note.name);
+	await dialog.getByRole('textbox', { name: 'Name *' }).fill(note.name);
 	if (note.link) {
 		await dialog.getByRole('textbox', { name: 'Links' }).fill(note.link);
 		await dialog.getByRole('button', { name: 'Add', exact: true }).click();
 	}
 	if (note.body) {
-		await dialog.getByRole('textbox', { name: 'Write your markdown here...' }).fill(note.body);
+		await dialog.getByRole('textbox', { name: 'Content' }).fill(note.body);
 	}
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(dialog).toBeHidden();
@@ -118,8 +120,8 @@ export async function addChecklist(
 ) {
 	await chooseFromAddMenu(section, 'Checklist');
 	const dialog = page.getByRole('dialog').last();
-	await dialog.getByRole('textbox', { name: 'Name*' }).fill(checklist.name);
-	const input = dialog.getByRole('textbox', { name: 'Add New Item' });
+	await dialog.getByRole('textbox', { name: 'Name *' }).fill(checklist.name);
+	const input = dialog.getByRole('textbox', { name: 'Add new item' });
 	for (const item of checklist.items) {
 		await input.fill(item);
 		await dialog.getByRole('button', { name: 'Add', exact: true }).click();
@@ -140,13 +142,13 @@ export async function addChecklist(
 function dialogWithHeading(page: Page, heading: string) {
 	return page
 		.getByRole('dialog')
-		.filter({ has: page.getByRole('heading', { name: heading, level: 1 }) })
+		.filter({ has: page.getByRole('heading', { name: heading }) })
 		.last();
 }
 
 /** The last wizard step of lodging and transportation is Media: nothing to add, so finish. */
 async function finishMediaStep(dialog: Locator) {
-	await expect(dialog.getByRole('heading', { name: 'Image Management' })).toBeVisible();
+	await expect(dialog.getByRole('heading', { name: 'Photos' })).toBeVisible();
 	await dialog
 		.getByRole('button', { name: /^(Done|Continue)$/ })
 		.last()
@@ -156,7 +158,7 @@ async function finishMediaStep(dialog: Locator) {
 /** Create a brand-new place directly in a day (the full location wizard, from the day's menu). */
 export async function addNewLocation(page: Page, section: Locator, place: NewLocation) {
 	await chooseFromAddMenu(section, 'Location');
-	const dialog = page.getByRole('dialog', { name: 'New Location' });
+	const dialog = page.getByRole('dialog', { name: 'New location' });
 	await expect(dialog).toBeVisible();
 	await createLocationThroughWizard(page, dialog, place);
 }
@@ -167,7 +169,7 @@ export async function addLodging(
 	stay: { name: string; price?: string; checkOut?: string }
 ) {
 	await chooseFromAddMenu(section, 'Lodging');
-	const dialog = dialogWithHeading(page, 'New Lodging');
+	const dialog = dialogWithHeading(page, 'New lodging');
 	await expect(dialog).toBeVisible();
 
 	// Quick Start: pick a point on the map, then on to the details.
@@ -179,7 +181,7 @@ export async function addLodging(
 	if (stay.price) await dialog.getByRole('spinbutton', { name: 'Price' }).fill(stay.price);
 	// Check-in is prefilled from the day; check-out defaults to the next day.
 	if (stay.checkOut)
-		await typeDate(dialog.getByRole('textbox', { name: 'Check Out' }), stay.checkOut);
+		await typeDate(dialog.getByRole('textbox', { name: 'Check out' }), stay.checkOut);
 	await dialog.getByRole('button', { name: 'Continue' }).click();
 	await finishMediaStep(dialog);
 	await expect(dialog).toBeHidden();
@@ -191,22 +193,23 @@ export async function addTransportation(
 	leg: { name: string; type: string; from: string; to: string; price?: string }
 ) {
 	await chooseFromAddMenu(section, 'Transportation');
-	const dialog = dialogWithHeading(page, 'New Transportation');
+	const dialog = dialogWithHeading(page, 'New transportation');
 	await expect(dialog).toBeVisible();
 
-	// Each end is found by searching for a place and choosing a result.
+	// How you travel, then each end: found by searching for a place and choosing a result.
+	await dialog.getByText(leg.type, { exact: true }).click();
 	for (const [label, query] of [
-		['Start Location', leg.from],
-		['End Location', leg.to]
+		['From', leg.from],
+		['To', leg.to]
 	] as const) {
-		await dialog.getByRole('textbox', { name: label }).fill(query);
+		await dialog.getByRole('textbox', { name: label, exact: true }).fill(query);
 		await dialog
 			.getByRole('button', { name: new RegExp(`^${query}`) })
 			.first()
 			.click();
 	}
+	await dialog.getByRole('button', { name: 'Add details' }).click();
 	await dialog.getByRole('textbox', { name: 'Name *' }).fill(leg.name);
-	await dialog.getByRole('combobox', { name: 'Type *' }).selectOption({ label: leg.type });
 	if (leg.price) await dialog.getByRole('spinbutton', { name: 'Price' }).fill(leg.price);
 	await dialog.getByRole('button', { name: 'Continue' }).click();
 	await finishMediaStep(dialog);
@@ -229,14 +232,11 @@ export function planRow(section: Locator, title: string) {
 
 /**
  * Tick (or untick) the nth item (from 0) in the checklist editor. Item names are editable
- * fields, not text, so items are found by position: the dialog's checkboxes are the
- * "constrain to collection dates" switch, the "new item" circle, then one per item.
+ * fields, not text, so items are found by position: the dialog's checkboxes are one per item,
+ * then the "constrain to collection dates" switch.
  */
 export async function tickChecklistItem(dialog: Locator, index: number, checked = true) {
-	await dialog
-		.getByRole('checkbox')
-		.nth(2 + index)
-		.setChecked(checked);
+	await dialog.getByRole('checkbox').nth(index).setChecked(checked);
 }
 
 /**
@@ -267,5 +267,5 @@ export async function dragRow(page: Page, row: Locator, to: Locator) {
 /** Run an entry from a row's "Item actions" menu. */
 export async function itemAction(row: Locator, action: string) {
 	await row.getByRole('button', { name: 'Item actions' }).click();
-	await row.getByRole('menuitem', { name: action }).click();
+	await menuEntry(row, action).click();
 }

@@ -117,6 +117,27 @@ export function formatDisplayDate(
 	}
 }
 
+/** Two dates without repeating what they share: "Apr 3 – 17, 2027". */
+export function formatDateRange(
+	start: string | null | undefined,
+	end: string | null | undefined,
+	preference: DateFormatPreference = DEFAULT_DATE_FORMAT
+): string {
+	const from = parseDateOnly(start ?? '');
+	const to = parseDateOnly(end ?? '');
+	// Shortened ISO dates ("2027-04-03–17") are hard to read, so those stay whole.
+	if (!from || !to || from >= to || preference === 'ymd') {
+		return [...new Set([start, end].map((date) => formatDisplayDate(date, preference)))]
+			.filter(Boolean)
+			.join(' – ');
+	}
+	return new Intl.DateTimeFormat(resolveDateFormatLocale(preference), {
+		year: 'numeric',
+		month: 'short',
+		day: 'numeric'
+	}).formatRange(from, to);
+}
+
 /**
  * The calendar day of a stored UTC instant (a created-at stamp) in the viewer's own time zone,
  * formatted by `preference`. Unlike `formatDisplayDate`, which reads the date part as written.

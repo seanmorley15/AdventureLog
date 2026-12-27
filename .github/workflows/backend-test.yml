@@ -71,7 +71,7 @@ jobs:
           DJANGO_SETTINGS_MODULE: "main.test_settings"
         run: |
           python manage.py makemigrations --check --dry-run
-          python manage.py test --verbosity=1
+          python manage.py test --verbosity=1 --parallel auto
 
       # The API documents itself: the schema must be valid OpenAPI, generate without warnings,
       # and match the committed openapi/schema.yaml (see API.md).

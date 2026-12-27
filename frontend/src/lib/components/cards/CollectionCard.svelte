@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { stripMarkdown } from '#lib/markdown.js';
 	import { createEventDispatcher } from 'svelte';
-	import { goto } from '$app/navigation';
 	import type { Location, Collection, User, SlimCollection, ContentImage } from '#lib/types.js';
 	import { addToast } from '#lib/toasts.js';
 	import { setArchived } from '#lib/collection-membership.js';
 	import { t } from 'svelte-i18n';
 	import { copyToClipboard } from '#lib/index.js';
-	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
+	import { dateFormatFromUser, formatDateRange } from '#lib/dateFormat.js';
 	import { tripDayOf } from '#lib/collections/plan.js';
 	import { inclusiveDayCount } from '#lib/dateUtils.js';
 	import {
@@ -17,7 +16,6 @@
 		exportCollectionZip
 	} from '#lib/collections/actions.js';
 
-	import Launch from '~icons/mdi/launch';
 	import FileDocumentEdit from '~icons/mdi/file-document-edit';
 	import ArchiveArrowDown from '~icons/mdi/archive-arrow-down';
 	import ArchiveArrowUp from '~icons/mdi/archive-arrow-up';
@@ -47,7 +45,7 @@
 	import CollectionPdfDialog from '../collections/CollectionPdfDialog.svelte';
 	import CardCarousel from '../CardCarousel.svelte';
 	import UserAvatar from '../UserAvatar.svelte';
-	import CardActionsMenu from './parts/CardActionsMenu.svelte';
+	import Menu from '../shared/Menu.svelte';
 	import CardVisibility from './parts/CardVisibility.svelte';
 
 	const dispatch = createEventDispatcher();
@@ -118,7 +116,7 @@
 		if (await setArchived(collection.id, is_archived)) {
 			if (is_archived) {
 				const id = collection.id;
-				addToast('info', $t('adventures.archived_collection_message'), undefined, {
+				addToast('success', $t('adventures.archived_collection_message'), undefined, {
 					label: $t('collection.undo'),
 					run: async () => {
 						if (await setArchived(id, false)) dispatch('unarchive', id);
@@ -127,7 +125,7 @@
 				});
 				dispatch('archive', collection.id);
 			} else {
-				addToast('info', $t('adventures.unarchived_collection_message'));
+				addToast('success', $t('adventures.unarchived_collection_message'));
 				dispatch('unarchive', collection.id);
 			}
 		} else {
@@ -252,19 +250,20 @@
 {/if}
 
 <div
-	class="card h-full flex flex-col rounded-2xl border border-base-300/60 bg-base-100 shadow-xs transition-colors hover:border-base-300"
+	class="group card h-full flex flex-col rounded-box border border-base-300 bg-base-100 shadow-sm transition-shadow duration-300 hover:shadow-xl"
 	aria-label="collection-card"
 >
 	<!-- The name sits on the cover, so a collection reads as a cover, not another place. -->
-	<div class="relative overflow-hidden rounded-t-2xl">
+	<div class="relative overflow-hidden rounded-t-box">
 		<CardCarousel
 			images={location_images}
 			name={collection.name}
 			icon={ImageMultipleOutline}
 			showCount={false}
+			href="/collections/{collection.id}"
 		/>
 
-		<div class="absolute left-2 top-2">
+		<div class="absolute start-2 top-2">
 			<div
 				class="tooltip tooltip-right"
 				data-tip={collection.type === 'trip' ? $t('adventures.trip') : $t('adventures.folder')}
@@ -283,7 +282,7 @@
 			</div>
 		</div>
 
-		<div class="absolute right-2 top-2">
+		<div class="absolute end-2 top-2">
 			<CardVisibility {visibility} />
 		</div>
 
@@ -301,7 +300,9 @@
 			{/if}
 			<a
 				href="/collections/{collection.id}"
-				class="pointer-events-auto line-clamp-2 text-lg font-semibold leading-snug hover:underline"
+				class="pointer-events-auto line-clamp-2 text-lg font-semibold leading-snug {hasCover
+					? 'group-hover:underline'
+					: 'transition-colors group-hover:text-primary'}"
 			>
 				{collection.name}
 			</a>
@@ -321,13 +322,9 @@
 					<p class="flex items-center gap-1.5">
 						<CalendarRange class="h-4 w-4 shrink-0 text-primary" />
 						<span class="min-w-0">
-							{formatDisplayDate(collection.start_date, dateFormat, { timeZone: 'UTC' })} – {formatDisplayDate(
-								collection.end_date,
-								dateFormat,
-								{ timeZone: 'UTC' }
-							)}
+							{formatDateRange(collection.start_date, collection.end_date, dateFormat)}
 							{#if durationDays}
-								<span class="text-base-content/50">
+								<span class="text-base-content/70">
 									· {$t('cards.day_count', { values: { count: durationDays } })}
 								</span>
 							{/if}
@@ -345,17 +342,9 @@
 				</p>
 			</div>
 
-			<div class="-mr-1 -mt-1 flex shrink-0 items-center">
-				<button
-					class="btn btn-ghost btn-square btn-sm"
-					aria-label={$t('adventures.open_details')}
-					onclick={() => goto(`/collections/${collection.id}`)}
-				>
-					<Launch class="h-5 w-5" />
-				</button>
-
+			<div class="-me-1 -mt-1 flex shrink-0 items-center">
 				{#if !readOnly && actions.length > 0}
-					<CardActionsMenu label={$t('cards.collection_actions')}>
+					<Menu label={$t('cards.collection_actions')}>
 						{#snippet children({ close })}
 							{#each actions as action (action)}
 								{#if action === 'edit'}
@@ -382,7 +371,7 @@
 											{$t('adventures.share')}
 										</button>
 									</li>
-								{:else if action === 'share_externally'}
+								{:else if action === 'share_image'}
 									<li>
 										<button
 											onclick={() => {
@@ -391,7 +380,7 @@
 											}}
 										>
 											<ImageOutline class="h-4 w-4" />
-											{$t('social_share.share_externally')}
+											{$t('social_share.create_image')}
 										</button>
 									</li>
 								{:else if action === 'copy_link'}
@@ -501,7 +490,7 @@
 								{/if}
 							{/each}
 						{/snippet}
-					</CardActionsMenu>
+					</Menu>
 				{/if}
 			</div>
 		</div>
@@ -515,14 +504,13 @@
 								user={person}
 								alt={person.username}
 								className="h-6 w-6 shrink-0 rounded-full"
-								imgClass="h-6 w-6 shrink-0 rounded-full object-cover"
 								textClass="text-[10px]"
 							/>
 						</div>
 					{/each}
 				</div>
 				{#if sharedWith.length > 4}
-					<span class="ml-2 text-xs text-base-content/60">+{sharedWith.length - 4}</span>
+					<span class="ms-2 text-xs text-base-content/70">+{sharedWith.length - 4}</span>
 				{/if}
 			</div>
 		{/if}

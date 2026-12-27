@@ -7,6 +7,7 @@ test.describe('share while creating a collection', () => {
 		const name = `Shared Trip ${Date.now().toString(36)}`;
 		const form = await openNewCollection(page);
 		await form.getByRole('textbox', { name: 'Name*' }).fill(name);
+		await form.getByRole('button', { name: 'Folder' }).click();
 		await form.getByRole('button', { name: 'Save & share' }).click();
 
 		// The form gives way to the share sheet, open on People with the invite controls.
@@ -25,6 +26,7 @@ test.describe('share while creating a collection', () => {
 		const name = `Private Trip ${Date.now().toString(36)}`;
 		const form = await openNewCollection(page);
 		await form.getByRole('textbox', { name: 'Name*' }).fill(name);
+		await form.getByRole('button', { name: 'Folder' }).click();
 		await form.getByRole('button', { name: 'Save', exact: true }).click();
 
 		await expect(form).toBeHidden();

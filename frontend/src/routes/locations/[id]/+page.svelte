@@ -11,15 +11,17 @@
 	import { page } from '$app/state';
 	import { closeLocationDrawer, openLocationDrawer } from '#lib/location-drawer.svelte.js';
 	import { locationActions, type LocationAction } from '#lib/locations/actions.js';
-	import CardActionsMenu from '#lib/components/cards/parts/CardActionsMenu.svelte';
+	import Menu from '#lib/components/shared/Menu.svelte';
 	import CollectionPicker from '#lib/components/collections/CollectionPicker.svelte';
+	import AddVisitDialog from '#lib/components/locations/AddVisitDialog.svelte';
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
 	import { GeoJSON, LineLayer } from 'svelte-maplibre';
 	import { t } from 'svelte-i18n';
 	import { renderMarkdown } from '#lib/markdown.js';
 	// @ts-ignore
 	import { DateTime } from 'luxon';
-	import { formatAllDayDate, formatDateInTimezone } from '#lib/dateUtils.js';
+	import { formatVisitWhen } from '#lib/dateUtils.js';
 	import { dateFormatFromUser } from '#lib/dateFormat.js';
 
 	import WeatherSunset from '~icons/mdi/weather-sunset';
@@ -59,7 +61,6 @@
 	import InformationOutline from '~icons/mdi/information-outline';
 	import CheckCircle from '~icons/mdi/check-circle';
 	import ClockOutline from '~icons/mdi/clock-outline';
-	import ClockTimeFour from '~icons/mdi/clock-time-four-outline';
 	import CityVariant from '~icons/mdi/city-variant-outline';
 	import Folder from '~icons/mdi/folder-outline';
 	import Speedometer from '~icons/mdi/map-marker-distance';
@@ -69,13 +70,12 @@
 	import DetailFact from '#lib/components/detail/DetailFact.svelte';
 	import LocationCollectionChips from '#lib/components/collections/LocationCollectionChips.svelte';
 	import DetailStat from '#lib/components/detail/DetailStat.svelte';
-	import DetailTabs, { type DetailTab } from '#lib/components/detail/DetailTabs.svelte';
+	import Tabs, { type Tab } from '#lib/components/shared/Tabs.svelte';
 	import DetailPhotos from '#lib/components/detail/DetailPhotos.svelte';
 	import DetailMapPanel from '#lib/components/detail/DetailMapPanel.svelte';
 	import CountryFlag from '#lib/components/shared/CountryFlag.svelte';
 	import DetailMapPin from '#lib/components/detail/DetailMapPin.svelte';
 	import DetailMapPopup from '#lib/components/detail/DetailMapPopup.svelte';
-	import DetailVisibilityBadge from '#lib/components/detail/DetailVisibilityBadge.svelte';
 	import DetailNotFound from '#lib/components/detail/DetailNotFound.svelte';
 	import DetailLoading from '#lib/components/detail/DetailLoading.svelte';
 	import VisitTravelers from '#lib/components/locations/VisitTravelers.svelte';
@@ -399,12 +399,13 @@
 
 	// The same actions as the location card (``locationActions``), on the page and in the drawer.
 	let placeActions = $derived(adventure ? locationActions(adventure, { user: data.user }) : []);
-	// Edit and Share externally are buttons; the rest go in the ⋯ menu.
+	// Adding a visit and Edit are buttons; the rest go in the ⋯ menu.
 	let menuActions = $derived(
-		placeActions.filter((action) => action !== 'edit' && action !== 'share')
+		placeActions.filter((action) => action !== 'edit' && action !== 'add_visit')
 	);
 	const has = (action: LocationAction) => placeActions.includes(action);
 
+	let addingVisit = $state(false);
 	let isCollectionPickerOpen = $state(false);
 	// Bumped when the ⋯ menu's picker changes collections, so the Collections fact reloads.
 	let membershipVersion = $state(0);
@@ -458,19 +459,17 @@
 				)
 			: false
 	);
-	let tabs = $derived.by((): DetailTab[] => {
+	let tabs = $derived.by((): Tab[] => {
 		if (!adventure) return [];
-		const list: DetailTab[] = [
+		const list: Tab[] = [
 			{ id: 'overview', label: $t('detail.overview'), icon: InformationOutline }
 		];
-		if (adventure.visits.length > 0) {
-			list.push({
-				id: 'visits',
-				label: $t('adventures.visits'),
-				icon: CalendarCheck,
-				count: adventure.visits.length
-			});
-		}
+		list.push({
+			id: 'visits',
+			label: $t('adventures.visits'),
+			icon: CalendarCheck,
+			count: adventure.visits.length
+		});
 		if (hasMapContent) list.push({ id: 'map', label: $t('navbar.map'), icon: MapOutline });
 		const media = adventure.images.length + adventure.attachments.length;
 		if (media > 0) {
@@ -493,10 +492,7 @@
 </script>
 
 {#if notFound}
-	<DetailNotFound
-		title={$t('adventures.location_not_found')}
-		description={$t('adventures.location_not_found_desc')}
-	/>
+	<DetailNotFound title={$t('adventures.location_not_found')} />
 {/if}
 
 {#if isEditModalOpen}
@@ -525,6 +521,18 @@
 	/>
 {/if}
 
+{#if addingVisit && adventure && data.user}
+	<AddVisitDialog
+		location={adventure}
+		currentUserUuid={data.user.uuid}
+		onadded={() => {
+			void reread();
+			void changedFromDrawer();
+		}}
+		onclose={() => (addingVisit = false)}
+	/>
+{/if}
+
 {#if isDeleting && adventure}
 	<LocationDeleteConfirm
 		location={adventure}
@@ -542,6 +550,7 @@
 {#if isImageModalOpen && adventure}
 	<ImageDisplayModal
 		images={adventure.images}
+		name={adventure.name}
 		initialIndex={modalInitialIndex}
 		on:close={closeImageModal}
 	/>
@@ -581,53 +590,51 @@
 		images={adventure.images ?? []}
 		onOpenImage={openImageModal}
 	>
-		{#snippet chips()}
-			{#if adventure?.category}
-				<a
-					href="/locations?types={adventure.category.name}"
-					class="badge badge-primary transition-all hover:brightness-110"
-				>
-					{adventure.category.display_name}
-				</a>
-			{/if}
+		{#snippet meta()}
 			{#if adventure?.location}
-				<span class="badge badge-neutral gap-1">
-					<MapMarker class="h-3.5 w-3.5" />
-					{adventure.location}
-				</span>
+				<p class="mt-1.5 flex items-start gap-1.5 text-base-content/70">
+					<MapMarker class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+					<span class="min-w-0 break-words">{adventure.location}</span>
+				</p>
 			{/if}
-			{#if adventure?.is_visited}
-				<span class="badge badge-success gap-1">
-					<CheckCircle class="h-3.5 w-3.5" />
-					{$t('adventures.visited')}
-				</span>
-			{:else}
-				<span class="badge badge-warning gap-1">
-					<ClockOutline class="h-3.5 w-3.5" />
-					{$t('adventures.status_planned')}
-				</span>
-			{/if}
-			{#if adventure && adventure.visits.length > 0}
-				<span class="badge badge-accent gap-1">
-					<CalendarCheck class="h-3.5 w-3.5" />
-					{adventure.visits.length}
-					{adventure.visits.length === 1 ? $t('adventures.visit') : $t('adventures.visits')}
-				</span>
-			{/if}
-			{#if adventure?.trails && adventure.trails.length > 0}
-				<span class="badge badge-info gap-1">
-					<Hiking class="h-3.5 w-3.5" />
-					{adventure.trails.length}
-					{adventure.trails.length === 1 ? $t('adventures.trail') : $t('adventures.trails')}
-				</span>
-			{/if}
-			<DetailVisibilityBadge isPublic={Boolean(adventure?.is_public)} />
+			<div
+				class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-base-content/70 [&>span+span+span]:before:me-2 [&>span+span+span]:before:text-base-content/40 [&>span+span+span]:before:content-['·']"
+			>
+				{#if adventure?.is_visited}
+					<span class="badge badge-success gap-1">
+						<CheckCircle class="h-3.5 w-3.5" />
+						{$t('adventures.visited')}
+					</span>
+				{:else}
+					<span class="badge badge-warning gap-1">
+						<ClockOutline class="h-3.5 w-3.5" />
+						{$t('adventures.status_planned')}
+					</span>
+				{/if}
+				{#if adventure?.category}
+					<span>
+						<a href="/locations?types={adventure.category.name}" class="link link-hover"
+							>{adventure.category.display_name}</a
+						>
+					</span>
+				{/if}
+				{#if adventure && adventure.visits.length > 0}
+					<span>{$t('cards.visit_count', { values: { count: adventure.visits.length } })}</span>
+				{/if}
+				<span>{adventure?.is_public ? $t('adventures.public') : $t('adventures.private')}</span>
+			</div>
 		{/snippet}
 		{#snippet actions()}
+			{#if has('add_visit')}
+				<button class="btn btn-primary btn-sm gap-2" onclick={() => (addingVisit = true)}>
+					<CalendarCheck class="h-4 w-4" />
+					{adventure?.is_visited ? $t('adventures.add_visit') : $t('visits.been_here')}
+				</button>
+			{/if}
 			{#if has('edit')}
 				<!-- The owner, or an editor of a trip holding it (who changes it all but its public flag). -->
 				<button
-					class="btn btn-primary btn-sm gap-2"
+					class="btn btn-outline btn-sm gap-2"
 					onclick={() => {
 						editStep = null;
 						isEditModalOpen = true;
@@ -635,15 +642,6 @@
 				>
 					<FileDocumentEdit class="h-4 w-4" />
 					{$t('detail.edit')}
-				</button>
-			{/if}
-			{#if has('share')}
-				<button
-					class="btn btn-outline btn-primary btn-sm gap-2"
-					onclick={() => (isSocialShareModalOpen = true)}
-				>
-					<ImageOutline class="h-4 w-4" />
-					<span class="hidden sm:inline">{$t('social_share.share_externally')}</span>
 				</button>
 			{/if}
 			{#if data.user && !isOwnPlace}
@@ -658,7 +656,7 @@
 				</button>
 			{/if}
 			{#if menuActions.length > 0}
-				<CardActionsMenu label={$t('detail.more')} busy={isLoadingDeletePreview}>
+				<Menu label={$t('detail.more')} busy={isLoadingDeletePreview}>
 					{#snippet children({ close })}
 						{#each menuActions as action (action)}
 							{#if action === 'manage_visits'}
@@ -711,6 +709,18 @@
 										{$t('adventures.copy_link')}
 									</button>
 								</li>
+							{:else if action === 'share'}
+								<li>
+									<button
+										onclick={() => {
+											close();
+											isSocialShareModalOpen = true;
+										}}
+									>
+										<ImageOutline class="h-4 w-4" />
+										{$t('social_share.create_image')}
+									</button>
+								</li>
 							{:else if action === 'delete'}
 								<div class="divider my-1"></div>
 								<li>
@@ -734,14 +744,14 @@
 							{/if}
 						{/each}
 					{/snippet}
-				</CardActionsMenu>
+				</Menu>
 			{/if}
 		{/snippet}
 	</DetailHeader>
 
 	<div class="container mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-6">
 		<div class="mb-4 sm:mb-6">
-			<DetailTabs {tabs} value={activeTab} onChange={(id) => (tab = id)} label={adventure.name} />
+			<Tabs {tabs} value={activeTab} onChange={(id) => (tab = id)} label={adventure.name} />
 		</div>
 
 		<div class={['grid grid-cols-1 items-start gap-4 sm:gap-6', !embedded && 'lg:grid-cols-3']}>
@@ -771,16 +781,21 @@
 
 					{#if !adventure.description && !(adventure.trails && adventure.trails.length > 0)}
 						<DetailCard title={$t('detail.overview')} icon={InformationOutline}>
-							<p class="text-sm text-base-content/60">{$t('detail.nothing_here_yet')}</p>
+							<p class="text-sm text-base-content/70">{$t('detail.nothing_here_yet')}</p>
 						</DetailCard>
 					{/if}
 				{/if}
 
 				{#if activeTab === 'visits'}
 					<DetailCard title={$t('adventures.visits')} icon={CalendarCheck}>
-						{#snippet actions()}
-							<span class="badge badge-ghost">{adventure?.visits.length}</span>
-						{/snippet}
+						{#if adventure.visits.length === 0}
+							<EmptyState
+								compact
+								icon={CalendarCheck}
+								title={$t('visits.none_yet')}
+								text={has('add_visit') ? $t('visits.none_yet_hint') : undefined}
+							/>
+						{/if}
 						<div class="space-y-4">
 							{#each adventure.visits as visit, index}
 								{@const visitDate = visitDateKey(visit.start_date)}
@@ -795,54 +810,11 @@
 										<div class="rounded-xl border border-base-300 bg-base-100 p-4">
 											<div class="flex gap-2">
 												<div class="min-w-0 flex-1">
-													{#if isVisitAllDay(visit.start_date, visit.end_date)}
-														<div class="flex flex-wrap items-center gap-2">
-															<span class="badge badge-primary gap-1">
-																<CalendarCheck class="h-3.5 w-3.5" />
-																{$t('adventures.all_day')}
-															</span>
-															<span class="font-semibold">
-																{formatAllDayDate(visit.start_date, dateFormat)} – {formatAllDayDate(
-																	visit.end_date,
-																	dateFormat
-																)}
-															</span>
-														</div>
-													{:else}
-														<div class="space-y-2">
-															<div class="flex flex-wrap items-center gap-2">
-																<span class="badge badge-primary gap-1">
-																	<ClockTimeFour class="h-3.5 w-3.5" />
-																	{$t('adventures.timed')}
-																</span>
-																{#if visit.timezone}
-																	<span class="badge badge-outline">{visit.timezone}</span>
-																{/if}
-															</div>
-															<div class="space-y-0.5 text-sm">
-																<p>
-																	<span class="text-base-content/60">{$t('adventures.start')}:</span
-																	>
-																	<span class="font-medium">
-																		{formatDateInTimezone(
-																			visit.start_date,
-																			visit.timezone,
-																			dateFormat
-																		)}
-																	</span>
-																</p>
-																<p>
-																	<span class="text-base-content/60">{$t('adventures.end')}:</span>
-																	<span class="font-medium">
-																		{formatDateInTimezone(
-																			visit.end_date,
-																			visit.timezone,
-																			dateFormat
-																		)}
-																	</span>
-																</p>
-															</div>
-														</div>
+													<p class="font-semibold break-words">
+														{formatVisitWhen(visit, dateFormat)}
+													</p>
+													{#if visit.timezone && !isVisitAllDay(visit.start_date, visit.end_date)}
+														<p class="text-xs text-base-content/70">{visit.timezone}</p>
 													{/if}
 													<!-- The trip it was marked visited from, named only to that trip's people. -->
 													{#if visit.collection && visit.collection_name}
@@ -856,9 +828,9 @@
 													{/if}
 													<VisitMeta {visit} class="mt-2" />
 													{#if visit.notes}
-														<div class="mt-3 rounded-lg bg-base-200 p-3">
-															<p class="text-sm italic whitespace-pre-line">"{visit.notes}"</p>
-														</div>
+														<p class="mt-2 text-sm whitespace-pre-line wrap-anywhere">
+															{visit.notes}
+														</p>
 													{/if}
 
 													<VisitPhotos
@@ -1071,7 +1043,7 @@
 							<div class="flex flex-wrap items-center justify-between gap-3">
 								{#if adventure && adventure.longitude && adventure.latitude}
 									<div class="flex items-center gap-1">
-										<span class="font-mono text-sm text-base-content/80">
+										<span class="font-mono text-sm text-base-content/70">
 											{adventure.latitude}, {adventure.longitude}
 										</span>
 										<div class="tooltip" data-tip={$t('detail.copy_coordinates')}>

@@ -12,7 +12,7 @@ turns it on:
 - ``attachments``: attachment files.
 - ``lodging_address``: lodging address and pin.
 - ``coordinates``: place pins and addresses, transport endpoints, photo GPS.
-- ``gpx``: day activity tracks.
+- ``gpx``: day activity tracks, and the tracks of attached GPX files when ``attachments`` is on too.
 - ``note_text``: note bodies and links, lodging and transport descriptions.
 - ``checklist_text``: checklist item text.
 - ``visit_notes``: the notes of this trip's visits the owner went on, only while
@@ -103,7 +103,10 @@ def _images(images, groups):
 def _attachments(attachments, groups):
     if not groups.get('attachments'):
         return []
-    return [_pick(a, ('id', 'file', 'extension', 'name')) for a in attachments or [] if a]
+    fields = ('id', 'file', 'extension', 'name')
+    if groups.get('gpx'):
+        fields += ('geojson',)
+    return [_pick(a, fields) for a in attachments or [] if a]
 
 
 def _location(data, groups, location_public, rating, visit_notes):

@@ -1,10 +1,17 @@
 import io
+import logging
 
 import geojson
 import gpxpy
 
+logger = logging.getLogger(__name__)
+
 # Most points a GPX file sends to a map, across all its segments.
 MAX_TRACK_POINTS = 5000
+
+# What a failed conversion returns. Story readers receive it, so the cause (which can name a
+# storage path) goes to the log only.
+GPX_ERROR = {'error': 'conversion_failed', 'message': 'Failed to convert GPX to GeoJSON'}
 
 
 def _simplify_lines(lines):
@@ -78,10 +85,8 @@ def gpx_bytes_to_geojson(gpx_content: bytes):
         gpx = gpxpy.parse(io.BytesIO(gpx_content))
         return _gpx_to_feature_collection(gpx)
     except Exception as exc:
-        return {
-            'error': str(exc),
-            'message': 'Failed to convert GPX to GeoJSON',
-        }
+        logger.warning('Could not convert GPX data to GeoJSON: %s', exc)
+        return dict(GPX_ERROR)
 
 
 def gpx_to_geojson(gpx_file):
@@ -102,10 +107,8 @@ def gpx_to_geojson(gpx_file):
             gpx = gpxpy.parse(f)
         return _gpx_to_feature_collection(gpx)
     except Exception as exc:
-        return {
-            'error': str(exc),
-            'message': 'Failed to convert GPX to GeoJSON',
-        }
+        logger.warning('Could not convert GPX file %s to GeoJSON: %s', getattr(gpx_file, 'name', None), exc)
+        return dict(GPX_ERROR)
 
 
 # v3: coordinates carry elevation and routes draw; v2 entries are 2D, v1 hold full recordings.

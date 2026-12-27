@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { numberLabel } from '#lib/transportation.js';
 	import type { Transportation } from '#lib/types.js';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
@@ -300,10 +301,7 @@
 </script>
 
 {#if notFound}
-	<DetailNotFound
-		title={$t('adventures.transportation_not_found')}
-		description={$t('adventures.location_not_found_desc')}
-	/>
+	<DetailNotFound title={$t('adventures.transportation_not_found')} />
 {/if}
 
 {#if isEditModalOpen}
@@ -460,7 +458,7 @@
 									<div class="flex flex-wrap items-center justify-between gap-2">
 										<span class="flex min-w-0 items-center gap-2 text-sm">
 											<MapMarker class="h-4 w-4 shrink-0 text-primary" />
-											<span class="text-base-content/60"
+											<span class="text-base-content/70"
 												>{$t(`transportation.${end.kind}_location`)}</span
 											>
 											<span class="font-medium">{end.place}</span>
@@ -512,7 +510,7 @@
 							/>
 						{/if}
 						{#if duration || showLocalTripTime}
-							<p class="-mt-1 pl-12 text-sm text-base-content/70">
+							<p class="-mt-1 ps-12 text-sm text-base-content/70">
 								{duration ?? ''}
 								{#if showLocalTripTime}
 									{duration ? ' · ' : ''}{$t('adventures.local_time') ?? 'Local time'}: {localTravelWindow}
@@ -528,7 +526,11 @@
 						</DetailFact>
 
 						{#if transportation.flight_number}
-							<DetailFact label={$t('transportation.flight_number')} icon={CardAccountDetails} mono>
+							<DetailFact
+								label={$t(numberLabel(transportation.type, transportation.flight_number)!)}
+								icon={CardAccountDetails}
+								mono
+							>
 								{transportation.flight_number}
 							</DetailFact>
 						{/if}
@@ -592,10 +594,6 @@
 {/if}
 
 <svelte:head>
-	<title>
-		{data.props.transportation && data.props.transportation.name
-			? `${data.props.transportation.name}`
-			: 'Transportation'}
-	</title>
+	<title>{data.props.transportation?.name || $t('adventures.transportation')} · AdventureLog</title>
 	<meta name="description" content="View transportation details" />
 </svelte:head>

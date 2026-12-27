@@ -1,30 +1,17 @@
 import type { PageServerLoad } from './$types';
-const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 import type { Transportation } from '#lib/types.js';
-const endpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
+import { djangoSessionJson } from '#lib/server/django-auth.js';
+import { GUEST_COOKIE } from '#lib/server/django-proxy.js';
 
 export const load = (async (event) => {
-	const id = event.params as { id: string };
-	let request = await fetch(`${endpoint}/api/transportations/${id.id}/`, {
-		headers: {
-			Cookie: `sessionid=${event.cookies.get('sessionid')}`
-		},
-		credentials: 'include'
-	});
-	if (!request.ok) {
-		console.error('Failed to fetch transportation ' + id.id);
-		return {
-			props: {
-				transportation: null
-			}
-		};
-	} else {
-		let transportation = (await request.json()) as Transportation;
-
-		return {
-			props: {
-				transportation
-			}
-		};
-	}
+	// Someone reading a collection through a guest link opens what is in it, as on the location page.
+	const guestToken = event.cookies.get(GUEST_COOKIE);
+	const transportation = await djangoSessionJson<Transportation>(
+		event,
+		`/api/transportations/${event.params.id}/`,
+		{
+			headers: guestToken ? { 'X-Guest-Token': guestToken } : {}
+		}
+	);
+	return { props: { transportation } };
 }) satisfies PageServerLoad;

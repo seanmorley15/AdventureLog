@@ -85,7 +85,7 @@ info:
     numbered days (`/api/collections/{id}/days/`) and **itinerary items** that place a location,
     lodging, transportation, note or checklist on a day, in the trip-wide list, or in Ideas
     (`/api/collections/{id}/itinerary-items/`). Collections can be shared with other users
-    (roles `editor` and `viewer`) and through guest links.
+    (roles `editor` and `viewer`) and, to read them, through guest links.
 
     ## Uploads and downloads
 
@@ -4758,8 +4758,8 @@ paths:
     post:
       operationId: collections_create_guest_link
       description: |-
-        Owner only. Anyone with the link can open the collection without an account, as an
-        `editor` or `viewer`, until it expires or is revoked. Returns the updated sharing
+        Owner only. Anyone with the link can read the collection without an account until it
+        expires or is revoked. Changing it needs an account and an invite. Returns the updated sharing
         settings with the new link's `token`. Refused while the server has public access off
         (`ALLOW_PUBLIC_ACCESS`).
       summary: Create a guest link
@@ -7302,12 +7302,9 @@ paths:
                 $ref: '#/components/schemas/EndurainActivityList'
           description: ''
         '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ValidationError'
-          description: The request was not valid. `fields` lists the problems for
-            each input.
+          description: Endurain refused the API key (`endurain.reconnect_required`,
+            `endurain.missing_scope`), is not version 0.22 or newer (`endurain.invalid_response`)
+            or could not be reached (`endurain.connection_failed`, `endurain.invalid_server_url`).
         '401':
           content:
             application/json:
@@ -7318,7 +7315,9 @@ paths:
         '404':
           description: You have not connected Endurain (`endurain.not_authorized`).
         '502':
-          description: Endurain answered with an error (`endurain.fetch_failed`, `endurain.reconnect_required`).
+          description: Endurain answered with an error (`endurain.fetch_failed`).
+        '503':
+          description: Endurain is busy or finishing an upgrade (`endurain.unavailable`).
   /api/integrations/endurain/activities/{activity_id}/:
     get:
       operationId: endurain_activity_detail
@@ -7327,7 +7326,8 @@ paths:
       - in: path
         name: activity_id
         schema:
-          type: integer
+          type: string
+          format: uuid
         description: The Endurain activity id.
         required: true
       tags:
@@ -7346,6 +7346,10 @@ paths:
                 description: An activity normalized from Endurain, in the same units
                   as Strava activities, with `export_gpx`.
           description: ''
+        '400':
+          description: Endurain refused the API key (`endurain.reconnect_required`,
+            `endurain.missing_scope`), is not version 0.22 or newer (`endurain.invalid_response`)
+            or could not be reached (`endurain.connection_failed`, `endurain.invalid_server_url`).
         '401':
           content:
             application/json:
@@ -7362,18 +7366,21 @@ paths:
         '404':
           description: You have not connected Endurain (`endurain.not_authorized`).
         '502':
-          description: Endurain answered with an error (`endurain.fetch_failed`, `endurain.reconnect_required`).
+          description: Endurain answered with an error (`endurain.fetch_failed`).
+        '503':
+          description: Endurain is busy or finishing an upgrade (`endurain.unavailable`).
   /api/integrations/endurain/activities/{activity_id}/gpx/:
     get:
       operationId: endurain_activity_gpx
-      description: Built from the activity's GPS stream, for attaching to an AdventureLog
-        activity.
+      description: The file Endurain writes for the activity, for attaching to an
+        AdventureLog activity.
       summary: Download an activity's GPX track
       parameters:
       - in: path
         name: activity_id
         schema:
-          type: integer
+          type: string
+          format: uuid
         description: The Endurain activity id.
         required: true
       tags:
@@ -7391,6 +7398,10 @@ paths:
                 type: string
                 format: binary
           description: The GPX track.
+        '400':
+          description: Endurain refused the API key (`endurain.reconnect_required`,
+            `endurain.missing_scope`), is not version 0.22 or newer (`endurain.invalid_response`)
+            or could not be reached (`endurain.connection_failed`, `endurain.invalid_server_url`).
         '401':
           content:
             application/json:
@@ -7407,14 +7418,15 @@ paths:
         '404':
           description: No such activity, or it has no GPS data (`endurain.gpx_unavailable`).
         '502':
-          description: Endurain answered with an error (`endurain.fetch_failed`, `endurain.reconnect_required`).
+          description: Endurain answered with an error (`endurain.fetch_failed`).
+        '503':
+          description: Endurain is busy or finishing an upgrade (`endurain.unavailable`).
   /api/integrations/endurain/connect/:
     post:
       operationId: endurain_connect
       description: |-
-        Signs in to your Endurain server with your username and password and keeps the tokens
-        it returns. When the account uses two-factor sign-in, answers 202 and you finish with
-        `mfa/`.
+        Needs Endurain 0.22 or newer and an API key with the `activities:read` scope. Checks
+        them against the server before saving.
       summary: Connect Endurain
       tags:
       - Integrations
@@ -7422,13 +7434,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EndurainConnectRequest'
+              $ref: '#/components/schemas/EndurainIntegrationRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/EndurainConnectRequest'
+              $ref: '#/components/schemas/EndurainIntegrationRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/EndurainConnectRequest'
+              $ref: '#/components/schemas/EndurainIntegrationRequest'
         required: true
       security:
       - ApiKeyAuth: []
@@ -7442,15 +7454,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/EndurainIntegration'
           description: ''
-        '202':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EndurainMfaRequired'
-          description: 'The account uses two-factor sign-in: finish with `mfa/`.'
         '400':
-          description: Wrong details or unreachable server (`endurain.invalid_credentials`,
-            `endurain.connection_failed`, `endurain.invalid_server_url`).
+          description: Endurain refused the API key (`endurain.reconnect_required`,
+            `endurain.missing_scope`), is not version 0.22 or newer (`endurain.invalid_response`)
+            or could not be reached (`endurain.connection_failed`, `endurain.invalid_server_url`).
         '401':
           content:
             application/json:
@@ -7468,54 +7475,10 @@ paths:
           description: Already connected (`endurain.integration_exists`).
         '429':
           description: Too many attempts. This limit is always on.
-  /api/integrations/endurain/mfa/:
-    post:
-      operationId: endurain_mfa
-      description: Completes a `connect/` that answered 202.
-      summary: Finish connecting with a two-factor code
-      tags:
-      - Integrations
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/EndurainMfaRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/EndurainMfaRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/EndurainMfaRequest'
-        required: true
-      security:
-      - ApiKeyAuth: []
-      - ApiKeyAuthorization: []
-      - SessionTokenAuth: []
-      - cookieAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EndurainIntegration'
-          description: ''
-        '400':
-          description: Wrong or expired code (`endurain.mfa_failed`).
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: No valid credentials were sent (`not_authenticated`), or an
-            API key was rejected (`authentication_failed`).
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: You can see this resource but may not do this to it (`permission_denied`).
-        '409':
-          description: Already connected (`endurain.integration_exists`).
+        '502':
+          description: Endurain answered with an error (`endurain.fetch_failed`).
+        '503':
+          description: Endurain is busy or finishing an upgrade (`endurain.unavailable`).
   /api/integrations/immich/:
     get:
       operationId: integrations_immich_retrieve
@@ -7766,6 +7729,20 @@ paths:
           format: uuid
         description: The Immich connection the photo comes from.
         required: true
+      - in: query
+        name: size
+        schema:
+          enum:
+          - preview
+          - thumbnail
+          type: string
+          default: preview
+          minLength: 1
+        description: |-
+          `thumbnail` is small, for grids; `preview` is large enough to view.
+
+          * `preview` - preview
+          * `thumbnail` - thumbnail
       tags:
       - Integrations
       security:
@@ -7781,7 +7758,9 @@ paths:
               schema:
                 type: string
                 format: binary
-          description: A preview-sized image.
+          description: The image, in the size asked for.
+        '400':
+          description: Unknown `size`.
         '403':
           description: The photo is on records you cannot see (`immich.permission_denied`).
         '404':
@@ -14614,11 +14593,6 @@ components:
       - password_policy
       - registration
       - social_providers
-    AuthMethodEnum:
-      enum:
-      - password
-      type: string
-      description: '* `password` - Password'
     AutoGenerateResult:
       type: object
       properties:
@@ -15922,8 +15896,7 @@ components:
         can_edit:
           type: boolean
           description: 'Whether you may change the place: you own it, or you can edit
-            a collection it is in (owner, editor or guest editor). Only the owner
-            changes `is_public`.'
+            a collection it is in (owner or editor). Only the owner changes `is_public`.'
           readOnly: true
         city:
           allOf:
@@ -16681,6 +16654,16 @@ components:
           - $ref: '#/components/schemas/UltraSlimCollection'
           nullable: true
           description: The trip happening today, if any.
+        today_events:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarEvent'
+          description: What `active_trip` has planned today, in its time zone.
+        recent_trip:
+          allOf:
+          - $ref: '#/components/schemas/UltraSlimCollection'
+          nullable: true
+          description: The trip that ended last, if that was in the past 14 days.
         upcoming_events:
           type: array
           items:
@@ -16692,7 +16675,9 @@ components:
       - active_trip
       - invite_count
       - recent_locations
+      - recent_trip
       - stats
+      - today_events
       - upcoming_events
       - upcoming_trips
     DateFormatEnum:
@@ -17305,25 +17290,6 @@ components:
       - count
       - page
       - per_page
-    EndurainConnectRequest:
-      type: object
-      properties:
-        server_url:
-          type: string
-          minLength: 1
-          description: Your Endurain address.
-        username:
-          type: string
-          minLength: 1
-        password:
-          type: string
-          writeOnly: true
-          minLength: 1
-          description: Used once to get tokens; never stored.
-      required:
-      - password
-      - server_url
-      - username
     EndurainIntegration:
       type: object
       properties:
@@ -17333,57 +17299,29 @@ components:
           readOnly: true
         server_url:
           type: string
+          description: Your Endurain address.
           maxLength: 255
-        username:
-          type: string
-          readOnly: true
-        auth_method:
-          allOf:
-          - $ref: '#/components/schemas/AuthMethodEnum'
-          readOnly: true
-        endurain_user_id:
-          type: integer
-          readOnly: true
       required:
-      - auth_method
-      - endurain_user_id
       - id
       - server_url
-      - username
-    EndurainMfaRequest:
+    EndurainIntegrationRequest:
       type: object
       properties:
-        mfa_token:
-          type: string
-          minLength: 1
-          description: From the 202 answer of `connect/`.
-        mfa_code:
-          type: string
-          minLength: 1
-          description: The code from your authenticator app.
-      required:
-      - mfa_code
-      - mfa_token
-    EndurainMfaRequired:
-      type: object
-      properties:
-        mfa_required:
-          type: boolean
-        mfa_token:
-          type: string
-          description: Send with the code to `mfa/`.
-        username:
-          type: string
         server_url:
           type: string
-        message:
+          minLength: 1
+          description: Your Endurain address.
+          maxLength: 255
+        api_key:
           type: string
+          writeOnly: true
+          minLength: 1
+          description: An Endurain API key with the `activities:read` scope.
+          maxLength: 512
+          pattern: ^[!-~]+$
       required:
-      - message
-      - mfa_required
-      - mfa_token
+      - api_key
       - server_url
-      - username
     Error:
       type: object
       properties:
@@ -17485,8 +17423,6 @@ components:
           type: string
           description: Add `?guest=<token>` to the collection page address to use
             the link.
-        role:
-          $ref: '#/components/schemas/CollectionRoleEnum'
         label:
           type: string
         expires_at:
@@ -17509,15 +17445,10 @@ components:
       - is_active
       - label
       - revoked_at
-      - role
       - token
     GuestLinkCreateRequest:
       type: object
       properties:
-        role:
-          allOf:
-          - $ref: '#/components/schemas/CollectionRoleEnum'
-          default: viewer
         label:
           type: string
           default: ''
@@ -17780,7 +17711,8 @@ components:
         image_url:
           type: string
           format: uri
-          description: A preview served through this server, usable in `<img>`.
+          description: A small thumbnail served through this server, usable in `<img>`.
+            Drop `size` for a larger preview.
         originalFileName:
           type: string
         fileCreatedAt:
@@ -18335,8 +18267,7 @@ components:
         can_edit:
           type: boolean
           description: 'Whether you may change the place: you own it, or you can edit
-            a collection it is in (owner, editor or guest editor). Only the owner
-            changes `is_public`.'
+            a collection it is in (owner or editor). Only the owner changes `is_public`.'
           readOnly: true
         city:
           allOf:
@@ -18640,8 +18571,7 @@ components:
         can_edit:
           type: boolean
           description: 'Whether you may change the place: you own it, or you can edit
-            a collection it is in (owner, editor or guest editor). Only the owner
-            changes `is_public`.'
+            a collection it is in (owner or editor). Only the owner changes `is_public`.'
           readOnly: true
         price:
           type: string
@@ -18786,8 +18716,7 @@ components:
         can_edit:
           type: boolean
           description: 'Whether you may change the place: you own it, or you can edit
-            a collection it is in (owner, editor or guest editor). Only the owner
-            changes `is_public`.'
+            a collection it is in (owner or editor). Only the owner changes `is_public`.'
           readOnly: true
         city:
           allOf:
@@ -19130,6 +19059,7 @@ components:
         reservation_number:
           type: string
           nullable: true
+          description: Always null through a guest link.
           maxLength: 100
         price:
           type: string
@@ -19245,6 +19175,7 @@ components:
         reservation_number:
           type: string
           nullable: true
+          description: Always null through a guest link.
           maxLength: 100
         price:
           type: string
@@ -19356,6 +19287,7 @@ components:
         reservation_number:
           type: string
           nullable: true
+          description: Always null through a guest link.
           maxLength: 100
         price:
           type: string
@@ -20218,6 +20150,9 @@ components:
       properties:
         count:
           type: integer
+          nullable: true
+          description: How many there are, or null while Immich has more pages (it
+            does not say).
         next:
           type: string
           format: uri
@@ -20804,6 +20739,7 @@ components:
         reservation_number:
           type: string
           nullable: true
+          description: Always null through a guest link.
           maxLength: 100
         price:
           type: string
@@ -22685,6 +22621,16 @@ components:
           nullable: true
         city_visited:
           type: boolean
+        address:
+          type: string
+          nullable: true
+          description: The street address, when the point is on a street.
+        place:
+          allOf:
+          - $ref: '#/components/schemas/PlaceSearchResult'
+          nullable: true
+          description: The place at the point itself, with its photos and website
+            when a provider has them.
         provider:
           type: string
       required:

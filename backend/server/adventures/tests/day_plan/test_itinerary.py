@@ -67,6 +67,7 @@ class ItineraryAPITestCase(APITestCase):
         self.assertEqual(itinerary[0]['object_name'], 'location')
         self.assertEqual(itinerary[0]['object_id'], str(self.location.id))
 
+
 class ItineraryCreatePermissionTestCase(APITestCase):
     def setUp(self):
         self.owner = CustomUser.objects.create_user(
@@ -87,14 +88,6 @@ class ItineraryCreatePermissionTestCase(APITestCase):
             'order': 0,
             **extra,
         }
-
-    def test_non_member_cannot_create_item_in_date_keyed_collection(self):
-        self.client.force_authenticate(user=self.outsider)
-        response = self.client.post(item_url(self.collection), self._payload(self.outsider_location), format='json')
-
-        # The outsider cannot see the collection, so it does not exist for them.
-        self.assertEqual(response.status_code, 404)
-        self.assertEqual(CollectionItineraryItem.objects.count(), 0)
 
     def test_owner_cannot_place_a_record_they_cannot_access(self):
         self.client.force_authenticate(user=self.owner)

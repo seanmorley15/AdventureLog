@@ -23,7 +23,7 @@
 	description={$t('adventures.trail_delete_keeps_activities', {
 		values: { count: asked.activity_count ?? 0 }
 	})}
-	is_warning={true}
+	is_delete={true}
 	on:close={onclose}
 	on:confirm={() => onconfirm(asked)}
 />

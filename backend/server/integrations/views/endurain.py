@@ -1,6 +1,7 @@
 import logging
 
 from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
@@ -8,36 +9,19 @@ from rest_framework.response import Response
 
 from core.exceptions import APIError
 from core.serializers import validated
-from integrations.errors import MfaRequired
 from integrations.models import EndurainIntegration
 from integrations.serializers import EndurainIntegrationSerializer
 from integrations.services.endurain import (
-    consume_mfa_pending,
-    create_mfa_pending,
     export_activity_gpx,
     fetch_activity_by_id,
     fetch_user_activities,
-    login_with_password,
     normalize_activity,
     normalize_server_url,
-    safe_gpx_filename,
-    save_integration_from_tokens,
-    verify_mfa,
+    validate_connection,
 )
 from integrations.throttling import EndurainAuthThrottle
 
 logger = logging.getLogger(__name__)
-
-
-class EndurainConnectSerializer(serializers.Serializer):
-    server_url = serializers.CharField(help_text='Your Endurain address.')
-    username = serializers.CharField()
-    password = serializers.CharField(write_only=True, help_text='Used once to get tokens; never stored.')
-
-
-class EndurainMfaSerializer(serializers.Serializer):
-    mfa_token = serializers.CharField(help_text='From the 202 answer of `connect/`.')
-    mfa_code = serializers.CharField(help_text='The code from your authenticator app.')
 
 
 class EndurainActivitiesQuerySerializer(serializers.Serializer):
@@ -51,16 +35,24 @@ ENDURAIN_ACTIVITY = {
     'type': 'object',
     'description': 'An activity normalized from Endurain, in the same units as Strava activities, with `export_gpx`.',
 }
-ACTIVITY_ID = OpenApiParameter('activity_id', int, OpenApiParameter.PATH, description='The Endurain activity id.')
+ACTIVITY_ID = OpenApiParameter(
+    'activity_id', OpenApiTypes.UUID, OpenApiParameter.PATH, description='The Endurain activity id.'
+)
 _NOT_CONNECTED = OpenApiResponse(description='You have not connected Endurain (`endurain.not_authorized`).')
-_UPSTREAM = OpenApiResponse(description='Endurain answered with an error (`endurain.fetch_failed`, '
-                            '`endurain.reconnect_required`).')
+_REFUSED = OpenApiResponse(description='Endurain refused the API key (`endurain.reconnect_required`, '
+                           '`endurain.missing_scope`), is not version 0.22 or newer (`endurain.invalid_response`) or '
+                           'could not be reached (`endurain.connection_failed`, `endurain.invalid_server_url`).')
+_UPSTREAM = OpenApiResponse(description='Endurain answered with an error (`endurain.fetch_failed`).')
+_UNAVAILABLE = OpenApiResponse(description='Endurain is busy or finishing an upgrade (`endurain.unavailable`).')
+
+# Endurain's ids are UUIDs. Anything else is a 404 here and never becomes part of a path there.
+_ACTIVITY_PATH = r'activities/(?P<activity_id>[0-9a-fA-F-]{36})'
 
 
 class EndurainViewSet(viewsets.GenericViewSet):
     """
     Your connection to an Endurain fitness server, for importing activities. Routed as a
-    singleton. AdventureLog keeps Endurain's tokens, never your password.
+    singleton. The API key is never returned.
     """
 
     openapi_tags = ['Integrations']
@@ -68,7 +60,7 @@ class EndurainViewSet(viewsets.GenericViewSet):
     serializer_class = EndurainIntegrationSerializer
 
     def get_throttles(self):
-        if getattr(self, 'action', None) in ('connect', 'mfa'):
+        if getattr(self, 'action', None) == 'connect':
             return [EndurainAuthThrottle()]
         return super().get_throttles()
 
@@ -79,13 +71,6 @@ class EndurainViewSet(viewsets.GenericViewSet):
                 'Connect Endurain first.', code='endurain.not_authorized', status=status.HTTP_404_NOT_FOUND
             )
         return integration
-
-    def _ensure_not_connected(self):
-        if EndurainIntegration.objects.filter(user=self.request.user).exists():
-            raise APIError(
-                'Endurain is already connected. Disconnect first to reconnect.',
-                code='endurain.integration_exists', status=status.HTTP_409_CONFLICT,
-            )
 
     @extend_schema(responses={200: EndurainIntegrationSerializer, 404: _NOT_CONNECTED})
     def retrieve(self, request):
@@ -99,20 +84,14 @@ class EndurainViewSet(viewsets.GenericViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
-        request=EndurainConnectSerializer,
+        request=EndurainIntegrationSerializer,
         responses={
             201: EndurainIntegrationSerializer,
-            202: OpenApiResponse(inline_serializer('EndurainMfaRequired', fields={
-                'mfa_required': serializers.BooleanField(),
-                'mfa_token': serializers.CharField(help_text='Send with the code to `mfa/`.'),
-                'username': serializers.CharField(),
-                'server_url': serializers.CharField(),
-                'message': serializers.CharField(),
-            }), description='The account uses two-factor sign-in: finish with `mfa/`.'),
-            400: OpenApiResponse(description='Wrong details or unreachable server (`endurain.invalid_credentials`, '
-                                 '`endurain.connection_failed`, `endurain.invalid_server_url`).'),
+            400: _REFUSED,
             409: OpenApiResponse(description='Already connected (`endurain.integration_exists`).'),
             429: OpenApiResponse(description='Too many attempts. This limit is always on.'),
+            502: _UPSTREAM,
+            503: _UNAVAILABLE,
         },
     )
     @action(detail=False, methods=['post'], url_path='connect')
@@ -120,49 +99,20 @@ class EndurainViewSet(viewsets.GenericViewSet):
         """
         Connect Endurain
 
-        Signs in to your Endurain server with your username and password and keeps the tokens
-        it returns. When the account uses two-factor sign-in, answers 202 and you finish with
-        `mfa/`.
+        Needs Endurain 0.22 or newer and an API key with the `activities:read` scope. Checks
+        them against the server before saving.
         """
-        self._ensure_not_connected()
-        params = validated(EndurainConnectSerializer, request.data)
-        normalized_url = normalize_server_url(params['server_url'])
-        try:
-            tokens = login_with_password(normalized_url, params['username'], params['password'])
-        except MfaRequired as exc:
-            return Response(
-                {
-                    'mfa_required': True,
-                    'mfa_token': create_mfa_pending(request.user.id, params['server_url'], exc.username),
-                    'username': exc.username,
-                    'server_url': normalized_url,
-                    'message': exc.user_message,
-                },
-                status=status.HTTP_202_ACCEPTED,
+        if EndurainIntegration.objects.filter(user=request.user).exists():
+            raise APIError(
+                'Endurain is already connected. Disconnect first to reconnect.',
+                code='endurain.integration_exists', status=status.HTTP_409_CONFLICT,
             )
-        integration = save_integration_from_tokens(request.user, normalized_url, tokens)
-        return Response(EndurainIntegrationSerializer(integration).data, status=status.HTTP_201_CREATED)
-
-    @extend_schema(
-        request=EndurainMfaSerializer,
-        responses={
-            201: EndurainIntegrationSerializer,
-            400: OpenApiResponse(description='Wrong or expired code (`endurain.mfa_failed`).'),
-            409: OpenApiResponse(description='Already connected (`endurain.integration_exists`).'),
-        },
-    )
-    @action(detail=False, methods=['post'], url_path='mfa')
-    def mfa(self, request):
-        """
-        Finish connecting with a two-factor code
-
-        Completes a `connect/` that answered 202.
-        """
-        self._ensure_not_connected()
-        params = validated(EndurainMfaSerializer, request.data)
-        pending = consume_mfa_pending(request.user.id, params['mfa_token'])
-        tokens = verify_mfa(pending['server_url'], pending['username'], params['mfa_code'])
-        integration = save_integration_from_tokens(request.user, pending['server_url'], tokens)
+        params = validated(EndurainIntegrationSerializer, request.data)
+        integration = EndurainIntegration(
+            user=request.user, server_url=normalize_server_url(params['server_url']), api_key=params['api_key'],
+        )
+        validate_connection(integration)
+        integration.save()
         return Response(EndurainIntegrationSerializer(integration).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
@@ -174,8 +124,10 @@ class EndurainViewSet(viewsets.GenericViewSet):
                 'page': serializers.IntegerField(),
                 'per_page': serializers.IntegerField(),
             }),
+            400: _REFUSED,
             404: _NOT_CONNECTED,
             502: _UPSTREAM,
+            503: _UNAVAILABLE,
         },
     )
     @action(detail=False, methods=['get'], url_path='activities')
@@ -202,32 +154,41 @@ class EndurainViewSet(viewsets.GenericViewSet):
             'per_page': params['per_page'],
         })
 
-    @extend_schema(parameters=[ACTIVITY_ID], responses={200: ENDURAIN_ACTIVITY, 404: _NOT_CONNECTED, 502: _UPSTREAM})
-    @action(detail=False, methods=['get'], url_path=r'activities/(?P<activity_id>\d+)')
+    @extend_schema(
+        parameters=[ACTIVITY_ID],
+        responses={
+            200: ENDURAIN_ACTIVITY,
+            400: _REFUSED,
+            404: _NOT_CONNECTED,
+            502: _UPSTREAM,
+            503: _UNAVAILABLE,
+        },
+    )
+    @action(detail=False, methods=['get'], url_path=_ACTIVITY_PATH)
     def activity_detail(self, request, activity_id=None):
         """Get an Endurain activity"""
         integration = self.get_integration()
-        activity = fetch_activity_by_id(integration, int(activity_id))
+        activity = fetch_activity_by_id(integration, activity_id)
         return Response(normalize_activity(activity, integration.server_url))
 
     @extend_schema(
         parameters=[ACTIVITY_ID],
         responses={
             (200, 'application/gpx+xml'): OpenApiResponse(response=bytes, description='The GPX track.'),
+            400: _REFUSED,
             404: OpenApiResponse(description='No such activity, or it has no GPS data (`endurain.gpx_unavailable`).'),
             502: _UPSTREAM,
+            503: _UNAVAILABLE,
         },
     )
-    @action(detail=False, methods=['get'], url_path=r'activities/(?P<activity_id>\d+)/gpx')
+    @action(detail=False, methods=['get'], url_path=f'{_ACTIVITY_PATH}/gpx')
     def activity_gpx(self, request, activity_id=None):
         """
         Download an activity's GPX track
 
-        Built from the activity's GPS stream, for attaching to an AdventureLog activity.
+        The file Endurain writes for the activity, for attaching to an AdventureLog activity.
         """
-        integration = self.get_integration()
-        gpx_bytes = export_activity_gpx(integration, int(activity_id))
-        activity = fetch_activity_by_id(integration, int(activity_id))
+        gpx_bytes = export_activity_gpx(self.get_integration(), activity_id)
         response = HttpResponse(gpx_bytes, content_type='application/gpx+xml')
-        response['Content-Disposition'] = f'attachment; filename="{safe_gpx_filename(activity.get("name"))}"'
+        response['Content-Disposition'] = f'attachment; filename="endurain-{activity_id}.gpx"'
         return response

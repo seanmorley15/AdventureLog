@@ -29,7 +29,7 @@ test('plan a trip to Paris', async ({ page }) => {
 	await test.step('sign up and land on an empty dashboard', async () => {
 		await signUp(page, newCredentials('traveller'));
 		await expect(page).toHaveURL(/\/dashboard/);
-		await expect(page.getByText('Your travel journal is empty')).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Start your travel log' })).toBeVisible();
 	});
 
 	await test.step('add three places to my locations', async () => {
@@ -109,7 +109,7 @@ test('plan a trip to Paris', async ({ page }) => {
 
 		await addTransportation(page, planSection(page, 3), {
 			name: 'Train to Mont Saint-Michel',
-			type: '🚆 Train',
+			type: 'Train',
 			from: 'Paris Montparnasse',
 			to: 'Pontorson',
 			price: '85'
@@ -140,9 +140,9 @@ test('plan a trip to Paris', async ({ page }) => {
 		);
 		await expect.poll(order).toEqual([before[1], before[0]]);
 
-		// Move the Eiffel Tower to day 3 through its "Edit placement" dialog.
-		await itemAction(planRow(planSection(page, 1), 'Eiffel Tower'), 'Edit placement');
-		const dialog = page.getByRole('dialog', { name: 'Edit placement' }).last();
+		// Move the Eiffel Tower to day 3 through its "Day and time" dialog.
+		await itemAction(planRow(planSection(page, 1), 'Eiffel Tower'), 'Day and time…');
+		const dialog = page.getByRole('dialog', { name: 'Day and time' }).last();
 		await dialog
 			.getByRole('radiogroup', { name: 'Jump to a day' })
 			.getByRole('radio', { name: /^Day 3\b/ })
@@ -155,7 +155,7 @@ test('plan a trip to Paris', async ({ page }) => {
 
 	await test.step('edit the checklist and the note', async () => {
 		// Tick two packing items.
-		await itemAction(planRow(planSection(page, 'global'), 'Packing'), 'Edit details');
+		await itemAction(planRow(planSection(page, 'global'), 'Packing'), 'Edit');
 		const checklist = page.getByRole('dialog').last();
 		await tickChecklistItem(checklist, 0);
 		await tickChecklistItem(checklist, 1);
@@ -164,9 +164,9 @@ test('plan a trip to Paris', async ({ page }) => {
 		await expect(planRow(planSection(page, 'global'), 'Packing')).toContainText('2/4');
 
 		// Rename the note.
-		await itemAction(planRow(planSection(page, 2), 'Book the Seine cruise'), 'Edit details');
+		await itemAction(planRow(planSection(page, 2), 'Book the Seine cruise'), 'Edit');
 		const note = page.getByRole('dialog').last();
-		await note.getByRole('textbox', { name: 'Name*' }).fill('Book the sunset cruise');
+		await note.getByRole('textbox', { name: 'Name *' }).fill('Book the sunset cruise');
 		await note.getByRole('button', { name: 'Save' }).click();
 		await expect(note).toBeHidden();
 		await expect(planSection(page, 2)).toContainText('Book the sunset cruise');
@@ -174,7 +174,10 @@ test('plan a trip to Paris', async ({ page }) => {
 	});
 
 	await test.step('take a place out of the trip without losing it', async () => {
-		await itemAction(planRow(planSection(page, 2), 'Café de Flore'), 'Remove from Collection');
+		await itemAction(planRow(planSection(page, 2), 'Café de Flore'), 'Remove…');
+		const dialog = page.getByRole('dialog', { name: 'Remove Café de Flore?' });
+		await dialog.getByRole('radio', { name: 'Remove from collection' }).check();
+		await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
 		await expect(planSection(page, 2)).not.toContainText('Café de Flore');
 
 		await page.goto('/locations');
@@ -199,14 +202,14 @@ test('plan a trip to Paris', async ({ page }) => {
 			await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
 		};
 
-		await openTab('Trip Costs');
+		await openTab('Costs');
 		// The hotel ($240) and the train ($85) add up.
 		await expect(page.getByText('$325.00').first()).toBeVisible();
 
 		await openTab('Calendar');
 		await expect(page.getByText('Hôtel Lutetia').first()).toBeVisible();
 
-		await openTab('All Items');
+		await openTab('All items');
 		for (const name of ['Eiffel Tower', 'Louvre', 'Hôtel Lutetia']) {
 			await expect(page.getByText(name).first()).toBeVisible();
 		}
@@ -234,12 +237,12 @@ test('plan a trip to Paris', async ({ page }) => {
 
 	await test.step('find a place with the search palette', async () => {
 		await page.keyboard.press('Control+k');
-		const palette = page.locator('dialog.modal-open');
+		const palette = page.getByRole('dialog', { name: 'Search' });
 		await expect(palette).toBeVisible();
 		await palette.getByPlaceholder('Search').fill('Louvre');
 		// Choosing the result opens the place (as a drawer over the current page).
 		await palette
-			.getByRole('button', { name: /Louvre/ })
+			.getByRole('option', { name: /Louvre/ })
 			.first()
 			.click();
 		await expect(palette).toBeHidden();
@@ -249,10 +252,7 @@ test('plan a trip to Paris', async ({ page }) => {
 	});
 
 	await test.step('open and close the About dialog from the navbar menu', async () => {
-		await page
-			.locator('div.dropdown', { has: page.locator('button', { hasText: 'About AdventureLog' }) })
-			.locator('> button[aria-haspopup="menu"]')
-			.click();
+		await page.getByRole('button', { name: 'Account', exact: true }).click();
 		await page.getByRole('button', { name: 'About AdventureLog' }).click();
 		const about = page.getByRole('dialog').filter({ hasText: 'AdventureLog' }).last();
 		await expect(about).toBeVisible();

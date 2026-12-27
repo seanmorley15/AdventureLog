@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
-from django.db.models import Q, QuerySet
+from django.db.models import Case, F, FloatField, IntegerField, Q, QuerySet, Value, When
+from django.db.models.functions import Concat, Lower
 
 from adventures.access.audience import member_collections_q
 from adventures.models import (
@@ -28,41 +30,24 @@ from core.visibility import visible_profiles_q
 User = get_user_model()
 
 
-ALL_SEARCH_TYPES = frozenset(
-    {
-        'location',
-        'collection',
-        'lodging',
-        'transportation',
-        'note',
-        'checklist',
-        'activity',
-        'country',
-        'region',
-        'city',
-        'user',
-    }
-)
-
-REFERENCE_TYPE_LIMIT = 10
 ICONTAINS_SCORE = 0.45
 PARTIAL_MATCH_SCORE = 0.35
-LOCATION_SCORE_BOOST = 1.0
 
-# Higher values sort first when merging mixed entity results.
-TYPE_SORT_PRIORITY: dict[str, int] = {
-    'location': 100,
-    'collection': 40,
-    'lodging': 20,
-    'transportation': 20,
-    'note': 20,
-    'checklist': 20,
-    'activity': 20,
-    'country': 5,
-    'region': 5,
-    'city': 5,
-    'user': 5,
-}
+# Between results whose names match equally well: what you made first, then the world, then people.
+TYPE_ORDER = (
+    'collection',
+    'location',
+    'lodging',
+    'transportation',
+    'activity',
+    'note',
+    'checklist',
+    'country',
+    'region',
+    'city',
+    'user',
+)
+ALL_SEARCH_TYPES = frozenset(TYPE_ORDER)
 
 
 class SearchValidationError(ServiceError, ValueError):
@@ -125,6 +110,32 @@ def _apply_text_search(
     )
 
 
+def _best_first(
+    qs: QuerySet, term: str, *, title: str = 'name', also_equal: tuple[str, ...] = (), newest: str | None = None
+) -> QuerySet:
+    """
+    Orders one kind of result by how well its name matches: the same, starting with the term,
+    containing it, or matching in other text only. Then by rank and age. The last column is the key,
+    so the order never changes between two pages.
+    """
+    same = Q(**{f'{title}__iexact': term})
+    for name in also_equal:
+        same |= Q(**{f'{name}__iexact': term})
+    if 'rank' not in qs.query.annotations:
+        qs = qs.annotate(rank=Value(ICONTAINS_SCORE, output_field=FloatField()))
+    age = [F(newest).desc(nulls_last=True)] if newest else []
+    return qs.annotate(
+        tier=Case(
+            When(same, then=0),
+            When(**{f'{title}__istartswith': term}, then=1),
+            When(**{f'{title}__icontains': term}, then=2),
+            default=3,
+            output_field=IntegerField(),
+        ),
+        sort_title=Lower(title),
+    ).order_by('tier', '-rank', *age, 'sort_title', 'pk')
+
+
 def _location_subtitle_and_meta(location: Location) -> tuple[str, dict[str, Any]]:
     parts: list[str] = []
     meta: dict[str, Any] = {}
@@ -143,19 +154,6 @@ def _location_subtitle_and_meta(location: Location) -> tuple[str, dict[str, Any]
     return ' · '.join(parts), meta
 
 
-def _sort_key(
-    score: float,
-    *,
-    entity_type: str,
-    recency: float = 0.0,
-    label: str = '',
-) -> tuple[int, float, float, str]:
-    """Homogeneous sort key; locations and other types can be ranked together safely."""
-    type_priority = TYPE_SORT_PRIORITY.get(entity_type, 0)
-    adjusted_score = score + LOCATION_SCORE_BOOST if entity_type == 'location' else score
-    return (type_priority, adjusted_score, recency, label.lower())
-
-
 @dataclass
 class SearchHit:
     type: str
@@ -165,7 +163,6 @@ class SearchHit:
     url: str
     score: float
     meta: dict[str, Any] = field(default_factory=dict)
-    sort_key: tuple = field(default_factory=tuple, repr=False)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -177,6 +174,14 @@ class SearchHit:
             'score': round(self.score, 4),
             'meta': self.meta,
         }
+
+
+# One kind of result: every match, best first, and how to show one of them.
+Matches = tuple[QuerySet, Callable[[Any], SearchHit]]
+
+
+def _score(row) -> float:
+    return float(row.rank or 0) or PARTIAL_MATCH_SCORE
 
 
 def normalize_query(query: str) -> str:
@@ -207,7 +212,7 @@ def _my_collections(user: User):
     return Collection.objects.filter(member_collections_q(user)).values('pk')
 
 
-def _search_locations(user: User, term: str, fetch_limit: int) -> tuple[list[SearchHit], int]:
+def _search_locations(user: User, term: str) -> Matches:
     """
     Your locations (``where_ive_been_q``: the ones you own and the ones you travelled to) and every
     location in a collection you own or are a member of.
@@ -220,61 +225,41 @@ def _search_locations(user: User, term: str, fetch_limit: int) -> tuple[list[Sea
         where_ive_been_q(user) | Q(collections__in=_my_collections(user))
     ).select_related('country', 'category')
     matched = _apply_text_search(base_qs, vector, term, icontains_fields)
-    qs = matched.order_by('-rank', '-updated_at')[:fetch_limit]
-    total = matched.count()
-    hits = []
-    for location in qs:
+
+    def show(location) -> SearchHit:
         subtitle, meta = _location_subtitle_and_meta(location)
-        score = float(location.rank or 0) or PARTIAL_MATCH_SCORE
-        hits.append(
-            SearchHit(
-                type='location',
-                id=str(location.id),
-                title=location.name,
-                subtitle=subtitle,
-                url=f'/locations/{location.id}',
-                score=score,
-                meta=meta,
-                sort_key=_sort_key(
-                    score,
-                    entity_type='location',
-                    recency=location.updated_at.timestamp(),
-                    label=location.name,
-                ),
-            )
+        return SearchHit(
+            type='location',
+            id=str(location.id),
+            title=location.name,
+            subtitle=subtitle,
+            url=f'/locations/{location.id}',
+            score=_score(location),
+            meta=meta,
         )
-    return hits, total
+
+    return _best_first(matched, term, newest='updated_at'), show
 
 
-def _search_collections(user: User, term: str, fetch_limit: int) -> tuple[list[SearchHit], int]:
+def _search_collections(user: User, term: str) -> Matches:
     vector = _search_vector('name', 'description')
     icontains_fields = ('name', 'description')
     base_qs = Collection.objects.filter(Q(user=user) | Q(shared_with=user)).distinct()
     matched = _apply_text_search(base_qs, vector, term, icontains_fields)
-    qs = matched.order_by('-rank', '-updated_at')[:fetch_limit]
-    total = matched.count()
-    hits = []
-    for collection in qs:
+
+    def show(collection) -> SearchHit:
         is_shared = collection.user_id != user.id
-        score = float(collection.rank or 0) or PARTIAL_MATCH_SCORE
-        hits.append(
-            SearchHit(
-                type='collection',
-                id=str(collection.id),
-                title=collection.name,
-                subtitle=collection.description or '',
-                url=_collection_url(collection.id),
-                score=score,
-                meta={'is_shared': is_shared},
-                sort_key=_sort_key(
-                    score,
-                    entity_type='collection',
-                    recency=collection.updated_at.timestamp(),
-                    label=collection.name,
-                ),
-            )
+        return SearchHit(
+            type='collection',
+            id=str(collection.id),
+            title=collection.name,
+            subtitle=collection.description or '',
+            url=_collection_url(collection.id),
+            score=_score(collection),
+            meta={'is_shared': is_shared},
         )
-    return hits, total
+
+    return _best_first(matched, term, newest='updated_at'), show
 
 
 def _search_collection_entity(
@@ -284,39 +269,28 @@ def _search_collection_entity(
     user: User,
     term: str,
     vector_fields: tuple[str, ...],
-    fetch_limit: int,
-) -> tuple[list[SearchHit], int]:
+) -> Matches:
     """Yours, and everyone's in a collection you own or are a member of."""
     vector = _search_vector(*vector_fields)
     base_qs = model.objects.filter(
         Q(user=user) | Q(collection__in=_my_collections(user))
     ).select_related('collection')
     matched = _apply_text_search(base_qs, vector, term, vector_fields)
-    qs = matched.order_by('-rank', '-updated_at')[:fetch_limit]
-    total = matched.count()
-    hits = []
-    for obj in qs:
+
+    def show(obj) -> SearchHit:
         collection = getattr(obj, 'collection', None)
         url = _collection_url(collection.id) if collection else '/collections'
-        score = float(obj.rank or 0) or PARTIAL_MATCH_SCORE
-        hits.append(
-            SearchHit(
-                type=entity_type,
-                id=str(obj.id),
-                title=obj.name,
-                subtitle=_collection_subtitle(collection),
-                url=url,
-                score=score,
-                meta={'collection_id': str(collection.id), 'collection_name': collection.name} if collection else {},
-                sort_key=_sort_key(
-                    score,
-                    entity_type=entity_type,
-                    recency=obj.updated_at.timestamp(),
-                    label=obj.name,
-                ),
-            )
+        return SearchHit(
+            type=entity_type,
+            id=str(obj.id),
+            title=obj.name,
+            subtitle=_collection_subtitle(collection),
+            url=url,
+            score=_score(obj),
+            meta={'collection_id': str(collection.id), 'collection_name': collection.name} if collection else {},
         )
-    return hits, total
+
+    return _best_first(matched, term, newest='updated_at'), show
 
 
 def _activity_link(activity: Activity) -> tuple[str, str, dict[str, Any]]:
@@ -333,7 +307,7 @@ def _activity_link(activity: Activity) -> tuple[str, str, dict[str, Any]]:
     return url, collection.name, {'collection_id': str(collection.id), 'collection_name': collection.name}
 
 
-def _search_activities(user: User, term: str, fetch_limit: int) -> tuple[list[SearchHit], int]:
+def _search_activities(user: User, term: str) -> Matches:
     """
     Yours on visits you may read, and everyone's on a day or in the Ideas of a collection you own or
     are a member of: what the activity endpoint gives you (a day activity of yours in a trip you
@@ -349,127 +323,100 @@ def _search_activities(user: User, term: str, fetch_limit: int) -> tuple[list[Se
         Q(user=user, visit__in=readable) | Q(day__collection__in=mine) | Q(collection__in=mine)
     ).select_related('visit__location', 'day__collection', 'collection')
     matched = _apply_text_search(base_qs, vector, term, icontains_fields)
-    qs = matched.order_by('-rank', '-start_date')[:fetch_limit]
-    total = matched.count()
-    hits = []
-    for activity in qs:
+
+    def show(activity) -> SearchHit:
         url, subtitle, meta = _activity_link(activity)
-        score = float(activity.rank or 0) or PARTIAL_MATCH_SCORE
-        hits.append(
-            SearchHit(
-                type='activity',
-                id=str(activity.id),
-                title=activity.name,
-                subtitle=subtitle,
-                url=url,
-                score=score,
-                meta=meta,
-                sort_key=_sort_key(
-                    score,
-                    entity_type='activity',
-                    recency=activity.start_date.timestamp() if activity.start_date else 0,
-                    label=activity.name,
-                ),
-            )
+        return SearchHit(
+            type='activity',
+            id=str(activity.id),
+            title=activity.name,
+            subtitle=subtitle,
+            url=url,
+            score=_score(activity),
+            meta=meta,
         )
-    return hits, total
+
+    return _best_first(matched, term, newest='start_date'), show
 
 
-def _search_countries(term: str, fetch_limit: int) -> tuple[list[SearchHit], int]:
+def _search_countries(term: str) -> Matches:
     vector = _search_vector('name', 'country_code')
     icontains_fields = ('name', 'country_code')
     base_qs = Country.objects.all()
     matched = _apply_text_search(base_qs, vector, term, icontains_fields)
-    qs = matched.order_by('-rank', 'name')[: min(fetch_limit, REFERENCE_TYPE_LIMIT)]
-    total = matched.count()
-    hits = []
-    for country in qs:
-        score = float(country.rank or 0) or PARTIAL_MATCH_SCORE
-        hits.append(
-            SearchHit(
-                type='country',
-                id=country.country_code,
-                title=country.name,
-                subtitle=country.country_code,
-                url=f'/worldtravel/{country.country_code}',
-                score=score,
-                sort_key=_sort_key(score, entity_type='country', label=country.name),
-            )
+
+    def show(country) -> SearchHit:
+        return SearchHit(
+            type='country',
+            id=country.country_code,
+            title=country.name,
+            subtitle=country.country_code,
+            url=f'/worldtravel/{country.country_code}',
+            score=_score(country),
         )
-    return hits, total
+
+    return _best_first(matched, term, also_equal=('country_code',)), show
 
 
-def _search_regions(user: User, term: str, fetch_limit: int) -> tuple[list[SearchHit], int]:
+def _search_regions(user: User, term: str) -> Matches:
     visited_region_ids = visited_region_ids_for(user.id)
     base_qs = Region.objects.filter(_icontains_filter(term, ('name',))).select_related('country')
-    qs = base_qs.order_by('name')[: min(fetch_limit, REFERENCE_TYPE_LIMIT)]
-    total = base_qs.count()
-    hits = []
-    for region in qs:
+
+    def show(region) -> SearchHit:
         country_code = region.country.country_code if region.country_id else region.id.split('-')[0]
-        hits.append(
-            SearchHit(
-                type='region',
-                id=region.id,
-                title=region.name,
-                subtitle=region.country.name if region.country_id else '',
-                url=f'/worldtravel/{country_code}/{region.id}',
-                score=ICONTAINS_SCORE,
-                meta={'is_visited': region.id in visited_region_ids},
-                sort_key=_sort_key(ICONTAINS_SCORE, entity_type='region', label=region.name),
-            )
+        return SearchHit(
+            type='region',
+            id=region.id,
+            title=region.name,
+            subtitle=region.country.name if region.country_id else '',
+            url=f'/worldtravel/{country_code}/{region.id}',
+            score=_score(region),
+            meta={'is_visited': region.id in visited_region_ids},
         )
-    return hits, total
+
+    return _best_first(base_qs, term), show
 
 
-def _search_cities(user: User, term: str, fetch_limit: int) -> tuple[list[SearchHit], int]:
+def _search_cities(user: User, term: str) -> Matches:
     visited_city_ids = set(
         VisitedCity.objects.filter(user=user).values_list('city_id', flat=True)
     )
     base_qs = City.objects.filter(_icontains_filter(term, ('name',))).select_related('region__country')
-    qs = base_qs.order_by('name')[: min(fetch_limit, REFERENCE_TYPE_LIMIT)]
-    total = base_qs.count()
-    hits = []
-    for city in qs:
+
+    def show(city) -> SearchHit:
         country_code = city.region.country.country_code if city.region_id and city.region.country_id else ''
-        hits.append(
-            SearchHit(
-                type='city',
-                id=city.id,
-                title=city.name,
-                subtitle=f'{city.region.name}, {city.region.country.name}' if city.region_id else '',
-                url=f'/worldtravel/{country_code}/{city.region_id}' if country_code and city.region_id else '/worldtravel',
-                score=ICONTAINS_SCORE,
-                meta={'is_visited': city.id in visited_city_ids},
-                sort_key=_sort_key(ICONTAINS_SCORE, entity_type='city', label=city.name),
-            )
+        return SearchHit(
+            type='city',
+            id=city.id,
+            title=city.name,
+            subtitle=f'{city.region.name}, {city.region.country.name}' if city.region_id else '',
+            url=f'/worldtravel/{country_code}/{city.region_id}' if country_code and city.region_id else '/worldtravel',
+            score=_score(city),
+            meta={'is_visited': city.id in visited_city_ids},
         )
-    return hits, total
+
+    return _best_first(base_qs, term), show
 
 
-def _search_users(term: str, fetch_limit: int, viewer=None) -> tuple[list[SearchHit], int]:
+def _search_users(term: str, viewer=None) -> Matches:
     # Profiles the searcher may see: public ones and those shown to signed-in users.
     base_qs = User.objects.filter(
         _icontains_filter(term, ('username', 'first_name', 'last_name'))
         & visible_profiles_q(viewer)
-    )
-    qs = base_qs.order_by('username')[: min(fetch_limit, REFERENCE_TYPE_LIMIT)]
-    total = base_qs.count()
-    hits = []
-    for profile_user in qs:
+    ).annotate(full_name=Concat('first_name', Value(' '), 'last_name'))
+
+    def show(profile_user) -> SearchHit:
         display_name = profile_user.get_full_name() or profile_user.username
-        hits.append(
-            SearchHit(
-                type='user',
-                id=str(profile_user.uuid),
-                title=display_name,
-                subtitle=f'@{profile_user.username}',
-                url=f'/profile/{profile_user.username}',
-                score=ICONTAINS_SCORE,
-                sort_key=_sort_key(ICONTAINS_SCORE, entity_type='user', label=profile_user.username),
-            )
+        return SearchHit(
+            type='user',
+            id=str(profile_user.uuid),
+            title=display_name,
+            subtitle=f'@{profile_user.username}',
+            url=f'/profile/{profile_user.username}',
+            score=_score(profile_user),
         )
-    return hits, total
+
+    return _best_first(base_qs, term, title='full_name', also_equal=('username', 'first_name', 'last_name')), show
 
 
 def global_search(
@@ -488,18 +435,16 @@ def global_search(
 
     limit = max(1, min(limit, 50))
     offset = max(0, offset)
-    fetch_limit = min(50, offset + limit)
 
     searchers: dict[str, Any] = {
-        'location': lambda: _search_locations(user, term, fetch_limit),
-        'collection': lambda: _search_collections(user, term, fetch_limit),
+        'location': lambda: _search_locations(user, term),
+        'collection': lambda: _search_collections(user, term),
         'lodging': lambda: _search_collection_entity(
             entity_type='lodging',
             model=Lodging,
             user=user,
             term=term,
             vector_fields=('name', 'description', 'location'),
-            fetch_limit=fetch_limit,
         ),
         'transportation': lambda: _search_collection_entity(
             entity_type='transportation',
@@ -507,7 +452,6 @@ def global_search(
             user=user,
             term=term,
             vector_fields=('name', 'description', 'from_location', 'to_location'),
-            fetch_limit=fetch_limit,
         ),
         'note': lambda: _search_collection_entity(
             entity_type='note',
@@ -515,7 +459,6 @@ def global_search(
             user=user,
             term=term,
             vector_fields=('name', 'content'),
-            fetch_limit=fetch_limit,
         ),
         'checklist': lambda: _search_collection_entity(
             entity_type='checklist',
@@ -523,33 +466,31 @@ def global_search(
             user=user,
             term=term,
             vector_fields=('name',),
-            fetch_limit=fetch_limit,
         ),
-        'activity': lambda: _search_activities(user, term, fetch_limit),
-        'country': lambda: _search_countries(term, fetch_limit),
-        'region': lambda: _search_regions(user, term, fetch_limit),
-        'city': lambda: _search_cities(user, term, fetch_limit),
-        'user': lambda: _search_users(term, fetch_limit, user),
+        'activity': lambda: _search_activities(user, term),
+        'country': lambda: _search_countries(term),
+        'region': lambda: _search_regions(user, term),
+        'city': lambda: _search_cities(user, term),
+        'user': lambda: _search_users(term, user),
     }
 
-    all_hits: list[SearchHit] = []
     facets: dict[str, int] = {}
-
+    ranked: list[tuple[tuple[int, int, int], Any, Callable[[Any], SearchHit]]] = []
+    end = offset + limit
     for search_type in sorted(search_types):
-        hits, total = searchers[search_type]()
-        facets[search_type] = total
-        all_hits.extend(hits)
+        matches, show = searchers[search_type]()
+        facets[search_type] = matches.count()
+        kind = TYPE_ORDER.index(search_type)
+        # Nothing past `end` in its own kind can be on this page.
+        ranked += [((row.tier, kind, place), row, show) for place, row in enumerate(matches[:end])]
 
-    # Locations first, then collections, then other user content, then reference data.
-    all_hits.sort(key=lambda hit: hit.sort_key, reverse=True)
-    total = sum(facets.values())
-    page_hits = all_hits[offset : offset + limit]
+    ranked.sort(key=lambda entry: entry[0])
 
     return {
         'query': term,
-        'total': total,
+        'total': sum(facets.values()),
         'limit': limit,
         'offset': offset,
-        'results': [hit.to_dict() for hit in page_hits],
+        'results': [show(row).to_dict() for _, row, show in ranked[offset:end]],
         'facets': facets,
     }

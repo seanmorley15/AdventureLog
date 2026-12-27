@@ -146,7 +146,7 @@
 			<!-- Description preview -->
 			{#if trail.description}
 				<div class="mt-3 pt-2 border-t border-base-300">
-					<p class="text-xs text-base-content/60 line-clamp-2">
+					<p class="text-xs text-base-content/70 line-clamp-2">
 						{stripHtml(trail.description).substring(0, 150)}...
 					</p>
 				</div>
@@ -154,11 +154,11 @@
 		</div>
 
 		<!-- button to link trail to activity -->
-		<div class="shrink-0 ml-4">
+		<div class="shrink-0 ms-4">
 			<button
 				class="btn btn-primary btn-xs tooltip tooltip-top"
 				onclick={() => dispatch('link', trail)}
-				aria-label="Link Trail to Activity"
+				aria-label={$t('wanderer.link_trail')}
 			>
 				<LinkIcon class="w-3 h-3" />
 			</button>

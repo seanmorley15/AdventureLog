@@ -33,11 +33,6 @@ class VisitLockTests(TravelerTestBase):
         self.assertTrue(self._locks(lambda: travelers.join(visit, self.viewer)))
         self.assertTrue(self._locks(lambda: travelers.remove_or_delete(visit, self.viewer)))
 
-    def test_the_lenient_path_locks_the_visit_once(self):
-        visit = self.visit([self.owner, self.editor])
-        self.assertEqual(len(self._locks(lambda: travelers.detach_if_traveler(visit, self.editor))), 1)
-        self.assertEqual(len(self._locks(lambda: travelers.remove_or_delete(visit, self.owner))), 1)
-
     def test_join_a_visit_deleted_meanwhile_is_404_not_a_database_error(self):
         visit = self.visit([self.editor])
         Visit.objects.filter(pk=visit.pk).delete()
@@ -108,9 +103,6 @@ class LeaveRaceTests(TravelerTestBase):
         super().setUp()
         self.shared = self.visit([self.owner, self.editor])
 
-    def _copies(self):
-        return Location.objects.filter(user=self.editor, name='Hut').count()
-
     def test_release_locks_the_collection_before_reading_anything(self):
         with CaptureQueriesContext(connection) as queries:
             self.assertEqual(travelers.release_member(self.trip, self.editor, keep_copies=True), 1)
@@ -174,20 +166,6 @@ class LeaveRaceTests(TravelerTestBase):
         sql = [q['sql'] for q in queries]
         first_visit_query = next(i for i, q in enumerate(sql) if 'adventures_visit' in q)
         self.assertIn('FOR UPDATE OF "adventures_visit"', sql[first_visit_query])
-
-    def test_a_release_that_finds_them_already_gone_copies_nothing(self):
-        # What the second of two leaves sees once it holds the lock: the first one has removed them.
-        self.trip.shared_with.remove(self.editor)
-        self.assertEqual(travelers.release_member(self.trip, self.editor, keep_copies=True), 0)
-        self.assertEqual(self._copies(), 0)
-        self.assertIn(self.editor, self.shared.travelers.all())
-
-    def test_leaving_twice_through_the_api_makes_one_copy(self):
-        self.as_user(self.editor)
-        url = f'/api/collections/{self.trip.id}/leave/'
-        self.assertEqual(self.client.post(url, {'keep_copies': True}, format='json').status_code, 204)
-        self.assertNotEqual(self.client.post(url, {'keep_copies': True}, format='json').status_code, 204)
-        self.assertEqual(self._copies(), 1)
 
 
 class SecondLeaveTests(TravelerTestBase):

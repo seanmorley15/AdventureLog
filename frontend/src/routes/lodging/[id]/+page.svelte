@@ -161,10 +161,7 @@
 </script>
 
 {#if notFound}
-	<DetailNotFound
-		title={$t('adventures.lodging_not_found')}
-		description={$t('adventures.location_not_found_desc')}
-	/>
+	<DetailNotFound title={$t('adventures.lodging_not_found')} />
 {/if}
 
 {#if isEditModalOpen}
@@ -264,7 +261,7 @@
 						</DetailMapPin>
 						{#snippet footer()}
 							<div class="flex flex-wrap items-center justify-between gap-3">
-								<span class="font-mono text-sm text-base-content/80">
+								<span class="font-mono text-sm text-base-content/70">
 									{lodging?.latitude}, {lodging?.longitude}
 								</span>
 								<ExternalMapLinks
@@ -312,7 +309,7 @@
 							/>
 						{/if}
 						{#if showLocalStayTime || nights}
-							<p class="-mt-1 pl-12 text-sm text-base-content/70">
+							<p class="-mt-1 ps-12 text-sm text-base-content/70">
 								{#if nights}
 									{$t('detail.nights', { values: { count: nights } })}
 								{/if}
@@ -372,8 +369,6 @@
 {/if}
 
 <svelte:head>
-	<title>
-		{data.props.lodging && data.props.lodging.name ? `${data.props.lodging.name}` : 'Lodging'}
-	</title>
+	<title>{data.props.lodging?.name || $t('adventures.lodging')} · AdventureLog</title>
 	<meta name="description" content="View lodging details" />
 </svelte:head>

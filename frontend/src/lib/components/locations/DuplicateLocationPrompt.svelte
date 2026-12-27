@@ -123,7 +123,7 @@
 					{$t('adventures.did_you_mean', { values: { name: primaryMatch.name } })}
 				</p>
 				{#if meta}
-					<p class="text-xs text-base-content/60 truncate">{meta}</p>
+					<p class="text-xs text-base-content/70 truncate">{meta}</p>
 				{/if}
 				{#if alreadyInTrip && collection}
 					<p class="text-xs text-base-content/70">
@@ -134,7 +134,7 @@
 					<p class="text-xs text-error" role="alert">{linkError}</p>
 				{/if}
 			</div>
-			<div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+			<div class="ms-auto flex flex-wrap items-center justify-end gap-2">
 				{#if canAddToTrip && collection}
 					<button
 						type="button"

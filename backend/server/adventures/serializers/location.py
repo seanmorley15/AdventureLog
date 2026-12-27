@@ -78,8 +78,8 @@ ADDED_BY_HELP = (
 )
 CAN_DELETE_HELP = 'Whether you may delete the place: you own it, or you added it and it is still only yours.'
 CAN_EDIT_HELP = (
-    'Whether you may change the place: you own it, or you can edit a collection it is in (owner, editor or '
-    'guest editor). Only the owner changes `is_public`.'
+    'Whether you may change the place: you own it, or you can edit a collection it is in (owner or '
+    'editor). Only the owner changes `is_public`.'
 )
 
 
@@ -387,15 +387,12 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
             return collections
             
         user = self.context['request'].user
-        # A guest link has no account: the view checks it may edit each collection (``can_edit``),
-        # and a place it creates belongs to the collection's owner.
-        guest = not getattr(user, 'is_authenticated', False)
 
         # Get the location being updated (if this is an update operation)
         if self.instance:
             location_owner = getattr(self.instance, 'user', None)
         else:
-            location_owner = list(collections)[0].user if guest else user
+            location_owner = user
         
         # For updates, we need to check if collections are being added or removed
         current_collections = set(self.instance.collections.all()) if self.instance else set()
@@ -408,7 +405,7 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
         for collection in collections_to_add:
             
             # Check if user has permission to use this collection
-            user_has_shared_access = guest or collection.shared_with.filter(id=user.id).exists()
+            user_has_shared_access = collection.shared_with.filter(id=user.id).exists()
 
             if collection.user != user and not user_has_shared_access:
                 raise serializers.ValidationError(
@@ -461,10 +458,6 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
         if category_data:
             user = self.context['request'].user
             name = category_data.get('name', '').strip()
-            if not getattr(user, 'is_authenticated', False):
-                # A guest link has no categories; the place owner's is picked on save.
-                category_data['name'] = name.lower()
-                return category_data
             # The UI only shows display names, so a client may send "Tours & Activities" for
             # the category named "tour". Match either, ignoring case, before creating one (#1307).
             categories = Category.objects.filter(user=user)
@@ -615,8 +608,7 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
                     visit_data.get('timezone'),
                 )
                 visit = Visit.objects.create(location=location, created_by=travelers.account_of(user), **visit_data)
-                # The owner default covers a guest link, which has no account to name.
-                if getattr(user, 'is_authenticated', False) and user.pk != location.user_id:
+                if user.pk != location.user_id:
                     travelers.set_travelers(visit, [user], user, fresh=True)
                 continue
             kept.add(visit.id)

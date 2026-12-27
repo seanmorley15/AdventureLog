@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount, untrack, type Snippet } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { onMount, tick, untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import type { Collection } from '#lib/types.js';
@@ -11,6 +12,7 @@
 		planPins
 	} from '#lib/collections/plan.js';
 	import { CatalogFilters, catalogStateFromParams } from '#lib/collections/catalog.svelte.js';
+	import MapSheet from '#lib/components/shared/MapSheet.svelte';
 	import CollectionMap from './CollectionMap.svelte';
 	import TripDayPlanner from './TripDayPlanner.svelte';
 	import type { LinkScope } from './LinkItemsModal.svelte';
@@ -20,6 +22,8 @@
 		user: any;
 		canModify?: boolean;
 		readMode?: boolean;
+		/** Someone who can edit switches between editing and viewing the plan. */
+		onReadMode?: (read: boolean) => void;
 		/** Folders show the catalog beside a clustered, auto-framed map. */
 		folder?: boolean;
 		onOpenLink?: (scope: LinkScope) => void;
@@ -33,6 +37,7 @@
 		user,
 		canModify = false,
 		readMode = false,
+		onReadMode,
 		folder = false,
 		onOpenLink,
 		onstale,
@@ -110,7 +115,16 @@
 	let selectedDay = $state<number | null>(untrack(() => (children ? null : openingDay())));
 	let highlightedDay = $state<number | null>(null);
 
-	function scrollToPin(type: string, objectId: string, dayIndex: number | null) {
+	let ideasOpen = $state(false);
+	/** A folder on a phone: the map is over the list. */
+	let showMap = $state(false);
+
+	async function scrollToPin(type: string, objectId: string, dayIndex: number | null) {
+		showMap = false;
+		if (dayIndex === null) {
+			ideasOpen = true;
+			await tick();
+		}
 		const ids = [
 			`plan-${type}-${objectId}-day-${dayIndex ?? 'ideas'}`,
 			`catalog-${type}-${objectId}`
@@ -118,17 +132,25 @@
 		for (const id of ids) {
 			const el = document.getElementById(id);
 			if (el) {
-				el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				el.scrollIntoView({
+					behavior: prefersReducedMotion.current ? 'auto' : 'smooth',
+					block: 'center'
+				});
 				return;
 			}
 		}
 	}
 </script>
 
-<div class="relative h-full min-h-0 lg:grid lg:grid-cols-2 lg:gap-4">
-	<div
-		class="h-[42%] overflow-hidden rounded-box lg:col-start-2 lg:row-start-1 lg:h-full lg:min-h-0"
-	>
+<!-- During the trip the plan opens over the whole phone screen: what is next comes first. A folder
+     is a list first, with a button for its map. -->
+<MapSheet
+	bind:scroller={paneEl}
+	startFull={!children && collection.status === 'in_progress'}
+	switchable={folder}
+	bind:showMap
+>
+	{#snippet mapPane()}
 		<CollectionMap
 			bind:collection
 			{user}
@@ -144,38 +166,26 @@
 			pinStyleToggle={Boolean(children) && !folder}
 			clusterEnabled={folder}
 			clusterOptions={{ radius: 300, maxZoom: 8, minPoints: 2 }}
-			autoFit={folder || !children}
+			autoFit
 			dayPicker={!children}
 			{onstale}
 		/>
-	</div>
+	{/snippet}
 
-	<div
-		bind:this={paneEl}
-		class="planner-pane absolute inset-x-0 bottom-0 top-[34%] z-10 overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-3xl bg-base-100 px-2 pt-4 pb-8 shadow-2xl lg:static lg:z-auto lg:col-start-1 lg:row-start-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:px-0 lg:pt-0 lg:pb-2 lg:shadow-none"
-	>
-		{#if children}
-			{@render children(catalogFilters)}
-		{:else}
-			<TripDayPlanner
-				bind:collection
-				{user}
-				{canModify}
-				{readMode}
-				{selectedDay}
-				onSelectDay={(day) => (selectedDay = selectedDay === day ? null : day)}
-				onHighlightDay={(day) => (highlightedDay = day)}
-				{onOpenLink}
-			/>
-		{/if}
-	</div>
-</div>
-
-<style>
-	.planner-pane {
-		scrollbar-width: none;
-	}
-	.planner-pane::-webkit-scrollbar {
-		display: none;
-	}
-</style>
+	{#if children}
+		{@render children(catalogFilters)}
+	{:else}
+		<TripDayPlanner
+			bind:collection
+			{user}
+			{canModify}
+			{readMode}
+			{onReadMode}
+			{selectedDay}
+			onSelectDay={(day) => (selectedDay = selectedDay === day ? null : day)}
+			onHighlightDay={(day) => (highlightedDay = day)}
+			{onOpenLink}
+			bind:ideasOpen
+		/>
+	{/if}
+</MapSheet>

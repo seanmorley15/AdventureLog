@@ -79,6 +79,21 @@ class PhotonTests(TestCase):
         self.assertEqual(search_places("48.8584, 2.2945", language="fr").results[0]["name"], "Tour Eiffel")
         self.get.assert_called_once()
 
+    def test_map_point_and_area_only_lookup_use_the_same_photon_feature(self):
+        self.get.return_value.json.return_value = {"features": [
+            point(name="Cafe", street="Rue Cler", housenumber="7", postcode="75007",
+                  city="Paris", countrycode="FR", state_code="FR-IDF", country="France"),
+        ]}
+        result = reverse_geocode(48.8584, 2.2945, self.user).data
+        self.assertEqual(result["address"], "7 Rue Cler, 75007 Paris, France")
+        self.assertEqual(result["place"]["provider"], "photon")
+        self.assertEqual(result["place"]["powered_by"], "photon")
+        self.assertNotIn("whole_city", result)
+        area = reverse_geocode(48.8584, 2.2945, self.user, with_place=False).data
+        self.assertIsNone(area["place"])
+        self.assertEqual(area["city_id"], self.city.id)
+        self.get.assert_called_once()
+
     def test_city_feature_can_be_its_own_locality(self):
         self.get.return_value.json.return_value = {"features": [
             point(name="Paris", type="city", state="Ile-de-France", countrycode="fr"),

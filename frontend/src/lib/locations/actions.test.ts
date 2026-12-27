@@ -63,6 +63,7 @@ const viewerAudience = {
 describe('locationActions', () => {
 	it('gives the owner every action that applies outside a collection', () => {
 		expect(locationActions(asOwner({ is_public: true }), { user: user(OWNER) })).toEqual([
+			'add_visit',
 			'edit',
 			'manage_visits',
 			'duplicate',
@@ -92,6 +93,17 @@ describe('locationActions', () => {
 			'share',
 			'delete'
 		]);
+	});
+
+	it('offers a visit outside collections to whoever can edit, and to nobody else', () => {
+		expect(locationActions(asEditor(), { user: user(EDITOR) })).toContain('add_visit');
+		expect(locationActions(asViewer(), { user: user(VIEWER) })).not.toContain('add_visit');
+		expect(
+			locationActions(asEditor(), {
+				user: user(EDITOR),
+				collection: trip({ audience: editorAudience })
+			})
+		).not.toContain('add_visit');
 	});
 
 	it('offers copy link only for a public location', () => {
@@ -146,6 +158,7 @@ describe('locationActions', () => {
 	it('falls back to ownership when the server does not say who may edit', () => {
 		const slim = place({ can_edit: undefined, can_delete: undefined });
 		expect(locationActions(slim, { user: user(OWNER) })).toEqual([
+			'add_visit',
 			'edit',
 			'manage_visits',
 			'duplicate',

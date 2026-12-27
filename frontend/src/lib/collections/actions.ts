@@ -6,12 +6,12 @@ import type { Collection, SlimCollection, User } from '#lib/types.js';
 
 /**
  * What someone can do with a collection from its card and from its page, in menu order. `share` is
- * the people/link sheet; `share_externally` is the share image.
+ * the people/link sheet, which also makes the share image; others get `share_image` on its own.
  */
 export type CollectionAction =
 	| 'edit'
 	| 'share'
-	| 'share_externally'
+	| 'share_image'
 	| 'copy_link'
 	| 'download_pdf'
 	| 'export_zip'
@@ -41,7 +41,7 @@ export function collectionActions(
 	const shown: [CollectionAction, boolean][] = [
 		['edit', isOwner],
 		['share', isOwner],
-		['share_externally', canOpen],
+		['share_image', canOpen && !isOwner],
 		['copy_link', isOwner && visibility === 'public'],
 		['download_pdf', canOpen],
 		['export_zip', isOwner],

@@ -4,8 +4,8 @@ from rest_framework.throttling import UserRateThrottle
 
 class EndurainAuthThrottle(UserRateThrottle):
     """
-    Always-on throttle for Endurain connect/MFA credential proxying.
-    Independent of ENABLE_RATE_LIMITS so auth guessing cannot use AdventureLog as a relay.
+    Always-on throttle for connecting Endurain.
+    Independent of ENABLE_RATE_LIMITS so guessing API keys cannot use AdventureLog as a relay.
     """
 
     scope = "endurain_auth"

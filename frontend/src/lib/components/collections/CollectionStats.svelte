@@ -23,7 +23,7 @@
 		isAllDayEnd,
 		allDayDatePart
 	} from '#lib';
-	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
+	import { dateFormatFromUser, formatDateRange } from '#lib/dateFormat.js';
 	import { isTripVisit, tripVisitState } from '#lib/collections/plan.js';
 	import ChartBar from '~icons/mdi/chart-bar';
 	import MapMarker from '~icons/mdi/map-marker';
@@ -354,7 +354,7 @@
 
 	let windowLabel = $derived(
 		tripStart && tripEnd
-			? `${formatDisplayDate(tripStart.toISODate(), dateFormat)} - ${formatDisplayDate(tripEnd.toISODate(), dateFormat)}`
+			? formatDateRange(tripStart.toISODate(), tripEnd.toISODate(), dateFormat)
 			: null
 	);
 
@@ -545,13 +545,17 @@
 		].filter((row) => row.value > 0)
 	);
 
+	/** Counts have no halves. */
+	const wholeTicks = (scale: { ticks?: (count?: number) => number[] }) =>
+		scale.ticks?.(4).filter(Number.isInteger);
+
 	const chartColors = [
 		'var(--color-primary)',
 		'var(--color-secondary)',
 		'var(--color-accent)',
-		'var(--color-info)',
-		'var(--color-success)',
-		'var(--color-warning)'
+		// Tints: in some themes info and success are the same colors as the first two.
+		'color-mix(in oklab, var(--color-primary) 45%, var(--color-base-100))',
+		'color-mix(in oklab, var(--color-secondary) 45%, var(--color-base-100))'
 	];
 
 	let totalAttachments = $derived(
@@ -566,11 +570,11 @@
 </script>
 
 <div class="flex w-full flex-col gap-3 pb-6">
-	<section class="card bg-base-200 shadow-xl">
+	<section class="card border border-base-300 bg-base-200">
 		<div class="card-body gap-4 p-4 sm:p-5">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div class="flex min-w-0 items-center gap-3">
-					<ChartBar class="h-5 w-5 shrink-0 text-primary" />
+					<ChartBar class="icon-tile text-primary" />
 					<div class="min-w-0">
 						<h2 class="text-lg font-bold">{$t('collections.statistics')}</h2>
 						<p class="truncate text-sm text-base-content/70">
@@ -592,62 +596,62 @@
 
 			<div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
 				<div class="rounded-xl bg-base-100 p-3">
-					<div class="flex items-center gap-2 text-xs font-medium text-base-content/60">
+					<div class="flex items-center gap-2 text-xs font-medium text-base-content/70">
 						<MapMarker class="h-4 w-4 text-primary" />
 						{$t('locations.locations')}
 					</div>
 					<p class="mt-2 text-2xl font-bold tabular-nums">{visitedLocations.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.locations_visited')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.locations_visited')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-3">
-					<div class="flex items-center gap-2 text-xs font-medium text-base-content/60">
+					<div class="flex items-center gap-2 text-xs font-medium text-base-content/70">
 						<MapMarkerCheck class="h-4 w-4 text-primary" />
 						{$t('adventures.planned')}
 					</div>
 					<p class="mt-2 text-2xl font-bold tabular-nums">{plannedLocations.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('locations.locations')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('locations.locations')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-3">
-					<div class="flex items-center gap-2 text-xs font-medium text-base-content/60">
+					<div class="flex items-center gap-2 text-xs font-medium text-base-content/70">
 						<ImageMultiple class="h-4 w-4 text-primary" />
 						{$t('adventures.photos')}
 					</div>
 					<p class="mt-2 text-2xl font-bold tabular-nums">
 						{compactFormatter.format(imagesInRange)}
 					</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.images_captured')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.images_captured')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-3">
-					<div class="flex items-center gap-2 text-xs font-medium text-base-content/60">
+					<div class="flex items-center gap-2 text-xs font-medium text-base-content/70">
 						<Earth class="h-4 w-4 text-primary" />
 						{$t('adventures.countries')}
 					</div>
 					<p class="mt-2 text-2xl font-bold tabular-nums">{countriesInTrip.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">
+					<p class="mt-1 text-xs text-base-content/70">
 						{regionsInTrip}
 						{$t('adventures.regions')}
 					</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-3">
-					<div class="flex items-center gap-2 text-xs font-medium text-base-content/60">
+					<div class="flex items-center gap-2 text-xs font-medium text-base-content/70">
 						<Bed class="h-4 w-4 text-primary" />
 						{$t('adventures.nights')}
 					</div>
 					<p class="mt-2 text-2xl font-bold tabular-nums">{lodgingNights}</p>
-					<p class="mt-1 text-xs text-base-content/60">
+					<p class="mt-1 text-xs text-base-content/70">
 						{lodgingStays.length}
 						{$t('adventures.stays')}
 					</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-3">
-					<div class="flex items-center gap-2 text-xs font-medium text-base-content/60">
+					<div class="flex items-center gap-2 text-xs font-medium text-base-content/70">
 						<AccountGroup class="h-4 w-4 text-primary" />
 						{$t('adventures.travelers')}
 					</div>
 					<p class="mt-2 text-2xl font-bold tabular-nums">
 						{collection.collaborators?.length || 0}
 					</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.on_this_trip')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.on_this_trip')}</p>
 				</div>
 			</div>
 		</div>
@@ -656,10 +660,10 @@
 	{#if dayActivityHasValues || itemMix.length > 1}
 		<div class="grid grid-cols-1 gap-3 lg:grid-cols-3">
 			{#if dayActivityHasValues}
-				<section class="card bg-base-200 shadow-xl lg:col-span-2">
+				<section class="card border border-base-300 bg-base-200 lg:col-span-2">
 					<div class="card-body gap-3 p-4 sm:p-5">
 						<div class="flex items-center gap-3">
-							<CalendarRange class="h-5 w-5 shrink-0 text-primary" />
+							<CalendarRange class="icon-tile text-primary" />
 							<h3 class="text-lg font-bold">{$t('adventures.trip_timeline')}</h3>
 						</div>
 						<div class="h-56">
@@ -684,17 +688,21 @@
 								bandPadding={0.28}
 								legend
 								class="h-full"
-								padding={{ top: 8, right: 8, bottom: 24, left: 28 }}
+								padding={{ top: 8, right: 8, bottom: 52, left: 28 }}
+								props={{
+									bars: { strokeWidth: 0 },
+									yAxis: { ticks: wholeTicks, format: 'integer' }
+								}}
 							/>
 						</div>
 					</div>
 				</section>
 			{/if}
 			{#if itemMix.length > 1}
-				<section class="card bg-base-200 shadow-xl">
+				<section class="card border border-base-300 bg-base-200">
 					<div class="card-body gap-3 p-4 sm:p-5">
 						<div class="flex items-center gap-3">
-							<ChartBar class="h-5 w-5 shrink-0 text-primary" />
+							<ChartBar class="icon-tile text-primary" />
 							<h3 class="text-lg font-bold">{$t('collections.all_items')}</h3>
 						</div>
 						<div class="h-56">
@@ -703,10 +711,21 @@
 								innerRadius={0.62}
 								padAngle={0.02}
 								cRange={chartColors}
-								legend
 								class="h-full"
 							/>
 						</div>
+						<!-- The chart's own legend is one line and ran out of a narrow card. -->
+						<ul class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
+							{#each itemMix as row, index (row.key)}
+								<li class="flex items-center gap-1.5">
+									<span
+										class="h-3 w-3 rounded-full"
+										style:background={chartColors[index % chartColors.length]}
+									></span>
+									{row.label}
+								</li>
+							{/each}
+						</ul>
 					</div>
 				</section>
 			{/if}
@@ -715,16 +734,16 @@
 
 	<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
 		{#if countriesInTrip.length || regionsVisited.length || citiesVisited.length}
-			<section class="card bg-base-200 shadow-xl">
+			<section class="card border border-base-300 bg-base-200">
 				<div class="card-body gap-4 p-4 sm:p-5">
 					<div class="flex items-center gap-3">
-						<Earth class="h-5 w-5 shrink-0 text-primary" />
+						<Earth class="icon-tile text-primary" />
 						<h3 class="text-lg font-bold">{$t('adventures.geographic_breakdown')}</h3>
 					</div>
 
 					{#if countriesInTrip.length}
 						<div>
-							<p class="mb-2 text-xs font-medium text-base-content/60">
+							<p class="mb-2 text-xs font-medium text-base-content/70">
 								{$t('adventures.countries')} ({countriesInTrip.length})
 							</p>
 							<div class="flex flex-wrap gap-2">
@@ -742,7 +761,7 @@
 
 					{#if regionsVisited.length}
 						<div>
-							<p class="mb-2 text-xs font-medium text-base-content/60">
+							<p class="mb-2 text-xs font-medium text-base-content/70">
 								{$t('adventures.regions')} ({regionsVisited.length})
 							</p>
 							<div class="flex flex-wrap gap-2">
@@ -766,7 +785,7 @@
 
 					{#if citiesVisited.length}
 						<div>
-							<p class="mb-2 text-xs font-medium text-base-content/60">
+							<p class="mb-2 text-xs font-medium text-base-content/70">
 								{$t('adventures.cities')} ({citiesVisited.length})
 							</p>
 							<div class="flex flex-wrap gap-2">
@@ -792,7 +811,7 @@
 		{/if}
 
 		<section
-			class="card bg-base-200 shadow-xl {countriesInTrip.length ||
+			class="card border border-base-300 bg-base-200 {countriesInTrip.length ||
 			regionsVisited.length ||
 			citiesVisited.length
 				? ''
@@ -800,29 +819,29 @@
 		>
 			<div class="card-body gap-4 p-4 sm:p-5">
 				<div class="flex items-center gap-3">
-					<CalendarRange class="h-5 w-5 shrink-0 text-primary" />
+					<CalendarRange class="icon-tile text-primary" />
 					<h3 class="text-lg font-bold">{$t('adventures.trip_totals')}</h3>
 				</div>
 				<div class="grid grid-cols-2 gap-3">
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.total_days')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.total_days')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{tripDurationDays ?? '—'}</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.trip_window')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.trip_window')}</p>
 					</div>
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.active_days')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.active_days')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{activeDayCount}</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.with_activities')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.with_activities')}</p>
 					</div>
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.visits')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.visits')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{visitsInRange.length}</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.total_visits')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.total_visits')}</p>
 					</div>
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.nights')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.nights')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{lodgingNights}</p>
-						<p class="mt-1 text-xs text-base-content/60">
+						<p class="mt-1 text-xs text-base-content/70">
 							{lodgingStays.length}
 							{$t('adventures.stays')}
 						</p>
@@ -833,16 +852,16 @@
 	</div>
 
 	{#if totalDistance > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-4 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex items-center gap-3">
-						<RoadVariant class="h-5 w-5 shrink-0 text-primary" />
+						<RoadVariant class="icon-tile text-primary" />
 						<h3 class="text-lg font-bold">{$t('adventures.distance_traveled')}</h3>
 					</div>
 					<p class="text-2xl font-bold tabular-nums">
 						{numberFormatter.format(totalDistance)}
-						<span class="text-sm font-medium text-base-content/60">{getDistanceUnit()}</span>
+						<span class="text-sm font-medium text-base-content/70">{getDistanceUnit()}</span>
 					</p>
 				</div>
 
@@ -865,41 +884,41 @@
 	{/if}
 
 	{#if activitiesInRange.length > 0}
-		<section class="card bg-base-200 shadow-xl">
+		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-4 p-4 sm:p-5">
 				<div class="flex items-center gap-3">
-					<Run class="h-5 w-5 shrink-0 text-primary" />
+					<Run class="icon-tile text-primary" />
 					<h3 class="text-lg font-bold">{$t('adventures.physical_activities')}</h3>
 				</div>
 
 				<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60 capitalize">
+						<p class="text-xs font-medium text-base-content/70 capitalize">
 							{$t('adventures.activities_text')}
 						</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{activitiesInRange.length}</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.total_recorded')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.total_recorded')}</p>
 					</div>
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.distance')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.distance')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">
 							{distanceFormatter.format(totalActivityDistance)}
 						</p>
-						<p class="mt-1 text-xs text-base-content/60">{getDistanceUnit()}</p>
+						<p class="mt-1 text-xs text-base-content/70">{getDistanceUnit()}</p>
 					</div>
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.elevation')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.elevation')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">
 							{numberFormatter.format(totalActivityElevation)}
 						</p>
-						<p class="mt-1 text-xs text-base-content/60">{getElevationUnit()}</p>
+						<p class="mt-1 text-xs text-base-content/70">{getElevationUnit()}</p>
 					</div>
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.calories')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.calories')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">
 							{compactFormatter.format(totalActivityCalories)}
 						</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.burned')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.burned')}</p>
 					</div>
 				</div>
 
@@ -918,65 +937,65 @@
 		</section>
 	{/if}
 
-	<section class="card bg-base-200 shadow-xl">
+	<section class="card border border-base-300 bg-base-200">
 		<div class="card-body gap-4 p-4 sm:p-5">
 			<div class="flex items-center gap-3">
-				<NoteText class="h-5 w-5 shrink-0 text-primary" />
+				<NoteText class="icon-tile text-primary" />
 				<h3 class="text-lg font-bold">{$t('adventures.content_media')}</h3>
 			</div>
 
 			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
 				<div class="rounded-xl bg-base-100 p-4">
-					<p class="text-xs font-medium text-base-content/60">{$t('adventures.photos')}</p>
+					<p class="text-xs font-medium text-base-content/70">{$t('adventures.photos')}</p>
 					<p class="mt-1 text-2xl font-bold tabular-nums">
 						{numberFormatter.format(imagesInRange)}
 					</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.images')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.images')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-4">
-					<p class="text-xs font-medium text-base-content/60">{$t('adventures.notes')}</p>
+					<p class="text-xs font-medium text-base-content/70">{$t('adventures.notes')}</p>
 					<p class="mt-1 text-2xl font-bold tabular-nums">{notesInRange.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.written')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.written')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-4">
-					<p class="text-xs font-medium text-base-content/60">{$t('adventures.checklists')}</p>
+					<p class="text-xs font-medium text-base-content/70">{$t('adventures.checklists')}</p>
 					<p class="mt-1 text-2xl font-bold tabular-nums">{checklistsInRange.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.lists')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.lists')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-4">
-					<p class="text-xs font-medium text-base-content/60">{$t('adventures.transportation')}</p>
+					<p class="text-xs font-medium text-base-content/70">{$t('adventures.transportation')}</p>
 					<p class="mt-1 text-2xl font-bold tabular-nums">{transportSegments.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.segments')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.segments')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-4">
-					<p class="text-xs font-medium text-base-content/60">{$t('adventures.lodging')}</p>
+					<p class="text-xs font-medium text-base-content/70">{$t('adventures.lodging')}</p>
 					<p class="mt-1 text-2xl font-bold tabular-nums">{lodgingStays.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.places')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.places')}</p>
 				</div>
 				<div class="rounded-xl bg-base-100 p-4">
-					<p class="text-xs font-medium text-base-content/60">{$t('locations.locations')}</p>
+					<p class="text-xs font-medium text-base-content/70">{$t('locations.locations')}</p>
 					<p class="mt-1 text-2xl font-bold tabular-nums">{visitedLocations.length}</p>
-					<p class="mt-1 text-xs text-base-content/60">{$t('adventures.visited')}</p>
+					<p class="mt-1 text-xs text-base-content/70">{$t('adventures.visited')}</p>
 				</div>
 				{#if totalAttachments > 0}
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.attachments')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.attachments')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{totalAttachments}</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.files')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.files')}</p>
 					</div>
 				{/if}
 				{#if averageLocationRating > 0}
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.avg_rating')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.avg_rating')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{averageLocationRating.toFixed(1)}</p>
-						<p class="mt-1 text-xs text-base-content/60">{$t('adventures.of_locations')}</p>
+						<p class="mt-1 text-xs text-base-content/70">{$t('adventures.of_locations')}</p>
 					</div>
 				{/if}
 				{#if checklistStats.total > 0}
 					<div class="rounded-xl bg-base-100 p-4">
-						<p class="text-xs font-medium text-base-content/60">{$t('adventures.tasks_done')}</p>
+						<p class="text-xs font-medium text-base-content/70">{$t('adventures.tasks_done')}</p>
 						<p class="mt-1 text-2xl font-bold tabular-nums">{checklistStats.percentage}%</p>
-						<p class="mt-1 text-xs text-base-content/60">
+						<p class="mt-1 text-xs text-base-content/70">
 							{checklistStats.checked}/{checklistStats.total}
 							{$t('adventures.items')}
 						</p>
@@ -989,10 +1008,10 @@
 	{#if categoriesWithIcons.length > 0 || lodgingTypeBreakdown.length > 1}
 		<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
 			{#if categoriesWithIcons.length > 0}
-				<section class="card bg-base-200 shadow-xl">
+				<section class="card border border-base-300 bg-base-200">
 					<div class="card-body gap-4 p-4 sm:p-5">
 						<div class="flex items-center gap-3">
-							<Tag class="h-5 w-5 shrink-0 text-primary" />
+							<Tag class="icon-tile text-primary" />
 							<h3 class="text-lg font-bold">{$t('adventures.categories')}</h3>
 						</div>
 						<div style:height="{Math.max(140, categoriesWithIcons.length * 36)}px">
@@ -1012,10 +1031,10 @@
 			{/if}
 
 			{#if lodgingTypeBreakdown.length > 1}
-				<section class="card bg-base-200 shadow-xl">
+				<section class="card border border-base-300 bg-base-200">
 					<div class="card-body gap-4 p-4 sm:p-5">
 						<div class="flex items-center gap-3">
-							<Bed class="h-5 w-5 shrink-0 text-primary" />
+							<Bed class="icon-tile text-primary" />
 							<h3 class="text-lg font-bold">{$t('adventures.lodging_types')}</h3>
 						</div>
 						<div class="flex flex-wrap gap-2">

@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { CollectionItineraryDay } from '#lib/types.js';
 import {
 	canUnlinkPlace,
+	removeChoices,
 	dayLink,
+	dayStopNumbers,
 	initialPlanDay,
 	planPins,
-	canBulkSelect,
 	recordedVisit,
 	initialTravelers,
 	rememberedOnTrip,
@@ -326,6 +327,30 @@ describe('canUnlinkPlace', () => {
 	});
 });
 
+describe('removeChoices', () => {
+	const trip = { user: 'me' } as any;
+	const row = (type: string, day_index: number | null, object: any = {}) =>
+		({ type, item: { day_index }, object }) as any;
+
+	it('offers the day, the collection and deleting for your own planned location', () => {
+		const mine = row('location', 2, { can_delete: true });
+		expect(removeChoices(trip, mine, 'me')).toEqual(['day', 'collection', 'delete']);
+	});
+
+	it('leaves an idea you may not delete with only the collection', () => {
+		expect(removeChoices(trip, row('location', null), 'me')).toEqual(['collection']);
+	});
+
+	it('keeps a collection choice from an editor who did not add the location', () => {
+		expect(removeChoices({ user: 'owner' } as any, row('location', 2), 'me')).toEqual(['day']);
+	});
+
+	it('deletes a stay for good only for someone signed in', () => {
+		expect(removeChoices(trip, row('lodging', 1), 'me')).toEqual(['day', 'delete']);
+		expect(removeChoices(trip, row('lodging', 1), null)).toEqual(['day']);
+	});
+});
+
 describe('canUnlinkPlace for the person who added the place', () => {
 	const collection = {
 		user: 'owner-uuid',
@@ -443,12 +468,40 @@ describe('planPins visited', () => {
 	});
 });
 
-describe('canBulkSelect', () => {
-	it('is for members who can edit, never a guest link', () => {
-		expect(canBulkSelect(true, { is_guest: false })).toBe(true);
-		expect(canBulkSelect(true, undefined)).toBe(true);
-		expect(canBulkSelect(true, { is_guest: true })).toBe(false);
-		expect(canBulkSelect(false, { is_guest: false })).toBe(false);
+describe('dayStopNumbers', () => {
+	const stop = (type: string, id: string, order: number, day = 1, end?: number) => ({
+		id: `${type}-${id}-${day}-${order}`,
+		object_id: id,
+		content_type: type,
+		item_type: type,
+		day_index: day,
+		span_end_index: end ?? null,
+		order
+	});
+	const at = (id: string) => ({ id, latitude: 1, longitude: 2, visits: [] });
+
+	it("counts a day's locations in plan order, whatever order they were added in", () => {
+		const trip = {
+			itinerary: [
+				stop('location', 'c', 5),
+				stop('lodging', 'h', 0),
+				stop('location', 'a', 1),
+				stop('transportation', 't', 2),
+				stop('location', 'nowhere', 3),
+				stop('location', 'b', 4),
+				stop('location', 'a', 6),
+				stop('location', 'other', 0, 2)
+			],
+			locations: [at('a'), at('b'), at('c'), at('other'), { ...at('nowhere'), latitude: null }],
+			lodging: [at('h')],
+			transportations: [{ id: 't' }]
+		} as any;
+		expect([...dayStopNumbers(trip, 1)]).toEqual([
+			['a', 1],
+			['b', 2],
+			['c', 3]
+		]);
+		expect([...dayStopNumbers(trip, 2)]).toEqual([['other', 1]]);
 	});
 });
 

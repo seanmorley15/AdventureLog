@@ -4,7 +4,7 @@ from unittest.mock import patch
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from adventures.models import Collection, CollectionGuestLink, CollectionMember, Location
+from adventures.models import Collection, CollectionGuestLink, CollectionMember, Location, Lodging, Transportation
 from core.testing import make_user
 
 
@@ -151,12 +151,34 @@ class GuestLinkLocationRetrieveTests(APITestCase):
         self.guest_link.delete()
         self.assertEqual(self.get(self.place, **self.header).status_code, 404)
 
+    def test_guest_link_reads_only_the_stays_and_transport_of_its_collection(self):
+        for model, path in ((Lodging, 'lodgings'), (Transportation, 'transportations')):
+            with self.subTest(path):
+                shared = model.objects.create(user=self.owner, name='Shared', type='hotel', collection=self.trip)
+                other = model.objects.create(
+                    user=self.owner, name='Other', type='hotel',
+                    collection=Collection.objects.create(user=self.owner, name='Other trip'),
+                )
+                url = f'/api/{path}/{shared.id}/'
+                self.client.force_authenticate(user=None)
+                self.assertEqual(self.client.get(url).status_code, 404)
+                self.assertEqual(self.client.get(url, **self.header).status_code, 200)
+                self.assertEqual(self.client.get(f'/api/{path}/{other.id}/', **self.header).status_code, 404)
+                changed = self.client.patch(url, {'name': 'Changed'}, format='json', **self.header)
+                self.assertIn(changed.status_code, (401, 403, 404))
+                self.assertIn(self.client.delete(url, **self.header).status_code, (401, 403, 404))
+                self.guest_link.revoked_at = timezone.now()
+                self.guest_link.save()
+                self.assertEqual(self.client.get(url, **self.header).status_code, 404)
+                self.guest_link.revoked_at = None
+                self.guest_link.save()
+
     def test_guest_link_cannot_patch(self):
         self.client.force_authenticate(user=None)
         response = self.client.patch(
             f'/api/locations/{self.place.id}/', {'name': 'Changed'}, format='json', **self.header
         )
 
-        self.assertIn(response.status_code, (403, 404))
+        self.assertIn(response.status_code, (401, 403, 404))
         self.place.refresh_from_db()
         self.assertEqual(self.place.name, 'Hut')

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isService } from '#lib/transportation.js';
 	import { createEventDispatcher } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { t } from 'svelte-i18n';
@@ -12,7 +13,6 @@
 	import TrashCanOutline from '~icons/mdi/trash-can-outline';
 	import CalendarRemove from '~icons/mdi/calendar-remove';
 	import Calendar from '~icons/mdi/calendar';
-	import Launch from '~icons/mdi/launch';
 	import Globe from '~icons/mdi/globe';
 	import Cash from '~icons/mdi/cash';
 	import TimerOutline from '~icons/mdi/timer-outline';
@@ -21,7 +21,7 @@
 	import DeleteWarning from '../DeleteWarning.svelte';
 	import CardCarousel from '../CardCarousel.svelte';
 	import TransportationRoutePreview from './TransportationRoutePreview.svelte';
-	import CardActionsMenu from './parts/CardActionsMenu.svelte';
+	import Menu from '../shared/Menu.svelte';
 	import CardEndpoints from './parts/CardEndpoints.svelte';
 	import CardRating from './parts/CardRating.svelte';
 	import CardVisibility from './parts/CardVisibility.svelte';
@@ -134,7 +134,7 @@
 		if (!res.ok) {
 			console.log($t('transportation.transportation_delete_error'));
 		} else {
-			addToast('info', $t('transportation.transportation_deleted'));
+			addToast('success', $t('transportation.transportation_deleted'));
 			isWarningModalOpen = false;
 			dispatch('delete', transportation.id);
 		}
@@ -153,7 +153,7 @@
 			}
 		);
 		if (res.ok) {
-			addToast('info', $t('itinerary.item_remove_success'));
+			addToast('success', $t('itinerary.item_remove_success'));
 			dispatch('removeFromItinerary', itineraryItem);
 		} else {
 			addToast('error', $t('itinerary.item_remove_error'));
@@ -164,21 +164,21 @@
 {#if isWarningModalOpen}
 	<DeleteWarning
 		title={$t('adventures.delete_transportation')}
-		button_text={$t('adventures.delete')}
+		button_text={$t('adventures.delete_transportation')}
 		description={$t('adventures.transportation_delete_confirm')}
-		is_warning={false}
+		is_delete={true}
 		on:close={() => (isWarningModalOpen = false)}
 		on:confirm={deleteTransportation}
 	/>
 {/if}
 
 <div
-	class="card h-full flex flex-col rounded-2xl border border-base-300/60 bg-base-100 shadow-xs transition-colors hover:border-base-300"
+	class="group card h-full flex flex-col rounded-box border border-base-300 bg-base-100 shadow-sm transition-shadow duration-300 hover:shadow-xl"
 	aria-label="transportation-card"
 >
 	<!-- A GPX route or photos get a media band; otherwise the card opens on the journey itself. -->
 	{#if hasMedia}
-		<div class="relative overflow-hidden rounded-t-2xl">
+		<div class="relative overflow-hidden rounded-t-box">
 			{#if routeGeojson}
 				<TransportationRoutePreview
 					geojson={routeGeojson}
@@ -188,7 +188,7 @@
 			{:else}
 				<CardCarousel images={transportation.images} icon={ModeIcon} name={transportation.name} />
 			{/if}
-			<div class="absolute right-2 top-2">
+			<div class="absolute end-2 top-2">
 				<CardVisibility visibility={transportation.is_public ? 'public' : 'private'} />
 			</div>
 		</div>
@@ -205,13 +205,13 @@
 			<div class="min-w-0 flex-1">
 				<a
 					href="/transportations/{transportation.id}"
-					class="line-clamp-2 text-lg font-semibold leading-snug transition-colors hover:text-primary"
+					class="line-clamp-2 text-lg font-semibold leading-snug transition-colors group-hover:text-primary"
 				>
 					{transportation.name}
 				</a>
-				<p class="flex flex-wrap items-center gap-x-2 text-sm text-base-content/60">
+				<p class="flex flex-wrap items-center gap-x-2 text-sm text-base-content/70">
 					{$t(`transportation.modes.${transportation.type}`)}
-					{#if transportation.type === 'plane' && transportation.flight_number}
+					{#if isService(transportation.type) && transportation.flight_number}
 						<span class="badge badge-primary badge-sm font-medium">
 							{transportation.flight_number}
 						</span>
@@ -219,22 +219,15 @@
 				</p>
 			</div>
 
-			<div class="-mr-1 -mt-1 flex shrink-0 items-center">
+			<div class="-me-1 -mt-1 flex shrink-0 items-center">
 				{#if !hasMedia}
 					<CardVisibility
 						visibility={transportation.is_public ? 'public' : 'private'}
 						onPhoto={false}
 					/>
 				{/if}
-				<button
-					class="btn btn-ghost btn-square btn-sm"
-					aria-label={$t('adventures.open_details')}
-					onclick={() => goto(`/transportations/${transportation.id}`)}
-				>
-					<Launch class="h-5 w-5" />
-				</button>
 				{#if canEdit}
-					<CardActionsMenu label={$t('cards.item_actions')}>
+					<Menu label={$t('cards.item_actions')}>
 						{#snippet children({ close })}
 							<li>
 								<button
@@ -302,7 +295,7 @@
 								</button>
 							</li>
 						{/snippet}
-					</CardActionsMenu>
+					</Menu>
 				{/if}
 			</div>
 		</div>

@@ -112,7 +112,7 @@
 <div
 	class:absolute={!embedded}
 	class:top-3={!embedded}
-	class:right-3={!embedded}
+	class:end-3={!embedded}
 	class:z-20={!embedded}
 	class:pointer-events-none={!embedded}
 	class="flex items-center"
@@ -128,21 +128,35 @@
 			</div>
 		{/if}
 
-		<button type="button" class={btnClass} onclick={zoomIn} aria-label={$t('map.zoom_in')}>
+		<!-- Not on phones, where two fingers do it and every control covers map. -->
+		<button
+			type="button"
+			class="{btnClass} max-sm:hidden"
+			onclick={zoomIn}
+			aria-label={$t('map.zoom_in')}
+		>
 			<PlusIcon class="w-5 h-5" />
 		</button>
-		<button type="button" class={btnClass} onclick={zoomOut} aria-label={$t('map.zoom_out')}>
+		<button
+			type="button"
+			class="{btnClass} max-sm:hidden"
+			onclick={zoomOut}
+			aria-label={$t('map.zoom_out')}
+		>
 			<MinusIcon class="w-5 h-5" />
 		</button>
 		<button
 			type="button"
 			class={btnClass}
-			class:loading={locating}
 			disabled={locating}
 			onclick={locateUser}
 			aria-label={$t('map.locate_me')}
 		>
-			<CrosshairsGpsIcon class="w-5 h-5" />
+			{#if locating}
+				<span class="loading loading-spinner loading-sm"></span>
+			{:else}
+				<CrosshairsGpsIcon class="w-5 h-5" />
+			{/if}
 		</button>
 		<button
 			type="button"

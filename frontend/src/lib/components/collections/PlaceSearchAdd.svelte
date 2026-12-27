@@ -47,6 +47,8 @@
 		onAdded?: (location: Location, item?: CollectionItineraryItem) => void;
 		/** Offer a day picker so the place lands on a day of the plan. */
 		dayPicker?: boolean;
+		/** The day picked to begin with. Default: today's during the trip, else Ideas. */
+		initialDay?: number;
 		/** The user wants the full form; receives a prefilled location to edit. Hidden when not provided. */
 		onDetails?: (prefill: Location) => void;
 		/** Recenter a nearby search on the place. Hidden when not provided. */
@@ -60,6 +62,7 @@
 		onSelect,
 		onAdded,
 		dayPicker = false,
+		initialDay,
 		onDetails,
 		onSearchNearby,
 		class: className = ''
@@ -80,7 +83,7 @@
 	let descExpanded = $state(false);
 	const DESC_LIMIT = 220;
 	// Today's day while the trip is in progress, else Ideas ('').
-	const defaultDay = $derived(defaultPlanDay(collection) ?? '');
+	const defaultDay = $derived(defaultPlanDay(collection) ?? initialDay ?? '');
 	let dayIndex = $state<number | ''>(untrack(() => defaultDay));
 	const days = $derived(indexedDays(collection));
 	const dateFormat = $derived(dateFormatFromUser(user));
@@ -295,7 +298,7 @@
 
 	{#if showDropdown}
 		<ul
-			class="menu absolute left-0 right-0 top-full z-[1100] mt-1 max-h-72 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-xl"
+			class="menu absolute start-0 end-0 top-full z-[1100] mt-1 max-h-72 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-xl"
 		>
 			{#if searching && results.length === 0}
 				<li class="menu-disabled px-3 py-2 text-sm opacity-70">
@@ -310,12 +313,12 @@
 			{:else}
 				{#each results as place (place.id)}
 					<li>
-						<button type="button" class="items-start gap-2 text-left" onclick={() => pick(place)}>
+						<button type="button" class="items-start gap-2 text-start" onclick={() => pick(place)}>
 							<MapMarker class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
 							<span class="min-w-0">
 								<span class="block truncate font-medium">{place.name}</span>
 								{#if place.location}
-									<span class="block truncate text-xs opacity-60">{place.location}</span>
+									<span class="block truncate text-xs opacity-70">{place.location}</span>
 								{/if}
 							</span>
 						</button>
@@ -335,7 +338,7 @@
 					<div class="min-w-0 flex-1">
 						<p class="truncate font-semibold leading-tight">{picked.name}</p>
 						{#if picked.location}
-							<p class="truncate text-xs opacity-60">{picked.location}</p>
+							<p class="truncate text-xs opacity-70">{picked.location}</p>
 						{/if}
 					</div>
 				</div>
@@ -356,10 +359,10 @@
 				{#if picked.rating != null || picked.website}
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
 						{#if picked.rating != null}
-							<span class="inline-flex items-center gap-0.5 font-medium text-warning">
-								<Star class="h-3.5 w-3.5" />{picked.rating.toFixed(1)}
+							<span class="inline-flex items-center gap-0.5 font-medium">
+								<Star class="h-3.5 w-3.5 text-warning" />{picked.rating.toFixed(1)}
 								{#if picked.review_count}
-									<span class="font-normal opacity-60">({picked.review_count})</span>
+									<span class="font-normal opacity-70">({picked.review_count})</span>
 								{/if}
 							</span>
 						{/if}
@@ -401,7 +404,7 @@
 				{/if}
 
 				{#if alreadyAdded}
-					<p class="flex items-center gap-1.5 text-xs text-warning">
+					<p class="flex items-center gap-1.5 text-xs text-caution">
 						<Check class="h-4 w-4" />
 						{$t('collection.already_in_collection_hint')}
 					</p>
@@ -415,7 +418,7 @@
 				{#if dayPicker && days.length > 0}
 					<div>
 						<span class="field-label">{$t('itinerary.add_to_day_label')}</span>
-						<select class="select select-sm select-bordered w-full" bind:value={dayIndex}>
+						<select class="select select-sm w-full" bind:value={dayIndex}>
 							<option value="">{$t('itinerary.ideas')}</option>
 							{#each days as day (day.id)}
 								<option value={day.index}>

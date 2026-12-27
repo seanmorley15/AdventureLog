@@ -46,8 +46,6 @@ The **Recommendations** tab finds places near your trip by category, such as att
 
 When someone adds you to a visit (by logging a visit with you, using **Log day**, or adding people to a trip's visits), you get a notification in the **Inbox** in the top bar, with a badge for what is new. It says who added you, where and when, and links to the place or trip. If you were not there, choose **Remove me** to take yourself off the visit. If the server can send email, you also get one message with the same link, at most one an hour from the same person about the same trip; when it is about several visits, open each location from the trip and choose **I wasn't there**. Notifications never list the other people on the visit.
 
-When someone with a guest link logs a visit without naming anyone, the visit is yours as the trip owner, and you get the same notification, so you can remove yourself if you were not there.
-
 A notification about several visits lists them, so you can pick the ones you were not on and leave them all at once. It warns you about any visit you are the only one on, because leaving it deletes it.
 
 **Add to this trip's visits** shows the trip's visits as a checklist, so you can add someone to only some of them. **I was there too** reaches only the visits of trips you are on, never an older visit the owner made on their own.

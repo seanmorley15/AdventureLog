@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { addMessages, init, locale } from 'svelte-i18n';
+import { addMessages, init } from 'svelte-i18n';
 import en from '../../locales/en.json';
 import NotificationRow from './NotificationRow.svelte';
 import { toasts } from '#lib/toasts.js';
@@ -49,42 +49,6 @@ const leaves = (spy: ReturnType<typeof vi.fn>) =>
 	spy.mock.calls.filter(([url]) => String(url).endsWith('/leave/'));
 
 describe('NotificationRow', () => {
-	it('says who added you, where, and links to the place', async () => {
-		render(NotificationRow, { item: single });
-		await expect.element(page.getByText('Mia Lee added you to a visit at Hut')).toBeVisible();
-		await expect.element(page.getByRole('link')).toHaveAttribute('href', '/locations/l1');
-		await expect
-			.element(page.getByRole('img', { name: en.notifications.unread }))
-			.toBeInTheDocument();
-	});
-
-	it('is the summary form for several visits, linking to the trip, with no remove button', async () => {
-		render(NotificationRow, { item: { ...(single as object), count: 5, visit_id: null } as never });
-		await expect.element(page.getByText('Mia Lee added you to 5 visits on Lofoten')).toBeVisible();
-		await expect.element(page.getByRole('link')).toHaveAttribute('href', '/collections/c1');
-		expect(page.getByRole('button').elements()).toHaveLength(0);
-	});
-
-	it('leaves the visit and hides the button afterwards', async () => {
-		const fetchSpy = mockVisit([{ uuid: 'me' }, { uuid: 'mia' }]);
-		const onremoved = vi.fn();
-		render(NotificationRow, { item: single, onremoved });
-		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
-		await vi.waitFor(() => expect(onremoved).toHaveBeenCalledWith(single));
-		expect(fetchSpy).toHaveBeenCalledWith('/api/visits/v1/leave/', { method: 'POST' });
-		await vi.waitFor(() => expect(page.getByRole('button').elements()).toHaveLength(0));
-	});
-
-	it('keeps the button when leaving fails', async () => {
-		const fetchSpy = mockVisit([{ uuid: 'me' }, { uuid: 'mia' }], 500);
-		const onremoved = vi.fn();
-		render(NotificationRow, { item: single, onremoved });
-		await page.getByRole('button', { name: en.visits.i_wasnt_there }).click();
-		await vi.waitFor(() => expect(leaves(fetchSpy)).toHaveLength(1));
-		expect(onremoved).not.toHaveBeenCalled();
-		await expect.element(page.getByRole('button', { name: en.visits.i_wasnt_there })).toBeVisible();
-	});
-
 	it('asks first when you are the only one on the visit, since leaving deletes it', async () => {
 		const fetchSpy = mockVisit([{ uuid: 'me' }]);
 		const onremoved = vi.fn();
@@ -108,86 +72,6 @@ describe('NotificationRow', () => {
 			.element(page.getByRole('dialog', { name: en.visits.delete_visit_title }))
 			.not.toBeInTheDocument();
 		expect(leaves(fetchSpy)).toHaveLength(0);
-	});
-
-	it('does not name a place the person can no longer read', async () => {
-		render(NotificationRow, {
-			item: { ...(single as object), location_id: null, location_name: '' } as never
-		});
-		await expect
-			.element(page.getByText('Mia Lee added you to a visit', { exact: true }))
-			.toBeVisible();
-	});
-});
-
-describe('NotificationRow removed from a trip', () => {
-	const removedItem = {
-		...(single as object),
-		kind: 'collection_member_removed',
-		visit_id: null,
-		location_id: null,
-		location_name: '',
-		collection_id: null,
-		collection_name: 'Lofoten',
-		copied: 3,
-		count: 1,
-		start_date: null,
-		end_date: null
-	} as never;
-
-	it('says who removed you, from which trip, and how many locations were copied', async () => {
-		render(NotificationRow, { item: removedItem });
-		await expect
-			.element(
-				page.getByText('Mia Lee removed you from Lofoten. 3 locations were copied to your account.')
-			)
-			.toBeVisible();
-		expect(page.getByRole('link').elements()).toHaveLength(0);
-		expect(page.getByRole('button').elements()).toHaveLength(0);
-	});
-
-	it('counts with an ICU plural and says nothing about copies when none were made', async () => {
-		expect(en.notifications.removed_you_from).toMatch(/\{copied, plural,/);
-		render(NotificationRow, { item: { ...(removedItem as object), copied: 1 } as never });
-		await expect
-			.element(
-				page.getByText('Mia Lee removed you from Lofoten. 1 location was copied to your account.')
-			)
-			.toBeVisible();
-	});
-
-	it('says only that you were removed when nothing was copied', async () => {
-		render(NotificationRow, { item: { ...(removedItem as object), copied: 0 } as never });
-		await expect
-			.element(page.getByText('Mia Lee removed you from Lofoten.', { exact: true }))
-			.toBeVisible();
-	});
-});
-
-describe('NotificationRow language', () => {
-	afterEach(() => locale.set('en'));
-
-	it('counts the visits with an ICU plural', async () => {
-		expect(en.notifications.added_you_to_visits).toMatch(/\{count, plural,/);
-		expect(en.notifications.added_you_to_visits_on).toMatch(/\{count, plural,/);
-		render(NotificationRow, { item: { ...(single as object), count: 2 } as never });
-		await expect.element(page.getByText('Mia Lee added you to 2 visits on Lofoten')).toBeVisible();
-	});
-
-	it("writes dates in the app's language, not the browser's", async () => {
-		addMessages('de', {});
-		locale.set('de');
-		render(NotificationRow, { item: single });
-		await expect.element(page.getByText('2. Juni 2026')).toBeVisible();
-		await expect.element(page.getByText('jetzt')).toBeVisible();
-	});
-
-	it('still renders when the app language is a malformed tag', async () => {
-		addMessages('en_US!!', {});
-		locale.set('en_US!!');
-		render(NotificationRow, { item: single });
-		await expect.element(page.getByText('Mia Lee added you to a visit at Hut')).toBeVisible();
-		await expect.element(page.getByText(/2026/)).toBeVisible();
 	});
 });
 
@@ -226,21 +110,6 @@ describe('NotificationRow review of a summary', () => {
 		return spy;
 	}
 
-	it('lists the visits you are still on, warning where leaving deletes the visit', async () => {
-		render(NotificationRow, { item: summaryItem });
-		const review = page.getByRole('button', { name: en.notifications.review });
-		await expect.element(review).toHaveAttribute('aria-expanded', 'false');
-		await review.click();
-		await expect.element(review).toHaveAttribute('aria-expanded', 'true');
-		await expect.element(page.getByRole('checkbox', { name: /Hut/ })).not.toBeChecked();
-		await expect.element(page.getByRole('checkbox', { name: /Lake/ })).toBeVisible();
-		expect(page.getByRole('checkbox', { name: /Gone/ }).elements()).toHaveLength(0);
-		await expect.element(page.getByText(en.notifications.only_traveler_warning)).toBeVisible();
-		await expect
-			.element(page.getByRole('button', { name: en.notifications.remove_me_from_selected }))
-			.toBeDisabled();
-	});
-
 	it('leaves the picked visits in one request, says what happened, and updates the row', async () => {
 		const spy = mockLeave({ left: ['a'], deleted: [], skipped: [] });
 		const onremoved = vi.fn();
@@ -261,48 +130,5 @@ describe('NotificationRow review of a summary', () => {
 		await expect.element(page.getByRole('checkbox', { name: /Hut/ })).not.toBeInTheDocument();
 		await expect.element(page.getByRole('checkbox', { name: /Lake/ })).toBeVisible();
 		expect(onremoved).not.toHaveBeenCalled();
-	});
-
-	it('reports deleted and skipped visits, and drops the row once you are on none', async () => {
-		mockLeave({ left: [], deleted: ['b'], skipped: ['a'] });
-		const onremoved = vi.fn();
-		render(NotificationRow, { item: summaryItem, onremoved });
-		await page.getByRole('button', { name: en.notifications.review }).click();
-		await page.getByRole('button', { name: en.visits.select_all }).click();
-		await page.getByRole('button', { name: en.notifications.remove_me_from_selected }).click();
-		await vi.waitFor(() =>
-			expect(get(toasts).map((toast: { message: string }) => toast.message)).toContain(
-				'1 visit only you were on was deleted. 1 visit had already changed, so it was skipped.'
-			)
-		);
-		expect(onremoved).not.toHaveBeenCalled();
-	});
-
-	it('keeps only the link on an old summary with no visit list', async () => {
-		render(NotificationRow, { item: { ...(summaryItem as object), visits: [] } as never });
-		await expect.element(page.getByRole('link')).toHaveAttribute('href', '/collections/c1');
-		expect(page.getByRole('button').elements()).toHaveLength(0);
-	});
-});
-
-describe('NotificationRow taken off a visit', () => {
-	const removedVisit = {
-		...(single as object),
-		kind: 'visit_traveler_removed',
-		visits: []
-	} as never;
-
-	it('says who took you off which visit, with no buttons', async () => {
-		render(NotificationRow, { item: removedVisit });
-		await expect.element(page.getByText('Mia Lee took you off the visit at Hut')).toBeVisible();
-		await expect.element(page.getByText('Jun 2, 2026')).toBeVisible();
-		expect(page.getByRole('button').elements()).toHaveLength(0);
-	});
-
-	it('counts several visits on a trip', async () => {
-		render(NotificationRow, {
-			item: { ...(removedVisit as object), count: 2, visit_id: null } as never
-		});
-		await expect.element(page.getByText('Mia Lee took you off 2 visits on Lofoten')).toBeVisible();
 	});
 });

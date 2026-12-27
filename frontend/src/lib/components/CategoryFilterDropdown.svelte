@@ -25,6 +25,17 @@
 		})
 	);
 
+	/** The most used ones, and any that are ticked, until all are asked for. */
+	const SHOWN_AT_FIRST = 6;
+	let showAll = $state(false);
+	let shownTypes = $derived(
+		showAll
+			? sortedAdventureTypes
+			: sortedAdventureTypes.filter(
+					(type, i) => i < SHOWN_AT_FIRST || types_arr.includes(type.name)
+				)
+	);
+
 	async function loadCategories() {
 		try {
 			// The list and the map show locations you travelled to as well, so their categories too.
@@ -78,12 +89,12 @@
 	{/if}
 
 	{#if adventure_types.length === 0}
-		<p class="text-sm text-base-content/60 text-center py-2">
+		<p class="text-sm text-base-content/70 text-center py-2">
 			{$t('categories.no_categories_found')}
 		</p>
 	{:else}
-		<div class="max-h-40 overflow-y-auto flex flex-col -mx-1 px-1">
-			{#each sortedAdventureTypes as type (type.id)}
+		<div class="flex flex-col">
+			{#each shownTypes as type (type.id)}
 				<label class="filter-option">
 					<input
 						type="checkbox"
@@ -95,10 +106,10 @@
 					<span class="text-sm leading-snug min-w-0">
 						{type.icon}
 						{type.display_name}
-						<span class="text-base-content/50">({type.num_locations})</span>
+						<span class="text-base-content/70">({type.num_locations})</span>
 						{#if type.read_only}
 							<span
-								class="badge badge-ghost badge-xs align-middle ml-1"
+								class="badge badge-ghost badge-xs align-middle ms-1"
 								title={$t('categories.not_your_category')}
 							>
 								{$t('share.shared')}
@@ -108,5 +119,17 @@
 				</label>
 			{/each}
 		</div>
+		{#if sortedAdventureTypes.length > SHOWN_AT_FIRST}
+			<button
+				type="button"
+				class="btn btn-ghost btn-sm mt-1 -ms-2 px-2"
+				aria-expanded={showAll}
+				onclick={() => (showAll = !showAll)}
+			>
+				{showAll
+					? $t('collection.show_less')
+					: $t('collection.show_all_n', { values: { count: sortedAdventureTypes.length } })}
+			</button>
+		{/if}
 	{/if}
 </div>

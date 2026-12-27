@@ -105,7 +105,7 @@
 		onkeydown={handleTriggerKeydown}
 	>
 		<EarthIcon class={iconClass} />
-		<span class="truncate min-w-0 flex-1 text-left">{selectedTimezone}</span>
+		<span class="truncate min-w-0 flex-1 text-start">{selectedTimezone}</span>
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
 			class="w-4 h-4 shrink-0 opacity-60"
@@ -129,7 +129,7 @@
 	<div class="tz-search">
 		<input
 			type="text"
-			placeholder="Search timezone"
+			placeholder={$t('adventures.search_timezone')}
 			class="input input-sm w-full"
 			{@attach captureSearch}
 			bind:value={searchQuery}
@@ -153,7 +153,7 @@
 				</button>
 			{/each}
 		{:else}
-			<div class="p-3 text-sm text-center opacity-60">No timezones found</div>
+			<div class="p-3 text-sm text-center opacity-70">No timezones found</div>
 		{/if}
 	</div>
 </div>

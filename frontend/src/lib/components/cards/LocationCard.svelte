@@ -1,11 +1,11 @@
 <script lang="ts">
+	import AccountGroup from '~icons/mdi/account-group';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { createEventDispatcher } from 'svelte';
 	import { duplicateErrorMessage } from '#lib/location-duplicate.js';
-	import { openLocationDrawer } from '#lib/location-drawer.svelte.js';
 	import type { Location, Collection, User, CollectionItineraryItem, Visit } from '#lib/types.js';
 	const dispatch = createEventDispatcher();
 
-	import Launch from '~icons/mdi/launch';
 	import FileDocumentEdit from '~icons/mdi/file-document-edit';
 	import ContentCopy from '~icons/mdi/content-copy';
 	import TrashCan from '~icons/mdi/trash-can-outline';
@@ -29,6 +29,7 @@
 	import { locationActions } from '#lib/locations/actions.js';
 	import { rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
 	import { localTimeZone } from '#lib/dateUtils.js';
+	import AddVisitDialog from '../locations/AddVisitDialog.svelte';
 	import TravelerPicker from '../locations/TravelerPicker.svelte';
 	import { addedByCollaborator } from '#lib/collection-membership.js';
 	import { apiErrorMessage } from '#lib/api/index.js';
@@ -42,7 +43,7 @@
 	import RemoveStopConfirm from '../collections/RemoveStopConfirm.svelte';
 	import DeleteWarning from '../DeleteWarning.svelte';
 	import CardCarousel from '../CardCarousel.svelte';
-	import CardActionsMenu from './parts/CardActionsMenu.svelte';
+	import Menu from '../shared/Menu.svelte';
 	import CardRating from './parts/CardRating.svelte';
 	import { ratedVisitCount, shownRating } from '#lib/rating.js';
 	import CardVisibility from './parts/CardVisibility.svelte';
@@ -139,7 +140,7 @@
 	async function deleteAdventure() {
 		const result = await deleteLocation(adventure.id);
 		if (result.ok) {
-			addToast('info', $t('adventures.location_delete_success'));
+			addToast('success', $t('adventures.location_delete_success'));
 			dispatch('delete', adventure.id);
 		} else {
 			addToast('error', apiErrorMessage(result.error, $t('adventures.location_delete_failed')));
@@ -167,7 +168,7 @@
 			if (deleteVisit && visitId) {
 				adventure.visits = (adventure.visits ?? []).filter((visit) => visit.id !== visitId);
 			}
-			addToast('info', $t('itinerary.item_remove_success'));
+			addToast('success', $t('itinerary.item_remove_success'));
 			dispatch('removeFromItinerary', itineraryItem);
 		} else {
 			const data = await res.json().catch(() => null);
@@ -177,6 +178,7 @@
 
 	// The open trip, while the dialog asks who losing this place would affect.
 	let isUnlinking = $state(false);
+	let addingVisit = $state(false);
 
 	function removeFromThisCollection() {
 		if (collection?.id) isUnlinking = true;
@@ -187,7 +189,7 @@
 		adventure.collections = (adventure.collections ?? []).filter(
 			(c) => String(c) !== String(collection.id)
 		);
-		addToast('info', `${$t('adventures.collection_remove_location_success')}`, undefined, undo);
+		addToast('success', `${$t('adventures.collection_remove_location_success')}`, undefined, undo);
 		dispatch('unlink', adventure);
 	}
 
@@ -387,9 +389,9 @@
 {#if isWarningModalOpen}
 	<DeleteWarning
 		title={$t('adventures.delete_location')}
-		button_text={$t('adventures.delete')}
+		button_text={$t('adventures.delete_location')}
 		description={deleteDescription}
-		is_warning={true}
+		is_delete={true}
 		on:close={() => (isWarningModalOpen = false)}
 		on:confirm={deleteAdventure}
 	/>
@@ -397,50 +399,51 @@
 
 {#if pickingTravelers}
 	<!-- Closing (Close, Escape, the backdrop) or a saved visit takes it away. -->
-	<dialog
-		class="modal"
-		aria-labelledby="mark-visited-{uid}"
-		{@attach (node: HTMLDialogElement) => node.showModal()}
-		onclose={() => (pickingTravelers = false)}
+	<AppDialog
+		size="sm"
+		icon={AccountGroup}
+		title={$t('visits.who_was_there')}
+		busy={markingVisited}
+		onClose={() => (pickingTravelers = false)}
 	>
 		<form
-			class="modal-box flex max-w-sm flex-col gap-3"
+			id="mark-visited-{uid}"
 			onsubmit={(event) => {
 				event.preventDefault();
 				void markVisited([...pickedTravelers]);
 			}}
 		>
-			<h3 id="mark-visited-{uid}" class="text-lg font-bold">{$t('visits.who_was_there')}</h3>
 			<TravelerPicker
 				candidates={folderPeople}
 				bind:selected={pickedTravelers}
 				currentUserUuid={user?.uuid ?? null}
 				hideLegend
 			/>
-			<div class="modal-action mt-0">
-				<button
-					type="button"
-					class="btn btn-sm btn-ghost"
-					onclick={(event) => event.currentTarget.closest('dialog')?.close()}
-				>
-					{$t('about.close')}
-				</button>
-				<button
-					type="submit"
-					class="btn btn-sm btn-primary"
-					disabled={markingVisited || pickedTravelers.length === 0}
-				>
-					{#if markingVisited}
-						<span class="loading loading-spinner loading-xs"></span>
-					{/if}
-					{$t('itinerary.log')}
-				</button>
-			</div>
 		</form>
-		<form method="dialog" class="modal-backdrop">
-			<button>{$t('about.close')}</button>
-		</form>
-	</dialog>
+		{#snippet footer({ close })}
+			<button type="button" class="btn btn-outline" disabled={markingVisited} onclick={close}
+				>{$t('adventures.cancel')}</button
+			>
+			<button
+				type="submit"
+				form="mark-visited-{uid}"
+				class="btn btn-primary"
+				disabled={markingVisited || pickedTravelers.length === 0}
+			>
+				{#if markingVisited}<span class="loading loading-spinner loading-sm"></span>{/if}
+				{$t('itinerary.log_visit')}
+			</button>
+		{/snippet}
+	</AppDialog>
+{/if}
+
+{#if addingVisit && user}
+	<AddVisitDialog
+		location={adventure}
+		currentUserUuid={user.uuid}
+		onadded={(visit) => dispatch('visitAdded', { locationId: adventure.id, visit })}
+		onclose={() => (addingVisit = false)}
+	/>
 {/if}
 
 {#if isSocialShareModalOpen}
@@ -454,24 +457,28 @@
 {/if}
 
 <div
-	class="card h-full flex flex-col rounded-2xl border border-base-300/60 bg-base-100 shadow-xs transition-colors hover:border-base-300"
+	class="group card h-full flex flex-col rounded-box border border-base-300 bg-base-100 shadow-sm transition-shadow duration-300 hover:shadow-xl"
 	aria-label="location-card"
 >
-	<div class="relative overflow-hidden rounded-t-2xl">
+	<div class="relative overflow-hidden rounded-t-box">
 		<CardCarousel images={adventure.images} icon={adventure.category?.icon} name={adventure.name} />
 
-		<div class="absolute right-2 top-2">
+		<div class="absolute end-2 top-2">
 			<CardVisibility visibility={adventure.is_public ? 'public' : 'private'} />
 		</div>
 
 		{#if adventure.category}
-			<a
-				href="/locations?types={adventure.category.name}"
-				class="absolute bottom-2 left-2 inline-flex max-w-[60%] items-center gap-1.5 rounded-full bg-base-100/85 px-2.5 py-1 text-xs font-medium text-base-content shadow-xs backdrop-blur-sm transition-colors hover:bg-base-100"
+			<!-- Your own locations of this category: a link only for someone who is signed in. -->
+			<svelte:element
+				this={user ? 'a' : 'span'}
+				href={user ? `/locations?types=${adventure.category.name}` : undefined}
+				class="absolute bottom-2 start-2 inline-flex max-w-[60%] items-center gap-1.5 rounded-full bg-base-100/85 px-2.5 py-1 text-xs font-medium text-base-content shadow-xs backdrop-blur-sm {user
+					? 'transition-colors hover:bg-base-100'
+					: ''}"
 			>
 				<span aria-hidden="true">{adventure.category.icon}</span>
 				<span class="truncate">{adventure.category.display_name}</span>
-			</a>
+			</svelte:element>
 		{/if}
 	</div>
 
@@ -479,24 +486,17 @@
 		<div class="flex items-start justify-between gap-2">
 			<a
 				href="/locations/{adventure.id}"
-				class="line-clamp-2 min-w-0 font-semibold leading-snug transition-colors hover:text-primary {compact
+				class="line-clamp-2 min-w-0 font-semibold leading-snug transition-colors group-hover:text-primary {compact
 					? 'text-base'
 					: 'text-lg'}"
 			>
 				{adventure.name}
 			</a>
 
-			<div class="-mr-1 -mt-1 flex shrink-0 items-center">
-				<button
-					class="btn btn-ghost btn-square btn-sm"
-					aria-label={$t('adventures.open_details')}
-					onclick={() => openLocationDrawer(adventure.id)}
-				>
-					<Launch class="h-5 w-5" />
-				</button>
+			<div class="-me-1 -mt-1 flex shrink-0 items-center">
 				{#if !readOnly}
 					{#if hasMenuItems}
-						<CardActionsMenu
+						<Menu
 							label={$t('adventures.location_actions') || 'Location actions'}
 							busy={isEditLoading || isLoadingDeletePreview}
 						>
@@ -517,6 +517,18 @@
 													<CheckCircle class="h-4 w-4" />
 												{/if}
 												{$t('itinerary.log_visit')}
+											</button>
+										</li>
+									{:else if action === 'add_visit'}
+										<li>
+											<button
+												onclick={() => {
+													close();
+													addingVisit = true;
+												}}
+											>
+												<CheckCircle class="h-4 w-4" />
+												{adventure.is_visited ? $t('adventures.add_visit') : $t('visits.been_here')}
 											</button>
 										</li>
 									{:else if action === 'edit'}
@@ -608,7 +620,7 @@
 												}}
 											>
 												<ImageOutline class="h-4 w-4" />
-												{$t('social_share.share_externally')}
+												{$t('social_share.create_image')}
 											</button>
 										</li>
 									{/if}
@@ -691,7 +703,7 @@
 									</li>
 								{/if}
 							{/snippet}
-						</CardActionsMenu>
+						</Menu>
 					{/if}
 				{/if}
 			</div>
@@ -721,13 +733,13 @@
 					{$t('adventures.visited')}
 				</span>
 			{:else}
-				<span class="inline-flex items-center gap-1.5 text-base-content/60">
+				<span class="inline-flex items-center gap-1.5 text-base-content/70">
 					<CircleOutline class="h-4 w-4" />
 					{$t('adventures.status_planned')}
 				</span>
 			{/if}
 			{#if visitCount > 0}
-				<span class="text-base-content/60">
+				<span class="text-base-content/70">
 					{$t('cards.visit_count', { values: { count: visitCount } })}{#if lastVisitDate}
 						· {lastVisitDate}{/if}
 				</span>
@@ -753,12 +765,11 @@
 		{/if}
 
 		{#if adventure.user && user && adventure.user.uuid !== user.uuid && !collection}
-			<div class="mt-auto flex items-center gap-2 pt-1 text-xs text-base-content/60">
+			<div class="mt-auto flex items-center gap-2 pt-1 text-xs text-base-content/70">
 				<UserAvatar
 					user={adventure.user}
 					alt={creatorDisplayName}
 					className="h-5 w-5 shrink-0 rounded-full"
-					imgClass="h-5 w-5 shrink-0 rounded-full object-cover"
 					textClass="text-[9px]"
 				/>
 				<span class="badge badge-ghost badge-sm max-w-full truncate">
@@ -768,12 +779,11 @@
 		{/if}
 
 		{#if creator && collection && (collectionShared || !adventure.created_by_you)}
-			<div class="mt-auto flex items-center gap-2 pt-1 text-xs text-base-content/60">
+			<div class="mt-auto flex items-center gap-2 pt-1 text-xs text-base-content/70">
 				<UserAvatar
 					user={creator}
 					alt={creatorDisplayName}
 					className="h-5 w-5 shrink-0 rounded-full"
-					imgClass="h-5 w-5 shrink-0 rounded-full object-cover"
 					textClass="text-[9px]"
 				/>
 				<span class="truncate">

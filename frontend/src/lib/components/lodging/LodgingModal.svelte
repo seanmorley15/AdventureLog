@@ -1,69 +1,82 @@
 <script lang="ts">
-	import { createEventDispatcher, onMount } from 'svelte';
+	import { createEventDispatcher, onMount, untrack } from 'svelte';
 	import type { Collection, Lodging, User } from '#lib/types.js';
 	import { addToast } from '#lib/toasts.js';
 	import { t } from 'svelte-i18n';
 	import { normalizeBasemapType } from '#lib';
+	import { tripPoints } from '#lib/map/places.js';
 	import Bed from '~icons/mdi/bed';
+	import FormIcon from '~icons/mdi/text-box-edit-outline';
+	import ImageIcon from '~icons/mdi/image-multiple';
 	import LodgingQuickStart from './LodgingQuickStart.svelte';
 	import LodgingDetails from './LodgingDetails.svelte';
+	import AppDialog from '../shared/AppDialog.svelte';
 	import MediaStep from '../shared/MediaStep.svelte';
+	import EditorSteps from '../shared/EditorSteps.svelte';
+	import Tabs from '../shared/Tabs.svelte';
 	import { inferLodgingTypeFromPlace } from '#lib/utils/lodgingType.js';
 
 	const dispatch = createEventDispatcher();
 
-	// Store the initial visit date internally so it persists even if parent clears it
-	let storedInitialVisitDate: string | null = $state(null);
+	interface Props {
+		user?: User | null;
+		collection?: Collection | null;
+		initialVisitDate?: string | null; // Used to pre-fill visit date when adding from itinerary planner
+		itineraryDayLabel?: string | null;
+		lodging?: Lodging | null;
+		lodgingToEdit?: Lodging | null;
+	}
 
-	let modal: HTMLDialogElement;
+	let {
+		user = null,
+		collection = null,
+		initialVisitDate = null,
+		itineraryDayLabel = null,
+		lodging = $bindable(null),
+		lodgingToEdit = null
+	}: Props = $props();
+
+	let dialog: AppDialog | null = $state(null);
+	let details: LodgingDetails | null = $state(null);
 	let googleMapsEnabled = $state(false);
-	let isEditMode = $state(false);
 	let pendingGooglePhotoUrls: string[] = $state([]);
 
-	// Whether a save/create occurred during this modal session
+	// Fixed for as long as the editor is open, also when the parent clears its own.
+	const visitDate = untrack(() => initialVisitDate);
+	// A stay that exists shows its parts as tabs. A new one goes through them as steps, past the
+	// place when it came with one (a recommendation).
+	const isEditMode = untrack(() => Boolean(lodgingToEdit?.id));
+	const editedName = untrack(() => lodgingToEdit?.name ?? '');
+	type Step = 'place' | 'details' | 'media';
+	let step: Step = $state(untrack(() => (lodgingToEdit ? 'details' : 'place')));
+
+	// Details stays mounted, hidden, on Media, so unsaved edits are there on coming back and still
+	// count when closing. The place step starts the form over.
+	let keepDetails = $state(untrack(() => step === 'details'));
+
+	function setStep(next: Step) {
+		if (next === 'details') keepDetails = true;
+		else if (next === 'place') keepDetails = false;
+		step = next;
+	}
+
+	const stepNames = $derived({
+		place: $t('place_search.step'),
+		details: $t('adventures.details'),
+		media: $t('detail.photos_and_files')
+	});
+
+	// The map opens on the trip: its locations, and where else you sleep.
+	const near = untrack(() => tripPoints(collection));
+
+	// Whether something was saved while the editor was open, so the parent hears of it on closing.
 	let didSave = $state(false);
 
-	let steps = $state([
-		{
-			name: $t('adventures.quick_start'),
-			selected: true,
-			requires_id: false
-		},
-		{
-			name: $t('adventures.details'),
-			selected: false,
-			requires_id: false
-		},
-		{
-			name: $t('settings.media'),
-			selected: false,
-			requires_id: true
-		}
-	]);
-
-	function setStep(stepIndex: number) {
-		steps = steps.map((step, index) => ({
-			...step,
-			selected: index === stepIndex
-		}));
-	}
-
-	function handleStepSelect(stepIndex: number) {
-		if (stepIndex === 0 && isEditMode) {
-			return;
-		}
-		if (steps[stepIndex]?.requires_id && !lodging?.id) {
-			return;
-		}
-		setStep(stepIndex);
-	}
-
-	function handleDetailsBack() {
-		if (isEditMode) {
-			close();
-			return;
-		}
-		setStep(0);
+	// Photos and files save as they are added: they count too.
+	function mediaIds() {
+		return [...(lodging?.images ?? []), ...(lodging?.attachments ?? [])]
+			.map((item) => item.id)
+			.join();
 	}
 
 	function resolveLodging(): Lodging {
@@ -137,42 +150,9 @@
 		};
 	}
 
-	interface Props {
-		user?: User | null;
-		collection?: Collection | null;
-		initialVisitDate?: string | null; // Used to pre-fill visit date when adding from itinerary planner
-		itineraryDayLabel?: string | null;
-		lodging?: Lodging | null;
-		lodgingToEdit?: Lodging | null;
-	}
-
-	let {
-		user = null,
-		collection = null,
-		initialVisitDate = null,
-		itineraryDayLabel = null,
-		lodging = $bindable(null),
-		lodgingToEdit = null
-	}: Props = $props();
-
+	// The editor works on a copy of the stay it was opened with.
 	$effect.pre(() => {
-		if (initialVisitDate && !storedInitialVisitDate) {
-			storedInitialVisitDate = initialVisitDate;
-		}
-	});
-
-	// Track which lodging we're currently editing to prevent unnecessary overwrites
-	let previousLodgingId: string | null = $state(null);
-
-	// Reactively update internal state when switching between edit/new.
-	// This prevents stale values when the parent reuses `bind:lodging`.
-	// Only runs when actually switching to a different lodging, not on every reactive update.
-	$effect.pre(() => {
-		const currentLodgingId = lodgingToEdit?.id ?? null;
-
-		if (currentLodgingId !== previousLodgingId) {
-			previousLodgingId = currentLodgingId;
-
+		untrack(() => {
 			if (lodgingToEdit) {
 				lodging = {
 					id: lodgingToEdit.id || '',
@@ -199,39 +179,19 @@
 					images: lodgingToEdit.images || [],
 					attachments: lodgingToEdit.attachments || []
 				};
-			} else if (!lodging?.id) {
-				// Only reset to empty if we don't already have a saved lodging with an ID
+			} else {
 				lodging = createEmptyLodging();
-				storedInitialVisitDate = initialVisitDate;
-				// Reset steps for a fresh lodging creation session
-				steps = [
-					{ name: $t('adventures.quick_start'), selected: true, requires_id: false },
-					{ name: $t('adventures.details'), selected: false, requires_id: false },
-					{ name: $t('settings.media'), selected: false, requires_id: true }
-				];
 			}
-		}
+		});
 	});
 
-	onMount(async () => {
-		modal = document.getElementById('my_modal_1') as HTMLDialogElement;
-		modal.showModal();
-		isEditMode = Boolean(lodgingToEdit?.id);
-
-		if (isEditMode) {
-			setStep(1);
-		} else {
-			setStep(0);
-		}
-
+	let openedMedia = '';
+	onMount(() => {
+		openedMedia = mediaIds();
 		void loadIntegrations();
 	});
 
 	function handleDetailsSave(e: CustomEvent) {
-		void handleDetailsSaveAsync(e);
-	}
-
-	async function handleDetailsSaveAsync(e: CustomEvent) {
 		// Update the entire lodging object with all saved data
 		const detail = e.detail || {};
 		const base = resolveLodging();
@@ -268,215 +228,133 @@
 		// Only allow moving to Media once we have a persisted id.
 		if (!savedLodging.id) {
 			addToast('error', $t('adventures.lodging_save_error'));
-			setStep(1);
 			return;
 		}
 
-		setStep(2);
+		if (isEditMode) close();
+		else setStep('media');
 	}
 
 	function close() {
-		// If a save occurred, notify the parent with appropriate event
-		if (didSave && lodging) {
-			if (lodgingToEdit) {
-				dispatch('save', lodging);
-			} else {
-				dispatch('create', lodging);
-			}
+		if (lodging?.id && (didSave || mediaIds() !== openedMedia)) {
+			dispatch(lodgingToEdit ? 'save' : 'create', lodging);
 		}
-
 		dispatch('close');
 	}
 
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			close();
-		}
+	// Escape, X and Done ask first when the details have unsaved edits.
+	function requestClose() {
+		dialog?.requestClose();
 	}
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<dialog id="my_modal_1" class="modal modal-bottom md:modal-middle backdrop-blur-xs">
-	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<div
-		class="modal-box lodging-modal-box w-11/12 max-w-6xl bg-gradient-to-br from-base-100 via-base-100 to-base-200 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
-		role="dialog"
-		onkeydown={handleKeydown}
-		tabindex="0"
-	>
-		<!-- Header Section - Following adventurelog pattern -->
-		<div
-			class="shrink-0 bg-base-100/90 backdrop-blur-lg border-b border-base-300 px-4 md:px-6 py-3 md:py-4"
-		>
-			<div class="flex items-center justify-between gap-3">
-				<div class="flex items-center gap-3 min-w-0">
-					<div class="p-2 bg-primary/10 rounded-xl">
-						<Bed class="w-6 h-6 text-primary" />
-					</div>
-					<div>
-						<h1 class="text-3xl font-bold text-primary bg-clip-text">
-							{lodgingToEdit ? $t('lodging.edit_lodging') : $t('lodging.new_lodging')}
-						</h1>
-						<p class="text-sm text-base-content/80">
-							{lodgingToEdit
-								? $t('lodging.update_lodging_details')
-								: $t('lodging.create_new_lodging')}
-						</p>
-					</div>
-				</div>
+{#snippet tabs()}
+	<Tabs
+		tabs={[
+			{ id: 'details', label: stepNames.details, icon: FormIcon },
+			{
+				id: 'media',
+				label: stepNames.media,
+				icon: ImageIcon,
+				count: (lodging?.images?.length ?? 0) + (lodging?.attachments?.length ?? 0)
+			}
+		]}
+		value={step}
+		label={$t('lodging.edit_lodging')}
+		onChange={(id) => setStep(id as Step)}
+	/>
+{/snippet}
 
-				<ul
-					class="timeline timeline-vertical timeline-compact sm:timeline-horizontal sm:timeline-normal"
-				>
-					{#each steps as step, index}
-						<li>
-							{#if index > 0}
-								<hr class="bg-base-300" />
-							{/if}
-							<div class="timeline-middle">
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									viewBox="0 0 20 20"
-									fill="currentColor"
-									class="h-4 w-4 sm:h-5 sm:w-5 {step.selected
-										? 'text-primary'
-										: 'text-base-content/70'}"
-								>
-									<path
-										fill-rule="evenodd"
-										d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-0.089l4-5-5z"
-										clip-rule="evenodd"
-									/>
-								</svg>
-							</div>
-							<button
-								class="timeline-end timeline-box text-xs sm:text-sm px-2 py-1 sm:px-3 sm:py-2 {step.selected
-									? 'bg-primary text-primary-content'
-									: 'bg-base-200'} {step.requires_id && !lodging?.id
-									? 'opacity-50 cursor-not-allowed'
-									: ''} {index === 0 && isEditMode
-									? 'opacity-50 cursor-not-allowed'
-									: 'hover:bg-primary/80 cursor-pointer'} transition-colors"
-								onclick={() => handleStepSelect(index)}
-								disabled={(step.requires_id && !lodging?.id) || (index === 0 && isEditMode)}
-							>
-								<span class="hidden sm:inline">{step.name}</span>
-								<span class="sm:hidden"
-									>{step.name.substring(0, 8)}{step.name.length > 8 ? '...' : ''}</span
-								>
-							</button>
-							{#if index < steps.length - 1}
-								<hr class="bg-base-300" />
-							{/if}
-						</li>
-					{/each}
-				</ul>
+{#snippet progress()}
+	<EditorSteps
+		steps={[
+			// Once it is saved there is nothing left to find.
+			{ id: 'place', label: stepNames.place, disabled: Boolean(lodging?.id) },
+			{ id: 'details', label: stepNames.details },
+			{ id: 'media', label: stepNames.media, disabled: !lodging?.id }
+		]}
+		value={step}
+		onChange={(id) => setStep(id as Step)}
+	/>
+{/snippet}
 
-				<!-- Close Button -->
-				<button
-					type="button"
-					class="btn btn-ghost btn-square shrink-0"
-					aria-label={$t('about.close')}
-					title={$t('about.close')}
-					onclick={close}
-				>
-					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							stroke-width="2"
-							d="M6 18L18 6M6 6l12 12"
-						/>
-					</svg>
-				</button>
-			</div>
+<AppDialog
+	bind:this={dialog}
+	size="lg"
+	steps
+	icon={Bed}
+	title={isEditMode ? $t('lodging.edit_lodging') : $t('lodging.new_lodging')}
+	subtitle={isEditMode ? editedName : undefined}
+	isDirty={() => details?.isDirty() ?? false}
+	onClose={close}
+	toolbar={isEditMode ? tabs : progress}
+>
+	{#if step === 'place'}
+		<LodgingQuickStart
+			googleEnabled={googleMapsEnabled}
+			collectionId={collection?.id || null}
+			itineraryDate={visitDate}
+			{near}
+			itineraryLabel={itineraryDayLabel}
+			basemapType={normalizeBasemapType(user?.map_style)}
+			on:addDetails={(e) => {
+				applyQuickStartPrefill(e.detail.prefill);
+				setStep('details');
+			}}
+			on:manual={() => setStep('details')}
+			on:quickAdded={(e) => {
+				lodging = e.detail.location;
+				pendingGooglePhotoUrls = [];
+				didSave = true;
+				dispatch('quickAddCreated', {
+					location: e.detail.location,
+					itineraryItem: e.detail.itineraryItem || null,
+					itineraryDate: e.detail.itineraryDate || null
+				});
+				close();
+			}}
+			on:quickAddedEdit={(e) => {
+				lodging = e.detail.location;
+				pendingGooglePhotoUrls = [];
+				didSave = true;
+				setStep('details');
+			}}
+			on:quickAddedDone={(e) => {
+				lodging = e.detail.location;
+				pendingGooglePhotoUrls = [];
+				didSave = true;
+				close();
+			}}
+			on:cancel={requestClose}
+		/>
+	{/if}
+	{#if keepDetails}
+		<div class={step === 'details' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
+			<LodgingDetails
+				bind:this={details}
+				currentUser={user}
+				initialLodging={lodging}
+				{collection}
+				isNew={!isEditMode}
+				{near}
+				bind:editingLodging={lodging}
+				on:back={() => (isEditMode || lodging?.id ? requestClose() : setStep('place'))}
+				on:save={handleDetailsSave}
+				initialVisitDate={visitDate}
+			/>
 		</div>
-
-		<div class="flex-1 min-h-0 overflow-hidden [&>*]:h-full [&>*]:min-h-0">
-			{#if steps[0].selected && !isEditMode}
-				<LodgingQuickStart
-					googleEnabled={googleMapsEnabled}
-					collectionId={collection?.id || null}
-					itineraryDate={storedInitialVisitDate}
-					itineraryLabel={itineraryDayLabel}
-					basemapType={normalizeBasemapType(user?.map_style)}
-					on:addDetails={(e) => {
-						applyQuickStartPrefill(e.detail.prefill);
-						setStep(1);
-					}}
-					on:manual={() => {
-						setStep(1);
-					}}
-					on:quickAdded={(e) => {
-						lodging = e.detail.location;
-						pendingGooglePhotoUrls = [];
-						didSave = true;
-						dispatch('quickAddCreated', {
-							location: e.detail.location,
-							itineraryItem: e.detail.itineraryItem || null,
-							itineraryDate: e.detail.itineraryDate || null
-						});
-						close();
-					}}
-					on:quickAddedEdit={(e) => {
-						lodging = e.detail.location;
-						pendingGooglePhotoUrls = [];
-						didSave = true;
-						setStep(1);
-					}}
-					on:quickAddedDone={(e) => {
-						lodging = e.detail.location;
-						pendingGooglePhotoUrls = [];
-						didSave = true;
-						close();
-					}}
-					on:cancel={() => close()}
-				/>
-			{/if}
-			{#if steps[1].selected}
-				<LodgingDetails
-					currentUser={user}
-					initialLodging={lodging}
-					{collection}
-					bind:editingLodging={lodging}
-					on:back={handleDetailsBack}
-					on:save={handleDetailsSave}
-					initialVisitDate={storedInitialVisitDate}
-				/>
-			{/if}
-			{#if steps[2].selected && lodging}
-				<MediaStep
-					bind:images={lodging.images}
-					bind:attachments={lodging.attachments}
-					bind:pendingGooglePhotoUrls
-					itemName={lodging.name}
-					on:back={() => {
-						setStep(1);
-					}}
-					on:close={() => close()}
-					itemId={lodging.id}
-					contentType="lodging"
-				/>
-			{/if}
-		</div>
-	</div>
-</dialog>
-
-<style>
-	.lodging-modal-box {
-		width: 100%;
-		max-width: 100%;
-		height: 100dvh;
-		max-height: 100dvh;
-	}
-
-	@media (min-width: 768px) {
-		.lodging-modal-box {
-			width: min(96vw, 72rem);
-			max-width: 72rem;
-			height: min(90dvh, 56rem);
-			max-height: 90dvh;
-		}
-	}
-</style>
+	{/if}
+	{#if step === 'media' && lodging}
+		<MediaStep
+			bind:images={lodging.images}
+			bind:attachments={lodging.attachments}
+			bind:pendingGooglePhotoUrls
+			itemName={lodging.name}
+			showBack={!isEditMode}
+			on:back={() => setStep('details')}
+			on:close={requestClose}
+			itemId={lodging.id}
+			contentType="lodging"
+		/>
+	{/if}
+</AppDialog>

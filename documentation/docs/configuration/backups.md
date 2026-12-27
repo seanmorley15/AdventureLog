@@ -6,7 +6,7 @@ There are two kinds of backup, for different jobs:
 
 | | Server backup | Account backup |
 | --- | --- | --- |
-| Made by | The server admin, from the command line | Any user, under **Settings → Data & Storage** |
+| Made by | The server admin, from the command line | Any user, under **Settings → Your data** |
 | Contains | Every user, the database, all media, the env file | One account: locations, visits, collections, media, and settings |
 | Use it to | Recover the whole server, or move it to another host | Move one account to another server, or keep a personal copy |
 

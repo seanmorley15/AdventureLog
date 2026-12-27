@@ -4,7 +4,7 @@ from unittest import mock
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from adventures.models import Collection, Location, Visit
+from adventures.models import Collection, Location, Note, Visit
 from users.models import CustomUser
 from worldtravel.models import City, Country, Region
 
@@ -112,3 +112,36 @@ class DashboardTripZoneTestCase(DashboardAPITestCase):
             data = self.client.get('/api/dashboard/').json()
         self.assertEqual(data['active_trip']['id'], str(trip.id))
         self.assertEqual(data['upcoming_trips'], [])
+
+    def test_today_lists_only_the_active_trips_plan_for_its_own_day(self):
+        trip = Collection.objects.create(
+            user=self.user, name='Tokyo', type='trip', timezone='Asia/Tokyo',
+            start_date=date(2027, 1, 11), end_date=date(2027, 1, 13),
+        )
+        Note.objects.create(user=self.user, collection=trip, name='First day', date=date(2027, 1, 11))
+        Note.objects.create(user=self.user, collection=trip, name='Second day', date=date(2027, 1, 12))
+        Note.objects.create(user=self.user, name='Not in the trip', date=date(2027, 1, 11))
+        now = datetime(2027, 1, 10, 16, 0, tzinfo=dt_timezone.utc)
+        self.client.force_authenticate(user=self.user)
+        with mock.patch('adventures.services.visited.timezone.now', return_value=now):
+            data = self.client.get('/api/dashboard/').json()
+        self.assertEqual([event['title'] for event in data['today_events']], ['First day'])
+
+    def test_recent_trip_ends_two_weeks_after_the_trip_in_its_zone(self):
+        # Honolulu is still on the last day when UTC is on the next.
+        trip = Collection.objects.create(
+            user=self.user, name='Oahu', type='trip', timezone='Pacific/Honolulu',
+            start_date=date(2027, 1, 5), end_date=date(2027, 1, 9),
+        )
+        self.client.force_authenticate(user=self.user)
+        for now, expected in (
+            (datetime(2027, 1, 10, 5, 0, tzinfo=dt_timezone.utc), None),
+            (datetime(2027, 1, 10, 12, 0, tzinfo=dt_timezone.utc), str(trip.id)),
+            (datetime(2027, 1, 24, 5, 0, tzinfo=dt_timezone.utc), str(trip.id)),
+            (datetime(2027, 1, 24, 12, 0, tzinfo=dt_timezone.utc), None),
+        ):
+            with self.subTest(now=now), mock.patch(
+                'adventures.services.visited.timezone.now', return_value=now
+            ):
+                recent = self.client.get('/api/dashboard/').json()['recent_trip']
+                self.assertEqual(recent and recent['id'], expected)

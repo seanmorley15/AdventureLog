@@ -1,4 +1,4 @@
-"""Endurain server URLs and the headers every request carries."""
+"""Endurain server URLs, and the one way its servers are called."""
 
 from core.net import self_hosted_session
 from integrations.errors import IntegrationError
@@ -8,15 +8,8 @@ from integrations.services import server_urls
 ENDURAIN_API_PREFIX = '/api/v1'
 
 
-ENDURAIN_CLIENT_TYPE = 'mobile'
-
-
-# CFNetwork suffix lets Endurain's ua-parser treat this as the client name
-# (shows as "Other - AdventureLog Integration" in sessions instead of "Python Requests").
+# The CFNetwork suffix lets Endurain's ua-parser read this as the client name.
 ENDURAIN_USER_AGENT = 'AdventureLog Integration/1.0 CFNetwork/1.0'
-
-
-REQUEST_TIMEOUT_SECONDS = 15
 
 
 def _error(message):
@@ -51,24 +44,7 @@ def api_url(server_url: str, path: str) -> str:
     return f'{base}{ENDURAIN_API_PREFIX}{path}'
 
 
-def mobile_headers(access_token: str | None = None, extra: dict | None = None) -> dict:
-    headers = {
-        'X-Client-Type': ENDURAIN_CLIENT_TYPE,
-        'User-Agent': ENDURAIN_USER_AGENT,
-    }
-    if access_token:
-        headers['Authorization'] = f'Bearer {access_token}'
-    if extra:
-        headers.update(extra)
-    return headers
-
-
-def endurain_post(url, **kwargs):
-    """POST to the user's Endurain server. Never dials a metadata or link-local address."""
-    with self_hosted_session() as session:
-        return session.post(url, **kwargs)
-
-
 def endurain_request(method, url, **kwargs):
+    """Call the user's Endurain server. Never dials a metadata or link-local address."""
     with self_hosted_session() as session:
         return session.request(method, url, **kwargs)

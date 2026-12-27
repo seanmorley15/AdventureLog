@@ -4,6 +4,7 @@
 
 	import { createEventDispatcher, onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import { translateCode } from '#lib/translate-code.js';
 	import CheckIcon from '~icons/mdi/check';
 	import CloseIcon from '~icons/mdi/close';
 	import type { ImmichAlbum } from '#lib/types.js';
@@ -83,7 +84,7 @@
 			if (!res.ok) {
 				const data = await res.json();
 				console.error('Error in fetchAssets:', data.detail);
-				immichError = $t(data.code || 'immich.fetch_error');
+				immichError = translateCode($t, data.code, 'immich.fetch_error');
 				return;
 			}
 
@@ -293,10 +294,10 @@
 		<button
 			type="submit"
 			class="btn btn-primary btn-sm"
-			class:loading
 			disabled={loading || !immichSearchValue.trim()}
 			onclick={searchImmich}
 		>
+			{#if loading}<span class="loading loading-spinner loading-xs"></span>{/if}
 			{$t('navbar.search')}
 		</button>
 	</div>

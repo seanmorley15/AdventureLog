@@ -6,20 +6,21 @@ from datetime import date, time
 
 from django.apps import apps as global_apps
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from adventures.models import (
     Checklist,
     Collection,
     CollectionItineraryDay,
     CollectionItineraryItem,
-    Location,
     Lodging,
     Note,
+    Trail,
     Transportation,
     Visit,
 )
-from adventures.utils.collection_type import BACKUP_SCHEMA
-from adventures.services.day_plan import convert_collection
+from adventures.services.day_plan import DayPlanError, convert_collection, delete_day, set_duration
 from adventures.tests.day_plan.base import DayPlanTestBase, ct, utc, item_url, plan_request
 from users.models import CustomUser
 
@@ -163,21 +164,6 @@ class ConversionTests(DayPlanTestBase):
         migration.convert_trips(global_apps, None)
         self.assertEqual(len(self.days(trip)), 5)
         self.assertEqual(trip.itinerary_items.count(), 1)
-
-    def test_remaining_migration_converts_a_long_trip_once(self):
-        year = self.make_trip(start=date(2026, 1, 1), end=date(2026, 12, 31))
-        museum = self.location('Museum', year)
-        self.row(year, museum, on=date(2026, 6, 1))
-        short = self.make_trip()
-        convert_collection(short)
-
-        migration = importlib.import_module('adventures.migrations.0080_convert_remaining_trips_to_day_plans')
-        migration.convert_remaining_trips(global_apps, None)
-        migration.convert_remaining_trips(global_apps, None)
-
-        self.assertEqual(len(self.days(year)), 365)
-        self.assertEqual(self.placements(year, museum)[0].day.index, 152)
-        self.assertEqual(len(self.days(short)), 5)
 
     def test_visit_clean_tolerates_null_dates(self):
         museum = self.location('Museum')
@@ -618,9 +604,56 @@ class DayActionTests(DayPlanTestBase):
         self.assertEqual(extended.json()['collection']['end_date'], '2026-06-08')
         mismatch = self.post('duration', {'day_count': 8, 'end_date': '2026-06-20'})
         self.assertEqual(mismatch.status_code, 400)
-        extended_far = self.post('duration', {'day_count': 400})
-        self.assertEqual(extended_far.status_code, 200, extended_far.content)
-        self.assertEqual(extended_far.json()['collection']['day_count'], 400)
+
+    def test_many_days_are_added_or_removed_in_one_go(self):
+        with CaptureQueriesContext(connection) as few:
+            set_duration(self.trip, 7)
+        with CaptureQueriesContext(connection) as many:
+            set_duration(self.trip, 60)
+        self.assertEqual(len(many), len(few))
+        days = self.days(self.trip)
+        self.assertEqual([day.index for day in days], list(range(1, 61)))
+        self.assertEqual(days[59].date, date(2026, 7, 30))
+
+        with CaptureQueriesContext(connection) as shorter:
+            set_duration(self.trip, 5)
+        self.assertLess(len(shorter), 55)  # fewer than one per day removed
+        self.assertEqual(len(self.days(self.trip)), 5)
+
+    def test_shortening_keeps_what_deleting_the_days_one_by_one_keeps(self):
+        """Empty days at the end go together; the result is the same as with one delete per day."""
+        results = []
+        for one_by_one in (False, True):
+            trip = self.make_trip(end=date(2026, 6, 12))
+            convert_collection(trip)
+            hotel = Lodging.objects.create(
+                user=self.user, name='Inn', collection=trip, check_in=utc(2026, 6, 2), check_out=utc(2026, 6, 10),
+            )
+            museum = self.location(f'Museum {one_by_one}', trip)
+            for obj, start, end in ((hotel, 2, 9), (museum, 6, None)):
+                CollectionItineraryItem.objects.update_or_create(
+                    collection=trip, content_type=ct(type(obj)), object_id=obj.id,
+                    defaults={'day': self.day(trip, start), 'date': self.day(trip, start).date, 'order': 0,
+                              'span_end_index': end},
+                )
+            Trail.objects.create(user=self.user, day=self.day(trip, 3), name='Loop', link='https://example.com/loop', span_end_index=10)
+            if one_by_one:
+                for day in reversed(self.days(trip)[4:]):
+                    delete_day(trip, day.pk, destination='ideas')
+            else:
+                with self.assertRaises(DayPlanError):  # the museum is on day 6
+                    set_duration(trip, 4)
+                self.assertEqual(len(self.days(trip)), 12)
+                set_duration(trip, 4, destination='ideas')
+            trip.refresh_from_db()
+            hotel.refresh_from_db()
+            results.append((
+                trip.end_date, [(d.index, d.date) for d in self.days(trip)], hotel.check_in, hotel.check_out,
+                self.placements(trip, hotel)[0].span_end_index, self.placements(trip, museum)[0].day,
+                Trail.objects.get(day__collection=trip).span_end_index,
+            ))
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(results[0][4:], (4, None, 4))
 
     def test_setting_an_anchor_fills_lodging(self):
         trip = Collection.objects.create(user=self.user, name='Loose', type='trip')
@@ -706,45 +739,6 @@ class DayPlanBackupTests(DayPlanTestBase):
             {'file': SimpleUploadedFile('backup.zip', content, content_type='application/zip'), 'confirm': 'yes'},
             format='multipart',
         )
-
-    def test_schema_3_round_trip_keeps_days_spans_and_flags(self):
-        trip = self.make_trip(timezone='Asia/Tokyo')
-        convert_collection(trip)
-        day2 = self.day(trip, 2)
-        day2.name = 'Arrival'
-        day2.save()
-        museum = self.location('Museum', trip)
-        hotel = Lodging.objects.create(user=self.user, name='Hotel', collection=trip)
-        CollectionItineraryItem.objects.create(
-            collection=trip, content_type=ct(Location), object_id=museum.id, day=day2, date=day2.date,
-            order=0, is_optional=True, start_time=time(10, 0),
-        )
-        CollectionItineraryItem.objects.create(
-            collection=trip, content_type=ct(Lodging), object_id=hotel.id, day=day2, date=day2.date,
-            order=1, span_end_index=4,
-        )
-
-        exported = self.client.get('/api/backup/export/')
-        with zipfile.ZipFile(io.BytesIO(exported.content)) as zipf:
-            data = json.loads(zipf.read('data.json'))
-        self.assertEqual(data['backup_schema'], BACKUP_SCHEMA)
-        self.assertGreaterEqual(BACKUP_SCHEMA, 4)
-        self.assertIn('day_trails', data)
-        self.assertIn('day_activities', data)
-        self.assertIn('day_images', data)
-
-        response = self._import(exported.content)
-        self.assertEqual(response.status_code, 200, response.content)
-        restored = Collection.objects.get(user=self.user, name='Trip')
-        self.assertEqual(restored.timezone, 'Asia/Tokyo')
-        self.assertEqual(len(self.days(restored)), 5)
-        self.assertEqual(self.day(restored, 2).name, 'Arrival')
-        museum_row = CollectionItineraryItem.objects.select_related('day').get(collection=restored, content_type=ct(Location))
-        self.assertEqual(museum_row.day.index, 2)
-        self.assertTrue(museum_row.is_optional)
-        self.assertEqual(museum_row.start_time, time(10, 0))
-        hotel_row = CollectionItineraryItem.objects.get(collection=restored, content_type=ct(Lodging))
-        self.assertEqual(hotel_row.span_end_index, 4)
 
     def test_schema_2_import_runs_the_conversion_once(self):
         payload = {

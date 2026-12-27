@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { numberLabel } from '#lib/transportation.js';
 	import { t } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import { formatDistance } from '#lib';
@@ -88,7 +89,9 @@
 	}
 
 	let images = $derived(
-		entry.kind === 'location' || (entry.kind === 'lodging' && !entry.continued)
+		entry.kind === 'location' ||
+			entry.kind === 'transportation' ||
+			(entry.kind === 'lodging' && !entry.continued)
 			? (entry.object.images ?? []).filter((image) => image?.image)
 			: []
 	);
@@ -171,7 +174,7 @@
 				</span>
 			{/if}
 			<div class="min-w-0 flex-1">
-				<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-base-content/60">
+				<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-base-content/70">
 					{#if entry.kind === 'lodging'}
 						<span>
 							{LODGING_TYPES_ICONS[entry.object.type as keyof typeof LODGING_TYPES_ICONS] ?? '🏨'}
@@ -263,7 +266,9 @@
 						{/if}
 					</p>
 					{#if leg.flight_number}
-						<p class="text-sm">{$t('story.flight')}: {leg.flight_number}</p>
+						<p class="text-sm">
+							{$t(numberLabel(leg.type, leg.flight_number)!)}: {leg.flight_number}
+						</p>
 					{/if}
 					{#if leg.price !== null && leg.price !== undefined}
 						<p class="text-sm">{money(leg.price, leg.price_currency)}</p>
@@ -293,7 +298,7 @@
 									{:else}
 										<CheckboxBlank class="h-4 w-4 opacity-60" />
 									{/if}
-									<span class={item.is_checked ? 'line-through opacity-60' : ''}>{item.name}</span>
+									<span class={item.is_checked ? 'line-through opacity-70' : ''}>{item.name}</span>
 								</li>
 							{/each}
 						</ul>
@@ -334,7 +339,7 @@
 					{@const days = visitDays(note)}
 					<li class="rounded-lg bg-base-200/60 p-3 text-sm">
 						{#if days}
-							<p class="text-xs font-medium text-base-content/60">
+							<p class="text-xs font-medium text-base-content/70">
 								{$t('story.visit_on', { values: { date: days } })}
 							</p>
 						{/if}

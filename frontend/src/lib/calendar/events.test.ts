@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Collection, CollectionItineraryItem } from '#lib/types.js';
-import type { CalendarApiEvent } from './types';
+import type { CalendarApiEvent, CalendarDisplayEvent } from './types';
 import {
 	apiEventToDisplayEvent,
 	buildCollectionCalendarEvents,
 	collectionCalendarInitialDate,
 	collectionTimezoneModes,
+	eventsBetween,
+	groupEventsByDay,
+	nearestEvent,
 	resolveCollectionTimezoneMode,
 	toWallClockEvents
 } from './events';
@@ -429,5 +432,42 @@ describe('the trip calendar opens on the first day drawn', () => {
 		expect(collectionCalendarInitialDate([drawn('2026-12-20')], trip)).toBe('2026-12-20');
 		expect(collectionCalendarInitialDate([], trip)).toBe('2027-01-01');
 		expect(collectionCalendarInitialDate([], { start_date: null, end_date: null })).toBeNull();
+	});
+});
+
+describe('the main calendar: what a period holds and what comes next', () => {
+	const event = (id: string, start: string, end: string, isAllDay = true) =>
+		({ id, start, end, title: id, extendedProps: { isAllDay } }) as CalendarDisplayEvent;
+	// An all-day event ends on the day after its last one.
+	const past = event('past', '2026-10-03', '2026-10-05');
+	const stay = event('stay', '2026-12-24', '2026-12-27');
+	const dinner = event(
+		'dinner',
+		'2026-12-26T19:00:00.000-05:00',
+		'2026-12-26T21:00:00.000-05:00',
+		false
+	);
+	const trip = event('trip', '2027-01-10', '2027-01-20');
+	const all = [trip, dinner, stay, past];
+	const ids = (events: CalendarDisplayEvent[]) => events.map(({ id }) => id);
+
+	it('counts an event on its last day and not on the day after', () => {
+		expect(ids(eventsBetween(all, '2026-12-26'))).toEqual(['trip', 'dinner', 'stay']);
+		expect(ids(eventsBetween(all, '2026-12-27'))).toEqual(['trip']);
+		expect(ids(eventsBetween(all, '2027-01-01', '2027-01-09'))).toEqual([]);
+	});
+
+	it('points from an empty period to the next event, else to the last one', () => {
+		expect(nearestEvent(all, '2026-11-01', '2026-11-30')).toEqual({ event: stay, isNext: true });
+		expect(nearestEvent(all, '2027-03-01', '2027-03-31')).toEqual({ event: trip, isNext: false });
+		expect(nearestEvent([], '2027-03-01', '2027-03-31')).toBeNull();
+	});
+
+	it('lists an event already under way on the first day', () => {
+		const groups = groupEventsByDay([stay, dinner, trip], '2026-12-26');
+		expect(groups.map(({ date, events }) => [date, ids(events)])).toEqual([
+			['2026-12-26', ['stay', 'dinner']],
+			['2027-01-10', ['trip']]
+		]);
 	});
 });

@@ -142,8 +142,6 @@ def log_visited(item, visit_date=None, travelers=None, actor=None, timezone_name
         if people:
             # Replaces the owner default: someone logging alone is the only traveler.
             traveler_rules.set_travelers(visit, people, actor, fresh=True, collection=item.collection)
-        else:
-            traveler_rules.tell_owner_of_guest_visit(visit, actor, item.collection)
         item.logged_visit = visit
         item.save(update_fields=['logged_visit', 'updated_at'])
         _place_idea_on_visit_day(item, start_day)

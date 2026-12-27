@@ -71,31 +71,15 @@ class StravaTokenAdmin(admin.ModelAdmin):
 
 @admin.register(EndurainIntegration)
 class EndurainIntegrationAdmin(admin.ModelAdmin):
-    list_display = ('user', 'server_url', 'username', 'auth_method', 'endurain_user_id', 'updated_at')
-    list_filter = ('auth_method',)
-    search_fields = ('user__username', 'server_url', 'username')
+    list_display = ('user', 'server_url', 'updated_at')
+    search_fields = ('user__username', 'server_url')
     autocomplete_fields = ('user',)
     readonly_fields = ('id', 'updated_at')
 
     fieldsets = (
-        (None, {
-            'fields': (
-                'user',
-                'server_url',
-                'username',
-                'auth_method',
-                'endurain_user_id',
-                'access_token_expires_at',
-                'refresh_token_expires_at',
-                'id',
-                'updated_at',
-            ),
-        }),
+        (None, {'fields': ('user', 'server_url', 'id', 'updated_at')}),
         (
-            'JWT tokens',
-            {
-                'classes': ('collapse',),
-                'fields': ('access_token', 'refresh_token'),
-            },
+            'Credentials',
+            {'classes': ('collapse',), 'fields': ('api_key',)},
         ),
     )

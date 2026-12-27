@@ -5,6 +5,7 @@
 	import type { User } from '#lib/types.js';
 	import type { LocationOrdering, LocationsPage } from './types.js';
 
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import MapMarkerOff from '~icons/mdi/map-marker-off-outline';
 	import AlertCircle from '~icons/mdi/alert-circle-outline';
 
@@ -59,32 +60,24 @@
 </script>
 
 {#if failed && items.length === 0}
-	<div
-		class="flex flex-col items-center gap-3 rounded-box border border-base-300/60 bg-base-100 py-14 text-center"
-	>
-		<AlertCircle class="h-10 w-10 text-warning" />
-		<p class="text-base-content/70">{$t('profile.section_failed')}</p>
-		<button class="btn btn-sm btn-primary" onclick={() => fetchPage(1, true)} disabled={loading}>
+	<EmptyState failed icon={AlertCircle} title={$t('profile.section_failed')}
+		><button class="btn btn-primary" onclick={() => fetchPage(1, true)} disabled={loading}>
 			{#if loading}<span class="loading loading-spinner loading-xs"></span>{/if}
 			{$t('profile.retry')}
-		</button>
-	</div>
-{:else if total === 0 && !loading}
-	<div
-		class="flex flex-col items-center gap-3 rounded-box border border-base-300/60 bg-base-100 py-14 text-center"
+		</button></EmptyState
 	>
-		<MapMarkerOff class="h-10 w-10 text-base-content/30" />
-		<p class="max-w-md text-base-content/60">
-			{isOwn ? $t('profile.no_locations_own') : $t('profile.no_shared_adventures')}
-		</p>
-	</div>
+{:else if total === 0 && !loading}
+	<EmptyState
+		icon={MapMarkerOff}
+		title={isOwn ? $t('profile.no_locations_own') : $t('profile.no_shared_adventures')}
+	/>
 {:else}
 	<div class="mb-4 flex items-center justify-between gap-3">
-		<p class="text-sm text-base-content/60">
+		<p class="text-sm text-base-content/70">
 			{$t('profile.showing_of', { values: { shown: items.length, total } })}
 		</p>
 		<select
-			class="select select-sm select-bordered w-auto"
+			class="select select-sm w-auto"
 			aria-label={$t('adventures.sort')}
 			value={ordering}
 			onchange={changeOrdering}
@@ -108,7 +101,7 @@
 	</div>
 
 	{#if failed}
-		<p class="mt-4 text-center text-sm text-warning">{$t('profile.section_failed')}</p>
+		<p class="mt-4 text-center text-sm text-caution">{$t('profile.section_failed')}</p>
 	{/if}
 	{#if nextPage}
 		<div class="mt-6 flex justify-center">

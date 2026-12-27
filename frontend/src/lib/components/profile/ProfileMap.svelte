@@ -8,6 +8,7 @@
 	import { normalizeBasemapType } from '#lib';
 	import type { ProfilePin } from './types.js';
 
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
 	import MapOff from '~icons/mdi/map-outline';
 
 	interface Props {
@@ -103,19 +104,12 @@
 </script>
 
 {#if pins.length === 0}
-	<div
-		class="flex flex-col items-center gap-3 rounded-box border border-base-300/60 bg-base-100 py-14 text-center"
-	>
-		<MapOff class="h-10 w-10 text-base-content/30" />
-		<p class="max-w-md text-base-content/60">
-			{isOwn ? $t('profile.map_empty_own') : $t('profile.map_empty')}
-		</p>
-	</div>
+	<EmptyState icon={MapOff} title={isOwn ? $t('profile.map_empty_own') : $t('profile.map_empty')} />
 {:else}
 	<div
 		class="profile-map overflow-hidden bg-base-100 {embedded
 			? 'h-full w-full'
-			: 'rounded-box border border-base-300/60 shadow-sm'}"
+			: 'rounded-box border border-base-300 shadow-sm'}"
 	>
 		<FullMap
 			bind:map
@@ -182,7 +176,7 @@
 												<span class="badge badge-ghost badge-sm">{markerProps.categoryName}</span>
 											{/if}
 										</div>
-										<p class="text-xs text-base-content/60">{$t('map.view_details')}</p>
+										<p class="text-xs text-base-content/70">{$t('map.view_details')}</p>
 									</div>
 								</div>
 							</div>
@@ -193,7 +187,7 @@
 		</FullMap>
 	</div>
 	{#if !embedded}
-		<p class="mt-2 text-sm text-base-content/60">
+		<p class="mt-2 text-sm text-base-content/70">
 			{$t('profile.pins_count', { values: { count: pins.length } })}
 		</p>
 	{/if}

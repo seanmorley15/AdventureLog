@@ -35,7 +35,7 @@ Per-endpoint overrides (all optional):
 | `RATE_LIMIT_ACCOUNT_PREVIEW`          | `30/minute`  | Account deletion and privacy previews   |
 | `RATE_LIMIT_SHARING_PREVIEW`          | `60/minute`  | Collection and location previews        |
 | `RATE_LIMIT_ADD_TRAVELERS`            | `30/minute`  | Adding people to a trip's visits        |
-| `RATE_LIMIT_ENDURAIN_AUTH`            | `10/minute`  | Endurain connect and MFA (always on)    |
+| `RATE_LIMIT_ENDURAIN_AUTH`            | `10/minute`  | Connecting Endurain (always on)         |
 | `RATE_LIMIT_MOBILE_AUTH`              | `20/minute`  | Mobile app sign-in exchange (always on) |
 
 ## Performance
@@ -51,4 +51,4 @@ The installer offers `SKIP_WORLD_DATA=1` automatically when it detects limited R
 
 ## Multi-factor authentication
 
-Multi-factor authentication (TOTP) needs no server settings. Each user turns it on under **Settings → Security**. See [Account and Settings](../usage/settings.md#security).
+Multi-factor authentication (TOTP) needs no server settings. Each user turns it on under **Settings → Account and security**. See [Account and Settings](../usage/settings.md#security).

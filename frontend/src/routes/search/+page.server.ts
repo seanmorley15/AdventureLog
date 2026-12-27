@@ -1,63 +1,34 @@
 import { apiErrorMessage } from '#lib/api/index.js';
+import { djangoSessionFetch, requireUser } from '#lib/index.server.js';
+import { filterTypes, searchFilters } from '#lib/search/filters.js';
+import type { SearchHit, SearchResponse } from '#lib/search/types.js';
 import type { PageServerLoad } from './$types';
-import { requireUser } from '#lib/index.server.js';
 
-const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
-const serverEndpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
-
-export const load = (async (event) => {
+export const load: PageServerLoad = async (event) => {
 	requireUser(event);
 
-	const query = event.url.searchParams.get('q') || event.url.searchParams.get('query');
-	const types = event.url.searchParams.get('types') || '';
-
-	if (!query) {
-		return {
-			query: '',
-			results: [],
-			facets: {},
-			total: 0,
-			limit: 20,
-			offset: 0,
-			error: null
-		};
-	}
-
-	const sessionId = event.cookies.get('sessionid');
-	const params = new URLSearchParams({ q: query, limit: '20', offset: '0' });
-	if (types) {
-		params.set('types', types);
-	}
-
-	const res = await fetch(`${serverEndpoint}/api/search/?${params.toString()}`, {
-		headers: {
-			'Content-Type': 'application/json',
-			Cookie: `sessionid=${sessionId}`
-		}
-	});
-
-	if (!res.ok) {
-		const errorPayload = await res.json().catch(() => ({}));
-		return {
-			query,
-			results: [],
-			facets: {},
-			total: 0,
-			limit: 20,
-			offset: 0,
-			error: apiErrorMessage(errorPayload, 'Failed to fetch search results')
-		};
-	}
-
-	const data = await res.json();
-
-	return {
-		query: data.query,
-		results: data.results,
-		facets: data.facets,
-		total: data.count,
-		limit: data.limit,
-		offset: data.offset,
-		error: null
+	const asked = event.url.searchParams;
+	// `query` is the name older links use.
+	const query = (asked.get('q') || asked.get('query') || '').trim();
+	const wanted = asked.get('filter');
+	const filter = searchFilters.find(({ id }) => id === wanted)?.id ?? 'all';
+	const page = {
+		query,
+		filter,
+		results: [] as SearchHit[],
+		total: 0,
+		error: null as string | null
 	};
-}) satisfies PageServerLoad;
+	if (!query) return page;
+
+	const params = new URLSearchParams({ q: query, limit: '20' });
+	const types = filterTypes(filter);
+	if (types) params.set('types', types.join(','));
+
+	const res = await djangoSessionFetch(event, `/api/search/?${params}`);
+	const answer = await res.json().catch(() => null);
+	if (!res.ok)
+		return { ...page, error: apiErrorMessage(answer, 'Search did not work. Try again.') };
+	const { results, count } = answer as SearchResponse;
+	return { ...page, results, total: count };
+};

@@ -12,8 +12,7 @@ function viewportHeight(): number {
 }
 
 /**
- * Nearest ancestor that actually scrolls. Skip body: this app sets
- * `body { overflow: hidden }` and scrolls `html` / nested drawers instead.
+ * Nearest ancestor that actually scrolls. Skip body: this app scrolls `html` / nested drawers.
  */
 function nearestYScroller(anchor: HTMLElement): HTMLElement | 'window' {
 	let node: HTMLElement | null = anchor.parentElement;
@@ -38,7 +37,7 @@ function remainingScrollBelow(anchor: HTMLElement): number {
 	const body = document.body;
 	const top = window.scrollY || html.scrollTop;
 	const htmlRemaining = html.scrollHeight - top - html.clientHeight;
-	// body is overflow:hidden; its box still tracks page length and moves with window scroll
+	// The body's box tracks the page length and moves with the window scroll.
 	const bodyRemaining = body.getBoundingClientRect().bottom - window.innerHeight;
 	return Math.max(0, htmlRemaining, bodyRemaining);
 }

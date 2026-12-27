@@ -13,7 +13,7 @@ from django.conf import settings
 from adventures.services import notifications, traveler_previews, travelers
 import logging
 from adventures.models import CollectionActivity, CollectionGuestLink, CollectionMember
-from adventures.services.activity_log import record_activity
+from adventures.services.activity_log import actor_for, record_activity
 from adventures.models import Collection, CollectionInvite, Location, generate_share_secret
 from adventures.serializers import _build_profile_pic_url
 from adventures.views.mixins import preview_response, refuse_anonymous_preview
@@ -74,7 +74,6 @@ def _sharing_state(collection, request):
         {
             'id': str(link.id),
             'token': link.token,
-            'role': link.role,
             'label': link.label,
             'expires_at': link.expires_at,
             'revoked_at': link.revoked_at,
@@ -351,7 +350,10 @@ class SharingActionsMixin:
                 collection.shared_with.remove(user)
                 # Only the timestamp: the hand-over may have changed the cover in the database.
                 collection.save(update_fields=['updated_at'])
-                record_activity(collection, request, CollectionActivity.Verb.MEMBER_REMOVED, username=user.username)
+                record_activity(
+                    collection, request, CollectionActivity.Verb.MEMBER_REMOVED,
+                    username=user.username, name=actor_for(user)[1],
+                )
                 notifications.member_removed(collection, user, request, copied)
             return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -541,8 +543,8 @@ class SharingActionsMixin:
         """
         Create a guest link
 
-        Owner only. Anyone with the link can open the collection without an account, as an
-        `editor` or `viewer`, until it expires or is revoked. Returns the updated sharing
+        Owner only. Anyone with the link can read the collection without an account until it
+        expires or is revoked. Changing it needs an account and an invite. Returns the updated sharing
         settings with the new link's `token`. Refused while the server has public access off
         (`ALLOW_PUBLIC_ACCESS`).
         """
@@ -557,7 +559,7 @@ class SharingActionsMixin:
             if expires_at <= timezone.now():
                 raise APIError('The expiry must be in the future.', code='invalid')
         CollectionGuestLink.objects.create(
-            collection=collection, role=params['role'], label=params['label'], expires_at=expires_at,
+            collection=collection, label=params['label'], expires_at=expires_at,
         )
         return self._sharing_response(collection, request, status.HTTP_201_CREATED)
 

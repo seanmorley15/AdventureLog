@@ -225,10 +225,10 @@
 	<span class="min-w-0 flex-1">
 		<span class="block text-sm">{text}</span>
 		{#if dates}
-			<span class="block text-xs text-base-content/60">{dates}</span>
+			<span class="block text-xs text-base-content/70">{dates}</span>
 		{/if}
 	</span>
-	<span class="shrink-0 text-xs text-base-content/50">{ago(item.created_at)}</span>
+	<span class="shrink-0 text-xs text-base-content/70">{ago(item.created_at)}</span>
 {/snippet}
 
 <div class="flex flex-col gap-1 rounded-lg px-3 py-2 hover:bg-base-200">
@@ -268,7 +268,7 @@
 				<div class="flex justify-end">
 					<button
 						type="button"
-						class="btn btn-warning btn-xs"
+						class="btn btn-outline btn-sm"
 						disabled={busy || picked.length === 0}
 						onclick={leavePicked}
 					>

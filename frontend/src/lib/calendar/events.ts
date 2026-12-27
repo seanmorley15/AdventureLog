@@ -3,7 +3,6 @@ import type {
 	CalendarDisplayEvent,
 	CalendarEventFilters,
 	CalendarEventType,
-	CalendarStats,
 	CalendarTimezoneMode
 } from './types';
 import { formatAllDayDate } from '#lib/dateUtils.js';
@@ -129,6 +128,7 @@ export function buildEventTimes({
 			start: startDate,
 			end: endDateObj.toISOString().split('T')[0],
 			formattedStart: formatAllDayDate(start, dateFormat),
+			formattedTime: undefined,
 			formattedEnd: formatAllDayDate(end || start, dateFormat),
 			timezoneUsed: targetTimezone,
 			timezoneLabel:
@@ -154,6 +154,7 @@ export function buildEventTimes({
 		start: startConverted.toISO() || start,
 		end: endOnGrid.toISO() || end || start,
 		formattedStart: startConverted.toFormat('ccc, LLL d • t ZZZZ'),
+		formattedTime: startConverted.toFormat('t ZZZZ'),
 		formattedEnd: endConverted.toFormat('ccc, LLL d • t ZZZZ'),
 		// The block sits on the start's clock; when the end is told on another, the block's label says
 		// so instead of the grid's own "start - end" on one clock.
@@ -215,6 +216,7 @@ export function apiEventToDisplayEvent(
 			timezoneMode: mode,
 			isAllDay: times.isAllDay,
 			formattedStart: times.formattedStart,
+			formattedTime: times.formattedTime,
 			formattedEnd: times.formattedEnd,
 			gridTimeText: times.gridTimeText,
 			location: event.location_label,
@@ -295,41 +297,46 @@ export function filterCalendarEvents(
 	});
 }
 
-export function computeCalendarStats(events: CalendarDisplayEvent[]): CalendarStats {
-	const now = DateTime.now();
-	const monthStart = now.startOf('month');
-	const monthEnd = now.endOf('month');
-
-	const byType = CALENDAR_EVENT_TYPES.reduce(
-		(acc, type) => {
-			acc[type] = 0;
-			return acc;
-		},
-		{} as Record<CalendarEventType, number>
-	);
-
-	let upcoming = 0;
-	let thisMonth = 0;
-
-	for (const event of events) {
-		const type = event.extendedProps.type;
-		byType[type] = (byType[type] || 0) + 1;
-
-		const start = DateTime.fromISO(event.start);
-		if (!start.isValid) continue;
-		if (start >= now.startOf('day')) upcoming += 1;
-		if (start >= monthStart && start <= monthEnd) thisMonth += 1;
-	}
-
-	return {
-		total: events.length,
-		byType,
-		upcoming,
-		thisMonth
-	};
+/** An event's first and last day, on the clock it is drawn in. */
+function eventDays(event: CalendarDisplayEvent): { first: string; last: string } {
+	const first = event.start.slice(0, 10);
+	// The grid takes the day after an all-day event as its end.
+	const last = event.extendedProps.isAllDay
+		? DateTime.fromISO(event.end.slice(0, 10)).minus({ days: 1 }).toISODate() || first
+		: event.end.slice(0, 10);
+	return { first, last: last < first ? first : last };
 }
 
-export function groupEventsByDay(events: CalendarDisplayEvent[]): Array<{
+/** Events with at least one day from `from` to `to`, both included. Without `to`, all that follow. */
+export function eventsBetween(
+	events: CalendarDisplayEvent[],
+	from: string,
+	to?: string
+): CalendarDisplayEvent[] {
+	return events.filter((event) => {
+		const { first, last } = eventDays(event);
+		return last >= from && (!to || first <= to);
+	});
+}
+
+/** The event to go to from an empty period: the first one after it, else the last one before it. */
+export function nearestEvent(
+	events: CalendarDisplayEvent[],
+	from: string,
+	to: string
+): { event: CalendarDisplayEvent; isNext: boolean } | null {
+	const byStart = events.toSorted((a, b) => a.start.localeCompare(b.start));
+	const next = byStart.find((event) => event.start.slice(0, 10) > to);
+	if (next) return { event: next, isNext: true };
+	const previous = byStart.findLast((event) => event.start.slice(0, 10) < from);
+	return previous ? { event: previous, isNext: false } : null;
+}
+
+/** Events by the day they start. With `from`, those already under way are on that day. */
+export function groupEventsByDay(
+	events: CalendarDisplayEvent[],
+	from = ''
+): Array<{
 	date: string;
 	label: string;
 	events: CalendarDisplayEvent[];
@@ -337,7 +344,8 @@ export function groupEventsByDay(events: CalendarDisplayEvent[]): Array<{
 	const groups = new Map<string, CalendarDisplayEvent[]>();
 
 	for (const event of events) {
-		const dayKey = event.start.split('T')[0];
+		const start = event.start.split('T')[0];
+		const dayKey = start < from ? from : start;
 		const existing = groups.get(dayKey) || [];
 		existing.push(event);
 		groups.set(dayKey, existing);
@@ -441,6 +449,7 @@ function collectionEvents(
 					isAllDay: times.isAllDay,
 					formattedStart: times.formattedStart,
 					formattedEnd: times.formattedEnd,
+					formattedTime: times.formattedTime,
 					location: loc.location || '',
 					description: loc.description || '',
 					url: `/locations/${loc.id}`,
@@ -492,6 +501,7 @@ function collectionEvents(
 				isAllDay: times.isAllDay,
 				formattedStart: times.formattedStart,
 				formattedEnd: times.formattedEnd,
+				formattedTime: times.formattedTime,
 				location: route || transportation.description || '',
 				description: transportation.description || '',
 				route,
@@ -542,6 +552,7 @@ function collectionEvents(
 				isAllDay: times.isAllDay,
 				formattedStart: times.formattedStart,
 				formattedEnd: times.formattedEnd,
+				formattedTime: times.formattedTime,
 				checkoutDate: stay.check_out || null,
 				location: stay.location || '',
 				description: stay.description || '',
@@ -621,6 +632,7 @@ function itineraryEvent(
 		isAllDay: times.isAllDay,
 		formattedStart: times.formattedStart,
 		formattedEnd: times.formattedEnd,
+		formattedTime: times.formattedTime,
 		resourceId: String(obj.id),
 		collectionId: collection.id,
 		collectionName: collection.name

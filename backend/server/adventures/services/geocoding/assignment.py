@@ -29,7 +29,7 @@ def geocode_and_assign_location(location_id: str, raise_if_unavailable: bool = F
             return
 
         latitude, longitude = point_to_lat_lon(location.coordinates)
-        selection = reverse_geocode_service(latitude, longitude, location.user)
+        selection = reverse_geocode_service(latitude, longitude, location.user, with_place=False)
         result = selection.data
         if raise_if_unavailable and result.get('error') == UNAVAILABLE_MESSAGE:
             raise GeocodeUnavailable(f'No provider answered for location {location_id}')

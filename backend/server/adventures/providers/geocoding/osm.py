@@ -54,9 +54,11 @@ def reverse_geocode(
     try:
         response = requests.get(REVERSE_URL, headers=headers, params=params, timeout=(1, 5))
         response.raise_for_status()
+        data = response.json() or {}
     except requests.exceptions.Timeout:
         return ProviderResult(error="Request timed out while contacting OpenStreetMap")
-    except requests.exceptions.RequestException:
+    except (requests.exceptions.RequestException, ValueError):
+        # Asked too often, it answers with a page instead of JSON.
         return ProviderResult(error="OpenStreetMap service error")
 
-    return ProviderResult(data=response.json() or {})
+    return ProviderResult(data=data)
