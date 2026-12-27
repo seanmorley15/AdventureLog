@@ -683,8 +683,21 @@
 							onclear={() => {
 								placeQuery = '';
 								noPlacePhotos = false;
+								pendingGooglePhotoUrls = [];
 							}}
-						/>
+						>
+							{#snippet empty(outcome)}
+								{#if outcome || noPlacePhotos}
+									<p class="mt-2 text-sm text-base-content/70" role="status">
+										{outcome === 'failed'
+											? $t('map.search_error')
+											: outcome === 'none'
+												? $t('map.no_results')
+												: $t('adventures.google_photos_none_found')}
+									</p>
+								{/if}
+							{/snippet}
+						</PlaceSearchField>
 					</div>
 					<button
 						type="button"
@@ -695,11 +708,6 @@
 						{$t('navbar.search')}
 					</button>
 				</div>
-				{#if noPlacePhotos}
-					<p class="mt-2 text-sm text-base-content/70" role="status">
-						{$t('adventures.google_photos_none_found')}
-					</p>
-				{/if}
 			</div>
 		{/if}
 

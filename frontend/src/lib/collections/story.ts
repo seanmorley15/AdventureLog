@@ -185,7 +185,7 @@ function pinsFor({
 	return pins;
 }
 
-/** The lines of a converted GPX file. */
+/** The lines of a converted GPX file. A line of a single point draws nothing. */
 export function trackLines(geojson: any): GeoJSON.Feature[] {
 	const features: GeoJSON.Feature[] =
 		geojson?.type === 'FeatureCollection'
@@ -193,7 +193,14 @@ export function trackLines(geojson: any): GeoJSON.Feature[] {
 			: geojson?.type === 'Feature'
 				? [geojson]
 				: [];
-	return features.filter((feature) => feature?.geometry?.type?.includes('LineString'));
+	return features.filter((feature) => {
+		const geometry = feature?.geometry;
+		if (geometry?.type === 'LineString') return geometry.coordinates.length > 1;
+		if (geometry?.type === 'MultiLineString') {
+			return geometry.coordinates.some((line) => line.length > 1);
+		}
+		return false;
+	});
 }
 
 /** The tracks attached to locations, stays, and transport. A stay on several days counts once. */

@@ -310,12 +310,12 @@
 	{/if}
 {/snippet}
 
-{#snippet formButtons(label: string, disabled: boolean, busy: boolean)}
+{#snippet formButtons(label: string, busy: boolean)}
 	<div class="flex flex-wrap justify-end gap-2">
 		<button type="button" class="btn btn-outline" disabled={busy} onclick={() => (editing = null)}>
 			{$t('settings.integrations_hub.cancel')}
 		</button>
-		<button type="submit" class="btn btn-primary" disabled={disabled || busy}>
+		<button type="submit" class="btn btn-primary" disabled={busy}>
 			{#if busy}<span class="loading loading-sm loading-spinner"></span>{/if}
 			{label}
 		</button>
@@ -375,7 +375,6 @@
 			$t(
 				immichIntegration ? 'settings.integrations_hub.update' : 'settings.integrations_hub.connect'
 			),
-			false,
 			saving
 		)}
 	</form>
@@ -422,7 +421,6 @@
 					? 'settings.integrations_hub.update'
 					: 'settings.integrations_hub.connect'
 			),
-			false,
 			saving
 		)}
 	</form>
@@ -464,7 +462,7 @@
 			/>
 			<p id="endurain-api-key-hint" class="field-hint">{$t('endurain.api_key_hint')}</p>
 		</div>
-		{@render formButtons($t('settings.integrations_hub.connect'), false, saving)}
+		{@render formButtons($t('settings.integrations_hub.connect'), saving)}
 	</form>
 {/snippet}
 

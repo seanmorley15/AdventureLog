@@ -103,6 +103,28 @@ describe('story attached tracks', () => {
 		expect(story.attachedTracks).toEqual([]);
 	});
 
+	it('keeps the straight line when the attachment holds only single points', () => {
+		const single = [[2, 48]];
+		const geometries = [
+			{ type: 'LineString', coordinates: single },
+			{ type: 'MultiLineString', coordinates: [single, single] }
+		];
+		const features = geometries.map((geometry) => ({ ...track, geometry }));
+		const attachments = [{ id: 'a', geojson: { type: 'FeatureCollection', features } }] as any;
+		const story = buildStory(trip(leg('drive', { attachments })));
+		expect(story.routes).toHaveLength(1);
+		expect(story.attachedTracks).toEqual([]);
+	});
+
+	it('draws a track with one part of two points', () => {
+		const geometry = {
+			type: 'MultiLineString',
+			coordinates: [[[2, 48]], track.geometry.coordinates]
+		};
+		const attachments = [{ id: 'a', geojson: { ...track, geometry } }] as any;
+		expect(buildStory(trip(leg('drive', { attachments }))).attachedTracks).toHaveLength(1);
+	});
+
 	it('draws the track of a stay once, however many days it covers', () => {
 		const story = buildStory({
 			itinerary_days: [1, 2, 3].map((index) => ({ id: `d${index}`, index, date: null })),

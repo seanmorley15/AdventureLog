@@ -197,13 +197,16 @@
 		// Opening the editor is not picking a place.
 		if (onOpen) return;
 		const mine = ++latestPick;
+		const fields = ['description', 'link'] as const;
+		// Both hold the person's own text: nothing to look up.
+		if (fields.every((field) => fillBlank(location[field], filled[field], ''))) return;
 		const details = place && (await enrichPlace(place));
 		if (mine !== latestPick) return;
 		const found = {
 			description: details?.description,
 			link: details?.website || details?.google_maps_url
 		};
-		for (const field of ['description', 'link'] as const) {
+		for (const field of fields) {
 			const next = fillBlank(location[field], filled[field], found[field]);
 			if (next !== location[field]) location[field] = filled[field] = next;
 		}

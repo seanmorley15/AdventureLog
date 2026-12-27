@@ -83,6 +83,7 @@
 
 	let reading = $state(false);
 	let importingId = $state<string | null>(null);
+	let importRequest: AbortController | null = null;
 	let saving = $state(false);
 
 	const previewGeojson = $derived(analysis?.geojson ?? (editing ? activity?.geojson : null));
@@ -96,32 +97,45 @@
 		);
 	}
 
-	/** Read a track file and fill the form from it. Returns whether the file was readable. */
-	async function readFile(selected: File): Promise<boolean> {
-		reading = true;
+	/** What a track file contains, or null (with a message) when it cannot be read. */
+	async function analyzeFile(
+		selected: File,
+		signal?: AbortSignal
+	): Promise<ActivityAnalysis | null> {
 		try {
 			const body = new FormData();
 			body.append('file', selected);
-			const response = await fetch('/api/activities/analyze/', { method: 'POST', body });
+			const response = await fetch('/api/activities/analyze/', { method: 'POST', body, signal });
 			const data = await response.json().catch(() => null);
-			if (!response.ok) {
+			if (response.ok && data) return data as ActivityAnalysis;
+			if (!signal?.aborted) {
 				addToast('error', apiErrorMessage(data, $t('activities.read_failed')));
-				return false;
 			}
-			const result = applyAnalysis(draft, data as ActivityAnalysis, context, { keepName: editing });
-			draft = result.draft;
-			sources = result.sources;
-			analysis = data as ActivityAnalysis;
-			file = selected;
-			suggestName();
-			return true;
 		} catch (error) {
-			console.error(error);
-			addToast('error', $t('activities.read_failed'));
-			return false;
-		} finally {
-			reading = false;
+			if (!signal?.aborted) {
+				console.error(error);
+				addToast('error', $t('activities.read_failed'));
+			}
 		}
+		return null;
+	}
+
+	function fillFromFile(selected: File, found: ActivityAnalysis) {
+		const result = applyAnalysis(draft, found, context, { keepName: editing });
+		draft = result.draft;
+		sources = result.sources;
+		analysis = found;
+		file = selected;
+		suggestName();
+	}
+
+	/** Read a track file and fill the form from it. Returns whether the file was readable. */
+	async function readFile(selected: File): Promise<boolean> {
+		reading = true;
+		const found = await analyzeFile(selected);
+		reading = false;
+		if (found) fillFromFile(selected, found);
+		return found !== null;
 	}
 
 	async function chooseFile(selected: File) {
@@ -137,38 +151,60 @@
 		step = 'import';
 	}
 
-	/** Fetch the activity's track from AdventureLog (which builds it), read it, then lay the provider's totals over it. */
-	async function importActivity(imported: StravaActivity) {
-		importingId = String(imported.id);
-		// Nothing of an earlier import may end up in this one.
+	function resetForm() {
 		draft = emptyDraft(zone);
 		sources = {};
 		analysis = null;
 		file = null;
+	}
+
+	/** Back to the ways in. What an import filled in goes with it; what was typed or read from a file stays. */
+	function backToSource() {
+		importRequest?.abort();
+		importingId = null;
+		if (draft.externalId) resetForm();
+		step = 'source';
+	}
+
+	/**
+	 * Fetch the activity's track from AdventureLog (which builds it), read it, then lay the provider's
+	 * totals over it. The form is only touched once all of it arrived and the person is still waiting.
+	 */
+	async function importActivity(imported: StravaActivity) {
+		if (importingId) return;
+		importingId = String(imported.id);
+		const { signal } = (importRequest = new AbortController());
 		try {
-			const response = await fetch(imported.export_gpx);
+			const response = await fetch(imported.export_gpx, { signal });
+			let track: File | null = null;
+			let found: ActivityAnalysis | null = null;
 			if (response.ok) {
-				const track = new File([await response.blob()], `${provider}-${imported.id}.gpx`, {
+				track = new File([await response.blob()], `${provider}-${imported.id}.gpx`, {
 					type: 'application/gpx+xml'
 				});
-				await readFile(track);
+				found = await analyzeFile(track, signal);
+				if (signal.aborted) return;
 			} else {
 				const body = await response.json().catch(() => null);
+				if (signal.aborted) return;
 				if (apiErrorCode(body) !== `${provider}.gpx_unavailable`) {
 					addToast('error', apiErrorMessage(body, $t('activities.read_failed')));
 					return;
 				}
 				addToast('info', $t('activities.no_track_summary_only'));
 			}
+			resetForm();
+			if (track && found) fillFromFile(track, found);
 			const merged = applyProviderActivity(draft, sources, imported, context);
 			draft = merged.draft;
 			sources = merged.sources;
 			step = 'review';
 		} catch (error) {
+			if (signal.aborted) return;
 			console.error(error);
 			addToast('error', $t('activities.read_failed'));
 		} finally {
-			importingId = null;
+			if (!signal.aborted) importingId = null;
 		}
 	}
 
@@ -251,7 +287,7 @@
 			{measurementSystem}
 			{importingId}
 			onImport={importActivity}
-			onBack={() => (step = 'source')}
+			onBack={backToSource}
 		/>
 	{:else}
 		<div
@@ -313,8 +349,8 @@
 				<button
 					type="button"
 					class="btn btn-ghost btn-sm gap-1"
-					disabled={saving}
-					onclick={() => (step = 'source')}
+					disabled={saving || reading}
+					onclick={backToSource}
 				>
 					<ArrowLeftIcon class="h-4 w-4" />
 					{$t('adventures.back')}

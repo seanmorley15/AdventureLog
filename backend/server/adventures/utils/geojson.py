@@ -84,8 +84,8 @@ def gpx_bytes_to_geojson(gpx_content: bytes):
     try:
         gpx = gpxpy.parse(io.BytesIO(gpx_content))
         return _gpx_to_feature_collection(gpx)
-    except Exception:
-        logger.warning('Could not convert GPX data to GeoJSON', exc_info=True)
+    except Exception as exc:
+        logger.warning('Could not convert GPX data to GeoJSON: %s', exc)
         return dict(GPX_ERROR)
 
 
@@ -106,8 +106,8 @@ def gpx_to_geojson(gpx_file):
         with gpx_file.open('r') as f:
             gpx = gpxpy.parse(f)
         return _gpx_to_feature_collection(gpx)
-    except Exception:
-        logger.warning('Could not convert GPX file %s to GeoJSON', getattr(gpx_file, 'name', None), exc_info=True)
+    except Exception as exc:
+        logger.warning('Could not convert GPX file %s to GeoJSON: %s', getattr(gpx_file, 'name', None), exc)
         return dict(GPX_ERROR)
 
 
