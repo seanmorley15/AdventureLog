@@ -1,7 +1,6 @@
 """Copying a collection and what belongs to it."""
 
 from django.contrib.contenttypes.models import ContentType
-from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q
 
@@ -12,46 +11,25 @@ from adventures.models import (
 from adventures.services.locations.copy import ACTIVITY_LINKS
 
 
-def _read_file(field):
-    """The bytes of a stored file, closing it afterwards."""
-    try:
-        field.open('rb')
-        return field.read()
-    finally:
-        try:
-            field.close()
-        except Exception:
-            pass
-
-
-def _file_copy(field, fallback):
-    """A new file holding the bytes of a stored one, named like it."""
-    return ContentFile(_read_file(field), name=(field.name or '').split('/')[-1] or fallback)
-
-
 def _copy_image(image, user, target):
-    """A new photo of ``target`` from an existing one: the file is copied, an Immich photo is referenced."""
-    if image.image:
-        copy = ContentImage(
-            user=user,
-            image=_file_copy(image.image, 'image.webp'),
-            immich_id=None,
-            is_primary=image.is_primary,
-        )
-    else:
-        copy = ContentImage(user=user, immich_id=image.immich_id, is_primary=image.is_primary)
+    """
+    A new photo of ``target`` from an existing one. The stored file is shared, not copied, as for a
+    copied place (``locations.copy``): it stays until the last row using it is deleted.
+    """
+    copy = ContentImage(
+        user=user,
+        image=image.image.name or None,
+        immich_id=None if image.image else image.immich_id,
+        is_primary=image.is_primary,
+    )
     copy.content_object = target
     copy.save()
     return copy
 
 
 def copy_attachment(attachment, user, target):
-    """A new attachment of ``target`` from an existing one, with its own copy of the file."""
-    copy = ContentAttachment(
-        user=user,
-        file=_file_copy(attachment.file, 'attachment'),
-        name=attachment.name,
-    )
+    """A new attachment of ``target`` from an existing one, sharing its stored file."""
+    copy = ContentAttachment(user=user, file=attachment.file.name, name=attachment.name)
     copy.content_object = target
     copy.save()
     return copy
@@ -151,7 +129,7 @@ def _copy_day_files(original, copy, days, user):
             user=user, trail=trails.get(activity.trail_id), **parent(activity), **_fields(activity, ACTIVITY_LINKS)
         )
         if activity.gpx_file:
-            new_activity.gpx_file = _file_copy(activity.gpx_file, 'track.gpx')
+            new_activity.gpx_file = activity.gpx_file.name
         new_activity.save()
         _copy_images(activity, new_activity, user)
 
@@ -199,7 +177,8 @@ def duplicate_collection(original, user):
     collection holding it). Their stops are left out of the day plan too. Transport, notes,
     checklists and lodging are copied with their photos and attachments, as are the days' and Ideas photos
     and the trails and activities on the days and in Ideas (with their photos and tracks); the day
-    plan is rebuilt over the copies. Every copy and copied file belongs to ``user``. Sharing, guest
+    plan is rebuilt over the copies. Every copy belongs to ``user`` and shares the original's stored
+    files, so a duplicate takes no storage. Sharing, guest
     links, comments and logged visits are left behind.
     """
     copy = Collection.objects.create(

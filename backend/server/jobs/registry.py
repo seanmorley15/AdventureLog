@@ -14,6 +14,7 @@ records how it went. ``start_job`` creates the row and queues the task in one tr
 
 import logging
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
@@ -104,6 +105,21 @@ def _finish(job, status, **fields):
     BackgroundJob.objects.filter(pk=job.pk).update(status=status, finished_at=timezone.now(), **fields)
 
 
+def _one_upload_at_a_time(user):
+    """
+    Keep one uploaded file per user waiting on the server: staged uploads are not part of their
+    storage limit. A new upload replaces the file of a failed job; while a job is still to run it is refused.
+    """
+    uploads = BackgroundJob.objects.filter(user=user).exclude(input_file='')
+    # A job whose worker died never finishes; it stops counting after a day.
+    recent = timezone.now() - timedelta(days=1)
+    unfinished = (BackgroundJob.Status.QUEUED, BackgroundJob.Status.RUNNING)
+    if uploads.filter(status__in=unfinished, created_at__gt=recent).exists():
+        raise ServiceError('Another import is still running. Wait for it to finish.', code='import_running', status=409)
+    for job in uploads:
+        delete_input_file(job)
+
+
 def start_job(user, kind, params=None, upload=None):
     """
     Create a job for ``user`` and queue it. Returns the ``BackgroundJob``.
@@ -116,6 +132,8 @@ def start_job(user, kind, params=None, upload=None):
     if kind not in _TASKS:
         raise ValueError(f'No job task is registered for {kind!r}.')
 
+    if upload is not None:
+        _one_upload_at_a_time(user)
     job_id = uuid.uuid4()
     input_name = stage_upload(user.pk, job_id, upload) if upload is not None else ''
     try:

@@ -10,7 +10,7 @@ from django.core.files.base import ContentFile
 from django.contrib.contenttypes.models import ContentType
 
 from core.net import check_public_http_url, public_session
-from adventures.services.media_quota import enforce_media_storage_limit
+from adventures.services.media_quota import MediaQuotaExceeded, media_storage_room
 from adventures.models import ContentImage
 from adventures.services.images.metadata import create_content_image
 
@@ -149,26 +149,25 @@ def import_remote_images_for_object(
             failed.append(failure)
             continue
 
-        incoming_bytes = len(file_data["content"])
-        allowed, details = enforce_media_storage_limit(image_owner, incoming_bytes)
-        if not allowed:
-            failure = {"url": image_url, "error": "Media storage limit exceeded", "details": details}
+        image_file = ContentFile(file_data["content"], name=file_data["filename"])
+        try:
+            with media_storage_room(image_owner, len(file_data["content"])):
+                image = create_content_image(
+                    user=image_owner,
+                    content_type=content_type,
+                    object_id=object_id,
+                    image_file=image_file,
+                    file_bytes=file_data["content"],
+                    # Not `image_url`: an app photo path is relative, and source_url must be absolute.
+                    source_url=file_data.get("source_url") or image_url,
+                    explicit_source=explicit_source,
+                    is_primary=set_primary_next,
+                )
+        except MediaQuotaExceeded as exc:
+            failure = {"url": image_url, "error": "Media storage limit exceeded", "details": exc.extra}
             results.append({**failure, "status": "failed"})
             failed.append(failure)
             continue
-
-        image_file = ContentFile(file_data["content"], name=file_data["filename"])
-        image = create_content_image(
-            user=image_owner,
-            content_type=content_type,
-            object_id=object_id,
-            image_file=image_file,
-            file_bytes=file_data["content"],
-            # Not `image_url`: an app photo path is relative, and source_url must be absolute.
-            source_url=file_data.get("source_url") or image_url,
-            explicit_source=explicit_source,
-            is_primary=set_primary_next,
-        )
         if set_primary_next:
             set_primary_next = False
 

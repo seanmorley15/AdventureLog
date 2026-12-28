@@ -4,10 +4,6 @@ import json
 import re
 import zipfile
 
-from django.db import transaction
-
-from adventures.services.media_quota import enforce_media_storage_limit, zip_media_bytes
-
 from .errors import BackupError
 from .exporter import COLLECTION_ARCHIVE, BackupExporter
 from .legacy import LEGACY_DATA_FILE, upgrade_legacy_metadata
@@ -75,13 +71,10 @@ def restore_collection_archive(upload, user, existing_locations=LINK_EXISTING_LO
         if len(data.get('collections') or []) != 1:
             raise BackupError('A collection file must contain exactly one collection.')
 
-        allowed, details = enforce_media_storage_limit(user, zip_media_bytes(archive))
-        if not allowed:
-            raise BackupError('Media storage limit exceeded', status=413, extra=details)
-
         options = RestoreOptions(unique_collection_names=True, existing_locations=existing_locations)
-        with transaction.atomic():
-            result = BackupRestorer(data, archive, user, options).restore()
+        restorer = BackupRestorer(data, archive, user, options)
+        with restorer.all_or_nothing():
+            result = restorer.restore()
             # The restorer builds rows from the file's text (dates as strings); hand back what was stored.
             for collection in result.collections:
                 collection.refresh_from_db()

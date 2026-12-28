@@ -19711,11 +19711,16 @@ components:
           type: integer
         attachments_bytes:
           type: integer
+        activities_bytes:
+          type: integer
+          description: Activity tracks.
         profile_pics_bytes:
           type: integer
         images_files:
           type: integer
         attachments_files:
+          type: integer
+        activities_files:
           type: integer
         profile_pics_files:
           type: integer
@@ -19724,6 +19729,8 @@ components:
           nullable: true
           description: The storage limit for the account, or null when there is none.
       required:
+      - activities_bytes
+      - activities_files
       - attachments_bytes
       - attachments_files
       - images_bytes
@@ -22564,6 +22571,10 @@ components:
           type: integer
         gpx_files:
           type: integer
+        files_skipped:
+          type: integer
+          description: Attachments and tracks left out because their file type cannot
+            be uploaded.
         itinerary_items:
           type: integer
       required:
@@ -22573,6 +22584,7 @@ components:
       - checklist_items
       - checklists
       - collections
+      - files_skipped
       - gpx_files
       - images
       - itinerary_items

@@ -1,5 +1,7 @@
 """The signed-in user's own account: details, media use, password sign-in, and deletion."""
 
+from contextlib import nullcontext
+
 from django.contrib.auth import logout
 from allauth.socialaccount.models import SocialAccount
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
@@ -13,10 +15,10 @@ from adventures.views.mixins import preview_response
 from adventures.services.discussion import unread_comment_count
 from adventures.services.notifications import unread_notification_count
 from adventures.services.media_quota import (
-    ensure_media_storage_available,
     get_media_storage_limit_bytes,
     get_uploaded_file_size,
     get_user_media_usage,
+    media_storage_room,
 )
 from core.exceptions import APIError
 from users.impact_serializers import DeletionPreviewSerializer, PrivacyPreviewSerializer
@@ -95,12 +97,14 @@ class AccountViewSet(viewsets.GenericViewSet):
     def partial_update(self, request):
         user = request.user
         profile_pic = request.FILES.get('profile_pic')
+        room = nullcontext()
         if profile_pic:
             exclude_names = [user.profile_pic.name] if user.profile_pic and user.profile_pic.name else []
-            ensure_media_storage_available(user, get_uploaded_file_size(profile_pic), exclude_names=exclude_names)
-        serializer = CustomUserDetailsSerializer(user, data=request.data, partial=True, context={'request': request})
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
+            room = media_storage_room(user, get_uploaded_file_size(profile_pic), exclude_names=exclude_names)
+        with room:
+            serializer = CustomUserDetailsSerializer(user, data=request.data, partial=True, context={'request': request})
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
         return Response(serializer.data)
 
     @extend_schema(

@@ -1,5 +1,4 @@
 from django.contrib.contenttypes.models import ContentType
-from django.db import transaction
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import viewsets
@@ -9,7 +8,7 @@ from adventures.models import ContentAttachment, Location, Lodging, Note, Transp
 from adventures.permissions import ContentImagePermission
 from adventures.serializers import AttachmentSerializer
 from adventures.serializers.media import AttachmentTargetSerializer, AttachmentUploadSerializer
-from adventures.services.media_quota import ensure_media_storage_available, get_uploaded_file_size
+from adventures.services.media_quota import get_uploaded_file_size, media_storage_room
 from adventures.services.stored_files import delete_replaced_file
 from adventures.services.visit_access import readable_visits_q
 from adventures.views.mixins import ContentObjectMixin
@@ -119,23 +118,21 @@ class AttachmentViewSet(ContentObjectMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         content_object = self._content_object
         attachment_user = self._get_attachment_user(content_object)
-        ensure_media_storage_available(attachment_user, get_uploaded_file_size(serializer.validated_data.get('file')))
-        serializer.save(
-            user=attachment_user,
-            content_type=ContentType.objects.get_for_model(type(content_object)),
-            object_id=content_object.id,
-        )
+        with media_storage_room(attachment_user, get_uploaded_file_size(serializer.validated_data.get('file'))):
+            serializer.save(
+                user=attachment_user,
+                content_type=ContentType.objects.get_for_model(type(content_object)),
+                object_id=content_object.id,
+            )
 
     def perform_update(self, serializer):
         upload_file = serializer.validated_data.get('file')
-        old_name = None
-        if upload_file:
-            # The new file replaces the old one, so the old one stops counting.
-            old_name = serializer.instance.file.name if serializer.instance.file else None
-            ensure_media_storage_available(
-                serializer.instance.user, get_uploaded_file_size(upload_file), exclude_names=[old_name]
-            )
-        with transaction.atomic():
+        if not upload_file:
+            serializer.save()
+            return
+        # The new file replaces the old one, so the old one stops counting.
+        old_name = serializer.instance.file.name if serializer.instance.file else None
+        with media_storage_room(serializer.instance.user, get_uploaded_file_size(upload_file), exclude_names=[old_name]):
             serializer.save()
             if old_name and old_name != serializer.instance.file.name:
                 delete_replaced_file(ContentAttachment, 'file', old_name)

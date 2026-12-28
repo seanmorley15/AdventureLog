@@ -26,6 +26,8 @@ from adventures.models import (
     CollectionGuestLink, CollectionInvite, CollectionMember, ContentAttachment, ContentImage, Location, Lodging, Note, Trail,
     Transportation, Visit,
 )
+from adventures.models.activity import validate_track_file_extension
+from adventures.models.media import validate_file_extension
 from adventures.services.discussion import anchor_label_for
 from adventures.services.images.metadata import create_content_image
 from adventures.services.locations.matching import find_best_duplicate_location
@@ -47,6 +49,7 @@ from worldtravel.services import mark_cities_visited, mark_regions_visited, reso
 from . import serialization as ser
 from .members import read_file
 from .restore_day_plan import DayPlanRestore
+from .restore_files import FileRestore
 from core.visibility import shareable_profiles_q
 
 logger = logging.getLogger(__name__)
@@ -78,10 +81,11 @@ def _new_summary():
         'checklist_items': 0, 'lodging': 0, 'images': 0,
         'attachments': 0, 'visited_cities': 0, 'visited_regions': 0,
         'trails': 0, 'trails_skipped': 0, 'activities': 0, 'gpx_files': 0, 'itinerary_items': 0,
+        'files_skipped': 0,
     }
 
 
-class BackupRestorer(DayPlanRestore):
+class BackupRestorer(FileRestore, DayPlanRestore):
     def __init__(self, data, archive, user, options=None):
         self.data = data
         self.archive = archive
@@ -89,6 +93,7 @@ class BackupRestorer(DayPlanRestore):
         self.options = options or RestoreOptions()
         self.schema = data.get('backup_schema')
         self.summary = _new_summary()
+        self._start_files()
         if self.options.existing_locations == LINK_EXISTING_LOCATIONS:
             self.summary['locations_linked'] = 0
 
@@ -111,6 +116,7 @@ class BackupRestorer(DayPlanRestore):
         self.pending_covers = []
 
     def restore(self):
+        self._check_storage()
         self._visited_geography()
         self._categories()
         self._collections()
@@ -198,7 +204,7 @@ class BackupRestorer(DayPlanRestore):
                 # No zone, a missing one (a file from before trips had zones) or an unknown one: none.
                 timezone=timezone_or_none(col_data.get('timezone')),
                 is_archived=col_data.get('is_archived', False),
-                link=col_data.get('link'),
+                link=ser.web_link(col_data.get('link')),
             )
             self.collections[col_data['export_id']] = collection
             self.summary['collections'] += 1
@@ -347,7 +353,7 @@ class BackupRestorer(DayPlanRestore):
                 rating=adv_data.get('rating'),
                 price=price,
                 price_currency=price_currency,
-                link=adv_data.get('link'),
+                link=ser.web_link(adv_data.get('link')),
                 is_public=adv_data.get('is_public', False),
                 coordinates=make_point(adv_data.get('longitude'), adv_data.get('latitude')),
                 city=city,
@@ -473,12 +479,8 @@ class BackupRestorer(DayPlanRestore):
         )
 
         gpx_filename = activity_data.get('gpx_filename')
-        if gpx_filename:
-            try:
-                activity.gpx_file = ContentFile(read_file(self.archive, f'gpx/{gpx_filename}'), name=gpx_filename)
-                self.summary['gpx_files'] += 1
-            except KeyError:
-                pass  # The GPX file is not in the archive.
+        if gpx_filename and self._restore_file(activity, 'gpx_file', 'gpx', gpx_filename, validate_track_file_extension):
+            self.summary['gpx_files'] += 1
 
         activity.save()
         self._images(activity_data.get('images') or [], ContentType.objects.get_for_model(Activity), activity.id)
@@ -516,7 +518,7 @@ class BackupRestorer(DayPlanRestore):
                 rating=data.get('rating'),
                 price=price,
                 price_currency=price_currency,
-                link=data.get('link'),
+                link=ser.web_link(data.get('link')),
                 date=data.get('date'),
                 end_date=data.get('end_date'),
                 start_timezone=data.get('start_timezone'),
@@ -541,7 +543,7 @@ class BackupRestorer(DayPlanRestore):
                 user=self.user,
                 name=data['name'],
                 content=data.get('content'),
-                links=data.get('links', []),
+                links=ser.web_links(data.get('links', [])),
                 date=data.get('date'),
                 is_public=data.get('is_public', False),
                 is_private=bool(data.get('is_private', False)),
@@ -583,7 +585,7 @@ class BackupRestorer(DayPlanRestore):
                 type=data.get('type', 'other'),
                 description=data.get('description'),
                 rating=data.get('rating'),
-                link=data.get('link'),
+                link=ser.web_link(data.get('link')),
                 check_in=data.get('check_in'),
                 check_out=data.get('check_out'),
                 timezone=data.get('timezone'),
@@ -639,24 +641,30 @@ class BackupRestorer(DayPlanRestore):
             filename = img_data.get('filename')
             if not filename:
                 continue
-            try:
-                content = read_file(self.archive, f'images/{filename}')
-            except KeyError:
-                continue
+            member = f'images/{filename}'
+            if member in self.stored:
+                content, image_file = None, self.stored[member]
+            else:
+                try:
+                    content = read_file(self.archive, member)
+                except KeyError:
+                    continue
+                image_file = ContentFile(content, name=filename)
 
-            created.append(
-                create_content_image(
-                    user=self.user,
-                    image_file=ContentFile(content, name=filename),
-                    file_bytes=content,
-                    is_primary=is_primary,
-                    content_type=content_type,
-                    object_id=object_id,
-                    explicit_source=explicit_source,
-                    source_url=source_url,
-                    coordinates=coordinates,
-                )
+            image = create_content_image(
+                user=self.user,
+                image_file=image_file,
+                file_bytes=content,
+                is_primary=is_primary,
+                content_type=content_type,
+                object_id=object_id,
+                explicit_source=explicit_source,
+                source_url=source_url,
+                coordinates=coordinates,
             )
+            if member not in self.stored:
+                self._remember_file(member, image.image)
+            created.append(image)
             self.summary['images'] += 1
         return created
 
@@ -665,18 +673,15 @@ class BackupRestorer(DayPlanRestore):
             filename = (att_data or {}).get('filename')
             if not filename:
                 continue
-            try:
-                content = read_file(self.archive, f'attachments/{filename}')
-            except KeyError:
-                continue
-            ContentAttachment.objects.create(
+            attachment = ContentAttachment(
                 user=self.user,
-                file=ContentFile(content, name=filename),
                 name=(att_data or {}).get('name'),
                 content_type=content_type,
                 object_id=object_id,
             )
-            self.summary['attachments'] += 1
+            if self._restore_file(attachment, 'file', 'attachments', filename, validate_file_extension):
+                attachment.save()
+                self.summary['attachments'] += 1
 
     def _covers(self):
         """Pick each collection's cover now that the photos exist."""

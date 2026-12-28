@@ -1,4 +1,3 @@
-from django.db import transaction
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view, inline_serializer
 from rest_framework import serializers, status, viewsets
@@ -24,7 +23,7 @@ from adventures.services.activities import analyze_track, prepare_activity_file,
 from adventures.services.day_plan import DayPlanError
 from adventures.services.day_plan.files import activity_collection, promote_day_activity
 from adventures.utils.geojson import gpx_bytes_to_geojson
-from adventures.services.media_quota import ensure_media_storage_available, get_uploaded_file_size
+from adventures.services.media_quota import get_uploaded_file_size, media_storage_room
 from adventures.services.stored_files import delete_replaced_file
 from adventures.services.visit_access import ensure_can_change_visit, readable_visits_q
 from adventures.services.visited import where_ive_been_q
@@ -142,7 +141,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
 
         A visit activity belongs to the person who added it, so it counts in their stats and goes with them when they leave. A
         day or Ideas activity is owned by the collection owner and does not create a visit. The
-        track is checked against the storage of the location or collection owner.
+        track counts towards the storage of whoever the activity belongs to.
         """
         visit = serializer.validated_data.get('visit')
         day = serializer.validated_data.get('day')
@@ -150,14 +149,17 @@ class ActivityViewSet(viewsets.ModelViewSet):
         self._assert_parent_access(visit, day, ideas)
         owner = self._storage_owner(visit, day, ideas)
 
-        gpx_file = serializer.validated_data.get('gpx_file')
-        if gpx_file:
-            prepare_activity_file(serializer.validated_data, gpx_file)
-            ensure_media_storage_available(owner, get_uploaded_file_size(serializer.validated_data['gpx_file']))
-
         uploader = self.request.user
         on_visit = day is None and ideas is None
-        serializer.save(user=uploader if on_visit and uploader.is_authenticated else owner)
+        belongs_to = uploader if on_visit and uploader.is_authenticated else owner
+
+        gpx_file = serializer.validated_data.get('gpx_file')
+        if not gpx_file:
+            serializer.save(user=belongs_to)
+            return
+        prepare_activity_file(serializer.validated_data, gpx_file)
+        with media_storage_room(belongs_to, get_uploaded_file_size(serializer.validated_data['gpx_file'])):
+            serializer.save(user=belongs_to)
 
     def perform_update(self, serializer):
         instance = serializer.instance
@@ -178,31 +180,24 @@ class ActivityViewSet(viewsets.ModelViewSet):
         if parent_collection is not None:
             if not can_edit(self.request, parent_collection):
                 raise PermissionDenied("You do not have permission to update this activity.")
-            owner = parent_collection.user
         elif location is not None:
             if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, location):
                 raise PermissionDenied("You do not have permission to update this activity.")
             ensure_can_change_visit(self.request, instance.visit)
-            owner = location.user
         else:
             raise PermissionDenied("You do not have permission to update this activity.")
 
-        replaced_file = None
-        if new_gpx_file:
-            prepare_activity_file(serializer.validated_data, new_gpx_file)
-            exclude_names = []
-            if instance.gpx_file and instance.gpx_file.name:
-                exclude_names.append(instance.gpx_file.name)
-                replaced_file = instance.gpx_file
-            ensure_media_storage_available(
-                owner, get_uploaded_file_size(serializer.validated_data['gpx_file']), exclude_names=exclude_names
-            )
-
-        with transaction.atomic():
+        if not new_gpx_file:
             serializer.save()
-            if replaced_file is not None:
-                # The old track is no longer referenced once the new one is saved.
-                delete_replaced_file(Activity, 'gpx_file', replaced_file.name)
+            return
+        prepare_activity_file(serializer.validated_data, new_gpx_file)
+        # The new track replaces the old one, so the old one stops counting.
+        old_name = instance.gpx_file.name if instance.gpx_file else None
+        size = get_uploaded_file_size(serializer.validated_data['gpx_file'])
+        with media_storage_room(instance.user, size, exclude_names=[old_name]):
+            serializer.save()
+            # The old track is no longer referenced once the new one is saved.
+            delete_replaced_file(Activity, 'gpx_file', old_name)
 
     @extend_schema(
         request={'multipart/form-data': ActivityAnalyzeRequestSerializer},

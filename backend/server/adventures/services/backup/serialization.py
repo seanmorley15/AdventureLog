@@ -3,9 +3,28 @@
 import re
 from decimal import Decimal, InvalidOperation
 
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
+
 from adventures.services.geocoding.matching import find_region_for_point
 from core.geo import point_to_lat_lon
 from worldtravel.models import Country
+
+
+def web_link(value):
+    """
+    A record's link, or None when it is not a web address. The API checks this when a link is typed
+    in; creating a row directly does not, and pages open links as they are (``javascript:`` too).
+    """
+    try:
+        URLValidator()(value)
+    except ValidationError:
+        return None
+    return value
+
+
+def web_links(values):
+    return None if values is None else [value for value in values if web_link(value)]
 
 
 def iso(value):

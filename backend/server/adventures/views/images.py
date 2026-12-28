@@ -5,6 +5,8 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from adventures.throttling import ImageImportThrottle, ImageProxyThrottle
+from contextlib import nullcontext
+
 from django.http import HttpResponse
 from django.db.models import Q
 from django.core.files.base import ContentFile
@@ -35,7 +37,7 @@ from adventures.permissions import ContentImagePermission
 import logging
 import re
 import requests
-from adventures.services.media_quota import ensure_media_storage_available, get_uploaded_file_size
+from adventures.services.media_quota import get_uploaded_file_size, media_storage_room
 from core.exceptions import APIError
 from core.net import self_hosted_session
 from core.serializers import validated
@@ -433,16 +435,15 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
             # Create a Django ContentFile from the downloaded image
             image_file = ContentFile(immich_response.content, name=filename)
 
-            ensure_media_storage_available(owner, get_uploaded_file_size(image_file))
-
-            image = create_content_image(
-                user=owner,
-                content_type=content_type,
-                object_id=object_id,
-                image_file=image_file,
-                file_bytes=immich_response.content,
-                explicit_source=ImageSource.IMMICH,
-            )
+            with media_storage_room(owner, get_uploaded_file_size(image_file)):
+                image = create_content_image(
+                    user=owner,
+                    content_type=content_type,
+                    object_id=object_id,
+                    image_file=image_file,
+                    file_bytes=immich_response.content,
+                    explicit_source=ImageSource.IMMICH,
+                )
             serializer = self.get_serializer(image)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
             
@@ -465,8 +466,6 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
         immich_integration = None
 
         if image_file:
-            ensure_media_storage_available(owner, get_uploaded_file_size(image_file))
-
             file_bytes = image_file.read()
             image_file = ContentFile(file_bytes, name=image_file.name)
 
@@ -478,18 +477,19 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
             file_bytes = None
             immich_integration = immich_integration_for(request.user)
 
-        image = create_content_image(
-            user=owner,
-            content_type=content_type,
-            object_id=object_id,
-            image_file=image_file,
-            immich_id=immich_id or None,
-            file_bytes=file_bytes,
-            source_url=source_url,
-            explicit_source=explicit_source,
-            immich_integration=immich_integration,
-            coordinates=coordinates,
-        )
+        with media_storage_room(owner, get_uploaded_file_size(image_file)) if image_file else nullcontext():
+            image = create_content_image(
+                user=owner,
+                content_type=content_type,
+                object_id=object_id,
+                image_file=image_file,
+                immich_id=immich_id or None,
+                file_bytes=file_bytes,
+                source_url=source_url,
+                explicit_source=explicit_source,
+                immich_integration=immich_integration,
+                coordinates=coordinates,
+            )
 
         serializer = self.get_serializer(image)
         return Response(serializer.data, status=status.HTTP_201_CREATED)

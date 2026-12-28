@@ -82,11 +82,11 @@ class VisitActivityOwnerTests(UploadsBase):
         owner_stats = UserStatsService().build_user_stats(self.owner, self.owner, include_categories=False)
         self.assertEqual(owner_stats['activity_count'], 0)
 
-    def test_the_quota_is_still_the_place_owners(self):
+    def test_a_track_counts_for_the_person_it_belongs_to(self):
         self.as_user(self.editor)
-        with mock.patch('adventures.views.activities.ensure_media_storage_available') as check:
+        with mock.patch('adventures.views.activities.media_storage_room') as room:
             self.assertEqual(self._upload().status_code, 201)
-        self.assertEqual(check.call_args.args[0], self.owner)
+        self.assertEqual(room.call_args.args[0], self.editor)
 
 
 class TakeUploadsTests(UploadsBase):

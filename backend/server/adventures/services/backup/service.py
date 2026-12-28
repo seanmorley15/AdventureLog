@@ -6,10 +6,8 @@ import zipfile
 from dataclasses import dataclass
 from datetime import datetime
 
-from django.db import transaction
 
 from adventures.utils.collection_type import UnsupportedBackupSchema, ensure_backup_schema_supported
-from adventures.services.media_quota import enforce_media_storage_limit, user_content_media_names, zip_media_bytes
 from adventures.services.account_data import clear_user_adventure_data
 
 from .errors import BackupError
@@ -91,13 +89,8 @@ def restore_account_backup(upload, user):
             )
         ensure_schema_supported(data)
 
-        # The import replaces the user's photos and files, so only the new ones count.
-        allowed, details = enforce_media_storage_limit(
-            user, zip_media_bytes(archive), exclude_names=user_content_media_names(user)
-        )
-        if not allowed:
-            raise BackupError('Media storage limit exceeded', status=413, extra=details)
-
-        with transaction.atomic():
+        restorer = BackupRestorer(data, archive, user)
+        with restorer.all_or_nothing():
+            # Cleared first: the storage check then counts only what stays next to the new files.
             clear_user_adventure_data(user, restoring=True)
-            return BackupRestorer(data, archive, user).restore().summary
+            return restorer.restore().summary

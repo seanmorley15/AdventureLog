@@ -18,8 +18,8 @@ class PruneJobsTests(TestCase):
     def setUp(self):
         self.user = make_user('pruned')
 
-    def job_with_result(self, **fields):
-        job = start_job(self.user, 'test_ok')
+    def job_with_result(self, params=None, **fields):
+        job = start_job(self.user, 'test_ok', params=params)
         save_result_file(job, b'data', 'data.bin', 'application/octet-stream')
         BackgroundJob.objects.filter(pk=job.pk).update(status=BackgroundJob.Status.SUCCEEDED, **fields)
         job.refresh_from_db()
@@ -27,7 +27,7 @@ class PruneJobsTests(TestCase):
 
     def test_an_expired_result_is_deleted_and_a_fresh_one_kept(self):
         now = timezone.now()
-        old = self.job_with_result(expires_at=now - timedelta(minutes=1), finished_at=now)
+        old = self.job_with_result({'n': 1}, expires_at=now - timedelta(minutes=1), finished_at=now)
         fresh = self.job_with_result(expires_at=now + timedelta(hours=1), finished_at=now)
 
         counts = prune_jobs(now)

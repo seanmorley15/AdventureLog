@@ -186,7 +186,7 @@ class DayFileTests(APITestCase):
         self.assertEqual(copy.visit.location_id, self.shelter.id)
         self.assertTrue(copy.gpx_file)
         self.assertEqual((copy.average_heart_rate, copy.max_heart_rate), (131.0, 166.0))
-        self.assertNotEqual(copy.gpx_file.name, activity.gpx_file.name)
+        self.assertEqual(copy.gpx_file.name, activity.gpx_file.name)  # shared, not copied
         self.assertEqual(Visit.objects.filter(location=self.shelter).count(), 2)
         self.shelter_row.refresh_from_db()
         self.assertEqual(self.shelter_row.logged_visit_id, copy.visit_id)

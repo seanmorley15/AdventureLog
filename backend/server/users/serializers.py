@@ -273,9 +273,11 @@ class MediaUsageSerializer(serializers.Serializer):
     total_bytes = serializers.IntegerField()
     images_bytes = serializers.IntegerField()
     attachments_bytes = serializers.IntegerField()
+    activities_bytes = serializers.IntegerField(help_text='Activity tracks.')
     profile_pics_bytes = serializers.IntegerField()
     images_files = serializers.IntegerField()
     attachments_files = serializers.IntegerField()
+    activities_files = serializers.IntegerField()
     profile_pics_files = serializers.IntegerField()
     limit_bytes = serializers.IntegerField(
         allow_null=True, help_text='The storage limit for the account, or null when there is none.'

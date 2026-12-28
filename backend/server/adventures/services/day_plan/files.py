@@ -10,10 +10,8 @@ These rows are readable by the collection owner and ``shared_with`` only.
 ``is_public`` does not publish them.
 """
 
-import os
 
 from django.contrib.contenttypes.models import ContentType
-from django.core.files.base import ContentFile
 from django.db.models import Q
 
 from adventures.models import Activity, Collection, CollectionItineraryDay, ContentImage, Trail
@@ -247,17 +245,6 @@ def trail_span_lengths(collection):
     return [(trail, trail.span_end_index - trail.day.index) for trail in trails]
 
 
-def _copy_file(field):
-    if not field or not getattr(field, 'name', None):
-        return None
-    field.open('rb')
-    try:
-        payload = field.read()
-    finally:
-        field.close()
-    return os.path.basename(field.name), payload
-
-
 def _duplicate_image(image, target, user):
     clone = ContentImage(
         user=user,
@@ -269,9 +256,8 @@ def _duplicate_image(image, target, user):
         content_type=_content_type(type(target)),
         object_id=target.pk,
     )
-    copied = _copy_file(image.image)
-    if copied:
-        clone.image.save(copied[0], ContentFile(copied[1]), save=False)
+    if image.image:
+        clone.image = image.image.name  # shared, not copied: it stays until no row uses it
     clone.save()
     return clone
 
@@ -354,9 +340,8 @@ def promote_day_activity(activity, placement=None, visit_date=None, travelers=No
     copy = Activity(user=owner, visit=visit)
     for field in COPY_FIELDS:
         setattr(copy, field, getattr(activity, field))
-    copied = _copy_file(activity.gpx_file)
-    if copied:
-        copy.gpx_file.save(copied[0], ContentFile(copied[1]), save=False)
+    if activity.gpx_file:
+        copy.gpx_file = activity.gpx_file.name  # shared, like the photos
     copy.save()
     for image in activity.images.all():
         _duplicate_image(image, copy, owner)

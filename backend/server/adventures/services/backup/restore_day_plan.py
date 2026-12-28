@@ -2,24 +2,27 @@
 
 ``DayPlanRestore`` is a mixin for ``BackupRestorer``. It reads the restorer's state
 (``data``, ``archive``, ``user``, ``summary``, ``collections``, ``days``, ``placements`` and the
-record registries) and its ``_images`` helper, and fills in ``days`` and ``placements``. Files
+record registries) and its ``_images`` and ``_restore_file`` helpers, and fills in ``days`` and ``placements``. Files
 older than schema 3 stored no days, so ``_build_day_plans`` builds them from the records' dates.
 """
 
+import logging
 from datetime import timedelta
 
 from django.contrib.contenttypes.models import ContentType
-from django.core.files.base import ContentFile
+from django.core.exceptions import ValidationError
 from django.utils.dateparse import parse_datetime
 
 from adventures.models import (
     Activity, Collection, CollectionItineraryDay, CollectionItineraryItem, Trail,
 )
+from adventures.models.activity import validate_track_file_extension
 from adventures.services import day_plan
 from core.geo import make_point
 
 from . import serialization as ser
-from .members import read_file
+
+logger = logging.getLogger(__name__)
 
 
 def _seconds(value):
@@ -74,7 +77,7 @@ class DayPlanRestore:
             if not parsed:
                 self.summary['trails_skipped'] = self.summary.get('trails_skipped', 0) + 1
                 continue
-            trail = Trail.objects.create(
+            trail = Trail(
                 user=self.user,
                 location=None,
                 day=day,
@@ -86,6 +89,12 @@ class DayPlanRestore:
                 wanderer_author_domain=parsed['wanderer_author_domain'],
                 span_end_index=trail_data.get('span_end_index') if day else None,
             )
+            try:
+                trail.save()  # checks the link and the Wanderer id
+            except ValidationError as exc:
+                logger.warning('Skipped trail import for a day (%r): %s', parsed['name'], exc)
+                self.summary['trails_skipped'] = self.summary.get('trails_skipped', 0) + 1
+                continue
             trail_ids[trail_data.get('export_id')] = trail
             self._images(trail_data.get('images') or [], trail_type, trail.id)
             self.summary['trails'] = self.summary.get('trails', 0) + 1
@@ -125,14 +134,8 @@ class DayPlanRestore:
                 external_service_id=activity_data.get('external_service_id'),
             )
             gpx_filename = activity_data.get('gpx_filename')
-            if gpx_filename:
-                try:
-                    activity.gpx_file.save(
-                        gpx_filename, ContentFile(read_file(self.archive, f'gpx/{gpx_filename}')), save=False
-                    )
-                    self.summary['gpx_files'] = self.summary.get('gpx_files', 0) + 1
-                except KeyError:
-                    pass
+            if gpx_filename and self._restore_file(activity, 'gpx_file', 'gpx', gpx_filename, validate_track_file_extension):
+                self.summary['gpx_files'] = self.summary.get('gpx_files', 0) + 1
             activity.save()
             self._images(activity_data.get('images') or [], activity_type, activity.id)
             self.summary['activities'] = self.summary.get('activities', 0) + 1

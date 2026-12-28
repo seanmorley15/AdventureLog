@@ -181,12 +181,13 @@ class DuplicateCollectionTests(APITestCase):
             ).exclude(pk=collection.primary_image_id)
 
         self.assertEqual(ideas_photos(copy).count(), ideas_photos(self.trip).count())
-        self.assertFalse(set(ideas_photos(copy).values_list('image', flat=True)) & set(ideas_photos(self.trip).values_list('image', flat=True)))
+        # Stored files are shared, so a duplicate takes no storage.
+        self.assertEqual(set(ideas_photos(copy).values_list('image', flat=True)), set(ideas_photos(self.trip).values_list('image', flat=True)))
         self.assertEqual({photo.user for photo in ideas_photos(copy)}, {self.owner})
 
         day3 = CollectionItineraryDay.objects.get(collection=copy, index=3)
         self.assertEqual(day3.images.count(), 1)
-        self.assertNotEqual(day3.images.get().image.name, self.objects['days'][3].images.get().image.name)
+        self.assertEqual(day3.images.get().image.name, self.objects['days'][3].images.get().image.name)
 
         loop = Trail.objects.get(day=day3)
         self.assertEqual((loop.name, loop.link, loop.span_end_index, loop.user), ('Lake loop', 'https://example.com/loop', 4, self.owner))
@@ -195,7 +196,7 @@ class DuplicateCollectionTests(APITestCase):
         self.assertEqual((run.name, run.distance, run.trail), ('Morning run', 5000.0, loop))
         self.assertIsNone(run.promoted_activity)
         self.assertTrue(run.gpx_file)
-        self.assertNotEqual(run.gpx_file.name, day_activity.gpx_file.name)
+        self.assertEqual(run.gpx_file.name, day_activity.gpx_file.name)
 
         ridge = Trail.objects.get(collection=copy)
         self.assertEqual(ridge.name, 'Someday ridge')
