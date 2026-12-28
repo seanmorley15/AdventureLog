@@ -1,5 +1,6 @@
 import logging
-from urllib.parse import urlparse
+import re
+from urllib.parse import quote, urlparse
 
 import requests
 from django.conf import settings
@@ -30,6 +31,12 @@ TRAIL_DETAIL_PATHS = ('/api/v1/trail/{trail_id}', '/api/v1/trails/{trail_id}')
 TRAIL_EXPAND_AUTHOR = {'expand': 'author'}
 GPX_GEOJSON_CACHE_PREFIX = 'wanderer_trail_geojson'
 GPX_FILES_PATH = '/api/v1/files/trails/{trail_id}/{gpx_filename}'
+# Wanderer's ids are 15 letters and digits. Nothing that could change the path or query it goes in.
+TRAIL_ID_RE = re.compile(r'[A-Za-z0-9_-]{1,64}')
+
+
+def is_trail_id(value) -> bool:
+    return bool(TRAIL_ID_RE.fullmatch(str(value or '')))
 
 
 def extract_wanderer_author_from_trail(trail_data: dict | None) -> tuple[str | None, str | None]:
@@ -212,6 +219,10 @@ def fetch_trail_by_id(
     trail_id: str,
     use_cache: bool = True,
 ):
+    # Checked here too: ids stored before the serializer checked them, or restored from a backup.
+    if not is_trail_id(trail_id):
+        raise IntegrationError('That is not a Wanderer trail id.', status_code=404)
+
     cache_key = _get_cache_key(integration.id, trail_id)
     etag_cache_key = _get_etag_cache_key(integration.id, trail_id)
 
@@ -297,8 +308,10 @@ def fetch_trail_gpx(
 ) -> bytes:
     if not gpx_filename:
         raise IntegrationError('GPX filename is required.')
+    if not is_trail_id(trail_id):
+        raise IntegrationError('That is not a Wanderer trail id.', status_code=404)
 
-    endpoint = GPX_FILES_PATH.format(trail_id=trail_id, gpx_filename=gpx_filename)
+    endpoint = GPX_FILES_PATH.format(trail_id=trail_id, gpx_filename=quote(str(gpx_filename), safe=''))
     response = make_wanderer_request(integration, endpoint, skip_if_down=skip_if_down)
     return response.content
 

@@ -12,6 +12,7 @@ from integrations.services.wanderer import (
     extract_wanderer_author_from_trail,
     fetch_trail_by_id,
     fetch_trail_geojson,
+    is_trail_id,
 )
 
 __all__ = [
@@ -20,6 +21,7 @@ __all__ = [
     'extract_wanderer_author_from_trail',
     'fetch_trail_by_id',
     'fetch_trail_geojson',
+    'is_trail_id',
     'immich_integration_for',
     'immich_integrations_by_user',
     'wanderer_integration_for',

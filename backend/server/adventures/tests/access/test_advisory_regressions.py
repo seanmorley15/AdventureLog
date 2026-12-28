@@ -12,7 +12,7 @@ import zipfile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 
-from adventures.models import CollectionInvite, CollectionItineraryItem, CollectionMember, Note
+from adventures.models import CollectionInvite, CollectionItineraryItem, CollectionMember, Note, Trail
 from adventures.tests.base import AudienceTestBase
 
 
@@ -125,3 +125,31 @@ class BackupImportShareConsentTests(AudienceTestBase):
 
         self.as_user(victim)
         self.assertEqual(self.client.get(f'/api/collections/{imported.id}/').status_code, 404)
+
+
+class WandererTrailOwnerTests(AudienceTestBase):
+    """GHSA-372w-24q4-9g2p and its duplicates: an editor choosing which trail the owner's Wanderer key fetches."""
+
+    def setUp(self):
+        super().setUp()
+        self.trail = Trail.objects.create(user=self.owner, location=self.hut, name='Ridge', wanderer_id='mine1')
+
+    def patch_trail(self, user, **data):
+        self.as_user(user)
+        return self.client.patch(f'/api/trails/{self.trail.id}/', data, format='json')
+
+    def test_an_editor_cannot_point_the_owners_trail_at_another_one(self):
+        response = self.patch_trail(self.editor, wanderer_id='private2')
+
+        self.assertEqual(response.status_code, 403)
+        self.trail.refresh_from_db()
+        self.assertEqual(self.trail.wanderer_id, 'mine1')
+
+    def test_an_editor_can_still_rename_it_and_send_the_same_id_back(self):
+        self.assertEqual(self.patch_trail(self.editor, name='Ridge walk', wanderer_id='mine1').status_code, 200)
+
+    def test_the_owner_can_change_it_but_only_to_a_real_id(self):
+        self.assertEqual(self.patch_trail(self.owner, wanderer_id='mine2').status_code, 200)
+        for bad in ('../trail?perPage=100', 'a/b', 'a?b', '..'):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.patch_trail(self.owner, wanderer_id=bad).status_code, 400)

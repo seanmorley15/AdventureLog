@@ -18,7 +18,7 @@ from core.exceptions import APIError
         '`collection` (its Ideas). Give a `link`, or a `wanderer_id` to show a trail from your Wanderer server; only '
         "the record's owner can attach a Wanderer trail."
     ),
-    partial_update=extend_schema(description='The location, day or collection cannot be changed.'),
+    partial_update=extend_schema(description='The location, day or collection cannot be changed. Only the owner can change `wanderer_id`.'),
 )
 class TrailViewSet(viewsets.ModelViewSet):
     """Trails: a link to a route, or a trail from a Wanderer server, on a location, a trip day or Ideas."""
@@ -109,6 +109,11 @@ class TrailViewSet(viewsets.ModelViewSet):
                 raise ValidationError({'span_end_index': 'That day is outside this trip.'})
         elif not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, instance.location):
             raise PermissionDenied("You do not have permission to update this trail.")
+
+        # The trail is fetched with its owner's Wanderer key, so only the owner chooses which one.
+        wanderer_id = serializer.validated_data.get('wanderer_id')
+        if wanderer_id and wanderer_id != instance.wanderer_id and instance.user != self.request.user:
+            raise PermissionDenied("You cannot attach a wanderer trail to a record you do not own.")
 
         serializer.save()
 

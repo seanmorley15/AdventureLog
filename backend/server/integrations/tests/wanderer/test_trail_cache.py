@@ -89,3 +89,19 @@ class WandererDownMarkTests(TestCase):
         with mock.patch.object(ws, 'self_hosted_session', return_value=mock.MagicMock()):
             ws.make_wanderer_request(integration, '/api/v1/trail')
         self.assertIsNone(cache.get(key))
+
+
+class WandererTrailIdTests(TestCase):
+    """GHSA-372w-24q4-9g2p: an id already stored must not change the address that is asked."""
+
+    def test_an_id_that_is_not_one_is_never_requested(self):
+        from integrations.errors import IntegrationError
+        from integrations.services import wanderer as ws
+
+        with mock.patch.object(ws, 'make_wanderer_request', side_effect=AssertionError('must not fetch')):
+            for bad in ('../trail?perPage=100', 'a/b', '..', '', 'abc\n'):
+                with self.subTest(bad=bad):
+                    with self.assertRaises(IntegrationError):
+                        ws.fetch_trail_by_id(mock.Mock(id=9), bad)
+                    with self.assertRaises(IntegrationError):
+                        ws.fetch_trail_gpx(mock.Mock(id=9), bad, 'track.gpx')

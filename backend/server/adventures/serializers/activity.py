@@ -20,6 +20,7 @@ from integrations.facade import (
     extract_wanderer_author_from_trail,
     fetch_trail_by_id,
     fetch_trail_geojson,
+    is_trail_id,
     wanderer_integration_for,
 )
 
@@ -140,6 +141,12 @@ class TrailSerializer(CustomModelSerializer):
     def get_activity_count(self, obj):
         ids = {obj.pk} | _response_trail_ids(self)
         return readable_trail_activity_counts(self.context, ids).get(obj.pk, 0)
+
+    def validate_wanderer_id(self, value):
+        # An id stored before this check may be sent back unchanged.
+        if value and value != getattr(self.instance, 'wanderer_id', None) and not is_trail_id(value):
+            raise serializers.ValidationError('That is not a Wanderer trail id.')
+        return value
 
     def validate(self, attrs):
         instance = getattr(self, 'instance', None)

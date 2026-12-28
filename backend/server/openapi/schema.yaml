@@ -11646,7 +11646,8 @@ paths:
           description: The resource does not exist, or you cannot see it (`not_found`).
     patch:
       operationId: trails_partial_update
-      description: The location, day or collection cannot be changed.
+      description: The location, day or collection cannot be changed. Only the owner
+        can change `wanderer_id`.
       summary: Update a Trail
       parameters:
       - in: path
