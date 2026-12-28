@@ -1321,7 +1321,16 @@
 		"plan_route": "Naplánujte trasu",
 		"from": "Z",
 		"to": "Do",
-		"swap": "Vymeniť z a do"
+		"swap": "Vymeniť z a do",
+		"show_map": "Zobraziť mapu",
+		"find_airport": "Letisko alebo kód",
+		"find_station": "Stanica alebo mesto",
+		"find_stop": "Zastávka alebo mesto",
+		"find_port": "Prístav alebo mesto",
+		"find_place": "Meno alebo adresa",
+		"train_number": "Číslo vlaku",
+		"bus_number": "Číslo autobusu",
+		"boat_number": "Číslo trajektu alebo výletnej lode"
 	},
 	"lodging": {
 		"new_lodging": "Nové ubytovanie",
@@ -1344,7 +1353,15 @@
 		"enter_lodging_name": "Zadajte názov ubytovania",
 		"enter_reservation_number": "Zadajte číslo rezervácie",
 		"invalid_link": "Zadajte platnú webovú adresu (napr. https://example.com).",
-		"save_failed": "Nepodarilo sa uložiť ubytovanie. Skúste to znova."
+		"save_failed": "Nepodarilo sa uložiť ubytovanie. Skúste to znova.",
+		"stay": "Pobyt",
+		"booking": "Rezervácia",
+		"address": "Adresa",
+		"enter_address": "Ulica, mesto, krajina",
+		"find_on_map": "Nájsť na mape",
+		"hide_map": "Skryť mapu",
+		"name_required": "Zadajte názov",
+		"type_required": "Vyberte typ"
 	},
 	"search": {
 		"result": "Výsledok",
@@ -1370,7 +1387,9 @@
 			"transport": "Doprava",
 			"world": "Svet",
 			"locations": "Miesta",
-			"people": "Používatelia"
+			"people": "Používatelia",
+			"lodging": "Ubytovanie",
+			"activities": "Aktivity"
 		},
 		"types": {
 			"location": "Miesto",
@@ -1403,7 +1422,14 @@
 			"dashboard": "Prejsť na Ovládací panel",
 			"dashboard_desc": "Prehľad vašich ciest a štatistík"
 		},
-		"empty_prompt_title": "Hľadať vo vašom AdventureLogu"
+		"empty_prompt_title": "Hľadať vo vašom AdventureLogu",
+		"go_to": "Prejsť na",
+		"failed": "Vyhľadávanie nefungovalo. Skúste to znova.",
+		"nothing_in_log": "V logoch sa nič nezhoduje s výrazom „{query}“.",
+		"no_places": "Žiadne miesta nezodpovedajú výrazu „{query}“.",
+		"search_places_for": "Vyhľadať miesta pre „{query}“",
+		"shared": "Zdieľané",
+		"field_placeholder": "Vyhľadať v logoch"
 	},
 	"map": {
 		"view_details": "Zobraziť detaily",
@@ -2767,5 +2793,15 @@
 		"reason_in_collections": "Nachádza sa v jednej z vašich zbierok.",
 		"reason_changed_rating": "Jednu z jeho návštev ste ohodnotili inak.",
 		"reason_changed_cost": "Pri jednej z jeho návštev ste zaevidovali iné náklady."
+	},
+	"place_search": {
+		"step": "Nájsť",
+		"lodging_title": "Nájsť ubytovanie",
+		"location_title": "Nájsť miesto",
+		"hint": "Vyhľadajte alebo kliknite na mapu.",
+		"lodging_placeholder": "Meno alebo adresa",
+		"location_placeholder": "Meno, adresa alebo mesto",
+		"choose_another": "Vybrať iné",
+		"add_manually": "Pridať manuálne"
 	}
 }
