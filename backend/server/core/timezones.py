@@ -1,3 +1,5 @@
+from contextvars import ContextVar
+
 TIMEZONES = [
   "UTC",
   "Africa/Abidjan",
@@ -477,3 +479,13 @@ def validate_timezone(value):
 
     if value and value not in _VALID_TIMEZONES:
         raise ValidationError(f"Unknown timezone: {value}")
+
+
+# The time zone of the device a request comes from (``ViewerTimezoneMiddleware``). Not Django's
+# current time zone: activating that would change how the API writes every datetime.
+_viewer_timezone = ContextVar('viewer_timezone', default=None)
+
+
+def viewer_timezone():
+    """The time zone of whoever is asking, or None when their client did not say (or in a job)."""
+    return _viewer_timezone.get()

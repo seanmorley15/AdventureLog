@@ -1,5 +1,3 @@
-from datetime import date
-
 from django.db.models import Case, Count, F, IntegerField, Q, Prefetch, Value, When
 from django.db.models.functions import Lower
 from django.db import transaction
@@ -33,6 +31,7 @@ from adventures.permissions import CollectionShared
 from adventures.services.collections.duplicate import duplicate_collection
 from adventures.views.mixins import PaginatedResponseMixin, preview_response, refuse_anonymous_preview
 from adventures.access.audience import audience_for_request, readable_collections_q
+from adventures.utils.collection_type import with_trip_today
 from adventures.utils.query_optimization import media_prefetches, optimize_locations
 from adventures.services.story import build_story_payload
 from adventures.serializers import (
@@ -204,13 +203,12 @@ class CollectionViewSet(
             ordering = [F('start_date').desc(nulls_last=True) if descending else F('start_date').asc(nulls_last=True)]
         elif order_by == 'status':
             # In progress, upcoming, completed, then undated; soonest first within a group.
-            today = date.today()
-            queryset = queryset.annotate(
+            queryset = with_trip_today(queryset).annotate(
                 status_rank=Case(
                     When(start_date__isnull=True, then=Value(3)),
                     When(end_date__isnull=True, then=Value(3)),
-                    When(start_date__gt=today, then=Value(1)),
-                    When(end_date__lt=today, then=Value(2)),
+                    When(start_date__gt=F('trip_today'), then=Value(1)),
+                    When(end_date__lt=F('trip_today'), then=Value(2)),
                     default=Value(0),
                     output_field=IntegerField(),
                 )
@@ -223,14 +221,13 @@ class CollectionViewSet(
 
     @staticmethod
     def apply_status_filter(queryset, status_filter):
-        """Filter by where today falls relative to the trip dates."""
-        from datetime import date
-
+        """Filter by where the trip's own today falls relative to its dates, as ``collection_lifecycle_status``."""
         if not status_filter:
             return queryset
-        
-        today = date.today()
-        
+
+        queryset = with_trip_today(queryset)
+        today = F('trip_today')
+
         if status_filter == 'upcoming':
             # Start date in the future. Both dates are required to match lifecycle status.
             return queryset.filter(start_date__gt=today, end_date__isnull=False)

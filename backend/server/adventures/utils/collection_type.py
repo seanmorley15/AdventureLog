@@ -9,6 +9,9 @@ succeeds: a collection without ``visibility`` is public only if it was
 ``is_public``, and its story groups are off.
 """
 
+from django.db.models import Case, DateField, Value, When
+
+from core.timezones import viewer_timezone
 
 TYPE_SCHEMA = 2
 DAY_PLAN_SCHEMA = 3
@@ -108,10 +111,28 @@ def backup_has_comments(backup_schema):
 
 
 def collection_today(collection, now=None):
-    """Today's date where the trip happens: its own time zone, UTC when unset."""
+    """Today's date where the trip happens. A trip with no time zone uses the viewer's, else UTC."""
     from adventures.services.visited import today_in
 
-    return today_in(getattr(collection, 'timezone', None), now)
+    return today_in(collection.timezone or viewer_timezone(), now)
+
+
+def with_trip_today(queryset):
+    """Annotate each collection with ``trip_today``, its ``collection_today``, to compare dates with."""
+    from adventures.services.visited import today_in
+
+    # Zones are resolved here because the database may not know every name Python does.
+    zones_by_day = {}
+    for zone in queryset.order_by().values_list('timezone', flat=True).distinct():
+        if zone:
+            zones_by_day.setdefault(today_in(zone), []).append(zone)
+    return queryset.annotate(
+        trip_today=Case(
+            *[When(timezone__in=zones, then=Value(day)) for day, zones in zones_by_day.items()],
+            default=Value(today_in(viewer_timezone())),
+            output_field=DateField(),
+        )
+    )
 
 
 def collection_lifecycle_status(collection, today=None):

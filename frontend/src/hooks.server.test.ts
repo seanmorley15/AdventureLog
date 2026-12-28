@@ -3,6 +3,7 @@ import {
 	authHook,
 	embedHook,
 	handleError,
+	handleFetch,
 	isBackendProxyPath,
 	isEmbedPath,
 	themeHook,
@@ -280,5 +281,27 @@ describe('handleError', () => {
 		).toBeUndefined();
 		expect(handleError({ kind: 'app', error: { message: 'No' }, event } as never)).toBeUndefined();
 		expect(console.error).not.toHaveBeenCalled();
+	});
+});
+
+describe('handleFetch', () => {
+	async function sent(timezone: string | undefined, url: string) {
+		const { event } = mockRequestEvent({ cookies: timezone ? { timezone } : {} });
+		const fetchSpy = vi.fn(async (_request: Request) => jsonResponse({}));
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		await (handleFetch as any)({ event, request: new Request(url), fetch: fetchSpy });
+		return fetchSpy.mock.calls[0][0].headers.get('x-adventurelog-timezone');
+	}
+
+	it("tells Django the device's time zone, and nobody else", async () => {
+		expect(await sent('America/New_York', 'http://backend.test/api/dashboard/')).toBe(
+			'America/New_York'
+		);
+		expect(await sent('America/New_York', 'http://elsewhere.test/api/')).toBeNull();
+	});
+
+	it('leaves out a missing or malformed zone', async () => {
+		expect(await sent(undefined, 'http://backend.test/api/dashboard/')).toBeNull();
+		expect(await sent('a b\r\nX: 1', 'http://backend.test/api/dashboard/')).toBeNull();
 	});
 });

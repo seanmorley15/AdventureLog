@@ -36,10 +36,12 @@
 
 <script lang="ts">
 	import { browser } from '$app/env';
+	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { init, locale, t, waitLocale } from 'svelte-i18n';
 	import { UmamiAnalyticsEnv } from '@lukulent/svelte-umami';
+	import { rememberTimezone } from '#lib/device-timezone.js';
 	import { localeFromCookie, supportedLocale, textDirection } from '#lib/i18n-locales.js';
 
 	let { data, children } = $props();
@@ -61,6 +63,10 @@
 		const saved = localeFromCookie(document.cookie);
 		if (saved) locale.set(saved);
 	}
+
+	onMount(() => {
+		if (!page.url.pathname.startsWith('/embed/') && rememberTimezone()) invalidateAll();
+	});
 
 	// The main pages have the bottom bar on phones; the pages of one thing, and Settings, do not.
 	const hasDock = $derived(

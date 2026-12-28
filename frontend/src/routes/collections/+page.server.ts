@@ -12,6 +12,8 @@ import { collectionListQuery } from './listQuery';
 const serverEndpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
 
 export const load = (async (event) => {
+	// The event's own fetch tells Django the visitor's time zone (`handleFetch`).
+	const { fetch } = event;
 	requireUser(event);
 
 	const sessionId = event.cookies.get('sessionid');

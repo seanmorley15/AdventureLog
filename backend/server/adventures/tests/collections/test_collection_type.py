@@ -294,3 +294,39 @@ class CollectionTripZoneTodayTests(APITestCase):
                 trip = Collection(name='Trip', start_date=date(2026, 3, 2), end_date=date(2026, 3, 5), timezone=zone)
                 self.assertEqual(collection_lifecycle_status(trip), status)
                 self.assertEqual(CollectionSerializer().get_days_until_start(trip), days)
+
+    def test_a_trip_without_a_zone_uses_the_viewers_and_the_list_agrees_with_the_cards(self):
+        """#1477: 10:46 PM on Dec 27 in New York is already Dec 28 in UTC."""
+        from datetime import datetime, timezone as dt_timezone
+        from unittest import mock
+
+        user = CustomUser.objects.create_user('today', 'today@example.com', 'pw')
+        self.client.force_authenticate(user)
+        for zone in (None, 'America/New_York', 'Asia/Tokyo', 'UTC'):
+            for start, end in ((27, 27), (28, 28), (29, 30)):
+                Collection.objects.create(
+                    user=user, name=f'{zone} {start}', type='trip', timezone=zone,
+                    start_date=date(2026, 12, start), end_date=date(2026, 12, end),
+                )
+        now = datetime(2026, 12, 28, 3, 46, tzinfo=dt_timezone.utc)
+
+        def listed(viewer, **params):
+            headers = {'X-AdventureLog-Timezone': viewer} if viewer else {}
+            response = self.client.get('/api/collections/', {'page_size': 50, **params}, headers=headers)
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()['results']
+
+        with mock.patch('adventures.services.visited.timezone.now', return_value=now):
+            for viewer, days in (('America/New_York', 2), (None, 1), ('Not/AZone', 1)):
+                with self.subTest(viewer=viewer):
+                    cards = {card['name']: card for card in listed(viewer)}
+                    self.assertEqual(cards['None 29']['days_until_start'], days)
+                    self.assertEqual(cards['America/New_York 29']['days_until_start'], 2)
+                    self.assertEqual(cards['Asia/Tokyo 29']['days_until_start'], 1)
+                    for status in ('upcoming', 'in_progress', 'completed'):
+                        self.assertCountEqual(
+                            [card['name'] for card in listed(viewer, status=status)],
+                            [name for name, card in cards.items() if card['status'] == status],
+                        )
+                    order = [card['status'] for card in listed(viewer, ordering='status')]
+                    self.assertEqual(order, sorted(order, key=['in_progress', 'upcoming', 'completed'].index))

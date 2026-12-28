@@ -134,6 +134,14 @@ validates the input and documents it, so the two cannot drift:
 params = validated(LocationListQuerySerializer, request.query_params)   # core.serializers.validated
 ```
 
+### Today
+
+A trip's `status` and `days_until_start`, the dashboard, and the list's `status` filter and ordering go by today's
+date in the trip's own `timezone`. For a trip without one they use the time zone in the `X-AdventureLog-Timezone`
+request header (an IANA name such as `America/New_York`), else UTC. The web app sends its visitor's; other clients
+should send their device's. An unknown name is ignored. In code this is `collection_today` for one collection and
+`with_trip_today` for a queryset. _(Added 2026-12-28.)_
+
 ### Authentication and permissions
 
 - `DEFAULT_PERMISSION_CLASSES` is `IsAuthenticated`. A public endpoint says so with `AllowAny` (or a

@@ -1,5 +1,11 @@
-import { sequence, type Handle, type HandleServerError } from '@sveltejs/kit/hooks';
+import {
+	sequence,
+	type Handle,
+	type HandleFetch,
+	type HandleServerError
+} from '@sveltejs/kit/hooks';
 import { themes } from '#lib';
+import { TIMEZONE_COOKIE } from '#lib/device-timezone.js';
 import { supportedLocale, textDirection } from '#lib/i18n-locales.js';
 import {
 	clearSessionCookie,
@@ -136,6 +142,22 @@ export const i18nHook: Handle = async ({ event, resolve }) => {
 };
 
 export const handle = sequence(pathGuardHook, authHook, embedHook, themeHook, i18nHook);
+
+/** `Area/City`, `UTC` or `Etc/GMT+5`: nothing else goes into a header. Django checks that it exists. */
+const TIMEZONE_RE = /^[A-Za-z0-9_+/-]{1,50}$/;
+
+/** Every call a page or the proxy makes to Django says which time zone the visitor's device is in. */
+export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
+	const timezone = event.cookies.get(TIMEZONE_COOKIE);
+	if (
+		timezone &&
+		TIMEZONE_RE.test(timezone) &&
+		new URL(request.url).origin === new URL(getServerEndpoint()).origin
+	) {
+		request.headers.set('X-AdventureLog-Timezone', timezone);
+	}
+	return fetch(request);
+};
 
 /**
  * An error nobody planned for (a crash, not an `error()` the code raised on purpose): the page

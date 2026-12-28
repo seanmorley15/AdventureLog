@@ -6,6 +6,8 @@ import { buildCollectionShareMeta } from '#lib/shareMeta.server.js';
 const endpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
 
 export const load = (async (event) => {
+	// The event's own fetch tells Django the visitor's time zone (`handleFetch`).
+	const { fetch } = event;
 	const id = event.params as { id: string };
 
 	// A guest link: keep its token in a cookie so later API and media requests carry it,
