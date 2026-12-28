@@ -1,3 +1,5 @@
+import os
+
 from django.http import JsonResponse
 from django.conf import settings
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -71,9 +73,26 @@ class FrontendSignupRedirectView(RedirectView):
         self.url = f'{settings.FRONTEND_URL.rstrip("/")}/signup'
         return super().get_redirect_url(*args, **kwargs)
 
+# File types a browser may open itself. Anything else is downloaded: a stored HTML or SVG file opened
+# here would be a page of this site, with the reader signed in.
+INLINE_EXTENSIONS = {
+    '.png', '.jpg', '.jpeg', '.gif', '.webp', '.pdf', '.txt', '.mp4', '.mov', '.mp3', '.wav', '.flac', '.ogg', '.m4a',
+    '.aac', '.opus',
+}
+
+
+def _opens_in_browser(path):
+    return os.path.splitext(path)[1].lower() in INLINE_EXTENSIONS
+
+
 def _redirect_storage(path):
-    storage_url = default_storage.url(path)
-    return HttpResponseRedirect(storage_url)
+    # A bucket is another site, so its files cannot act as this one. Only a signed address may
+    # ask for a download; a public bucket would refuse the parameter.
+    if not _opens_in_browser(path) and settings.AWS_QUERYSTRING_AUTH and not settings.AWS_S3_CUSTOM_DOMAIN:
+        return HttpResponseRedirect(
+            default_storage.url(path, parameters={'ResponseContentDisposition': 'attachment'})
+        )
+    return HttpResponseRedirect(default_storage.url(path))
 
 def _resolve_user(request):
     user = request.user
@@ -102,10 +121,13 @@ def _serve_media_file(request, path):
     if settings.USE_S3_MEDIA:
         return _redirect_storage(path)
     if settings.DEBUG:
-        return serve(request, path, document_root=settings.MEDIA_ROOT)
-    response = HttpResponse()
-    response['Content-Type'] = ''
-    response['X-Accel-Redirect'] = '/protectedMedia/' + path
+        response = serve(request, path, document_root=settings.MEDIA_ROOT)
+    else:
+        response = HttpResponse()
+        response['Content-Type'] = ''
+        response['X-Accel-Redirect'] = '/protectedMedia/' + path
+    if not _opens_in_browser(path):
+        response['Content-Disposition'] = 'attachment'
     return response
 
 
