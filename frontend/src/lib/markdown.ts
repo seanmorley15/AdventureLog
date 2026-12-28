@@ -2,6 +2,7 @@ import { Marked, Renderer, type Tokens } from 'marked';
 
 import {
 	balanceTags,
+	decodeEntities,
 	escapeHtml,
 	isSafeImageSrc,
 	isSafeUrl,
@@ -41,6 +42,14 @@ const safeMarked = new Marked({
 			const html = Renderer.prototype.link.call(this, token);
 			if (!WEB_LINK.test(token.href) || !html.startsWith('<a ')) return html;
 			return `<a target="_blank" rel="noopener noreferrer" ${html.slice(3)}`;
+		},
+		image(this: Renderer, token: Tokens.Image) {
+			// marked puts the alt text in the attribute as it is, so a quote in it could add an onerror.
+			const alt = token.tokens
+				? this.parser.parseInline(token.tokens, this.parser.textRenderer)
+				: token.text;
+			const text = escapeHtml(decodeEntities(alt));
+			return Renderer.prototype.image.call(this, { ...token, tokens: undefined, text } as never);
 		}
 	}
 });

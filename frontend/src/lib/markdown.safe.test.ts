@@ -28,6 +28,14 @@ const PAYLOADS = [
 	'[x](<" onmouseover="alert(1)>)',
 	'![x](<x" onerror="alert(1)>)',
 	'[x](https://ok.example "t\\" onmouseover=\\"alert(1)")',
+	// GHSA-mq52-wqqc-8hw7: a quote in the alt text, as itself, escaped, and inside other markdown.
+	'![x" onerror="alert(1)](/nope)',
+	'![x&quot; onerror=&quot;alert(1)](/nope)',
+	'![**x" onerror="alert(1)**](/nope)',
+	'![`x" onerror="alert(1)`](/nope)',
+	'![<b title=\'" onerror="alert(1)\'>](/nope)',
+	'![x" onerror="alert(1)][ref]\n\n[ref]: /nope',
+	'![x"><script>alert(1)</script>](/nope)',
 	'`<img src=x onerror=alert(1)>`',
 	'```\n<script>alert(1)</script>\n```',
 	// Raw HTML that is now kept: the tags survive, the dangerous parts must not.
@@ -97,6 +105,12 @@ function assertInert(html: string) {
 describe('renderMarkdown', () => {
 	it.each(PAYLOADS)('renders %j inert', (payload) => {
 		assertInert(renderMarkdown(payload));
+	});
+
+	it('keeps the alt text of an image readable', () => {
+		expect(renderMarkdown('![Tom & "Jerry" &amp; **co**](/a.png "Title")')).toContain(
+			'<img src="/a.png" alt="Tom &amp; &quot;Jerry&quot; &amp; co" title="Title">'
+		);
 	});
 
 	it('keeps ordinary markdown', () => {

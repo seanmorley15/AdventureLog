@@ -3445,7 +3445,7 @@ export interface paths {
         head?: never;
         /**
          * Update a Trail
-         * @description The location, day or collection cannot be changed.
+         * @description The location, day or collection cannot be changed. Only the owner can change `wanderer_id`.
          */
         patch: operations["trails_partial_update"];
         trace?: never;

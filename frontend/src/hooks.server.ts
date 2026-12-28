@@ -6,6 +6,7 @@ import {
 	getServerEndpoint,
 	setSessionFromResponse
 } from '#lib/index.server.js';
+import { climbsPath } from '#lib/server/path-guard.js';
 
 const ALLOWED_THEME_NAMES = new Set(themes.map((theme) => theme.name));
 
@@ -18,6 +19,14 @@ export function isBackendProxyPath(pathname: string): boolean {
 export function isEmbedPath(pathname: string): boolean {
 	return pathname.startsWith('/embed/');
 }
+
+/** Route parameters go into backend addresses (the /api proxy, `[id]` pages): none may leave its place. */
+export const pathGuardHook: Handle = async ({ event, resolve }) => {
+	if (Object.values(event.params).some((param) => param && climbsPath(param))) {
+		return Response.json({ detail: 'Invalid path.', code: 'invalid_path' }, { status: 400 });
+	}
+	return await resolve(event);
+};
 
 export const authHook: Handle = async ({ event, resolve }) => {
 	event.cookies.delete('csrftoken', { path: '/' });
@@ -126,7 +135,7 @@ export const i18nHook: Handle = async ({ event, resolve }) => {
 	});
 };
 
-export const handle = sequence(authHook, embedHook, themeHook, i18nHook);
+export const handle = sequence(pathGuardHook, authHook, embedHook, themeHook, i18nHook);
 
 /**
  * An error nobody planned for (a crash, not an `error()` the code raised on purpose): the page
