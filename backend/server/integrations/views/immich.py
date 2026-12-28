@@ -20,6 +20,7 @@ import requests
 from adventures.models import ContentImage
 from adventures.access.audience import has_guest_token
 from adventures.access.file_permissions import can_read_content_image
+from adventures.services.places.photos import SAFE_CONTENT_TYPES
 from adventures.throttling import ImageProxyThrottle
 from django.http import HttpResponse
 from core.exceptions import APIError
@@ -467,10 +468,14 @@ class ImmichViewSet(viewsets.GenericViewSet):
         except requests.exceptions.Timeout:
             raise APIError('The Immich server took too long.', code='immich.timeout', status=504)
 
-        content_type = immich_response.headers.get('Content-Type', 'image/jpeg')
-        if not content_type.startswith('image/'):
+        # The user picks the server, and this is served from the app's own address: only plain picture
+        # types go through, never SVG or anything else a browser could run.
+        content_type = immich_response.headers.get('Content-Type', 'image/jpeg').split(';')[0].strip().lower()
+        if content_type not in SAFE_CONTENT_TYPES:
             raise APIError('Immich did not return an image.', code='immich.invalid_content', status=502)
         response = HttpResponse(immich_response.content, content_type=content_type, status=200)
+        response['X-Content-Type-Options'] = 'nosniff'
+        response['Content-Security-Policy'] = "default-src 'none'; sandbox"
         # A shared cache may keep it only when the request needed no sign-in or link to pass.
         visibility = 'public' if user is None and not has_guest_token(request) else 'private'
         response['Cache-Control'] = f'{visibility}, max-age=86400, stale-while-revalidate=3600'

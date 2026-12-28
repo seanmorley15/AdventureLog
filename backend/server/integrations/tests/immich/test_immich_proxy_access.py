@@ -126,3 +126,16 @@ class ImmichProxyAccessTests(APITestCase):
         self.assertAllowed('orphan', self.owner)
         self.assertDenied('orphan', self.stranger, status=404)
         self.assertDenied('orphan', None, status=404)
+
+    def test_only_plain_picture_types_are_passed_on(self):
+        """GHSA-23fh-545r-883m: an SVG (or a type list hiding HTML) runs as a page on this address."""
+        for content_type in ('image/svg+xml', 'image/png, text/html', 'image/x-anything', 'text/html'):
+            with self.subTest(content_type=content_type):
+                self.fetch.return_value.headers = {'Content-Type': content_type}
+                self.client.force_authenticate(user=self.owner)
+                self.assertEqual(self.get('trip').status_code, 502)
+
+        self.fetch.return_value.headers = {'Content-Type': 'IMAGE/WEBP; charset=binary'}
+        response = self.assertAllowed('trip', user=self.owner)
+        self.assertEqual(response['Content-Type'], 'image/webp')
+        self.assertIn('sandbox', response['Content-Security-Policy'])
