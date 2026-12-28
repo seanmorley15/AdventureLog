@@ -282,6 +282,11 @@ MEDIA_STORAGE_LIMIT_MB = int(getenv('MEDIA_STORAGE_LIMIT_MB', '0') or 0)
 if MEDIA_STORAGE_LIMIT_BYTES <= 0 and MEDIA_STORAGE_LIMIT_MB > 0:
     MEDIA_STORAGE_LIMIT_BYTES = MEDIA_STORAGE_LIMIT_MB * 1024 * 1024
 
+# The largest unpacked JSON and single file a backup or collection import may contain. A tiny zip
+# can unpack to gigabytes, which would take the server down.
+BACKUP_DATA_MAX_MB = int(getenv('BACKUP_DATA_MAX_MB', '50'))
+BACKUP_FILE_MAX_MB = int(getenv('BACKUP_FILE_MAX_MB', '100'))
+
 MEDIA_STORAGE = getenv('MEDIA_STORAGE', 'local').lower()
 USE_S3_MEDIA = MEDIA_STORAGE == 's3'
 

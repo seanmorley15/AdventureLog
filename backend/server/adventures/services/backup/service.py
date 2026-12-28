@@ -14,6 +14,7 @@ from adventures.services.account_data import clear_user_adventure_data
 
 from .errors import BackupError
 from .exporter import COLLECTION_ARCHIVE, BackupExporter
+from .members import read_data
 from .restorer import BackupRestorer
 
 DATA_FILE = 'data.json'
@@ -55,7 +56,7 @@ def read_data_file(archive):
     if DATA_FILE not in archive.namelist():
         raise BackupError('Invalid backup file - missing data.json')
     try:
-        return json.loads(archive.read(DATA_FILE).decode('utf-8'))
+        return json.loads(read_data(archive, DATA_FILE).decode('utf-8'))
     except json.JSONDecodeError:
         raise BackupError('Invalid JSON in backup file')
 

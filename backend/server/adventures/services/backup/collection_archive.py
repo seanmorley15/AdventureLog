@@ -11,6 +11,7 @@ from adventures.services.media_quota import enforce_media_storage_limit, zip_med
 from .errors import BackupError
 from .exporter import COLLECTION_ARCHIVE, BackupExporter
 from .legacy import LEGACY_DATA_FILE, upgrade_legacy_metadata
+from .members import read_data
 from .restorer import (
     EXISTING_LOCATION_CHOICES,
     LINK_EXISTING_LOCATIONS,
@@ -46,7 +47,7 @@ def _read_collection_data(archive):
 
     if LEGACY_DATA_FILE in names:
         try:
-            metadata = json.loads(archive.read(LEGACY_DATA_FILE).decode('utf-8'))
+            metadata = json.loads(read_data(archive, LEGACY_DATA_FILE).decode('utf-8'))
         except json.JSONDecodeError:
             raise BackupError('Invalid JSON in collection file')
         # Older files can be newer than this server: upgrade refuses those.

@@ -414,3 +414,17 @@ class LegacyCollectionFileTests(APITestCase):
         response = self.upload(self.legacy_zip(backup_schema=BACKUP_SCHEMA + 1))
 
         self.assertEqual(response.status_code, 400)
+
+    def test_a_small_zip_that_unpacks_to_something_huge_is_refused(self):
+        bomb = io.BytesIO()
+        with zipfile.ZipFile(bomb, 'w', zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr('data.json', b' ' * (2 * 1024 * 1024))
+        with override_settings(BACKUP_DATA_MAX_MB=1):
+            response = self.upload(bomb.getvalue())
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('BACKUP_DATA_MAX_MB', response.content.decode())
+
+        with override_settings(BACKUP_FILE_MAX_MB=0):
+            response = self.upload(self.legacy_zip())
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Collection.objects.filter(user=self.user).exists())  # nothing half imported

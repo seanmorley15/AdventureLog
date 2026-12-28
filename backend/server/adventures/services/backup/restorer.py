@@ -45,6 +45,7 @@ from worldtravel.models import Region
 from worldtravel.services import mark_cities_visited, mark_regions_visited, resolve_city, source_or_manual
 
 from . import serialization as ser
+from .members import read_file
 from .restore_day_plan import DayPlanRestore
 from core.visibility import shareable_profiles_q
 
@@ -474,7 +475,7 @@ class BackupRestorer(DayPlanRestore):
         gpx_filename = activity_data.get('gpx_filename')
         if gpx_filename:
             try:
-                activity.gpx_file = ContentFile(self.archive.read(f'gpx/{gpx_filename}'), name=gpx_filename)
+                activity.gpx_file = ContentFile(read_file(self.archive, f'gpx/{gpx_filename}'), name=gpx_filename)
                 self.summary['gpx_files'] += 1
             except KeyError:
                 pass  # The GPX file is not in the archive.
@@ -639,7 +640,7 @@ class BackupRestorer(DayPlanRestore):
             if not filename:
                 continue
             try:
-                content = self.archive.read(f'images/{filename}')
+                content = read_file(self.archive, f'images/{filename}')
             except KeyError:
                 continue
 
@@ -665,7 +666,7 @@ class BackupRestorer(DayPlanRestore):
             if not filename:
                 continue
             try:
-                content = self.archive.read(f'attachments/{filename}')
+                content = read_file(self.archive, f'attachments/{filename}')
             except KeyError:
                 continue
             ContentAttachment.objects.create(

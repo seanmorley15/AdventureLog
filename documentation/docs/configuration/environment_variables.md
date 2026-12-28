@@ -152,6 +152,8 @@ See [SMTP Email](email.md).
 | `MEDIA_STORAGE`             | No         | `local` or `s3`.                              | `local` |
 | `MEDIA_STORAGE_LIMIT_MB`    | No         | Per-user storage cap in MB (`0` = unlimited). | `0`     |
 | `MEDIA_STORAGE_LIMIT_BYTES` | No         | Overrides MB limit when set.                  | `0`     |
+| `BACKUP_DATA_MAX_MB`        | No         | Largest unpacked `data.json` an import may hold, in MB. | `50` |
+| `BACKUP_FILE_MAX_MB`        | No         | Largest unpacked photo, attachment or track in an import, in MB. | `100` |
 | `AWS_ACCESS_KEY_ID`         | If S3      | S3 access key.                                | —       |
 | `AWS_SECRET_ACCESS_KEY`     | If S3      | S3 secret key.                                | —       |
 | `AWS_STORAGE_BUCKET_NAME`   | If S3      | Bucket name.                                  | —       |

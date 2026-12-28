@@ -19,6 +19,7 @@ from adventures.services import day_plan
 from core.geo import make_point
 
 from . import serialization as ser
+from .members import read_file
 
 
 def _seconds(value):
@@ -127,7 +128,7 @@ class DayPlanRestore:
             if gpx_filename:
                 try:
                     activity.gpx_file.save(
-                        gpx_filename, ContentFile(self.archive.read(f'gpx/{gpx_filename}')), save=False
+                        gpx_filename, ContentFile(read_file(self.archive, f'gpx/{gpx_filename}')), save=False
                     )
                     self.summary['gpx_files'] = self.summary.get('gpx_files', 0) + 1
                 except KeyError:
