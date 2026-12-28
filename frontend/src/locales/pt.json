@@ -696,7 +696,9 @@
 		"revoke_error": "Falha ao revogar a chave de API.",
 		"title": "Chaves de API",
 		"usage_middle": "cabeçalho ou como",
-		"usage_prefix": "Use esta chave no"
+		"usage_prefix": "Use esta chave no",
+		"revoke_title": "Revogar “{name}”?",
+		"revoke_confirm": "As aplicações que usam esta chave vão parar de funcionar."
 	},
 	"auth": {
 		"confirm_password": "Confirme a palavra passe",
@@ -1145,7 +1147,8 @@
 		"fetch_failed": "Não pude carregar os seus convites.",
 		"invited_you": "{name} convidou-o a si para “{collection}”",
 		"declined_name": "Convite para “{name}” rejeitado.",
-		"opens_after": "A coleção abre assim que aceite."
+		"opens_after": "A coleção abre assim que aceite.",
+		"joined": "Você juntou-se a “{name}”."
 	},
 	"itinerary": {
 		"add_description": "Adicionar descrição",
@@ -1346,7 +1349,22 @@
 		"day_deleted": "Dia {n} apagado",
 		"delete_day_title": "Apagar Dia {n}?",
 		"first_stop_title": "Onde você vai primeiro?",
-		"trip_wide_empty_read": "Ainda nada aqui."
+		"trip_wide_empty_read": "Ainda nada aqui.",
+		"sorted_by_time": "Dia {n} está em ordem cronológica",
+		"remove_off_day": "Tirar do Dia {n}",
+		"remove_off_day_stays": "Permanece nos outros dias em que está planeado.",
+		"remove_from_collection_hint": "Deixa todo o plano. A própria localização é mantida.",
+		"remove_delete_location_hint": "Também sai de todas as outras coleções onde está.",
+		"day_added_until": "Dia adicionado. A viagem agora acaba em {date}",
+		"delete_day_text_lost": "O seu nome e descrição vai como ela.",
+		"first_stop_or": "Ou comece com",
+		"show_day_on_map": "Mostrar Dia {n} no mapa",
+		"ideas_desc_read": "Localizações e planos que ainda não estão num dia.",
+		"trip_wide_empty": "As notas e as listas de verificação para a viagem completa vão para aqui.",
+		"removed_from_day": "Tirado Dia {n}",
+		"delete_day_copies": "As paragens que estão também planeadas para outro dia permanecem aqui.",
+		"delete_day_move": "{count, plural, one {Mover o seu # item para} other {Mover os seus # items para}}",
+		"first_stop_desc": "Procure um lugar e escolha o seu dia. Pode sempre movê-lo depois."
 	},
 	"locations": {
 		"best_happened_at": "O melhor aconteceu em",
@@ -2159,7 +2177,8 @@
 		"link_off": "Esta ligação não funciona mais",
 		"link_off_text": "Esta expirada ou foi desligada. Peça à pessoa que a enviou uma nova.",
 		"guest_bar": "Partilhado consigo por {name}. Apenas visualizar.",
-		"guest_links_view_only": "Qualquer pessoa com uma ligação de convidado pode ver um plano privado sem ter uma conta. Para deixar alguém edita-lo, convide-o em vez disto."
+		"guest_links_view_only": "Qualquer pessoa com uma ligação de convidado pode ver um plano privado sem ter uma conta. Para deixar alguém edita-lo, convide-o em vez disto.",
+		"invite_instructions": "Eu gostava de convida-lo para “{name}” no AdventureLog. Para permitir encontra-lo, abra {url} e defina “Visibilidade de perfil” para “Utilizadores com sessão iniciada”. Depois diga-me o seu nome de utilizador."
 	},
 	"social_share": {
 		"aspect_landscape": "Paisagem",
@@ -2382,7 +2401,8 @@
 		"not_connected": "Endurain não está ligado",
 		"connected_as": "Ligado como {username}",
 		"api_key": "Chave de API",
-		"api_key_placeholder": "endurain_..."
+		"api_key_placeholder": "endurain_...",
+		"api_key_hint": "No Endurain, Vá a Definições → Segurança → Sessões e acesso → Chaves API e crie uma chave com as atividades:read scope. Precisa do Endurain 0.22 ou mais recente."
 	},
 	"billing": {
 		"page_title": "Faturação & Subscrição",
@@ -2695,7 +2715,9 @@
 		"not_found_description": "Pode ter sido movida ou apagada, ou pode ser privada. Verifique o endereço, ou volte atrás e tente de novo.",
 		"forbidden_description": "Isto pertence a outra pessoa, ou não foi partilhado consigo. Se esperava ter acesso, peça ao dono para partilhar.",
 		"bad_request_description": "Algo no endereço ou na informação enviada não é válido. Volte atrás e tente de novo.",
-		"login_hint": "Se você é administrador, verifique que PUBLIC_SERVER_URL na configuração do frontend consegue alcançar o backend."
+		"login_hint": "Se você é administrador, verifique que PUBLIC_SERVER_URL na configuração do frontend consegue alcançar o backend.",
+		"go_dashboard": "Ir para o painel de controle",
+		"item_not_found_description": "Pode ter sido movido ou apagado, ou pode ser privado."
 	},
 	"activities": {
 		"default_name": "{period} {sport}",
@@ -2751,8 +2773,8 @@
 		"unlink_bulk_intro": "{count, plural, one {Esta localização} other {Estas # localizações}} não vão mais fazer parte de {name}.",
 		"share_note": "Se alguém sair ou for removido, ele mantém a sua própria cópia das localizações que visitou, com as suas visitas.",
 		"picker_hint": "Apenas pessoas nestas viagens desta localização podem ser adicionadas. Elas são notificadas e podem remover-se elas próprias.",
-		"account_left": "{count, plural, one {Você vai deixar # viagem partilhada consigo.} other {Você vai deixar # viagens partilhadas consigo.}}",
-		"privacy_left": "{count, plural, one {Você vai sair de # viagem partilhada consigo.} other {Você vai sair de # viagens partilhadas consigo.}}",
+		"account_left": "{count, plural, one {Você vai deixar # coleção partilhada consigo.} other {Você vai deixar # coleções partilhadas consigo.}}",
+		"privacy_left": "{count, plural, one {Você vai sair de # coleção partilhada consigo.} other {Você vai sair de # coleções partilhadas consigo.}}",
 		"plan_stops": "{count, plural, one {também deixa # paragem no plano de {name}.} other {também deixa # paragens no plano de {name}.}}",
 		"people_copy": "{count, plural, one {# pessoa que viajou lá vai obter a sua própria cópia, com as suas visitas.} other {# pessoas que viajaram lá vão obter as suas próprias cópias, com as suas visitas.}}",
 		"others_uploads": "Isto também apaga {count, plural, one {# foto, ficheiro ou atividade} other {# fotos, ficheiros ou atividades}} que outras pessoas adicionaram a essas visitas.",
@@ -2855,7 +2877,9 @@
 		"been_here_failed": "Não pude carregar as suas localizações.",
 		"last_day_optional": "Último dia (opcional)",
 		"last_day_before_first": "Isto fica antes do primeiro dia",
-		"save_and_add_photos": "Salvar e adicionar fotos"
+		"save_and_add_photos": "Salvar e adicionar fotos",
+		"been_here_none_planned": "Nada na sua lista está a esperar por visita. Procure uma localização onde já esteve antes, ou adicione uma nova.",
+		"none_yet_hint": "Adicione uma para se lembrar de quando foi, com uma classificação e uma nota."
 	},
 	"merge_copies": {
 		"review": "Revisão",
@@ -2893,6 +2917,17 @@
 		"goes_on": "Vai em {day}"
 	},
 	"date_input": {
-		"open_calendar": "Abrir calendário"
+		"open_calendar": "Abrir calendário",
+		"clear_date": "Limpar data",
+		"time": "Hora",
+		"clear_time": "Limpar hora",
+		"pick_time": "Escolher uma hora",
+		"previous_year": "Ano anterior",
+		"next_year": "Ano seguinte",
+		"month": "Mês",
+		"year": "Ano",
+		"previous_month": "Mês anterior",
+		"next_month": "Mês seguinte",
+		"today": "Hoje"
 	}
 }
