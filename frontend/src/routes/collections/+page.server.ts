@@ -102,7 +102,7 @@ export const actions: Actions = {
 			const file = formData.get('file') as File | null | undefined;
 
 			if (!file || file.size === 0) {
-				return fail(400, { message: 'settings.no_file_selected' });
+				return fail(400, { message: 'adventures.no_file_selected' });
 			}
 
 			let csrfToken = await fetchCSRFToken();

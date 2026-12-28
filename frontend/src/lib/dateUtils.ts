@@ -156,7 +156,7 @@ export function validateDateRange(
 		DateTime.fromISO(startDate, { zone: 'utc' }).toMillis() >
 			DateTime.fromISO(endDate, { zone: 'utc' }).toMillis()
 	) {
-		return { valid: false, error: 'adventures.end_before_start' };
+		return { valid: false, error: 'collection.end_before_start' };
 	}
 	return { valid: true };
 }

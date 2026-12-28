@@ -677,6 +677,8 @@
 		"sort_recent": "Newest"
 	},
 	"settings": {
+		"confirmation_required": "Confirm that your data will be replaced before restoring.",
+		"csrf_failed": "The security check failed. Reload the page and try again.",
 		"update_error": "Error updating settings",
 		"settings_page": "Settings",
 		"duplicate_email": "That email is already on your account.",
@@ -1780,6 +1782,7 @@
 		"no_items_found": "No items found",
 		"load_more": "Load more",
 		"immich_error": "Error updating Immich integration",
+		"immich_enabled": "Immich integration enabled successfully!",
 		"immich_disabled": "Immich integration disabled successfully!",
 		"server_url": "Immich Server URL",
 		"api_note": "Note: this must be the URL to the Immich API server so it likely ends with /api unless you have a custom config.",

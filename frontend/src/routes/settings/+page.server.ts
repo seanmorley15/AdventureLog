@@ -212,7 +212,7 @@ export const actions: Actions = {
 			const confirm = formData.get('confirm') as string | null | undefined;
 
 			if (!file || file.size === 0) {
-				return fail(400, { message: 'settings.no_file_selected' });
+				return fail(400, { message: 'adventures.no_file_selected' });
 			}
 
 			if (confirm !== 'yes') {

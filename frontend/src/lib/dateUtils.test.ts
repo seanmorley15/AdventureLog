@@ -148,7 +148,7 @@ describe('validateDateRange', () => {
 	it('rejects an end before the start', () => {
 		const result = validateDateRange('2027-06-02T10:00:00Z', '2027-06-01T10:00:00Z');
 		expect(result.valid).toBe(false);
-		expect(result.error).toBe('adventures.end_before_start');
+		expect(result.error).toBe('collection.end_before_start');
 		expect(validateDateRange('', '2027-06-02T10:00:00Z').error).toBe(
 			'adventures.start_required_for_end'
 		);
@@ -166,7 +166,7 @@ describe('validateLocalRange', () => {
 	it('reads each end in its own zone, so a zone change can make the range valid', () => {
 		// 12:00 in Tokyo is before 18:00 in Tokyo; 12:00 in Los Angeles is 20:00Z, after 09:00Z.
 		expect(validateLocalRange({ ...flight, endZone: 'Asia/Tokyo' })).toBe(
-			'adventures.end_before_start'
+			'collection.end_before_start'
 		);
 		expect(validateLocalRange({ ...flight, endZone: 'America/Los_Angeles' })).toBe('');
 	});
@@ -181,7 +181,7 @@ describe('validateLocalRange', () => {
 	it('compares dates for an all-day range', () => {
 		const stay = { startZone: 'UTC', endZone: 'UTC', allDay: true };
 		expect(validateLocalRange({ ...stay, start: '2027-02-12', end: '2027-02-10' })).toBe(
-			'adventures.end_before_start'
+			'collection.end_before_start'
 		);
 		expect(validateLocalRange({ ...stay, start: '2027-02-12', end: '2027-02-12' })).toBe('');
 	});
