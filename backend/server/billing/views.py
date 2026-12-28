@@ -41,31 +41,19 @@ def _get_billing_email(user):
     return user.email or None
 
 
-def _find_existing_customer_id(billing_email, user_id):
-    if billing_email:
-        try:
-            existing = stripe.Customer.list(email=billing_email, limit=1)
-        except stripe.error.StripeError:
-            existing = None
+def _find_existing_customer_id(user_id):
+    """
+    The Stripe customer made for this user before, if any.
 
-        if existing:
-            existing_data = existing.get("data", [])
-            if existing_data:
-                return existing_data[0].get("id")
-
-    if user_id:
-        try:
-            query = f"metadata['user_id']:'{user_id}'"
-            results = stripe.Customer.search(query=query, limit=1)
-        except stripe.error.StripeError:
-            results = None
-
-        if results:
-            results_data = results.get("data", [])
-            if results_data:
-                return results_data[0].get("id")
-
-    return None
+    Never looked up by email: an address on an account may be unverified, so a match could be
+    somebody else's customer.
+    """
+    try:
+        results = stripe.Customer.search(query=f"metadata['user_id']:'{user_id}'", limit=1)
+    except stripe.error.StripeError:
+        return None
+    customers = results.get("data", [])
+    return customers[0].get("id") if customers else None
 
 
 def _map_stripe_status(stripe_status: str) -> str:
@@ -193,7 +181,7 @@ class CreateCheckoutSessionView(APIView):
         customer_id = subscription.stripe_customer_id
         billing_email = _get_billing_email(request.user)
         if not customer_id:
-            customer_id = _find_existing_customer_id(billing_email, str(request.user.id))
+            customer_id = _find_existing_customer_id(request.user.id)
             if customer_id:
                 subscription.stripe_customer_id = customer_id
                 subscription.save()
