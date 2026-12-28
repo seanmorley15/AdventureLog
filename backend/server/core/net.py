@@ -203,12 +203,45 @@ PublicOnlyAdapter = _adapter_class('PublicOnly', is_public_ip)
 SelfHostedAdapter = _adapter_class('SelfHosted', is_self_hosted_ip)
 
 
-def _session(adapter_class):
+class ResponseTooLarge(requests.exceptions.ConnectionError):
+    """The server sent more than the session accepts. Handled like any other failed fetch."""
+
+
+def _limit_body(max_bytes):
+    """
+    A response hook that reads the body, giving up once it passes ``max_bytes``.
+
+    The bytes are counted as they arrive (and after decompression), because ``Content-Length``
+    is only what the server claims, if it says anything at all.
+    """
+
+    def read(response, *args, **kwargs):
+        body = bytearray()
+        try:
+            for chunk in response.iter_content(64 * 1024):
+                body += chunk
+                if len(body) > max_bytes:
+                    raise ResponseTooLarge(f'Response larger than {max_bytes} bytes', response=response)
+        except BaseException:
+            response.close()
+            raise
+        response._content = bytes(body)  # what ``response.content`` and ``.json()`` return
+        return response
+
+    return read
+
+
+def _session(adapter_class, max_bytes):
     session = requests.Session()
+    session.hooks['response'].append(_limit_body(max_bytes))
     adapter = adapter_class()
     session.mount('http://', adapter)
     session.mount('https://', adapter)
     return session
+
+
+PUBLIC_MAX_BYTES = 20 * 1024 * 1024  # one picture
+SELF_HOSTED_MAX_BYTES = 50 * 1024 * 1024  # a long GPX track, a large library page
 
 
 def public_session():
@@ -217,8 +250,9 @@ def public_session():
 
     Connections are refused unless every address the host name resolves to is public. A
     configured outbound proxy resolves names itself, so requests that use one are not covered.
+    Bodies over ``PUBLIC_MAX_BYTES`` raise ``ResponseTooLarge``.
     """
-    return _session(PublicOnlyAdapter)
+    return _session(PublicOnlyAdapter, PUBLIC_MAX_BYTES)
 
 
 def self_hosted_session():
@@ -226,6 +260,7 @@ def self_hosted_session():
     A requests session for talking to a server the user runs themselves (Immich, Wanderer).
 
     LAN and loopback addresses are allowed; cloud-metadata and link-local ones are not. The
-    check is made on the address actually dialled.
+    check is made on the address actually dialled. Bodies over ``SELF_HOSTED_MAX_BYTES`` raise
+    ``ResponseTooLarge``.
     """
-    return _session(SelfHostedAdapter)
+    return _session(SelfHostedAdapter, SELF_HOSTED_MAX_BYTES)

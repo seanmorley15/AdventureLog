@@ -2,7 +2,7 @@ import logging
 import mimetypes
 import uuid
 from urllib.parse import urljoin
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from typing import List
 
 import requests
@@ -66,7 +66,6 @@ def _download(session, image_url, headers, max_redirects, timeout):
             current_url,
             timeout=timeout,
             headers=headers,
-            stream=True,
             allow_redirects=False,
         )
 
@@ -95,10 +94,6 @@ def _download(session, image_url, headers, max_redirects, timeout):
     if not content_type.startswith("image/"):
         raise ValueError("URL does not point to an image")
 
-    content_length = response.headers.get("Content-Length")
-    if content_length and int(content_length) > 20 * 1024 * 1024:
-        raise ValueError("Image too large (max 20MB)")
-
     ext = mimetypes.guess_extension(content_type) or ".jpg"
     if ext == ".jpe":
         ext = ".jpg"
@@ -109,6 +104,24 @@ def _download(session, image_url, headers, max_redirects, timeout):
         "content_type": content_type,
         "source_url": image_url,
     }
+
+
+def _download_in_batches(urls, batch_size):
+    """
+    Yield ``(url, file_data, error_message)`` in the order of ``urls``, ``batch_size`` at a time, so
+    a long list never has every picture in memory at once.
+    """
+
+    def fetch(url):
+        try:
+            return url, download_remote_image(url), None
+        except Exception as exc:
+            logger.warning("Image import failed for URL %s", url, exc_info=True)
+            return url, None, _public_import_error_message(exc)
+
+    with ThreadPoolExecutor(max_workers=batch_size) as executor:
+        for start in range(0, len(urls), batch_size):
+            yield from executor.map(fetch, urls[start:start + batch_size])
 
 
 def import_remote_images_for_object(
@@ -122,23 +135,6 @@ def import_remote_images_for_object(
     object_id = str(content_object.id)
     image_owner = owner or getattr(content_object, "user", None)
 
-    downloaded_results = []
-    worker_count = max(1, min(max_workers, len(urls)))
-
-    with ThreadPoolExecutor(max_workers=worker_count) as executor:
-        futures = {executor.submit(download_remote_image, url): (i, url) for i, url in enumerate(urls)}
-
-        for future in as_completed(futures):
-            i, url = futures[future]
-            try:
-                file_data = future.result()
-                downloaded_results.append((i, url, file_data, None))
-            except Exception as exc:
-                logger.warning("Image import failed for URL %s", url, exc_info=True)
-                downloaded_results.append((i, url, None, _public_import_error_message(exc)))
-
-    downloaded_results.sort(key=lambda item: item[0])
-
     existing_image_count = ContentImage.objects.filter(content_type=content_type, object_id=object_id).count()
     set_primary_next = existing_image_count == 0
 
@@ -146,7 +142,7 @@ def import_remote_images_for_object(
     results = []
     failed = []
 
-    for _, image_url, file_data, error_message in downloaded_results:
+    for image_url, file_data, error_message in _download_in_batches(urls, max_workers):
         if error_message:
             failure = {"url": image_url, "error": error_message}
             results.append({**failure, "status": "failed"})
