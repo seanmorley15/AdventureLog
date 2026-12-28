@@ -286,3 +286,32 @@ class DeleteAccountProfilePicTestCase(APITestCase):
                 delete_user_account(self.user)
         delete.assert_called_once_with(self.name)
         self.assertFalse(User.objects.filter(pk=self.user.pk).exists())
+
+
+class ProfilePictureNameTests(APITestCase):
+    """GHSA-rq23-j2vj-7wf2: on S3, two uploads of the same name were one file."""
+
+    def test_every_upload_gets_its_own_name(self):
+        from users.models import profile_pic_path
+
+        first, second = profile_pic_path(None, "avatar.webp"), profile_pic_path(None, "avatar.webp")
+        self.assertNotEqual(first, second)
+        self.assertRegex(first, r"^profile-pics/[0-9a-f-]{36}\.webp$")
+
+    def test_deleting_an_account_keeps_a_picture_another_account_uses(self):
+        from users.services.account_deletion import _delete_profile_pic
+
+        leaving = User.objects.create_user(username="leaving", password="testpassword")
+        staying = User.objects.create_user(username="staying", password="testpassword")
+        User.objects.update(profile_pic="profile-pics/avatar.webp")
+        leaving.refresh_from_db()
+
+        with patch.object(leaving.profile_pic.storage, "delete") as delete:
+            with self.captureOnCommitCallbacks(execute=True):
+                _delete_profile_pic(leaving)
+            delete.assert_not_called()
+
+            User.objects.filter(pk=staying.pk).update(profile_pic="")
+            with self.captureOnCommitCallbacks(execute=True):
+                _delete_profile_pic(leaving)
+            delete.assert_called_once_with("profile-pics/avatar.webp")

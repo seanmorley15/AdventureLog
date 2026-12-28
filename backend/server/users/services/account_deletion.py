@@ -70,8 +70,13 @@ def _detach_sharing(user) -> None:
 
 
 def _delete_profile_pic(user) -> None:
-    """Remove the picture file once the deletion commits; a rolled-back deletion keeps it."""
+    """
+    Remove the picture file once the deletion commits; a rolled-back deletion keeps it. A file another
+    account also uses stays (names were not unique before, so on S3 two accounts could share one).
+    """
     if user.profile_pic and user.profile_pic.name:
+        if type(user).objects.filter(profile_pic=user.profile_pic.name).exclude(pk=user.pk).exists():
+            return
         storage, name = user.profile_pic.storage, user.profile_pic.name
         # robust: the account is already gone; a storage error must not turn that into a 500.
         transaction.on_commit(lambda: storage.delete(name), robust=True)

@@ -177,11 +177,16 @@ DATE_FORMAT_CHOICES = (
     ('ymd', 'YYYY-MM-DD'),
 )
 
+def profile_pic_path(instance, filename):
+    """A new name for every upload: with S3, two files of the same name would overwrite each other."""
+    return f"profile-pics/{uuid.uuid4()}.{filename.rsplit('.', 1)[-1]}"
+
+
 class CustomUser(AbstractUser):
     # NULL (not '') so more than one user can exist without an email.
     # PostgreSQL unique constraints treat NULL as distinct.
     email = models.EmailField(unique=True, null=True, blank=True)
-    profile_pic = ResizedImageField(force_format="WEBP", quality=75, null=True, blank=True, upload_to='profile-pics/')
+    profile_pic = ResizedImageField(force_format="WEBP", quality=75, null=True, blank=True, upload_to=profile_pic_path)
     uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     # Who can see the profile and find this user to share with (#1226). ``public_profile``
     # mirrors ``profile_visibility == public`` for clients that only know the old switch.
