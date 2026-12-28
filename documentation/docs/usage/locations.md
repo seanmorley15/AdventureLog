@@ -8,7 +8,7 @@ A **location** is a place: somewhere you've been, or somewhere you want to go. L
 
 Open a location to see its own page, with tabs for an overview, its visits, a map, and its photos and files.
 
-<AppShot name="location" />
+<AppShot name="place" />
 
 | On a location | What it is |
 | ---------- | ---------- |

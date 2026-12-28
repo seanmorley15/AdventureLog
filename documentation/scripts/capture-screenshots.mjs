@@ -15,8 +15,10 @@
  *   docs    the docs homepage set  -> optimize-images.sh shots <dir>
  *   readme  the GitHub README set  -> optimize-images.sh readme <dir>
  *   all     both (names that overlap are captured once)
- * SHOT_ONLY=a,b limits the run to those shots. SHOT_TRIP_ID skips the trip name lookup. Extra knobs for the README set: SHOT_COUNTRY (ISO code for the regions
- * shot, default jp), SHOT_SAT_VIEW (map query for the satellite shot) and
+ * SHOT_ONLY=a,b limits the run to those shots, and SHOT_THEME=light or dark to
+ * one theme. SHOT_TRIP_ID skips the trip name lookup. Extra knobs for the
+ * README set: SHOT_COUNTRY (ISO code for the regions shot, default jp),
+ * SHOT_SAT_VIEW (map query for the satellite shot) and
  * SHOT_SAT_TILT (pixels dragged to pitch the camera, negative tilts the other way).
  *
  * The trip and place are looked up by name, so any account works as long as
@@ -24,7 +26,9 @@
  *
  * Headless Chromium on a bare Linux box has no emoji font and an odd default
  * UI font, so the script loads Noto Color Emoji and Inter as web fonts from
- * documentation/node_modules. The app itself is not modified.
+ * documentation/node_modules. The app itself is not modified. Map labels in
+ * scripts such as Korean or Hindi still need system fonts, or they show as
+ * boxes: point FONTCONFIG_FILE at a config that includes some.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -134,10 +138,33 @@ await loginCtx.close();
 /** name, path, settle time in ms, optional step before the capture */
 const showMap = async (page) => {
   await page
-    .getByRole("button", { name: /Show Map/ })
+    .getByRole("button", { name: /show map/i })
     .first()
     .click();
   await page.waitForTimeout(7000);
+};
+
+/** The plan opens at the wanted day, without the reminder a finished trip shows above it. */
+const DAY = process.env.SHOT_DAY ?? "3";
+const showDay = async (page) => {
+  const dismiss = page.getByRole("button", { name: "Dismiss", exact: true });
+  if (await dismiss.count()) await dismiss.first().click();
+  // Photos above the day have loaded by now and moved it: put it back under the page header.
+  await page
+    .getByRole("button", { name: `Show Day ${DAY} on the map`, exact: true })
+    .first()
+    .evaluate((el) => {
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: top - 220, behavior: "instant" });
+    });
+  await page.waitForTimeout(6000);
+};
+
+/** A month with nothing in it offers the nearest one that has something. */
+const showBusyMonth = async (page) => {
+  const nearest = page.getByRole("status").getByRole("button");
+  if (await nearest.count()) await nearest.first().click();
+  await page.waitForTimeout(1500);
 };
 
 const catalog = {
@@ -147,12 +174,13 @@ const catalog = {
   // Open the plan on a day with stops, not the trip-wide notes at the top.
   trip: [
     "trip",
-    `/collections/${tripId}?day=${process.env.SHOT_DAY ?? 3}`,
+    `/collections/${tripId}?day=${DAY}`,
     8000,
+    showDay,
   ],
   map: ["map", "/map?lat=28&lng=35&zoom=2.4", 8000],
   world: ["world", "/worldtravel", 4000, showMap],
-  calendar: ["calendar", "/calendar", 5000],
+  calendar: ["calendar", "/calendar", 5000, showBusyMonth],
   dashboard: ["dashboard", "/dashboard", 5000],
   // README-only shots
   "trip-stats": ["trip-stats", `/collections/${tripId}?view=stats`, 6000],
@@ -208,7 +236,10 @@ const shots = sets[SET]
   .filter((name) => !only || only.includes(name))
   .map((name) => catalog[name]);
 
-for (const theme of ["light", "dark"]) {
+const themes = process.env.SHOT_THEME
+  ? [process.env.SHOT_THEME]
+  : ["light", "dark"];
+for (const theme of themes) {
   fs.mkdirSync(path.join(out, theme), { recursive: true });
   const ctx = await context(theme, session);
   const page = await ctx.newPage();
