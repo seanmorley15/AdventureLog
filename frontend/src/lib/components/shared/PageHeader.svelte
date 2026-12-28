@@ -27,6 +27,8 @@
 		actions?: Snippet;
 		/** One row of controls under the title: tabs or a search field. */
 		children?: Snippet;
+		/** Read by the page: how tall the header is now. */
+		height?: number;
 	}
 
 	let {
@@ -39,7 +41,8 @@
 		stats = [],
 		backdrop,
 		actions,
-		children
+		children,
+		height = $bindable(0)
 	}: Props = $props();
 </script>
 
@@ -48,6 +51,7 @@
 </svelte:head>
 
 <header
+	bind:offsetHeight={height}
 	class="relative border-b border-base-300 bg-base-100 px-4 py-2 sm:px-6 sm:py-4 lg:sticky lg:top-(--navbar-height) lg:z-20"
 >
 	{#if backdrop}{@render backdrop()}

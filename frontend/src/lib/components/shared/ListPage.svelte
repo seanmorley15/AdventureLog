@@ -48,10 +48,13 @@
 	}: Props = $props();
 
 	let drawerOpen = $state(false);
+	/** Shared with the page as `--page-header-height`, for what sticks below the header on wide screens. */
+	let headerHeight = $state(0);
 	let drawer: FilterDrawer | undefined = $state();
 </script>
 
 <div
+	style:--page-header-height="{headerHeight}px"
 	class="group/list min-h-[calc(100dvh-var(--navbar-height)-var(--dock-h))] bg-gradient-to-br from-base-200 via-base-100 to-base-200"
 >
 	<FilterDrawer
@@ -62,7 +65,16 @@
 		onClear={onClearFilters}
 		{filters}
 	>
-		<PageHeader {title} {trail} {icon} {image} {subtitle} {stats} children={controls}>
+		<PageHeader
+			{title}
+			{trail}
+			{icon}
+			{image}
+			{subtitle}
+			{stats}
+			children={controls}
+			bind:height={headerHeight}
+		>
 			{#snippet actions()}
 				{@render headerActions?.()}
 				<!-- Beside the list on wide screens, but after it for the keyboard: there this shows on

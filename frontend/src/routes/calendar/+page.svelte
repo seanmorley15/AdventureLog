@@ -360,4 +360,17 @@
 	.calendar-page :global(.ec-day-grid .ec-body .ec-day) {
 		min-height: max(4.5rem, calc((100dvh - 24rem) / 5));
 	}
+
+	/* The arrows and the month's name stay in reach in a long month: below the navbar, and on wide
+	   screens below the page header, which sticks there too. */
+	.calendar-page :global(.ec-toolbar) {
+		position: sticky;
+		top: var(--navbar-height);
+		z-index: 5;
+	}
+	@media (width >= 64rem) {
+		.calendar-page :global(.ec-toolbar) {
+			top: calc(var(--navbar-height) + var(--page-header-height));
+		}
+	}
 </style>

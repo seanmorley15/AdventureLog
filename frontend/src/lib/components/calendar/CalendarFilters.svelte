@@ -74,8 +74,8 @@
 	<SegmentedControl
 		label={$t('calendar.timezone_display')}
 		options={[
-			{ value: 'event', label: $t('calendar.event timezone') },
-			{ value: 'local', label: $t('calendar.your timezone') }
+			{ value: 'event', label: $t('collections.event_timezone') },
+			{ value: 'local', label: $t('collections.local_timezone') }
 		]}
 		value={timezoneMode}
 		onChange={(mode) => (timezoneMode = mode)}
