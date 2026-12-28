@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeHref } from '#lib/html-sanitize.js';
 	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { t } from 'svelte-i18n';
 	import type { Note, User } from '#lib/types.js';
@@ -51,7 +52,7 @@
 				{#each links as link}
 					<a
 						class="badge badge-outline gap-1 hover:badge-primary"
-						href={link}
+						href={safeHref(link)}
 						target="_blank"
 						rel="noopener noreferrer"
 					>

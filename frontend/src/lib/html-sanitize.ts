@@ -83,6 +83,11 @@ export function isSafeUrl(href: string | null | undefined): boolean {
 	return SAFE_URL_SCHEMES.has(scheme[1].toLowerCase());
 }
 
+/** A record's link for an `href`, or undefined (no link) when it is not safe to open. */
+export function safeHref(link: string | null | undefined): string | undefined {
+	return link && isSafeUrl(link) ? link : undefined;
+}
+
 /** Raster images inlined as base64 (charts pasted into a note). SVG is left out: it can script. */
 const DATA_IMAGE = /^data:image\/(png|jpe?g|gif|webp|avif|bmp);base64,[a-z0-9+/=\s]+$/i;
 

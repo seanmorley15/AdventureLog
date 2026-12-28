@@ -107,9 +107,29 @@ export function backendApiUrl(path: string, search = ''): string {
 	return `${endpoint}${slashPath}${query ? (query.startsWith('?') ? query : `?${query}`) : ''}`;
 }
 
+/**
+ * Whether a request could be a plain HTML form sent with someone's sign-in cookie. This proxy adds the
+ * CSRF token itself, so a form on any page of this site would pass Django's check, and allauth reads
+ * JSON out of a `text/plain` body. The app sends JSON or multipart. A client with an API key has no
+ * session cookie and may send what it likes.
+ */
+export function isPlainFormPost(request: Request, sessionId: string | undefined): boolean {
+	if (!sessionId || request.method === 'GET' || request.method === 'HEAD') return false;
+	const type = (request.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+	return type === 'text/plain' || type === 'application/x-www-form-urlencoded';
+}
+
 /** Forward a browser request under `/api/` to the same path on Django. */
 export async function proxyToDjango(event: RequestEvent) {
 	const { url, params, request, fetch, cookies } = event;
+	const sessionId = cookies.get('sessionid');
+	if (isPlainFormPost(request, sessionId)) {
+		return Response.json(
+			{ detail: 'Send JSON or multipart form data.', code: 'unsupported_media_type' },
+			{ status: 415 }
+		);
+	}
+
 	const path = params.path as string;
 	let targetUrl = `${getServerEndpoint()}/api/${path}`;
 	if (needsTrailingSlash(path)) {
@@ -137,7 +157,6 @@ export async function proxyToDjango(event: RequestEvent) {
 		);
 	}
 
-	const sessionId = cookies.get('sessionid');
 	// Someone who opened a guest link has no session; the link's token rides along instead.
 	const guestToken = cookies.get(GUEST_COOKIE);
 	const isUnsafe = request.method !== 'GET' && request.method !== 'HEAD';

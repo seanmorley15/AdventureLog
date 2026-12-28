@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeHref } from '#lib/html-sanitize.js';
 	import { run } from 'svelte/legacy';
 
 	import { createEventDispatcher } from 'svelte';
@@ -531,7 +532,7 @@
 
 				{#if location.link}
 					<a
-						href={location.link}
+						href={safeHref(location.link)}
 						target="_blank"
 						rel="noopener noreferrer"
 						class="btn btn-ghost btn-sm gap-2 justify-start w-full"

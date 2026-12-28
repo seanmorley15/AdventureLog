@@ -41,9 +41,11 @@ export type MediaUsage = {
 	limit_bytes: number | null;
 	images_bytes: number;
 	attachments_bytes: number;
+	activities_bytes: number;
 	profile_pics_bytes: number;
 	images_files: number;
 	attachments_files: number;
+	activities_files: number;
 	profile_pics_files: number;
 };
 

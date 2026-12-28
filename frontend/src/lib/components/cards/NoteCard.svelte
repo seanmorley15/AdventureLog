@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeHref } from '#lib/html-sanitize.js';
 	import { t } from 'svelte-i18n';
 	import { addToast } from '#lib/toasts.js';
 	import type { Collection, Note, User } from '#lib/types.js';
@@ -233,7 +234,7 @@
 					{#each note.links.slice(0, 2) as link}
 						<a
 							class="badge badge-ghost badge-sm gap-1 transition-colors hover:badge-primary"
-							href={link}
+							href={safeHref(link)}
 							target="_blank"
 							rel="noopener noreferrer"
 						>

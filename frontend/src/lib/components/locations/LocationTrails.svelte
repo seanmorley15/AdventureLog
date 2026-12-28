@@ -1,5 +1,6 @@
 <!-- The trails of a location: links to other services, or from Wanderer. -->
 <script lang="ts">
+	import { safeHref } from '#lib/html-sanitize.js';
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { page } from '$app/state';
@@ -345,7 +346,7 @@
 							<!-- External Link -->
 							{#if trail.link}
 								<a
-									href={trail.link}
+									href={safeHref(trail.link)}
 									target="_blank"
 									rel="noopener noreferrer"
 									class="text-xs mb-3 break-all block underline"

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeHref } from '#lib/html-sanitize.js';
 	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import type { Collection, Note, User } from '#lib/types.js';
 	import { createEventDispatcher } from 'svelte';
@@ -243,7 +244,7 @@
 							{#each newNote.links as link (link)}
 								<li class="flex items-center gap-2 py-1.5">
 									<a
-										href={link}
+										href={safeHref(link)}
 										class="link link-primary min-w-0 flex-1 truncate text-sm"
 										target="_blank"
 										rel="noopener noreferrer">{link.split('//')[1] ?? link}</a

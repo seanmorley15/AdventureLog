@@ -50,9 +50,11 @@
 				limit_bytes: null,
 				images_bytes: 0,
 				attachments_bytes: 0,
+				activities_bytes: 0,
 				profile_pics_bytes: 0,
 				images_files: 0,
 				attachments_files: 0,
+				activities_files: 0,
 				profile_pics_files: 0
 			} as MediaUsage)
 	);

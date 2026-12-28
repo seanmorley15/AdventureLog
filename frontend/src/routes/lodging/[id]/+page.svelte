@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeHref } from '#lib/html-sanitize.js';
 	import type { Lodging } from '#lib/types.js';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
@@ -338,7 +339,7 @@
 						{#if lodging.link}
 							<DetailFact label={$t('adventures.link')} icon={OpenInNew}>
 								<a
-									href={lodging.link}
+									href={safeHref(lodging.link)}
 									target="_blank"
 									rel="noopener noreferrer"
 									class="link link-primary break-all"

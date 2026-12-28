@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeHref } from '#lib/html-sanitize.js';
 	import { numberLabel } from '#lib/transportation.js';
 	import { t } from 'svelte-i18n';
 	import { page } from '$app/state';
@@ -355,7 +356,7 @@
 					<li>
 						<a
 							class="link link-primary break-all text-sm"
-							href={link}
+							href={safeHref(link)}
 							target="_blank"
 							rel="noopener noreferrer">{link}</a
 						>
@@ -385,7 +386,7 @@
 		{#if (entry.kind === 'location' || (entry.kind === 'lodging' && !entry.continued)) && entry.object.link}
 			<a
 				class="btn btn-outline btn-sm gap-1"
-				href={entry.object.link}
+				href={safeHref(entry.object.link)}
 				target="_blank"
 				rel="noopener noreferrer"
 			>

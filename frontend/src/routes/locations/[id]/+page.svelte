@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeHref } from '#lib/html-sanitize.js';
 	import { canOpenProfile } from '#lib/profiles.js';
 	import { duplicateErrorMessage } from '#lib/location-duplicate.js';
 	import { tick, untrack } from 'svelte';
@@ -1181,7 +1182,7 @@
 						{#if adventure.link}
 							<DetailFact label={$t('adventures.link')} icon={LinkVariant}>
 								<a
-									href={adventure.link}
+									href={safeHref(adventure.link)}
 									class="link link-primary break-all"
 									target="_blank"
 									rel="noopener noreferrer"

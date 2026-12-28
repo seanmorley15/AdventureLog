@@ -18,6 +18,7 @@
 	import MapCheck from '~icons/mdi/map-check-outline';
 	import Paperclip from '~icons/mdi/paperclip';
 	import Restore from '~icons/mdi/backup-restore';
+	import Run from '~icons/mdi/run';
 
 	interface Props {
 		mediaUsage: MediaUsage;
@@ -40,6 +41,7 @@
 	const parts = $derived([
 		{ icon: Image, label: $t('adventures.images'), bytes: mediaUsage.images_bytes },
 		{ icon: Paperclip, label: $t('adventures.attachments'), bytes: mediaUsage.attachments_bytes },
+		{ icon: Run, label: $t('settings.activities'), bytes: mediaUsage.activities_bytes },
 		{ icon: AccountIcon, label: $t('auth.profile_picture'), bytes: mediaUsage.profile_pics_bytes }
 	]);
 

@@ -6748,9 +6748,12 @@ export interface components {
             total_bytes: number;
             images_bytes: number;
             attachments_bytes: number;
+            /** @description Activity tracks. */
+            activities_bytes: number;
             profile_pics_bytes: number;
             images_files: number;
             attachments_files: number;
+            activities_files: number;
             profile_pics_files: number;
             /** @description The storage limit for the account, or null when there is none. */
             limit_bytes: number | null;
@@ -8039,6 +8042,8 @@ export interface components {
             trails_skipped: number;
             activities: number;
             gpx_files: number;
+            /** @description Attachments and tracks left out because their file type cannot be uploaded. */
+            files_skipped: number;
             itinerary_items: number;
         };
         ReverseGeocode: {
