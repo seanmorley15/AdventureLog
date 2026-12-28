@@ -31,7 +31,7 @@ const links = [
       </nav>
 
       <p class="al-site-footer__copy">
-        © 2023–2026 Sean Morley · Open source under
+        © 2023–2027 Sean Morley · Open source under
         <a
           href="https://github.com/seanmorley15/AdventureLog/blob/main/LICENSE"
           target="_blank"

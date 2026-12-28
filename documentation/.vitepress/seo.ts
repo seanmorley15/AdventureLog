@@ -409,6 +409,11 @@ export const pageSeo: Record<string, PageSeo> = {
       "ALLOW_PUBLIC_ACCESS",
     ],
   },
+  "docs/changelogs/v0-14-1.md": {
+    description:
+      "AdventureLog v0.14.1 Torneträsk release: visits with travelers, photos, ratings and costs, a redesign that works better on phones, bug fixes, and security updates.",
+    keywords: ["AdventureLog v0.14.1 changelog", "Torneträsk release"],
+  },
   "docs/changelogs/v0-14-0.md": {
     description:
       "AdventureLog v0.14.0 Abisko release: day-by-day trip planning, rebuilt sharing with roles and guest links, comments, the printable Trip Book, and a documented API.",
