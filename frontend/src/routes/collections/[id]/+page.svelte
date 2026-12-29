@@ -1410,8 +1410,12 @@
 						</p>
 						<!-- Alone on a trip, your own picture says nothing. -->
 						{#if (collection.collaborators?.length ?? 0) > 1}
-							<div class="flex gap-1">
-								{#each collection.collaborators ?? [] as person (person.uuid)}
+							{@const people = collection.collaborators ?? []}
+							{@const shown = people.slice(0, people.length > 7 ? 6 : 7)}
+							{@const others = people.slice(shown.length)}
+							{@const otherNames = others.map(collaboratorDisplayName).join(', ')}
+							<div class="flex items-center gap-1">
+								{#each shown as person (person.uuid)}
 									{#if canOpenProfile(person, data.user)}
 										<a href={`/profile/${person.username}`} title={collaboratorLabel(person)}>
 											{@render collaboratorAvatar(person)}
@@ -1422,6 +1426,20 @@
 										</div>
 									{/if}
 								{/each}
+								{#if others.length > 0 && canDo('share')}
+									<button
+										type="button"
+										class="btn btn-ghost btn-xs"
+										title={otherNames}
+										onclick={() => openShareSheet('people')}
+									>
+										+{others.length}
+									</button>
+								{:else if others.length > 0}
+									<span class="px-1 text-xs text-base-content/70" title={otherNames}>
+										+{others.length}
+									</span>
+								{/if}
 							</div>
 						{/if}
 					</div>
