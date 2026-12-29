@@ -1030,7 +1030,8 @@
 			"forest": "Floresta",
 			"light": "Claro",
 			"night": "Noite",
-			"northernLights": "Luzes do Norte"
+			"northernLights": "Luzes do Norte",
+			"system": "Sistema"
 		},
 		"users": "Usuários",
 		"navigation": "Navegação",
@@ -1038,7 +1039,18 @@
 		"mobile_login": "Login móvel",
 		"billing": "Pagamento",
 		"access_paused": "Acesso interrompido",
-		"trial_days_left": "Período de teste: {days} dias restantes"
+		"trial_days_left": "Período de teste: {days} dias restantes",
+		"theme_not_saved": "Não foi possível salvar o tema.",
+		"home": "Home",
+		"loading": "Carregando página",
+		"account_menu": "Conta",
+		"language_and_theme": "Idioma e tema",
+		"view_profile": "Visualizar perfil",
+		"find_people": "Encontrar pessoas",
+		"discord": "Discord",
+		"skip_to_content": "Pular para o conteúdo",
+		"add_visited_hint": "Anotar uma visita a um local",
+		"add_location": "Salvar um local"
 	},
 	"notes": {
 		"content": "Conteúdo",
@@ -1996,7 +2008,14 @@
 		"importing": "Importando em segundo plano.",
 		"failed": "A tarefa falhou.",
 		"timeout": "Isso está demorando um pouco. Ela continua rodando no servidor, então volte mais tarde.",
-		"download_ready": "O seu arquivo está pronto."
+		"download_ready": "O seu arquivo está pronto.",
+		"recent_exports": "Exportações recentes",
+		"recent_exports_desc": "Arquivos que você exportou recentemente ficam disponíveis para download por um tempo.",
+		"download": "Download",
+		"expires_on": "Disponível até {date}",
+		"kind_account_export": "Backup da conta",
+		"kind_collection_archive": "Arquivo de coleções",
+		"kind_collection_pdf": "PDF de coleções"
 	},
 	"pdf_export": {
 		"title_trip": "Livro da viagem",
