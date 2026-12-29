@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timezone as dt_timezone
+from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 
@@ -25,6 +26,14 @@ def aware_utc_from_date_and_time(value: date, time_value: time) -> datetime:
     combined = datetime.combine(value, time_value)
     return timezone.make_aware(combined, dt_timezone.utc)
 
+def utc_to_timezone_date_and_time(value: datetime | None, tz: str | None = None) -> datetime:
+    """Build a UTC-aware datetime from a naive datetime and return it in specified time zone."""
+    if value is None:
+        return False
+    utc_value = ensure_aware_utc(value)
+    if tz is None:
+        return utc_value
+    return utc_value.astimezone(ZoneInfo(tz))
 
 def is_midnight_utc(value: datetime | None) -> bool:
     if value is None:

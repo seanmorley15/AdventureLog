@@ -11,6 +11,7 @@ from core.dates import (
     is_end_of_day_utc,
     is_midnight_utc,
     normalize_all_day_visit_dates,
+    utc_to_timezone_date_and_time,
 )
 
 
@@ -39,6 +40,12 @@ class DatetimeUtilsTests(SimpleTestCase):
 
         self.assertTrue(timezone.is_aware(aware))
         self.assertEqual(aware.time(), time(9, 30))
+
+    def test_utc_to_timezone_date_and_time(self):
+        aware = utc_to_timezone_date_and_time(datetime(2026, 7, 7, 9, 30), "America/New_York")
+
+        self.assertTrue(timezone.is_aware(aware))
+        self.assertEqual(aware.time(), time(5, 30))
 
     def test_is_midnight_and_end_of_day_helpers(self):
         start = aware_utc_from_date(date(2026, 7, 7))

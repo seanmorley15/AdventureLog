@@ -7,6 +7,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import List, Optional
 from reportlab.platypus import Paragraph
+
+from core.dates import utc_to_timezone_date_and_time
 from .fonts import pdf_markup
 
 
@@ -85,6 +87,7 @@ def format_datetime(dt: Optional[datetime], tz_name: Optional[str] = None) -> st
     """"Jun 5, 2026" at midnight, else "Jun 5, 2026 3:00 PM (Europe/Paris)"."""
     if not dt:
         return ''
+    dt = utc_to_timezone_date_and_time(dt, tz_name)
     day = f'{dt:%b} {dt.day}, {dt.year}'
     if dt.hour == 0 and dt.minute == 0 and dt.second == 0:
         return day

@@ -8,6 +8,7 @@ from typing import Any, List, Optional, Sequence, Tuple
 
 from reportlab.platypus import Image, KeepTogether, Paragraph, Spacer, Table, TableStyle
 
+from core.dates import utc_to_timezone_date_and_time
 from core.formatting import format_short_date
 
 from .fonts import escape_xml, pdf_markup, renderable_icon
@@ -332,17 +333,39 @@ def entry_table(
 
 def entry_time(model: str, obj: Any, item=None) -> Tuple[str, str]:
     """The time shown to the left of an entry, and a word under it."""
-    start = clock(getattr(item, 'start_time', None)) if item else ''
-    end = clock(getattr(item, 'end_time', None)) if item else ''
+    start_time = getattr(item, 'start_time', None)
+    end_time = getattr(item, 'end_time', None)
+    start_dt = None
+    start_tz = None
+    end_dt = None
+    end_tz = None
     if model == 'transportation':
-        if not start and obj.date and (obj.date.hour or obj.date.minute):
-            start = clock(obj.date.time())
-        if not end and obj.end_date and (obj.end_date.hour or obj.end_date.minute):
-            end = clock(obj.end_date.time())
+        start_dt = obj.date
+        start_tz = obj.start_timezone
+        end_dt = obj.end_date
+        end_tz = obj.end_timezone
+    elif model == 'lodging':
+        start_dt = obj.check_in
+        start_tz = obj.timezone
+    if start_dt:
+        if start_time:
+            start_dt.hour = start_time.hour
+            start_dt.minute = start_time.minute
+        start_dt = utc_to_timezone_date_and_time(start_dt, start_tz)
+        if start_dt.hour or start_dt.minute:
+            start_time = start_dt.time()
+    if end_dt:
+        if end_time:
+            end_dt.hour = end_time.hour
+            end_dt.minute = end_time.minute
+        end_dt = utc_to_timezone_date_and_time(end_dt, end_tz)
+        if end_dt.hour or end_dt.minute:
+            end_time = end_dt.time()
+    start = clock(start_time)
+    end = clock(end_time)
+    if model == 'transportation':
         return start, (f'arrives {end}' if end else '')
     if model == 'lodging':
-        if not start and obj.check_in and (obj.check_in.hour or obj.check_in.minute):
-            start = clock(obj.check_in.time())
         return start, 'check-in' if start else ''
     return start, (f'until {end}' if end else '')
 
