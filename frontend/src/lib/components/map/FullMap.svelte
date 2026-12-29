@@ -17,7 +17,7 @@
 </script>
 
 <script lang="ts">
-	import { createEventDispatcher, onMount, untrack } from 'svelte';
+	import { createEventDispatcher, onDestroy, onMount, untrack } from 'svelte';
 	import { CircleLayer, GeoJSON, MapEvents, MapLibre, MarkerLayer } from 'svelte-maplibre';
 	import type { ClusterOptions, LayerClickInfo } from 'svelte-maplibre';
 	import type { MapMouseEvent } from 'maplibre-gl';
@@ -167,19 +167,21 @@
 		dispatch('mapClick', e);
 	}
 
-	// On a small map the full credits cover the pins, so they fold into their (i) button after a few
-	// seconds, as they do by themselves once the map is dragged.
+	// The credits fold into their (i) button five seconds after the map has loaded, or once it is
+	// dragged. They may not start folded: OpenStreetMap asks that they are seen first (its
+	// Attribution Guidelines).
 	const CREDITS_MS = 5000;
-	const SMALL_MAP_PX = 640;
-	$effect(() => {
-		const root = mapRootEl;
-		if (!map || !root) return;
-		const timer = setTimeout(() => {
-			if (root.clientWidth > SMALL_MAP_PX) return;
-			root.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+	let creditsTimer: ReturnType<typeof setTimeout> | undefined;
+	onDestroy(() => clearTimeout(creditsTimer));
+
+	function handleLoad(loadedMap: unknown) {
+		creditsTimer = setTimeout(() => {
+			mapRootEl
+				?.querySelector('.maplibregl-ctrl-attrib')
+				?.classList.remove('maplibregl-compact-show');
 		}, CREDITS_MS);
-		return () => clearTimeout(timer);
-	});
+		dispatch('load', loadedMap);
+	}
 
 	function handleMapMove() {
 		if (!map) return;
@@ -326,11 +328,12 @@
 		style={resolvedStyle}
 		class="{mapClass} fullmap-map"
 		standardControls={false}
+		attributionControl={{ compact: true }}
 		zoomLevelsToOverscale={null}
 		{zoom}
 		{center}
 		{bounds}
-		onload={(loadedMap) => dispatch('load', loadedMap)}
+		onload={handleLoad}
 		onerror={(error) => dispatch('error', error)}
 	>
 		<!-- Features are keyed by ``properties.id``, not ``generateId``: that numbers the first one 0,

@@ -1299,6 +1299,7 @@
 		"nearby_controls": "Explore nearby",
 		"zoom_in": "Zoom in",
 		"zoom_out": "Zoom out",
+		"reset_north": "Point the map north",
 		"locate_me": "Find my location",
 		"enter_fullscreen": "Enter fullscreen",
 		"exit_fullscreen": "Exit fullscreen",
