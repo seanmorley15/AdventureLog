@@ -110,7 +110,7 @@
 		<div
 			bind:this={results}
 			tabindex="-1"
-			class="grid scroll-mt-20 grid-cols-1 gap-4 outline-none sm:grid-cols-2 sm:gap-6 xl:grid-cols-3 2xl:grid-cols-4"
+			class="grid scroll-mt-56 grid-cols-1 gap-4 outline-none sm:grid-cols-2 sm:gap-6 xl:grid-cols-3 2xl:grid-cols-4"
 		>
 			{#each users as user (user.uuid)}
 				<UserCard {user} />
