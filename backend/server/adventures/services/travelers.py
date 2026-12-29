@@ -182,7 +182,8 @@ def set_travelers(visit, users, actor, fresh=False, collection=None):
     someone already there.
 
     Everyone added must be a candidate for ``actor`` (``candidates``; within ``collection`` when
-    logging from a trip), or ``traveler_not_allowed``. Travelers who are not candidates for them
+    logging from a trip), or ``traveler_not_allowed``, and outside a trip the visit must be on the dates
+    of one they share (``visit_access.ensure_travelers_share_trip_dates``). Travelers who are not candidates for them
     (they left the trip, or are on another trip ``actor`` is not on) stay on the visit untouched:
     only they can remove themselves.
     Anyone may add people, but only the location owner and whoever marked the visit (``created_by``)
@@ -211,6 +212,10 @@ def set_travelers(visit, users, actor, fresh=False, collection=None):
         )
     already = set() if fresh else set(existing)
     added = [u for pk, u in wanted.items() if pk not in already]
+    if collection is None:
+        from adventures.services.visit_access import ensure_travelers_share_trip_dates
+
+        ensure_travelers_share_trip_dates(actor, visit, added)
     visit.travelers.set(final)
     mark_regions_for_travelers(visit.location)
     notifications.travelers_added(visit, added, actor, collection)

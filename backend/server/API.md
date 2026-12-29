@@ -405,6 +405,11 @@ Visits say who was there. A visit has `travelers` (people: `uuid`, `username`, n
   to an existing visit on the same dates only when that visit is this trip's or has no trip, so the same place on
   two overlapping trips makes two visits. _(Changed 2026-12-10: a visit belonged to a trip only through the
   itinerary item that logged it, so removing the stop could hide it from the other travelers.)_
+- **You add someone within a trip you share.** Adding anyone but yourself to a visit needs its dates to fit in one
+  collection that holds the location and that you are both on, whoever owns the location; one without dates sets no
+  limit. Otherwise `400` `visit_outside_trip`, with a `detail` naming the
+  person and the dates. Moving the visit to other days checks everyone on it the same way. Visits from before the
+  rule keep their travelers. _(Added 2026-12-29.)_
 
 | Endpoint                                                            | What it does                                                                                                                                                                                                                               |
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

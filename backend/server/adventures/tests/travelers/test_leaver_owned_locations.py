@@ -173,16 +173,13 @@ class LeaverOwnedLocationTests(TempMedia, TravelerTestBase):
         self.assertEqual(self.names(Location.objects.get(user=self.viewer, name='Cabin').visits.get()), ['viewer'])
 
     def test_someone_named_from_the_leavers_own_trip_keeps_a_visit_they_can_reach(self):
-        # Fred is in the editor's own trip, not this one; the editor (who owns the Cabin) put him on a
-        # visit this trip marked. The visit stays with the trip, and Fred gets his own copy.
+        # Fred is in the editor's own trip, not this one, but is on a visit this trip marked (from before
+        # people were held to the dates of a trip they share). The visit stays with the trip, and Fred
+        # gets a copy of his own.
         fred = make_user('fred')
         self.mine.shared_with.add(fred)
         marked = self.visit([self.viewer], june(2), location=self.cabin, collection=self.trip, notes='Kayaks')
-        self.as_user(self.editor)
-        response = self.client.patch(
-            f'/api/visits/{marked.id}/', {'traveler_uuids': [str(self.viewer.uuid), str(fred.uuid)]}, format='json'
-        )
-        self.assertEqual(response.status_code, 200, response.content)
+        marked.travelers.add(fred)
         self._leave()
         copy = self._assert_handed_over()
 

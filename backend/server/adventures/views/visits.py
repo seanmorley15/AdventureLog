@@ -30,6 +30,7 @@ from adventures.services.visited import ensure_not_in_future, resolve_visit_zone
 from adventures.services.visit_access import (
     ensure_can_change_visit,
     ensure_can_move_trip_visit,
+    ensure_travelers_share_trip_dates,
     ensure_visit_in_trip_dates,
     readable_visits_q,
 )
@@ -215,11 +216,17 @@ class VisitViewSet(ConditionalWritesMixin, ClientIdsMixin, viewsets.ModelViewSet
             )
 
         dates_moved = any(dates[field] != getattr(instance, field) for field in dates)
+        old_days = visit_local_dates(instance.start_date, instance.end_date, instance.timezone)
         with transaction.atomic():
             visit = serializer.save()
             people = serializer.validated_data.get('traveler_uuids')
             if people is not None:
                 travelers.set_travelers(visit, people, self.request.user)
+            # A trip's visit is held to its trip's dates above; any other to those shared with its people.
+            if visit.collection_id is None and old_days != visit_local_dates(
+                visit.start_date, visit.end_date, visit.timezone
+            ):
+                ensure_travelers_share_trip_dates(self.request, visit, visit.travelers.all())
             if dates_moved:
                 # Its stop follows it to the new day.
                 move_stop_to_visit(visit)

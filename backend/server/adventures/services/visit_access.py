@@ -27,11 +27,13 @@ it is a 403 ``visit_not_editable``.
 Someone who reaches a place only through trips adds or moves its visits within the dates of a trip
 they can edit that holds it (``ensure_visit_in_trip_dates``); otherwise it is a 400
 ``visit_outside_trip``. A trip without dates sets no limit. The place owner may log any date,
-except that a visit marked from a dated trip stays within that trip's dates, for everyone.
+except that a visit marked from a dated trip stays within that trip's dates, for everyone, and that
+someone else is only added within the dates of a trip shared with them
+(``ensure_travelers_share_trip_dates``).
 """
 from django.db.models import Exists, F, OuterRef, Q
 
-from adventures.services.travelers import TravelerError, account_of
+from adventures.services.travelers import TravelerError, _person_name, account_of
 from adventures.services.visited import visit_start_day
 from core.queries import in_any
 
@@ -336,3 +338,37 @@ def ensure_visit_in_trip_dates(requester, location, start, end, timezone=None, c
             'Ask the owner to log other visits.'
         )
     raise TravelerError(message, code='visit_outside_trip', status=400)
+
+
+def ensure_travelers_share_trip_dates(actor, visit, people):
+    """
+    A 400 ``visit_outside_trip`` unless, for each of ``people`` other than ``actor``, the visit's
+    dates fit in one collection holding the place that both of them are on. A collection without
+    dates sets no limit. Someone they share none with is left alone: whether they may be named is
+    ``travelers.candidates``' to say, and one who left the trip stays on the visits they were on.
+    """
+    from adventures.models import Collection
+    from adventures.services.day_plan.dates import visit_local_dates
+
+    me = account_of(actor)
+    others = [person for person in people if me is not None and person.pk != me.pk]
+    if not others or visit.start_date is None:
+        return
+    first, last = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
+    trips = [
+        (trip, {trip.user_id, *(member.pk for member in trip.shared_with.all())})
+        for trip in Collection.objects.filter(locations=visit.location_id).order_by('start_date')
+        .prefetch_related('shared_with')
+    ]
+    for person in others:
+        shared = [trip for trip, members in trips if {me.pk, person.pk} <= members]
+        if not shared or any(
+            trip.start_date is None or trip.end_date is None or (trip.start_date <= first and last <= trip.end_date)
+            for trip in shared
+        ):
+            continue
+        dates = '; '.join(f'{trip.start_date:%b %-d, %Y} – {trip.end_date:%b %-d, %Y}' for trip in shared)
+        raise TravelerError(
+            f'{_person_name(person)} can only be on visits within the dates of a trip you share: {dates}.',
+            code='visit_outside_trip', status=400,
+        )
