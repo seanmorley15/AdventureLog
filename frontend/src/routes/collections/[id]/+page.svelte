@@ -13,7 +13,15 @@
 	import type { PageData } from './$types';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { browser } from '$app/env';
+	import {
+		locationPages,
+		locationsLeftOut,
+		mergeLocations,
+		readCollection
+	} from '#lib/collections/load.js';
 	import DetailNotFound from '#lib/components/detail/DetailNotFound.svelte';
+	import { untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import Calendar from '~icons/mdi/calendar';
 	import { dateFormatFromUser, formatDateRange } from '#lib/dateFormat.js';
@@ -328,14 +336,8 @@
 			days_until_start: saved.days_until_start,
 			primary_image: saved.primary_image
 		} as Collection;
-		try {
-			const res = await fetch(`/api/collections/${id}/`);
-			if (res.ok && collection?.id === id) {
-				collection = { ...collection, ...((await res.json()) as Collection) };
-			}
-		} catch (e) {
-			console.warn('Unable to refresh collection after edit', e);
-		}
+		const fresh = await readCollection(id);
+		if (fresh && collection?.id === id) collection = { ...collection, ...fresh };
 	}
 
 	// Re-reads the trip after something only the server works out changed: who is on its visits
@@ -343,13 +345,32 @@
 	async function refreshCollection() {
 		const id = collection?.id;
 		if (!id) return;
+		const fresh = await readCollection(id);
+		if (fresh && collection?.id === id) collection = { ...collection, ...fresh };
+	}
+
+	// A long list of locations is not sent with the page: read it a part at a time, showing what is here.
+	let locationsLoad = $state<'loading' | 'failed' | null>(null);
+	async function loadLocations(id: string) {
+		if (locationsLoad === 'loading') return;
+		locationsLoad = 'loading';
+		const query: Record<string, string> = {};
+		const secret = page.url.searchParams.get('s');
+		if (secret) query.s = secret;
+		if (page.url.searchParams.get('preview') === 'story') query.as = 'story';
 		try {
-			const res = await fetch(`/api/collections/${id}/`);
-			if (res.ok && collection?.id === id) {
-				collection = { ...collection, ...((await res.json()) as Collection) };
+			for await (const rows of locationPages(id, query)) {
+				if (collection?.id !== id) break;
+				collection = { ...collection, locations: mergeLocations(collection.locations ?? [], rows) };
 			}
-		} catch (e) {
-			console.warn('Unable to refresh collection', e);
+			locationsLoad = null;
+		} catch {
+			locationsLoad = 'failed';
+		}
+		// Another collection was opened meanwhile, and it may be long too.
+		if (collection && collection.id !== id) {
+			locationsLoad = null;
+			if (locationsLeftOut(collection)) void loadLocations(collection.id);
 		}
 	}
 
@@ -380,7 +401,14 @@
 		}
 
 		notFound = false;
-		collection = collectionData;
+		const previous = untrack(() => collection);
+		const leftOut = locationsLeftOut(collectionData);
+		// The same collection read again keeps the locations it shows until they are read again too.
+		collection =
+			leftOut && previous?.id === collectionData.id
+				? { ...collectionData, locations: previous.locations }
+				: collectionData;
+		if (leftOut && browser) untrack(() => void loadLocations(collectionData.id));
 		resetCollectionPageUiState();
 	}
 
@@ -956,7 +984,9 @@
 			list.push({ text: $t('cards.day_count', { values: { count: collection.day_count ?? 0 } }) });
 			if (!dates) list.push({ text: $t('itinerary.dates_not_set') });
 		}
-		const count = collection.locations?.length ?? 0;
+		const count = locationsLoad
+			? (collection.location_count ?? 0)
+			: (collection.locations?.length ?? 0);
 		if (count > 0) {
 			const noun = count === 1 ? $t('locations.location') : $t('locations.locations');
 			list.push({ text: `${count} ${noun.toLocaleLowerCase()}`, wide: dayPlanner });
@@ -1599,6 +1629,26 @@
 				/>
 			{/key}
 		{/if}
+		{#if locationsLoad}
+			{@const loaded = collection.locations?.length ?? 0}
+			{@const total = collection.location_count ?? loaded}
+			<div class="mx-3 mt-3 flex items-center gap-3 text-sm sm:mx-4" role="status">
+				{#if locationsLoad === 'loading'}
+					<span>{$t('collection.loading_locations', { values: { loaded, total } })}</span>
+					<progress class="progress min-w-0 flex-1 progress-primary" value={loaded} max={total}
+					></progress>
+				{:else}
+					<span>{$t('collection.locations_not_loaded', { values: { loaded, total } })}</span>
+					<button
+						type="button"
+						class="btn btn-sm"
+						onclick={() => collection && loadLocations(collection.id)}
+					>
+						{$t('worldtravel.try_again')}
+					</button>
+				{/if}
+			</div>
+		{/if}
 		<!-- Main content, isolated so the map's and plan's own layers stay under the header's menus. -->
 		<div
 			class="isolate min-h-0 w-full flex-1 overflow-hidden px-3 py-3 max-lg:pb-0 sm:px-4 short:overflow-visible"
@@ -1620,7 +1670,7 @@
 							folder={isFolderView}
 							onstale={refreshCollection}
 						>
-							{#snippet children(filters)}
+							{#snippet children(filters, pickedItem)}
 								{#if collection && (collection.description || collection.link)}
 									<div class="mb-3 space-y-1.5 rounded-xl bg-base-200 px-3 py-2">
 										<CollectionAbout {collection} />
@@ -1674,6 +1724,7 @@
 									user={data.user}
 									{isFolderView}
 									{filters}
+									{pickedItem}
 									showMapToggles
 									canSelect={canSelectItems}
 									{preselect}

@@ -9,6 +9,7 @@
 	import LockOutline from '~icons/mdi/lock-outline';
 	import Earth from '~icons/mdi/earth';
 	import LinkVariant from '~icons/mdi/link-variant';
+	import { readCollection } from '#lib/collections/load.js';
 	import ContentCopy from '~icons/mdi/content-copy';
 	import OpenInNew from '~icons/mdi/open-in-new';
 	import Tune from '~icons/mdi/tune-variant';
@@ -46,17 +47,14 @@
 
 	$effect(() => {
 		void reloadKey;
-		const controller = new AbortController();
+		let replaced = false;
 		failed = false;
-		fetch(`/api/collections/${collection.id}/?as=story`, { signal: controller.signal })
-			.then(async (res) => {
-				if (!res.ok) throw new Error(String(res.status));
-				story = (await res.json()) as Collection;
-			})
-			.catch((error) => {
-				if (error?.name !== 'AbortError') failed = true;
-			});
-		return () => controller.abort();
+		void readCollection(collection.id, { as: 'story' }).then((read) => {
+			if (replaced) return;
+			if (read) story = read;
+			else failed = true;
+		});
+		return () => (replaced = true);
 	});
 
 	async function copyLink() {

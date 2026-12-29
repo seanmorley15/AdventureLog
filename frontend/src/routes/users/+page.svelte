@@ -4,8 +4,10 @@
 	import FilterSection from '#lib/components/shared/FilterSection.svelte';
 	import ListPage from '#lib/components/shared/ListPage.svelte';
 	import SegmentedControl from '#lib/components/shared/SegmentedControl.svelte';
-	import type { User } from '#lib/types.js';
 	import type { PageData } from './$types';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 
 	import AccountGroup from '~icons/mdi/account-group';
@@ -19,37 +21,49 @@
 
 	let { data }: Props = $props();
 
-	let users: User[] = $derived(data.props.users);
-	let searchQuery = $state('');
-	let sortBy = $state<'name' | 'recent'>('name');
-	let filterStaff = $state<'all' | 'staff'>('all');
+	let users = $derived(data.props.users);
+	let count = $derived(data.props.count);
+	let currentPage = $derived(data.props.page);
+	let totalPages = $derived(data.props.totalPages);
+	let filterCount = $derived((data.props.q ? 1 : 0) + (data.props.staff ? 1 : 0));
 
-	let filteredUsers = $derived(
-		users
-			.filter((user) => {
-				if (filterStaff === 'staff' && !user.is_staff) return false;
-				const q = searchQuery.trim().toLowerCase();
-				if (!q) return true;
-				const name = [user.first_name, user.last_name].filter(Boolean).join(' ').toLowerCase();
-				return name.includes(q) || user.username.toLowerCase().includes(q);
-			})
-			.sort((a, b) => {
-				if (sortBy === 'recent') {
-					const aTime = a.date_joined ? new Date(a.date_joined).getTime() : 0;
-					const bTime = b.date_joined ? new Date(b.date_joined).getTime() : 0;
-					return bTime - aTime;
-				}
-				const aName = (a.first_name || a.username).toLowerCase();
-				const bName = (b.first_name || b.username).toLowerCase();
-				return aName.localeCompare(bName);
-			})
-	);
+	// The address holds the search, the filters and the page; the server does the rest.
+	function show(changes: Record<string, string | null>) {
+		clearTimeout(typing);
+		const url = new URL(page.url.href);
+		for (const [key, value] of Object.entries({ page: null, ...changes })) {
+			if (value) url.searchParams.set(key, value);
+			else url.searchParams.delete(key);
+		}
+		return goto(`${url.pathname}${url.search}`, { reset: false });
+	}
 
-	let filterCount = $derived((searchQuery.trim() ? 1 : 0) + (filterStaff === 'staff' ? 1 : 0));
+	let typing: ReturnType<typeof setTimeout> | undefined;
+	let searchInput: HTMLInputElement | undefined = $state();
+	let searchText = $state(untrack(() => data.props.q));
+	function search() {
+		clearTimeout(typing);
+		typing = setTimeout(() => void show({ q: searchText.trim() }), 300);
+	}
+	// Going back or forward changes the search too, but never what is being typed.
+	$effect(() => {
+		const q = data.props.q;
+		if (document.activeElement !== searchInput) searchText = q;
+	});
+	onDestroy(() => clearTimeout(typing));
+
+	let results: HTMLElement | undefined = $state();
+	async function changePage(n: number) {
+		await show({ page: String(n) });
+		// The new page opens at its first card, not where the last one was left.
+		await tick();
+		results?.focus({ preventScroll: true });
+		results?.scrollIntoView({ block: 'start' });
+	}
 
 	function clearFilters() {
-		searchQuery = '';
-		filterStaff = 'all';
+		searchText = '';
+		void show({ q: null, show: null });
 	}
 </script>
 
@@ -60,10 +74,10 @@
 <ListPage
 	title={$t('navbar.find_people')}
 	icon={AccountGroup}
-	subtitle={$t('users.count', { values: { count: filteredUsers.length } })}
+	subtitle={$t('users.count', { values: { count } })}
 	{filters}
 	{filterCount}
-	resultCount={filteredUsers.length}
+	resultCount={count}
 	onClearFilters={clearFilters}
 >
 	{#snippet controls()}
@@ -73,29 +87,58 @@
 				type="search"
 				placeholder={$t('users.search_placeholder')}
 				aria-label={$t('users.search_placeholder')}
-				bind:value={searchQuery}
+				bind:this={searchInput}
+				bind:value={searchText}
+				oninput={search}
 			/>
 		</label>
 	{/snippet}
 
-	{#if users.length === 0}
+	{#if count === 0 && filterCount === 0}
 		<EmptyState
 			icon={AccountGroup}
 			title={$t('users.no_users_found')}
 			text={$t('users.no_users_desc')}
 		/>
-	{:else if filteredUsers.length === 0}
+	{:else if count === 0}
 		<EmptyState icon={SearchIcon} title={$t('users.no_match')} text={$t('users.no_match_desc')}>
 			<button type="button" class="btn btn-primary" onclick={clearFilters}>
 				{$t('worldtravel.clear_filters')}
 			</button>
 		</EmptyState>
 	{:else}
-		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3 2xl:grid-cols-4">
-			{#each filteredUsers as user (user.uuid)}
+		<div
+			bind:this={results}
+			tabindex="-1"
+			class="grid scroll-mt-20 grid-cols-1 gap-4 outline-none sm:grid-cols-2 sm:gap-6 xl:grid-cols-3 2xl:grid-cols-4"
+		>
+			{#each users as user (user.uuid)}
 				<UserCard {user} />
 			{/each}
 		</div>
+		{#if totalPages > 1}
+			<nav class="mt-8 flex items-center justify-center gap-2" aria-label={$t('adventures.pages')}>
+				<button
+					type="button"
+					class="btn"
+					disabled={currentPage <= 1}
+					onclick={() => changePage(currentPage - 1)}
+				>
+					{$t('adventures.previous')}
+				</button>
+				<span class="px-2 text-sm whitespace-nowrap">
+					{$t('adventures.page_n_of_total', { values: { n: currentPage, total: totalPages } })}
+				</span>
+				<button
+					type="button"
+					class="btn"
+					disabled={currentPage >= totalPages}
+					onclick={() => changePage(currentPage + 1)}
+				>
+					{$t('adventures.next')}
+				</button>
+			</nav>
+		{/if}
 	{/if}
 </ListPage>
 
@@ -107,8 +150,8 @@
 				{ value: 'all', label: $t('adventures.all') },
 				{ value: 'staff', label: $t('settings.admin') }
 			]}
-			value={filterStaff}
-			onChange={(value) => (filterStaff = value)}
+			value={data.props.staff ? 'staff' : 'all'}
+			onChange={(value) => void show({ show: value === 'staff' ? value : null })}
 		/>
 	</FilterSection>
 	<FilterSection title={$t('adventures.sort')} icon={Sort}>
@@ -118,8 +161,8 @@
 				{ value: 'name', label: $t('users.sort_name') },
 				{ value: 'recent', label: $t('users.sort_recent') }
 			]}
-			value={sortBy}
-			onChange={(value) => (sortBy = value)}
+			value={data.props.sort}
+			onChange={(value) => void show({ sort: value === 'recent' ? value : null })}
 		/>
 	</FilterSection>
 {/snippet}

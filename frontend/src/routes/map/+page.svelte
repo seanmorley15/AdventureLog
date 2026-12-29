@@ -516,10 +516,31 @@
 		}
 	}
 
+	let activitiesRequested = false;
+	async function ensureActivitiesLoaded() {
+		if (!browser || activitiesRequested) return;
+		activitiesRequested = true;
+		try {
+			await fetchAllActivities();
+		} catch (error) {
+			console.error('Failed to load activity tracks:', error);
+			activitiesRequested = false;
+		}
+	}
+
 	async function fetchAllActivities() {
-		const response = await fetch('/api/activities');
-		// A day activity logged onto a visit comes with its copy: draw the track once.
-		activities = withoutDrawnCopies(await response.json());
+		// Each comes with its whole track, so they are read, and drawn, a part at a time.
+		const limit = 100;
+		let all: typeof activities = [];
+		for (let offset = 0; ; offset += limit) {
+			const response = await fetch(`/api/activities?limit=${limit}&offset=${offset}`);
+			if (!response.ok) throw new Error(response.statusText);
+			const rows = await response.json();
+			all = [...all, ...rows];
+			// A day activity logged onto a visit comes with its copy: draw the track once.
+			activities = withoutDrawnCopies(all);
+			if (rows.length < limit) return;
+		}
 	}
 
 	async function fetchVisitedCities() {
@@ -1258,7 +1279,7 @@
 		}
 	});
 	run(() => {
-		if (showActivities && activities.length === 0) fetchAllActivities();
+		if (showActivities) untrack(() => void ensureActivitiesLoaded());
 	});
 	run(() => {
 		if (showCities && visitedCities.length === 0) fetchVisitedCities();

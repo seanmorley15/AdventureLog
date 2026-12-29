@@ -165,7 +165,7 @@
 	let hasCover = $derived(location_images.length > 0);
 
 	let locationLength: number = $derived(
-		'location_count' in collection ? collection.location_count : collection.locations.length
+		collection.location_count ?? ('locations' in collection ? collection.locations.length : 0)
 	);
 
 	let isWarningModalOpen: boolean = $state(false);

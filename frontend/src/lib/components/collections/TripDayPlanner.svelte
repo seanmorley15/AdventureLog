@@ -36,6 +36,7 @@
 	import PlanDrawer from './PlanDrawer.svelte';
 	import PlaceSearchAdd from './PlaceSearchAdd.svelte';
 	import Menu from '#lib/components/shared/Menu.svelte';
+	import { readCollection } from '#lib/collections/load.js';
 	import { checkoutDay, outOfTimeOrder, sortedByTime } from '#lib/collections/plan-labels.js';
 	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
@@ -580,13 +581,13 @@
 		}
 		refetching = true;
 		try {
-			const res = await planRequest<Collection>(`/api/collections/${collection.id}/`, 'GET');
-			if (!res.ok || !res.data?.id) return;
+			const fresh = await readCollection(collection.id);
+			if (!fresh) return;
 			lastFetchAt = Date.now();
-			if (announce && planFingerprint(res.data) !== planFingerprint(collection)) {
+			if (announce && planFingerprint(fresh) !== planFingerprint(collection)) {
 				addToast('info', $t('itinerary.plan_updated_elsewhere'));
 			}
-			collection = res.data;
+			collection = fresh;
 		} finally {
 			refetching = false;
 			if (refetchAgain) {

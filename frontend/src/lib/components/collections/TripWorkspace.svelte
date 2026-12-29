@@ -29,7 +29,7 @@
 		onOpenLink?: (scope: LinkScope) => void;
 		/** The map saved a location whose ``trip_visit`` may be out of date. */
 		onstale?: () => void;
-		children?: Snippet<[CatalogFilters]>;
+		children?: Snippet<[CatalogFilters, pickedItem: string | null]>;
 	}
 
 	let {
@@ -119,8 +119,13 @@
 	/** A folder on a phone: the map is over the list. */
 	let showMap = $state(false);
 
+	/** The item last picked on the map: a long list draws its card if it had not yet. */
+	let pickedItem = $state<string | null>(null);
+
 	async function scrollToPin(type: string, objectId: string, dayIndex: number | null) {
 		showMap = false;
+		pickedItem = objectId;
+		await tick();
 		if (dayIndex === null) {
 			ideasOpen = true;
 			await tick();
@@ -173,7 +178,7 @@
 	{/snippet}
 
 	{#if children}
-		{@render children(catalogFilters)}
+		{@render children(catalogFilters, pickedItem)}
 	{:else}
 		<TripDayPlanner
 			bind:collection

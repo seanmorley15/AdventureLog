@@ -3,6 +3,7 @@ import type { PageServerLoad } from './$types';
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 import type { Collection, CollectionInvite } from '#lib/types.js';
 import { buildCollectionShareMeta } from '#lib/shareMeta.server.js';
+import { MAX_LOCATIONS_AT_ONCE } from '#lib/collections/load.js';
 const endpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
 
 export const load = (async (event) => {
@@ -33,8 +34,9 @@ export const load = (async (event) => {
 	if (secret) query.set('s', secret);
 	// The owner's preview of what people with the link see.
 	if (event.url.searchParams.get('preview') === 'story') query.set('as', 'story');
-	const search = query.toString() ? `?${query.toString()}` : '';
-	let request = await fetch(`${endpoint}/api/collections/${id.id}/${search}`, {
+	// The page reads a long list of locations itself, a part at a time.
+	query.set('max_locations', String(MAX_LOCATIONS_AT_ONCE));
+	let request = await fetch(`${endpoint}/api/collections/${id.id}/?${query}`, {
 		headers: {
 			Cookie: `sessionid=${sessionid}`,
 			...(guestToken ? { 'X-Guest-Token': guestToken } : {})

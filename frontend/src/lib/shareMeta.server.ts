@@ -27,6 +27,7 @@ export function buildCollectionShareMeta(
 		start_date?: string | null;
 		end_date?: string | null;
 		locations?: unknown[] | null;
+		location_count?: number;
 	},
 	origin: string
 ): ShareMeta | null {
@@ -34,7 +35,7 @@ export function buildCollectionShareMeta(
 	const visibility = collection?.visibility ?? (collection?.is_public ? 'public' : 'private');
 	if (visibility !== 'public') return null;
 
-	const locCount = collection.locations?.length ?? 0;
+	const locCount = collection.location_count ?? collection.locations?.length ?? 0;
 	let description = stripMarkdown(collection.description);
 	if (!description) {
 		const parts: string[] = [];

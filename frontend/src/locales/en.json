@@ -936,6 +936,8 @@
 	},
 	"collection": {
 		"undo": "Undo",
+		"loading_locations": "Loading locations: {loaded} of {total}",
+		"locations_not_loaded": "Only {loaded} of {total} locations could be loaded.",
 		"visited_of": "{visited} of {total} visited",
 		"select_locations": "Select",
 		"select_location_named": "Select {name}",

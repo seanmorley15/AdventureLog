@@ -395,6 +395,7 @@ export type Collection = {
 	share_secret?: string;
 	story_preview?: boolean;
 	locations: Location[];
+	location_count?: number;
 	created_at?: string | null;
 	updated_at?: string | null;
 	start_date: string | null;

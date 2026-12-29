@@ -60,6 +60,8 @@
 		user: any;
 		isFolderView?: boolean;
 		filters?: CatalogFilters;
+		/** The item last picked on the map: its card is drawn even when it is far down a long list. */
+		pickedItem?: string | null;
 		showMapToggles?: boolean;
 		/** Opens the create flow for a type; the "new" buttons only show when this is set. */
 		onAdd?: (type: AddType) => void;
@@ -83,6 +85,7 @@
 		user,
 		isFolderView = false,
 		filters = new CatalogFilters(),
+		pickedItem = null,
 		showMapToggles = false,
 		onAdd,
 		onAddExisting,
@@ -434,6 +437,13 @@
 		untrack(stopSelecting);
 	});
 
+	// Thousands of cards at once would freeze the page: the rest are drawn when asked for.
+	const CARDS_AT_ONCE = 100;
+	let cardsAsked = $state(CARDS_AT_ONCE);
+	let cardsShown = $derived(
+		Math.max(cardsAsked, sortedLocations.findIndex((loc) => String(loc.id) === pickedItem) + 1)
+	);
+
 	const hasItems = $derived(
 		(collection.locations?.length ?? 0) +
 			(collection.transportations?.length ?? 0) +
@@ -543,7 +553,7 @@
 				</div>
 
 				<div class="grid auto-rows-fr grid-cols-1 items-stretch gap-4 sm:grid-cols-2">
-					{#each sortedLocations as location (location.id)}
+					{#each sortedLocations.slice(0, cardsShown) as location (location.id)}
 						<div id={`catalog-location-${location.id}`} class="h-full">
 							<SelectableCard
 								{selecting}
@@ -567,6 +577,16 @@
 						</div>
 					{/each}
 				</div>
+
+				{#if sortedLocations.length > cardsShown}
+					<button
+						type="button"
+						class="btn self-center"
+						onclick={() => (cardsAsked = cardsShown + CARDS_AT_ONCE)}
+					>
+						{$t('activities.load_more')}
+					</button>
+				{/if}
 
 				{#if sortedLocations.length === 0}
 					<p

@@ -190,7 +190,7 @@ export interface paths {
         };
         /**
          * List Activitys
-         * @description Activities on the visits you may see at places you own or have been to (you are a traveler on one of its visits and still reach it through a collection), plus the day and Ideas activities of your trips: what your map shows. Other places of shared trips are left out here; their activities can still be read one by one.
+         * @description Activities on the visits you may see at places you own or have been to (you are a traveler on one of its visits and still reach it through a collection), plus the day and Ideas activities of your trips: what your map shows. Other places of shared trips are left out here; their activities can still be read one by one. Each carries its whole track, so ask for a part at a time with `limit` and `offset` until you get fewer than `limit`. Newest first.
          */
         get: operations["activities_list"];
         put?: never;
@@ -1466,6 +1466,28 @@ export interface paths {
          *     added to the visits you share with others, which `take_uploads` moves into your copies. Members only.
          */
         get: operations["collections_leave_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{id}/locations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a collection's locations
+         * @description The `locations` of `GET /api/collections/{id}/`, a part at a time: for a collection it left them out
+         *     of (`max_locations`). Ask with a growing `offset` until you get fewer than `limit`. Someone who gets
+         *     the story gets the story's locations.
+         */
+        get: operations["collections_locations_page"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3528,7 +3550,7 @@ export interface paths {
         /**
          * List profiles
          * @description Everyone whose profile you may see, except you: public profiles, and to signed-in users
-         *     also the profiles shown to signed-in users.
+         *     also the profiles shown to signed-in users. A page at a time.
          */
         get: operations["users_list"];
         put?: never;
@@ -4916,6 +4938,8 @@ export interface components {
             readonly day_images: {
                 [key: string]: unknown;
             }[];
+            /** @description How many locations it holds. */
+            readonly location_count: number;
         };
         CollectionImportRequest: {
             /**
@@ -5186,6 +5210,8 @@ export interface components {
             locations: {
                 [key: string]: unknown;
             }[];
+            /** @description How many locations it holds. */
+            location_count: number;
             lodging: {
                 [key: string]: unknown;
             }[];
@@ -9873,7 +9899,12 @@ export interface operations {
     };
     activities_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description At most this many. All of them by default. */
+                limit?: number;
+                /** @description Skip this many. */
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9886,6 +9917,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Activity"][];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
                 };
             };
             /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
@@ -13392,6 +13432,8 @@ export interface operations {
             query?: {
                 /** @description `story`: preview what people with the public link see. */
                 as?: "story";
+                /** @description Leave `locations` empty when the collection holds more than this many (`location_count` says how many), and read them a part at a time from `/api/collections/{id}/locations/`. By default all are sent. */
+                max_locations?: number;
                 /** @description The share secret, to read an unlisted collection. */
                 s?: string;
             };
@@ -14511,6 +14553,73 @@ export interface operations {
             };
             /** @description Too many requests (`throttled`). Wait and retry. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    collections_locations_page: {
+        parameters: {
+            query?: {
+                /** @description `story`: preview what people with the public link see. */
+                as?: "story";
+                /** @description At most this many. */
+                limit?: number;
+                /** @description Skip this many. */
+                offset?: number;
+                /** @description The share secret, to read an unlisted collection. */
+                s?: string;
+            };
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this collection. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionLocation"][];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see this resource but may not do this to it (`permission_denied`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The resource does not exist, or you cannot see it (`not_found`). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21404,7 +21513,21 @@ export interface operations {
     };
     users_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `true`: only admins. `false`: only everyone else. */
+                is_staff?: boolean | null;
+                /**
+                 * @description `name` is the first name, or the username of someone without one.
+                 *
+                 *     * `name` - name
+                 *     * `-name` - -name
+                 *     * `date_joined` - date_joined
+                 *     * `-date_joined` - -date_joined
+                 */
+                ordering?: "name" | "-name" | "date_joined" | "-date_joined";
+                /** @description Only people whose name or username contains this text. */
+                q?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -21417,6 +21540,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicProfile"][];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
                 };
             };
         };
