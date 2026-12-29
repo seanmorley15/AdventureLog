@@ -15,7 +15,9 @@ ARG PNPM_VERSION=10.32.1
 
 FROM node:22-bookworm-slim AS node-runtime
 
-FROM cgr.dev/chainguard/node:latest-dev@sha256:dca4f15bfa9c04fd3051d969672408a1eacd9108de2f552f10cbb8e1ec7b9696 AS frontend-build
+# Built on the machine's own platform for every target: the output is plain JavaScript, and Node.js crashes
+# under QEMU's arm64 emulation, which leaves pnpm waiting until the CI job is stopped.
+FROM --platform=$BUILDPLATFORM cgr.dev/chainguard/node:latest-dev@sha256:dca4f15bfa9c04fd3051d969672408a1eacd9108de2f552f10cbb8e1ec7b9696 AS frontend-build
 ARG PNPM_VERSION
 USER root
 WORKDIR /app
