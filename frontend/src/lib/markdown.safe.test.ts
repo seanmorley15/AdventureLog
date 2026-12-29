@@ -201,6 +201,15 @@ describe('renderMarkdown', () => {
 		);
 	});
 
+	it.each([
+		'a <code> <img src=x onerror=alert(1) ',
+		'[a <kbd> <img src=x onerror=alert(1) ](https://x.y)',
+		'# <pre> <svg onload=alert(1) ',
+		'|a|\n|-|\n|<code> <img src=x onerror=alert(1) |'
+	])('shows an unfinished tag after raw code as text: %j', (markdown) => {
+		expect(renderMarkdown(markdown)).not.toMatch(/<(img|svg)/);
+	});
+
 	it('handles empty input', () => {
 		expect(renderMarkdown(null)).toBe('');
 		expect(renderMarkdown('')).toBe('');

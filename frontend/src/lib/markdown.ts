@@ -32,6 +32,10 @@ const safeMarked = new Marked({
 		} else if (token.type === 'image') {
 			const image = token as Tokens.Image;
 			if (!isSafeImageSrc(image.href)) image.href = '#';
+		} else if (token.type === 'text') {
+			// After a raw <code>, <pre> or <kbd>, marked calls the text escaped already and writes it as
+			// it is, so an unfinished tag in it (`<img onerror=…`) would reach the page.
+			(token as Tokens.Text).escaped = false;
 		}
 	},
 	renderer: {

@@ -13,7 +13,9 @@ describe('climbsPath', () => {
 		'.\t./admin',
 		'../locations/42',
 		'..',
-		'%2e%2e/100%'
+		'%2e%2e/100%',
+		'..?',
+		'x/..#'
 	])('refuses %j', (param) => {
 		expect(climbsPath(param)).toBe(true);
 	});
