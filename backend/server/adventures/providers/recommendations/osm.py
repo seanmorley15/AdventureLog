@@ -7,6 +7,7 @@ import requests
 
 from django.conf import settings
 
+from adventures.providers.osm import endpoint_cache_key
 from core.results import ProviderResult
 from core.cache import cached_provider
 
@@ -33,13 +34,17 @@ def _mark_down(url: str) -> None:
     _mirror_unavailable_until[url] = time.monotonic() + MIRROR_COOLDOWN_SECONDS
 
 
+def _endpoints() -> List[str]:
+    return [settings.OVERPASS_URL] if settings.OVERPASS_URL else OVERPASS_URLS
+
+
 # An identical query (same area, same filters) gives the same places, empty answers included.
-@cached_provider('overpass', lambda query, *a, **k: (query,), OSM_CACHE_TIMEOUT)
+@cached_provider('overpass', lambda query, *a, **k: (endpoint_cache_key(*_endpoints()), query), OSM_CACHE_TIMEOUT)
 def execute_overpass_query(query: str, timeout: int = 12, max_mirrors: int = len(OVERPASS_URLS)) -> ProviderResult[Dict]:
     """Try up to ``max_mirrors`` healthy mirrors in order. ``timeout`` is the total time budget, not per mirror."""
     deadline = time.monotonic() + timeout
     now = time.monotonic()
-    mirrors = [u for u in OVERPASS_URLS if _mirror_unavailable_until.get(u, 0.0) <= now][:max_mirrors]
+    mirrors = [u for u in _endpoints() if _mirror_unavailable_until.get(u, 0.0) <= now][:max_mirrors]
     if not mirrors:
         return ProviderResult(error="OpenStreetMap query error")
 

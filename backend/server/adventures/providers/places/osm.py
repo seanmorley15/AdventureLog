@@ -4,10 +4,9 @@ import requests
 
 from django.conf import settings
 
+from adventures.providers.osm import endpoint_cache_key, nominatim_url
 from core.results import ProviderResult
 from core.cache import cached_provider
-
-SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 
 # OpenStreetMap's usage policies ask clients to cache. One setting covers every OSM lookup.
 OSM_CACHE_TIMEOUT = getattr(settings, 'OSM_CACHE_TIMEOUT', 60 * 60 * 24)
@@ -23,7 +22,9 @@ def _headers(user_agent: str, language: Optional[str]) -> Dict[str, str]:
 # Names come back in the requested language, so the language is part of the key.
 @cached_provider(
     'osm_search',
-    lambda query, limit=20, user_agent=None, language=None, **k: (query, limit, language or ''),
+    lambda query, limit=20, user_agent=None, language=None, **k: (
+        endpoint_cache_key(nominatim_url('search')), query, limit, language or '',
+    ),
     OSM_CACHE_TIMEOUT,
 )
 def search_places(
@@ -40,7 +41,7 @@ def search_places(
     }
 
     try:
-        response = requests.get(SEARCH_URL, headers=headers, params=params, timeout=(2, 5))
+        response = requests.get(nominatim_url('search'), headers=headers, params=params, timeout=(2, 5))
         response.raise_for_status()
     except requests.exceptions.Timeout:
         return ProviderResult(error="Request timed out while contacting OpenStreetMap")

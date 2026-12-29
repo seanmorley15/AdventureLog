@@ -88,6 +88,17 @@ See [Caching](caching.md) for what is cached and how to use Redis.
 | `PDF_MAP_ATTRIBUTION`        | No         | The credit printed in the corner of each PDF map. Match it to your tile server.                                                                                                                                                                                                                                                 | `© OpenStreetMap contributors`                   |
 | `SESSION_CACHE_SECONDS`      | No         | How long a login session is kept in the cache before it is read from the database again.                                                                                                                                                                                                                                        | `300`                                            |
 
+## OpenStreetMap lookup providers
+
+| Variable | Required | Description | Default |
+| -------- | -------- | ----------- | ------- |
+| `NOMINATIM_BASE_URL` | No | Base HTTP(S) URL of a Nominatim instance. AdventureLog appends `/search` for place search and `/reverse` for reverse geocoding. The base URL can include a path prefix. | `https://nominatim.openstreetmap.org` |
+| `OVERPASS_URL` | No | Full HTTP(S) interpreter URL used for nearby recommendations. When configured, AdventureLog uses that endpoint exclusively. | `https://overpass-api.de/api/interpreter`, with public mirror fallbacks |
+
+Set these in the backend environment (`.env` for Standard Deployment or `.env.advanced` for Advanced Deployment). The backend must be able to resolve and reach the configured hosts. Unset or empty values select the public defaults. Cached results are scoped to the endpoint configuration.
+
+These settings only affect OpenStreetMap lookups. Basemaps and Google Maps provider selection are configured separately.
+
 ## Registration and authentication
 
 | Variable                                          | Required | Description                                                                                                                                                                                                         | Default                        |

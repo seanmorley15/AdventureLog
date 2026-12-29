@@ -213,7 +213,7 @@ class OsmReachabilityProbeTests(SimpleTestCase):
         cache.clear()
 
     def test_unresolvable_nominatim_returns_a_provider_error(self):
-        with patch('socket.gethostbyname', side_effect=socket.gaierror), \
+        with patch('socket.getaddrinfo', side_effect=socket.gaierror), \
                 patch('requests.Session.get', side_effect=AssertionError('must not fetch')):
             result = osm.reverse_geocode(10.1111, 20.2222)
         self.assertEqual(result.error, 'Unable to resolve OpenStreetMap service')
@@ -221,7 +221,7 @@ class OsmReachabilityProbeTests(SimpleTestCase):
     def test_resolvable_nominatim_proceeds_to_the_request(self):
         response = MagicMock()
         response.json.return_value = {'display_name': 'Somewhere'}
-        with patch('socket.gethostbyname', return_value='1.2.3.4'), \
+        with patch('socket.getaddrinfo', return_value=_addr_infos('1.2.3.4')), \
                 patch('requests.get', return_value=response) as get:
             result = osm.reverse_geocode(30.3333, 40.4444)
         get.assert_called_once()
