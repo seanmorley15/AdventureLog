@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from django.db.models import Q
 from django.utils import timezone
 
+from core.queries import in_any
 from core.visibility import can_read_published, is_signed_in, public_access_allowed
 
 OWNER = 'owner'
@@ -211,18 +212,18 @@ def member_collections_q(request_or_user, prefix='', *, editable=False):
     Q matching collections the requester is a member of (or holds a guest link to).
     ``prefix`` is the path to the collection, e.g. ``'collection__'``.
     """
-    from adventures.models import CollectionMember
+    from adventures.models import Collection, CollectionMember
 
     user = request_or_user if not hasattr(request_or_user, 'META') else getattr(request_or_user, 'user', None)
     user = _user(user)
     q = Q(pk__in=[])
     if user is not None:
-        owned = Q(**{f'{prefix}user': user})
-        shared = Q(**{f'{prefix}shared_with': user})
+        shared = Collection.objects.filter(shared_with=user)
         if editable:
-            viewer_of = CollectionMember.objects.filter(user=user, role=VIEWER).values('collection_id')
-            shared &= ~Q(**{f'{prefix}pk__in': viewer_of})
-        q = owned | shared
+            shared = shared.exclude(
+                pk__in=CollectionMember.objects.filter(user=user, role=VIEWER).values('collection_id')
+            )
+        q = in_any(Collection.objects.filter(user=user).values('pk'), shared.values('pk'), field=f'{prefix}pk')
     if not editable and hasattr(request_or_user, 'META'):
         link = guest_link_for(guest_token_from_request(request_or_user))
         if link is not None:

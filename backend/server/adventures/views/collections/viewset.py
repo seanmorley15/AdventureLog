@@ -1,4 +1,4 @@
-from django.db.models import Case, Count, F, IntegerField, Q, Prefetch, Value, When
+from django.db.models import Case, Count, F, IntegerField, Q, Prefetch, Value, When, prefetch_related_objects
 from django.db.models.functions import Lower
 from django.db import transaction
 from drf_spectacular.utils import (
@@ -33,16 +33,19 @@ from adventures.views.mixins import PaginatedResponseMixin, preview_response, re
 from adventures.access.audience import audience_for_request, readable_collections_q
 from adventures.utils.collection_type import with_trip_today
 from adventures.utils.query_optimization import media_prefetches, optimize_locations
-from adventures.services.story import build_story_payload
+from adventures.services.story import build_story_payload, story_locations
 from adventures.serializers import (
     CollectionSerializer,
     UltraSlimCollectionSerializer,
     CollectionItineraryItemSerializer,
     CollectionItineraryDaySerializer,
 )
+from adventures.serializers.collection import CollectionLocationSerializer
 from adventures.serializers.collection_detail import (
+    CollectionDetailQuerySerializer,
     CollectionDetailSerializer,
     CollectionListQuerySerializer,
+    CollectionLocationsQuerySerializer,
     CollectionStorySerializer,
 )
 from django.contrib.auth import get_user_model
@@ -69,6 +72,11 @@ logger = logging.getLogger(__name__)
 from .exports import ExportActionsMixin
 from .rejoin import RejoinActionsMixin
 from .sharing import SharingActionsMixin
+
+_READING_PARAMETERS = [
+    OpenApiParameter('as', str, enum=['story'], description='`story`: preview what people with the public link see.'),
+    OpenApiParameter('s', str, description='The share secret, to read an unlisted collection.'),
+]
 
 
 @extend_schema_view(
@@ -271,7 +279,7 @@ class CollectionViewSet(
         elif self.action == 'archive':
             # An owner can always download their own collection, archived or not.
             queryset = Collection.objects.filter(user=self.request.user.id)
-        elif self.action in ('retrieve', 'pdf', 'share_image'):
+        elif self.action in ('retrieve', 'locations_page', 'pdf', 'share_image'):
             # Members, guest links, and readers of a public or unlisted story.
             queryset = Collection.objects.filter(readable_collections_q(self.request)).distinct()
             if self.action == 'retrieve':
@@ -286,10 +294,11 @@ class CollectionViewSet(
 
     @staticmethod
     def _detail_prefetches():
-        """Everything CollectionSerializer reads, loaded in a fixed number of queries."""
-        locations = optimize_locations(Location.objects.all())
+        """
+        Everything CollectionSerializer reads besides the locations (``_load_locations``), loaded in a
+        fixed number of queries.
+        """
         return [
-            Prefetch('locations', queryset=locations),
             Prefetch(
                 'transportation_set',
                 queryset=Transportation.objects.select_related('user').prefetch_related(*media_prefetches()),
@@ -335,12 +344,53 @@ class CollectionViewSet(
         queryset = self.apply_sorting(queryset, params['ordering'])
         return self.paginate_and_respond(queryset, request)
 
+    @staticmethod
+    def _load_locations(collection, locations):
+        """Make ``locations`` the ones loaded in ``collection.locations``, with everything their serializer reads."""
+        prefetch_related_objects([collection], Prefetch('locations', queryset=optimize_locations(locations)))
+
+    def _reading(self, collection):
+        """The audience, whether it gets the story, and the serializer context for reading ``collection``."""
+        audience = audience_for_request(self.request, collection)
+        story_mode = audience.is_public_reader or self.request.query_params.get('as') == 'story'
+        context = self.get_serializer_context()
+        if story_mode:
+            # The story whitelist drops most of the member payload. Skip building the
+            # expensive parts (Wanderer lookups, GeoJSON) rather than build and discard.
+            # Its places show the photos of this trip's visits (``gallery.story_visit_ids``).
+            context = {
+                **context,
+                'story': True,
+                'story_gpx': collection.story_group('gpx'),
+                'story_attachment_gpx': collection.story_group('gpx') and collection.story_group('attachments'),
+                'story_trip': collection,
+            }
+        return audience, story_mode, context
+
     @extend_schema(
-        parameters=[
-            OpenApiParameter('as', str, enum=['story'], description='`story`: preview what people with the public '
-                             'link see.'),
-            OpenApiParameter('s', str, description='The share secret, to read an unlisted collection.'),
-        ],
+        parameters=[CollectionLocationsQuerySerializer, *_READING_PARAMETERS],
+        responses=CollectionLocationSerializer(many=True),
+    )
+    @action(detail=True, methods=['get'], url_path='locations')
+    def locations_page(self, request, pk=None):
+        """
+        List a collection's locations
+
+        The `locations` of `GET /api/collections/{id}/`, a part at a time: for a collection it left them out
+        of (`max_locations`). Ask with a growing `offset` until you get fewer than `limit`. Someone who gets
+        the story gets the story's locations.
+        """
+        collection = self.get_object()
+        params = validated(CollectionLocationsQuerySerializer, request.query_params)
+        start = params['offset']
+        ids = list(collection.locations.order_by('pk').values_list('pk', flat=True)[start:start + params['limit']])
+        self._load_locations(collection, Location.objects.filter(pk__in=ids).order_by('pk'))
+        _audience, story_mode, context = self._reading(collection)
+        rows = CollectionSerializer(context=context).get_locations(collection)
+        return Response(story_locations(rows, collection, viewer=request.user) if story_mode else rows)
+
+    @extend_schema(
+        parameters=[CollectionDetailQuerySerializer, *_READING_PARAMETERS],
         responses=PolymorphicProxySerializer(
             component_name='CollectionRetrieve',
             serializers=[CollectionDetailSerializer, CollectionStorySerializer],
@@ -356,20 +406,11 @@ class CollectionViewSet(
         story instead. Members can ask for the story with `as=story` to preview it.
         """
         collection = self.get_object()
-        audience = audience_for_request(request, collection)
-        story_mode = audience.is_public_reader or request.query_params.get('as') == 'story'
-        context = self.get_serializer_context()
-        if story_mode:
-            # The story whitelist drops most of the member payload. Skip building the
-            # expensive parts (Wanderer lookups, GeoJSON) rather than build and discard.
-            # Its places show the photos of this trip's visits (``gallery.story_visit_ids``).
-            context = {
-                **context,
-                'story': True,
-                'story_gpx': collection.story_group('gpx'),
-                'story_attachment_gpx': collection.story_group('gpx') and collection.story_group('attachments'),
-                'story_trip': collection,
-            }
+        most = validated(CollectionDetailQuerySerializer, request.query_params).get('max_locations')
+        location_count = collection.locations.count()
+        left_out = most is not None and location_count > most
+        self._load_locations(collection, Location.objects.none() if left_out else Location.objects.all())
+        audience, story_mode, context = self._reading(collection)
         serializer = CollectionSerializer(collection, context=context)
         data = serializer.data
 
@@ -395,7 +436,9 @@ class CollectionViewSet(
             story = build_story_payload(data, collection, viewer=request.user)
             story['audience'] = audience.as_dict()
             story['story_preview'] = not audience.is_public_reader
+            story['location_count'] = location_count
             return Response(story)
+        data['location_count'] = location_count
         return Response(data)
 
     @extend_schema(request=None, responses={201: CollectionSerializer})

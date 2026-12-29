@@ -20,7 +20,7 @@ class ProfilePageTests(APITestCase):
 
     def listed(self, user=None):
         self.client.force_authenticate(user=user)
-        return sorted(p['username'] for p in self.client.get('/api/users/').json())
+        return sorted(p['username'] for p in self.client.get('/api/users/').json()['results'])
 
     def test_a_profile_for_signed_in_users_opens_for_them_and_not_for_visitors(self):
         self.assertEqual(self.page(self.member_only, self.viewer).status_code, 200)

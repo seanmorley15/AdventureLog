@@ -2,11 +2,12 @@ from datetime import timedelta
 
 from django.db.models import Count, Q
 
-from adventures.models import Collection, CollectionInvite, Location
+from adventures.access.audience import member_collections_q
+from adventures.models import Collection, CollectionInvite, Location, Visit
 from adventures.serializers import LocationSerializer, UltraSlimCollectionSerializer
 from adventures.services.calendar_events import get_calendar_events_for_user
-from adventures.services.visited import today_in
-from adventures.services.travelers import visited_by, where_ive_been_q
+from adventures.services.visited import counted_q, today_in
+from adventures.services.travelers import where_ive_been_q
 from adventures.services.user_stats import UserStatsService
 from adventures.utils.collection_type import collection_lifecycle_status, collection_today
 from adventures.utils.query_optimization import optimize_locations
@@ -19,9 +20,8 @@ RECENT_TRIP_DAYS = 14
 
 def _collection_list_queryset(user):
     """Unarchived collections the person owns or is a member of."""
-    mine = Collection.objects.filter(Q(user=user.id) | Q(shared_with=user.id)).values('pk')
     return (
-        Collection.objects.filter(pk__in=mine, is_archived=False)
+        Collection.objects.filter(member_collections_q(user), is_archived=False)
         .select_related('user', 'primary_image')
         .annotate(
             day_count_annotated=Count('itinerary_days', filter=Q(itinerary_days__index__isnull=False), distinct=True),
@@ -71,11 +71,12 @@ def build_dashboard_data(user, request_user, *, events_days=30, request=None):
     today = today_in(None)
     end_date = today + timedelta(days=events_days + 1)
 
-    recent_locations_qs = optimize_locations(
-        Location.objects.filter(where_ive_been_q(user))
-        .annotate(traveled=visited_by(user))
-        .filter(traveled=True)
-    ).order_by('-updated_at')[:MAX_RECENT_LOCATIONS]
+    # Picked by id first: with every relation joined in, Postgres reads whole tables to find these few.
+    recent_ids = list(
+        Location.objects.filter(where_ive_been_q(user), pk__in=Visit.objects.filter(counted_q(user)).values('location_id'))
+        .order_by('-updated_at').values_list('pk', flat=True)[:MAX_RECENT_LOCATIONS]
+    )
+    recent_locations_qs = optimize_locations(Location.objects.filter(pk__in=recent_ids)).order_by('-updated_at')
     recent_locations = LocationSerializer(
         recent_locations_qs,
         many=True,

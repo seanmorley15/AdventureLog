@@ -1,4 +1,4 @@
-from django.db.models import Count, Q
+from django.db.models import Count, FilteredRelation, Q
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_view, inline_serializer
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -40,11 +40,11 @@ class CountryViewSet(viewsets.ReadOnlyModelViewSet):
         # Region and visit counts come from the same query instead of two per country.
         return Country.objects.annotate(
             num_regions_annotated=Count('region', distinct=True),
-            num_visits_annotated=Count(
-                'region__visitedregion',
-                filter=Q(region__visitedregion__user=self.request.user.id),
-                distinct=True,
+            # Joined to this user's marks only, not everyone's.
+            mine=FilteredRelation(
+                'region__visitedregion', condition=Q(region__visitedregion__user=self.request.user.id)
             ),
+            num_visits_annotated=Count('mine', distinct=True),
         ).order_by('name')
 
     @extend_schema(
@@ -201,7 +201,7 @@ class VisitedRegionViewSet(_VisitedPlaceViewSet):
         return territory_of_region(place)
 
     def get_queryset(self):
-        queryset = VisitedRegion.objects.filter(user=self.request.user.id).select_related('region__country')
+        queryset = VisitedRegion.objects.filter(user=self.request.user.id).select_related('region__country', 'user')
         country = self.request.query_params.get('country')
         if self.action == 'list' and country:
             queryset = queryset.filter(region__country__country_code=country)
@@ -271,7 +271,7 @@ class VisitedCityViewSet(_VisitedPlaceViewSet):
     queryset = VisitedCity.objects.all()
 
     def get_queryset(self):
-        queryset = VisitedCity.objects.filter(user=self.request.user.id).select_related('city__region__country')
+        queryset = VisitedCity.objects.filter(user=self.request.user.id).select_related('city__region__country', 'user')
         region = self.request.query_params.get('region')
         if self.action == 'list' and region:
             queryset = queryset.filter(city__region=region)

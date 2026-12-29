@@ -41,10 +41,28 @@ class PublicProfileFieldTests(APITestCase):
         response = self.client.get('/api/users/')
 
         self.assertEqual(response.status_code, 200)
-        people = response.json()
+        people = response.json()['results']
         self.assertEqual([p['username'] for p in people], ['profile-person'])
         for field in PRIVATE_FIELDS:
             self.assertNotIn(field, people[0])
+
+    def test_list_view_is_paged_searched_and_ordered(self):
+        for username, first, staff in (('zed', 'Anna', False), ('bob', '', True), ('cy', 'Cyrus', False)):
+            CustomUser.objects.create_user(
+                username=username, email=f'{username}@example.com', password='testpassword123', first_name=first,
+                last_name='Stone', is_staff=staff, public_profile=True,
+            )
+        self.client.force_authenticate(user=self.viewer)
+
+        def names(**params):
+            return [p['username'] for p in self.client.get('/api/users/', params).json()['results']]
+
+        self.assertEqual(names(), ['zed', 'bob', 'cy', 'profile-person'])
+        self.assertEqual(names(ordering='-name'), ['profile-person', 'cy', 'bob', 'zed'])
+        self.assertEqual(names(q='anna sto'), ['zed'])
+        self.assertEqual(names(is_staff='true'), ['bob'])
+        page = self.client.get('/api/users/', {'page': 2, 'page_size': 3}).json()
+        self.assertEqual((page['count'], [p['username'] for p in page['results']]), (4, ['profile-person']))
 
     def test_own_metadata_still_includes_account_fields(self):
         self.client.force_authenticate(user=self.person)

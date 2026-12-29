@@ -18,10 +18,10 @@ from rest_framework.response import Response
 
 from adventures.access.audience import EDITOR, can_edit, is_member, member_collections_q, member_role, readable_collections_q
 from adventures.access.location import can_read_location
-from adventures.models import Collection, CollectionItineraryItem, ContentImage, Location, Visit
+from adventures.models import Category, Collection, CollectionItineraryItem, ContentImage, Location, Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess, ensure_can_add_to_collections
 from adventures.serializers.activity import TravelerSerializer
-from adventures.serializers import LocationListSerializer, LocationSerializer, MapPinSerializer, add_quick_add_extras
+from adventures.serializers import CategorySerializer, LocationListSerializer, LocationSerializer, MapPinSerializer, add_quick_add_extras
 from adventures.serializers.location import (
     CollectionLinkResultSerializer,
     CollectionMembershipQuerySerializer,
@@ -524,9 +524,22 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         locations = (
             Location.objects.filter(where_ive_been_q(request.user))
             .annotate(annotated_is_visited=visited_by(request.user, timezone.now()))
-            .select_related('category__user')
         )
-        return Response(MapPinSerializer(locations, many=True, context={'request': request}).data)
+        # The rows of ``MapPinSerializer``, built without a model and a serializer for each: a map can
+        # have thousands of pins, in a few categories.
+        rows = list(locations.values_list('pk', 'name', 'coordinates', 'category_id', 'annotated_is_visited'))
+        categories = {
+            category.pk: CategorySerializer(category, context={'request': request}).data
+            for category in Category.objects.filter(pk__in={row[3] for row in rows if row[3]})
+        }
+        pins = []
+        for pk, name, coordinates, category_id, is_visited in rows:
+            latitude, longitude = point_to_lat_lon(coordinates)
+            pins.append({
+                'id': str(pk), 'name': name, 'latitude': latitude, 'longitude': longitude, 'is_visited': is_visited,
+                'category': categories.get(category_id),
+            })
+        return Response(pins)
 
     @extend_schema(parameters=[LocationSuggestQuerySerializer], responses=LocationSuggestResponseSerializer)
     @action(detail=False, methods=['get'], url_path='suggest', pagination_class=None)

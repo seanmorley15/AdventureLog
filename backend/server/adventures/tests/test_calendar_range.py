@@ -2,7 +2,7 @@ from datetime import datetime, timezone as dt_timezone
 
 from rest_framework.test import APITestCase
 
-from adventures.models import Lodging
+from adventures.models import Collection, Lodging
 from users.models import CustomUser
 
 
@@ -27,3 +27,15 @@ class CalendarRangeLocalDateTests(APITestCase):
     def test_evening_booking_west_of_utc_filters_by_local_date(self):
         self.assertIn(f'lodging-{self.stay.id}', self.ids('2027-01-10'))
         self.assertNotIn(f'lodging-{self.stay.id}', self.ids('2027-01-11'))
+
+    def test_a_booking_outside_its_trips_dates_is_found(self):
+        trip = Collection.objects.create(
+            user=self.user, name='June trip', type='trip', start_date='2027-06-01', end_date='2027-06-05',
+        )
+        stay = Lodging.objects.create(
+            user=self.user, name='The night before', collection=trip, timezone='UTC',
+            check_in=datetime(2027, 3, 10, 15, tzinfo=dt_timezone.utc),
+            check_out=datetime(2027, 3, 14, 10, tzinfo=dt_timezone.utc),
+        )
+        self.assertIn(f'lodging-{stay.id}', self.ids('2027-03-12'))
+        self.assertNotIn(f'lodging-{stay.id}', self.ids('2027-06-03'))

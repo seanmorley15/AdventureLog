@@ -199,6 +199,27 @@ def _trail(data, groups):
     return _pick(data, ('id', 'name', 'day', 'collection', 'span_end_index', 'day_index', 'link', 'provider', 'wanderer_link'))
 
 
+def story_locations(rows, collection, viewer=None):
+    """
+    The story's locations, from the member payload of the ones loaded in ``collection.locations`` (all
+    of them, or one page of a long list).
+    """
+    groups = {name: collection.story_group(name) for name in collection.STORY_GROUPS}
+    places = list(collection.locations.all())
+    public_location_ids = {str(place.pk) for place in places if place.is_public}
+    # The rating the trip's owner sees, everyone's visit ratings counted (``visit_ratings``), as in the
+    # story PDF. Shown only where the place's details are (``_location``).
+    ratings = {str(pk): summary['average'] for pk, summary in rating_summaries(collection.user, places).items()}
+    visit_notes = {str(pk): visits for pk, visits in story_visit_notes(collection, viewer).items()}
+    return [
+        _location(
+            loc, groups, str(loc.get('id')) in public_location_ids, ratings.get(str(loc.get('id'))),
+            visit_notes.get(str(loc.get('id')), []),
+        )
+        for loc in rows or []
+    ]
+
+
 def build_story_payload(data, collection, viewer=None):
     """
     The story a public reader receives, from the member payload of ``collection``. The owner is
@@ -215,19 +236,7 @@ def build_story_payload(data, collection, viewer=None):
         _pick(owner, ('uuid', 'username', 'first_name', 'last_name', 'profile_pic', 'public_profile', 'is_owner'))
     ] if owner and names_owner(collection, viewer) else []
 
-    places = list(collection.locations.all())
-    public_location_ids = {str(place.pk) for place in places if place.is_public}
-    # The rating the trip's owner sees, everyone's visit ratings counted (``visit_ratings``), as in the
-    # story PDF. Shown only where the place's details are (``_location``).
-    ratings = {str(pk): summary['average'] for pk, summary in rating_summaries(collection.user, places).items()}
-    visit_notes = {str(pk): visits for pk, visits in story_visit_notes(collection, viewer).items()}
-    story['locations'] = [
-        _location(
-            loc, groups, str(loc.get('id')) in public_location_ids, ratings.get(str(loc.get('id'))),
-            visit_notes.get(str(loc.get('id')), []),
-        )
-        for loc in data.get('locations') or []
-    ]
+    story['locations'] = story_locations(data.get('locations'), collection, viewer)
     story['lodging'] = [_lodging(item, groups) for item in data.get('lodging') or []]
     story['transportations'] = [_transportation(item, groups) for item in data.get('transportations') or []]
 

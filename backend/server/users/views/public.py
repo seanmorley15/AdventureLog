@@ -1,7 +1,8 @@
 """Public profiles: who can be found, and what is shown about them."""
 
 from django.contrib.auth import get_user_model
-from django.db.models import F, Prefetch
+from django.db.models import F, Prefetch, Q, Value
+from django.db.models.functions import Coalesce, Concat, Lower, NullIf
 from django.http import Http404
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
@@ -19,6 +20,7 @@ from adventures.services.user_stats import UserStatsService
 from adventures.services.visit_ratings import shown_rating
 from adventures.utils.query_optimization import optimize_locations
 from core.pagination import StandardResultsSetPagination
+from core.serializers import validated
 from core.visibility import can_see_profile, visible_profiles_q
 from users.serializers import PublicProfileSerializer, UserStatsSerializer
 
@@ -54,22 +56,50 @@ def _shown_collections(request, user):
     return Collection.objects.filter(user=user, visibility__in=shown)
 
 
-class PublicUserListView(APIView):
+class PublicUserListQuerySerializer(serializers.Serializer):
+    q = serializers.CharField(
+        required=False, allow_blank=True, help_text='Only people whose name or username contains this text.'
+    )
+    is_staff = serializers.BooleanField(
+        required=False, allow_null=True, default=None, help_text='`true`: only admins. `false`: only everyone else.'
+    )
+    ordering = serializers.ChoiceField(
+        choices=['name', '-name', 'date_joined', '-date_joined'], default='name',
+        help_text='`name` is the first name, or the username of someone without one.',
+    )
+
+
+class PublicUserListView(APIView, PaginatedResponseMixin):
     openapi_tags = ['Users']
     permission_classes = [AllowAny]
+    pagination_class = StandardResultsSetPagination
 
-    @extend_schema(responses=PublicProfileSerializer(many=True))
+    def get_serializer_context(self):
+        return {'request': self.request, 'view': self}
+
+    @extend_schema(parameters=[PublicUserListQuerySerializer], responses=PublicProfileSerializer(many=True))
     def get(self, request):
         """
         List profiles
 
         Everyone whose profile you may see, except you: public profiles, and to signed-in users
-        also the profiles shown to signed-in users.
+        also the profiles shown to signed-in users. A page at a time.
         """
+        params = validated(PublicUserListQuerySerializer, request.query_params)
         users = User.objects.filter(visible_profiles_q(request.user))
         if request.user.is_authenticated:
             users = users.exclude(id=request.user.id)
-        return Response(PublicProfileSerializer(users, many=True).data)
+        text = params.get('q', '').strip()
+        if text:
+            users = users.annotate(full_name=Concat('first_name', Value(' '), 'last_name')).filter(
+                Q(full_name__icontains=text) | Q(username__icontains=text)
+            )
+        if params['is_staff'] is not None:
+            users = users.filter(is_staff=params['is_staff'])
+        descending, field = params['ordering'].startswith('-'), params['ordering'].lstrip('-')
+        key = Lower(Coalesce(NullIf('first_name', Value('')), 'username')) if field == 'name' else F(field)
+        users = users.order_by(key.desc() if descending else key.asc(), 'id')
+        return self.paginate_and_respond(users, request, serializer_class=PublicProfileSerializer)
 
 
 class PublicUserDetailView(APIView):

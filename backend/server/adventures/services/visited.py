@@ -251,19 +251,22 @@ def visited_by(user, now=None):
     return Exists(Visit.objects.filter(counted_q(user, now), location_id=OuterRef('pk')))
 
 
-def where_ive_been_q(user):
+def where_ive_been_q(user, field='pk'):
     """
     Locations this person owns, or travelled to and reach through a collection they own or belong
-    to. ``user`` is a user or a pk. Subqueries, not joins, so each place comes once and no DISTINCT
-    is needed.
+    to. ``user`` is a user or a pk. ``field`` is where the queryset has the location's
+    id, for rows other than locations. A subquery, so each place comes once and no DISTINCT is needed.
     """
     from adventures.models import Location, Visit
+    from core.queries import in_any
 
-    holding = Location.collections.through.objects.filter(
-        Q(collection__user=user) | Q(collection__shared_with=user)
-    ).values('location_id')
-    travelled = Visit.objects.filter(travelers=user).values('location_id')
-    return Q(user=user) | (Q(pk__in=travelled) & Q(pk__in=holding))
+    travelled = Visit.objects.filter(travelers=user)
+    return in_any(
+        Location.objects.filter(user=user).values('pk'),
+        travelled.filter(location__collections__user=user).values('location_id'),
+        travelled.filter(location__collections__shared_with=user).values('location_id'),
+        field=field,
+    )
 
 
 def explaining_visits_q(user):

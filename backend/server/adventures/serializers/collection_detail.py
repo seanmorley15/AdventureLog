@@ -33,6 +33,19 @@ class CollectionListQuerySerializer(serializers.Serializer):
     )
 
 
+class CollectionDetailQuerySerializer(serializers.Serializer):
+    max_locations = serializers.IntegerField(
+        required=False, min_value=0,
+        help_text='Leave `locations` empty when the collection holds more than this many (`location_count` says how '
+        'many), and read them a part at a time from `/api/collections/{id}/locations/`. By default all are sent.',
+    )
+
+
+class CollectionLocationsQuerySerializer(serializers.Serializer):
+    limit = serializers.IntegerField(default=100, min_value=1, max_value=500, help_text='At most this many.')
+    offset = serializers.IntegerField(default=0, min_value=0, help_text='Skip this many.')
+
+
 class _AudienceSerializer(serializers.Serializer):
     role = serializers.CharField(allow_null=True)
     is_owner = serializers.BooleanField()
@@ -49,10 +62,11 @@ class CollectionDetailSerializer(CollectionSerializer):
     day_activities = ActivitySerializer(many=True, read_only=True, help_text='Activities on trip days and in Ideas.')
     day_trails = TrailSerializer(many=True, read_only=True, help_text='Trails on trip days and in Ideas.')
     day_images = serializers.ListField(child=serializers.DictField(), read_only=True, help_text='Photos of trip days.')
+    location_count = serializers.IntegerField(read_only=True, help_text='How many locations it holds.')
 
     class Meta(CollectionSerializer.Meta):
         fields = [*CollectionSerializer.Meta.fields, 'itinerary', 'itinerary_days', 'day_activities', 'day_trails',
-                  'day_images']
+                  'day_images', 'location_count']
 
 
 class CollectionStorySerializer(serializers.Serializer):
@@ -70,6 +84,7 @@ class CollectionStorySerializer(serializers.Serializer):
     primary_image = serializers.DictField(allow_null=True)
     collaborators = serializers.ListField(child=serializers.DictField())
     locations = serializers.ListField(child=serializers.DictField())
+    location_count = serializers.IntegerField(help_text='How many locations it holds.')
     lodging = serializers.ListField(child=serializers.DictField())
     transportations = serializers.ListField(child=serializers.DictField())
     notes = serializers.ListField(child=serializers.DictField())

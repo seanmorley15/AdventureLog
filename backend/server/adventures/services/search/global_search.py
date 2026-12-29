@@ -6,10 +6,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
-from django.db.models import Case, F, FloatField, IntegerField, Q, QuerySet, Value, When
+from django.db.models import Case, Count, F, FloatField, IntegerField, Q, QuerySet, Value, When, Window
 from django.db.models.functions import Concat, Lower
 
-from adventures.access.audience import member_collections_q
 from adventures.models import (
     Activity,
     Checklist,
@@ -24,6 +23,7 @@ from django.contrib.auth import get_user_model
 from worldtravel.models import City, Country, Region, VisitedCity
 from worldtravel.visited import visited_region_ids as visited_region_ids_for
 from core.errors import ServiceError
+from core.queries import in_any
 from core.visibility import visible_profiles_q
 
 
@@ -106,7 +106,6 @@ def _apply_text_search(
     return (
         base_qs.annotate(search=vector, rank=SearchRank(vector, plain_query))
         .filter(text_filter)
-        .distinct()
     )
 
 
@@ -207,22 +206,21 @@ def _collection_url(collection_id) -> str:
     return f'/collections/{collection_id}'
 
 
-def _my_collections(user: User):
-    """The collections ``user`` owns or is a member of (``member_collections_q``), as a subquery."""
-    return Collection.objects.filter(member_collections_q(user)).values('pk')
+def _in_my_collections(model, user: User, path: str = 'collection') -> list[QuerySet]:
+    """Parts for ``in_any``: the rows whose ``path`` is a collection ``user`` owns or is a member of."""
+    return [model.objects.filter(**{f'{path}__{who}': user}).values('pk') for who in ('user', 'shared_with')]
 
 
 def _search_locations(user: User, term: str) -> Matches:
     """
     Your locations (``where_ive_been_q``: the ones you own and the ones you travelled to) and every
-    location in a collection you own or are a member of.
+    location in a collection you own or are a member of. The ones you travelled to are all in such a
+    collection, so they need no part of their own.
     """
-    from adventures.services.travelers import where_ive_been_q
-
     vector = _search_vector('name', 'description', 'location')
     icontains_fields = ('name', 'description', 'location')
     base_qs = Location.objects.filter(
-        where_ive_been_q(user) | Q(collections__in=_my_collections(user))
+        in_any(Location.objects.filter(user=user).values('pk'), *_in_my_collections(Location, user, 'collections'))
     ).select_related('country', 'category')
     matched = _apply_text_search(base_qs, vector, term, icontains_fields)
 
@@ -244,7 +242,11 @@ def _search_locations(user: User, term: str) -> Matches:
 def _search_collections(user: User, term: str) -> Matches:
     vector = _search_vector('name', 'description')
     icontains_fields = ('name', 'description')
-    base_qs = Collection.objects.filter(Q(user=user) | Q(shared_with=user)).distinct()
+    base_qs = Collection.objects.filter(
+        in_any(
+            Collection.objects.filter(user=user).values('pk'), Collection.objects.filter(shared_with=user).values('pk')
+        )
+    )
     matched = _apply_text_search(base_qs, vector, term, icontains_fields)
 
     def show(collection) -> SearchHit:
@@ -273,7 +275,7 @@ def _search_collection_entity(
     """Yours, and everyone's in a collection you own or are a member of."""
     vector = _search_vector(*vector_fields)
     base_qs = model.objects.filter(
-        Q(user=user) | Q(collection__in=_my_collections(user))
+        in_any(model.objects.filter(user=user).values('pk'), *_in_my_collections(model, user))
     ).select_related('collection')
     matched = _apply_text_search(base_qs, vector, term, vector_fields)
 
@@ -317,10 +319,13 @@ def _search_activities(user: User, term: str) -> Matches:
 
     vector = _search_vector('name')
     icontains_fields = ('name',)
-    mine = _my_collections(user)
     readable = Visit.objects.filter(readable_visits_q(user)).values('pk')
     base_qs = Activity.objects.filter(
-        Q(user=user, visit__in=readable) | Q(day__collection__in=mine) | Q(collection__in=mine)
+        in_any(
+            Activity.objects.filter(user=user, visit__in=readable).values('pk'),
+            *_in_my_collections(Activity, user, 'day__collection'),
+            *_in_my_collections(Activity, user),
+        )
     ).select_related('visit__location', 'day__collection', 'collection')
     matched = _apply_text_search(base_qs, vector, term, icontains_fields)
 
@@ -479,10 +484,12 @@ def global_search(
     end = offset + limit
     for search_type in sorted(search_types):
         matches, show = searchers[search_type]()
-        facets[search_type] = matches.count()
+        # Nothing past `end` in its own kind can be on this page. The count of all matches comes with
+        # the rows, so the text is searched once.
+        rows = list(matches.annotate(matched=Window(Count('pk')))[:end])
+        facets[search_type] = rows[0].matched if rows else 0
         kind = TYPE_ORDER.index(search_type)
-        # Nothing past `end` in its own kind can be on this page.
-        ranked += [((row.tier, kind, place), row, show) for place, row in enumerate(matches[:end])]
+        ranked += [((row.tier, kind, place), row, show) for place, row in enumerate(rows)]
 
     ranked.sort(key=lambda entry: entry[0])
 

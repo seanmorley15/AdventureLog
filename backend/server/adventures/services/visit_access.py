@@ -29,10 +29,11 @@ they can edit that holds it (``ensure_visit_in_trip_dates``); otherwise it is a 
 ``visit_outside_trip``. A trip without dates sets no limit. The place owner may log any date,
 except that a visit marked from a dated trip stays within that trip's dates, for everyone.
 """
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, F, OuterRef, Q
 
 from adventures.services.travelers import TravelerError, account_of
 from adventures.services.visited import visit_start_day
+from core.queries import in_any
 
 
 def _trips(requester):
@@ -43,6 +44,16 @@ def _trips(requester):
     return Collection.objects.filter(member_collections_q(requester)).values('pk')
 
 
+def _own_places(user):
+    """
+    The ids of the locations ``user`` owns. The rules here ask for them this way instead of through
+    ``location__user``: that join makes Postgres read every location on the server.
+    """
+    from adventures.models import Location
+
+    return Location.objects.filter(user=user).values('pk')
+
+
 def reachable_q(requester):
     """``Q`` over visits to places ``requester`` owns or reaches through a collection. Subqueries, so no DISTINCT."""
     from adventures.models import Location
@@ -51,10 +62,7 @@ def reachable_q(requester):
         collection__in=_trips(requester)
     ).values('location_id')
     user = account_of(requester)
-    q = Q(location_id__in=holding)
-    if user is not None:
-        q |= Q(location__user=user)
-    return q
+    return in_any(*([_own_places(user)] if user is not None else []), holding, field='location_id')
 
 
 def visible_visits_q(requester):
@@ -81,7 +89,7 @@ def visible_visits_q(requester):
     if user is not None:
         user_field = Visit.travelers.field.m2m_reverse_name()
         travelled = Visit.travelers.through.objects.filter(**{user_field: user.pk}).values('visit_id')
-        q |= Q(location__user=user) | Q(pk__in=travelled)
+        q |= Q(location_id__in=_own_places(user)) | Q(pk__in=travelled)
     return q
 
 
@@ -100,7 +108,7 @@ def public_visits_q(requester):
     went on themself, whether or not they reach the place. Nothing when public things are hidden
     from them (``can_read_published``). Subqueries only.
     """
-    from adventures.models import Visit
+    from adventures.models import Location, Visit
     from core.visibility import can_read_published
 
     user = account_of(requester)
@@ -110,13 +118,13 @@ def public_visits_q(requester):
     visit_field = Visit.travelers.field.m2m_column_name()
     user_field = Visit.travelers.field.m2m_reverse_name()
     owner_went = Exists(
-        through.objects.filter(**{visit_field: OuterRef('pk'), user_field: OuterRef('location__user_id')})
+        through.objects.filter(**{visit_field: OuterRef('pk'), user_field: F('visit__location__user_id')})
     )
     nobody = ~Exists(through.objects.filter(**{visit_field: OuterRef('pk')}))
     q = Q(owner_went) | Q(nobody)
     if user is not None:
         q |= Q(pk__in=through.objects.filter(**{user_field: user.pk}).values(visit_field))
-    return Q(location__is_public=True) & q
+    return Exists(Location.objects.filter(pk=OuterRef('location_id'), is_public=True)) & q
 
 
 def shown_visits_q(requester):

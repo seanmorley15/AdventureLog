@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import F
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view, inline_serializer
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
@@ -7,7 +7,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from adventures.access.audience import can_edit, member_collections_q
-from adventures.models import Activity, CollectionItineraryItem, Location, Visit
+from adventures.models import Activity, CollectionItineraryItem, Visit
 from adventures.permissions import IsOwnerOrSharedWithFullAccess
 from adventures.serializers import (
     ActivityAnalysisSerializer,
@@ -28,7 +28,15 @@ from adventures.services.stored_files import delete_replaced_file
 from adventures.services.visit_access import ensure_can_change_visit, readable_visits_q
 from adventures.services.visited import where_ive_been_q
 from core.exceptions import APIError
+from core.queries import in_any
 from core.serializers import validated
+
+
+class ActivityListQuerySerializer(serializers.Serializer):
+    limit = serializers.IntegerField(
+        required=False, min_value=1, max_value=500, help_text='At most this many. All of them by default.'
+    )
+    offset = serializers.IntegerField(default=0, min_value=0, help_text='Skip this many.')
 
 
 class ActivityLogVisitSerializer(LogVisitSerializer):
@@ -47,7 +55,9 @@ _QUOTA = OpenApiResponse(description="The GPX file would exceed the owner's medi
         description='Activities on the visits you may see at places you own or have been to (you are a traveler on '
         'one of its visits and still reach it through a collection), plus the day and Ideas activities of your '
         'trips: what your map shows. Other places of shared trips are left out here; their activities can still be '
-        'read one by one.',
+        'read one by one. Each carries its whole track, so ask for a part at a time with `limit` and `offset` '
+        'until you get fewer than `limit`. Newest first.',
+        parameters=[ActivityListQuerySerializer],
     ),
     create=extend_schema(
         description='Attach it to a `visit`, a trip `day`, or a `collection` (its Ideas). Send `multipart/form-data` '
@@ -92,18 +102,27 @@ class ActivityViewSet(viewsets.ModelViewSet):
         authenticated = bool(user and user.is_authenticated)
 
         # Day activities and Ideas activities, through the collection's members and guest links.
-        day_filter = member_collections_q(self.request, 'day__collection__')
-        day_filter |= member_collections_q(self.request, 'collection__')
-        if not authenticated:
-            return self._with_related(Activity.objects.filter(day_filter)).distinct()
+        shown = [
+            Activity.objects.filter(member_collections_q(self.request, 'day__collection__')).values('pk'),
+            Activity.objects.filter(member_collections_q(self.request, 'collection__')).values('pk'),
+        ]
+        if authenticated:
+            # Place activities, through the visits you may see at places you reach (``visit_access``).
+            visits = Visit.objects.filter(readable_visits_q(user)).values_list('pk', flat=True)
+            if self.action == 'list':
+                # The list feeds your map: only places you own or have been to, not every place of every trip.
+                # The ids are read first: as a subquery, PostgreSQL expects a few visits and compares
+                # every activity with each of thousands.
+                visits = list(visits.filter(where_ive_been_q(user, field='location_id')))
+            shown.append(Activity.objects.filter(visit__in=visits).values('pk'))
+        return self._with_related(Activity.objects.filter(in_any(*shown)))
 
-        # Place activities, through the visits you may see at places you reach (``visit_access``).
-        location_filter = Q(visit__in=Visit.objects.filter(readable_visits_q(user)).values('pk'))
-        if self.action == 'list':
-            # The list feeds your map: only places you own or have been to, not every place of every trip.
-            location_filter &= Q(visit__location__in=Location.objects.filter(where_ive_been_q(user)).values('pk'))
-
-        return self._with_related(Activity.objects.filter(location_filter | day_filter)).distinct()
+    def list(self, request, *args, **kwargs):
+        params = validated(ActivityListQuerySerializer, request.query_params)
+        rows = self.get_queryset().order_by(F('start_date').desc(nulls_last=True), 'id')
+        start = params['offset']
+        rows = rows[start:start + params['limit']] if 'limit' in params else rows[start:]
+        return Response(self.get_serializer(rows, many=True).data)
 
     @staticmethod
     def _with_related(queryset):

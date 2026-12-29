@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from django.db.models import Sum, Avg, Max, Count, Q
 
+from core.queries import in_any
+from adventures.access.audience import member_collections_q
 from adventures.models import Location, Collection, Activity, Visit
 from adventures.utils.sports_types import SPORT_CATEGORIES
 from worldtravel.models import City, Region, Country, VisitedCity
@@ -57,7 +59,7 @@ class UserStatsService:
         place they are a traveler on, started or not, so visited never exceeds it.
         """
         travelled = Visit.objects.filter(travelers=user).values('location_id')
-        return Location.objects.filter(Q(user=user) | Q(pk__in=travelled)).count()
+        return Location.objects.filter(in_any(Location.objects.filter(user=user).values('pk'), travelled)).count()
 
     def _can_view_location(self, request_user, profile_user, location):
         if not location:
@@ -306,7 +308,7 @@ class UserStatsService:
             location_count = self.get_locations_count(user)
             visited_location_count = self.get_visited_locations_count(user)
             # Collections they own plus the ones they are a member of.
-            trips_count = Collection.objects.filter(Q(user=user.id) | Q(shared_with=user.id)).distinct().count()
+            trips_count = Collection.objects.filter(member_collections_q(user)).count()
             visited_city_count = VisitedCity.objects.filter(user=user.id).count()
             # A place the dataset lists twice (Puerto Rico as a country and as a US region) counts once.
             visited_region_count, visited_country_count = visited_totals(user.id)

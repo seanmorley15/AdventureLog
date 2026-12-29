@@ -189,6 +189,7 @@ def inbox_queryset(user):
     from django.db.models import F, OuterRef, Q, Subquery
 
     from adventures.models import Collection, CollectionComment, CollectionMember
+    from core.queries import in_any
 
     # A member only sees comments from after they joined; owners see everything.
     joined_at = CollectionMember.objects.filter(
@@ -197,7 +198,10 @@ def inbox_queryset(user):
     owned = Collection.objects.filter(user=user).values('pk')
     member_of = Collection.objects.filter(shared_with=user).values('pk')
     return (
-        CollectionComment.objects.annotate(_joined_at=Subquery(joined_at))
+        CollectionComment.objects.filter(
+            in_any(owned, member_of, field='collection')  # the badge on every page runs this
+        )
+        .annotate(_joined_at=Subquery(joined_at))
         .filter(
             Q(collection__in=owned)
             | Q(collection__in=member_of, is_story=False)

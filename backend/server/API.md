@@ -117,12 +117,16 @@ Codes clients rely on (keep them stable):
 
 ### Lists
 
-- Lists that can grow without bound (locations, collections, regions) are paged with
+- Lists that can grow without bound (locations, collections, regions, users) are paged with
   `core.pagination.StandardResultsSetPagination`: `?page=&page_size=` (at most 1000), returning
   `{count, next, previous, results}`.
 - Search and pickers take `?limit=&offset=` and return `{count, results, ...}`.
 - Lists that belong to one parent (a trip's days, a thread's comments, a location's collections) are plain
-  arrays.
+  arrays. Two of them can be long and heavy, so they can be read a part at a time: `GET /api/activities/` takes
+  `?limit=&offset=`, and `GET /api/collections/{id}/?max_locations=300` leaves `locations` empty when there are more
+  (`location_count` says how many) for `GET /api/collections/{id}/locations/?limit=&offset=`.
+- An `OR` over rows of two tables (yours, or shared with you) reads the whole table once there are many. Join the
+  id queries with `core.queries.in_any` instead.
 - Sorting is `?ordering=field` or `?ordering=-field`, from a list the endpoint documents.
 
 ### Query parameters and bodies

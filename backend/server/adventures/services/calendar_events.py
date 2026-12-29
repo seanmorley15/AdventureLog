@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from typing import Iterable
 
 from django.conf import settings
-from django.db.models import Exists, OuterRef, Prefetch, Q, prefetch_related_objects
+from django.db.models import Prefetch, Q, prefetch_related_objects
 from icalendar import Calendar, Event, vCalAddress, vText
 from django.utils import timezone
 
@@ -19,7 +19,9 @@ from adventures.models import (
     Transportation,
     Visit,
 )
+from adventures.access.audience import member_collections_q
 from core.parsing import parse_iso_date
+from core.queries import in_any
 from adventures.services.travelers import where_ive_been_q
 from adventures.services.day_plan import (
     is_visit_all_day, local_date, projected_date, span_bounds, visit_local_dates,
@@ -60,7 +62,7 @@ def _parse_types_param(value: str | None) -> set[str]:
 
 
 def _member_collections(user):
-    return Collection.objects.filter(Q(user=user.id) | Q(shared_with=user.id)).distinct()
+    return Collection.objects.filter(member_collections_q(user))
 
 
 def _calendar_collections(user, collection=None):
@@ -84,6 +86,25 @@ def _is_day_plan_q():
     return Q(type=Collection.Type.TRIP, itinerary_days__index__isnull=False)
 
 
+def _near_range_q(start: str, end: str, range_start: date | None, range_end: date | None, *, dates=False) -> Q:
+    """
+    Rows whose ``start`` to ``end`` can touch the range, so the rest are never loaded. It has two
+    days' slack for time zones and is only a first pass: ``_event_overlaps_range`` still decides.
+    ``dates``: the columns are dates, not instants.
+    """
+    def bound(day):
+        return day if dates else datetime.combine(day, datetime.min.time(), tzinfo=dt_timezone.utc)
+
+    q = Q()
+    if range_end is not None:
+        latest = bound(range_end + timedelta(days=3))
+        q &= Q(**{f'{start}__lt': latest}) | Q(**{f'{start}__isnull': True, f'{end}__lt': latest})
+    if range_start is not None:
+        earliest = bound(range_start - timedelta(days=2))
+        q &= Q(**{f'{start}__gte': earliest}) | Q(**{f'{end}__gte': earliest})
+    return q
+
+
 def _child_queryset(model, user, collection=None):
     """
     Lodging, transport, notes, and checklists the user sees outside a day plan.
@@ -92,10 +113,10 @@ def _child_queryset(model, user, collection=None):
     children of hidden collections are dropped. For one collection, only its own.
     """
     visible = _calendar_collections(user, collection).exclude(_is_day_plan_q()).values('id')
-    in_visible = Q(collection__in=visible)
+    shown = [model.objects.filter(collection__in=visible).values('pk')]
     if collection is None:
-        in_visible |= Q(user=user.id, collection__isnull=True)
-    return model.objects.filter(in_visible).select_related('collection').distinct()
+        shown.append(model.objects.filter(user=user.id, collection__isnull=True).values('pk'))
+    return model.objects.filter(in_any(*shown)).select_related('collection')
 
 
 def _to_iso(value: datetime | date | None) -> str | None:
@@ -189,21 +210,24 @@ def _visit_events(
     if collection is not None:
         # One collection's calendar: the visits to its places, as the collection calendar shows them.
         locations = locations.filter(collections__in=_calendar_collections(user, collection).values('pk'))
+    visits = Visit.objects.filter(
+        _near_range_q('start_date', 'end_date', range_start, range_end),
+        travelers=user, start_date__isnull=False,
+    )
     locations = (
         locations
-        .filter(Exists(Visit.objects.filter(location_id=OuterRef('pk'), travelers=user)))
+        .filter(pk__in=visits.values('location_id'))
         .select_related('category')
         .prefetch_related(
             Prefetch(
                 'visits',
-                queryset=Visit.objects.filter(travelers=user).only(
+                queryset=visits.only(
                     'id', 'location_id', 'start_date', 'end_date', 'timezone', 'notes'
                 ),
             ),
             # Only trips this person owns or belongs to: another trip holding the place is not theirs to name.
             Prefetch('collections', queryset=Collection.objects.filter(pk__in=_member_collections(user).values('pk'))),
         )
-        .distinct()
     )
 
     for location in locations:
@@ -248,7 +272,9 @@ def _visit_events(
 
 def _transportation_events(user, range_start: date | None, range_end: date | None, collection=None) -> list[dict]:
     events: list[dict] = []
-    transportations = _child_queryset(Transportation, user, collection)
+    transportations = _child_queryset(Transportation, user, collection).filter(
+        _near_range_q('date', 'end_date', range_start, range_end)
+    )
 
     for item in transportations:
         if not item.date:
@@ -318,7 +344,9 @@ def _lodging_span(stay, first_day=None, last_day=None):
 
 def _lodging_events(user, range_start: date | None, range_end: date | None, collection=None) -> list[dict]:
     events: list[dict] = []
-    stays = _child_queryset(Lodging, user, collection)
+    stays = _child_queryset(Lodging, user, collection).filter(
+        _near_range_q('check_in', 'check_out', range_start, range_end)
+    )
 
     for stay in stays:
         start, end, all_day = _lodging_span(stay)
@@ -460,7 +488,7 @@ def _owner_visit_days(user, location_ids) -> set[tuple[str, date]]:
     covered = set()
     visits = Visit.objects.filter(
         travelers=user, location_id__in=location_ids, start_date__isnull=False
-    ).select_related('location')
+    )
     for visit in visits:
         start, end = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
         current = start
@@ -483,6 +511,16 @@ def _plan_events(user, range_start: date | None, range_end: date | None, collect
         .filter(_is_day_plan_q(), start_date__isnull=False)
         .distinct()
     )
+    if range_start is not None or range_end is not None:
+        # The trips near the range, and any with a booking there: a flight can be days before its trip.
+        collections = collections.filter(
+            _near_range_q('start_date', 'end_date', range_start, range_end, dates=True)
+            | Q(end_date__isnull=True)
+            | Q(pk__in=Lodging.objects.filter(
+                _near_range_q('check_in', 'check_out', range_start, range_end), collection__isnull=False).values('collection_id'))
+            | Q(pk__in=Transportation.objects.filter(
+                _near_range_q('date', 'end_date', range_start, range_end), collection__isnull=False).values('collection_id'))
+        )
     collections = list(collections)
     if not collections:
         return events

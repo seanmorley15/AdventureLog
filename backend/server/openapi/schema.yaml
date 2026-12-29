@@ -514,8 +514,25 @@ paths:
         been to (you are a traveler on one of its visits and still reach it through
         a collection), plus the day and Ideas activities of your trips: what your
         map shows. Other places of shared trips are left out here; their activities
-        can still be read one by one.'
+        can still be read one by one. Each carries its whole track, so ask for a part
+        at a time with `limit` and `offset` until you get fewer than `limit`. Newest
+        first.'
       summary: List Activitys
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+        description: At most this many. All of them by default.
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Skip this many.
       tags:
       - Activities
       security:
@@ -532,6 +549,13 @@ paths:
                 items:
                   $ref: '#/components/schemas/Activity'
           description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
         '401':
           content:
             application/json:
@@ -4109,6 +4133,14 @@ paths:
         description: A UUID string identifying this collection.
         required: true
       - in: query
+        name: max_locations
+        schema:
+          type: integer
+          minimum: 0
+        description: Leave `locations` empty when the collection holds more than this
+          many (`location_count` says how many), and read them a part at a time from
+          `/api/collections/{id}/locations/`. By default all are sent.
+      - in: query
         name: s
         schema:
           type: string
@@ -5247,6 +5279,91 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: Too many requests (`throttled`). Wait and retry.
+  /api/collections/{id}/locations/:
+    get:
+      operationId: collections_locations_page
+      description: |-
+        The `locations` of `GET /api/collections/{id}/`, a part at a time: for a collection it left them out
+        of (`max_locations`). Ask with a growing `offset` until you get fewer than `limit`. Someone who gets
+        the story gets the story's locations.
+      summary: List a collection's locations
+      parameters:
+      - in: query
+        name: as
+        schema:
+          type: string
+          enum:
+          - story
+        description: '`story`: preview what people with the public link see.'
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+        description: At most this many.
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Skip this many.
+      - in: query
+        name: s
+        schema:
+          type: string
+        description: The share secret, to read an unlisted collection.
+      tags:
+      - Collections
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CollectionLocation'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
   /api/collections/{id}/locations/unlink/:
     post:
       operationId: collections_unlink_locations
@@ -12124,8 +12241,38 @@ paths:
       operationId: users_list
       description: |-
         Everyone whose profile you may see, except you: public profiles, and to signed-in users
-        also the profiles shown to signed-in users.
+        also the profiles shown to signed-in users. A page at a time.
       summary: List profiles
+      parameters:
+      - in: query
+        name: is_staff
+        schema:
+          type: boolean
+          nullable: true
+        description: '`true`: only admins. `false`: only everyone else.'
+      - in: query
+        name: ordering
+        schema:
+          enum:
+          - name
+          - -name
+          - date_joined
+          - -date_joined
+          type: string
+          default: name
+          minLength: 1
+        description: |-
+          `name` is the first name, or the username of someone without one.
+
+          * `name` - name
+          * `-name` - -name
+          * `date_joined` - date_joined
+          * `-date_joined` - -date_joined
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Only people whose name or username contains this text.
       tags:
       - Users
       security:
@@ -12143,6 +12290,13 @@ paths:
                 items:
                   $ref: '#/components/schemas/PublicProfile'
           description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
   /api/users/{username}/:
     get:
       operationId: users_retrieve
@@ -15429,6 +15583,10 @@ components:
             additionalProperties: {}
           readOnly: true
           description: Photos of trip days.
+        location_count:
+          type: integer
+          readOnly: true
+          description: How many locations it holds.
       required:
       - checklists
       - collaborators
@@ -15440,6 +15598,7 @@ components:
       - id
       - itinerary
       - itinerary_days
+      - location_count
       - locations
       - lodging
       - name
@@ -16128,6 +16287,9 @@ components:
           items:
             type: object
             additionalProperties: {}
+        location_count:
+          type: integer
+          description: How many locations it holds.
         lodging:
           type: array
           items:
@@ -16190,6 +16352,7 @@ components:
       - id
       - itinerary
       - itinerary_days
+      - location_count
       - locations
       - lodging
       - name
