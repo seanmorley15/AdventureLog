@@ -179,8 +179,8 @@ class CollectionViewSet(
         return Response({'unlinked': len(locations), 'removed_placements': removed})
 
     def get_permissions(self):
-        # Listing is about your own collections. The other actions also serve guest links.
-        if self.action == 'list':
+        # These lists are about you. The other actions also serve guest links.
+        if self.action in ('list', 'invitations'):
             return [IsAuthenticated()]
         return super().get_permissions()
 

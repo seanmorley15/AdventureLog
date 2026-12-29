@@ -74,7 +74,9 @@ def _kml_bytes(file) -> bytes:
             chosen = next((info for info in names if info.filename.lower() == 'doc.kml'), names[0])
             if chosen.file_size > MAX_KML_BYTES:
                 raise UnreadableTrackError('This KMZ file is too large to read.')
-            return archive.read(chosen)
+            # A read with a size: `archive.read` unpacks everything, whatever size the file declares.
+            with archive.open(chosen) as member:
+                return member.read(chosen.file_size + 1)
     except zipfile.BadZipFile as error:
         raise UnreadableTrackError('This KMZ file is not valid.') from error
 

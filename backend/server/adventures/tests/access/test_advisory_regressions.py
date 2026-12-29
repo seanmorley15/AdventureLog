@@ -8,11 +8,18 @@ outcome, so a refactor cannot quietly reopen it.
 import io
 import json
 import zipfile
+from datetime import date, datetime, timezone
+from importlib import import_module
 
+from django.apps import apps
+from django.contrib.contenttypes.models import ContentType
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 
-from adventures.models import CollectionInvite, CollectionItineraryItem, CollectionMember, Note, Trail
+from adventures.models import (
+    Collection, CollectionInvite, CollectionItineraryItem, CollectionMember, Location, Lodging, Note, Trail, Visit,
+)
+from adventures.services.day_plan import convert_collection
 from adventures.tests.base import AudienceTestBase
 
 
@@ -153,3 +160,68 @@ class WandererTrailOwnerTests(AudienceTestBase):
         for bad in ('../trail?perPage=100', 'a/b', 'a?b', '..'):
             with self.subTest(bad=bad):
                 self.assertEqual(self.patch_trail(self.owner, wanderer_id=bad).status_code, 400)
+
+
+class ItineraryForeignRecordTests(AudienceTestBase):
+    """An editor must not keep reach into a trip by placing its records on a trip of their own."""
+
+    def setUp(self):
+        super().setUp()
+        self.hotel = Lodging.objects.create(
+            user=self.owner, name='Hotel', type='hotel', collection=self.trip, reservation_number='SECRET-1'
+        )
+        self.own_trip = Collection.objects.create(
+            user=self.editor, name='Mine', type='trip', start_date=date(2026, 6, 1), end_date=date(2026, 6, 3),
+        )
+        convert_collection(self.own_trip)
+
+    def place(self, collection, content_type, record):
+        self.as_user(self.editor)
+        return self.client.post(
+            f'/api/collections/{collection.id}/itinerary-items/',
+            {'content_type': content_type, 'object_id': str(record.id)}, format='json',
+        )
+
+    def test_records_of_another_trip_cannot_be_placed(self):
+        visit = Visit.objects.create(location=self.hut, start_date=datetime(2026, 1, 1, tzinfo=timezone.utc))
+        for content_type, record in (('lodging', self.hotel), ('location', self.hut), ('visit', visit)):
+            with self.subTest(content_type):
+                response = self.place(self.own_trip, content_type, record)
+                self.assertEqual(response.status_code, 403)
+                self.assertNotContains(response, 'SECRET-1', status_code=403)
+        self.assertFalse(CollectionItineraryItem.objects.filter(collection=self.own_trip).exists())
+
+    def test_records_of_the_trip_and_your_own_can_be_placed(self):
+        self.assertEqual(self.place(self.trip, 'lodging', self.hotel).status_code, 201)
+        mine = Note.objects.create(user=self.editor, name='mine')
+        self.assertEqual(self.place(self.own_trip, 'note', mine).status_code, 201)
+        shared = Location.objects.create(user=self.owner, name='Shared')
+        shared.collections.add(self.trip)
+        self.assertEqual(self.place(self.trip, 'location', shared).status_code, 201)
+
+    def test_the_migration_removes_only_stops_of_foreign_records(self):
+        def stop(collection, record, order):
+            return CollectionItineraryItem.objects.create(
+                collection=collection, content_type=ContentType.objects.get_for_model(type(record)),
+                object_id=record.pk, order=order,
+            )
+
+        visit = Visit.objects.create(location=self.hut, start_date=datetime(2026, 1, 1, tzinfo=timezone.utc))
+        mine = Note.objects.create(user=self.editor, name='mine')
+        foreign = [stop(self.own_trip, record, n) for n, record in enumerate((self.hut, self.hotel, visit))]
+        # In the trip, or owned by its owner or a member.
+        members = Note.objects.create(user=self.editor, name='loose')
+        kept = [
+            self.stop, stop(self.trip, self.hotel, 5), stop(self.trip, visit, 6), stop(self.trip, members, 7),
+            stop(self.own_trip, mine, 8),
+        ]
+
+        import_module('adventures.migrations.0110_remove_foreign_stops').remove_foreign_stops(apps, None)
+
+        left = set(CollectionItineraryItem.objects.values_list('pk', flat=True))
+        self.assertFalse(left & {item.pk for item in foreign})
+        self.assertLessEqual({item.pk for item in kept}, left)
+
+    def test_signed_out_people_have_no_invitations(self):
+        self.as_anonymous()
+        self.assertIn(self.client.get('/api/collections/invitations/').status_code, (401, 403))

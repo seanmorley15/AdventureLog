@@ -174,13 +174,22 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
             .order_by('date', 'order')
         )
 
-    def _resolve_content(self, request, content_type_name, object_id):
+    def _resolve_content(self, request, collection, content_type_name, object_id):
         model_class = CONTENT_MODELS[content_type_name]
         content_object = model_class.objects.filter(id=object_id).first()
         if content_object is None:
             raise NotFound(f'{content_type_name} not found.')
         if not IsOwnerOrSharedWithFullAccess().has_object_permission(request, self, content_object):
             raise PermissionDenied('You do not have permission to use this record.')
+        # A stop opens its record to everyone on the trip, for as long as the stop is there. A record of
+        # another trip would stay open to an editor after they leave that trip.
+        record = content_object.location if content_type_name == 'visit' else content_object
+        in_trip = (
+            record.collections.filter(pk=collection.pk).exists() if isinstance(record, Location)
+            else record.collection_id == collection.pk
+        )
+        if not in_trip and record.user_id != request.user.pk:
+            raise PermissionDenied('Add this to the collection before you place it in the plan.')
         return content_object
 
     @extend_schema(
@@ -201,7 +210,7 @@ class ItineraryItemViewSet(_DayPlanViewMixin, viewsets.ModelViewSet):
         params = validated(ItineraryItemCreateSerializer, request.data)
         collection = self.get_editable_collection()
         content_type_name = params['content_type']
-        content_object = self._resolve_content(request, content_type_name, params['object_id'])
+        content_object = self._resolve_content(request, collection, content_type_name, params['object_id'])
 
         if day_plan.is_day_based(collection):
             return self._create_day_placement(collection, params, content_object, content_type_name)
