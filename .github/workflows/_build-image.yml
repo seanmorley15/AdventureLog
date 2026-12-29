@@ -100,6 +100,9 @@ jobs:
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          # The cache keeps the system packages of the day it was filled, so a release or `latest` would
+          # miss later security updates. This stage installs them.
+          no-cache-filters: ${{ inputs.tag != 'beta' && 'backend-runtime' || '' }}
           cache-from: |
             type=gha,scope=${{ inputs.image_name }}-${{ inputs.tag }}
             type=registry,ref=ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name }}:buildcache
