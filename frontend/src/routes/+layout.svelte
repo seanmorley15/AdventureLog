@@ -29,9 +29,6 @@
 	register('pt', () => import('../locales/pt.json'));
 	register('sq', () => import('../locales/sq.json'));
 	register('ta', () => import('../locales/ta.json'));
-	register('id', () => import('../locales/id.json'));
-	register('gsw', () => import('../locales/gsw.json'));
-	register('lb', () => import('../locales/lb.json'));
 </script>
 
 <script lang="ts">

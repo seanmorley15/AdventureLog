@@ -288,7 +288,7 @@
 
 		const prefill = buildPrefillPayload();
 		if (!prefill) {
-			addToast('warning', `Please select a place or drop a pin first`);
+			addToast('warning', $t('adventures.pick_place_first'));
 			return;
 		}
 

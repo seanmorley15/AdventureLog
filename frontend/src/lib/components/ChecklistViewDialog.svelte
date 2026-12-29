@@ -77,11 +77,11 @@
 				}
 			} else {
 				current = { ...current, items: previous };
-				addToast('error', 'Unable to update checklist item');
+				addToast('error', $t('checklist.item_update_failed'));
 			}
 		} catch (error) {
 			current = { ...current, items: previous };
-			addToast('error', 'Unable to update checklist item');
+			addToast('error', $t('checklist.item_update_failed'));
 			console.error(error);
 		} finally {
 			updatingItemId = null;

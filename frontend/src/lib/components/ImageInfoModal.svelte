@@ -26,7 +26,11 @@
 		<!-- Image Preview -->
 		{#if background.url}
 			<div class="w-full h-32 bg-base-200 rounded-lg overflow-hidden">
-				<img src={background.url} alt="Background preview" class="w-full h-full object-cover" />
+				<img
+					src={background.url}
+					alt={$t('settings.background_preview')}
+					class="w-full h-full object-cover"
+				/>
 			</div>
 		{/if}
 

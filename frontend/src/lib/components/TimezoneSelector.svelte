@@ -153,7 +153,7 @@
 				</button>
 			{/each}
 		{:else}
-			<div class="p-3 text-sm text-center opacity-70">No timezones found</div>
+			<div class="p-3 text-sm text-center opacity-70">{$t('adventures.no_timezones_found')}</div>
 		{/if}
 	</div>
 </div>

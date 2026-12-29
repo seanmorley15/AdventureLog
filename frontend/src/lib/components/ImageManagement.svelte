@@ -62,7 +62,7 @@
 	) {
 		if (!objectId) {
 			console.error('Cannot upload image: objectId is not set');
-			addToast('error', 'Cannot upload image: location must be saved first');
+			addToast('error', $t('adventures.image_save_first'));
 			return null;
 		}
 
@@ -99,7 +99,7 @@
 				}
 				if (!newData.data || !newData.data.id || !newData.data.image) {
 					console.error('Image upload returned incomplete data:', newData.data);
-					addToast('error', 'Image upload failed - incomplete response');
+					addToast('error', $t('adventures.image_upload_error'));
 					return null;
 				}
 				return createImageFromData(newData.data);
@@ -746,7 +746,7 @@
 			</div>
 
 			{#if !objectId}
-				<p class="text-sm text-caution mt-2">Save the item first to import Google photos.</p>
+				<p class="text-sm text-caution mt-2">{$t('adventures.google_photos_save_first')}</p>
 			{/if}
 
 			{#if googlePhotoError}

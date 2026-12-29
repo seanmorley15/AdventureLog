@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from 'svelte-i18n';
 	import { stopPropagation } from 'svelte/legacy';
 
 	import ImageDisplayModal from '../ImageDisplayModal.svelte';
@@ -130,7 +131,12 @@
 	class={`relative w-full ${heightClass} bg-base-200 overflow-hidden`}
 	aria-label="route-preview"
 >
-	<svg viewBox="0 0 100 100" class="w-full h-full" role="img" aria-label="Route preview">
+	<svg
+		viewBox="0 0 100 100"
+		class="w-full h-full"
+		role="img"
+		aria-label={$t('transportation.route_preview')}
+	>
 		{#if hasRoute}
 			<g stroke-linecap="round" stroke-linejoin="round">
 				<path

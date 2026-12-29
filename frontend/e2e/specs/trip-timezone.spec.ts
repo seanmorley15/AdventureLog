@@ -45,7 +45,7 @@ test.describe('trip time zone', () => {
 		await pickPointOnMap(page, stay);
 		await stay.getByRole('button', { name: 'Continue' }).click();
 		// The zone picker shows for timed stays.
-		await stay.getByText('All Day', { exact: true }).click();
+		await stay.getByText('All day', { exact: true }).click();
 		await expect(stay.getByRole('button', { name: 'Timezone' })).toContainText('Asia/Tokyo');
 	});
 });

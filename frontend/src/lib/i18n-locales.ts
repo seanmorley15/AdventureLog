@@ -27,10 +27,7 @@ export const SUPPORTED_LOCALES = [
 	'ca',
 	'cs',
 	'ta',
-	'sq',
-	'id',
-	'gsw',
-	'lb'
+	'sq'
 ] as const;
 
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
@@ -106,8 +103,5 @@ export const languageNames: Record<string, string> = {
 	ca: 'Català',
 	cs: 'Čeština',
 	ta: 'தமிழ்',
-	sq: 'Shqip',
-	id: 'Bahasa Indonesia',
-	gsw: 'Alemannisch',
-	lb: 'Lëtzebuergesch'
+	sq: 'Shqip'
 };

@@ -60,7 +60,7 @@ test('going back from a location keeps the catalog search and scroll', async ({ 
 	}
 
 	await page.goto(`/collections/${folder.id}?view=all`);
-	const search = page.getByPlaceholder('Search locations, lodging, notes...');
+	const search = page.getByPlaceholder('Search locations, lodging, notes…');
 	await search.fill('Spot');
 	// The search is in the address bar (without adding history entries).
 	await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('Spot');
