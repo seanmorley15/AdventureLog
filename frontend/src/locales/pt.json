@@ -1162,7 +1162,7 @@
 		"empty": "As suas localizações aparecem aqui.",
 		"location_blocked": "O acesso à localização está bloqueado. Permita-o nas definições do seu navegador, ou faça busca em vez disto.",
 		"location_unavailable": "A sua localização não pôde ser encontrada. Tente de novo, ou faça busca em vez disto.",
-		"reset_north": "Aponta o norte do mapa"
+		"reset_north": "Aponta o mapa para norte"
 	},
 	"notes": {
 		"content": "Contente",
