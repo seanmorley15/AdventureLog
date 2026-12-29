@@ -1,6 +1,8 @@
 services:
   db:
     image: postgis/postgis:16-3.5
+    # Docker gives 64 MB, which big parallel queries run out of ("No space left on device").
+    shm_size: 256mb
     container_name: adventurelog-db
     restart: unless-stopped
     ports:

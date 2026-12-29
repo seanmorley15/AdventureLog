@@ -62,6 +62,8 @@ spec:
           volumeMounts:
             - name: db-data
               mountPath: /var/lib/postgresql/data
+            - name: db-shm
+              mountPath: /dev/shm
           readinessProbe:
             exec:
               command: ["pg_isready", "-U", "adventure", "-d", "database"]
@@ -71,6 +73,11 @@ spec:
         - name: db-data
           persistentVolumeClaim:
             claimName: adventurelog-db-pvc
+        # The default 64 MB runs out on big parallel queries.
+        - name: db-shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
 ---
 apiVersion: v1
 kind: Service
