@@ -34,16 +34,10 @@ class CollectionListQuerySerializer(serializers.Serializer):
 
 
 class CollectionDetailQuerySerializer(serializers.Serializer):
-    max_locations = serializers.IntegerField(
-        required=False, min_value=0,
-        help_text='Leave `locations` empty when the collection holds more than this many (`location_count` says how '
-        'many), and read them a part at a time from `/api/collections/{id}/locations/`. By default all are sent.',
+    locations = serializers.BooleanField(
+        default=True, help_text='`false` leaves `locations` empty (they are listed a page at a time by '
+        '`/api/collections/{id}/locations/`).',
     )
-
-
-class CollectionLocationsQuerySerializer(serializers.Serializer):
-    limit = serializers.IntegerField(default=100, min_value=1, max_value=500, help_text='At most this many.')
-    offset = serializers.IntegerField(default=0, min_value=0, help_text='Skip this many.')
 
 
 class _AudienceSerializer(serializers.Serializer):

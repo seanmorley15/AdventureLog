@@ -34,15 +34,24 @@ export const load = (async (event) => {
 	if (secret) query.set('s', secret);
 	// The owner's preview of what people with the link see.
 	if (event.url.searchParams.get('preview') === 'story') query.set('as', 'story');
-	// The page reads a long list of locations itself, a part at a time.
-	query.set('max_locations', String(MAX_LOCATIONS_AT_ONCE));
-	let request = await fetch(`${endpoint}/api/collections/${id.id}/?${query}`, {
-		headers: {
-			Cookie: `sessionid=${sessionid}`,
-			...(guestToken ? { 'X-Guest-Token': guestToken } : {})
-		}
-	});
+	const read = (path: string, params: Record<string, string>) =>
+		fetch(
+			`${endpoint}/api/collections/${id.id}/${path}?${new URLSearchParams([...query, ...Object.entries(params)])}`,
+			{
+				headers: {
+					Cookie: `sessionid=${sessionid}`,
+					...(guestToken ? { 'X-Guest-Token': guestToken } : {})
+				}
+			}
+		);
+	const request = await read('', { locations: 'false' });
 	const collection = request.ok ? ((await request.json()) as Collection) : null;
+	// A long list of locations is read by the page itself, a part at a time (`locationsLeftOut`).
+	const count = collection?.location_count ?? 0;
+	if (collection && count > 0 && count <= MAX_LOCATIONS_AT_ONCE) {
+		const locations = await read('locations/', { page_size: String(MAX_LOCATIONS_AT_ONCE) });
+		if (locations.ok) collection.locations = (await locations.json()).results;
+	}
 
 	// Asked to join: the answer is given here, also when a public story or a guest link opens it.
 	const outside =

@@ -253,7 +253,7 @@
 				);
 				return fromLocations.length > 0 ? fromLocations : availableImages;
 			})(),
-			location_count: (col.locations || []).length,
+			location_count: col.location_count ?? (col.locations || []).length,
 			shared_with: col.shared_with || [],
 			status: col.status ?? null,
 			days_until_start: col.days_until_start ?? null,
@@ -382,7 +382,7 @@
 					addToast('error', apiErrorMessage(data, $t('collection.error_creating_collection')));
 				}
 			} else {
-				let res = await fetch(`/api/collections/${collection.id}`, {
+				let res = await fetch(`/api/collections/${collection.id}?locations=false`, {
 					method: 'PATCH',
 					headers: {
 						'Content-Type': 'application/json'

@@ -1,3 +1,5 @@
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APITestCase
 
 from adventures.models import Collection, Location
@@ -24,18 +26,18 @@ class PagedCollectionLocationsTests(APITestCase):
 
     def pages(self, **params):
         rows = []
-        for offset in (0, 2, 4):
-            response = self.client.get(f'{self.url}locations/', {'limit': 2, 'offset': offset, **params})
+        for page, expected in ((1, 2), (2, 2), (3, 1)):
+            response = self.client.get(f'{self.url}locations/', {'page_size': 2, 'page': page, **params})
             self.assertEqual(response.status_code, 200, response.content)
-            rows += response.json()
-        self.assertEqual(len(rows), 5)
+            self.assertEqual((response.json()['count'], len(response.json()['results'])), (5, expected))
+            rows += response.json()['results']
         return self.by_id(rows)
 
-    def test_locations_are_left_out_only_over_the_maximum(self):
+    def test_locations_can_be_left_out(self):
         self.client.force_authenticate(self.owner)
-        short = self.client.get(self.url, {'max_locations': 4}).json()
-        self.assertEqual((short['locations'], short['location_count']), ([], 5))
-        whole = self.client.get(self.url, {'max_locations': 5}).json()
+        without = self.client.get(self.url, {'locations': 'false'}).json()
+        self.assertEqual((without['locations'], without['location_count']), ([], 5))
+        whole = self.client.get(self.url).json()
         self.assertEqual((len(whole['locations']), whole['location_count']), (5, 5))
 
     def test_the_pages_hold_what_the_collection_does(self):
@@ -56,3 +58,22 @@ class PagedCollectionLocationsTests(APITestCase):
         Collection.objects.filter(pk=self.trip.pk).update(visibility='private', is_public=False)
         self.client.force_authenticate(CustomUser.objects.create_user('stranger', 's@example.com', 'testpassword123'))
         self.assertEqual(self.client.get(f'{self.url}locations/').status_code, 404)
+
+    def test_saving_reads_every_location_in_a_fixed_number_of_queries(self):
+        self.client.force_authenticate(self.owner)
+
+        def save(**params):
+            query = '?locations=false' if params else ''
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.patch(f'{self.url}{query}', {'name': 'Renamed'}, format='json')
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json(), len(queries)
+
+        saved, few = save()
+        self.assertEqual((saved['name'], len(saved['locations'])), ('Renamed', 5))
+        self.trip.locations.add(*[Location.objects.create(user=self.owner, name=f'More {i}') for i in range(5)])
+        saved, more = save()
+        self.assertEqual(len(saved['locations']), 10)
+        self.assertLessEqual(more, few + 2)
+        saved, _ = save(without=True)
+        self.assertEqual((saved['locations'], saved['location_count']), ([], 10))

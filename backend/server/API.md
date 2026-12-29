@@ -122,9 +122,9 @@ Codes clients rely on (keep them stable):
   `{count, next, previous, results}`.
 - Search and pickers take `?limit=&offset=` and return `{count, results, ...}`.
 - Lists that belong to one parent (a trip's days, a thread's comments, a location's collections) are plain
-  arrays. Two of them can be long and heavy, so they can be read a part at a time: `GET /api/activities/` takes
-  `?limit=&offset=`, and `GET /api/collections/{id}/?max_locations=300` leaves `locations` empty when there are more
-  (`location_count` says how many) for `GET /api/collections/{id}/locations/?limit=&offset=`.
+  arrays. `GET /api/activities/` also takes `?limit=&offset=`, since each activity carries its track.
+- `GET /api/collections/{id}/` and `GET /api/users/{username}/` send every location unless `?locations=false`;
+  the same locations are paged at `…/locations/`.
 - An `OR` over rows of two tables (yours, or shared with you) reads the whole table once there are many. Join the
   id queries with `core.queries.in_any` instead.
 - Sorting is `?ordering=field` or `?ordering=-field`, from a list the endpoint documents.

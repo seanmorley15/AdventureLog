@@ -1658,7 +1658,8 @@
 				<MergeCopiesBanner collectionId={collection.id} onmerged={refreshCollection} />
 			{/key}
 		{/if}
-		{#if activeTab === 'plan'}
+		<!-- It counts the visits to every location, so it waits for all of them. -->
+		{#if activeTab === 'plan' && !locationsLoad}
 			{#key collection.id}
 				<TripWrapUpBanner
 					{collection}

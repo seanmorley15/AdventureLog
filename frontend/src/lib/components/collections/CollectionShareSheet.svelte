@@ -454,7 +454,9 @@
 
 	async function setVisibility(next: CollectionVisibility) {
 		if (!sharing || next === visibility) return;
-		const data = await request(`/api/collections/${collection.id}/`, 'PATCH', { visibility: next });
+		const data = await request(`/api/collections/${collection.id}/?locations=false`, 'PATCH', {
+			visibility: next
+		});
 		if (data) {
 			sharing = { ...sharing, visibility: data.visibility };
 			collection.visibility = data.visibility;
@@ -467,7 +469,7 @@
 
 	async function setCommentAccess(next: CommentAccess) {
 		if (!sharing || next === sharing.comment_access) return;
-		const data = await request(`/api/collections/${collection.id}/`, 'PATCH', {
+		const data = await request(`/api/collections/${collection.id}/?locations=false`, 'PATCH', {
 			comment_access: next
 		});
 		if (data) {
@@ -480,7 +482,7 @@
 	async function toggleGroup(group: StoryGroup) {
 		if (!sharing) return;
 		const next = { ...sharing.story_groups, [group]: !sharing.story_groups[group] };
-		const data = await request(`/api/collections/${collection.id}/`, 'PATCH', {
+		const data = await request(`/api/collections/${collection.id}/?locations=false`, 'PATCH', {
 			story_groups: next
 		});
 		if (data) {

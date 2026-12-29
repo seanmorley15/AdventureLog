@@ -6,7 +6,7 @@ import type { Collection, Location } from '#lib/types.js';
  * answer in time.
  */
 export const MAX_LOCATIONS_AT_ONCE = 300;
-const PAGE = 200;
+const PAGE_SIZE = 200;
 
 /** Whether a collection that was just read came without its locations. */
 export function locationsLeftOut(
@@ -15,18 +15,31 @@ export function locationsLeftOut(
 	return !collection.locations?.length && (collection.location_count ?? 0) > 0;
 }
 
-/** Every location of a collection, a part at a time. Throws when a part cannot be read. */
+/** Every location of a collection, a page at a time. Throws when a page cannot be read. */
 export async function* locationPages(
 	id: string,
 	query: Record<string, string> = {}
 ): AsyncGenerator<Location[]> {
-	for (let offset = 0; ; offset += PAGE) {
-		const params = new URLSearchParams({ ...query, limit: String(PAGE), offset: String(offset) });
+	let count = 0;
+	for (let page = 1; ; page++) {
+		const params = new URLSearchParams({
+			...query,
+			page: String(page),
+			page_size: String(PAGE_SIZE)
+		});
 		const res = await fetch(`/api/collections/${id}/locations/?${params}`);
+		// The last page is gone once enough were taken out: go back, which finds what moved.
+		if (res.status === 404 && page > 1) {
+			page -= 2;
+			continue;
+		}
 		if (!res.ok) throw new Error(`Locations could not be read (${res.status})`);
-		const rows = (await res.json()) as Location[];
-		if (rows.length) yield rows;
-		if (rows.length < PAGE) return;
+		const data = (await res.json()) as { count: number; next: string | null; results: Location[] };
+		yield data.results;
+		// One was taken out meanwhile, which moved another to the page before: read that page again.
+		if (data.count < count) page = Math.max(0, page - 2);
+		else if (!data.next) return;
+		count = data.count;
 	}
 }
 
@@ -47,7 +60,7 @@ export async function readCollection(
 	query: Record<string, string> = {}
 ): Promise<Collection | null> {
 	try {
-		const params = new URLSearchParams({ ...query, max_locations: String(MAX_LOCATIONS_AT_ONCE) });
+		const params = new URLSearchParams({ ...query, locations: 'false' });
 		const res = await fetch(`/api/collections/${id}/?${params}`);
 		if (!res.ok) return null;
 		const collection = (await res.json()) as Collection;

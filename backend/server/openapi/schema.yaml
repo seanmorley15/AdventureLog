@@ -4133,13 +4133,12 @@ paths:
         description: A UUID string identifying this collection.
         required: true
       - in: query
-        name: max_locations
+        name: locations
         schema:
-          type: integer
-          minimum: 0
-        description: Leave `locations` empty when the collection holds more than this
-          many (`location_count` says how many), and read them a part at a time from
-          `/api/collections/{id}/locations/`. By default all are sent.
+          type: boolean
+          default: true
+        description: '`false` leaves `locations` empty (they are listed a page at
+          a time by `/api/collections/{id}/locations/`).'
       - in: query
         name: s
         schema:
@@ -4206,6 +4205,13 @@ paths:
           format: uuid
         description: A UUID string identifying this collection.
         required: true
+      - in: query
+        name: locations
+        schema:
+          type: boolean
+          default: true
+        description: '`false` leaves `locations` empty (they are listed a page at
+          a time by `/api/collections/{id}/locations/`).'
       tags:
       - Collections
       requestBody:
@@ -4284,6 +4290,13 @@ paths:
           format: uuid
         description: A UUID string identifying this collection.
         required: true
+      - in: query
+        name: locations
+        schema:
+          type: boolean
+          default: true
+        description: '`false` leaves `locations` empty (they are listed a page at
+          a time by `/api/collections/{id}/locations/`).'
       tags:
       - Collections
       requestBody:
@@ -5283,9 +5296,8 @@ paths:
     get:
       operationId: collections_locations_page
       description: |-
-        The `locations` of `GET /api/collections/{id}/`, a part at a time: for a collection it left them out
-        of (`max_locations`). Ask with a growing `offset` until you get fewer than `limit`. Someone who gets
-        the story gets the story's locations.
+        The `locations` of `GET /api/collections/{id}/`, a page at a time. Someone who gets the story gets
+        the story's locations.
       summary: List a collection's locations
       parameters:
       - in: query
@@ -5302,21 +5314,18 @@ paths:
           format: uuid
         description: A UUID string identifying this collection.
         required: true
-      - in: query
-        name: limit
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
         schema:
           type: integer
-          maximum: 500
-          minimum: 1
-          default: 100
-        description: At most this many.
-      - in: query
-        name: offset
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
         schema:
           type: integer
-          minimum: 0
-          default: 0
-        description: Skip this many.
       - in: query
         name: s
         schema:
@@ -5334,9 +5343,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CollectionLocation'
+                $ref: '#/components/schemas/PaginatedCollectionLocationList'
           description: ''
         '400':
           content:
@@ -20312,6 +20319,29 @@ components:
     NullEnum:
       enum:
       - null
+    PaginatedCollectionLocationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionLocation'
     PaginatedImmichAssetList:
       type: object
       properties:

@@ -45,7 +45,6 @@ from adventures.serializers.collection_detail import (
     CollectionDetailQuerySerializer,
     CollectionDetailSerializer,
     CollectionListQuerySerializer,
-    CollectionLocationsQuerySerializer,
     CollectionStorySerializer,
 )
 from django.contrib.auth import get_user_model
@@ -87,8 +86,11 @@ _READING_PARAMETERS = [
     update=extend_schema(
         description='Owner only. Changing the dates of a dated trip removes placements outside the new range. '
         'Changing `visibility` does not change the records inside.',
+        parameters=[CollectionDetailQuerySerializer],
     ),
-    partial_update=extend_schema(description='Owner only. Like PUT, for the fields you send.'),
+    partial_update=extend_schema(
+        description='Owner only. Like PUT, for the fields you send.', parameters=[CollectionDetailQuerySerializer],
+    ),
     destroy=extend_schema(
         description='Owner only. Deletes the collection; records in it that belong to you stay. People who travelled '
         'to a place in it and can no longer reach it get their own copy with their visits. '
@@ -114,6 +116,7 @@ class CollectionViewSet(
     serializer_class = CollectionSerializer
     permission_classes = [CollectionShared]
     pagination_class = pagination.StandardResultsSetPagination
+    paginate_action = False  # Documented as paged when an action sets it (core.openapi).
 
     def perform_destroy(self, instance):
         # Told first, while the members are still on it; the notices keep its name, not a link to it.
@@ -349,6 +352,13 @@ class CollectionViewSet(
         """Make ``locations`` the ones loaded in ``collection.locations``, with everything their serializer reads."""
         prefetch_related_objects([collection], Prefetch('locations', queryset=optimize_locations(locations)))
 
+    def _load_locations_asked_for(self, collection):
+        """Load all its locations, or none with ``?locations=false``. Says how many it has."""
+        count = collection.locations.count()
+        wanted = validated(CollectionDetailQuerySerializer, self.request.query_params)['locations']
+        self._load_locations(collection, Location.objects.all() if wanted else Location.objects.none())
+        return count
+
     def _reading(self, collection):
         """The audience, whether it gets the story, and the serializer context for reading ``collection``."""
         audience = audience_for_request(self.request, collection)
@@ -367,27 +377,23 @@ class CollectionViewSet(
             }
         return audience, story_mode, context
 
-    @extend_schema(
-        parameters=[CollectionLocationsQuerySerializer, *_READING_PARAMETERS],
-        responses=CollectionLocationSerializer(many=True),
-    )
-    @action(detail=True, methods=['get'], url_path='locations')
+    @extend_schema(parameters=_READING_PARAMETERS, responses=CollectionLocationSerializer(many=True))
+    @action(detail=True, methods=['get'], url_path='locations', paginate_action=True)
     def locations_page(self, request, pk=None):
         """
         List a collection's locations
 
-        The `locations` of `GET /api/collections/{id}/`, a part at a time: for a collection it left them out
-        of (`max_locations`). Ask with a growing `offset` until you get fewer than `limit`. Someone who gets
-        the story gets the story's locations.
+        The `locations` of `GET /api/collections/{id}/`, a page at a time. Someone who gets the story gets
+        the story's locations.
         """
         collection = self.get_object()
-        params = validated(CollectionLocationsQuerySerializer, request.query_params)
-        start = params['offset']
-        ids = list(collection.locations.order_by('pk').values_list('pk', flat=True)[start:start + params['limit']])
+        ids = self.paginate_queryset(collection.locations.order_by('pk').values_list('pk', flat=True))
         self._load_locations(collection, Location.objects.filter(pk__in=ids).order_by('pk'))
         _audience, story_mode, context = self._reading(collection)
         rows = CollectionSerializer(context=context).get_locations(collection)
-        return Response(story_locations(rows, collection, viewer=request.user) if story_mode else rows)
+        if story_mode:
+            rows = story_locations(rows, collection, viewer=request.user)
+        return self.get_paginated_response(rows)
 
     @extend_schema(
         parameters=[CollectionDetailQuerySerializer, *_READING_PARAMETERS],
@@ -406,10 +412,7 @@ class CollectionViewSet(
         story instead. Members can ask for the story with `as=story` to preview it.
         """
         collection = self.get_object()
-        most = validated(CollectionDetailQuerySerializer, request.query_params).get('max_locations')
-        location_count = collection.locations.count()
-        left_out = most is not None and location_count > most
-        self._load_locations(collection, Location.objects.none() if left_out else Location.objects.all())
+        location_count = self._load_locations_asked_for(collection)
         audience, story_mode, context = self._reading(collection)
         serializer = CollectionSerializer(collection, context=context)
         data = serializer.data
@@ -536,5 +539,7 @@ class CollectionViewSet(
             # If 'prefetch_related' has been applied to a queryset, we need to
             # forcibly invalidate the prefetch cache on the instance.
             instance._prefetched_objects_cache = {}
-        
-        return Response(serializer.data)
+
+        prefetch_related_objects([instance], *self._detail_prefetches())
+        location_count = self._load_locations_asked_for(instance)
+        return Response({**serializer.data, 'location_count': location_count})

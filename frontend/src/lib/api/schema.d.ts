@@ -1483,9 +1483,8 @@ export interface paths {
         };
         /**
          * List a collection's locations
-         * @description The `locations` of `GET /api/collections/{id}/`, a part at a time: for a collection it left them out
-         *     of (`max_locations`). Ask with a growing `offset` until you get fewer than `limit`. Someone who gets
-         *     the story gets the story's locations.
+         * @description The `locations` of `GET /api/collections/{id}/`, a page at a time. Someone who gets the story gets
+         *     the story's locations.
          */
         get: operations["collections_locations_page"];
         put?: never;
@@ -6985,6 +6984,21 @@ export interface components {
         };
         /** @enum {unknown} */
         NullEnum: null;
+        PaginatedCollectionLocationList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["CollectionLocation"][];
+        };
         PaginatedImmichAssetList: {
             /** @description How many there are, or null while Immich has more pages (it does not say). */
             count: number | null;
@@ -13432,8 +13446,8 @@ export interface operations {
             query?: {
                 /** @description `story`: preview what people with the public link see. */
                 as?: "story";
-                /** @description Leave `locations` empty when the collection holds more than this many (`location_count` says how many), and read them a part at a time from `/api/collections/{id}/locations/`. By default all are sent. */
-                max_locations?: number;
+                /** @description `false` leaves `locations` empty (they are listed a page at a time by `/api/collections/{id}/locations/`). */
+                locations?: boolean;
                 /** @description The share secret, to read an unlisted collection. */
                 s?: string;
             };
@@ -13494,7 +13508,10 @@ export interface operations {
     };
     collections_update: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `false` leaves `locations` empty (they are listed a page at a time by `/api/collections/{id}/locations/`). */
+                locations?: boolean;
+            };
             header?: {
                 /** @description The `ETag` of the version this change is based on, or `*`. When the record has changed since, nothing is changed and the answer is `412 precondition_failed`. Leave it out to change the record regardless. */
                 "If-Match"?: string;
@@ -13630,7 +13647,10 @@ export interface operations {
     };
     collections_partial_update: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `false` leaves `locations` empty (they are listed a page at a time by `/api/collections/{id}/locations/`). */
+                locations?: boolean;
+            };
             header?: {
                 /** @description The `ETag` of the version this change is based on, or `*`. When the record has changed since, nothing is changed and the answer is `412 precondition_failed`. Leave it out to change the record regardless. */
                 "If-Match"?: string;
@@ -14567,10 +14587,10 @@ export interface operations {
             query?: {
                 /** @description `story`: preview what people with the public link see. */
                 as?: "story";
-                /** @description At most this many. */
-                limit?: number;
-                /** @description Skip this many. */
-                offset?: number;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
                 /** @description The share secret, to read an unlisted collection. */
                 s?: string;
             };
@@ -14588,7 +14608,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CollectionLocation"][];
+                    "application/json": components["schemas"]["PaginatedCollectionLocationList"];
                 };
             };
             /** @description The request was not valid. `fields` lists the problems for each input. */

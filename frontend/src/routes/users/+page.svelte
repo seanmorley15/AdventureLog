@@ -31,7 +31,8 @@
 	function show(changes: Record<string, string | null>) {
 		clearTimeout(typing);
 		const url = new URL(page.url.href);
-		for (const [key, value] of Object.entries({ page: null, ...changes })) {
+		const q = searchText.trim();
+		for (const [key, value] of Object.entries({ page: null, q, ...changes })) {
 			if (value) url.searchParams.set(key, value);
 			else url.searchParams.delete(key);
 		}
@@ -43,7 +44,7 @@
 	let searchText = $state(untrack(() => data.props.q));
 	function search() {
 		clearTimeout(typing);
-		typing = setTimeout(() => void show({ q: searchText.trim() }), 300);
+		typing = setTimeout(() => void show({}), 300);
 	}
 	// Going back or forward changes the search too, but never what is being typed.
 	$effect(() => {

@@ -75,7 +75,7 @@ export function placementDays(
 /** Archive or unarchive a collection. True when the server accepted it. */
 export async function setArchived(id: string, archived: boolean): Promise<boolean> {
 	try {
-		const res = await fetch(`/api/collections/${id}/`, {
+		const res = await fetch(`/api/collections/${id}/?locations=false`, {
 			method: 'PATCH',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ is_archived: archived })

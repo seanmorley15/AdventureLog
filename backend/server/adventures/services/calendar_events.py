@@ -513,13 +513,17 @@ def _plan_events(user, range_start: date | None, range_end: date | None, collect
     )
     if range_start is not None or range_end is not None:
         # The trips near the range, and any with a booking there: a flight can be days before its trip.
+        # A booking with only one of its dates lasts from or until its day of the trip, so its trip counts.
         collections = collections.filter(
             _near_range_q('start_date', 'end_date', range_start, range_end, dates=True)
             | Q(end_date__isnull=True)
             | Q(pk__in=Lodging.objects.filter(
-                _near_range_q('check_in', 'check_out', range_start, range_end), collection__isnull=False).values('collection_id'))
+                _near_range_q('check_in', 'check_out', range_start, range_end)
+                | Q(check_in__isnull=True, check_out__isnull=False) | Q(check_in__isnull=False, check_out__isnull=True),
+                collection__isnull=False).values('collection_id'))
             | Q(pk__in=Transportation.objects.filter(
-                _near_range_q('date', 'end_date', range_start, range_end), collection__isnull=False).values('collection_id'))
+                _near_range_q('date', 'end_date', range_start, range_end) | Q(date__isnull=True, end_date__isnull=False),
+                collection__isnull=False).values('collection_id'))
         )
     collections = list(collections)
     if not collections:

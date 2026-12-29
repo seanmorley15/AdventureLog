@@ -2330,7 +2330,7 @@
 										<span class="max-sm:hidden">{$t('itinerary.sort_by_time')}</span>
 									</button>
 								{/if}
-								{#if loggable > 0 && logDayPromptFor !== day.id}
+								{#if loggable > 0 && !locationsPending && logDayPromptFor !== day.id}
 									<button
 										type="button"
 										class="btn btn-sm btn-ghost gap-1 max-sm:px-2"

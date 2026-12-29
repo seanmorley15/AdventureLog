@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Location } from '#lib/types.js';
+import type { Collection, Location } from '#lib/types.js';
 import { locationsLeftOut, mergeLocations, readCollection } from './load.js';
 
 const place = (id: number, name = `Place ${id}`) => ({ id: String(id), name }) as Location;
@@ -22,33 +22,40 @@ describe('locationsLeftOut', () => {
 describe('readCollection', () => {
 	afterEach(() => vi.unstubAllGlobals());
 
-	function serve(total: number, failAt = Infinity) {
-		const all = Array.from({ length: total }, (_, i) => place(i));
+	function serve(total: number, { failAt = 0, removeAfter = 0 } = {}) {
+		let all = Array.from({ length: total }, (_, i) => place(i));
 		vi.stubGlobal('fetch', async (input: string) => {
-			const url = new URL(input, 'http://localhost');
-			const limit = url.searchParams.get('limit');
-			if (!limit) {
-				const most = Number(url.searchParams.get('max_locations'));
-				return Response.json({
-					id: 'c',
-					location_count: total,
-					locations: total > most ? [] : all
-				});
+			const params = new URL(input, 'http://localhost').searchParams;
+			const page = Number(params.get('page'));
+			if (!page) return Response.json({ id: 'c', location_count: total, locations: [] });
+			if (page === failAt) return new Response(null, { status: 502 });
+			const end = page * Number(params.get('page_size'));
+			if (page > 1 && end - Number(params.get('page_size')) >= all.length)
+				return new Response(null, { status: 404 });
+			const results = all.slice(end - Number(params.get('page_size')), end);
+			const body = { count: all.length, next: end < all.length ? 'more' : null, results };
+			if (page === removeAfter) {
+				all = all.slice(1);
+				removeAfter = 0;
 			}
-			const offset = Number(url.searchParams.get('offset'));
-			if (offset >= failAt) return new Response(null, { status: 502 });
-			return Response.json(all.slice(offset, offset + Number(limit)));
+			return Response.json(body);
 		});
 	}
+	const ids = (collection: Collection | null) =>
+		new Set(collection?.locations.map((location) => location.id));
 
 	it.each([0, 5, 400, 950])('reads all %i locations', async (total) => {
 		serve(total);
-		const collection = await readCollection('c');
-		expect(new Set(collection?.locations.map((location) => location.id)).size).toBe(total);
+		expect(ids(await readCollection('c')).size).toBe(total);
+	});
+
+	it.each([1, 2, 3])('misses none when one is taken out after page %i', async (removeAfter) => {
+		serve(601, { removeAfter });
+		expect(ids(await readCollection('c')).size).toBe(601);
 	});
 
 	it('is null, not a part of the collection, when a page fails', async () => {
-		serve(950, 400);
+		serve(950, { failAt: 3 });
 		expect(await readCollection('c')).toBeNull();
 	});
 });
