@@ -78,6 +78,8 @@
 		onpreselectconsumed?: () => void;
 		/** A saved location's ``trip_visit`` may be out of date: the page reads the trip again. */
 		onstale?: () => void;
+		/** Its locations are still being read: one that is not here yet is not missing. */
+		locationsPending?: boolean;
 	}
 
 	let {
@@ -92,7 +94,8 @@
 		canSelect = false,
 		preselect,
 		onpreselectconsumed,
-		onstale
+		onstale,
+		locationsPending = false
 	}: Props = $props();
 
 	// Generic handlers for editing and deleting items in the collection.
@@ -445,12 +448,13 @@
 	);
 
 	const hasItems = $derived(
-		(collection.locations?.length ?? 0) +
-			(collection.transportations?.length ?? 0) +
-			(collection.lodging?.length ?? 0) +
-			(collection.notes?.length ?? 0) +
-			(collection.checklists?.length ?? 0) >
-			0
+		locationsPending ||
+			(collection.locations?.length ?? 0) +
+				(collection.transportations?.length ?? 0) +
+				(collection.lodging?.length ?? 0) +
+				(collection.notes?.length ?? 0) +
+				(collection.checklists?.length ?? 0) >
+				0
 	);
 	const matchedCount = $derived(
 		sortedLocations.length +
@@ -526,7 +530,7 @@
 		</section>
 	{/if}
 
-	{#if filters.showLocations && collection.locations && collection.locations.length > 0}
+	{#if filters.showLocations && (locationsPending || collection.locations?.length > 0)}
 		<section class="card border border-base-300 bg-base-200">
 			<div class="card-body gap-3 p-4 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
@@ -576,6 +580,11 @@
 							</SelectableCard>
 						</div>
 					{/each}
+					{#if locationsPending && sortedLocations.length < cardsShown}
+						{#each { length: 4 }, i (i)}
+							<div class="skeleton h-80 rounded-2xl" aria-hidden="true"></div>
+						{/each}
+					{/if}
 				</div>
 
 				{#if sortedLocations.length > cardsShown}
@@ -588,7 +597,7 @@
 					</button>
 				{/if}
 
-				{#if sortedLocations.length === 0}
+				{#if sortedLocations.length === 0 && !locationsPending}
 					<p
 						class="flex min-h-14 items-center justify-center rounded-xl border border-dashed border-base-300 bg-base-100/40 text-sm text-base-content/70"
 					>

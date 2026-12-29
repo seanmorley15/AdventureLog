@@ -1272,6 +1272,29 @@
 	</div>
 {/if}
 
+{#snippet locationsProgress(collection: Collection)}
+	{#if locationsLoad}
+		{@const loaded = collection.locations?.length ?? 0}
+		{@const total = collection.location_count ?? loaded}
+		<div class="mx-3 mt-3 flex shrink-0 items-center gap-3 text-sm sm:mx-4" role="status">
+			{#if locationsLoad === 'loading'}
+				<span>{$t('collection.loading_locations', { values: { loaded, total } })}</span>
+				<progress class="progress min-w-0 flex-1 progress-primary" value={loaded} max={total}
+				></progress>
+			{:else}
+				<span>{$t('collection.locations_not_loaded', { values: { loaded, total } })}</span>
+				<button
+					type="button"
+					class="btn btn-sm"
+					onclick={() => collection && loadLocations(collection.id)}
+				>
+					{$t('worldtravel.try_again')}
+				</button>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
 {#if collection && storyMode}
 	<!-- Same height as the workspace, so the story column scrolls and the map stays. -->
 	<div class="flex h-[calc(100dvh-var(--navbar-height))] min-h-0 flex-col">
@@ -1299,6 +1322,7 @@
 		{#if data.invite}
 			<div class="shrink-0 border-b border-base-300 p-3">{@render invitation(data.invite)}</div>
 		{/if}
+		{@render locationsProgress(collection)}
 		<div class="min-h-0 flex-1">
 			<CollectionStory
 				{collection}
@@ -1629,26 +1653,7 @@
 				/>
 			{/key}
 		{/if}
-		{#if locationsLoad}
-			{@const loaded = collection.locations?.length ?? 0}
-			{@const total = collection.location_count ?? loaded}
-			<div class="mx-3 mt-3 flex items-center gap-3 text-sm sm:mx-4" role="status">
-				{#if locationsLoad === 'loading'}
-					<span>{$t('collection.loading_locations', { values: { loaded, total } })}</span>
-					<progress class="progress min-w-0 flex-1 progress-primary" value={loaded} max={total}
-					></progress>
-				{:else}
-					<span>{$t('collection.locations_not_loaded', { values: { loaded, total } })}</span>
-					<button
-						type="button"
-						class="btn btn-sm"
-						onclick={() => collection && loadLocations(collection.id)}
-					>
-						{$t('worldtravel.try_again')}
-					</button>
-				{/if}
-			</div>
-		{/if}
+		{@render locationsProgress(collection)}
 		<!-- Main content, isolated so the map's and plan's own layers stay under the header's menus. -->
 		<div
 			class="isolate min-h-0 w-full flex-1 overflow-hidden px-3 py-3 max-lg:pb-0 sm:px-4 short:overflow-visible"
@@ -1669,6 +1674,7 @@
 							canModify={canModifyCollection}
 							folder={isFolderView}
 							onstale={refreshCollection}
+							locationsPending={locationsLoad !== null}
 						>
 							{#snippet children(filters, pickedItem)}
 								{#if collection && (collection.description || collection.link)}
@@ -1735,6 +1741,7 @@
 										: undefined}
 									on:openEdit={handleOpenEdit}
 									onstale={refreshCollection}
+									locationsPending={locationsLoad !== null}
 								/>
 							{/snippet}
 						</TripWorkspace>
@@ -1753,6 +1760,7 @@
 							onReadMode={(read) => switchView(read ? 'read' : 'plan')}
 							onOpenLink={(scope) => (linkScope = scope)}
 							onstale={refreshCollection}
+							locationsPending={locationsLoad !== null}
 						/>
 					</div>
 				{/if}

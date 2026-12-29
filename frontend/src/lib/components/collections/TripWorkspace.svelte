@@ -29,6 +29,8 @@
 		onOpenLink?: (scope: LinkScope) => void;
 		/** The map saved a location whose ``trip_visit`` may be out of date. */
 		onstale?: () => void;
+		/** Its locations are still being read: one that is not here yet is not missing. */
+		locationsPending?: boolean;
 		children?: Snippet<[CatalogFilters, pickedItem: string | null]>;
 	}
 
@@ -41,6 +43,7 @@
 		folder = false,
 		onOpenLink,
 		onstale,
+		locationsPending = false,
 		children
 	}: Props = $props();
 
@@ -190,6 +193,7 @@
 			onSelectDay={(day) => (selectedDay = selectedDay === day ? null : day)}
 			onHighlightDay={(day) => (highlightedDay = day)}
 			{onOpenLink}
+			{locationsPending}
 			bind:ideasOpen
 		/>
 	{/if}

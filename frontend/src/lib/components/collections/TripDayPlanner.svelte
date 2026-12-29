@@ -133,6 +133,8 @@
 		onOpenLink?: (scope: LinkScope) => void;
 		/** Ideas are listed, not just counted. */
 		ideasOpen?: boolean;
+		/** Its locations are still being read: one that is not here yet is not missing. */
+		locationsPending?: boolean;
 	}
 
 	let {
@@ -145,7 +147,8 @@
 		onSelectDay,
 		onHighlightDay,
 		onOpenLink,
-		ideasOpen = $bindable(false)
+		ideasOpen = $bindable(false),
+		locationsPending = false
 	}: Props = $props();
 
 	const planning = $derived(canModify && !readMode);
@@ -1921,36 +1924,54 @@
 		dayIndex?: number | null;
 	}
 )}
-	<DayPlanRow
-		{row}
-		{canModify}
-		{dateFormat}
-		hasProjectedDate={options.projected}
-		draggable={options.draggable}
-		continuation={options.continuation}
-		dayIndex={options.dayIndex}
-		stopNumber={stopNumber(row, options.dayIndex)}
-		{readMode}
-		{collection}
-		onLogVisit={logVisit}
-		onUpdateVisit={updateVisit}
-		onVisitPhotos={() => void refetch(false)}
-		onJoinVisit={joinVisit}
-		onLeaveVisit={leaveVisit}
-		{currentUserUuid}
-		onEditObject={editObject}
-		onViewObject={viewObject}
-		onEditPlacement={(target) =>
-			(placementEdit = {
-				mode: target.item ? 'edit' : 'add',
-				row: target,
-				dayIndex: target.item?.day_index ?? null
-			})}
-		onMoveToDay={moveToDay}
-		onMoveToIdeas={moveToIdeas}
-		onAddAgain={(target) => (placementEdit = { mode: 'add', row: target, dayIndex: null })}
-		onRemove={removeChoices(collection, row, currentUserUuid).length ? askRemove : undefined}
-	/>
+	{#if locationsPending && row.type === 'location' && !row.object}
+		<div
+			class={[
+				'flex items-center gap-2 rounded-xl border border-base-300 bg-base-100 px-2.5',
+				options.continuation ? 'border-dashed py-1.5' : 'py-2 shadow-sm'
+			]}
+			data-plan-row-loading
+		>
+			<div
+				class={['skeleton shrink-0 rounded-lg', options.continuation ? 'h-7 w-7' : 'h-9 w-9']}
+			></div>
+			<div class="min-w-0 flex-1 space-y-1.5">
+				<div class="skeleton h-4 w-2/5"></div>
+				<div class="skeleton h-3 w-3/5"></div>
+			</div>
+		</div>
+	{:else}
+		<DayPlanRow
+			{row}
+			{canModify}
+			{dateFormat}
+			hasProjectedDate={options.projected}
+			draggable={options.draggable}
+			continuation={options.continuation}
+			dayIndex={options.dayIndex}
+			stopNumber={stopNumber(row, options.dayIndex)}
+			{readMode}
+			{collection}
+			onLogVisit={logVisit}
+			onUpdateVisit={updateVisit}
+			onVisitPhotos={() => void refetch(false)}
+			onJoinVisit={joinVisit}
+			onLeaveVisit={leaveVisit}
+			{currentUserUuid}
+			onEditObject={editObject}
+			onViewObject={viewObject}
+			onEditPlacement={(target) =>
+				(placementEdit = {
+					mode: target.item ? 'edit' : 'add',
+					row: target,
+					dayIndex: target.item?.day_index ?? null
+				})}
+			onMoveToDay={moveToDay}
+			onMoveToIdeas={moveToIdeas}
+			onAddAgain={(target) => (placementEdit = { mode: 'add', row: target, dayIndex: null })}
+			onRemove={removeChoices(collection, row, currentUserUuid).length ? askRemove : undefined}
+		/>
+	{/if}
 {/snippet}
 
 {#snippet zone(
