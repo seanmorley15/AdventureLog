@@ -1877,6 +1877,9 @@
      "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
      "original": {
       "source": "https://upload.wikimedia.org/no.jpg"
+     },
+     "pageprops": {
+      "disambiguation": ""
      }
     },
     "4": {
@@ -1920,6 +1923,9 @@
      "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
      "original": {
       "source": "https://upload.wikimedia.org/no.jpg"
+     },
+     "pageprops": {
+      "disambiguation": ""
      }
     },
     "4": {
@@ -2074,7 +2080,10 @@
     },
     "3": {
      "title": "Louvre (disambiguation)",
-     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo."
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+     "pageprops": {
+      "disambiguation": ""
+     }
     },
     "4": {
      "title": "List of works in the Louvre",
@@ -2088,7 +2097,10 @@
    "pages": {
     "3": {
      "title": "Louvre (disambiguation)",
-     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo."
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+     "pageprops": {
+      "disambiguation": ""
+     }
     },
     "4": {
      "title": "List of works in the Louvre",
@@ -2097,11 +2109,9 @@
     "1": {
      "title": "Louvre Museum",
      "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
-     "categories": [
-      {
-       "title": "Category:Disambiguation pages"
-      }
-     ]
+     "pageprops": {
+      "disambiguation": ""
+     }
     },
     "2": {
      "title": "Louvre Palace"

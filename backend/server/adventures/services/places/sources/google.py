@@ -8,6 +8,7 @@ from adventures.providers import google
 from adventures.services.geocoding.naming import first_preferred_location_name
 from adventures.services.places.categories import Category
 from adventures.services.places.descriptions import add_section
+from adventures.services.places.matching import normalize_name
 from adventures.services.places.model import Address, Place
 from adventures.services.places.photos import proxy_photo_url
 from core.results import ProviderResult
@@ -105,31 +106,33 @@ def details(place_id: str) -> Optional[Place]:
 
 
 def describe(name: str, place_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
-    """What Google says of a place, given its id or found by its name."""
-    place = details(place_id) if place_id else None
-    if not (place and place.description):
-        place = _best_described(name)
+    """What Google says of a place, given its id or found by its name. Never what it says of another."""
+    place = details(place_id) if place_id else _named(name)
     if not (place and place.description):
         return None
     return {'extract': place.description, 'title': place.name or None, 'source': NAME}
 
 
-def _best_described(name: str) -> Optional[Place]:
-    """The place that a name fits best, preferring one with a text."""
-    wanted = name.lower()
+def _named(name: str) -> Optional[Place]:
+    """
+    The one place of that name, with its description, or None.
 
-    def fit(place):
-        found = (place.name or '').lower()
-        named = 4 if found == wanted else 2 * (found in wanted or wanted in found)
-        return named + 3 * bool(place.description) + bool(place.place_id)
+    Names may differ in words of the address: "Louvre Museum Paris" is the Louvre Museum in Paris.
+    """
+    def words(text):
+        return set(normalize_name(text).split())
 
     answer = google.search_places(name, settings.GOOGLE_MAPS_API_KEY, max_results=8)
-    best = max(map(_place, answer.data or []), key=fit, default=None)
-    if best and best.description:
-        best.description = add_section(None, 'About', best.description)
-    elif best and best.place_id:
-        return details(best.place_id)
-    return best
+    places = [place for place in map(_place, answer.data or []) if words(place.name)]
+    exact = [place for place in places if normalize_name(place.name) == normalize_name(name)]
+    found = exact or [place for place in places if words(place.name) ^ words(name) <= words(place.address)]
+    if len(found) != 1:
+        return None
+    [place] = found
+    if not place.description:
+        return details(place.place_id) if place.place_id else None
+    place.description = add_section(None, 'About', place.description)
+    return place
 
 
 def _long_description(raw: Dict[str, Any]) -> Optional[str]:

@@ -3,17 +3,18 @@
 import logging
 import re
 from itertools import islice
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from django.conf import settings
 
 from adventures.providers import wikipedia
+from adventures.services.places.matching import normalize_name
 from adventures.services.places.model import Place
 from core.cache import get_or_fetch_cached
 
 logger = logging.getLogger(__name__)
 
-WIKIPEDIA_DESC_CACHE_PREFIX = 'wikipedia_desc_v1'
+WIKIPEDIA_DESC_CACHE_PREFIX = 'wikipedia_desc_v2'
 LANGUAGE = re.compile(r'[a-z0-9-]{2,12}')
 LISTS = ('list of', 'index of', 'timeline of', 'glossary of', 'outline of')
 MIN_ARTICLE_LENGTH = 50
@@ -32,8 +33,7 @@ def add_background(place: Place, name: str, language: Optional[str]) -> None:
     """
     Add Wikipedia's summary to a place whose description is short or missing.
 
-    Only an article of that very name counts. The best ``article`` a search finds is, for a small
-    place, often about something else.
+    Only an article of that very name counts: nobody asked for this text, or sees it before it is shown.
     """
     if len(place.description or '') >= LONG_ENOUGH:
         return
@@ -44,12 +44,28 @@ def add_background(place: Place, name: str, language: Optional[str]) -> None:
 
 
 def article(name: str, language: Optional[str]) -> Optional[Dict[str, Any]]:
-    """The article that fits a name best, with its introduction as ``extract``, or None."""
+    """
+    The article about what a name stands for, with its introduction as ``extract``, or None.
+
+    Its title is the name, or the name starts with it and the first sentence has the rest:
+    "Louvre Museum Paris" is the Louvre, but "Paris Pizza House" is not Paris. A name with several
+    meanings, such as "Georgia", has none.
+    """
+    name = name.replace('|', ' ')  # which separates titles in a request
     language = _site_language(language)
 
     def find():
-        for page in _articles(name, language, 'extracts', exintro=1, explaintext=1):
-            if len((page.get('extract') or '').strip()) >= MIN_ARTICLE_LENGTH:
+        found = [(_words_after(page['title'], name), page) for page in wikipedia.find_pages(name, language)]
+        fitting = [(rest, page) for rest, page in found if rest is not None]
+        # The name itself first, which may lead to an article with another title. Then what has most of it.
+        fitting.sort(key=lambda fit: (fit[1]['title'].lower() != name.lower(), len(fit[0])))
+        for rest, candidate in fitting:
+            page = _page(candidate, language, 'extracts', exintro=1, explaintext=1, redirects=1)
+            if page is None:
+                return None
+            text = (page.get('extract') or '').strip()
+            first_sentence = re.split(r'\.\s|。', text)[0]
+            if len(text) >= MIN_ARTICLE_LENGTH and rest <= set(normalize_name(first_sentence).split()):
                 return {**page, 'lang': language}
         return None
 
@@ -60,8 +76,21 @@ def article(name: str, language: Optional[str]) -> Optional[Dict[str, Any]]:
 
 def pictures(name: str, language: Optional[str]) -> List[Dict[str, Any]]:
     """The main pictures of the articles that fit a name, the best fit first."""
-    pages = _articles(name, _site_language(language), 'pageimages', piprop='original|thumbnail', pithumbsize=640)
-    return list(islice(filter(None, map(_picture, pages)), MAX_PICTURES))
+    language = _site_language(language)
+    pages = (
+        _page(candidate, language, 'pageimages', piprop='original|thumbnail', pithumbsize=640)
+        for candidate in wikipedia.find_pages(name, language)
+    )
+    return list(islice(filter(None, map(_picture, filter(None, pages))), MAX_PICTURES))
+
+
+def _words_after(title: str, name: str) -> Optional[Set[str]]:
+    """The words a name has after a title it starts with, or None when it does not start with it."""
+    if title == name:
+        return set()
+    # "Georgia (country)" and "Springfield, Illinois" are called Georgia and Springfield.
+    start, words = (normalize_name(text).split() for text in (re.split(r' \(|, ', title)[0], name))
+    return set(words[len(start):]) if start and words[:len(start)] == start else None
 
 
 def _picture(page: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -75,22 +104,19 @@ def _picture(page: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _articles(name: str, language: str, props: str, **options) -> Iterator[Dict[str, Any]]:
-    """The pages that fit a name, the best first, without those that only list other pages."""
-    for candidate in wikipedia.find_pages(name, language):
-        try:
-            page = wikipedia.fetch_page(language, candidate, f'{props}|categories', **options)
-        except Exception:
-            logger.exception('Error fetching page %s', candidate)
-            continue
-        if page and not _lists_other_pages(page):
-            yield page
-
-
-def _lists_other_pages(page: Dict[str, Any]) -> bool:
+def _page(candidate: Dict[str, Any], language: str, props: str, **options) -> Optional[Dict[str, Any]]:
+    """A page that was found, or None when it cannot be read or only lists other pages."""
+    try:
+        page = wikipedia.fetch_page(
+            language, candidate, f'{props}|pageprops', ppprop='disambiguation', **options
+        ) or {}
+    except Exception:
+        logger.exception('Error fetching page %s', candidate)
+        return None
     title = page.get('title', '').lower()
-    categories = ' '.join(category.get('title', '').lower() for category in page.get('categories', []))
-    return 'disambig' in categories or '(disambiguation)' in title or any(kind in title for kind in LISTS)
+    # Wikipedia marks its lists of meanings the same way in every language.
+    is_list = 'disambiguation' in page.get('pageprops', {}) or any(kind in title for kind in LISTS)
+    return None if is_list else page
 
 
 def _site_language(language: Optional[str]) -> str:

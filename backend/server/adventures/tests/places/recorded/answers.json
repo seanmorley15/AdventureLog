@@ -5,10 +5,10 @@
    "count": 4,
    "results": [
     {
-     "lat": 48.8606,
-     "lon": 2.3376,
      "name": "Louvre Museum",
      "display_name": "gLouvre Rue de Rivoli, Paris",
+     "lat": 48.8606,
+     "lon": 2.3376,
      "place_id": "gLouvre",
      "type": "museum",
      "types": [
@@ -35,10 +35,10 @@
      "powered_by": "google"
     },
     {
-     "lat": 48.8596,
-     "lon": 2.3266,
      "name": "Musee d'Orsay",
      "display_name": "gOrsay Rue de Rivoli, Paris",
+     "lat": 48.8596,
+     "lon": 2.3266,
      "place_id": "gOrsay",
      "type": "museum",
      "types": [
@@ -60,10 +60,10 @@
      "powered_by": "google"
     },
     {
-     "lat": 48.8631,
-     "lon": 2.3333,
      "name": "Musée des Arts Décoratifs",
      "display_name": "gArts Rue de Rivoli, Paris",
+     "lat": 48.8631,
+     "lon": 2.3333,
      "place_id": "gArts",
      "type": "museum",
      "types": [
@@ -83,10 +83,10 @@
      "powered_by": "google"
     },
     {
-     "lat": 48.8637,
-     "lon": 2.3375,
      "name": "Palais Royal",
      "display_name": "gPalais Rue de Rivoli, Paris",
+     "lat": 48.8637,
+     "lon": 2.3375,
      "place_id": "gPalais",
      "type": "tourist_attraction",
      "types": [
@@ -132,10 +132,10 @@
    "count": 1,
    "results": [
     {
-     "lat": 48.8614,
-     "lon": 2.3384,
      "name": "Louvre Cafe",
      "display_name": "gCafe Rue de Rivoli, Paris",
+     "lat": 48.8614,
+     "lon": 2.3384,
      "place_id": "gCafe",
      "type": "cafe",
      "types": [
@@ -196,10 +196,10 @@
    "count": 4,
    "results": [
     {
-     "lat": 48.8606,
-     "lon": 2.3376,
      "name": "Louvre Museum",
      "display_name": "gWeak Rue de Rivoli, Paris",
+     "lat": 48.8606,
+     "lon": 2.3376,
      "place_id": "gWeak",
      "type": "museum",
      "types": [
@@ -219,10 +219,10 @@
      "powered_by": "google"
     },
     {
-     "lat": 48.861,
-     "lon": 2.338,
      "name": "Louvre",
      "display_name": "Louvre, Paris, France",
+     "lat": 48.861,
+     "lon": 2.338,
      "place_id": null,
      "type": "station",
      "types": [],
@@ -240,10 +240,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.8706,
-     "lon": 2.3476,
      "name": null,
      "display_name": "Near the Louvre, Paris, France",
+     "lat": 48.8706,
+     "lon": 2.3476,
      "place_id": null,
      "type": "house",
      "types": [],
@@ -261,10 +261,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 50.4306,
-     "lon": 2.8076,
      "name": "Louvre-Lens",
      "display_name": "Louvre-Lens, Paris, France",
+     "lat": 50.4306,
+     "lon": 2.8076,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -323,10 +323,10 @@
    "count": 5,
    "results": [
     {
-     "lat": 48.8606,
-     "lon": 2.3376,
      "name": "Carrousel",
      "display_name": "gCarrousel Rue de Rivoli, Paris",
+     "lat": 48.8606,
+     "lon": 2.3376,
      "place_id": "gCarrousel",
      "type": "store",
      "types": [
@@ -346,10 +346,10 @@
      "powered_by": "google"
     },
     {
-     "lat": 48.860601,
-     "lon": 2.3376,
      "name": "Louvre Museum",
      "display_name": "Louvre Museum, Paris, France",
+     "lat": 48.860601,
+     "lon": 2.3376,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -367,10 +367,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.861,
-     "lon": 2.338,
      "name": "Louvre",
      "display_name": "Louvre, Paris, France",
+     "lat": 48.861,
+     "lon": 2.338,
      "place_id": null,
      "type": "station",
      "types": [],
@@ -388,10 +388,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.8706,
-     "lon": 2.3476,
      "name": null,
      "display_name": "Near the Louvre, Paris, France",
+     "lat": 48.8706,
+     "lon": 2.3476,
      "place_id": null,
      "type": "house",
      "types": [],
@@ -409,10 +409,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 50.4306,
-     "lon": 2.8076,
      "name": "Louvre-Lens",
      "display_name": "Louvre-Lens, Paris, France",
+     "lat": 50.4306,
+     "lon": 2.8076,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -471,10 +471,10 @@
    "count": 4,
    "results": [
     {
-     "lat": 48.860601,
-     "lon": 2.3376,
      "name": "Louvre Museum",
      "display_name": "Louvre Museum, Paris, France",
+     "lat": 48.860601,
+     "lon": 2.3376,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -492,10 +492,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.861,
-     "lon": 2.338,
      "name": "Louvre",
      "display_name": "Louvre, Paris, France",
+     "lat": 48.861,
+     "lon": 2.338,
      "place_id": null,
      "type": "station",
      "types": [],
@@ -513,10 +513,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.8706,
-     "lon": 2.3476,
      "name": null,
      "display_name": "Near the Louvre, Paris, France",
+     "lat": 48.8706,
+     "lon": 2.3476,
      "place_id": null,
      "type": "house",
      "types": [],
@@ -534,10 +534,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 50.4306,
-     "lon": 2.8076,
      "name": "Louvre-Lens",
      "display_name": "Louvre-Lens, Paris, France",
+     "lat": 50.4306,
+     "lon": 2.8076,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -596,10 +596,10 @@
    "count": 4,
    "results": [
     {
-     "lat": 48.860601,
-     "lon": 2.3376,
      "name": "Louvre Museum",
      "display_name": "Louvre Museum, Paris, France",
+     "lat": 48.860601,
+     "lon": 2.3376,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -617,10 +617,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.861,
-     "lon": 2.338,
      "name": "Louvre",
      "display_name": "Louvre, Paris, France",
+     "lat": 48.861,
+     "lon": 2.338,
      "place_id": null,
      "type": "station",
      "types": [],
@@ -638,10 +638,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.8706,
-     "lon": 2.3476,
      "name": null,
      "display_name": "Near the Louvre, Paris, France",
+     "lat": 48.8706,
+     "lon": 2.3476,
      "place_id": null,
      "type": "house",
      "types": [],
@@ -659,10 +659,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 50.4306,
-     "lon": 2.8076,
      "name": "Louvre-Lens",
      "display_name": "Louvre-Lens, Paris, France",
+     "lat": 50.4306,
+     "lon": 2.8076,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -721,10 +721,10 @@
    "count": 4,
    "results": [
     {
-     "lat": 48.8606,
-     "lon": 2.3376,
      "name": "Louvre Museum",
      "display_name": "gLouvre Rue de Rivoli, Paris",
+     "lat": 48.8606,
+     "lon": 2.3376,
      "place_id": "gLouvre",
      "type": "museum",
      "types": [
@@ -751,10 +751,10 @@
      "powered_by": "google"
     },
     {
-     "lat": 48.8596,
-     "lon": 2.3266,
      "name": "Musee d'Orsay",
      "display_name": "gOrsay Rue de Rivoli, Paris",
+     "lat": 48.8596,
+     "lon": 2.3266,
      "place_id": "gOrsay",
      "type": "museum",
      "types": [
@@ -776,10 +776,10 @@
      "powered_by": "google"
     },
     {
-     "lat": 48.8631,
-     "lon": 2.3333,
      "name": "Musée des Arts Décoratifs",
      "display_name": "gArts Rue de Rivoli, Paris",
+     "lat": 48.8631,
+     "lon": 2.3333,
      "place_id": "gArts",
      "type": "museum",
      "types": [
@@ -799,10 +799,10 @@
      "powered_by": "google"
     },
     {
-     "lat": 48.8637,
-     "lon": 2.3375,
      "name": "Palais Royal",
      "display_name": "gPalais Rue de Rivoli, Paris",
+     "lat": 48.8637,
+     "lon": 2.3375,
      "place_id": "gPalais",
      "type": "tourist_attraction",
      "types": [
@@ -863,10 +863,10 @@
    "count": 4,
    "results": [
     {
-     "lat": 48.860601,
-     "lon": 2.3376,
      "name": "Louvre Museum",
      "display_name": "Louvre Museum, Paris, France",
+     "lat": 48.860601,
+     "lon": 2.3376,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -884,10 +884,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.861,
-     "lon": 2.338,
      "name": "Louvre",
      "display_name": "Louvre, Paris, France",
+     "lat": 48.861,
+     "lon": 2.338,
      "place_id": null,
      "type": "station",
      "types": [],
@@ -905,10 +905,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.8706,
-     "lon": 2.3476,
      "name": null,
      "display_name": "Near the Louvre, Paris, France",
+     "lat": 48.8706,
+     "lon": 2.3476,
      "place_id": null,
      "type": "house",
      "types": [],
@@ -926,10 +926,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 50.4306,
-     "lon": 2.8076,
      "name": "Louvre-Lens",
      "display_name": "Louvre-Lens, Paris, France",
+     "lat": 50.4306,
+     "lon": 2.8076,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -975,10 +975,10 @@
    "count": 4,
    "results": [
     {
-     "lat": 48.860601,
-     "lon": 2.3376,
      "name": "Louvre Museum",
      "display_name": "Louvre Museum, Paris, France",
+     "lat": 48.860601,
+     "lon": 2.3376,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -996,10 +996,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.861,
-     "lon": 2.338,
      "name": "Louvre",
      "display_name": "Louvre, Paris, France",
+     "lat": 48.861,
+     "lon": 2.338,
      "place_id": null,
      "type": "station",
      "types": [],
@@ -1017,10 +1017,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.8706,
-     "lon": 2.3476,
      "name": null,
      "display_name": "Near the Louvre, Paris, France",
+     "lat": 48.8706,
+     "lon": 2.3476,
      "place_id": null,
      "type": "house",
      "types": [],
@@ -1038,10 +1038,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 50.4306,
-     "lon": 2.8076,
      "name": "Louvre-Lens",
      "display_name": "Louvre-Lens, Paris, France",
+     "lat": 50.4306,
+     "lon": 2.8076,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -1100,10 +1100,10 @@
    "count": 4,
    "results": [
     {
-     "lat": 48.860601,
-     "lon": 2.3376,
      "name": "Louvre Museum",
      "display_name": "Louvre Museum, Paris, France",
+     "lat": 48.860601,
+     "lon": 2.3376,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -1121,10 +1121,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.861,
-     "lon": 2.338,
      "name": "Louvre",
      "display_name": "Louvre, Paris, France",
+     "lat": 48.861,
+     "lon": 2.338,
      "place_id": null,
      "type": "station",
      "types": [],
@@ -1142,10 +1142,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.8706,
-     "lon": 2.3476,
      "name": null,
      "display_name": "Near the Louvre, Paris, France",
+     "lat": 48.8706,
+     "lon": 2.3476,
      "place_id": null,
      "type": "house",
      "types": [],
@@ -1163,10 +1163,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 50.4306,
-     "lon": 2.8076,
      "name": "Louvre-Lens",
      "display_name": "Louvre-Lens, Paris, France",
+     "lat": 50.4306,
+     "lon": 2.8076,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -1263,8 +1263,8 @@
  "details_google_enough": {
   "status": 200,
   "body": {
-   "description": "### About\n\nFormer royal palace holding one of the largest art collections there is.\n\n### Visitor Highlights\n\n- Go early in the morning, the queues get very long by eleven.\n- The Egyptian wing alone is worth the whole ticket price for us.",
    "name": "Louvre Museum",
+   "description": "### About\n\nFormer royal palace holding one of the largest art collections there is.\n\n### Visitor Highlights\n\n- Go early in the morning, the queues get very long by eleven.\n- The Egyptian wing alone is worth the whole ticket price for us.",
    "formatted_address": "Rue de Rivoli, Paris",
    "types": [
     "museum",
@@ -1292,8 +1292,8 @@
  "details_google_and_wikipedia": {
   "status": 200,
   "body": {
-   "description": "### About\n\nFormer royal palace.\n\n### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "name": "Louvre Museum",
+   "description": "### About\n\nFormer royal palace.\n\n### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "formatted_address": null,
    "types": [
     "hotel"
@@ -1328,8 +1328,8 @@
  "details_google_without_wikipedia": {
   "status": 200,
   "body": {
-   "description": "### About\n\nFormer royal palace.",
    "name": "Louvre Museum",
+   "description": "### About\n\nFormer royal palace.",
    "formatted_address": null,
    "types": [
     "hotel"
@@ -1364,8 +1364,8 @@
  "details_no_google": {
   "status": 200,
   "body": {
-   "description": "### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "name": null,
+   "description": "### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "formatted_address": null,
    "types": [],
    "rating": null,
@@ -1390,8 +1390,8 @@
  "details_google_down": {
   "status": 200,
   "body": {
-   "description": "### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "name": null,
+   "description": "### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "formatted_address": null,
    "types": [],
    "rating": null,
@@ -1463,10 +1463,10 @@
    "provider": "google",
    "provider_used": "google",
    "place": {
-    "lat": 48.8608,
-    "lon": 2.3376,
     "name": "Louvre Museum",
     "display_name": "gLouvreAt Rue de Rivoli, Paris",
+    "lat": 48.8608,
+    "lon": 2.3376,
     "place_id": "gLouvreAt",
     "type": "museum",
     "types": [
@@ -1561,10 +1561,10 @@
    "provider": "google",
    "provider_used": "google",
    "place": {
-    "lat": 48.8606,
-    "lon": 2.3376,
     "name": "Louvre Museum",
     "display_name": "gLouvre Rue de Rivoli, Paris",
+    "lat": 48.8606,
+    "lon": 2.3376,
     "place_id": "gLouvre",
     "type": "museum",
     "types": [
@@ -1685,10 +1685,10 @@
    "provider": "google",
    "provider_used": "google",
    "place": {
-    "lat": 48.8608,
-    "lon": 2.3376,
     "name": "Pyramid",
     "display_name": "gPyramid Rue de Rivoli, Paris",
+    "lat": 48.8608,
+    "lon": 2.3376,
     "place_id": "gPyramid",
     "type": "museum",
     "types": [
@@ -1782,10 +1782,10 @@
    "provider": "google",
    "provider_used": "google",
    "place": {
-    "lat": 48.8608,
-    "lon": 2.3376,
     "name": "Louvre Museum",
     "display_name": "gLouvreAt Rue de Rivoli, Paris",
+    "lat": 48.8608,
+    "lon": 2.3376,
     "place_id": "gLouvreAt",
     "type": "museum",
     "types": [
@@ -1880,10 +1880,10 @@
    "provider": "osm",
    "provider_used": "osm",
    "place": {
-    "lat": 48.8606,
-    "lon": 2.3376,
     "name": "Louvre-Museum",
     "display_name": "Louvre Museum, 99, Rue de Rivoli, 75001 Paris, France",
+    "lat": 48.8606,
+    "lon": 2.3376,
     "place_id": null,
     "type": "museum",
     "types": [],
@@ -1939,10 +1939,10 @@
    "provider": "osm",
    "provider_used": "osm",
    "place": {
-    "lat": 48.8606,
-    "lon": 2.3376,
     "name": "Louvre Museum",
     "display_name": "Louvre Museum, 99, Rue de Rivoli, 75001 Paris, France",
+    "lat": 48.8606,
+    "lon": 2.3376,
     "place_id": null,
     "type": "museum",
     "types": [],
@@ -2015,10 +2015,10 @@
    "provider": "osm",
    "provider_used": "osm",
    "place": {
-    "lat": 48.8606,
-    "lon": 2.3376,
     "name": "Louvre Museum",
     "display_name": "Louvre Museum, 99, Rue de Rivoli, 75001 Paris, France",
+    "lat": 48.8606,
+    "lon": 2.3376,
     "place_id": null,
     "type": "museum",
     "types": [],
@@ -6106,10 +6106,10 @@
    "count": 2,
    "results": [
     {
-     "lat": 48.8606,
-     "lon": 2.3376,
      "name": "Louvre 0",
      "display_name": "gTwo0 Rue de Rivoli, Paris",
+     "lat": 48.8606,
+     "lon": 2.3376,
      "place_id": "gTwo0",
      "type": "museum",
      "types": [
@@ -6129,10 +6129,10 @@
      "powered_by": "google"
     },
     {
-     "lat": 48.8616,
-     "lon": 2.3376,
      "name": "Louvre 1",
      "display_name": "gTwo1 Rue de Rivoli, Paris",
+     "lat": 48.8616,
+     "lon": 2.3376,
      "place_id": "gTwo1",
      "type": "museum",
      "types": [
@@ -6193,10 +6193,10 @@
    "count": 3,
    "results": [
     {
-     "lat": 48.8606,
-     "lon": 2.3376,
      "name": "Louvre 0",
      "display_name": "gThree0 Rue de Rivoli, Paris",
+     "lat": 48.8606,
+     "lon": 2.3376,
      "place_id": "gThree0",
      "type": "museum",
      "types": [
@@ -6216,10 +6216,10 @@
      "powered_by": "google"
     },
     {
-     "lat": 48.8616,
-     "lon": 2.3376,
      "name": "Louvre 1",
      "display_name": "gThree1 Rue de Rivoli, Paris",
+     "lat": 48.8616,
+     "lon": 2.3376,
      "place_id": "gThree1",
      "type": "museum",
      "types": [
@@ -6239,10 +6239,10 @@
      "powered_by": "google"
     },
     {
-     "lat": 48.8626,
-     "lon": 2.3376,
      "name": "Louvre 2",
      "display_name": "gThree2 Rue de Rivoli, Paris",
+     "lat": 48.8626,
+     "lon": 2.3376,
      "place_id": "gThree2",
      "type": "museum",
      "types": [
@@ -6288,10 +6288,10 @@
    "count": 5,
    "results": [
     {
-     "lat": 48.8606,
-     "lon": 2.3376,
      "name": "Carrousel",
      "display_name": "gNear Rue de Rivoli, Paris",
+     "lat": 48.8606,
+     "lon": 2.3376,
      "place_id": "gNear",
      "type": "store",
      "types": [
@@ -6311,10 +6311,10 @@
      "powered_by": "google"
     },
     {
-     "lat": 48.860601,
-     "lon": 2.3376,
      "name": "Louvre Museum",
      "display_name": "Louvre Museum, Paris, France",
+     "lat": 48.860601,
+     "lon": 2.3376,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -6332,10 +6332,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.861,
-     "lon": 2.338,
      "name": "Louvre",
      "display_name": "Louvre, Paris, France",
+     "lat": 48.861,
+     "lon": 2.338,
      "place_id": null,
      "type": "station",
      "types": [],
@@ -6353,10 +6353,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.8706,
-     "lon": 2.3476,
      "name": null,
      "display_name": "Near the Louvre, Paris, France",
+     "lat": 48.8706,
+     "lon": 2.3476,
      "place_id": null,
      "type": "house",
      "types": [],
@@ -6374,10 +6374,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 50.4306,
-     "lon": 2.8076,
      "name": "Louvre-Lens",
      "display_name": "Louvre-Lens, Paris, France",
+     "lat": 50.4306,
+     "lon": 2.8076,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -6436,10 +6436,10 @@
    "count": 4,
    "results": [
     {
-     "lat": 48.860601,
-     "lon": 2.3376,
      "name": "Louvre Museum",
      "display_name": "Louvre Museum, Paris, France",
+     "lat": 48.860601,
+     "lon": 2.3376,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -6457,10 +6457,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.861,
-     "lon": 2.338,
      "name": "Louvre",
      "display_name": "Louvre, Paris, France",
+     "lat": 48.861,
+     "lon": 2.338,
      "place_id": null,
      "type": "station",
      "types": [],
@@ -6478,10 +6478,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 48.8706,
-     "lon": 2.3476,
      "name": null,
      "display_name": "Near the Louvre, Paris, France",
+     "lat": 48.8706,
+     "lon": 2.3476,
      "place_id": null,
      "type": "house",
      "types": [],
@@ -6499,10 +6499,10 @@
      "powered_by": "nominatim"
     },
     {
-     "lat": 50.4306,
-     "lon": 2.8076,
      "name": "Louvre-Lens",
      "display_name": "Louvre-Lens, Paris, France",
+     "lat": 50.4306,
+     "lon": 2.8076,
      "place_id": null,
      "type": "museum",
      "types": [],
@@ -6572,10 +6572,10 @@
    "provider": "osm",
    "provider_used": "osm",
    "place": {
-    "lat": 48.8608,
-    "lon": 2.3376,
     "name": "Louvre Museum",
     "display_name": "gLouvreAt Rue de Rivoli, Paris",
+    "lat": 48.8608,
+    "lon": 2.3376,
     "place_id": "gLouvreAt",
     "type": "museum",
     "types": [
@@ -6670,10 +6670,10 @@
    "provider": "osm",
    "provider_used": "osm",
    "place": {
-    "lat": 48.8606,
-    "lon": 2.3376,
     "name": "Louvre Museum",
     "display_name": "Louvre Museum, 99, Rue de Rivoli, 75001 Paris, France",
+    "lat": 48.8606,
+    "lon": 2.3376,
     "place_id": null,
     "type": "museum",
     "types": [],
@@ -6746,10 +6746,10 @@
    "provider": "google",
    "provider_used": "google",
    "place": {
-    "lat": 48.8608,
-    "lon": 2.3376,
     "name": "Louvre-Museum",
     "display_name": "gLouvreAt Rue de Rivoli, Paris",
+    "lat": 48.8608,
+    "lon": 2.3376,
     "place_id": "gLouvreAt",
     "type": "museum",
     "types": [
@@ -6844,10 +6844,10 @@
    "provider": "google",
    "provider_used": "google",
    "place": {
-    "lat": 48.8606,
-    "lon": 2.3376,
     "name": "Louvre Museum",
     "display_name": "Louvre Museum, 99, Rue de Rivoli, 75001 Paris, France",
+    "lat": 48.8606,
+    "lon": 2.3376,
     "place_id": null,
     "type": "museum",
     "types": [],
@@ -6959,10 +6959,10 @@
    "provider": "google",
    "provider_used": "google",
    "place": {
-    "lat": 48.8608,
-    "lon": 2.3376,
     "name": "Pyramid",
     "display_name": "gPyramid Rue de Rivoli, Paris",
+    "lat": 48.8608,
+    "lon": 2.3376,
     "place_id": "gPyramid",
     "type": "museum",
     "types": [
@@ -7077,7 +7077,9 @@
      "format": "json",
      "origin": "*",
      "pageids": 1,
-     "prop": "extracts|categories"
+     "ppprop": "disambiguation",
+     "prop": "extracts|pageprops",
+     "redirects": 1
     },
     "language": "en",
     "our_user_agent": true,
@@ -7123,7 +7125,9 @@
      "format": "json",
      "origin": "*",
      "pageids": 1,
-     "prop": "extracts|categories"
+     "ppprop": "disambiguation",
+     "prop": "extracts|pageprops",
+     "redirects": 1
     },
     "language": "de",
     "our_user_agent": true,
@@ -7162,7 +7166,9 @@
      "explaintext": 1,
      "format": "json",
      "origin": "*",
-     "prop": "extracts|categories",
+     "ppprop": "disambiguation",
+     "prop": "extracts|pageprops",
+     "redirects": 1,
      "titles": "Louvre Museum"
     },
     "language": "en",
@@ -7301,18 +7307,6 @@
      2,
      6
     ]
-   },
-   {
-    "request": "POST https://places.googleapis.com/v1/places:searchText",
-    "sent": {
-     "maxResultCount": 8,
-     "textQuery": "Louvre Museum"
-    },
-    "fields": "b9fb1a9a",
-    "timeout": [
-     2,
-     5
-    ]
    }
   ]
  },
@@ -7370,7 +7364,8 @@
      "pageids": 1,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
-     "prop": "pageimages|categories"
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops"
     },
     "language": "en",
     "our_user_agent": true,
@@ -7385,7 +7380,8 @@
      "pageids": 2,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
-     "prop": "pageimages|categories"
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops"
     },
     "language": "en",
     "our_user_agent": true,
@@ -7400,7 +7396,8 @@
      "pageids": 4,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
-     "prop": "pageimages|categories"
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops"
     },
     "language": "en",
     "our_user_agent": true,
@@ -7415,7 +7412,8 @@
      "pageids": 3,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
-     "prop": "pageimages|categories"
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops"
     },
     "language": "en",
     "our_user_agent": true,
@@ -7469,7 +7467,8 @@
      "pageids": 1,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
-     "prop": "pageimages|categories"
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops"
     },
     "language": "de",
     "our_user_agent": true,
@@ -7484,7 +7483,8 @@
      "pageids": 2,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
-     "prop": "pageimages|categories"
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops"
     },
     "language": "de",
     "our_user_agent": true,
@@ -7499,7 +7499,8 @@
      "pageids": 4,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
-     "prop": "pageimages|categories"
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops"
     },
     "language": "de",
     "our_user_agent": true,
@@ -7514,7 +7515,8 @@
      "pageids": 3,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
-     "prop": "pageimages|categories"
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops"
     },
     "language": "de",
     "our_user_agent": true,
@@ -7553,7 +7555,8 @@
      "origin": "*",
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
-     "prop": "pageimages|categories",
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops",
      "titles": "Louvre Museum"
     },
     "language": "en",
@@ -9415,11 +9418,10 @@
   ]
  },
  "description_wikipedia_first_page_too_short": {
-  "status": 200,
+  "status": 404,
   "body": {
-   "title": "Louvre Palace",
-   "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
-   "lang": "en"
+   "detail": "No description found.",
+   "code": "not_found"
   },
   "requests": [
    {
@@ -9447,7 +9449,9 @@
      "format": "json",
      "origin": "*",
      "pageids": 1,
-     "prop": "extracts|categories"
+     "ppprop": "disambiguation",
+     "prop": "extracts|pageprops",
+     "redirects": 1
     },
     "language": "en",
     "our_user_agent": true,
@@ -9461,8 +9465,10 @@
      "explaintext": 1,
      "format": "json",
      "origin": "*",
-     "pageids": 2,
-     "prop": "extracts|categories"
+     "pageids": 3,
+     "ppprop": "disambiguation",
+     "prop": "extracts|pageprops",
+     "redirects": 1
     },
     "language": "en",
     "our_user_agent": true,
@@ -9502,52 +9508,9 @@
      "format": "json",
      "origin": "*",
      "pageids": 1,
-     "prop": "extracts|categories"
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "exintro": 1,
-     "explaintext": 1,
-     "format": "json",
-     "origin": "*",
-     "pageids": 2,
-     "prop": "extracts|categories"
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "exintro": 1,
-     "explaintext": 1,
-     "format": "json",
-     "origin": "*",
-     "pageids": 4,
-     "prop": "extracts|categories"
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "exintro": 1,
-     "explaintext": 1,
-     "format": "json",
-     "origin": "*",
-     "pageids": 3,
-     "prop": "extracts|categories"
+     "ppprop": "disambiguation",
+     "prop": "extracts|pageprops",
+     "redirects": 1
     },
     "language": "en",
     "our_user_agent": true,
@@ -9587,52 +9550,9 @@
      "format": "json",
      "origin": "*",
      "pageids": 1,
-     "prop": "extracts|categories"
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "exintro": 1,
-     "explaintext": 1,
-     "format": "json",
-     "origin": "*",
-     "pageids": 2,
-     "prop": "extracts|categories"
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "exintro": 1,
-     "explaintext": 1,
-     "format": "json",
-     "origin": "*",
-     "pageids": 4,
-     "prop": "extracts|categories"
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "exintro": 1,
-     "explaintext": 1,
-     "format": "json",
-     "origin": "*",
-     "pageids": 3,
-     "prop": "extracts|categories"
+     "ppprop": "disambiguation",
+     "prop": "extracts|pageprops",
+     "redirects": 1
     },
     "language": "en",
     "our_user_agent": true,
@@ -9641,11 +9561,10 @@
   ]
  },
  "description_google_by_id_says_nothing": {
-  "status": 200,
+  "status": 404,
   "body": {
-   "extract": "### About\n\nFormer royal palace.",
-   "title": "Louvre Museum",
-   "source": "google"
+   "detail": "No description found.",
+   "code": "not_found"
   },
   "requests": [
    {
@@ -9655,26 +9574,14 @@
      2,
      6
     ]
-   },
-   {
-    "request": "POST https://places.googleapis.com/v1/places:searchText",
-    "sent": {
-     "maxResultCount": 8,
-     "textQuery": "Louvre Museum"
-    },
-    "fields": "b9fb1a9a",
-    "timeout": [
-     2,
-     5
-    ]
    }
   ]
  },
  "description_google_best_of_several": {
   "status": 200,
   "body": {
-   "extract": "### About\n\nSouvenirs and books.",
-   "title": "Louvre Museum Shop",
+   "extract": "### About\n\nFormer royal palace holding one of the largest art collections there is.\n\n### Visitor Highlights\n\n- Go early in the morning, the queues get very long by eleven.\n- The Egyptian wing alone is worth the whole ticket price for us.",
+   "title": "Louvre Museum",
    "source": "google"
   },
   "requests": [
@@ -9689,15 +9596,22 @@
      2,
      5
     ]
+   },
+   {
+    "request": "GET https://places.googleapis.com/v1/places/gWeak",
+    "fields": "d1abcbd2",
+    "timeout": [
+     2,
+     6
+    ]
    }
   ]
  },
  "description_google_two_of_one_name": {
-  "status": 200,
+  "status": 404,
   "body": {
-   "extract": "### About\n\nA small cinema.",
-   "title": "Louvre Museum",
-   "source": "google"
+   "detail": "No description found.",
+   "code": "not_found"
   },
   "requests": [
    {
@@ -9746,7 +9660,8 @@
      "pageids": 1,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
-     "prop": "pageimages|categories"
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops"
     },
     "language": "en",
     "our_user_agent": true,
@@ -9761,7 +9676,8 @@
      "pageids": 2,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
-     "prop": "pageimages|categories"
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops"
     },
     "language": "en",
     "our_user_agent": true,
@@ -9776,7 +9692,8 @@
      "pageids": 4,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
-     "prop": "pageimages|categories"
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops"
     },
     "language": "en",
     "our_user_agent": true,
@@ -9791,7 +9708,8 @@
      "pageids": 3,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
-     "prop": "pageimages|categories"
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops"
     },
     "language": "en",
     "our_user_agent": true,
