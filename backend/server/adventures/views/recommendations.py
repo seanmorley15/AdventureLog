@@ -6,7 +6,7 @@ from rest_framework.response import Response
 
 from adventures.serializers.places import RecommendationQuerySerializer, RecommendationResponseSerializer
 from adventures.services.places import engine
-from adventures.services.recommendations.categories import resolve_category_key
+from adventures.services.places.categories import resolve_category_key
 from adventures.throttling import ExternalRecommendationsThrottle
 from adventures.utils.language import resolve_request_language
 from core.exceptions import APIError

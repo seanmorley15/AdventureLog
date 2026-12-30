@@ -2,9 +2,9 @@
 The services places come from, each a module that turns its provider's answers into ``Place``s.
 
 A source knows nothing of the others. It has a ``NAME`` (in the API), a ``LABEL`` (in messages) and
-a ``MAX_RADIUS_M``, and answers ``search``, ``nearby``, ``at`` and ``details``. Any of
-them may return None: the source has no such lookup, and is skipped. ``nearby`` is told when it is
-a ``top_up`` of places another source already gave, which a slow one must not hold up.
+a ``MAX_RADIUS_M``, and answers ``search``, ``nearby``, ``at``, ``address``, ``details`` and
+``describe``. Any of them may return None: the source has no such lookup, and is skipped. ``nearby``
+is told when it is a ``top_up`` of places another source already gave, which a slow one must not hold up.
 """
 
 from typing import Optional

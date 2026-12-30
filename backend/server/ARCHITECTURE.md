@@ -19,7 +19,8 @@ dependencies point, and how to find your way from a URL to the code and its test
 Dependencies point **down** this list: `main` -> `cloud`/`billing` -> `users`/`integrations` -> `adventures` ->
 `worldtravel`/`jobs` -> `core`. `.importlinter` enforces it in CI (`lint-imports`). There are two deliberate
 exceptions, both listed there: `adventures` reaches `integrations` only through `integrations/facade.py`,
-and a place embeds its owner's profile from `users.serializers`.
+and a place embeds its owner's profile from `users.serializers`. It also keeps the place providers behind the place
+engine (`services/places/`).
 
 ## Inside `adventures`
 
@@ -53,7 +54,8 @@ The larger features are packages:
 | `services/day_plan/`    | The day-by-day trip planner. Layered from `errors`, `constants`, `dates` up through `registry`, `ordering`, `spans`, then `conversion`, `days`, `placement`, `visits`. |
 | `services/backup/`      | The whole-account backup and the single-collection archive. One exporter and one restorer serve both.                                                                  |
 | `services/exports/`     | The printable PDFs (a Trip Book for a trip, a Field Guide for a folder; `pdf/maps.py` draws their maps) and the share image.                                           |
-| `services/geocoding/`   | Reverse geocoding: provider choice, naming a place, matching it to a region and city.                                                                                  |
+| `services/places/`      | The place engine: every place lookup (search, nearby, details, addresses, texts, pictures). Call `engine.py`; only it asks the providers.                              |
+| `services/geocoding/`   | Our own world data: matching an address to a country, region and city, and saving it with a location.                                                                  |
 | `services/quick_add.py` | Creating a place or lodging from a map pin.                                                                                                                            |
 
 ## Tracing an endpoint

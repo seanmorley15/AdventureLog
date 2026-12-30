@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, override_settings
 
 from adventures.providers import google as google_provider
 from adventures.services.places.sources import google, osm
-from adventures.services.recommendations.categories import get_category
+from adventures.services.places.categories import get_category
 from core.results import ProviderResult
 
 
@@ -59,6 +59,25 @@ class GoogleTests(SimpleTestCase):
         places = self.nearby(*(self.place(priceLevel=level) for level in ('PRICE_LEVEL_FREE', 'nonsense', None)))
         self.assertEqual([place.price_level for place in places], [0, None, None])
 
+    def test_address_parts_without_a_plain_city(self):
+        def part(kind, long, short=None):
+            return {'types': [kind], 'long_name': long, 'short_name': short or long}
+
+        parts = [
+            part('sublocality_level_1', 'Harbourside'),
+            part('postal_town', 'Bristol'),
+            part('administrative_area_level_3', 'Bristol District'),
+            part('administrative_area_level_1', 'England', 'ENG'),
+            part('country', 'United Kingdom', 'GB'),
+        ]
+        answer = {'results': [{'types': ['route'], 'address_components': parts}]}
+        with patch('adventures.providers.google.reverse_geocode', return_value=ProviderResult(data=answer)):
+            found = google.address(51.45, -2.6, 'en').data.parts
+        self.assertEqual(found, {
+            'suburb': 'Harbourside', 'city': 'Bristol', 'municipality': 'Bristol District', 'state': 'England',
+            'country': 'United Kingdom', 'ISO3166-1': 'GB', 'ISO3166-2-lvl1': 'GB-ENG',
+        })
+
 
 class GoogleProviderTests(SimpleTestCase):
     def test_an_answer_that_is_not_json_is_an_error(self):
@@ -69,6 +88,7 @@ class GoogleProviderTests(SimpleTestCase):
                 google_provider.search_places('louvre', 'k'),
                 google_provider.fetch_place_details('abc', 'k'),
                 google_provider.nearby_recommendations(48.0, 2.0, 500, 'k', ['cafe']),
+                google_provider.reverse_geocode(48.0, 2.0, 'k'),
             ):
                 self.assertTrue(answer.error)
 

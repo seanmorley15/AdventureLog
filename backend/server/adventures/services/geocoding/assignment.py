@@ -3,10 +3,11 @@
 import logging
 
 from adventures.models import Location
-from adventures.services.geocoding.reverse import UNAVAILABLE_MESSAGE, reverse_geocode as reverse_geocode_service
+from adventures.services import travelers
+from adventures.services.places import engine
+from core.errors import ServiceError
 from core.geo import has_coordinates, point_to_lat_lon
 from worldtravel.models import City, Country, Region
-from adventures.services import travelers
 
 logger = logging.getLogger(__name__)
 
@@ -29,16 +30,18 @@ def geocode_and_assign_location(location_id: str, raise_if_unavailable: bool = F
             return
 
         latitude, longitude = point_to_lat_lon(location.coordinates)
-        selection = reverse_geocode_service(latitude, longitude, location.user, with_place=False)
-        result = selection.data
-        if raise_if_unavailable and result.get('error') == UNAVAILABLE_MESSAGE:
-            raise GeocodeUnavailable(f'No provider answered for location {location_id}')
+        try:
+            result = engine.locate(latitude, longitude, location.user, with_place=False) or {}
+        except ServiceError:
+            if raise_if_unavailable:
+                raise GeocodeUnavailable(f'No provider answered for location {location_id}')
+            result = {}
 
         # A provider answered: the place takes what it says, and what it left out is cleared, so a
         # moved pin keeps no region, city or country from where it was. Without an answer (no
         # provider, or nothing found) the place keeps what it had. A region or city that changes
         # re-syncs its travelers' visited regions (``signals.resync_when_a_location_moves``).
-        if not result.get('error'):
+        if result:
             region_id, city_id, country_code = result.get('region_id'), result.get('city_id'), result.get('country_id')
             location.region = Region.objects.filter(id=region_id).first() if region_id else None
             location.city = City.objects.filter(id=city_id).first() if city_id else None

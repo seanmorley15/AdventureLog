@@ -32,3 +32,32 @@ ignore_imports =
     adventures.views.images -> integrations.facade
     # A place embeds its owner's profile, built by the users app.
     adventures.serializers.location -> users.serializers
+
+# The place engine is the one way to look a place up: it alone chooses whom to ask.
+# Tests are left out, as they look inside on purpose.
+[importlinter:contract:place-providers]
+name = Only the place engine asks the place providers
+type = protected
+protected_modules =
+    adventures.providers.*
+allowed_importers =
+    adventures.services.places.**
+ignore_imports =
+    **.tests.** -> adventures.providers.*
+    # Not about places.
+    ** -> adventures.providers.sunrisesunset
+
+[importlinter:contract:place-engine]
+name = Only the front of the place engine is used outside it
+type = protected
+protected_modules =
+    adventures.services.places.**
+allowed_importers =
+    adventures.services.places
+ignore_imports =
+    **.tests.** -> adventures.services.places.**
+    # The front: the lookups, what they answer with, Google's photos and the categories.
+    ** -> adventures.services.places.engine
+    ** -> adventures.services.places.model
+    ** -> adventures.services.places.photos
+    ** -> adventures.services.places.categories

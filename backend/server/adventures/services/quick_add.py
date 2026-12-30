@@ -16,7 +16,6 @@ from django.utils.dateparse import parse_date, parse_datetime
 
 from adventures.models import Category, Collection, CollectionItineraryDay, CollectionItineraryItem, ContentImage
 from adventures.services import day_plan
-from adventures.services.geocoding.reverse import reverse_geocode as reverse_geocode_service
 from adventures.services.images.fetch import import_remote_images_for_object
 from adventures.services.places import engine
 from adventures.services.places.model import Place
@@ -279,12 +278,9 @@ def read_quick_add_basics(payload):
 def lookup_reverse_geocode(user, latitude, longitude, language=None):
     """The address data for a point, or an empty dict when it cannot be found."""
     try:
-        selection = reverse_geocode_service(latitude, longitude, user, language=language, with_place=False)
-        if selection and selection.data and not selection.data.get('error'):
-            return selection.data
+        return engine.locate(latitude, longitude, user, language=language, with_place=False) or {}
     except Exception:
-        pass
-    return {}
+        return {}
 
 
 def normalize_quick_add_category(raw_category, user):

@@ -1,14 +1,14 @@
 """
 Requests and responses of the place lookups: search, geocoding, descriptions, recommendations.
 
-These document and validate what the providers in ``adventures.providers`` return after the
-services in ``adventures.services.places`` normalize it. They are not model serializers.
+These document and validate what ``adventures.services.places.engine`` answers. They are not model
+serializers.
 """
 
 from rest_framework import serializers
 
+from adventures.services.places.categories import CATEGORY_CHOICES
 from adventures.services.places.photos import DEFAULT_SIZE, MAX_SIZE, PHOTO_NAME_RE, PHOTO_REFERENCE_RE
-from adventures.services.recommendations.categories import CATEGORY_CHOICES
 
 
 class LanguageQuerySerializer(serializers.Serializer):

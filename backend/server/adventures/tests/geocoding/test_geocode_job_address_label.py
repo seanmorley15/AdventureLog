@@ -1,4 +1,3 @@
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -19,10 +18,7 @@ class GeocodeJobAddressLabelTests(TestCase):
 
     def _run(self, **fields):
         loc = Location.objects.create(user=self.user, name='Seneca Rocks', coordinates=make_point(-79.37, 38.83), **fields)
-        with patch(
-            'adventures.services.geocoding.assignment.reverse_geocode_service',
-            return_value=SimpleNamespace(data=RESULT),
-        ):
+        with patch('adventures.services.places.engine.locate', return_value=RESULT):
             geocode_and_assign_location(str(loc.id))
         loc.refresh_from_db()
         return loc

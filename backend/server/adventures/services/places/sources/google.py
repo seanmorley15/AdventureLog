@@ -5,9 +5,11 @@ from typing import Any, Dict, List, Optional
 from django.conf import settings
 
 from adventures.providers import google
-from adventures.services.places.model import Place
+from adventures.services.geocoding.naming import first_preferred_location_name
+from adventures.services.places.categories import Category
+from adventures.services.places.descriptions import add_section
+from adventures.services.places.model import Address, Place
 from adventures.services.places.photos import proxy_photo_url
-from adventures.services.recommendations.categories import Category
 from core.results import ProviderResult
 
 NAME = 'google'
@@ -31,6 +33,31 @@ ADDRESS_TYPES = {
     'point_of_interest': 'poi',
     'route': 'road',
     'street_address': 'address',
+}
+# What each part of a geocoded address is called in our own matching.
+ADDRESS_PARTS = {
+    'country': 'country',
+    'administrative_area_level_1': 'state',
+    'administrative_area_level_2': 'county',
+    'administrative_area_level_3': 'municipality',
+    'locality': 'city',
+    'sublocality': 'suburb',
+    'neighborhood': 'neighbourhood',
+    'route': 'road',
+    'street_address': 'address',
+}
+# The parts of an address that name the place itself, the best first.
+PLACE_PARTS = (
+    'premise', 'point_of_interest', 'establishment', 'subpremise', 'natural_feature', 'airport', 'park',
+    'tourist_attraction', 'shopping_mall', 'university', 'school', 'hospital',
+)
+# Whose place name is the best, of all the addresses at a point.
+BEST_NAMED = (
+    'point_of_interest', 'establishment', 'premise', 'subpremise', 'tourist_attraction', 'park', 'airport',
+    'shopping_mall', 'university', 'school', 'hospital', 'street_address', 'route',
+)
+EXACT_AS_A_STREET = {
+    'street_address', 'route', 'premise', 'subpremise', 'establishment', 'point_of_interest', 'intersection',
 }
 MIN_RATING = 3.0
 MIN_REVIEWS_FOR_RATING_FILTER = 10
@@ -72,22 +99,97 @@ def details(place_id: str) -> Optional[Place]:
     if raw is None:
         return None
     place = _place(raw)
-    place.description = long_description(raw)
+    place.description = _long_description(raw)
     place.description_source = NAME if place.description else None
     return place
 
 
-def long_description(raw: Dict[str, Any]) -> Optional[str]:
+def describe(name: str, place_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """What Google says of a place, given its id or found by its name."""
+    place = details(place_id) if place_id else None
+    if not (place and place.description):
+        place = _best_described(name)
+    if not (place and place.description):
+        return None
+    return {'extract': place.description, 'title': place.name or None, 'source': NAME}
+
+
+def _best_described(name: str) -> Optional[Place]:
+    """The place that a name fits best, preferring one with a text."""
+    wanted = name.lower()
+
+    def fit(place):
+        found = (place.name or '').lower()
+        named = 4 if found == wanted else 2 * (found in wanted or wanted in found)
+        return named + 3 * bool(place.description) + bool(place.place_id)
+
+    answer = google.search_places(name, settings.GOOGLE_MAPS_API_KEY, max_results=8)
+    best = max(map(_place, answer.data or []), key=fit, default=None)
+    if best and best.description:
+        best.description = add_section(None, 'About', best.description)
+    elif best and best.place_id:
+        return details(best.place_id)
+    return best
+
+
+def _long_description(raw: Dict[str, Any]) -> Optional[str]:
     """Google's summary of a place and two of its reviews that say something, as Markdown."""
-    parts = []
-    summary = (_text(raw.get('editorialSummary')) or '').strip()
-    if summary:
-        parts.append(f'### About\n\n{summary}')
     reviews = [(_text(review.get('text')) or '').strip() for review in raw.get('reviews') or []]
     reviews = [f'- {review}' for review in reviews if len(review) >= 40][:2]
-    if reviews:
-        parts.append('### Visitor Highlights\n\n' + '\n'.join(reviews))
-    return '\n\n'.join(parts) or None
+    text = add_section(None, 'About', _text(raw.get('editorialSummary')))
+    return add_section(text, 'Visitor Highlights', '\n'.join(reviews))
+
+
+def address(
+    lat: float, lon: float, language: Optional[str], local_names: bool = False
+) -> Optional[ProviderResult[Address]]:
+    """It knows the addresses at a point in English only, and not which place its map shows there."""
+    if local_names:
+        return None
+    answer = google.reverse_geocode(lat, lon, settings.GOOGLE_MAPS_API_KEY)
+    if answer.error:
+        return ProviderResult(error=answer.error)
+    results = answer.data.get('results') or [{}]
+    nearest = next((result for result in results if 'plus_code' not in result.get('types', [])), results[0])
+    return ProviderResult(data=Address(
+        parts=_address_parts(nearest.get('address_components', [])),
+        name=_spot_name(results),
+        street=nearest.get('formatted_address') if EXACT_AS_A_STREET & set(nearest.get('types', [])) else None,
+    ))
+
+
+def _address_parts(components: List[Dict[str, Any]]) -> Dict[str, Any]:
+    parts, codes = {}, {}
+    for component in components:
+        name = component.get('long_name')
+        for kind in component.get('types', []):
+            codes[kind] = component.get('short_name')
+            if kind == 'postal_town':
+                parts.setdefault('city', name)
+            elif kind in ADDRESS_PARTS or kind.startswith('sublocality_level_'):
+                parts[ADDRESS_PARTS.get(kind, 'suburb')] = name
+    country, state = codes.get('country'), codes.get('administrative_area_level_1')
+    if country:
+        parts['ISO3166-1'] = country
+    if country and state:
+        parts['ISO3166-2-lvl1'] = f'{country}-{state}'
+    return parts
+
+
+def _spot_name(results: List[Dict[str, Any]]) -> Optional[str]:
+    """The best name for what is at a point: of a place there, else the address."""
+    def rank(result):
+        types = result.get('types', [])
+        return next((i for i, kind in enumerate(BEST_NAMED) if kind in types), len(BEST_NAMED))
+
+    def place_name(result):
+        parts = result.get('address_components', [])
+        part = next((part for kind in PLACE_PARTS for part in parts if kind in part.get('types', [])), {})
+        return part.get('long_name') or part.get('short_name')
+
+    return first_preferred_location_name(map(place_name, sorted(results, key=rank))) or first_preferred_location_name(
+        [result.get('formatted_address') for result in results], allow_address_fallback=True
+    )
 
 
 def _text(value: Any) -> Optional[str]:

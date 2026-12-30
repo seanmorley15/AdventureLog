@@ -1,4 +1,3 @@
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.db import transaction
@@ -6,8 +5,8 @@ from django.test import TestCase, override_settings
 
 from adventures.models import Location, Visit
 from adventures.services.geocoding.assignment import geocode_and_assign_location
-from adventures.services.geocoding.reverse import UNAVAILABLE_MESSAGE
 from adventures.tasks import geocode_location
+from core.errors import ServiceError
 from core.geo import make_point
 from jobs.testing import discard_pending_jobs, queued_jobs, run_pending_jobs
 from users.models import CustomUser
@@ -149,11 +148,8 @@ class GeocodeMovedPinTests(TestCase):
         VisitedCity.objects.create(user=self.user, city=self.city, source=VisitSource.MANUAL)
         discard_pending_jobs()
 
-    def _geocode(self, data):
-        with patch(
-            'adventures.services.geocoding.assignment.reverse_geocode_service',
-            return_value=SimpleNamespace(data=data),
-        ):
+    def _geocode(self, answer):
+        with patch('adventures.services.places.engine.locate', side_effect=[answer]):
             geocode_and_assign_location(str(self.location.id))
         self.location.refresh_from_db()
 
@@ -176,9 +172,9 @@ class GeocodeMovedPinTests(TestCase):
         self.assertEqual((self.location.region, self.location.city, self.location.country), (None, None, None))
 
     def test_no_answer_keeps_the_old_values(self):
-        for error in (UNAVAILABLE_MESSAGE, 'No region found'):
-            with self.subTest(error=error):
-                self._geocode({'error': error})
+        for answer in (ServiceError('Nobody answered.'), None):
+            with self.subTest(answer):
+                self._geocode(answer)
 
                 self.assertEqual(self.location.region, self.region)
                 self.assertEqual(self.location.city, self.city)

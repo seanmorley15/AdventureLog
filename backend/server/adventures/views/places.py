@@ -3,7 +3,6 @@
 import logging
 
 import requests
-from django.conf import settings
 from django.http import HttpResponse
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status, viewsets
@@ -24,13 +23,11 @@ from adventures.serializers.places import (
     ReverseGeocodeQuerySerializer,
     ReverseGeocodeSerializer,
 )
-from adventures.services.descriptions.google import fetch_google_description
-from adventures.services.descriptions.wikipedia import WikipediaDescriptionService
-from adventures.services.geocoding.reverse import reverse_geocode
 from adventures.services.places import engine
 from adventures.services.places.photos import PHOTO_ERROR_MESSAGES, PhotoError, fetch_google_photo
 from adventures.throttling import ExternalGeocodeThrottle, ExternalWikipediaThrottle, PlacePhotoThrottle
 from adventures.utils.language import resolve_request_language
+from core.errors import ServiceError
 from core.exceptions import APIError
 from core.serializers import validated
 
@@ -105,17 +102,14 @@ class PlacesViewSet(viewsets.ViewSet):
         whether you have visited them.
         """
         params = validated(ReverseGeocodeQuerySerializer, request.query_params)
-        selection = reverse_geocode(
-            params['lat'], params['lon'], request.user, language=resolve_request_language(request)
-        )
-        data = selection.data
-        if isinstance(data, dict) and data.get('error'):
+        area = engine.locate(params['lat'], params['lon'], request.user, language=resolve_request_language(request))
+        if not area:
             raise APIError(
                 'No place could be found for these coordinates.', code='upstream_error',
                 status=status.HTTP_502_BAD_GATEWAY,
             )
-        place = data['place'] and PlaceSearchResultSerializer(data['place']).data
-        return Response({**data, 'place': place})
+        place = area['place'] and PlaceSearchResultSerializer(area['place']).data
+        return Response({**area, 'place': place})
 
     @extend_schema(
         parameters=[DescriptionQuerySerializer],
@@ -132,16 +126,11 @@ class PlacesViewSet(viewsets.ViewSet):
         """
         params = validated(DescriptionQuerySerializer, request.query_params)
         name = params['name'].strip()
+        source = None if params['source'] == 'wikipedia' else params['source']
         try:
-            if params['source'] == 'google':
-                if not (getattr(settings, 'GOOGLE_MAPS_API_KEY', '') or '').strip():
-                    raise RuntimeError('google_maps_disabled')
-                page = fetch_google_description(name, place_id=params.get('place_id') or None)
-            else:
-                service = WikipediaDescriptionService()
-                page = service.get_description(name, service.get_language(params.get('lang')))
-        except RuntimeError:
-            raise APIError('Google Maps is not configured on this server.', code='not_configured', status=503)
+            page = engine.describe(name, params.get('lang'), only=source, place_id=params.get('place_id'))
+        except ServiceError as error:
+            raise APIError('Google Maps is not configured on this server.', code=error.code, status=error.status)
         except (requests.exceptions.RequestException, ValueError):
             logger.exception('Failed to fetch a description for %s', name)
             raise APIError('The description service could not be reached.', code='upstream_error', status=502)
@@ -162,9 +151,8 @@ class PlacesViewSet(viewsets.ViewSet):
         with `POST /api/images/import-from-urls/`.
         """
         params = validated(ImageLookupQuerySerializer, request.query_params)
-        service = WikipediaDescriptionService()
         try:
-            images = service.get_images(params['name'].strip(), service.get_language(params.get('lang')))
+            images = engine.pictures(params['name'].strip(), params.get('lang'))
         except (requests.exceptions.RequestException, ValueError):
             logger.exception('Failed to fetch Wikipedia images')
             raise APIError('Wikipedia could not be reached.', code='upstream_error', status=502)

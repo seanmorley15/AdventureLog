@@ -124,12 +124,12 @@ def reverse_geocode(lat: float, lon: float, api_key: str) -> ProviderResult[Dict
     try:
         response = requests.get(GEOCODE_URL, params=params, timeout=(2, 5))
         response.raise_for_status()
+        data = response.json() or {}
     except requests.exceptions.Timeout:
         return ProviderResult(error="Request timed out while contacting Google Maps")
     except requests.exceptions.RequestException:
         return ProviderResult(error="Google Maps service error")
 
-    data = response.json() or {}
     status = data.get("status")
     if status and status != "OK":
         return ProviderResult(error=f"Google Maps geocoding error: {status}")

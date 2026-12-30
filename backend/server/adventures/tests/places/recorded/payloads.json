@@ -1949,5 +1949,164 @@
  "google_photo": {
   "photoUri": "https://lh3.googleusercontent.com/louvre"
  },
- "picture": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+ "picture": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+ "google_geocode_nothing": {
+  "status": "ZERO_RESULTS",
+  "results": []
+ },
+ "nominatim_reverse_nothing": {
+  "error": "Unable to geocode"
+ },
+ "google_details_silent": {
+  "id": "gLouvre",
+  "displayName": {
+   "text": "Louvre Museum"
+  },
+  "reviews": [
+   {
+    "text": {
+     "text": "Too short."
+    }
+   }
+  ]
+ },
+ "google_search_several": {
+  "places": [
+   {
+    "id": "gArts",
+    "displayName": {
+     "text": "Musée des Arts Décoratifs"
+    },
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "editorialSummary": {
+     "text": "Another museum."
+    }
+   },
+   {
+    "id": "gWeak",
+    "displayName": {
+     "text": "Louvre Museum"
+    },
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "rating": 4.7,
+    "userRatingCount": 300000
+   },
+   {
+    "id": "gShop",
+    "displayName": {
+     "text": "Louvre Museum Shop"
+    },
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "editorialSummary": {
+     "text": "Souvenirs and books."
+    }
+   }
+  ]
+ },
+ "google_search_namesakes": {
+  "places": [
+   {
+    "id": "gCinema",
+    "displayName": {
+     "text": "Louvre Museum"
+    },
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "editorialSummary": {
+     "text": "A small cinema."
+    },
+    "rating": 4.0,
+    "userRatingCount": 10
+   },
+   {
+    "id": "gLouvre",
+    "displayName": {
+     "text": "Louvre Museum"
+    },
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "editorialSummary": {
+     "text": "Former royal palace."
+    },
+    "rating": 4.7,
+    "userRatingCount": 300000
+   }
+  ]
+ },
+ "wiki_page_short": {
+  "query": {
+   "pages": {
+    "1": {
+     "title": "Louvre Museum",
+     "extract": "Too short."
+    },
+    "2": {
+     "title": "Louvre Palace",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo."
+    },
+    "3": {
+     "title": "Louvre (disambiguation)",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo."
+    },
+    "4": {
+     "title": "List of works in the Louvre",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo."
+    }
+   }
+  }
+ },
+ "wiki_page_only_lists": {
+  "query": {
+   "pages": {
+    "3": {
+     "title": "Louvre (disambiguation)",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo."
+    },
+    "4": {
+     "title": "List of works in the Louvre",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo."
+    },
+    "1": {
+     "title": "Louvre Museum",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+     "categories": [
+      {
+       "title": "Category:Disambiguation pages"
+      }
+     ]
+    },
+    "2": {
+     "title": "Louvre Palace"
+    }
+   }
+  }
+ }
 }

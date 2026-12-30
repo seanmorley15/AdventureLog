@@ -34,6 +34,7 @@ from rest_framework.test import APITestCase
 
 from core.geo import make_point
 from core.testing import make_user
+from jobs.testing import run_pending_jobs
 from worldtravel.models import City, Country, Region
 
 RECORDED = Path(__file__).parent / 'recorded'
@@ -70,9 +71,11 @@ ALL_DOWN = {
     'google_legacy': 500, 'nominatim_search': 'html', 'nominatim_reverse': 500, 'overpass': 500,
     'wikipedia': 'timeout',
 }
+NOTHING_THERE = {'google_geocode': 'google_geocode_nothing', 'nominatim_reverse': 'nominatim_reverse_nothing'}
 
 SPOT = {'lat': 48.8606, 'lon': 2.3376}
 PHOTO = '/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp0&size=800'
+SAVE = '/api/locations/'
 PIN = {'name': 'Louvre Museum', 'latitude': 48.8606, 'longitude': 2.3376, 'place_id': 'gLouvre'}
 
 
@@ -102,6 +105,11 @@ def images(**params):
 
 def quick_add(kind='locations', **payload):
     return ('post', f'/api/{kind}/quick-add/', {**PIN, **payload})
+
+
+def save():
+    """Saves a location, then runs the job that looks its area up in the background."""
+    return ('post', SAVE, {'name': 'Louvre Museum', 'latitude': 48.8606, 'longitude': 2.3376})
 
 
 # name: (call, Google key set, answers that differ from the usual)
@@ -202,6 +210,31 @@ CASES = {
     'quick_add_photo_down': (quick_add(photos=[PHOTO]), True, {'google_photo': 500}),
     'quick_add_lodging_google': (quick_add('lodgings'), True, {'google_details': 'google_details_short'}),
     'quick_add_lodging_osm_only': (quick_add('lodgings', place_id=None), False, {}),
+    'saved_google': (save(), True, {}),
+    'saved_osm_knows_the_city': (save(), True, {'google_geocode': 'google_geocode_no_city'}),
+    'saved_osm_only': (save(), False, {}),
+    'saved_nothing_there': (save(), True, NOTHING_THERE),
+    'saved_all_down': (save(), True, ALL_DOWN),
+    'reverse_nothing_there': (reverse(), True, NOTHING_THERE),
+    'reverse_google_nothing_osm_down': (
+        reverse(), True, {'google_geocode': 'google_geocode_nothing', 'nominatim_reverse': 500}
+    ),
+    'reverse_local_names_fail': (
+        reverse(), False, {'nominatim_reverse': 'nominatim_reverse_no_city', 'nominatim_reverse_local': 500}
+    ),
+    'description_wikipedia_first_page_too_short': (describe(), False, {'wiki_page': 'wiki_page_short'}),
+    'description_wikipedia_only_lists': (describe(), False, {'wiki_page': 'wiki_page_only_lists'}),
+    'description_wikipedia_page_down': (describe(), False, {'wiki_page': 500}),
+    'description_google_by_id_says_nothing': (
+        describe(source='google', place_id='gLouvre'), True, {'google_details': 'google_details_silent'}
+    ),
+    'description_google_best_of_several': (
+        describe(source='google'), True, {'google_search': 'google_search_several'}
+    ),
+    'description_google_two_of_one_name': (
+        describe(source='google'), True, {'google_search': 'google_search_namesakes'}
+    ),
+    'images_page_down': (images(), False, {'wiki_images': 500}),
 }
 
 _UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
@@ -283,7 +316,7 @@ def _dumps(value, **kwargs):
     return json.dumps(value, ensure_ascii=False, **kwargs)
 
 
-@override_settings(OVERPASS_URL='', NOMINATIM_BASE_URL='')
+@override_settings(OVERPASS_URL='', NOMINATIM_BASE_URL='', DISABLE_BACKGROUND_GEOCODE=False)
 class RecordedAnswerTests(APITestCase):
     def setUp(self):
         media = tempfile.TemporaryDirectory()
@@ -312,9 +345,21 @@ class RecordedAnswerTests(APITestCase):
                 response = self.client.get(path, data)
             else:
                 response = self.client.post(path, data, format='json')
+            body = response.json()
+            if path == SAVE:
+                body = self.run_job(body['id'])
             transaction.set_rollback(True)
         self.assertEqual(network.unexpected, [], 'Requests no payload was recorded for')
-        return stable({'status': response.status_code, 'body': response.json(), 'requests': network.requests})
+        return stable({'status': response.status_code, 'body': body, 'requests': network.requests})
+
+    def run_job(self, location_id):
+        """What the background lookup left in the location, and whether it wants to be tried again."""
+        try:
+            run_pending_jobs('adventures.geocode_location')
+            again = False
+        except Exception:
+            again = True
+        return {'try_again': again, 'location': self.client.get(f'{SAVE}{location_id}/').json()}
 
     def test_answers_are_as_recorded(self):
         record = os.environ.get('RECORD_ANSWERS')

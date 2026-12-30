@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 from django.test import SimpleTestCase
 
 from adventures.services.places import engine
-from adventures.services.places.model import Place
+from adventures.services.places.model import Address, Place
 from core.errors import ServiceError
 from core.results import ProviderResult
 
@@ -22,7 +22,7 @@ class EngineTestCase(SimpleTestCase):
             SimpleNamespace(
                 NAME=name, LABEL=name.title(), MAX_RADIUS_M=10000,
                 search=Mock(return_value=ProviderResult(data=[])), nearby=Mock(return_value=ProviderResult(data=[])),
-                at=Mock(return_value=None), details=Mock(return_value=None),
+                at=Mock(return_value=None), details=Mock(return_value=None), address=Mock(return_value=None),
             )
             for name in ('first', 'second')
         )
@@ -155,7 +155,58 @@ class SourceWithoutALookupTests(EngineTestCase):
 
         self.assertEqual(engine.at(48.0, 2.0).name, 'Museum')
 
+    def test_at_a_point_without_a_lookup_by_name(self):
+        self.first.at.side_effect = lambda *args, name=None: None if name else [place('first', 'Cafe')]
+
+        self.assertEqual(engine.at(48.0, 2.0, place('second', 'Museum')).name, 'Museum')
+
     def test_details(self):
         self.second.details.return_value = place('second', description='Long enough. ' * 20)
 
         self.assertEqual(engine.details('id').source, 'second')
+
+
+class LocateTests(EngineTestCase):
+    """What the world data makes of an address is up to ``geocoding.matching``: here, whether it has a city."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = patch.object(
+            engine, 'extract_iso_code',
+            side_effect=lambda user, found, lat, lon: {'whole_city': 'city' in found['address'], 'region_id': 'R'},
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def answers(self, source, *parts, place=None):
+        source.address.side_effect = [
+            ProviderResult(data=Address(parts=dict.fromkeys(names, 'x'), name='Spot', street=None, place=place))
+            for names in parts
+        ]
+
+    def test_the_place_comes_with_an_address_from_whichever_source_shows_one(self):
+        self.answers(self.first, ['city'], place=place('first', 'Museum'))
+
+        self.assertEqual(engine.locate(48.0, 2.0, None)['location_name'], 'Museum')
+        self.second.address.assert_not_called()
+
+        self.answers(self.first, ['city'])
+        self.answers(self.second, ['city'], place=place('second', 'Kiosk'))
+        found = engine.locate(48.0, 2.0, None)
+        self.assertEqual((found['provider'], found['location_name']), ('first', 'Kiosk'))
+
+    def test_local_names_come_last_and_only_from_sources_that_answered(self):
+        self.first.address.return_value = ProviderResult(error='down')
+        self.answers(self.second, ['region'], ['city'])
+
+        found = engine.locate(48.0, 2.0, None, with_place=False)
+
+        self.assertEqual((found['provider'], found['place']), ('second', None))
+        self.assertEqual(self.first.address.call_count, 1)
+        self.assertEqual([call.kwargs for call in self.second.address.call_args_list], [{}, {'local_names': True}])
+
+    def test_no_source_answering_is_an_error(self):
+        self.first.address.return_value = ProviderResult(error='down')  # the second has no such lookup
+
+        with self.assertRaises(ServiceError):
+            engine.locate(48.0, 2.0, None)

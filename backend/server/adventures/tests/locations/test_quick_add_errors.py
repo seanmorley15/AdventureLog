@@ -15,7 +15,7 @@ LOCATION = '/api/locations/quick-add/'
 LODGING = '/api/lodgings/quick-add/'
 
 
-@patch('adventures.services.geocoding.reverse.osm_reverse', return_value=ProviderResult(error='offline'))
+@patch('adventures.providers.nominatim.reverse_geocode', return_value=ProviderResult(error='offline'))
 class QuickAddErrorTests(APITestCase):
     def setUp(self):
         self.user = make_user('qa-user')

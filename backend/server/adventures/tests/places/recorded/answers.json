@@ -8632,5 +8632,1171 @@
     ]
    }
   ]
+ },
+ "saved_google": {
+  "status": 201,
+  "body": {
+   "try_again": false,
+   "location": {
+    "id": "<uuid>",
+    "name": "Louvre Museum",
+    "description": null,
+    "rating": null,
+    "rating_summary": {
+     "average": null,
+     "count": 0,
+     "source": null
+    },
+    "tags": null,
+    "location": "Paris, Île-de-France, FR",
+    "is_public": false,
+    "collections": [],
+    "created_at": "<time>",
+    "updated_at": "<time>",
+    "images": [],
+    "link": null,
+    "longitude": 2.3376,
+    "latitude": 48.8606,
+    "visits": [],
+    "is_visited": false,
+    "category": {
+     "id": "<uuid>",
+     "name": "general",
+     "display_name": "General",
+     "icon": "🌍",
+     "num_locations": 1,
+     "read_only": false
+    },
+    "attachments": [],
+    "user": {
+     "profile_pic": null,
+     "uuid": "<uuid>",
+     "profile_visibility": "private",
+     "public_profile": false,
+     "username": "traveller",
+     "first_name": "",
+     "last_name": "",
+     "date_joined": "<time>",
+     "is_staff": false,
+     "disable_password": false,
+     "measurement_system": "metric",
+     "default_currency": "USD",
+     "date_format": "locale",
+     "map_style": "default",
+     "email_trip_notifications": true,
+     "has_password": true,
+     "shared_collection_count": 0,
+     "pending_collection_invite_count": 0
+    },
+    "created_by_you": true,
+    "added_by": {
+     "uuid": "<uuid>",
+     "username": "traveller",
+     "first_name": "",
+     "last_name": "",
+     "profile_pic": null
+    },
+    "can_delete": true,
+    "can_edit": true,
+    "city": {
+     "id": "FR-IDF-paris",
+     "region_name": "Île-de-France",
+     "country_name": "France",
+     "name": "Paris",
+     "region": "FR-IDF",
+     "latitude": 48.85,
+     "longitude": 2.35
+    },
+    "country": {
+     "id": 1,
+     "flag_url": "http://localhost:8000/media/flags/fr.png",
+     "num_regions": 1,
+     "num_visits": 0,
+     "name": "France",
+     "country_code": "FR",
+     "subregion": null,
+     "capital": null,
+     "native_name": null,
+     "latitude": 46.2,
+     "longitude": 2.2
+    },
+    "region": {
+     "id": "FR-IDF",
+     "num_cities": 1,
+     "country_name": "France",
+     "territory_country_code": null,
+     "territory_country_name": null,
+     "name": "Île-de-France",
+     "native_name": null,
+     "country": 1,
+     "latitude": 48.7,
+     "longitude": 2.5
+    },
+    "trails": [],
+    "price": null,
+    "price_currency": "USD"
+   }
+  },
+  "requests": [
+   {
+    "request": "GET https://maps.googleapis.com/maps/api/geocode/json",
+    "sent": {
+     "key": "test-key",
+     "language": "en",
+     "latlng": "48.8606,2.3376"
+    },
+    "timeout": [
+     2,
+     5
+    ]
+   }
+  ]
+ },
+ "saved_osm_knows_the_city": {
+  "status": 201,
+  "body": {
+   "try_again": false,
+   "location": {
+    "id": "<uuid>",
+    "name": "Louvre Museum",
+    "description": null,
+    "rating": null,
+    "rating_summary": {
+     "average": null,
+     "count": 0,
+     "source": null
+    },
+    "tags": null,
+    "location": "Paris, Île-de-France, FR",
+    "is_public": false,
+    "collections": [],
+    "created_at": "<time>",
+    "updated_at": "<time>",
+    "images": [],
+    "link": null,
+    "longitude": 2.3376,
+    "latitude": 48.8606,
+    "visits": [],
+    "is_visited": false,
+    "category": {
+     "id": "<uuid>",
+     "name": "general",
+     "display_name": "General",
+     "icon": "🌍",
+     "num_locations": 1,
+     "read_only": false
+    },
+    "attachments": [],
+    "user": {
+     "profile_pic": null,
+     "uuid": "<uuid>",
+     "profile_visibility": "private",
+     "public_profile": false,
+     "username": "traveller",
+     "first_name": "",
+     "last_name": "",
+     "date_joined": "<time>",
+     "is_staff": false,
+     "disable_password": false,
+     "measurement_system": "metric",
+     "default_currency": "USD",
+     "date_format": "locale",
+     "map_style": "default",
+     "email_trip_notifications": true,
+     "has_password": true,
+     "shared_collection_count": 0,
+     "pending_collection_invite_count": 0
+    },
+    "created_by_you": true,
+    "added_by": {
+     "uuid": "<uuid>",
+     "username": "traveller",
+     "first_name": "",
+     "last_name": "",
+     "profile_pic": null
+    },
+    "can_delete": true,
+    "can_edit": true,
+    "city": {
+     "id": "FR-IDF-paris",
+     "region_name": "Île-de-France",
+     "country_name": "France",
+     "name": "Paris",
+     "region": "FR-IDF",
+     "latitude": 48.85,
+     "longitude": 2.35
+    },
+    "country": {
+     "id": 1,
+     "flag_url": "http://localhost:8000/media/flags/fr.png",
+     "num_regions": 1,
+     "num_visits": 0,
+     "name": "France",
+     "country_code": "FR",
+     "subregion": null,
+     "capital": null,
+     "native_name": null,
+     "latitude": 46.2,
+     "longitude": 2.2
+    },
+    "region": {
+     "id": "FR-IDF",
+     "num_cities": 1,
+     "country_name": "France",
+     "territory_country_code": null,
+     "territory_country_name": null,
+     "name": "Île-de-France",
+     "native_name": null,
+     "country": 1,
+     "latitude": 48.7,
+     "longitude": 2.5
+    },
+    "trails": [],
+    "price": null,
+    "price_currency": "USD"
+   }
+  },
+  "requests": [
+   {
+    "request": "GET https://maps.googleapis.com/maps/api/geocode/json",
+    "sent": {
+     "key": "test-key",
+     "language": "en",
+     "latlng": "48.8606,2.3376"
+    },
+    "timeout": [
+     2,
+     5
+    ]
+   },
+   {
+    "request": "GET https://nominatim.openstreetmap.org/reverse",
+    "sent": {
+     "addressdetails": 1,
+     "extratags": 1,
+     "format": "jsonv2",
+     "lat": 48.8606,
+     "lon": 2.3376,
+     "namedetails": 1,
+     "zoom": 18
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": [
+     1,
+     5
+    ]
+   }
+  ]
+ },
+ "saved_osm_only": {
+  "status": 201,
+  "body": {
+   "try_again": false,
+   "location": {
+    "id": "<uuid>",
+    "name": "Louvre Museum",
+    "description": null,
+    "rating": null,
+    "rating_summary": {
+     "average": null,
+     "count": 0,
+     "source": null
+    },
+    "tags": null,
+    "location": "Paris, Île-de-France, FR",
+    "is_public": false,
+    "collections": [],
+    "created_at": "<time>",
+    "updated_at": "<time>",
+    "images": [],
+    "link": null,
+    "longitude": 2.3376,
+    "latitude": 48.8606,
+    "visits": [],
+    "is_visited": false,
+    "category": {
+     "id": "<uuid>",
+     "name": "general",
+     "display_name": "General",
+     "icon": "🌍",
+     "num_locations": 1,
+     "read_only": false
+    },
+    "attachments": [],
+    "user": {
+     "profile_pic": null,
+     "uuid": "<uuid>",
+     "profile_visibility": "private",
+     "public_profile": false,
+     "username": "traveller",
+     "first_name": "",
+     "last_name": "",
+     "date_joined": "<time>",
+     "is_staff": false,
+     "disable_password": false,
+     "measurement_system": "metric",
+     "default_currency": "USD",
+     "date_format": "locale",
+     "map_style": "default",
+     "email_trip_notifications": true,
+     "has_password": true,
+     "shared_collection_count": 0,
+     "pending_collection_invite_count": 0
+    },
+    "created_by_you": true,
+    "added_by": {
+     "uuid": "<uuid>",
+     "username": "traveller",
+     "first_name": "",
+     "last_name": "",
+     "profile_pic": null
+    },
+    "can_delete": true,
+    "can_edit": true,
+    "city": {
+     "id": "FR-IDF-paris",
+     "region_name": "Île-de-France",
+     "country_name": "France",
+     "name": "Paris",
+     "region": "FR-IDF",
+     "latitude": 48.85,
+     "longitude": 2.35
+    },
+    "country": {
+     "id": 1,
+     "flag_url": "http://localhost:8000/media/flags/fr.png",
+     "num_regions": 1,
+     "num_visits": 0,
+     "name": "France",
+     "country_code": "FR",
+     "subregion": null,
+     "capital": null,
+     "native_name": null,
+     "latitude": 46.2,
+     "longitude": 2.2
+    },
+    "region": {
+     "id": "FR-IDF",
+     "num_cities": 1,
+     "country_name": "France",
+     "territory_country_code": null,
+     "territory_country_name": null,
+     "name": "Île-de-France",
+     "native_name": null,
+     "country": 1,
+     "latitude": 48.7,
+     "longitude": 2.5
+    },
+    "trails": [],
+    "price": null,
+    "price_currency": "USD"
+   }
+  },
+  "requests": [
+   {
+    "request": "GET https://nominatim.openstreetmap.org/reverse",
+    "sent": {
+     "addressdetails": 1,
+     "extratags": 1,
+     "format": "jsonv2",
+     "lat": 48.8606,
+     "lon": 2.3376,
+     "namedetails": 1,
+     "zoom": 18
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": [
+     1,
+     5
+    ]
+   }
+  ]
+ },
+ "saved_nothing_there": {
+  "status": 201,
+  "body": {
+   "try_again": false,
+   "location": {
+    "id": "<uuid>",
+    "name": "Louvre Museum",
+    "description": null,
+    "rating": null,
+    "rating_summary": {
+     "average": null,
+     "count": 0,
+     "source": null
+    },
+    "tags": null,
+    "location": null,
+    "is_public": false,
+    "collections": [],
+    "created_at": "<time>",
+    "updated_at": "<time>",
+    "images": [],
+    "link": null,
+    "longitude": 2.3376,
+    "latitude": 48.8606,
+    "visits": [],
+    "is_visited": false,
+    "category": {
+     "id": "<uuid>",
+     "name": "general",
+     "display_name": "General",
+     "icon": "🌍",
+     "num_locations": 1,
+     "read_only": false
+    },
+    "attachments": [],
+    "user": {
+     "profile_pic": null,
+     "uuid": "<uuid>",
+     "profile_visibility": "private",
+     "public_profile": false,
+     "username": "traveller",
+     "first_name": "",
+     "last_name": "",
+     "date_joined": "<time>",
+     "is_staff": false,
+     "disable_password": false,
+     "measurement_system": "metric",
+     "default_currency": "USD",
+     "date_format": "locale",
+     "map_style": "default",
+     "email_trip_notifications": true,
+     "has_password": true,
+     "shared_collection_count": 0,
+     "pending_collection_invite_count": 0
+    },
+    "created_by_you": true,
+    "added_by": {
+     "uuid": "<uuid>",
+     "username": "traveller",
+     "first_name": "",
+     "last_name": "",
+     "profile_pic": null
+    },
+    "can_delete": true,
+    "can_edit": true,
+    "city": null,
+    "country": null,
+    "region": null,
+    "trails": [],
+    "price": null,
+    "price_currency": "USD"
+   }
+  },
+  "requests": [
+   {
+    "request": "GET https://maps.googleapis.com/maps/api/geocode/json",
+    "sent": {
+     "key": "test-key",
+     "language": "en",
+     "latlng": "48.8606,2.3376"
+    },
+    "timeout": [
+     2,
+     5
+    ]
+   },
+   {
+    "request": "GET https://nominatim.openstreetmap.org/reverse",
+    "sent": {
+     "addressdetails": 1,
+     "extratags": 1,
+     "format": "jsonv2",
+     "lat": 48.8606,
+     "lon": 2.3376,
+     "namedetails": 1,
+     "zoom": 18
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": [
+     1,
+     5
+    ]
+   },
+   {
+    "request": "GET https://nominatim.openstreetmap.org/reverse",
+    "sent": {
+     "addressdetails": 1,
+     "extratags": 1,
+     "format": "jsonv2",
+     "lat": 48.8606,
+     "lon": 2.3376,
+     "namedetails": 1,
+     "zoom": 18
+    },
+    "our_user_agent": true,
+    "timeout": [
+     1,
+     5
+    ]
+   }
+  ]
+ },
+ "saved_all_down": {
+  "status": 201,
+  "body": {
+   "try_again": true,
+   "location": {
+    "id": "<uuid>",
+    "name": "Louvre Museum",
+    "description": null,
+    "rating": null,
+    "rating_summary": {
+     "average": null,
+     "count": 0,
+     "source": null
+    },
+    "tags": null,
+    "location": null,
+    "is_public": false,
+    "collections": [],
+    "created_at": "<time>",
+    "updated_at": "<time>",
+    "images": [],
+    "link": null,
+    "longitude": 2.3376,
+    "latitude": 48.8606,
+    "visits": [],
+    "is_visited": false,
+    "category": {
+     "id": "<uuid>",
+     "name": "general",
+     "display_name": "General",
+     "icon": "🌍",
+     "num_locations": 1,
+     "read_only": false
+    },
+    "attachments": [],
+    "user": {
+     "profile_pic": null,
+     "uuid": "<uuid>",
+     "profile_visibility": "private",
+     "public_profile": false,
+     "username": "traveller",
+     "first_name": "",
+     "last_name": "",
+     "date_joined": "<time>",
+     "is_staff": false,
+     "disable_password": false,
+     "measurement_system": "metric",
+     "default_currency": "USD",
+     "date_format": "locale",
+     "map_style": "default",
+     "email_trip_notifications": true,
+     "has_password": true,
+     "shared_collection_count": 0,
+     "pending_collection_invite_count": 0
+    },
+    "created_by_you": true,
+    "added_by": {
+     "uuid": "<uuid>",
+     "username": "traveller",
+     "first_name": "",
+     "last_name": "",
+     "profile_pic": null
+    },
+    "can_delete": true,
+    "can_edit": true,
+    "city": null,
+    "country": null,
+    "region": null,
+    "trails": [],
+    "price": null,
+    "price_currency": "USD"
+   }
+  },
+  "requests": [
+   {
+    "request": "GET https://maps.googleapis.com/maps/api/geocode/json",
+    "sent": {
+     "key": "test-key",
+     "language": "en",
+     "latlng": "48.8606,2.3376"
+    },
+    "timeout": [
+     2,
+     5
+    ]
+   },
+   {
+    "request": "GET https://nominatim.openstreetmap.org/reverse",
+    "sent": {
+     "addressdetails": 1,
+     "extratags": 1,
+     "format": "jsonv2",
+     "lat": 48.8606,
+     "lon": 2.3376,
+     "namedetails": 1,
+     "zoom": 18
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": [
+     1,
+     5
+    ]
+   }
+  ]
+ },
+ "reverse_nothing_there": {
+  "status": 502,
+  "body": {
+   "detail": "No place could be found for these coordinates.",
+   "code": "upstream_error"
+  },
+  "requests": [
+   {
+    "request": "GET https://maps.googleapis.com/maps/api/geocode/json",
+    "sent": {
+     "key": "test-key",
+     "language": "en",
+     "latlng": "48.8606,2.3376"
+    },
+    "timeout": [
+     2,
+     5
+    ]
+   },
+   {
+    "request": "GET https://nominatim.openstreetmap.org/reverse",
+    "sent": {
+     "addressdetails": 1,
+     "extratags": 1,
+     "format": "jsonv2",
+     "lat": 48.8606,
+     "lon": 2.3376,
+     "namedetails": 1,
+     "zoom": 18
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": [
+     1,
+     5
+    ]
+   },
+   {
+    "request": "GET https://nominatim.openstreetmap.org/reverse",
+    "sent": {
+     "addressdetails": 1,
+     "extratags": 1,
+     "format": "jsonv2",
+     "lat": 48.8606,
+     "lon": 2.3376,
+     "namedetails": 1,
+     "zoom": 18
+    },
+    "our_user_agent": true,
+    "timeout": [
+     1,
+     5
+    ]
+   }
+  ]
+ },
+ "reverse_google_nothing_osm_down": {
+  "status": 502,
+  "body": {
+   "detail": "No place could be found for these coordinates.",
+   "code": "upstream_error"
+  },
+  "requests": [
+   {
+    "request": "GET https://maps.googleapis.com/maps/api/geocode/json",
+    "sent": {
+     "key": "test-key",
+     "language": "en",
+     "latlng": "48.8606,2.3376"
+    },
+    "timeout": [
+     2,
+     5
+    ]
+   },
+   {
+    "request": "GET https://nominatim.openstreetmap.org/reverse",
+    "sent": {
+     "addressdetails": 1,
+     "extratags": 1,
+     "format": "jsonv2",
+     "lat": 48.8606,
+     "lon": 2.3376,
+     "namedetails": 1,
+     "zoom": 18
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": [
+     1,
+     5
+    ]
+   }
+  ]
+ },
+ "reverse_local_names_fail": {
+  "status": 200,
+  "body": {
+   "region_id": "FR-IDF",
+   "region": "Île-de-France",
+   "country": "France",
+   "country_id": "FR",
+   "region_visited": false,
+   "display_name": "Île-de-France, FR",
+   "city": null,
+   "city_id": null,
+   "city_visited": false,
+   "location_name": "Louvre Museum",
+   "address": "99 Rue de Rivoli, 75001 Lutetia, France",
+   "provider": "osm",
+   "provider_used": "osm",
+   "place": {
+    "name": "Louvre Museum",
+    "display_name": "Louvre Museum, 99, Rue de Rivoli, 75001 Paris, France",
+    "lat": 48.8606,
+    "lon": 2.3376,
+    "place_id": null,
+    "type": "museum",
+    "types": [],
+    "category": "tourism",
+    "description": null,
+    "website": "https://osm-louvre.example",
+    "phone_number": "+33 1 40 20 53 17",
+    "google_maps_url": null,
+    "importance": null,
+    "rating": null,
+    "review_count": null,
+    "photos": [],
+    "addresstype": "tourism",
+    "provider": "osm",
+    "powered_by": "nominatim"
+   }
+  },
+  "requests": [
+   {
+    "request": "GET https://nominatim.openstreetmap.org/reverse",
+    "sent": {
+     "addressdetails": 1,
+     "extratags": 1,
+     "format": "jsonv2",
+     "lat": 48.8606,
+     "lon": 2.3376,
+     "namedetails": 1,
+     "zoom": 18
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": [
+     1,
+     5
+    ]
+   },
+   {
+    "request": "GET https://nominatim.openstreetmap.org/reverse",
+    "sent": {
+     "addressdetails": 1,
+     "extratags": 1,
+     "format": "jsonv2",
+     "lat": 48.8606,
+     "lon": 2.3376,
+     "namedetails": 1,
+     "zoom": 18
+    },
+    "our_user_agent": true,
+    "timeout": [
+     1,
+     5
+    ]
+   }
+  ]
+ },
+ "description_wikipedia_first_page_too_short": {
+  "status": 200,
+  "body": {
+   "title": "Louvre Palace",
+   "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+   "lang": "en"
+  },
+  "requests": [
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "list": "search",
+     "origin": "*",
+     "srlimit": 10,
+     "srsearch": "Louvre Museum",
+     "srwhat": "text",
+     "utf8": 1
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "exintro": 1,
+     "explaintext": 1,
+     "format": "json",
+     "origin": "*",
+     "pageids": 1,
+     "prop": "extracts|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "exintro": 1,
+     "explaintext": 1,
+     "format": "json",
+     "origin": "*",
+     "pageids": 2,
+     "prop": "extracts|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   }
+  ]
+ },
+ "description_wikipedia_only_lists": {
+  "status": 404,
+  "body": {
+   "detail": "No description found.",
+   "code": "not_found"
+  },
+  "requests": [
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "list": "search",
+     "origin": "*",
+     "srlimit": 10,
+     "srsearch": "Louvre Museum",
+     "srwhat": "text",
+     "utf8": 1
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "exintro": 1,
+     "explaintext": 1,
+     "format": "json",
+     "origin": "*",
+     "pageids": 1,
+     "prop": "extracts|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "exintro": 1,
+     "explaintext": 1,
+     "format": "json",
+     "origin": "*",
+     "pageids": 2,
+     "prop": "extracts|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "exintro": 1,
+     "explaintext": 1,
+     "format": "json",
+     "origin": "*",
+     "pageids": 4,
+     "prop": "extracts|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "exintro": 1,
+     "explaintext": 1,
+     "format": "json",
+     "origin": "*",
+     "pageids": 3,
+     "prop": "extracts|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   }
+  ]
+ },
+ "description_wikipedia_page_down": {
+  "status": 404,
+  "body": {
+   "detail": "No description found.",
+   "code": "not_found"
+  },
+  "requests": [
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "list": "search",
+     "origin": "*",
+     "srlimit": 10,
+     "srsearch": "Louvre Museum",
+     "srwhat": "text",
+     "utf8": 1
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "exintro": 1,
+     "explaintext": 1,
+     "format": "json",
+     "origin": "*",
+     "pageids": 1,
+     "prop": "extracts|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "exintro": 1,
+     "explaintext": 1,
+     "format": "json",
+     "origin": "*",
+     "pageids": 2,
+     "prop": "extracts|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "exintro": 1,
+     "explaintext": 1,
+     "format": "json",
+     "origin": "*",
+     "pageids": 4,
+     "prop": "extracts|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "exintro": 1,
+     "explaintext": 1,
+     "format": "json",
+     "origin": "*",
+     "pageids": 3,
+     "prop": "extracts|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   }
+  ]
+ },
+ "description_google_by_id_says_nothing": {
+  "status": 200,
+  "body": {
+   "extract": "### About\n\nFormer royal palace.",
+   "title": "Louvre Museum",
+   "source": "google"
+  },
+  "requests": [
+   {
+    "request": "GET https://places.googleapis.com/v1/places/gLouvre",
+    "fields": "d1abcbd2",
+    "timeout": [
+     2,
+     6
+    ]
+   },
+   {
+    "request": "POST https://places.googleapis.com/v1/places:searchText",
+    "sent": {
+     "maxResultCount": 8,
+     "textQuery": "Louvre Museum"
+    },
+    "fields": "b9fb1a9a",
+    "timeout": [
+     2,
+     5
+    ]
+   }
+  ]
+ },
+ "description_google_best_of_several": {
+  "status": 200,
+  "body": {
+   "extract": "### About\n\nSouvenirs and books.",
+   "title": "Louvre Museum Shop",
+   "source": "google"
+  },
+  "requests": [
+   {
+    "request": "POST https://places.googleapis.com/v1/places:searchText",
+    "sent": {
+     "maxResultCount": 8,
+     "textQuery": "Louvre Museum"
+    },
+    "fields": "b9fb1a9a",
+    "timeout": [
+     2,
+     5
+    ]
+   }
+  ]
+ },
+ "description_google_two_of_one_name": {
+  "status": 200,
+  "body": {
+   "extract": "### About\n\nA small cinema.",
+   "title": "Louvre Museum",
+   "source": "google"
+  },
+  "requests": [
+   {
+    "request": "POST https://places.googleapis.com/v1/places:searchText",
+    "sent": {
+     "maxResultCount": 8,
+     "textQuery": "Louvre Museum"
+    },
+    "fields": "b9fb1a9a",
+    "timeout": [
+     2,
+     5
+    ]
+   }
+  ]
+ },
+ "images_page_down": {
+  "status": 404,
+  "body": {
+   "detail": "No pictures found.",
+   "code": "not_found"
+  },
+  "requests": [
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "list": "search",
+     "origin": "*",
+     "srlimit": 10,
+     "srsearch": "Louvre Museum",
+     "srwhat": "text",
+     "utf8": 1
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "origin": "*",
+     "pageids": 1,
+     "piprop": "original|thumbnail",
+     "pithumbsize": 640,
+     "prop": "pageimages|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "origin": "*",
+     "pageids": 2,
+     "piprop": "original|thumbnail",
+     "pithumbsize": 640,
+     "prop": "pageimages|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "origin": "*",
+     "pageids": 4,
+     "piprop": "original|thumbnail",
+     "pithumbsize": 640,
+     "prop": "pageimages|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "origin": "*",
+     "pageids": 3,
+     "piprop": "original|thumbnail",
+     "pithumbsize": 640,
+     "prop": "pageimages|categories"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   }
+  ]
  }
 }

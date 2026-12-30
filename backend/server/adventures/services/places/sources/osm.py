@@ -3,9 +3,9 @@
 from typing import Any, Dict, List, Optional
 
 from adventures.providers import nominatim, overpass
-from adventures.services.geocoding.naming import extract_osm_location_name, looks_like_street_address
-from adventures.services.places.model import Place
-from adventures.services.recommendations.categories import Category
+from adventures.services.geocoding.naming import first_preferred_location_name, looks_like_street_address
+from adventures.services.places.categories import Category
+from adventures.services.places.model import Address, Place
 from core.results import ProviderResult
 
 NAME = 'osm'
@@ -15,6 +15,11 @@ MAX_RADIUS_M = 10000
 TYPE_TAGS = ('tourism', 'leisure', 'amenity', 'natural', 'historic', 'attraction', 'shop', 'sport')
 # Objects whose name is not that of a place to visit.
 NOT_A_PLACE = {'highway', 'boundary', 'place', 'landuse'}
+# Where the parts of an address name the place itself.
+PLACE_PARTS = (
+    'amenity', 'tourism', 'attraction', 'building', 'shop', 'leisure', 'historic', 'man_made', 'office', 'aeroway',
+    'railway', 'public_transport', 'craft', 'house_name',
+)
 
 
 def search(query: str, limit: int, language: Optional[str]) -> ProviderResult[List[Place]]:
@@ -39,16 +44,67 @@ def nearby(
 
 
 def at(lat: float, lon: float, language: Optional[str], name: Optional[str] = None) -> None:
-    """Not a lookup of its own: Nominatim names the place along with the address. See ``place_at``."""
+    """Not a lookup of its own: Nominatim names the place along with the ``address``."""
 
 
 def details(place_id: str) -> None:
     """None of its places has a ``place_id``."""
 
 
-def place_at(raw: Optional[Dict[str, Any]], lat: float, lon: float, language: Optional[str]) -> Optional[Place]:
+def describe(name: str, place_id: Optional[str] = None) -> None:
+    """It has facts, but no texts."""
+
+
+def address(lat: float, lon: float, language: Optional[str], local_names: bool = False) -> ProviderResult[Address]:
+    answer = nominatim.reverse_geocode(lat, lon) if local_names else nominatim.reverse_geocode(lat, lon, language='en')
+    if answer.error:
+        return ProviderResult(error=answer.error)
+    parts = answer.data.get('address') or {}
+    return ProviderResult(data=Address(
+        parts=parts, name=spot_name(answer.data, language), street=street_address(parts),
+        place=place_at(answer.data, lat, lon, language),
+    ))
+
+
+def spot_name(raw: Dict[str, Any], language: Optional[str] = None) -> Optional[str]:
+    """
+    The best name for what is at a point.
+
+    The lookup itself is in English, to match the world data. The place keeps its name in the
+    reader's language, or its own.
+    """
+    names, parts, tags = (raw.get(key) or {} for key in ('namedetails', 'address', 'extratags'))
+    primary = (language or 'en').replace('_', '-').split('-')[0].lower()
+    return first_preferred_location_name([
+        names.get(f'name:{primary}'),
+        raw.get('name') if primary == 'en' else None,
+        names.get('name'),
+        raw.get('name'),
+        *(names.get(key) for key in ('official_name', 'short_name', 'brand', 'loc_name')),
+        *(parts.get(key) for key in PLACE_PARTS),
+        *(tags.get(key) for key in ('name', 'official_name', 'brand', 'operator')),
+    ]) or first_preferred_location_name(
+        # Nothing there has a name: the street does, better than the whole address.
+        [raw.get('name'), _street(parts), raw.get('display_name')], allow_address_fallback=True,
+    )
+
+
+def street_address(parts: Dict[str, Any]) -> Optional[str]:
+    """The full address, when it is as exact as a street."""
+    if not (parts.get('road') or parts.get('pedestrian')):
+        return None
+    town = next((parts[key] for key in ('city', 'town', 'village', 'municipality') if parts.get(key)), None)
+    postal = ' '.join(filter(None, (parts.get('postcode'), town)))
+    return ', '.join(filter(None, (_street(parts), postal, parts.get('country'))))
+
+
+def _street(parts: Dict[str, Any]) -> str:
+    return ' '.join(filter(None, (parts.get('house_number'), parts.get('road') or parts.get('pedestrian'))))
+
+
+def place_at(raw: Dict[str, Any], lat: float, lon: float, language: Optional[str]) -> Optional[Place]:
     """The place in Nominatim's answer for a point, or None: it answers with the nearest thing, however far."""
-    if not raw or not raw.get('name') or raw.get('category') in NOT_A_PLACE:
+    if not raw.get('name') or raw.get('category') in NOT_A_PLACE:
         return None
     try:
         south, north, west, east = (float(edge) for edge in raw['boundingbox'])
@@ -57,7 +113,7 @@ def place_at(raw: Optional[Dict[str, Any]], lat: float, lon: float, language: Op
             return None
     except (KeyError, TypeError, ValueError):
         pass
-    name = extract_osm_location_name(raw, language)
+    name = spot_name(raw, language)
     if looks_like_street_address(name):
         return None
     tags = raw.get('extratags') or {}

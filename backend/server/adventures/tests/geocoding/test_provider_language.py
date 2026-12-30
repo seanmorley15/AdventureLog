@@ -136,9 +136,9 @@ class PlacesViewLanguageTests(TestCase):
         )
         mock_details.assert_called_once_with('abc', '', language='de')
 
-    @patch('adventures.views.places.reverse_geocode')
+    @patch('adventures.services.places.engine.locate')
     def test_reverse_forwards_ui_locale(self, mock_reverse):
-        mock_reverse.return_value = Mock(data={'display_name': 'x', 'place': None})
+        mock_reverse.return_value = {'display_name': 'x', 'place': None}
         response = self.client.get(
             '/api/places/reverse/', {'lat': 35.0, 'lon': 139.0}, HTTP_X_ADVENTURELOG_LOCALE='ja'
         )

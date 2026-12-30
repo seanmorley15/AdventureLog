@@ -5,7 +5,6 @@ layers) follows the member, not the place's owner. Each place is listed once how
 """
 import uuid
 from datetime import datetime, timedelta, timezone as dt_timezone
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth.models import AnonymousUser
@@ -167,8 +166,8 @@ class CountingTests(TravelerTestBase):
     def test_geocode_marks_region_for_each_traveler(self):
         self.hut.coordinates = make_point(13.0, 67.9)
         self.hut.save(update_fields=['coordinates'], _skip_geocode=True)
-        result = SimpleNamespace(data={'region_id': self.region.id, 'city_id': self.city.id})
-        with patch('adventures.services.geocoding.assignment.reverse_geocode_service', return_value=result):
+        result = {'region_id': self.region.id, 'city_id': self.city.id}
+        with patch('adventures.services.places.engine.locate', return_value=result):
             geocode_and_assign_location(str(self.hut.id))
         for user in (self.owner, self.editor):
             self.assertTrue(VisitedRegion.objects.filter(user=user, region=self.region).exists())

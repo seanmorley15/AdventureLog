@@ -2,21 +2,22 @@
 The place engine: every way AdventureLog looks a place up.
 
 Each function asks the sources that are on (``sources.active_sources``), the preferred one first,
-and puts their answers together as ``Place`` records. What two answers have in common is decided in
-``matching``, and which come first in ``ranking``.
+and puts their answers together. What two answers have in common is decided in ``matching``, and
+which come first in ``ranking``. The world data a point is matched to is not theirs: ``geocoding``.
 """
 
 import logging
 import re
 from dataclasses import replace
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
-from adventures.services.places.enrich import add_background
+from adventures.services.geocoding.matching import extract_iso_code
+from adventures.services.places import descriptions
+from adventures.services.places.categories import get_category
 from adventures.services.places.matching import merge, namesake, without_repeats
 from adventures.services.places.model import Place, Result
 from adventures.services.places.ranking import best_known, relevance, score
 from adventures.services.places.sources import active_sources
-from adventures.services.recommendations.categories import get_category
 from core.errors import ServiceError
 from core.geo import distance_km
 
@@ -119,12 +120,69 @@ def at(lat: float, lon: float, clicked: Optional[Place] = None, language: Option
         if around is None:
             continue
         if clicked:
-            found = namesake(clicked, around) or namesake(clicked, source.at(lat, lon, language, name=clicked.name))
+            found = namesake(clicked, around) or namesake(
+                clicked, source.at(lat, lon, language, name=clicked.name) or []
+            )
         else:
             found = best_known(around, lat, lon)
         if found:
             return replace(found, name=clicked.name) if clicked else found
     return clicked
+
+
+def locate(
+    lat: float, lon: float, user, language: Optional[str] = None, with_place: bool = True
+) -> Optional[Dict[str, Any]]:
+    """
+    The country, region and city of our world data at a point, with its label and street address.
+
+    None when there is nothing at the point, and an error when no source answered. ``with_place`` also
+    finds the place itself, which takes more requests; leave it out when only the area is wanted.
+
+    The sources are asked in English, because the world data is; ``language`` is for the name shown.
+    One that does not settle the city is followed by the next, and last by the names used locally
+    ("Köln" where the data has no "Cologne").
+    """
+    areas, answered, clicked = [], [], None
+
+    def match(source, address):
+        area = extract_iso_code(user, {'address': address.parts, 'location_name': address.name}, lat=lat, lon=lon)
+        if not area.get('error'):
+            areas.append({**area, 'address': address.street, 'provider': source.NAME, 'provider_used': source.NAME})
+
+    def city_is_known():
+        return any(area.get('whole_city') for area in areas)
+
+    for source in active_sources():
+        if city_is_known() and (clicked or not with_place):
+            break
+        answer = source.address(lat, lon, language)
+        if answer is None or answer.error:
+            continue
+        answered.append(source)
+        clicked = clicked or answer.data.place
+        if not city_is_known():
+            match(source, answer.data)
+    for source in answered:
+        if city_is_known():
+            break
+        answer = source.address(lat, lon, language, local_names=True)
+        if answer and not answer.error:
+            match(source, answer.data)
+
+    if not answered:
+        raise ServiceError('No place could be found for these coordinates.', code='upstream_error', status=502)
+    if not areas:
+        return None
+    # The first of the most exact: the preferred source wins a tie. A city says more than a district
+    # of one, a region or a country.
+    exactness = ('whole_city', 'city_id', 'region_id', 'country_id')
+    area = max(areas, key=lambda area: [bool(area.get(part)) for part in exactness])
+    area.pop('whole_city', None)
+    area['place'] = at(lat, lon, clicked, language) if with_place else None
+    if area['place']:
+        area['location_name'] = area['place'].name
+    return area
 
 
 def details(place_id: str, name: str = '', language: Optional[str] = None) -> Optional[Place]:
@@ -135,5 +193,24 @@ def details(place_id: str, name: str = '', language: Optional[str] = None) -> Op
         if known:
             place = known
             break
-    add_background(place, name, language)
+    descriptions.add_background(place, name, language)
     return place if place.description else None
+
+
+def describe(
+    name: str, language: Optional[str] = None, only: Optional[str] = None, place_id: Optional[str] = None
+) -> Optional[Dict[str, Any]]:
+    """
+    A text about a place or topic, with its title, or None.
+
+    From Wikipedia, or from the one source asked for with ``only``, where ``place_id`` tells which place.
+    """
+    if not only:
+        return descriptions.article(name, language)
+    [source] = active_sources(only)
+    return source.describe(name, place_id)
+
+
+def pictures(name: str, language: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Pictures of a place or topic from Wikipedia, the best fit first."""
+    return descriptions.pictures(name, language)

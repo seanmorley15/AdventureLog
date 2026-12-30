@@ -1,7 +1,7 @@
 """What the place engine answers with, whichever source it came from."""
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 
 @dataclass
@@ -52,6 +52,16 @@ class Place:
     @property
     def source(self) -> str:
         return self.sources[0]
+
+
+@dataclass
+class Address:
+    """Where a point is, as a source tells it. Empty when it has nothing there."""
+
+    parts: Dict[str, Any]  # under Nominatim's names, which ``geocoding.matching`` reads
+    name: Optional[str]  # the best name for the spot
+    street: Optional[str]  # the full address, when it is as exact as a street
+    place: Optional[Place] = None  # the place the source's own map shows there
 
 
 @dataclass

@@ -31,7 +31,7 @@ class QuickAddExtrasTests(APITestCase):
             user=self.user, name='Trip', type='trip', start_date=date(2026, 6, 1), end_date=date(2026, 6, 3)
         )
         convert_collection(self.trip)
-        patcher = patch('adventures.services.quick_add.reverse_geocode_service', return_value=None)
+        patcher = patch('adventures.services.places.engine.locate', return_value=None)
         patcher.start()
         self.addCleanup(patcher.stop)
 

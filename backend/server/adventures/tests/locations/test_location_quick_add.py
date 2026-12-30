@@ -8,7 +8,7 @@ from adventures.services.places.model import Place
 from users.models import CustomUser
 
 
-@patch('adventures.services.quick_add.reverse_geocode_service', return_value=None)
+@patch('adventures.services.places.engine.locate', return_value=None)
 class LocationQuickAddCategoryTests(APITestCase):
     def setUp(self):
         self.user = CustomUser.objects.create_user(
@@ -117,7 +117,7 @@ class LocationQuickAddCategoryTests(APITestCase):
 PROVIDER_DETAILS = Place(rating=4.6, types=['museum', 'tourist_attraction'])
 
 
-@patch('adventures.services.quick_add.reverse_geocode_service', return_value=None)
+@patch('adventures.services.places.engine.locate', return_value=None)
 @patch('adventures.services.places.engine.details', return_value=PROVIDER_DETAILS)
 class QuickAddStoresOnlyYourDataTests(APITestCase):
     def setUp(self):

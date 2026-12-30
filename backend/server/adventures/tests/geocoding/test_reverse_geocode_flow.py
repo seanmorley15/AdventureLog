@@ -6,9 +6,10 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from adventures.models import Location, Visit
-from core.results import ProviderResult
-from adventures.services.geocoding.reverse import reverse_geocode
+from adventures.services.places import engine
+from core.errors import ServiceError
 from core.geo import make_point
+from core.results import ProviderResult
 from users.models import CustomUser
 from worldtravel.models import City, Country, Region, VisitedCity, VisitedRegion
 
@@ -54,106 +55,105 @@ class ReverseGeocodeProviderFlowTests(GeocodeFixtureMixin, TestCase):
     def setUp(self):
         self.build_geography()
         # Nothing here reaches OpenStreetMap unless a test says what it answers.
-        osm = patch('adventures.services.geocoding.reverse.osm_reverse', return_value=ProviderResult(error='off'))
+        osm = patch('adventures.providers.nominatim.reverse_geocode', return_value=ProviderResult(error='off'))
         self.osm = osm.start()
         self.addCleanup(osm.stop)
 
     @override_settings(GOOGLE_MAPS_API_KEY='key')
     def test_google_result_is_matched_and_prefers_the_nearby_place_name(self):
-        with patch('adventures.services.geocoding.reverse.google_reverse',
+        with patch('adventures.providers.google.reverse_geocode',
                    return_value=ProviderResult(data=GOOGLE_RESULTS)), \
                 patch('requests.post', return_value=_nearby_response('Pyramide du Louvre')) as post:
-            result = reverse_geocode(48.86, 2.33, self.user)
+            result = engine.locate(48.86, 2.33, self.user)
 
-        self.assertEqual(result.provider_used, 'google')
-        self.assertEqual(result.data['location_name'], 'Pyramide du Louvre')
-        self.assertEqual(result.data['region_id'], 'FR-IDF')
-        self.assertEqual(result.data['city_id'], 'FR-IDF-1')
-        self.assertEqual(result.data['provider'], 'google')
+        self.assertEqual(result['provider_used'], 'google')
+        self.assertEqual(result['location_name'], 'Pyramide du Louvre')
+        self.assertEqual(result['region_id'], 'FR-IDF')
+        self.assertEqual(result['city_id'], 'FR-IDF-1')
+        self.assertEqual(result['provider'], 'google')
         sent = post.call_args.kwargs
         self.assertEqual(sent['headers']['X-Goog-Api-Key'], 'key')
         self.assertEqual(sent['json']['locationRestriction']['circle']['center'], {'latitude': 48.86, 'longitude': 2.33})
 
     @override_settings(GOOGLE_MAPS_API_KEY='key')
     def test_failed_nearby_lookup_falls_back_to_the_address_component_name(self):
-        with patch('adventures.services.geocoding.reverse.google_reverse',
+        with patch('adventures.providers.google.reverse_geocode',
                    return_value=ProviderResult(data=GOOGLE_RESULTS)), \
                 patch('requests.post', side_effect=requests.exceptions.ConnectionError):
-            result = reverse_geocode(48.86, 2.33, self.user)
+            result = engine.locate(48.86, 2.33, self.user)
 
-        self.assertEqual(result.provider_used, 'google')
-        self.assertEqual(result.data['location_name'], 'Musee du Louvre')
+        self.assertEqual(result['provider_used'], 'google')
+        self.assertEqual(result['location_name'], 'Musee du Louvre')
 
     @override_settings(GOOGLE_MAPS_API_KEY='key')
     def test_street_address_nearby_names_are_not_used(self):
-        with patch('adventures.services.geocoding.reverse.google_reverse',
+        with patch('adventures.providers.google.reverse_geocode',
                    return_value=ProviderResult(data=GOOGLE_RESULTS)), \
                 patch('requests.post', return_value=_nearby_response('12 Main Street, Paris')):
-            result = reverse_geocode(48.86, 2.33, self.user)
+            result = engine.locate(48.86, 2.33, self.user)
 
-        self.assertEqual(result.data['location_name'], 'Musee du Louvre')
+        self.assertEqual(result['location_name'], 'Musee du Louvre')
 
     @override_settings(GOOGLE_MAPS_API_KEY=None)
     def test_without_a_google_key_osm_is_used_and_google_is_never_called(self):
-        with patch('adventures.services.geocoding.reverse.google_reverse') as google, \
+        with patch('adventures.providers.google.reverse_geocode') as google, \
                 patch('requests.post') as post, \
-                patch('adventures.services.geocoding.reverse.osm_reverse',
+                patch('adventures.providers.nominatim.reverse_geocode',
                       return_value=ProviderResult(data=dict(OSM_DATA))):
-            result = reverse_geocode(48.85, 2.29, self.user)
+            result = engine.locate(48.85, 2.29, self.user)
 
         google.assert_not_called()
         post.assert_not_called()
-        self.assertEqual(result.provider_used, 'osm')
-        self.assertEqual(result.data['location_name'], 'Eiffel Tower')
-        self.assertEqual(result.data['city_id'], 'FR-IDF-1')
+        self.assertEqual(result['provider_used'], 'osm')
+        self.assertEqual(result['location_name'], 'Eiffel Tower')
+        self.assertEqual(result['city_id'], 'FR-IDF-1')
 
     @override_settings(GOOGLE_MAPS_API_KEY='key')
     def test_a_google_error_falls_back_to_osm(self):
-        with patch('adventures.services.geocoding.reverse.google_reverse',
+        with patch('adventures.providers.google.reverse_geocode',
                    return_value=ProviderResult(error='Google Maps service error')), \
-                patch('adventures.services.geocoding.reverse.osm_reverse',
+                patch('adventures.providers.nominatim.reverse_geocode',
                       return_value=ProviderResult(data=dict(OSM_DATA))):
-            result = reverse_geocode(48.85, 2.29, self.user)
+            result = engine.locate(48.85, 2.29, self.user)
 
-        self.assertEqual(result.provider_used, 'osm')
+        self.assertEqual(result['provider_used'], 'osm')
 
     @override_settings(GOOGLE_MAPS_API_KEY='key')
     def test_a_city_google_does_not_settle_comes_from_osm(self):
         google = {'results': [{'types': ['route'], 'address_components': GOOGLE_RESULTS['results'][0]['address_components'][2:]}]}
         self.osm.return_value = ProviderResult(data=dict(OSM_DATA))
-        with patch('adventures.services.geocoding.reverse.google_reverse', return_value=ProviderResult(data=google)):
-            result = reverse_geocode(48.85, 2.29, self.user, with_place=False)
+        with patch('adventures.providers.google.reverse_geocode', return_value=ProviderResult(data=google)):
+            result = engine.locate(48.85, 2.29, self.user, with_place=False)
 
-        self.assertEqual((result.provider_used, result.data['city_id']), ('osm', 'FR-IDF-1'))
+        self.assertEqual((result['provider_used'], result['city_id']), ('osm', 'FR-IDF-1'))
 
     @override_settings(GOOGLE_MAPS_API_KEY=None)
     def test_local_names_are_tried_when_the_english_ones_match_nothing(self):
         english = {**OSM_DATA, 'address': {**OSM_DATA['address'], 'city': 'Lutetia'}}
         self.osm.side_effect = [ProviderResult(data=english), ProviderResult(data=dict(OSM_DATA))]
 
-        result = reverse_geocode(48.85, 2.29, self.user, language='de')
+        result = engine.locate(48.85, 2.29, self.user, language='de')
 
         self.assertEqual([call.kwargs for call in self.osm.call_args_list], [{'language': 'en'}, {}])
-        self.assertEqual(result.data['city_id'], 'FR-IDF-1')
+        self.assertEqual(result['city_id'], 'FR-IDF-1')
 
     @override_settings(GOOGLE_MAPS_API_KEY='key')
     def test_the_area_alone_asks_one_provider_once(self):
-        with patch('adventures.services.geocoding.reverse.google_reverse',
+        with patch('adventures.providers.google.reverse_geocode',
                    return_value=ProviderResult(data=GOOGLE_RESULTS)), patch('requests.post') as post:
-            result = reverse_geocode(48.86, 2.33, self.user, with_place=False)
+            result = engine.locate(48.86, 2.33, self.user, with_place=False)
 
-        self.assertEqual(result.data['city_id'], 'FR-IDF-1')
+        self.assertEqual(result['city_id'], 'FR-IDF-1')
         self.osm.assert_not_called()
         post.assert_not_called()
 
     @override_settings(GOOGLE_MAPS_API_KEY=None)
-    def test_when_both_fail_the_result_is_an_error(self):
-        with patch('adventures.services.geocoding.reverse.osm_reverse',
-                   return_value=ProviderResult(error='OpenStreetMap service error')):
-            result = reverse_geocode(48.85, 2.29, self.user)
+    def test_no_answer_is_an_error_and_an_answer_with_nothing_in_it_is_none(self):
+        with self.assertRaises(ServiceError):
+            engine.locate(48.85, 2.29, self.user)
 
-        self.assertIsNone(result.provider_used)
-        self.assertEqual(result.data, {'error': 'Unable to reverse geocode location.'})
+        self.osm.return_value = ProviderResult(data={'error': 'Unable to geocode'})
+        self.assertIsNone(engine.locate(48.85, 2.29, self.user))
 
 
 @override_settings(GOOGLE_MAPS_API_KEY=None)
@@ -171,7 +171,7 @@ class BackgroundGeocodeAssignTests(GeocodeFixtureMixin, TestCase):
     def _run(self, location):
         from adventures.services.geocoding.assignment import geocode_and_assign_location
 
-        with patch('adventures.services.geocoding.reverse.osm_reverse',
+        with patch('adventures.providers.nominatim.reverse_geocode',
                    return_value=ProviderResult(data=dict(OSM_DATA))):
             geocode_and_assign_location(str(location.id))
         location.refresh_from_db()
@@ -198,7 +198,7 @@ class BackgroundGeocodeAssignTests(GeocodeFixtureMixin, TestCase):
     def test_a_place_without_coordinates_is_left_alone(self):
         location = Location.objects.create(user=self.user, name='Nowhere')
 
-        with patch('adventures.services.geocoding.reverse.osm_reverse') as osm:
+        with patch('adventures.providers.nominatim.reverse_geocode') as osm:
             from adventures.services.geocoding.assignment import geocode_and_assign_location
             geocode_and_assign_location(str(location.id))
 
@@ -207,7 +207,7 @@ class BackgroundGeocodeAssignTests(GeocodeFixtureMixin, TestCase):
     def test_a_geocoding_failure_is_swallowed(self):
         location = self._location('Broken', visited=True)
 
-        with patch('adventures.services.geocoding.reverse.osm_reverse', side_effect=RuntimeError('boom')):
+        with patch('adventures.providers.nominatim.reverse_geocode', side_effect=RuntimeError('boom')):
             from adventures.services.geocoding.assignment import geocode_and_assign_location
             geocode_and_assign_location(str(location.id))
 
@@ -225,12 +225,7 @@ class GeocodeUnavailableTests(TestCase):
         self.location = Location.objects.create(user=self.user, name='Reine', coordinates=make_point(13.0, 67.9))
 
     def _unavailable(self):
-        from adventures.services.geocoding.reverse import UNAVAILABLE_MESSAGE, ReverseGeocodeResult
-
-        return patch(
-            'adventures.services.geocoding.assignment.reverse_geocode_service',
-            return_value=ReverseGeocodeResult(data={'error': UNAVAILABLE_MESSAGE}, provider_used=None),
-        )
+        return patch('adventures.services.places.engine.locate', side_effect=ServiceError('Nobody answered.'))
 
     def test_the_job_raises_when_no_provider_answers(self):
         from adventures.services.geocoding.assignment import GeocodeUnavailable, geocode_and_assign_location
