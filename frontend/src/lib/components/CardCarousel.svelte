@@ -3,10 +3,10 @@
 	import type { Component } from 'svelte';
 	import ImageDisplayModal from './ImageDisplayModal.svelte';
 	import ImageFrame from './ImageFrame.svelte';
+	import NoPhoto from './shared/NoPhoto.svelte';
 	import ChevronLeft from '~icons/mdi/chevron-left';
 	import ChevronRight from '~icons/mdi/chevron-right';
 	import ImageMultipleOutline from '~icons/mdi/image-multiple-outline';
-	import ImageOutline from '~icons/mdi/image-outline';
 	import type { ContentImage } from '#lib/types.js';
 
 	interface Props {
@@ -44,9 +44,6 @@
 		modalInitialIndex = initialIndex;
 		showImageModal = true;
 	}
-
-	const Icon = $derived(typeof icon === 'string' || !icon ? null : icon);
-	const emoji = $derived(typeof icon === 'string' && icon ? icon : null);
 </script>
 
 {#snippet photo()}
@@ -126,23 +123,14 @@
 			{/if}
 		{/if}
 	{:else}
-		<!-- No photo: a quiet field with the type in a tinted tile, like the detail page header. -->
 		<svelte:element
 			this={href ? 'a' : 'div'}
 			{href}
 			tabindex={href ? -1 : undefined}
-			class="flex h-full w-full items-center justify-center"
+			class="block h-full w-full"
 			aria-hidden="true"
 		>
-			<div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10">
-				{#if Icon}
-					<Icon class="h-8 w-8 text-primary" />
-				{:else if emoji}
-					<span class="select-none text-4xl leading-none">{emoji}</span>
-				{:else}
-					<ImageOutline class="h-8 w-8 text-primary/60" />
-				{/if}
-			</div>
+			<NoPhoto {icon} {name} />
 		</svelte:element>
 	{/if}
 </figure>

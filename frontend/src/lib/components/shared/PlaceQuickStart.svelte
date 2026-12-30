@@ -18,6 +18,7 @@
 	} from '#lib/map/places.js';
 	import { currentPosition } from '#lib/map/currentPosition.js';
 	import MapStep from './MapStep.svelte';
+	import NoPhoto from './NoPhoto.svelte';
 	import PhotoCredits from './PhotoCredits.svelte';
 	import PlaceSearchField from './PlaceSearchField.svelte';
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
@@ -422,6 +423,13 @@
 					credits={[selectedLocation.photo_credits?.[selectedLocation.photos[0]]]}
 					class="mt-1"
 				/>
+			{:else}
+				<div class="h-32 w-full overflow-hidden rounded-field sm:h-44">
+					<NoPhoto
+						icon={mode === 'lodging' ? BedIcon : selectedQuickAddCategory?.icon || PinIcon}
+						name={selectedLocation.name}
+					/>
+				</div>
 			{/if}
 			<h3 class="mt-3 text-lg font-bold wrap-anywhere">{selectedLocation.name}</h3>
 			{#if selectedLocation.rating}

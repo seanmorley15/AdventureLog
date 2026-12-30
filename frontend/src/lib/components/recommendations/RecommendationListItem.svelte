@@ -4,6 +4,7 @@
 	import { categoryMeta, type RecommendationCategory } from '#lib/recommendations/categories.js';
 	import { placePhotoThumbnail } from '#lib/map/places.js';
 	import RecommendationAddButton, { type DayOption } from './RecommendationAddButton.svelte';
+	import NoPhoto from '../shared/NoPhoto.svelte';
 	import Star from '~icons/mdi/star';
 	import Check from '~icons/mdi/check-circle';
 
@@ -75,8 +76,8 @@
 				class="h-14 w-14 shrink-0 rounded-lg object-cover"
 			/>
 		{:else}
-			<div class="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-base-200 text-2xl">
-				{emoji}
+			<div class="h-14 w-14 shrink-0 overflow-hidden rounded-lg">
+				<NoPhoto icon={emoji} name={item.name} small />
 			</div>
 		{/if}
 		<div class="min-w-0 flex-1">

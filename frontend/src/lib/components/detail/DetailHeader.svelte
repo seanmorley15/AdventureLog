@@ -3,6 +3,7 @@
 	import type { ContentImage } from '#lib/types.js';
 	import DetailBanner from './DetailBanner.svelte';
 	import { t } from 'svelte-i18n';
+	import ImagePlus from '~icons/mdi/image-plus';
 	import Star from '~icons/mdi/star';
 	import StarOutline from '~icons/mdi/star-outline';
 
@@ -16,6 +17,8 @@
 		visitCount?: number;
 		images?: ContentImage[];
 		onOpenImage?: (index: number) => void;
+		/** For those who may add one: a button while there is no photo. */
+		onAddPhotos?: () => void;
 		/** Badges under the title. */
 		chips?: Snippet;
 		/** Buttons on the right (Edit, Share, …). */
@@ -31,15 +34,20 @@
 		visitCount = 0,
 		images = [],
 		onOpenImage,
+		onAddPhotos,
 		chips,
 		actions,
 		meta
 	}: Props = $props();
 </script>
 
-<header class="border-b border-base-300 bg-base-100">
-	<DetailBanner {images} name={title} onOpen={onOpenImage} />
-	<div class="mx-auto max-w-7xl px-4 py-4 sm:px-6">
+<header class="relative border-b border-base-300 bg-base-100">
+	{#if images.length > 0}
+		<DetailBanner {images} name={title} onOpen={onOpenImage} />
+	{:else}
+		<div class="contours absolute inset-0" aria-hidden="true"></div>
+	{/if}
+	<div class="relative mx-auto max-w-7xl px-4 py-4 sm:px-6">
 		<!-- On a phone the buttons drop below the title; from sm up they sit on the right. -->
 		<div class="flex flex-wrap items-start gap-3 sm:flex-nowrap sm:gap-4">
 			{#if emoji}
@@ -81,6 +89,12 @@
 			</div>
 			{#if actions}
 				<div class="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
+					{#if onAddPhotos && images.length === 0}
+						<button type="button" class="btn btn-outline btn-sm gap-2" onclick={onAddPhotos}>
+							<ImagePlus class="h-4 w-4" />
+							{$t('visits.add_photos')}
+						</button>
+					{/if}
 					{@render actions()}
 				</div>
 			{/if}

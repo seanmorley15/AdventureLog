@@ -25,6 +25,8 @@
 		itineraryDayLabel?: string | null;
 		lodging?: Lodging | null;
 		lodgingToEdit?: Lodging | null;
+		/** Open a specific step when editing. */
+		initialStep?: 'media' | null;
 	}
 
 	let {
@@ -33,7 +35,8 @@
 		initialVisitDate = null,
 		itineraryDayLabel = null,
 		lodging = $bindable(null),
-		lodgingToEdit = null
+		lodgingToEdit = null,
+		initialStep = null
 	}: Props = $props();
 
 	let dialog: AppDialog | null = $state(null);
@@ -48,7 +51,7 @@
 	const isEditMode = untrack(() => Boolean(lodgingToEdit?.id));
 	const editedName = untrack(() => lodgingToEdit?.name ?? '');
 	type Step = 'place' | 'details' | 'media';
-	let step: Step = $state(untrack(() => (lodgingToEdit ? 'details' : 'place')));
+	let step: Step = $state(untrack(() => initialStep ?? (lodgingToEdit ? 'details' : 'place')));
 
 	// Details stays mounted, hidden, on Media, so unsaved edits are there on coming back and still
 	// count when closing. The place step starts the form over.

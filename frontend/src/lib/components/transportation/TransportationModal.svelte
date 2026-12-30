@@ -62,6 +62,8 @@
 		initialVisitDate?: string | null; // Used to pre-fill visit date when adding from itinerary planner
 		transportation?: Transportation;
 		transportationToEdit?: Transportation | null;
+		/** Open a specific step when editing. */
+		initialStep?: 'media' | null;
 	}
 
 	let {
@@ -69,7 +71,8 @@
 		collection = null,
 		initialVisitDate = null,
 		transportation = $bindable(),
-		transportationToEdit = null
+		transportationToEdit = null,
+		initialStep = null
 	}: Props = $props();
 
 	// The editor works on a copy of the journey it was opened with.
@@ -110,9 +113,9 @@
 	let dialog: AppDialog | null = $state(null);
 	let details: TransportationDetails | null = $state(null);
 	type Step = 'route' | 'details' | 'media';
-	let step: Step = $state(isEditMode ? 'details' : 'route');
+	let step: Step = $state(untrack(() => initialStep ?? (isEditMode ? 'details' : 'route')));
 	// Once opened, the details stay mounted, hidden: unsaved edits are there on coming back.
-	let keepDetails = $state(isEditMode);
+	let keepDetails = $state(untrack(() => step === 'details'));
 	let quickAdding = $state(false);
 
 	function setStep(next: Step) {

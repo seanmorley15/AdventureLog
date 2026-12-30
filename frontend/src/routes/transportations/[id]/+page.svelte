@@ -56,6 +56,12 @@
 	let modalInitialIndex: number = $state(0);
 	let isImageModalOpen: boolean = $state(false);
 	let isEditModalOpen: boolean = $state(false);
+	let editStep: 'media' | null = $state(null);
+
+	function openEditor(step: 'media' | null = null) {
+		editStep = step;
+		isEditModalOpen = true;
+	}
 	let mapBasemapType = $state(normalizeBasemapType(undefined));
 	$effect.pre(() => {
 		mapBasemapType = normalizeBasemapType(data.user?.map_style);
@@ -310,6 +316,7 @@
 		on:close={() => (isEditModalOpen = false)}
 		user={data.user}
 		transportationToEdit={transportation}
+		initialStep={editStep}
 		bind:transportation
 	/>
 {/if}
@@ -366,6 +373,7 @@
 		rating={transportation.rating}
 		images={transportation.images ?? []}
 		onOpenImage={openImageModal}
+		onAddPhotos={isOwner ? () => openEditor('media') : undefined}
 	>
 		{#snippet chips()}
 			{#if transportation?.type}
@@ -384,7 +392,7 @@
 		{/snippet}
 		{#snippet actions()}
 			{#if isOwner}
-				<button class="btn btn-primary btn-sm gap-2" onclick={() => (isEditModalOpen = true)}>
+				<button class="btn btn-primary btn-sm gap-2" onclick={() => openEditor()}>
 					<FileDocumentEdit class="h-4 w-4" />
 					{$t('detail.edit')}
 				</button>

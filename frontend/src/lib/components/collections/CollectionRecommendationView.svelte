@@ -124,6 +124,8 @@
 	});
 
 	function finitePoint(lat: unknown, lng: unknown): [number, number] | null {
+		// Number(null) is 0, a point in the sea.
+		if (lat == null || lng == null) return null;
 		const latitude = typeof lat === 'number' ? lat : Number(lat);
 		const longitude = typeof lng === 'number' ? lng : Number(lng);
 		if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;

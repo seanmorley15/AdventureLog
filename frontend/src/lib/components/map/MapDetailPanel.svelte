@@ -36,6 +36,8 @@
 	import ClockOutline from '~icons/mdi/clock-outline';
 	import LightningIcon from '~icons/mdi/lightning-bolt';
 	import Plus from '~icons/mdi/plus';
+	import NoPhoto from '#lib/components/shared/NoPhoto.svelte';
+	import { categoryMeta, type RecommendationCategory } from '#lib/recommendations/categories.js';
 	import MapMarker from '~icons/mdi/map-marker';
 	import LinkIcon from '~icons/mdi/link-variant';
 
@@ -224,6 +226,19 @@
 	let locationImages = $derived(
 		selectionKind === 'pin' && location?.images?.length ? location.images : []
 	);
+	const withoutPhoto = $derived(
+		!loading &&
+			selectionKind !== 'image' &&
+			locationImages.length === 0 &&
+			externalPhotoUrls.length === 0
+	);
+	const placeIcon = $derived(
+		selectionKind === 'pin'
+			? location?.category?.icon || pinCategoryIcon
+			: selectionKind === 'recommendation' && recommendation
+				? categoryMeta(recommendation.category as RecommendationCategory).emoji
+				: MapMarker
+	);
 	let descriptionText = $derived(
 		selectionKind === 'pin'
 			? location?.description
@@ -321,11 +336,18 @@
 				: 'scrollbar-slim -mx-6 min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-6'}
 		>
 			{#if !hideHeading}
-				<div class={[compact && 'pe-10']}>
-					<h2 class="text-lg font-bold leading-tight">{title}</h2>
-					{#if subtitle}
-						<p class="text-sm text-base-content/70 mt-1 leading-snug">{subtitle}</p>
+				<div class={['flex items-start gap-3', compact && 'pe-10']}>
+					{#if withoutPhoto}
+						<div class="h-14 w-14 shrink-0 overflow-hidden rounded-lg">
+							<NoPhoto icon={placeIcon} name={title} small />
+						</div>
 					{/if}
+					<div class="min-w-0 flex-1">
+						<h2 class="text-lg font-bold leading-tight">{title}</h2>
+						{#if subtitle}
+							<p class="text-sm text-base-content/70 mt-1 leading-snug">{subtitle}</p>
+						{/if}
+					</div>
 				</div>
 			{/if}
 

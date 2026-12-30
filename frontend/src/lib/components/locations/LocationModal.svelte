@@ -44,7 +44,7 @@
 		/** Skip quick-start when opening with prefilled coordinates/name (e.g. map or recommendations). */
 		skipQuickStart?: boolean;
 		/** Open a specific step when editing an existing location (e.g. visits from card shortcut). */
-		initialStep?: 'visits' | null;
+		initialStep?: 'visits' | 'media' | null;
 		location?: Location;
 		locationToEdit?: Location | null;
 	}
@@ -95,7 +95,7 @@
 	type Step = 'place' | 'details' | 'media' | 'visits';
 	let step: Step = $state(
 		untrack(() => {
-			if (isEditMode) return initialStep === 'visits' ? 'visits' : 'details';
+			if (isEditMode) return initialStep ?? 'details';
 			return skipQuickStart || hasPrefilledCoordinates(locationToEdit) || initialLatLng
 				? 'details'
 				: 'place';
@@ -293,11 +293,15 @@
 		requestClose();
 	}
 
+	// Photos save as they are added: they count too.
+	const imageIds = (images: { id: string }[] = []) => images.map((image) => image.id).join();
+	const openedImages = untrack(() => imageIds(locationToEdit?.images));
+
 	function close() {
 		if (closed) return;
 		closed = true;
 		// If a save occurred, notify the parent with appropriate event
-		if (didSave) {
+		if (didSave || (isEditMode && imageIds(location.images) !== openedImages)) {
 			if (locationToEdit) {
 				dispatch('save', location);
 			} else {

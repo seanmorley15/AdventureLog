@@ -125,7 +125,7 @@
 	let notFound: boolean = $state(false);
 	let isEditModalOpen: boolean = $state(false);
 	// Manage visits opens the edit form on its visits step.
-	let editStep: 'visits' | null = $state(null);
+	let editStep: 'visits' | 'media' | null = $state(null);
 	let locationDraft = $state(createEmptyLocation());
 	let isSocialShareModalOpen: boolean = $state(false);
 	let modalInitialIndex: number = $state(0);
@@ -589,6 +589,12 @@
 		visitCount={ratedVisitCount(adventure)}
 		images={adventure.images ?? []}
 		onOpenImage={openImageModal}
+		onAddPhotos={has('edit')
+			? () => {
+					editStep = 'media';
+					isEditModalOpen = true;
+				}
+			: undefined}
 	>
 		{#snippet meta()}
 			{#if adventure?.location}
