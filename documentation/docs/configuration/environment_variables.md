@@ -102,7 +102,7 @@ docker compose exec app python3 manage.py draw_map_pictures
 
 It skips maps that are already there, so you can stop it and run it again. It refuses to run with the default source, because the free OpenFreeMap server does not allow drawing many maps at once.
 
-The pictures are kept in the `map-pictures` folder of the media storage, at about 50 to 100 KB each. You can delete that folder at any time: the maps are drawn again when they are next looked at. Deleting an item does not delete its map, since other items at the same spot share it.
+The pictures are kept in the `map-pictures` folder of the media storage, at about 60 to 140 KB each. You can delete that folder at any time: the maps are drawn again when they are next looked at. Deleting an item does not delete its map, since other items at the same spot share it.
 
 The elevation lines come from the public [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Mapzen, whose [sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) are credited in the About window.
 

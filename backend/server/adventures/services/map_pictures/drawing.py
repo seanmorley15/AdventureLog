@@ -1,5 +1,5 @@
 """
-Draws the map around a spot: its real contour lines, water and roads.
+Draws the map around a spot: its real contour lines, woods, water, roads and paths.
 
 The picture holds no color, only how strongly each point is tinted, so a card gives it the color
 of its category in the light and the dark theme alike.
@@ -23,7 +23,7 @@ ELEVATION_POINTS = 4
 SCALE, STORED_SCALE = 3, 2
 
 # How strongly each part is tinted, from 0 to 1.
-LAND, WATER, CONTOUR, CONTOUR_BOLD, ROAD = 0.20, 0.42, 0.42, 0.58, 0.03
+LAND, WOOD, WATER, CONTOUR, CONTOUR_BOLD, RAIL, PATH, ROAD = 0.20, 0.27, 0.42, 0.42, 0.58, 0.40, 0.07, 0.03
 CREDIT = 1
 
 # Line widths in points, by OpenMapTiles class and Protomaps kind.
@@ -31,8 +31,10 @@ ROADS = {
     'motorway': 3.8, 'trunk': 3.6, 'primary': 3.3, 'secondary': 2.8, 'tertiary': 2.3, 'minor': 1.6,
     'highway': 3.8, 'major_road': 3.0, 'medium_road': 2.3, 'minor_road': 1.6,
 }
-# Driveways and alleys, which Protomaps counts as minor roads.
-SERVICE_ROAD = 'service'
+# Driveways and alleys are 'service', which Protomaps gives as a detail of its minor roads.
+PATHS = {'path': 0.9, 'track': 1.1, 'service': 0.9}
+RAILS = {'rail': 1.2}
+WOODS = ('wood', 'forest')
 STREAMS = {'river': 5, 'canal': 3.5, 'stream': 1.6}
 CONTOUR_STEPS = (5, 10, 20, 25, 50, 100, 200)
 MOST_CONTOURS = 28
@@ -71,24 +73,31 @@ def _is_outer(ring) -> bool:
     return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1])) > 0
 
 
-def _water(tiles: Tiles) -> Image.Image:
+def _kind(tags: Dict) -> str:
+    return tags.get('class') or tags.get('kind')
+
+
+def _areas(tiles: Tiles, layers: Tuple[str, ...], kinds: Tuple[str, ...] = ()) -> Image.Image:
+    """The areas in these layers, all of them or only some kinds."""
     mask = _canvas()
     draw = ImageDraw.Draw(mask)
-    for _tags, rings in _shapes(tiles, ('water',), POLYGON):
+    for tags, rings in _shapes(tiles, layers, POLYGON):
+        if kinds and _kind(tags) not in kinds:
+            continue
         # The rings after the outer one are holes: islands.
         for ring in rings:
             if len(ring) > 2:
                 draw.polygon(ring, fill=255 if _is_outer(ring) else 0)
-    return ImageChops.lighter(mask, _lines(tiles, ('waterway', 'water'), STREAMS.get))
+    return mask
 
 
 def _lines(tiles: Tiles, layers: Tuple[str, ...], width_of: Callable) -> Image.Image:
     mask = _canvas()
     draw = ImageDraw.Draw(mask)
     for tags, parts in _shapes(tiles, layers, LINE):
-        width = (width_of(tags.get('class') or tags.get('kind')) or 0) * SCALE
-        hidden = tags.get('brunnel') == 'tunnel' or tags.get('is_tunnel') or tags.get('kind_detail') == SERVICE_ROAD
-        if not width or hidden:
+        kind = 'service' if tags.get('kind_detail') == 'service' else _kind(tags)
+        width = (width_of(kind) or 0) * SCALE
+        if not width or tags.get('brunnel') == 'tunnel' or tags.get('is_tunnel'):
             continue
         for part in parts:
             draw.line(part, fill=255, width=round(width), joint='curve')
@@ -158,10 +167,13 @@ def draw_map(lat: float, lon: float) -> bytes:
     step = next((s for s in CONTOUR_STEPS if (high - low) / s <= MOST_CONTOURS), CONTOUR_STEPS[-1])
 
     picture = Image.new('L', (WIDTH * SCALE, HEIGHT * SCALE), round(LAND * 255))
+    _tint(picture, WOOD, _areas(tiles, ('landcover', 'landuse'), WOODS))
     _tint(picture, CONTOUR, _contours(ground, step, 2))
     _tint(picture, CONTOUR_BOLD, _contours(ground, step * 5, 4))
-    _tint(picture, WATER, _water(tiles))
-    _tint(picture, ROAD, _lines(tiles, ('transportation', 'roads'), ROADS.get))
+    _tint(picture, WATER, _areas(tiles, ('water',)))
+    _tint(picture, WATER, _lines(tiles, ('waterway', 'water'), STREAMS.get))
+    for strength, widths in ((RAIL, RAILS), (PATH, PATHS), (ROAD, ROADS)):
+        _tint(picture, strength, _lines(tiles, ('transportation', 'roads'), widths.get))
     picture = picture.resize((WIDTH * STORED_SCALE, HEIGHT * STORED_SCALE), Image.LANCZOS)
     # The elevation is credited in the About window, whose sources are too many for a small picture.
     _write_credit(picture, source['credit'] or '© OpenStreetMap')

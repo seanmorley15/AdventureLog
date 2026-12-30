@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 __all__ = ['MapSourceError', 'is_openfreemap', 'map_picture', 'spot_of', 'store_map_picture']
 
 # Raise it when the drawing changes: every picture is then drawn again.
-VERSION = 1
+VERSION = 2
 # A spot is not asked for again while it waits for the worker, or right after it failed.
 ASKED_SECONDS = 60 * 60
 
