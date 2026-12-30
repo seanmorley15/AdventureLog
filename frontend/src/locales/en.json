@@ -1182,6 +1182,8 @@
 		"failed": "Search did not work. Try again.",
 		"nothing_in_log": "Nothing in your log matches “{query}”.",
 		"no_places": "No places match “{query}”.",
+		"better_matches_failed": "Better matches could not be loaded.",
+		"better_matches_for": "Get better matches for “{query}”",
 		"search_places_for": "Search places for “{query}”",
 		"shared": "Shared",
 		"field_placeholder": "Search your log",

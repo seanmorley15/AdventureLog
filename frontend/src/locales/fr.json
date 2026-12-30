@@ -1181,6 +1181,8 @@
 		"failed": "La recherche n’a pas fonctionné. Réessayez.",
 		"nothing_in_log": "Rien dans votre journal ne correspond à « {query} ».",
 		"no_places": "Aucun lieu ne correspond à « {query} ».",
+		"better_matches_failed": "Impossible de charger de meilleurs résultats.",
+		"better_matches_for": "Trouver de meilleurs résultats pour « {query} »",
 		"search_places_for": "Rechercher des lieux pour « {query} »",
 		"shared": "Partagé",
 		"field_placeholder": "Rechercher dans votre journal",

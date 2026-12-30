@@ -82,7 +82,7 @@ See [Caching](caching.md) for what is cached and how to use Redis.
 | `REDIS_URL`                  | With Redis | Redis connection URL when `CACHE_BACKEND=redis`.                                                                                                                                                                                                                                                                                | `redis://127.0.0.1:6379/0`                       |
 | `CACHE_KEY_PREFIX`           | No         | Prefix for cache keys. Set it if several apps share one cache server.                                                                                                                                                                                                                                                           | empty                                            |
 | `EXTERNAL_API_CACHE_TIMEOUT` | No         | Seconds that geocoding, places and similar lookups are cached.                                                                                                                                                                                                                                                                  | `86400`                                          |
-| `OSM_CACHE_TIMEOUT`          | No         | Seconds that OpenStreetMap lookups (Nominatim or Photon search and reverse geocoding, Overpass recommendations) are cached. Google Maps results are never cached, as Google's terms require.                                                                                                                                              | `86400`                                          |
+| `OSM_CACHE_TIMEOUT`          | No         | Seconds that OpenStreetMap lookups (Nominatim or Photon search and reverse geocoding, Overpass recommendations) are cached. Google Maps results are never cached, as Google's terms require.                                                                                                                                    | `86400`                                          |
 | `PDF_MAP_TILES`              | No         | Draw map tiles into exported PDFs (the Trip Book and Field Guide). Set to `false` to never contact a tile server; the maps are then drawn without a basemap.                                                                                                                                                                    | `true`                                           |
 | `PDF_MAP_TILE_URL`           | No         | The tile server for PDF maps, with `{z}`, `{x}` and `{y}`. An `@2x` in the URL is read as retina tiles. The default is the OpenStreetMap tile server, whose [usage policy](https://operations.osmfoundation.org/policies/tiles/) is for light use: point this at your own or a paid tile server if you export many large trips. | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` |
 | `PDF_MAP_ATTRIBUTION`        | No         | The credit printed in the corner of each PDF map. Match it to your tile server.                                                                                                                                                                                                                                                 | `© OpenStreetMap contributors`                   |
@@ -90,16 +90,28 @@ See [Caching](caching.md) for what is cached and how to use Redis.
 
 ## OpenStreetMap lookup providers
 
-| Variable | Required | Description | Default |
-| -------- | -------- | ----------- | ------- |
-| `NOMINATIM_BASE_URL` | No | Base HTTP(S) URL of a Nominatim instance. AdventureLog appends `/search` for place search and `/reverse` for reverse geocoding. The base URL can include a path prefix. | `https://nominatim.openstreetmap.org` |
-| `OVERPASS_URL` | No | Full HTTP(S) interpreter URL used for nearby recommendations. When configured, AdventureLog uses that endpoint exclusively. | `https://overpass-api.de/api/interpreter`, with public mirror fallbacks |
-| `PHOTON_URL` | No | Base HTTP(S) URL of a [Photon server](#photon), used for place search and reverse geocoding instead of Nominatim and Google. | empty (off) |
-| `PHOTON_API_KEY` | No | Sent to the Photon server in the `X-Api-Key` header. Requires an HTTPS `PHOTON_URL`. | empty |
+| Variable             | Required | Description                                                                                                                                                             | Default                                                                 |
+| -------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `NOMINATIM_BASE_URL` | No       | Base HTTP(S) URL of a Nominatim instance. AdventureLog appends `/search` for place search and `/reverse` for reverse geocoding. The base URL can include a path prefix. | `https://nominatim.openstreetmap.org`                                   |
+| `OVERPASS_URL`       | No       | Full HTTP(S) interpreter URL used for nearby recommendations. When configured, AdventureLog uses that endpoint exclusively.                                             | `https://overpass-api.de/api/interpreter`, with public mirror fallbacks |
+| `PHOTON_URL`         | No       | Base HTTP(S) URL of a [Photon server](#photon), used for place search and reverse geocoding instead of Google and the public Nominatim server.                          | empty (off)                                                             |
+| `PHOTON_API_KEY`     | No       | Sent to the Photon server in the `X-Api-Key` header. Requires an HTTPS `PHOTON_URL`.                                                                                    | empty                                                                   |
 
 Set these in the backend environment (`.env` for Standard Deployment or `.env.advanced` for Advanced Deployment). The backend must be able to resolve and reach the configured hosts. Unset or empty values select the public defaults. Cached results are scoped to the endpoint configuration.
 
-With the public Nominatim server, places are searched for when you press Enter or the search button, because its [usage policy](https://operations.osmfoundation.org/policies/nominatim/) forbids searching as you type. With your own Nominatim server, Photon or a Google Maps key, results appear as you type.
+With the public Nominatim server, places are searched for when you press Enter or the search button, because its [usage policy](https://operations.osmfoundation.org/policies/nominatim/) forbids searching as you type. With your own Nominatim server, Photon or a Google Maps key, results appear as you type. Pressing Enter searches more thoroughly, and asks the next provider where there is one.
+
+### Who is asked for what
+
+| Lookup                          | No settings                                      | With a Google Maps key                         | With `PHOTON_URL`                                         |
+| ------------------------------- | ------------------------------------------------ | ---------------------------------------------- | --------------------------------------------------------- |
+| Place search                    | Nominatim                                        | Google, then Nominatim                         | Photon, then Nominatim if `NOMINATIM_BASE_URL` is set too |
+| What is at a point              | Nominatim                                        | Google, then Nominatim                         | Photon, then Nominatim if `NOMINATIM_BASE_URL` is set too |
+| Recommendations                 | Overpass                                         | Google, then Overpass                          | the same as without Photon                                |
+| Place details and photos        | Overpass, Wikidata, Wikipedia, Wikimedia Commons | Google, then Wikipedia for a short description | as with no settings; Google for its own recommendations   |
+| Descriptions and picture search | Wikipedia                                        | Wikipedia, or Google when you choose it        | the same as without Photon                                |
+
+The next provider is asked when the first one fails or finds too little. Everything you save is kept in AdventureLog, so your locations and photos do not depend on any of them.
 
 Basemaps are configured separately.
 
@@ -113,49 +125,58 @@ PHOTON_URL=http://photon:2322
 
 AdventureLog appends `/api` for place search and `/reverse` for reverse geocoding, so the base URL can include a path prefix. Use the final address, as redirects are not followed.
 
-While `PHOTON_URL` is set, these two lookups go only to Photon, even if it is unavailable or a Google Maps key is set. Recommendations, place details and basemaps are not affected.
+While `PHOTON_URL` is set, Google is not asked for these two lookups, even if Photon is unavailable. Places you search for then get their details and photos from OpenStreetMap, Wikipedia and Wikimedia Commons. Recommendations and basemaps are not affected.
+
+Photon is quick, but does not know most abbreviations. When you press Enter on a single word of three to six letters, such as "uconn", AdventureLog asks Wikipedia what it stands for and searches for that too.
+
+To have a second search provider instead, set `NOMINATIM_BASE_URL` as well. Photon then answers while you type, and Enter asks both. This works with your own server, or for a small installation with the public one:
+
+```env
+PHOTON_URL=http://photon:2322
+NOMINATIM_BASE_URL=https://nominatim.openstreetmap.org
+```
 
 Photon tells what is nearest to a point. In empty country close to a border, that can be on the other side.
 
 ## Registration and authentication
 
-| Variable                                          | Required | Description                                                                                                                                                                                                         | Default                        |
-| ------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `DISABLE_REGISTRATION`                            | No       | Block new account signups.                                                                                                                                                                                          | `False`                        |
-| `DISABLE_REGISTRATION_MESSAGE`                    | No       | Message shown when registration is disabled.                                                                                                                                                                        | Custom message                 |
-| `ALLOW_PUBLIC_ACCESS`                             | No       | Let people who are not signed in see public and unlisted collections, public locations and profiles, and guest links. `False` makes the server signed-in only.                                                      | `True`                         |
-| `SOCIALACCOUNT_ALLOW_SIGNUP`                      | No       | Allow new accounts via social providers when registration is disabled.                                                                                                                                              | `False`                        |
-| `MOBILE_AUTH_REDIRECT_URIS`                       | No       | Comma-separated redirect URIs the mobile app may use when signing in with a social/OIDC provider. Only needed for a custom-built app.                                                                               | `adventurelog://auth/callback` |
-| `FORCE_SOCIALACCOUNT_LOGIN`                       | No       | Disable password login; social/OIDC only.                                                                                                                                                                           | `False`                        |
+| Variable                                          | Required | Description                                                                                                                                                                                                                     | Default                        |
+| ------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `DISABLE_REGISTRATION`                            | No       | Block new account signups.                                                                                                                                                                                                      | `False`                        |
+| `DISABLE_REGISTRATION_MESSAGE`                    | No       | Message shown when registration is disabled.                                                                                                                                                                                    | Custom message                 |
+| `ALLOW_PUBLIC_ACCESS`                             | No       | Let people who are not signed in see public and unlisted collections, public locations and profiles, and guest links. `False` makes the server signed-in only.                                                                  | `True`                         |
+| `SOCIALACCOUNT_ALLOW_SIGNUP`                      | No       | Allow new accounts via social providers when registration is disabled.                                                                                                                                                          | `False`                        |
+| `MOBILE_AUTH_REDIRECT_URIS`                       | No       | Comma-separated redirect URIs the mobile app may use when signing in with a social/OIDC provider. Only needed for a custom-built app.                                                                                           | `adventurelog://auth/callback` |
+| `FORCE_SOCIALACCOUNT_LOGIN`                       | No       | Disable password login; social/OIDC only.                                                                                                                                                                                       | `False`                        |
 | `SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT` | No       | When a social sign-in matches an existing account by email, also link the provider to it. Matching by email only happens for accounts whose address is verified; others link the provider from Settings → Account and security. | `False`                        |
-| `SESSION_COOKIE_AGE`                              | No       | How long a login session lasts, in seconds.                                                                                                                                                                         | `1209600` (2 weeks)            |
-| `SESSION_TOUCH_INTERVAL_SECONDS`                  | No       | A session's expiry is extended at most this often while it is in use.                                                                                                                                               | `86400` (1 day)                |
-| `TERMS_OF_SERVICE_URL`                            | No       | Link to your terms of service, shown on the sign-up and sign-in pages when set.                                                                                                                                     | empty                          |
-| `PRIVACY_POLICY_URL`                              | No       | Link to your privacy policy, shown the same way.                                                                                                                                                                    | empty                          |
-| `ACCOUNT_EMAIL_VERIFICATION`                      | No       | `none` (skip), `optional` (send link, still allow login), or `mandatory` (block login until verified). Requires working email (SMTP or console).                                                                    | `none`                         |
-| `ACCOUNT_PASSWORD_MIN_LENGTH`                     | No       | Minimum password length enforced on signup, change, and reset.                                                                                                                                                      | `10`                           |
-| `AUTH_PASSWORD_VALIDATORS_ENABLED`                | No       | Enable Django password validators in addition to minimum length: rejects commonly used passwords, entirely numeric passwords, and passwords too similar to profile fields (username, email, name).                  | `False`                        |
+| `SESSION_COOKIE_AGE`                              | No       | How long a login session lasts, in seconds.                                                                                                                                                                                     | `1209600` (2 weeks)            |
+| `SESSION_TOUCH_INTERVAL_SECONDS`                  | No       | A session's expiry is extended at most this often while it is in use.                                                                                                                                                           | `86400` (1 day)                |
+| `TERMS_OF_SERVICE_URL`                            | No       | Link to your terms of service, shown on the sign-up and sign-in pages when set.                                                                                                                                                 | empty                          |
+| `PRIVACY_POLICY_URL`                              | No       | Link to your privacy policy, shown the same way.                                                                                                                                                                                | empty                          |
+| `ACCOUNT_EMAIL_VERIFICATION`                      | No       | `none` (skip), `optional` (send link, still allow login), or `mandatory` (block login until verified). Requires working email (SMTP or console).                                                                                | `none`                         |
+| `ACCOUNT_PASSWORD_MIN_LENGTH`                     | No       | Minimum password length enforced on signup, change, and reset.                                                                                                                                                                  | `10`                           |
+| `AUTH_PASSWORD_VALIDATORS_ENABLED`                | No       | Enable Django password validators in addition to minimum length: rejects commonly used passwords, entirely numeric passwords, and passwords too similar to profile fields (username, email, name).                              | `False`                        |
 
 Related guides: [Social Auth](social_auth.md), [Disable Registration](disable_registration.md), [Public Access](public_access.md), [API Keys](api_keys.md).
 
 ## Rate limiting
 
-| Variable                              | Required | Description                                                                               | Default      |
-| ------------------------------------- | -------- | ----------------------------------------------------------------------------------------- | ------------ |
-| `ENABLE_RATE_LIMITS`                  | No       | Enable API rate limiting. Recommended in production.                                      | `False`      |
-| `RATE_LIMIT_USER`                     | No       | Default authenticated user throttle.                                                      | `10000/hour` |
-| `RATE_LIMIT_IMAGE_PROXY`              | No       | Image proxy endpoint limit.                                                               | `60/minute`  |
-| `RATE_LIMIT_PLACE_PHOTO`              | No       | Google place photo endpoint limit.                                                        | `300/minute` |
-| `RATE_LIMIT_IMAGE_IMPORT`             | No       | Image import limit.                                                                       | `12/minute`  |
-| `RATE_LIMIT_EXTERNAL_GEOCODE`         | No       | External geocoding limit.                                                                 | `120/minute` |
-| `RATE_LIMIT_EXTERNAL_RECOMMENDATIONS` | No       | Recommendations API limit.                                                                | `30/minute`  |
-| `RATE_LIMIT_EXTERNAL_WIKIPEDIA`       | No       | Wikipedia lookup limit.                                                                   | `60/minute`  |
-| `RATE_LIMIT_EXTERNAL_SUNRISE_SUNSET`  | No       | Sunrise/sunset API limit.                                                                 | `30/minute`  |
-| `RATE_LIMIT_ACCOUNT_PREVIEW`          | No       | Account deletion and privacy previews, per user.                                          | `30/minute`  |
+| Variable                              | Required | Description                                                                                 | Default      |
+| ------------------------------------- | -------- | ------------------------------------------------------------------------------------------- | ------------ |
+| `ENABLE_RATE_LIMITS`                  | No       | Enable API rate limiting. Recommended in production.                                        | `False`      |
+| `RATE_LIMIT_USER`                     | No       | Default authenticated user throttle.                                                        | `10000/hour` |
+| `RATE_LIMIT_IMAGE_PROXY`              | No       | Image proxy endpoint limit.                                                                 | `60/minute`  |
+| `RATE_LIMIT_PLACE_PHOTO`              | No       | Google place photo endpoint limit.                                                          | `300/minute` |
+| `RATE_LIMIT_IMAGE_IMPORT`             | No       | Image import limit.                                                                         | `12/minute`  |
+| `RATE_LIMIT_EXTERNAL_GEOCODE`         | No       | External geocoding limit.                                                                   | `120/minute` |
+| `RATE_LIMIT_EXTERNAL_RECOMMENDATIONS` | No       | Recommendations API limit.                                                                  | `30/minute`  |
+| `RATE_LIMIT_EXTERNAL_WIKIPEDIA`       | No       | Wikipedia lookup limit.                                                                     | `60/minute`  |
+| `RATE_LIMIT_EXTERNAL_SUNRISE_SUNSET`  | No       | Sunrise/sunset API limit.                                                                   | `30/minute`  |
+| `RATE_LIMIT_ACCOUNT_PREVIEW`          | No       | Account deletion and privacy previews, per user.                                            | `30/minute`  |
 | `RATE_LIMIT_SHARING_PREVIEW`          | No       | Collection and location previews (unlink, delete, leave, removal, add travelers), per user. | `60/minute`  |
-| `RATE_LIMIT_ADD_TRAVELERS`            | No       | Adding people to a trip's visits (`add-travelers`), per user.                             | `30/minute`  |
-| `RATE_LIMIT_ENDURAIN_AUTH`            | No       | Attempts to connect Endurain. Always applied, even when `ENABLE_RATE_LIMITS` is off.      | `10/minute`  |
-| `RATE_LIMIT_MOBILE_AUTH`              | No       | The mobile app's sign-in code exchange. Always applied.                                   | `20/minute`  |
+| `RATE_LIMIT_ADD_TRAVELERS`            | No       | Adding people to a trip's visits (`add-travelers`), per user.                               | `30/minute`  |
+| `RATE_LIMIT_ENDURAIN_AUTH`            | No       | Attempts to connect Endurain. Always applied, even when `ENABLE_RATE_LIMITS` is off.        | `10/minute`  |
+| `RATE_LIMIT_MOBILE_AUTH`              | No       | The mobile app's sign-in code exchange. Always applied.                                     | `20/minute`  |
 
 See [Advanced Configuration](advanced_configuration.md) for usage notes.
 
@@ -176,19 +197,19 @@ See [SMTP Email](email.md).
 
 ## Media storage
 
-| Variable                    | Required   | Description                                   | Default |
-| --------------------------- | ---------- | --------------------------------------------- | ------- |
-| `MEDIA_STORAGE`             | No         | `local` or `s3`.                              | `local` |
-| `MEDIA_STORAGE_LIMIT_MB`    | No         | Per-user storage cap in MB (`0` = unlimited). | `0`     |
-| `MEDIA_STORAGE_LIMIT_BYTES` | No         | Overrides MB limit when set.                  | `0`     |
-| `BACKUP_DATA_MAX_MB`        | No         | Largest unpacked `data.json` an import may hold, in MB. | `50` |
-| `BACKUP_FILE_MAX_MB`        | No         | Largest unpacked photo, attachment or track in an import, in MB. | `100` |
-| `AWS_ACCESS_KEY_ID`         | If S3      | S3 access key.                                | —       |
-| `AWS_SECRET_ACCESS_KEY`     | If S3      | S3 secret key.                                | —       |
-| `AWS_STORAGE_BUCKET_NAME`   | If S3      | Bucket name.                                  | —       |
-| `AWS_S3_ENDPOINT_URL`       | If non-AWS | Provider endpoint (R2, MinIO, Spaces).        | —       |
-| `AWS_S3_REGION_NAME`        | No         | Region (`auto` for Cloudflare R2).            | —       |
-| `AWS_S3_CUSTOM_DOMAIN`      | No         | CDN or custom domain for media URLs.          | —       |
+| Variable                    | Required   | Description                                                      | Default |
+| --------------------------- | ---------- | ---------------------------------------------------------------- | ------- |
+| `MEDIA_STORAGE`             | No         | `local` or `s3`.                                                 | `local` |
+| `MEDIA_STORAGE_LIMIT_MB`    | No         | Per-user storage cap in MB (`0` = unlimited).                    | `0`     |
+| `MEDIA_STORAGE_LIMIT_BYTES` | No         | Overrides MB limit when set.                                     | `0`     |
+| `BACKUP_DATA_MAX_MB`        | No         | Largest unpacked `data.json` an import may hold, in MB.          | `50`    |
+| `BACKUP_FILE_MAX_MB`        | No         | Largest unpacked photo, attachment or track in an import, in MB. | `100`   |
+| `AWS_ACCESS_KEY_ID`         | If S3      | S3 access key.                                                   | —       |
+| `AWS_SECRET_ACCESS_KEY`     | If S3      | S3 secret key.                                                   | —       |
+| `AWS_STORAGE_BUCKET_NAME`   | If S3      | Bucket name.                                                     | —       |
+| `AWS_S3_ENDPOINT_URL`       | If non-AWS | Provider endpoint (R2, MinIO, Spaces).                           | —       |
+| `AWS_S3_REGION_NAME`        | No         | Region (`auto` for Cloudflare R2).                               | —       |
+| `AWS_S3_CUSTOM_DOMAIN`      | No         | CDN or custom domain for media URLs.                             | —       |
 
 See [S3 Media Storage](s3_storage.md).
 
@@ -198,7 +219,7 @@ See [S3 Media Storage](s3_storage.md).
 | ------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GOOGLE_MAPS_API_KEY`                 | If enabled              | Google Maps tiles and place search.                                                                                                                                                                                                                                                                                                                                                |
 | `PUBLIC_CARTO_BASEMAP_API_KEY`        | If using CARTO basemaps | Free domain-restricted CARTO key sent by the browser with map tile requests. Enables Light, Dark, Positron, Positron + Labels, Voyager, and 3D Terrain, and makes the default basemap CARTO Positron in light mode and CARTO Dark Matter in dark mode. Without it, those styles stay hidden and the default is OpenFreeMap Bright in light mode and OpenFreeMap Dark in dark mode. |
-| `INTEGRATIONS_ALLOW_PRIVATE_NETWORKS` | No                      | Let Immich, Wanderer and Endurain live on a LAN or loopback address. Turn off on an instance strangers can sign up to, so no user can reach the server's own network through an integration. Cloud-metadata addresses are always refused. Default `True`.                                                                                                                                          |
+| `INTEGRATIONS_ALLOW_PRIVATE_NETWORKS` | No                      | Let Immich, Wanderer and Endurain live on a LAN or loopback address. Turn off on an instance strangers can sign up to, so no user can reach the server's own network through an integration. Cloud-metadata addresses are always refused. Default `True`.                                                                                                                          |
 | `STRAVA_CLIENT_ID`                    | If enabled              | Strava OAuth client ID.                                                                                                                                                                                                                                                                                                                                                            |
 | `STRAVA_CLIENT_SECRET`                | If enabled              | Strava OAuth client secret.                                                                                                                                                                                                                                                                                                                                                        |
 | `PUBLIC_UMAMI_SRC`                    | If enabled              | Umami analytics script URL.                                                                                                                                                                                                                                                                                                                                                        |

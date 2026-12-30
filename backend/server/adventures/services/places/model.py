@@ -82,3 +82,5 @@ class Result:
     warnings: List[str]
     repeated: int = 0  # places left out because another source had them too
     used: Optional[str] = None  # whose places a search shows: a source, or 'mixed'
+    failed: bool = False  # nothing is shown because a source did not answer, not because there is nothing
+    more: bool = False  # a search that is not made while typing may find more

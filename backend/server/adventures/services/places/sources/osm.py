@@ -15,6 +15,7 @@ from core.results import ProviderResult
 NAME = 'osm'
 LABEL = 'OpenStreetMap'
 MAX_RADIUS_M = 10000
+THOROUGH = True
 TAGS_KEY = 'osm_tags_v1'
 
 TYPE_TAGS = ('tourism', 'leisure', 'amenity', 'natural', 'historic', 'attraction', 'shop', 'sport')

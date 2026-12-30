@@ -11,6 +11,7 @@ from core.geo import distance_km
 from core.results import ProviderResult
 
 NAME = 'photon'
+THOROUGH = False
 
 # What each part of an address is called in our own matching.
 ADDRESS_PARTS = {

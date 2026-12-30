@@ -5,6 +5,9 @@ A source knows nothing of the others. It has a ``NAME`` (in the API), a ``LABEL`
 a ``MAX_RADIUS_M``, and answers ``search``, ``nearby``, ``at``, ``address``, ``details`` and
 ``describe``. Any of them may return None: the source has no such lookup, and is skipped. ``nearby``
 is told when it is a ``top_up`` of places another source already gave, which a slow one must not hold up.
+
+A source that finds places by name says whether its search is ``THOROUGH``. One that is not is quick,
+but misses what a place is also called.
 """
 
 from typing import Optional
@@ -25,12 +28,17 @@ def active_sources(only: Optional[str] = None) -> list:
 
 def geocoders() -> list:
     """
-    The sources that find places by name and tell what is at a point: only Photon where a server
-    is set, so that what people type and where they are goes to nobody else.
+    The sources that find places by name and tell what is at a point, preferred first.
+
+    With a Photon server, Google and the public Nominatim server are not asked, unless a Nominatim
+    address is set too.
     """
-    return [photon] if settings.PHOTON_URL else active_sources()
+    if settings.PHOTON_URL:
+        return [photon, osm] if settings.NOMINATIM_BASE_URL else [photon]
+    return active_sources()
 
 
 def search_as_you_type() -> bool:
     """Whether a search may run at every pause in typing. The public Nominatim server forbids it."""
-    return bool(settings.PHOTON_URL or settings.GOOGLE_MAPS_API_KEY or settings.NOMINATIM_BASE_URL)
+    own_nominatim = settings.NOMINATIM_BASE_URL and 'nominatim.openstreetmap.org' not in settings.NOMINATIM_BASE_URL
+    return bool(settings.PHOTON_URL or settings.GOOGLE_MAPS_API_KEY or own_nominatim)

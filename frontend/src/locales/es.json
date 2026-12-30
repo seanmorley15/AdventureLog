@@ -1181,6 +1181,8 @@
 		"failed": "La búsqueda no funcionó. Inténtalo de nuevo.",
 		"nothing_in_log": "Nada de tu registro coincide con «{query}».",
 		"no_places": "Ningún lugar coincide con «{query}».",
+		"better_matches_failed": "No se pudieron cargar mejores resultados.",
+		"better_matches_for": "Buscar mejores resultados para «{query}»",
 		"search_places_for": "Buscar lugares para «{query}»",
 		"shared": "Compartido",
 		"field_placeholder": "Busca en tu registro",

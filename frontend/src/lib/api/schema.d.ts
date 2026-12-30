@@ -3267,7 +3267,7 @@ export interface paths {
         /**
          * Search for places
          * @description Finds places by name or address, or what is at a `lat,lon` point. When every provider
-         *     fails the answer is still 200, with no results and a `warning`.
+         *     fails the answer is still 200, with no results, a `warning`, and `failed` set.
          */
         get: operations["places_search"];
         put?: never;
@@ -7445,8 +7445,12 @@ export interface components {
             /** @description The provider whose results were returned. */
             provider_used: string | null;
             providers_attempted: string[];
-            /** @description Present when every provider failed; `results` is then empty. */
+            /** @description Present when `results` is empty: why. */
             warning?: string;
+            /** @description `results` is empty and a provider did not answer, so there may be something to find. */
+            failed: boolean;
+            /** @description Searching again without `typing` may find more. */
+            more: boolean;
         };
         PlaceSearchResult: {
             name: string | null;
@@ -20568,6 +20572,8 @@ export interface operations {
                 lang?: string;
                 /** @description What to look for: a name or address, or `lat,lon` to find what is at a point. */
                 q: string;
+                /** @description Set it for a search made while someone types: quick, from the preferred provider alone. */
+                typing?: boolean;
             };
             header?: never;
             path?: never;

@@ -138,6 +138,30 @@ class CityByNameAndPositionTests(TestCase):
         result = self._match(35.6586, 139.7454, 'JP', city='Minato City', state='Tokyo')
         self.assertEqual((result['city_id'], result['display_name']), ('JP-13-1', 'Tokyo, JP'))
 
+    def test_city_in_a_name_only_tells_it_from_the_region_around_it(self):
+        country = Country.objects.create(name='United States', country_code='US')
+        for state, name, lat, lon, cities in (
+            ('CT', 'Connecticut', 41.81, -72.25, {'Mansfield City': 41.77, 'Storrs': 41.808}),
+            ('NY', 'New York', 40.75, -73.98, {'New York City': 40.71, 'Manhattan': 40.78}),
+            ('CEB', 'Cebu', 10.31, 123.95, {'Lapu-Lapu City': 10.31, 'Cebu City': 10.32}),
+        ):
+            region = Region.objects.create(id=f'US-{state}', name=name, country=country)
+            for city, north in cities.items():
+                City.objects.create(id=f'{state}-{city}', name=city, region=region, coordinates=make_point(lon, north))
+        for state, lat, lon, address, city in (
+            ('CT', 41.81, -72.25, {'town': 'Mansfield', 'village': 'Storrs'}, 'CT-Storrs'),
+            ('CT', 41.81, -72.25, {'city': 'Mansfield', 'city_district': 'Storrs'}, 'CT-Storrs'),
+            ('NY', 40.75, -73.98, {'city': 'New York', 'city_district': 'Manhattan'}, 'NY-New York City'),
+            # Nothing better is known, and the region's own city is no better.
+            ('CEB', 10.31, 123.95, {'city': 'Lapu-Lapu'}, 'CEB-Lapu-Lapu City'),
+            ('CT', 41.81, -72.25, {'town': 'Mansfield'}, 'CT-Mansfield City'),
+        ):
+            found = extract_iso_code(
+                self.user, {'name': 'x', 'address': {'ISO3166-1': 'US', 'ISO3166-2-lvl4': f'US-{state}', **address}},
+                lat=lat, lon=lon,
+            )
+            self.assertEqual(found['city_id'], city)
+
     def test_a_region_that_shares_its_name_does_not_hide_the_city(self):
         bulgaria = Country.objects.create(name='Bulgaria', country_code='BG')
         province, capital = self._region('BG-23', 'Sofia', country=bulgaria), self._region('BG-22', 'Sofia City', country=bulgaria)

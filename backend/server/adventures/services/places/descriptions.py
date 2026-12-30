@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 WIKIPEDIA_DESC_CACHE_PREFIX = 'wikipedia_desc_v2'
 LANGUAGE = re.compile(r'[a-z0-9-]{2,12}')
 LISTS = ('list of', 'index of', 'timeline of', 'glossary of', 'outline of')
+# One word that may be short for a longer name.
+ABBREVIATION = re.compile(r'[^\W\d_]{3,6}')
 MIN_ARTICLE_LENGTH = 50
 MAX_PICTURES = 8
 # A description at least this long says enough by itself.
@@ -110,11 +112,33 @@ def article_by_code(code: str, name: str, language: Optional[str]) -> Optional[D
 def pictures(name: str, language: Optional[str]) -> List[Dict[str, Any]]:
     """The main pictures of the articles that fit a name, the best fit first."""
     language = _site_language(language)
-    pages = (
-        _page(candidate, language, 'pageimages', piprop='original|thumbnail', pithumbsize=640)
-        for candidate in wikipedia.find_pages(name, language)
+    pages = wikipedia.find_pages(
+        name, language, 'pageimages|pageprops', piprop='original|thumbnail', pithumbsize=640, pilimit=10,
+        ppprop='disambiguation',
     )
-    return list(islice(filter(None, map(_picture, filter(None, pages))), MAX_PICTURES))
+    return list(islice(filter(None, (_picture(page) for page in pages if not _is_list(page))), MAX_PICTURES))
+
+
+def may_be_short(text: str) -> bool:
+    """Whether a text is one word that may be short for a longer name."""
+    return bool(ABBREVIATION.fullmatch(text.strip()))
+
+
+def full_name(word: str, language: Optional[str]) -> Optional[str]:
+    """What a short word stands for, such as "uconn", or None: the title of the article it leads to."""
+    word, language = word.strip(), _site_language(language)
+    if not may_be_short(word):
+        return None
+
+    def find():
+        page = _page({'title': word, 'pageid': None}, language, 'info', redirects=1)
+        if page is None:
+            return None
+        title = '' if 'missing' in page else page.get('title', '').split(' (')[0]
+        # Standing for nothing is remembered too.
+        return title if title.lower() != word.lower() else ''
+
+    return get_or_fetch_cached('wikipedia_full_name_v1', language, word, fetch_fn=find, timeout=settings.WIKIPEDIA_DESC_CACHE_TIMEOUT) or None
 
 
 def _words_after(title: str, name: str) -> Optional[Set[str]]:
@@ -147,10 +171,13 @@ def _page(candidate: Dict[str, Any], language: str, props: str, **options) -> Op
     except Exception:
         logger.exception('Error fetching page %s', candidate)
         return None
+    return None if _is_list(page) else page
+
+
+def _is_list(page: Dict[str, Any]) -> bool:
     title = page.get('title', '').lower()
     # Wikipedia marks its lists of meanings the same way in every language.
-    is_list = 'disambiguation' in page.get('pageprops', {}) or any(kind in title for kind in LISTS)
-    return None if is_list else page
+    return 'disambiguation' in page.get('pageprops', {}) or any(kind in title for kind in LISTS)
 
 
 def _site_language(language: Optional[str]) -> str:

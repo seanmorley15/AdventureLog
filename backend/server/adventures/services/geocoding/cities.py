@@ -27,10 +27,16 @@ SIMILAR_NAME_KM = 15
 SIMILAR_ENOUGH = 0.8
 
 
-def _city_keys(name):
-    """What a city can be called: also "New York" for "New York City"."""
-    keys = name_keys(name)
-    return keys | {key.removesuffix("city") for key in keys if len(key) > 7}
+def _known_as(name, city, around):
+    """
+    Whether a city is known by a name, too.
+
+    "New York" is New York City, where "City" tells it from the state ``around`` it. Elsewhere that is
+    a guess: Mansfield is not Mansfield City, but Iligan is Iligan City. No ``around`` takes it.
+    """
+    keys, city_keys = name_keys(name), name_keys(city)
+    without = {key.removesuffix("city") for key in keys} & {key.removesuffix("city") for key in city_keys}
+    return bool(keys & city_keys or (without & set(map(normalize_name, around)) if around else without))
 
 
 def _cities_of(regions):
@@ -40,7 +46,7 @@ def _cities_of(regions):
 
 
 def _candidates(country_code, region_ids, lat, lon):
-    """(id, name, km away) of the cities of a country, or of some of its regions, near a point."""
+    """(id, name, km away, its region and country) of the cities of a country, or of some of its regions, near a point."""
     cities = City.objects.filter(region__country__country_code=country_code)
     if region_ids:
         cities = cities.filter(region_id__in=region_ids)
@@ -50,27 +56,30 @@ def _candidates(country_code, region_ids, lat, lon):
         degrees = SAME_NAME_KM / (111 * max(math.cos(math.radians(lat)), 0.1))
         cities = cities.filter(Q(coordinates__dwithin=(point, degrees)) | Q(coordinates=None))
     return [
-        (city_id, name, distance_km(lat, lon, at.y, at.x) if at and point else 0)
-        for city_id, name, at in cities.values_list("id", "name", "coordinates")
+        (city_id, name, distance_km(lat, lon, at.y, at.x) if at and point else 0, around)
+        for city_id, name, at, *around in cities.values_list(
+            "id", "name", "coordinates", "region__name", "region__country__name"
+        )
     ]
 
 
-def _named(value, cities, near_only=False):
+def _named(value, cities, near_only=False, guess=False):
     """The city called ``value``: written the same, then known by the same name, then nearly so."""
-    wanted, wanted_keys = normalize_name(value), _city_keys(value)
+    wanted = normalize_name(value)
     best = None
-    for city_id, name, km in cities:
+    for city_id, name, km, around in cities:
         key = normalize_name(name)
         if km > (SIMILAR_NAME_KM if near_only else SAME_NAME_KM):
             continue
         if key == wanted:
             rank = 0
-        elif wanted_keys & _city_keys(name):
+        elif _known_as(value, name, None if guess else around):
             rank = 1
         elif (
             not near_only
             and km <= SIMILAR_NAME_KM
             and min(len(key), len(wanted)) >= 5
+            and key.removesuffix("city") != wanted.removesuffix("city")
             and SequenceMatcher(None, key, wanted).ratio() >= SIMILAR_ENOUGH
         ):
             rank = 2
@@ -120,11 +129,15 @@ def find_city(address, country_code, regions, lat=None, lon=None):
         or (region_ids and has_point and first(
             settlements, _candidates(country_code, None, lat, lon), near_only=True
         ))
-        # A region that is a city: Tokyo's address names only the ward.
-        or first([region.name for region in regions], cities, near_only=True)
     )
+    guess = None if city_id else first(settlements, cities, guess=True)
+    if not (city_id or guess):
+        # A region that is a city: Tokyo's address names only the ward.
+        city_id = first([region.name for region in regions], cities, near_only=True)
     whole = bool(city_id)
     city_id = city_id or first([address.get(field) for field in DISTRICT_FIELDS], cities)
+    if not city_id:
+        city_id, whole = guess, bool(guess)
     if not city_id:
         return None, False
     return City.objects.select_related("region__country").get(id=city_id), whole

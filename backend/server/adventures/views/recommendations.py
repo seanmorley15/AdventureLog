@@ -9,6 +9,7 @@ from adventures.services.places import engine
 from adventures.services.places.categories import resolve_category_key
 from adventures.throttling import ExternalRecommendationsThrottle
 from adventures.utils.language import resolve_request_language
+from core.errors import ServiceError
 from core.exceptions import APIError
 from core.serializers import validated
 
@@ -39,7 +40,10 @@ class RecommendationsViewSet(viewsets.ViewSet):
         lang = resolve_request_language(request)
         lat, lon = params.get('lat'), params.get('lon')
         if lat is None or lon is None:
-            places = engine.search(params['location'], language=lang).places
+            answer = engine.search(params['location'], language=lang)
+            if answer.failed:
+                raise ServiceError('The search is not available right now.', code='upstream_error', status=503)
+            places = answer.places
             if not places or places[0].lat is None or places[0].lon is None:
                 raise APIError('That location could not be found.', code='location_not_found')
             lat, lon = places[0].lat, places[0].lon

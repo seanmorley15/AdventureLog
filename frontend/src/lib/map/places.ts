@@ -1,3 +1,5 @@
+import { get } from 'svelte/store';
+import { t } from 'svelte-i18n';
 import { apiErrorMessage } from '#lib/api/index.js';
 import type {
 	Category,
@@ -14,6 +16,8 @@ export type PlacesSearchMeta = {
 	provider_used?: string;
 	providers_attempted?: string[];
 	results: PlaceSearchResult[];
+	/** The same search with Enter may find more than while typing. */
+	more: boolean;
 };
 
 export function toPlaceResult(result: Record<string, unknown>): PlaceSearchResult {
@@ -61,15 +65,19 @@ export function providerLabel(provider?: string | null): string | null {
 	return known[(provider || '').trim().toLowerCase()] ?? (provider || null);
 }
 
-export async function searchPlaces(query: string): Promise<PlacesSearchMeta> {
-	const response = await fetch(`/api/places/search/?q=${encodeURIComponent(query)}`);
+/** `typing`: a quick search, made while someone types. */
+export async function searchPlaces(query: string, typing = false): Promise<PlacesSearchMeta> {
+	const params = new URLSearchParams({ q: query, ...(typing ? { typing: 'true' } : {}) });
+	const response = await fetch(`/api/places/search/?${params}`);
 	const payload = await response.json();
 	if (!response.ok) {
 		throw new Error(apiErrorMessage(payload, 'Place search failed'));
 	}
+	if (payload.failed) throw new Error(get(t)('map.search_error'));
 	return {
 		provider_used: payload.provider_used ?? undefined,
 		providers_attempted: payload.providers_attempted,
+		more: payload.more ?? false,
 		results: (payload.results ?? []).map((r: Record<string, unknown>) => toPlaceResult(r))
 	};
 }

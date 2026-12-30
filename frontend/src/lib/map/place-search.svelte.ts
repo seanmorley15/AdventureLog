@@ -36,11 +36,13 @@ export class PlaceSearch {
 	searching = $state(false);
 	/** The text was searched for, so no results means there are none. */
 	searched = $state(false);
-	/** The text that is only searched for when asked to, or empty. */
+	/** The text to search for with Enter: it was not yet, or only quickly, while typing. Or empty. */
 	waiting = $state('');
 	#timer: ReturnType<typeof setTimeout> | undefined;
 	// Only the latest search may answer.
 	#latest = 0;
+	// The search the results are for.
+	#found = '';
 
 	constructor() {
 		if (!browser) return;
@@ -60,23 +62,34 @@ export class PlaceSearch {
 		}
 		this.#supersede();
 		this.searching = true;
-		this.#timer = setTimeout(() => this.run(query), PAUSE);
+		this.#timer = setTimeout(() => this.#search(query, true), PAUSE);
 	}
 
 	/** Enter was pressed, or the button. */
 	async run(text = this.waiting) {
 		const query = text.trim();
 		if (query.length < MIN_PLACE_QUERY) return this.reset();
+		await this.#search(query);
+	}
+
+	async #search(query: string, typed = false) {
 		const mine = this.#supersede();
 		this.searching = true;
 		try {
-			const found = await searchPlaces(query);
+			const found = await searchPlaces(query, typed);
 			if (mine !== this.#latest) return;
 			this.results = found.results;
 			this.provider = found.provider_used ?? null;
+			this.#found = query;
+			if (found.more) {
+				this.waiting = query;
+				if (!typed) this.error = get(t)('search.better_matches_failed');
+			}
 		} catch (error) {
 			if (mine !== this.#latest) return;
-			this.results = [];
+			// The quick results for the same text are still good.
+			if (query !== this.#found) this.results = [];
+			this.waiting = query;
 			this.error = (error instanceof Error && error.message) || get(t)('map.search_error');
 		}
 		this.searching = false;
@@ -95,6 +108,7 @@ export class PlaceSearch {
 	reset() {
 		this.#supersede();
 		this.results = [];
+		this.#found = '';
 	}
 
 	#supersede(): number {

@@ -70,12 +70,16 @@ def without_repeats(places: List[Place]) -> List[Place]:
     The same name on the same spot once. Search is stricter than ``same_place``: someone who types
     "Louvre" is offered both the museum and the station next to it.
     """
-    first = {}
+    seen, kept = set(), []
     for place in places:
         name = (place.name or place.address or '').strip().lower()
         spot = tuple(value if value is None else round(value, 5) for value in (place.lat, place.lon))
-        first.setdefault((name, spot), place)
-    return list(first.values())
+        # Two sources may put the same object of the map at slightly different spots.
+        signs = {(name, spot), place.osm_id} - {None}
+        if not signs & seen:
+            kept.append(place)
+        seen |= signs
+    return kept
 
 
 def _words(name: Optional[str]) -> str:

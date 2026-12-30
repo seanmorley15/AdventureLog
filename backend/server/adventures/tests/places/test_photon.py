@@ -10,6 +10,7 @@ from adventures.providers import photon
 from adventures.services.places import engine
 from core.errors import ServiceError
 from core.geo import make_point
+from core.results import ProviderResult
 from core.testing import make_user
 from worldtravel.models import City, Country, Region
 
@@ -44,6 +45,7 @@ class PhotonTests(TestCase):
         self.get = self.enterContext(patch('requests.get', side_effect=self.answer))
         self.post = self.enterContext(patch('requests.post', side_effect=AssertionError('asked another service')))
         self.reply = Mock(status_code=200)
+        self.article = self.enterContext(patch('adventures.providers.wikipedia.fetch_page', return_value=None))
         self.found(feature(**EIFFEL_TOWER))
 
     def answer(self, url, **kwargs):
@@ -74,6 +76,43 @@ class PhotonTests(TestCase):
         # Photon refuses a language it does not know in the address, and copes with it in the header.
         self.assertEqual(call.kwargs['params'], {'q': 'eifel towr', 'limit': 20})
         self.assertEqual(call.kwargs['headers']['Accept-Language'], 'pt-BR')
+
+    def test_the_place_an_abbreviation_stands_for_is_on_top(self):
+        named = {'eiffel tower': 'Eiffel Tower', 'uconn': 'UConn Forest', 'university of connecticut': 'University of Connecticut'}
+
+        def answer(url, params, **kwargs):
+            self.found(feature(osm_type='W', osm_id=len(params['q']), name=named[params['q'].lower()]))
+            return self.reply
+
+        self.get.side_effect = answer
+        self.article.return_value = {'title': 'University of Connecticut', 'pageid': 1}
+        self.assertEqual([p.name for p in engine.search('uconn').places], ['University of Connecticut', 'UConn Forest'])
+        typed = engine.search('uconn', typing=True)
+        self.assertEqual(([p.name for p in typed.places], typed.more), (['UConn Forest'], True))
+        # What it leads to is another place, a list of meanings, or nothing.
+        named['university of connecticut'] = 'Connecticut Avenue'
+        for page in (
+            {'title': 'University of Connecticut'}, {'title': 'Uconn', 'missing': ''},
+            {'title': 'Connecticut Avenue', 'pageprops': {'disambiguation': ''}},
+        ):
+            cache.clear()
+            self.article.return_value = page
+            self.assertEqual([p.name for p in engine.search('uconn').places], ['UConn Forest'])
+        self.article.reset_mock()
+        engine.search('eiffel tower')
+        self.assertFalse(engine.search('eiffel tower', typing=True).more)
+        self.article.assert_not_called()
+
+    @override_settings(NOMINATIM_BASE_URL='http://nominatim')
+    def test_nominatim_beside_it_is_asked_on_enter_only(self):
+        full = {'osm_type': 'relation', 'osm_id': 1, 'name': 'University of Connecticut', 'lat': '41.8', 'lon': '-72.2'}
+        same = {'osm_type': 'way', 'osm_id': 5013364, 'name': 'Tour Eiffel', 'lat': '48.9', 'lon': '2.3'}
+        with patch('adventures.providers.nominatim.search_places', return_value=ProviderResult(data=[full, same])) as nominatim:
+            self.assertEqual(len(engine.search('uconn', typing=True).places), 1)
+            nominatim.assert_not_called()
+            found = engine.search('uconn')
+        self.assertEqual([p.name for p in found.places], ['University of Connecticut', 'Eiffel Tower'])
+        self.article.assert_not_called()
 
     def test_searching_for_coordinates_looks_at_the_point(self):
         [place] = engine.search('48.8584, 2.2945').places
@@ -175,3 +214,5 @@ class SearchAsYouTypeTests(TestCase):
                 self.assertIs(response.json()['search_as_you_type'], setting is not None)
                 self.assertIs(response.json()['photon'], setting == 'PHOTON_URL')
                 self.assertNotContains(response, 'example.org')
+        with override_settings(**{**off, 'NOMINATIM_BASE_URL': 'https://nominatim.openstreetmap.org/'}):
+            self.assertFalse(self.client.get('/api/integrations/').json()['search_as_you_type'])

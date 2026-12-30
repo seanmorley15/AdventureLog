@@ -27,7 +27,6 @@ from adventures.services.places import engine
 from adventures.services.places.photos import PHOTO_ERROR_MESSAGES, PhotoError, fetch_google_photo
 from adventures.throttling import ExternalGeocodeThrottle, ExternalWikipediaThrottle, PlacePhotoThrottle
 from adventures.utils.language import resolve_request_language
-from core.errors import ServiceError
 from core.exceptions import APIError
 from core.serializers import validated
 
@@ -42,7 +41,8 @@ class PlacesViewSet(viewsets.ViewSet):
     Lookups against the map and encyclopedia providers.
 
     Google is used when the server has a Google Maps API key, with OpenStreetMap as the
-    fallback. A server that is set to use Photon asks only Photon for searches and points.
+    fallback. A server that is set to use Photon asks Photon for searches and points, and
+    Nominatim beside it only when that is set too.
     Descriptions and pictures come from Wikipedia unless Google is asked for. Results are cached
     on the server.
     """
@@ -57,15 +57,17 @@ class PlacesViewSet(viewsets.ViewSet):
         Search for places
 
         Finds places by name or address, or what is at a `lat,lon` point. When every provider
-        fails the answer is still 200, with no results and a `warning`.
+        fails the answer is still 200, with no results, a `warning`, and `failed` set.
         """
-        query = validated(PlaceSearchQuerySerializer, request.query_params)['q']
-        found = engine.search(query, language=resolve_request_language(request))
+        params = validated(PlaceSearchQuerySerializer, request.query_params)
+        found = engine.search(params['q'], language=resolve_request_language(request), typing=params['typing'])
         body = {
             'count': len(found.places),
             'results': PlaceSearchResultSerializer(found.places, many=True).data,
             'provider_used': found.used,
             'providers_attempted': list(found.counts),
+            'failed': found.failed,
+            'more': found.more,
         }
         if not found.places:
             body['warning'] = found.warnings[0]
@@ -135,8 +137,6 @@ class PlacesViewSet(viewsets.ViewSet):
             page = engine.describe(
                 name, params.get('lang'), only=source, place_id=params.get('place_id'), code=params.get('code')
             )
-        except ServiceError as error:
-            raise APIError('Google Maps is not configured on this server.', code=error.code, status=error.status)
         except (requests.exceptions.RequestException, ValueError):
             logger.exception('Failed to fetch a description for %s', name)
             raise APIError('The description service could not be reached.', code='upstream_error', status=502)

@@ -112,9 +112,11 @@
 
 	{#if search.waiting}
 		<div class="mt-2"><SearchPlacesButton {search} /></div>
-	{:else if search.error}
+	{/if}
+	{#if search.error}
 		<p class="mt-2 text-sm text-error" role="alert">{search.error}</p>
-	{:else if search.results.length > 0}
+	{/if}
+	{#if search.results.length > 0}
 		<ul class="mt-2 max-h-72 divide-y divide-base-300/60 overflow-y-auto sm:max-h-80">
 			{#each search.results as result, index (index)}
 				<li>
@@ -139,9 +141,9 @@
 			{/each}
 		</ul>
 		{#if provider}<p class="mt-2 text-xs text-base-content/70">{provider}</p>{/if}
-	{:else if search.searched}
+	{:else if search.searched && !search.error}
 		<p class="mt-2 text-sm text-base-content/70" role="status">{$t('map.no_results')}</p>
-	{:else}
+	{:else if !search.waiting && !search.error}
 		{@render empty?.()}
 	{/if}
 </div>

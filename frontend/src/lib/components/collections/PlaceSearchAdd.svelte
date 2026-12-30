@@ -270,31 +270,31 @@
 		>
 			{#if search.waiting}
 				<li><SearchPlacesButton {search} /></li>
-			{:else if search.searching && search.results.length === 0}
+			{/if}
+			{#if search.searching && search.results.length === 0}
 				<li class="menu-disabled px-3 py-2 text-sm opacity-70">
 					{$t('collection.searching_places')}
 				</li>
 			{:else if search.error}
 				<li class="px-3 py-2 text-sm text-error">{search.error}</li>
-			{:else if search.results.length === 0}
+			{:else if search.searched && search.results.length === 0}
 				<li class="menu-disabled px-3 py-2 text-sm opacity-70">
 					{$t('collection.no_places_found')}
 				</li>
-			{:else}
-				{#each search.results as place (place.id)}
-					<li>
-						<button type="button" class="items-start gap-2 text-start" onclick={() => pick(place)}>
-							<MapMarker class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-							<span class="min-w-0">
-								<span class="block truncate font-medium">{place.name}</span>
-								{#if place.location}
-									<span class="block truncate text-xs opacity-70">{place.location}</span>
-								{/if}
-							</span>
-						</button>
-					</li>
-				{/each}
 			{/if}
+			{#each search.results as place (place.id)}
+				<li>
+					<button type="button" class="items-start gap-2 text-start" onclick={() => pick(place)}>
+						<MapMarker class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+						<span class="min-w-0">
+							<span class="block truncate font-medium">{place.name}</span>
+							{#if place.location}
+								<span class="block truncate text-xs opacity-70">{place.location}</span>
+							{/if}
+						</span>
+					</button>
+				</li>
+			{/each}
 		</ul>
 	{/if}
 

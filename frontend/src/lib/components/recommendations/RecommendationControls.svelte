@@ -117,7 +117,8 @@
 				<ul class="menu menu-sm w-full p-0">
 					{#if search.waiting}
 						<li><SearchPlacesButton {search} /></li>
-					{:else if search.error}
+					{/if}
+					{#if search.error}
 						<li class="px-3 py-2 text-xs text-error">{search.error}</li>
 					{:else if search.searched && !results.length}
 						<li class="px-3 py-2 text-xs opacity-70">{$t('collection.no_places_found')}</li>

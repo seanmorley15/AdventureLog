@@ -128,7 +128,9 @@
    "provider_used": "google",
    "providers_attempted": [
     "google"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -182,7 +184,9 @@
    "providers_attempted": [
     "google",
     "osm"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -326,7 +330,9 @@
    "providers_attempted": [
     "google",
     "osm"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -495,7 +501,9 @@
    "providers_attempted": [
     "google",
     "osm"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -637,7 +645,9 @@
    "providers_attempted": [
     "google",
     "osm"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -779,7 +789,9 @@
    "providers_attempted": [
     "google",
     "osm"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -941,7 +953,9 @@
    "providers_attempted": [
     "google",
     "osm"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -1082,7 +1096,9 @@
    "provider_used": "osm",
    "providers_attempted": [
     "osm"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -1212,7 +1228,9 @@
    "providers_attempted": [
     "google",
     "osm"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -1354,7 +1372,9 @@
    "providers_attempted": [
     "google",
     "osm"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -1396,6 +1416,8 @@
     "google",
     "osm"
    ],
+   "failed": true,
+   "more": false,
    "warning": "Google Maps service error"
   },
   "requests": [
@@ -2278,50 +2300,6 @@
     "our_user_agent": true,
     "timeout": [
      1,
-     5
-    ]
-   },
-   {
-    "request": "POST https://places.googleapis.com/v1/places:searchNearby",
-    "sent": {
-     "languageCode": "en-us",
-     "locationRestriction": {
-      "circle": {
-       "center": {
-        "latitude": 48.8606,
-        "longitude": 2.3376
-       },
-       "radius": 45.0
-      }
-     },
-     "maxResultCount": 20,
-     "rankPreference": "POPULARITY"
-    },
-    "fields": "b9fb1a9a",
-    "timeout": [
-     2,
-     5
-    ]
-   },
-   {
-    "request": "POST https://places.googleapis.com/v1/places:searchText",
-    "sent": {
-     "languageCode": "en-us",
-     "locationBias": {
-      "circle": {
-       "center": {
-        "latitude": 48.8606,
-        "longitude": 2.3376
-       },
-       "radius": 500.0
-      }
-     },
-     "maxResultCount": 5,
-     "textQuery": "Louvre Museum"
-    },
-    "fields": "b9fb1a9a",
-    "timeout": [
-     2,
      5
     ]
    }
@@ -6815,7 +6793,9 @@
    "providers_attempted": [
     "google",
     "osm"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -6937,7 +6917,9 @@
    "provider_used": "google",
    "providers_attempted": [
     "google"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -7091,7 +7073,9 @@
    "providers_attempted": [
     "google",
     "osm"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -7233,7 +7217,9 @@
    "providers_attempted": [
     "google",
     "osm"
-   ]
+   ],
+   "failed": false,
+   "more": false
   },
   "requests": [
    {
@@ -7796,7 +7782,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    },
    {
     "request": "GET https://en.wikipedia.org/w/api.php",
@@ -7813,7 +7802,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
@@ -7844,7 +7836,10 @@
     },
     "language": "de",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    },
    {
     "request": "GET https://de.wikipedia.org/w/api.php",
@@ -7861,7 +7856,10 @@
     },
     "language": "de",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
@@ -7886,7 +7884,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    },
    {
     "request": "GET https://en.wikipedia.org/w/api.php",
@@ -7903,7 +7904,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
@@ -7928,7 +7932,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
@@ -8024,10 +8031,10 @@
   ]
  },
  "description_google_down": {
-  "status": 404,
+  "status": 502,
   "body": {
-   "detail": "No description found.",
-   "code": "not_found"
+   "detail": "Google Maps could not be reached.",
+   "code": "upstream_error"
   },
   "requests": [
    {
@@ -8043,7 +8050,7 @@
  "description_google_without_key": {
   "status": 503,
   "body": {
-   "detail": "Google Maps is not configured on this server.",
+   "detail": "Google Maps is not configured.",
    "code": "not_configured"
   },
   "requests": []
@@ -8074,24 +8081,12 @@
     "sent": {
      "action": "query",
      "format": "json",
-     "list": "search",
+     "generator": "search",
+     "gsrlimit": 10,
+     "gsrsearch": "Louvre Museum",
+     "gsrwhat": "text",
      "origin": "*",
-     "srlimit": 10,
-     "srsearch": "Louvre Museum",
-     "srwhat": "text",
-     "utf8": 1
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "format": "json",
-     "origin": "*",
-     "pageids": 1,
+     "pilimit": 10,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
      "ppprop": "disambiguation",
@@ -8099,55 +8094,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "format": "json",
-     "origin": "*",
-     "pageids": 2,
-     "piprop": "original|thumbnail",
-     "pithumbsize": 640,
-     "ppprop": "disambiguation",
-     "prop": "pageimages|pageprops"
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "format": "json",
-     "origin": "*",
-     "pageids": 4,
-     "piprop": "original|thumbnail",
-     "pithumbsize": 640,
-     "ppprop": "disambiguation",
-     "prop": "pageimages|pageprops"
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "format": "json",
-     "origin": "*",
-     "pageids": 3,
-     "piprop": "original|thumbnail",
-     "pithumbsize": 640,
-     "ppprop": "disambiguation",
-     "prop": "pageimages|pageprops"
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
@@ -8177,24 +8127,12 @@
     "sent": {
      "action": "query",
      "format": "json",
-     "list": "search",
+     "generator": "search",
+     "gsrlimit": 10,
+     "gsrsearch": "Louvre Museum",
+     "gsrwhat": "text",
      "origin": "*",
-     "srlimit": 10,
-     "srsearch": "Louvre Museum",
-     "srwhat": "text",
-     "utf8": 1
-    },
-    "language": "de",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://de.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "format": "json",
-     "origin": "*",
-     "pageids": 1,
+     "pilimit": 10,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
      "ppprop": "disambiguation",
@@ -8202,55 +8140,10 @@
     },
     "language": "de",
     "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://de.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "format": "json",
-     "origin": "*",
-     "pageids": 2,
-     "piprop": "original|thumbnail",
-     "pithumbsize": 640,
-     "ppprop": "disambiguation",
-     "prop": "pageimages|pageprops"
-    },
-    "language": "de",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://de.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "format": "json",
-     "origin": "*",
-     "pageids": 4,
-     "piprop": "original|thumbnail",
-     "pithumbsize": 640,
-     "ppprop": "disambiguation",
-     "prop": "pageimages|pageprops"
-    },
-    "language": "de",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://de.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "format": "json",
-     "origin": "*",
-     "pageids": 3,
-     "piprop": "original|thumbnail",
-     "pithumbsize": 640,
-     "ppprop": "disambiguation",
-     "prop": "pageimages|pageprops"
-    },
-    "language": "de",
-    "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
@@ -8266,40 +8159,45 @@
     "sent": {
      "action": "query",
      "format": "json",
-     "list": "search",
+     "generator": "search",
+     "gsrlimit": 10,
+     "gsrsearch": "Louvre Museum",
+     "gsrwhat": "text",
      "origin": "*",
-     "srlimit": 10,
-     "srsearch": "Louvre Museum",
-     "srwhat": "text",
-     "utf8": 1
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "format": "json",
-     "origin": "*",
+     "pilimit": 10,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
      "ppprop": "disambiguation",
-     "prop": "pageimages|pageprops",
-     "titles": "Louvre Museum"
+     "prop": "pageimages|pageprops"
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
  "images_down": {
-  "status": 502,
+  "status": 200,
   "body": {
-   "detail": "Wikipedia could not be reached.",
-   "code": "upstream_error"
+   "images": [
+    {
+     "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/louvre.jpg",
+     "width": 4000,
+     "height": 3000,
+     "title": "Louvre Museum",
+     "type": "original"
+    },
+    {
+     "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/palace.png",
+     "width": 640,
+     "height": 400,
+     "title": "Louvre Palace",
+     "type": "thumbnail"
+    }
+   ]
   },
   "requests": [
    {
@@ -8307,16 +8205,23 @@
     "sent": {
      "action": "query",
      "format": "json",
-     "list": "search",
+     "generator": "search",
+     "gsrlimit": 10,
+     "gsrsearch": "Louvre Museum",
+     "gsrwhat": "text",
      "origin": "*",
-     "srlimit": 10,
-     "srsearch": "Louvre Museum",
-     "srwhat": "text",
-     "utf8": 1
+     "pilimit": 10,
+     "piprop": "original|thumbnail",
+     "pithumbsize": 640,
+     "ppprop": "disambiguation",
+     "prop": "pageimages|pageprops"
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
@@ -10173,7 +10078,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    },
    {
     "request": "GET https://en.wikipedia.org/w/api.php",
@@ -10190,7 +10098,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    },
    {
     "request": "GET https://en.wikipedia.org/w/api.php",
@@ -10207,7 +10118,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
@@ -10232,7 +10146,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    },
    {
     "request": "GET https://en.wikipedia.org/w/api.php",
@@ -10249,7 +10166,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
@@ -10274,7 +10194,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    },
    {
     "request": "GET https://en.wikipedia.org/w/api.php",
@@ -10291,7 +10214,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
@@ -10420,7 +10346,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
@@ -10481,7 +10410,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
@@ -10542,7 +10474,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  },
@@ -10595,10 +10530,10 @@
   ]
  },
  "images_page_down": {
-  "status": 404,
+  "status": 502,
   "body": {
-   "detail": "No pictures found.",
-   "code": "not_found"
+   "detail": "Wikipedia could not be reached.",
+   "code": "upstream_error"
   },
   "requests": [
    {
@@ -10606,24 +10541,12 @@
     "sent": {
      "action": "query",
      "format": "json",
-     "list": "search",
+     "generator": "search",
+     "gsrlimit": 10,
+     "gsrsearch": "Louvre Museum",
+     "gsrwhat": "text",
      "origin": "*",
-     "srlimit": 10,
-     "srsearch": "Louvre Museum",
-     "srwhat": "text",
-     "utf8": 1
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "format": "json",
-     "origin": "*",
-     "pageids": 1,
+     "pilimit": 10,
      "piprop": "original|thumbnail",
      "pithumbsize": 640,
      "ppprop": "disambiguation",
@@ -10631,55 +10554,10 @@
     },
     "language": "en",
     "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "format": "json",
-     "origin": "*",
-     "pageids": 2,
-     "piprop": "original|thumbnail",
-     "pithumbsize": 640,
-     "ppprop": "disambiguation",
-     "prop": "pageimages|pageprops"
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "format": "json",
-     "origin": "*",
-     "pageids": 4,
-     "piprop": "original|thumbnail",
-     "pithumbsize": 640,
-     "ppprop": "disambiguation",
-     "prop": "pageimages|pageprops"
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
-   },
-   {
-    "request": "GET https://en.wikipedia.org/w/api.php",
-    "sent": {
-     "action": "query",
-     "format": "json",
-     "origin": "*",
-     "pageids": 3,
-     "piprop": "original|thumbnail",
-     "pithumbsize": 640,
-     "ppprop": "disambiguation",
-     "prop": "pageimages|pageprops"
-    },
-    "language": "en",
-    "our_user_agent": true,
-    "timeout": 10
+    "timeout": [
+     2,
+     5
+    ]
    }
   ]
  }

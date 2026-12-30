@@ -5,8 +5,8 @@ const searches: string[] = [];
 let allowed = true;
 let answer: (url: string) => Response | Promise<Response>;
 
-function found(name: string) {
-	return Response.json({ provider_used: 'osm', results: [{ name, lat: 1, lon: 2 }] });
+function found(name: string, more = false) {
+	return Response.json({ provider_used: 'osm', results: [{ name, lat: 1, lon: 2 }], more });
 }
 
 beforeEach(() => {
@@ -50,6 +50,57 @@ describe('PlaceSearch', () => {
 		await vi.waitFor(() => expect(search.searched).toBe(true));
 		search.type('pa');
 		expect([search.results.length, search.searched]).toEqual([0, false]);
+	});
+
+	it('is quick while typing, and offers the thorough search of Enter', async () => {
+		typing.searches = true;
+		const urls: string[] = [];
+		answer = (url) => {
+			urls.push(url);
+			return url.includes('typing=true') ? found('UConn Forest', true) : found('University');
+		};
+		const search = new PlaceSearch();
+		search.type('uconn');
+		await vi.advanceTimersByTimeAsync(300);
+		await vi.waitFor(() => expect(search.results[0].name).toBe('UConn Forest'));
+		expect(search.waiting).toBe('uconn');
+		await search.run();
+		expect([search.results[0].name, search.waiting]).toEqual(['University', '']);
+		expect(urls.map((url) => url.includes('typing=true'))).toEqual([true, false]);
+	});
+
+	it('keeps the quick results when better ones cannot be loaded', async () => {
+		typing.searches = true;
+		answer = () => found('UConn Forest', true);
+		const search = new PlaceSearch();
+		search.type('uconn');
+		await vi.advanceTimersByTimeAsync(300);
+		await vi.waitFor(() => expect(search.results).toHaveLength(1));
+		expect(search.error).toBeNull();
+		// Only the second provider is down, and then the whole search.
+		for (const failing of [
+			found('UConn Forest', true),
+			Response.json({ results: [], failed: true })
+		]) {
+			answer = () => failing;
+			await search.run();
+			expect([search.results[0]?.name, search.waiting]).toEqual(['UConn Forest', 'uconn']);
+			expect(search.error).toBeTruthy();
+		}
+		// Not for another text.
+		answer = () => Response.json({ results: [], failed: true });
+		await search.run('paris');
+		expect(search.results).toEqual([]);
+	});
+
+	it('tells an outage from nothing found', async () => {
+		answer = () => Response.json({ results: [], failed: true });
+		const search = new PlaceSearch();
+		await search.run('paris');
+		expect(search.error).toBeTruthy();
+		answer = () => Response.json({ results: [], failed: false });
+		await search.run('paris');
+		expect([search.error, search.searched]).toEqual([null, true]);
 	});
 
 	it('shows only the answer to the latest search', async () => {

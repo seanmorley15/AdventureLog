@@ -20,7 +20,7 @@ class EngineTestCase(SimpleTestCase):
     def setUp(self):
         self.first, self.second = (
             SimpleNamespace(
-                NAME=name, LABEL=name.title(), MAX_RADIUS_M=10000,
+                NAME=name, LABEL=name.title(), MAX_RADIUS_M=10000, THOROUGH=True,
                 search=Mock(return_value=ProviderResult(data=[])), nearby=Mock(return_value=ProviderResult(data=[])),
                 at=Mock(return_value=None), details=Mock(return_value=None), address=Mock(return_value=None),
             )
@@ -114,7 +114,42 @@ class SearchTests(EngineTestCase):
 
         found = engine.search('diner')
 
-        self.assertEqual((found.places, found.used, found.warnings[0]), ([], None, 'down'))
+        self.assertEqual((found.places, found.used, found.warnings[0], found.failed), ([], None, 'down', True))
+
+    def test_nothing_found_is_a_failure_only_when_someone_did_not_answer(self):
+        self.assertFalse(engine.search('diner').failed)
+        self.first.search.return_value = ProviderResult(error='down')
+        self.assertTrue(engine.search('diner').failed)
+
+    def test_only_the_first_source_is_asked_while_typing(self):
+        self.second.search.return_value = ProviderResult(data=[place('second')])
+
+        typed, entered = engine.search('diner', typing=True), engine.search('diner')
+
+        self.assertEqual((typed.places, typed.more), ([], True))
+        self.assertEqual((len(entered.places), entered.more), (1, False))
+        # Enter would ask nobody else, so nothing more is promised.
+        self.first.search.return_value = ProviderResult(
+            data=[place('first', f'Diner {i}', i, rating=4.5, review_count=200) for i in range(3)]
+        )
+        self.assertFalse(engine.search('diner', typing=True).more)
+
+    def test_a_first_source_that_is_not_thorough_gets_the_best_of_the_second_on_top(self):
+        self.first.THOROUGH = False
+        quick = [place('first', f'UConn {i}', i) for i in range(5)]
+        full = [place('second', 'University of Connecticut', 7), place('second', 'University Road', 8)]
+        self.first.search.return_value = ProviderResult(data=quick)
+        self.second.search.return_value = ProviderResult(data=full)
+
+        self.assertEqual(engine.search('uconn').places, [full[0], *quick, full[1]])
+        self.assertEqual(engine.search('uconn', typing=True).places, quick)
+        self.assertEqual(engine.search('uconn').used, 'first')
+        self.second.search.return_value = ProviderResult(error='down')
+        kept = engine.search('uconn')
+        self.assertEqual((kept.places, kept.failed, kept.more), (quick, False, True))
+        self.first.search.return_value = ProviderResult(error='down')
+        self.second.search.return_value = ProviderResult(data=full)
+        self.assertEqual(engine.search('uconn').used, 'second')
 
 
 class SourceWithoutALookupTests(EngineTestCase):

@@ -153,6 +153,9 @@
 							if (mode === 'places' && search.results.length) showDropdown = true;
 						}}
 					/>
+					{#if search.searching}
+						<span class="loading loading-spinner loading-xs shrink-0"></span>
+					{/if}
 					{#if query}
 						<button
 							type="button"
@@ -184,29 +187,28 @@
 						{:else if mode === 'places'}
 							{#if search.waiting}
 								<li><SearchPlacesButton {search} /></li>
-							{:else if search.searching}
+							{/if}
+							{#if search.searching && search.results.length === 0}
 								<li class="px-3 py-2 text-sm text-base-content/70">
-									<span class="loading loading-spinner loading-xs"></span>
 									{$t('map.searching')}
 								</li>
 							{:else if search.error}
 								<li class="px-3 py-2 text-sm text-error">{search.error}</li>
 							{:else if search.searched && search.results.length === 0}
 								<li class="px-3 py-2 text-sm text-base-content/70">{$t('map.no_results')}</li>
-							{:else}
-								{#each search.results as place (place.id)}
-									<li>
-										<button type="button" onclick={() => selectPlace(place)}>
-											<div class="flex flex-col items-start min-w-0">
-												<span class="font-medium truncate w-full">{place.name}</span>
-												<span class="text-xs text-base-content/70 truncate w-full"
-													>{place.location}</span
-												>
-											</div>
-										</button>
-									</li>
-								{/each}
 							{/if}
+							{#each search.results as place (place.id)}
+								<li>
+									<button type="button" onclick={() => selectPlace(place)}>
+										<div class="flex flex-col items-start min-w-0">
+											<span class="font-medium truncate w-full">{place.name}</span>
+											<span class="text-xs text-base-content/70 truncate w-full"
+												>{place.location}</span
+											>
+										</div>
+									</button>
+								</li>
+							{/each}
 						{/if}
 					</ul>
 				{/if}

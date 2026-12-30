@@ -1181,6 +1181,8 @@
 		"failed": "Die Suche hat nicht funktioniert. Versuch es noch einmal.",
 		"nothing_in_log": "Nichts in deinem Logbuch passt zu „{query}“.",
 		"no_places": "Keine Orte passen zu „{query}“.",
+		"better_matches_failed": "Bessere Treffer konnten nicht geladen werden.",
+		"better_matches_for": "Bessere Treffer für „{query}“ suchen",
 		"search_places_for": "Orte für „{query}“ suchen",
 		"shared": "Geteilt",
 		"field_placeholder": "Dein Logbuch durchsuchen",

@@ -33,6 +33,10 @@ class PlaceSearchQuerySerializer(LanguageQuerySerializer):
     q = serializers.CharField(
         help_text='What to look for: a name or address, or `lat,lon` to find what is at a point.'
     )
+    typing = serializers.BooleanField(
+        required=False, default=False,
+        help_text='Set it for a search made while someone types: quick, from the preferred provider alone.',
+    )
 
 
 class PlaceSearchResultSerializer(serializers.Serializer):
@@ -70,8 +74,10 @@ class PlaceSearchResponseSerializer(serializers.Serializer):
     provider_used = serializers.CharField(allow_null=True, help_text='The provider whose results were returned.')
     providers_attempted = serializers.ListField(child=serializers.CharField())
     warning = serializers.CharField(
-        required=False, help_text='Present when every provider failed; `results` is then empty.'
+        required=False, help_text='Present when `results` is empty: why.'
     )
+    failed = serializers.BooleanField(help_text='`results` is empty and a provider did not answer, so there may be something to find.')
+    more = serializers.BooleanField(help_text='Searching again without `typing` may find more.')
 
 
 class PlaceDetailsQuerySerializer(LanguageQuerySerializer):

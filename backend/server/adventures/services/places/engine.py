@@ -8,13 +8,13 @@ in ``ranking``. The world data a point is matched to is not theirs: ``geocoding`
 
 import logging
 from dataclasses import replace
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from adventures.services.geocoding.matching import extract_iso_code
 from adventures.services.places import descriptions
 from adventures.services.places.categories import get_category
 from adventures.services.places.enrich import enrich
-from adventures.services.places.matching import coordinates, merge, namesake, without_repeats
+from adventures.services.places.matching import coordinates, merge, namesake, normalize_name, without_repeats
 from adventures.services.places.model import Place, Result
 from adventures.services.places.ranking import best_first, best_known, relevance
 from adventures.services.places.sources import active_sources, geocoders
@@ -34,10 +34,16 @@ RELEVANT = 1.5
 ALIKE = 0.15
 
 
-def search(query: str, language: Optional[str] = None) -> Result:
-    """Places by name or address, from the source whose answers fit best, or from several that fit alike."""
-    found, errors = {}, []
-    for source in geocoders():
+def search(query: str, language: Optional[str] = None, typing: bool = False) -> Result:
+    """
+    Places by name or address.
+
+    While ``typing`` only the preferred source is asked, which is quick. Otherwise the next ones are
+    too when it failed, found little, or is not ``THOROUGH``.
+    """
+    first, *others = geocoders()
+    found, errors, enough = {}, [], False
+    for source in [first] if typing else [first, *others]:
         answer = source.search(query, SEARCH_LIMIT, language)
         if answer is None:
             continue
@@ -45,21 +51,55 @@ def search(query: str, language: Optional[str] = None) -> Result:
         if answer.error:
             errors.append(answer.error)
         if (
-            len(places) >= ENOUGH_FOUND
+            source.THOROUGH
+            and len(places) >= ENOUGH_FOUND
             and relevance(places, query) >= RELEVANT
             and not coordinates(query)
         ):
+            enough = True
             break
 
-    counts = {name: len(places) for name, places in found.items()}
+    if first.THOROUGH:
+        places, used = _best_fitting(found, query)
+    else:
+        quick = found.pop(first.NAME, [])
+        other = [place for places in found.values() for place in places]
+        if not (typing or others or errors):
+            other = _by_full_name(first, query, language)
+        # What a thorough search finds best is on top, even if its name is unlike the text: "uconn".
+        places = other[:1] + quick + other[1:]
+        found = {first.NAME: quick, **found}
+        used = next((name for name, given in found.items() if given), first.NAME)
+    if typing:
+        more = not enough and bool(others or not first.THOROUGH and descriptions.may_be_short(query))
+    else:
+        # The preferred source's places are shown, but the one asked after it failed.
+        more = bool(errors and found.get(first.NAME))
+    return Result(
+        without_repeats(places)[:SEARCH_LIMIT],
+        {name: len(places) for name, places in found.items()},
+        errors if places or errors else ['No locations found for the given query.'],
+        used=used if places else None,
+        failed=bool(errors) and not places,
+        more=more,
+    )
+
+
+def _best_fitting(found: Dict[str, List[Place]], query: str) -> Tuple[List[Place], Optional[str]]:
+    """The places of the source whose answers fit a search best, or of several that fit alike."""
     fit = {name: relevance(places, query) for name, places in found.items() if places}
     if not fit:
-        return Result([], counts, errors or ['No locations found for the given query.'])
+        return [], None
     best = max(fit.values())
     shown = [name for name in fit if best - fit[name] <= ALIKE * max(best, 0.1)]
-    # One source may repeat itself too: Photon lists a fountain as a fountain and as water.
-    places = without_repeats([place for name in shown for place in found[name]])
-    return Result(places[:SEARCH_LIMIT], counts, errors, used=shown[0] if len(shown) == 1 else 'mixed')
+    return [place for name in shown for place in found[name]], shown[0] if len(shown) == 1 else 'mixed'
+
+
+def _by_full_name(source, query: str, language: Optional[str]) -> List[Place]:
+    """The place an abbreviation stands for, if there is one of exactly that name."""
+    name = descriptions.full_name(query, language)
+    places = source.search(name, 1, language).data if name else None
+    return [place for place in places or [] if normalize_name(place.name) == normalize_name(name)]
 
 
 def nearby(
@@ -106,7 +146,10 @@ def nearby(
     return Result(merged[:limit], counts, warnings, repeated=len(found) - len(merged))
 
 
-def at(lat: float, lon: float, clicked: Optional[Place] = None, language: Optional[str] = None) -> Optional[Place]:
+def at(
+    lat: float, lon: float, clicked: Optional[Place] = None, language: Optional[str] = None,
+    sources: Optional[list] = None,
+) -> Optional[Place]:
     """
     The place at a point, or None.
 
@@ -114,7 +157,7 @@ def at(lat: float, lon: float, clicked: Optional[Place] = None, language: Option
     a place of that name there adds the photos; the same name elsewhere is another place. On a spot
     where the map has nothing, the best-known place is taken.
     """
-    for source in geocoders():
+    for source in geocoders() if sources is None else sources:
         around = source.at(lat, lon, language)
         if around is None:
             continue
@@ -142,7 +185,7 @@ def locate(
     One that does not settle the city is followed by the next, and last by the names used locally
     ("Köln" where the data has no "Cologne").
     """
-    areas, answered, clicked = [], [], None
+    areas, answered, failed, clicked = [], [], [], None
 
     def match(source, address):
         area = extract_iso_code(user, {'address': address.parts, 'location_name': address.name}, lat=lat, lon=lon)
@@ -156,7 +199,10 @@ def locate(
         if city_is_known() and (clicked or not with_place):
             break
         answer = source.address(lat, lon, language)
-        if answer is None or answer.error:
+        if answer is None:
+            continue
+        if answer.error:
+            failed.append(source)
             continue
         answered.append(source)
         clicked = clicked or answer.data.place
@@ -178,7 +224,9 @@ def locate(
     exactness = ('whole_city', 'city_id', 'region_id', 'country_id')
     area = max(areas, key=lambda area: [bool(area.get(part)) for part in exactness])
     area.pop('whole_city', None)
-    area['place'] = at(lat, lon, clicked, language) if with_place else None
+    # One that just failed is not kept waiting for again.
+    working = [source for source in geocoders() if source not in failed]
+    area['place'] = at(lat, lon, clicked, language, working) if with_place else None
     if area['place']:
         area['location_name'] = area['place'].name
     return area
@@ -191,7 +239,7 @@ def details(
     What is known about one place, or None, given one of its ids.
 
     With an ``osm_id`` its own Wikipedia article describes it, if it has one. A ``place_id`` does not
-    tell which article that is: ``name`` finds it, and a place without a description is not an answer.
+    tell which article that is: ``name`` finds it.
     """
     if osm_id:
         [source] = active_sources('osm')
@@ -200,14 +248,10 @@ def details(
             enrich([place])
             descriptions.add_article(place, language)
         return place
-    place = Place()
-    for source in active_sources():
-        known = source.details(place_id)
-        if known:
-            place = known
-            break
+    known = next(filter(None, (source.details(place_id) for source in active_sources())), None)
+    place = known or Place()
     descriptions.add_background(place, name, language)
-    return place if place.description else None
+    return place if known or place.description else None
 
 
 def describe(

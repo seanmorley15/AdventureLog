@@ -33,6 +33,8 @@
 	let loading = $state(false);
 	/** Places are only searched for when asked to: with Enter, or the button. */
 	let waiting = $state(false);
+	/** They were searched for while typing, and asking for it may find more. */
+	let more = $state(false);
 	let failed = $state('');
 	/** What was found, and for which search: shown until the next answer comes. */
 	let found = $state<{ tab: SearchTab; term: string; entries: SearchEntry[] } | null>(null);
@@ -60,6 +62,7 @@
 		selected = 0;
 		found = null;
 		waiting = false;
+		more = false;
 		failed = '';
 		recent = getRecentSearches();
 		void askAboutTyping();
@@ -77,16 +80,24 @@
 	}
 
 	let request = 0;
-	const lookUp = debounce(async (wanted: string, where: SearchTab, id: number) => {
+	const lookUp = debounce(async (wanted: string, where: SearchTab, id: number, typed: boolean) => {
 		if (id !== request) return;
 		try {
-			const entries =
+			const answer =
 				where === 'log'
-					? (await searchApp(wanted, { limit: 8 })).results.map(hitEntry)
-					: (await searchPlaces(wanted)).results.map(placeEntry);
-			if (id === request) found = { tab: where, term: wanted, entries };
+					? { entries: (await searchApp(wanted, { limit: 8 })).results.map(hitEntry), more: false }
+					: await searchPlaces(wanted, typed).then(({ results, more }) => ({
+							entries: results.map(placeEntry),
+							more
+						}));
+			if (id !== request) return;
+			found = { tab: where, term: wanted, entries: answer.entries };
+			more = answer.more;
+			if (more && !typed) failed = $t('search.better_matches_failed');
 		} catch (error) {
-			if (id === request) failed = (error as Error).message || $t('search.failed');
+			if (id !== request) return;
+			if (found?.tab !== where || found.term !== wanted) found = null;
+			failed = (error as Error).message || $t('search.failed');
 		} finally {
 			if (id === request) loading = false;
 		}
@@ -97,10 +108,11 @@
 		const id = ++request;
 		selected = 0;
 		failed = '';
+		more = false;
 		const enough = term.length >= MIN[tab];
 		waiting = enough && tab === 'places' && !now && !typing.searches;
 		loading = enough && !waiting;
-		if (loading) lookUp(term, tab, id);
+		if (loading) lookUp(term, tab, id, !now);
 		else found = null;
 	}
 
@@ -131,7 +143,7 @@
 		if (event.key === 'ArrowDown') void move(1);
 		else if (event.key === 'ArrowUp') void move(-1);
 		else if (event.key === 'Enter' && !event.isComposing) {
-			if (waiting || (failed && tab === 'places')) search(true);
+			if (waiting || (tab === 'places' && (failed || more) && !entries.length)) search(true);
 			else list?.querySelector<HTMLElement>('[aria-selected="true"]')?.click();
 		} else return;
 		event.preventDefault();
@@ -225,6 +237,23 @@
 			</div>
 
 			<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 sm:min-h-72">
+				{#if failed}
+					<p class="px-4 pt-3 text-center text-error" role="alert">{failed}</p>
+				{/if}
+				{#if waiting || (more && !nothing)}
+					<div class="px-4 text-center {more ? 'py-3' : 'py-8'}">
+						<button
+							type="button"
+							class="btn h-auto max-w-full py-2 btn-outline"
+							onmousedown={(event) => event.preventDefault()}
+							onclick={() => search(true)}
+						>
+							{$t(more ? 'search.better_matches_for' : 'search.search_places_for', {
+								values: { query: term }
+							})}
+						</button>
+					</div>
+				{/if}
 				<div
 					bind:this={list}
 					id="{uid}-list"
@@ -259,27 +288,14 @@
 						</button>
 					{/each}
 				{/if}
-				{#if waiting}
-					<div class="px-4 py-8 text-center">
-						<button
-							type="button"
-							class="btn h-auto max-w-full py-2 btn-outline"
-							onmousedown={(event) => event.preventDefault()}
-							onclick={() => search(true)}
-						>
-							{$t('search.search_places_for', { values: { query: term } })}
-						</button>
-					</div>
-				{:else if failed}
-					<p class="px-4 py-8 text-center text-error" role="alert">{failed}</p>
-				{:else if nothing}
+				{#if nothing}
 					<div class="px-4 py-8 text-center" role="status">
 						<p class="wrap-anywhere text-base-content/70">
 							{$t(tab === 'log' ? 'search.nothing_in_log' : 'search.no_places', {
 								values: { query: term }
 							})}
 						</p>
-						{#if tab === 'log' && term.length >= MIN.places}
+						{#if more || (tab === 'log' && term.length >= MIN.places)}
 							<button
 								type="button"
 								class="btn mt-3 h-auto max-w-full py-2 btn-outline"

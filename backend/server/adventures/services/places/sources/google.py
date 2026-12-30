@@ -11,11 +11,13 @@ from adventures.services.places.descriptions import add_section
 from adventures.services.places.matching import normalize_name
 from adventures.services.places.model import Address, Place
 from adventures.services.places.photos import proxy_photo_url
+from core.errors import ServiceError
 from core.results import ProviderResult
 
 NAME = 'google'
 LABEL = 'Google Places'
 MAX_RADIUS_M = 50000
+THOROUGH = True
 
 PRICE_LEVELS = {
     'PRICE_LEVEL_FREE': 0,
@@ -60,6 +62,7 @@ BEST_NAMED = (
 EXACT_AS_A_STREET = {
     'street_address', 'route', 'premise', 'subpremise', 'establishment', 'point_of_interest', 'intersection',
 }
+DOWN = 'Google Maps could not be reached.'
 MIN_RATING = 3.0
 MIN_REVIEWS_FOR_RATING_FILTER = 10
 
@@ -107,10 +110,17 @@ def details(place_id: str) -> Optional[Place]:
 
 def describe(name: str, place_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """What Google says of a place, given its id or found by its name. Never what it says of another."""
-    place = details(place_id) if place_id else _named(name)
+    place = _described(place_id) if place_id else _named(name)
     if not (place and place.description):
         return None
     return {'extract': place.description, 'title': place.name or None, 'source': NAME}
+
+
+def _described(place_id: str) -> Place:
+    place = details(place_id)
+    if place is None:
+        raise ServiceError(DOWN, code='upstream_error', status=502)
+    return place
 
 
 def _named(name: str) -> Optional[Place]:
@@ -123,6 +133,8 @@ def _named(name: str) -> Optional[Place]:
         return set(normalize_name(text).split())
 
     answer = google.search_places(name, settings.GOOGLE_MAPS_API_KEY, max_results=8)
+    if answer.error:
+        raise ServiceError(DOWN, code='upstream_error', status=502)
     places = [place for place in map(_place, answer.data or []) if words(place.name)]
     exact = [place for place in places if normalize_name(place.name) == normalize_name(name)]
     found = exact or [place for place in places if words(place.name) ^ words(name) <= words(place.address)]
@@ -130,7 +142,7 @@ def _named(name: str) -> Optional[Place]:
         return None
     [place] = found
     if not place.description:
-        return details(place.place_id) if place.place_id else None
+        return _described(place.place_id) if place.place_id else None
     place.description = add_section(None, 'About', place.description)
     return place
 

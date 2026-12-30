@@ -11154,7 +11154,7 @@ paths:
       operationId: places_search
       description: |-
         Finds places by name or address, or what is at a `lat,lon` point. When every provider
-        fails the answer is still 200, with no results and a `warning`.
+        fails the answer is still 200, with no results, a `warning`, and `failed` set.
       summary: Search for places
       parameters:
       - in: query
@@ -11172,6 +11172,13 @@ paths:
         description: 'What to look for: a name or address, or `lat,lon` to find what
           is at a point.'
         required: true
+      - in: query
+        name: typing
+        schema:
+          type: boolean
+          default: false
+        description: 'Set it for a search made while someone types: quick, from the
+          preferred provider alone.'
       tags:
       - Places
       security:
@@ -21399,9 +21406,18 @@ components:
             type: string
         warning:
           type: string
-          description: Present when every provider failed; `results` is then empty.
+          description: 'Present when `results` is empty: why.'
+        failed:
+          type: boolean
+          description: '`results` is empty and a provider did not answer, so there
+            may be something to find.'
+        more:
+          type: boolean
+          description: Searching again without `typing` may find more.
       required:
       - count
+      - failed
+      - more
       - provider_used
       - providers_attempted
       - results

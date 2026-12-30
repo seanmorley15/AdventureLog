@@ -88,14 +88,18 @@ def _action_api(language: str, **params) -> Dict:
             'User-Agent': settings.EXTERNAL_USER_AGENT, 'Accept-Language': language, 'Accept': 'application/json',
         },
         params={'origin': '*', 'action': 'query', 'format': 'json', **params},
-        timeout=10,
+        timeout=(2, 5),
     )
     response.raise_for_status()
     return response.json().get('query', {})
 
 
-def find_pages(term: str, language: str) -> List[Dict]:
-    """Up to ten pages a search finds, by title and pageid, those with the most alike titles first."""
+def find_pages(term: str, language: str, props: Optional[str] = None, **options) -> List[Dict]:
+    """
+    Up to ten pages a search finds, by title and pageid, those with the most alike titles first.
+
+    With ``props``, those come along in the same request.
+    """
     if not term:
         return []
     wanted = term.lower()
@@ -111,10 +115,16 @@ def find_pages(term: str, language: str) -> List[Dict]:
             result.get('score') or 0,
         )
 
-    results = _action_api(language, list='search', srsearch=term, srlimit=10, srwhat='text', utf8=1).get('search', [])
+    if props:
+        answer = _action_api(
+            language, generator='search', gsrsearch=term, gsrlimit=10, gsrwhat='text', prop=props, **options
+        )
+        results = (answer.get('pages') or {}).values()
+    else:
+        results = _action_api(language, list='search', srsearch=term, srlimit=10, srwhat='text', utf8=1).get('search', [])
     pages = {}
     for result in sorted((r for r in results if r.get('title')), key=likeness, reverse=True):
-        pages.setdefault(result['title'].lower(), {'title': result['title'], 'pageid': result.get('pageid')})
+        pages.setdefault(result['title'].lower(), {**(result if props else {}), 'title': result['title'], 'pageid': result.get('pageid')})
     # A page of exactly that name may exist without being found.
     pages.setdefault(wanted, {'title': term, 'pageid': None})
     return list(pages.values())
