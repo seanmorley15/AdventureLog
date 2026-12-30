@@ -1,1 +1,1 @@
-"""Recommendation services."""
+"""The categories recommendations are asked for."""

@@ -4,11 +4,11 @@ from unittest.mock import ANY, patch
 from rest_framework.test import APITestCase
 
 from adventures.models import Category, Location, Lodging
+from adventures.services.places.model import Place
 from users.models import CustomUser
 
 
 @patch('adventures.services.quick_add.reverse_geocode_service', return_value=None)
-@patch('adventures.services.quick_add.extract_google_place_details', return_value=({}, {}))
 class LocationQuickAddCategoryTests(APITestCase):
     def setUp(self):
         self.user = CustomUser.objects.create_user(
@@ -23,7 +23,7 @@ class LocationQuickAddCategoryTests(APITestCase):
             'longitude': -68.2733,
         }
 
-    def test_quick_add_creates_category_from_client_generated_id(self, _details, _reverse):
+    def test_quick_add_creates_category_from_client_generated_id(self, _reverse):
         """The category dropdown used to send a fake UUID for new categories."""
         response = self.client.post(
             '/api/locations/quick-add/',
@@ -50,7 +50,7 @@ class LocationQuickAddCategoryTests(APITestCase):
             Category.objects.filter(user=self.user, name='national_park').exists()
         )
 
-    def test_quick_add_creates_category_from_name_without_id(self, _details, _reverse):
+    def test_quick_add_creates_category_from_name_without_id(self, _reverse):
         response = self.client.post(
             '/api/locations/quick-add/',
             {
@@ -69,7 +69,7 @@ class LocationQuickAddCategoryTests(APITestCase):
         self.assertEqual(location.category.name, 'hiking')
         self.assertEqual(location.category.display_name, 'Hiking')
 
-    def test_quick_add_uses_existing_category_by_id(self, _details, _reverse):
+    def test_quick_add_uses_existing_category_by_id(self, _reverse):
         category = Category.objects.create(
             user=self.user,
             name='museum',
@@ -96,7 +96,7 @@ class LocationQuickAddCategoryTests(APITestCase):
         self.assertEqual(location.category_id, category.id)
         self.assertEqual(location.category.display_name, 'Museum')
 
-    def test_quick_add_unknown_id_without_name_still_errors(self, _details, _reverse):
+    def test_quick_add_unknown_id_without_name_still_errors(self, _reverse):
         response = self.client.post(
             '/api/locations/quick-add/',
             {
@@ -114,11 +114,11 @@ class LocationQuickAddCategoryTests(APITestCase):
         self.assertFalse(Location.objects.filter(user=self.user).exists())
 
 
-PROVIDER_DETAILS = ({}, {'rating': 4.6, 'types': ['museum', 'tourist_attraction']})
+PROVIDER_DETAILS = Place(rating=4.6, types=['museum', 'tourist_attraction'])
 
 
 @patch('adventures.services.quick_add.reverse_geocode_service', return_value=None)
-@patch('adventures.services.quick_add.extract_google_place_details', return_value=PROVIDER_DETAILS)
+@patch('adventures.services.places.engine.details', return_value=PROVIDER_DETAILS)
 class QuickAddStoresOnlyYourDataTests(APITestCase):
     def setUp(self):
         self.user = CustomUser.objects.create_user(
@@ -127,6 +127,7 @@ class QuickAddStoresOnlyYourDataTests(APITestCase):
         self.client.force_authenticate(user=self.user)
         self.payload = {
             'name': 'Louvre',
+            'place_id': 'x',
             'latitude': 48.8606,
             'longitude': 2.3376,
             'rating': 4.8,

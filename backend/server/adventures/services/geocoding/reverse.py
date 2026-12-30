@@ -21,8 +21,8 @@ from adventures.services.geocoding.naming import (
     osm_street_address,
     parse_google_address_components,
 )
-from adventures.services.places.at_point import find_place_at
-
+from adventures.services.places import engine
+from adventures.services.places.sources.osm import place_at
 
 # The error of a lookup where no provider answered at all (as opposed to one that found nothing).
 UNAVAILABLE_MESSAGE = "Unable to reverse geocode location."
@@ -121,7 +121,8 @@ def reverse_geocode(
     data.pop("whole_city", None)
     data["place"] = None
     if with_place:
-        data["place"] = find_place_at(lat, lon, osm_data, api_key, language)
+        # The map is drawn from OpenStreetMap, so its place is the one that was clicked.
+        data["place"] = engine.at(lat, lon, clicked=place_at(osm_data, lat, lon, language), language=language)
         if data["place"]:
-            data["location_name"] = data["place"]["name"]
+            data["location_name"] = data["place"].name
     return ReverseGeocodeResult(data=data, provider_used=data["provider"])

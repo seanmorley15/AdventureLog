@@ -5,8 +5,8 @@ from rest_framework import viewsets
 from rest_framework.response import Response
 
 from adventures.serializers.places import RecommendationQuerySerializer, RecommendationResponseSerializer
-from adventures.services.places.search import search_places
-from adventures.services.recommendations.search import get_recommendations
+from adventures.services.places import engine
+from adventures.services.recommendations.categories import resolve_category_key
 from adventures.throttling import ExternalRecommendationsThrottle
 from adventures.utils.language import resolve_request_language
 from core.exceptions import APIError
@@ -39,20 +39,19 @@ class RecommendationsViewSet(viewsets.ViewSet):
         lang = resolve_request_language(request)
         lat, lon = params.get('lat'), params.get('lon')
         if lat is None or lon is None:
-            selection = search_places(params['location'], language=lang)
-            best = selection.results[0] if selection and not selection.error and selection.results else None
-            lat = best.get('lat', best.get('latitude')) if best else None
-            lon = best.get('lon', best.get('longitude')) if best else None
-            if lat is None or lon is None:
+            places = engine.search(params['location'], language=lang).places
+            if not places or places[0].lat is None or places[0].lon is None:
                 raise APIError('That location could not be found.', code='location_not_found')
+            lat, lon = places[0].lat, places[0].lon
 
-        result = get_recommendations(
-            lat=float(lat),
-            lon=float(lon),
-            radius=params['radius'],
-            category=params['category'],
-            sources=params['sources'],
-            limit=params['limit'],
-            lang=lang,
+        found = engine.nearby(
+            lat, lon, params['radius'], params['category'], limit=params['limit'], language=lang,
+            only=None if params['sources'] == 'both' else params['sources'],
         )
-        return Response(RecommendationResponseSerializer(result).data)
+        return Response(RecommendationResponseSerializer({
+            'count': len(found.places),
+            'category': resolve_category_key(params['category']),
+            'results': found.places,
+            'sources_used': {'google': 0, 'osm': 0, **found.counts, 'merged': found.repeated},
+            'warnings': found.warnings,
+        }).data)

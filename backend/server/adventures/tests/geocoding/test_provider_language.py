@@ -9,8 +9,9 @@ from rest_framework.test import APIRequestFactory
 
 from adventures.providers.nominatim import reverse_geocode, search_places as osm_search_places
 from adventures.providers.wikipedia import fetch_summary
-from adventures.services.places.search import ProviderSearchResult, search_places as search_places_service
-from adventures.services.quick_add import extract_google_place_details
+from adventures.services.places import engine
+from adventures.services.places.model import Place, Result
+from adventures.services.quick_add import lookup_details
 from adventures.utils.language import resolve_request_language
 from core.results import ProviderResult
 from core.testing import make_user
@@ -99,10 +100,10 @@ class OSMProviderLanguageTests(SimpleTestCase):
 
 class ServiceLanguageTests(SimpleTestCase):
     @override_settings(GOOGLE_MAPS_API_KEY='')
-    @patch('adventures.services.places.search.osm_search')
+    @patch('adventures.providers.nominatim.search_places')
     def test_search_passes_language_to_osm(self, mock_osm):
         mock_osm.return_value = ProviderResult(data=[])
-        search_places_service('Tokyo', language='ja')
+        engine.search('Tokyo', language='ja')
         mock_osm.assert_called_once_with('Tokyo', limit=20, language='ja')
 
 
@@ -111,33 +112,33 @@ class PlacesViewLanguageTests(TestCase):
         self.user = make_user('traveller')
         self.client.force_login(self.user)
 
-    @patch('adventures.views.places.search_places')
+    @patch('adventures.services.places.engine.search')
     def test_search_forwards_ui_locale(self, mock_search):
-        mock_search.return_value = ProviderSearchResult(provider_used='osm', results=[])
+        mock_search.return_value = Result([], {'osm': 0}, ['Nothing found'])
         response = self.client.get('/api/places/search/', {'q': 'Tokyo'}, HTTP_X_ADVENTURELOG_LOCALE='ja')
         self.assertEqual(response.status_code, 200)
         mock_search.assert_called_once_with('Tokyo', language='ja')
 
-    @patch('adventures.views.places.get_place_details')
+    @patch('adventures.services.places.engine.details')
     def test_details_forwards_ui_locale(self, mock_details):
-        mock_details.return_value = {'description': 'A place'}
+        mock_details.return_value = Place(description='A place')
         response = self.client.get(
             '/api/places/details/', {'place_id': 'abc', 'name': 'Tokyo'}, HTTP_X_ADVENTURELOG_LOCALE='ja'
         )
         self.assertEqual(response.status_code, 200)
-        mock_details.assert_called_once_with('abc', fallback_query='Tokyo', language='ja')
+        mock_details.assert_called_once_with('abc', 'Tokyo', language='ja')
 
-    @patch('adventures.views.places.get_place_details')
+    @patch('adventures.services.places.engine.details')
     def test_details_explicit_lang_wins(self, mock_details):
-        mock_details.return_value = {'description': 'A place'}
+        mock_details.return_value = Place(description='A place')
         self.client.get(
             '/api/places/details/', {'place_id': 'abc', 'lang': 'de'}, HTTP_X_ADVENTURELOG_LOCALE='ja'
         )
-        mock_details.assert_called_once_with('abc', fallback_query='', language='de')
+        mock_details.assert_called_once_with('abc', '', language='de')
 
     @patch('adventures.views.places.reverse_geocode')
     def test_reverse_forwards_ui_locale(self, mock_reverse):
-        mock_reverse.return_value = Mock(data={'display_name': 'x'})
+        mock_reverse.return_value = Mock(data={'display_name': 'x', 'place': None})
         response = self.client.get(
             '/api/places/reverse/', {'lat': 35.0, 'lon': 139.0}, HTTP_X_ADVENTURELOG_LOCALE='ja'
         )
@@ -161,12 +162,9 @@ class WikipediaSummaryLanguageTests(SimpleTestCase):
 
 
 class QuickAddLanguageTests(SimpleTestCase):
-    @patch('adventures.services.quick_add.get_place_details')
-    def test_extract_google_place_details_forwards_language(self, mock_details):
-        mock_details.return_value = {'description': 'A place'}
+    @patch('adventures.services.places.engine.details')
+    def test_details_are_looked_up_in_the_language(self, mock_details):
+        mock_details.return_value = Place(description='A place')
 
-        place_id, details = extract_google_place_details({'place_id': 'abc'}, fallback_query='Tokyo', language='ja')
-
-        self.assertEqual(place_id, 'abc')
-        self.assertEqual(details, {'description': 'A place'})
-        mock_details.assert_called_once_with('abc', fallback_query='Tokyo', language='ja')
+        self.assertEqual(lookup_details({'place_id': 'abc'}, 'Tokyo', 'ja').description, 'A place')
+        mock_details.assert_called_once_with('abc', 'Tokyo', 'ja')

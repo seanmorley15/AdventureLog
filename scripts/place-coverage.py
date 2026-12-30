@@ -33,7 +33,7 @@ LOCAL_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemC
 
 
 def measure(sources):
-    from adventures.services.recommendations.search import get_recommendations
+    from adventures.services.places import engine
 
     rows = []
     for city, (lat, lon) in POINTS.items():
@@ -41,11 +41,13 @@ def measure(sources):
             started = time.monotonic()
             row = {'city': city, 'category': category}
             try:
-                found = get_recommendations(lat, lon, RADIUS_M, category, sources=sources, limit=TOP, lang='en')
-                places = found['results']
+                found = engine.nearby(
+                    lat, lon, RADIUS_M, category, limit=TOP, language='en', only=None if sources == 'both' else sources
+                )
+                places = found.places
                 row.update(
-                    count=len(places), warnings=found['warnings'], names=[place['name'] for place in places],
-                    **{field: sum(bool(place.get(field)) for place in places) for field in FIELDS},
+                    count=len(places), warnings=found.warnings, names=[place.name for place in places],
+                    **{field: sum(bool(getattr(place, field)) for place in places) for field in FIELDS},
                 )
             except Exception as error:  # one failed lookup must not lose the rest
                 row['error'] = str(error)

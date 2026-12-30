@@ -31,12 +31,9 @@ class QuickAddExtrasTests(APITestCase):
             user=self.user, name='Trip', type='trip', start_date=date(2026, 6, 1), end_date=date(2026, 6, 3)
         )
         convert_collection(self.trip)
-        for patcher in (
-            patch('adventures.services.quick_add.reverse_geocode_service', return_value=None),
-            patch('adventures.services.quick_add.extract_google_place_details', return_value=({}, {})),
-        ):
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        patcher = patch('adventures.services.quick_add.reverse_geocode_service', return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def payload(self, **extra):
         return {'name': 'Hut', 'latitude': 67.9, 'longitude': 13.0, **extra}

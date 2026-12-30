@@ -8234,6 +8234,299 @@
    }
   ]
  },
+ "quick_add_photo": {
+  "status": 201,
+  "body": {
+   "id": "<uuid>",
+   "name": "Louvre Museum",
+   "description": "### About\n\nFormer royal palace holding one of the largest art collections there is.\n\n### Visitor Highlights\n\n- Go early in the morning, the queues get very long by eleven.\n- The Egyptian wing alone is worth the whole ticket price for us.",
+   "rating": null,
+   "rating_summary": {
+    "average": null,
+    "count": 0,
+    "source": null
+   },
+   "tags": [],
+   "location": "Paris, Île-de-France, FR",
+   "is_public": false,
+   "collections": [],
+   "created_at": "<time>",
+   "updated_at": "<time>",
+   "images": [
+    {
+     "id": "<uuid>",
+     "image": "http://localhost:8000/media/images/<uuid>.webp",
+     "is_primary": true,
+     "user": "<uuid>",
+     "immich_id": null,
+     "source": "google",
+     "source_url": "https://places.googleapis.com/v1/places/gLouvre/photos/p0/media",
+     "latitude": null,
+     "longitude": null,
+     "visit": null
+    }
+   ],
+   "link": "https://louvre.example",
+   "longitude": 2.3376,
+   "latitude": 48.8606,
+   "visits": [],
+   "is_visited": false,
+   "category": {
+    "id": "<uuid>",
+    "name": "general",
+    "display_name": "General",
+    "icon": "🌍",
+    "num_locations": 1,
+    "read_only": false
+   },
+   "attachments": [],
+   "user": {
+    "profile_pic": null,
+    "uuid": "<uuid>",
+    "profile_visibility": "private",
+    "public_profile": false,
+    "username": "traveller",
+    "first_name": "",
+    "last_name": "",
+    "date_joined": "<time>",
+    "is_staff": false,
+    "disable_password": false,
+    "measurement_system": "metric",
+    "default_currency": "USD",
+    "date_format": "locale",
+    "map_style": "default",
+    "email_trip_notifications": true,
+    "has_password": true,
+    "shared_collection_count": 0,
+    "pending_collection_invite_count": 0
+   },
+   "created_by_you": true,
+   "added_by": {
+    "uuid": "<uuid>",
+    "username": "traveller",
+    "first_name": "",
+    "last_name": "",
+    "profile_pic": null
+   },
+   "can_delete": true,
+   "can_edit": true,
+   "city": {
+    "id": "FR-IDF-paris",
+    "region_name": "Île-de-France",
+    "country_name": "France",
+    "name": "Paris",
+    "region": "FR-IDF",
+    "latitude": 48.85,
+    "longitude": 2.35
+   },
+   "country": {
+    "id": 1,
+    "flag_url": "http://localhost:8000/media/flags/fr.png",
+    "num_regions": 1,
+    "num_visits": 0,
+    "name": "France",
+    "country_code": "FR",
+    "subregion": null,
+    "capital": null,
+    "native_name": null,
+    "latitude": 46.2,
+    "longitude": 2.2
+   },
+   "region": {
+    "id": "FR-IDF",
+    "num_cities": 1,
+    "country_name": "France",
+    "territory_country_code": null,
+    "territory_country_name": null,
+    "name": "Île-de-France",
+    "native_name": null,
+    "country": 1,
+    "latitude": 48.7,
+    "longitude": 2.5
+   },
+   "trails": [],
+   "price": null,
+   "price_currency": "USD"
+  },
+  "requests": [
+   {
+    "request": "GET https://places.googleapis.com/v1/places/gLouvre",
+    "fields": "d1abcbd2",
+    "timeout": [
+     2,
+     6
+    ]
+   },
+   {
+    "request": "GET https://maps.googleapis.com/maps/api/geocode/json",
+    "sent": {
+     "key": "test-key",
+     "language": "en",
+     "latlng": "48.8606,2.3376"
+    },
+    "timeout": [
+     2,
+     5
+    ]
+   },
+   {
+    "request": "GET https://places.googleapis.com/v1/places/gLouvre/photos/p0/media",
+    "sent": {
+     "maxHeightPx": 800,
+     "maxWidthPx": 800,
+     "skipHttpRedirect": "true"
+    },
+    "timeout": 10
+   },
+   {
+    "request": "GET https://lh3.googleusercontent.com/louvre",
+    "timeout": 10
+   }
+  ]
+ },
+ "quick_add_photo_down": {
+  "status": 201,
+  "body": {
+   "id": "<uuid>",
+   "name": "Louvre Museum",
+   "description": "### About\n\nFormer royal palace holding one of the largest art collections there is.\n\n### Visitor Highlights\n\n- Go early in the morning, the queues get very long by eleven.\n- The Egyptian wing alone is worth the whole ticket price for us.",
+   "rating": null,
+   "rating_summary": {
+    "average": null,
+    "count": 0,
+    "source": null
+   },
+   "tags": [],
+   "location": "Paris, Île-de-France, FR",
+   "is_public": false,
+   "collections": [],
+   "created_at": "<time>",
+   "updated_at": "<time>",
+   "images": [],
+   "link": "https://louvre.example",
+   "longitude": 2.3376,
+   "latitude": 48.8606,
+   "visits": [],
+   "is_visited": false,
+   "category": {
+    "id": "<uuid>",
+    "name": "general",
+    "display_name": "General",
+    "icon": "🌍",
+    "num_locations": 1,
+    "read_only": false
+   },
+   "attachments": [],
+   "user": {
+    "profile_pic": null,
+    "uuid": "<uuid>",
+    "profile_visibility": "private",
+    "public_profile": false,
+    "username": "traveller",
+    "first_name": "",
+    "last_name": "",
+    "date_joined": "<time>",
+    "is_staff": false,
+    "disable_password": false,
+    "measurement_system": "metric",
+    "default_currency": "USD",
+    "date_format": "locale",
+    "map_style": "default",
+    "email_trip_notifications": true,
+    "has_password": true,
+    "shared_collection_count": 0,
+    "pending_collection_invite_count": 0
+   },
+   "created_by_you": true,
+   "added_by": {
+    "uuid": "<uuid>",
+    "username": "traveller",
+    "first_name": "",
+    "last_name": "",
+    "profile_pic": null
+   },
+   "can_delete": true,
+   "can_edit": true,
+   "city": {
+    "id": "FR-IDF-paris",
+    "region_name": "Île-de-France",
+    "country_name": "France",
+    "name": "Paris",
+    "region": "FR-IDF",
+    "latitude": 48.85,
+    "longitude": 2.35
+   },
+   "country": {
+    "id": 1,
+    "flag_url": "http://localhost:8000/media/flags/fr.png",
+    "num_regions": 1,
+    "num_visits": 0,
+    "name": "France",
+    "country_code": "FR",
+    "subregion": null,
+    "capital": null,
+    "native_name": null,
+    "latitude": 46.2,
+    "longitude": 2.2
+   },
+   "region": {
+    "id": "FR-IDF",
+    "num_cities": 1,
+    "country_name": "France",
+    "territory_country_code": null,
+    "territory_country_name": null,
+    "name": "Île-de-France",
+    "native_name": null,
+    "country": 1,
+    "latitude": 48.7,
+    "longitude": 2.5
+   },
+   "trails": [],
+   "price": null,
+   "price_currency": "USD",
+   "quick_add_image_import": {
+    "created_count": 0,
+    "failed_count": 1,
+    "failed": [
+     {
+      "url": "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp0&size=800",
+      "error": "Invalid image URL"
+     }
+    ]
+   }
+  },
+  "requests": [
+   {
+    "request": "GET https://places.googleapis.com/v1/places/gLouvre",
+    "fields": "d1abcbd2",
+    "timeout": [
+     2,
+     6
+    ]
+   },
+   {
+    "request": "GET https://maps.googleapis.com/maps/api/geocode/json",
+    "sent": {
+     "key": "test-key",
+     "language": "en",
+     "latlng": "48.8606,2.3376"
+    },
+    "timeout": [
+     2,
+     5
+    ]
+   },
+   {
+    "request": "GET https://places.googleapis.com/v1/places/gLouvre/photos/p0/media",
+    "sent": {
+     "maxHeightPx": 800,
+     "maxWidthPx": 800,
+     "skipHttpRedirect": "true"
+    },
+    "timeout": 10
+   }
+  ]
+ },
  "quick_add_lodging_google": {
   "status": 201,
   "body": {

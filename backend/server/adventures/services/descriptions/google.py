@@ -3,7 +3,7 @@ from typing import Any, Dict, Optional
 from django.conf import settings
 
 from adventures.providers.google import fetch_place_details, search_places
-from adventures.services.places.details import _compose_place_description
+from adventures.services.places.sources.google import long_description
 
 
 def _display_name(place: Dict[str, Any]) -> str:
@@ -30,10 +30,7 @@ def _score_place(place: Dict[str, Any], query: str) -> int:
 
 
 def _payload_from_place(place: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    editorial_summary = ((place.get("editorialSummary") or {}).get("text") or "").strip()
-    reviews = place.get("reviews") or []
-    review_snippets = [((review.get("text") or {}).get("text")) for review in reviews]
-    extract = _compose_place_description(editorial_summary, review_snippets)
+    extract = long_description(place)
     if not extract:
         return None
     return {

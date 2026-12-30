@@ -1,0 +1,65 @@
+"""What the place engine answers with, whichever source it came from."""
+
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional
+
+
+@dataclass
+class Place:
+    """A place as its sources know it. A source sets what it has and leaves the rest empty."""
+
+    name: Optional[str] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    sources: List[str] = field(default_factory=list)  # every source that knows it, the main one first
+    powered_by: Optional[str] = None
+    id: Optional[str] = None  # unique across sources, e.g. 'osm:way:123'
+    external_id: Optional[str] = None  # the source's own id
+    place_id: Optional[str] = None  # for ``engine.details``; only one source gives them today
+    other_names: List[str] = field(default_factory=list)  # to recognise it by in another source
+
+    category: Optional[str] = None
+    type: Optional[str] = None
+    types: List[str] = field(default_factory=list)
+    address: Optional[str] = None
+    addresstype: Optional[str] = None
+    description: Optional[str] = None
+    description_source: Optional[str] = None
+    website: Optional[str] = None
+    phone_number: Optional[str] = None
+    google_maps_url: Optional[str] = None
+    photos: List[str] = field(default_factory=list)
+
+    rating: Optional[float] = None
+    review_count: Optional[int] = None
+    importance: Optional[float] = None
+    price_level: Optional[int] = None
+    business_status: Optional[str] = None
+    is_verified: bool = False
+    is_open_now: Optional[bool] = None
+    opening_hours: Optional[List[str]] = None
+
+    osm_type: Optional[str] = None
+    wikipedia: Optional[str] = None
+    wikidata: Optional[str] = None
+    stars: Optional[str] = None
+    cuisine: Optional[str] = None
+
+    # Worked out by the engine for places near a point.
+    distance_km: Optional[float] = None
+    quality_score: Optional[float] = None
+
+    @property
+    def source(self) -> str:
+        return self.sources[0]
+
+
+@dataclass
+class Result:
+    """The places found, and how the sources that were asked did."""
+
+    places: List[Place]
+    counts: Dict[str, int]  # how many places each source gave, in the order they were asked
+    warnings: List[str]
+    repeated: int = 0  # places left out because another source had them too
+    used: Optional[str] = None  # whose places a search shows: a source, or 'mixed'

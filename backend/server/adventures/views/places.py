@@ -20,15 +20,15 @@ from adventures.serializers.places import (
     PlaceDetailsSerializer,
     PlaceSearchQuerySerializer,
     PlaceSearchResponseSerializer,
+    PlaceSearchResultSerializer,
     ReverseGeocodeQuerySerializer,
     ReverseGeocodeSerializer,
 )
 from adventures.services.descriptions.google import fetch_google_description
 from adventures.services.descriptions.wikipedia import WikipediaDescriptionService
 from adventures.services.geocoding.reverse import reverse_geocode
-from adventures.services.places.details import get_place_details
+from adventures.services.places import engine
 from adventures.services.places.photos import PHOTO_ERROR_MESSAGES, PhotoError, fetch_google_photo
-from adventures.services.places.search import search_places
 from adventures.throttling import ExternalGeocodeThrottle, ExternalWikipediaThrottle, PlacePhotoThrottle
 from adventures.utils.language import resolve_request_language
 from core.exceptions import APIError
@@ -61,16 +61,16 @@ class PlacesViewSet(viewsets.ViewSet):
         Finds places by name or address, or what is at a `lat,lon` point. When every provider
         fails the answer is still 200, with no results and a `warning`.
         """
-        query = validated(PlaceSearchQuerySerializer, request.query_params)['q'].strip()
-        selection = search_places(query, language=resolve_request_language(request))
+        query = validated(PlaceSearchQuerySerializer, request.query_params)['q']
+        found = engine.search(query, language=resolve_request_language(request))
         body = {
-            'count': 0 if selection.error else len(selection.results),
-            'results': [] if selection.error else selection.results,
-            'provider_used': selection.provider_used,
-            'providers_attempted': selection.providers_attempted,
+            'count': len(found.places),
+            'results': PlaceSearchResultSerializer(found.places, many=True).data,
+            'provider_used': found.used,
+            'providers_attempted': list(found.counts),
         }
-        if selection.error:
-            body['warning'] = selection.error
+        if not found.places:
+            body['warning'] = found.warnings[0]
         return Response(body)
 
     @extend_schema(
@@ -85,12 +85,12 @@ class PlacesViewSet(viewsets.ViewSet):
         Address, contact details, rating and a short description for a `place_id` from a search.
         """
         params = validated(PlaceDetailsQuerySerializer, request.query_params)
-        details = get_place_details(
-            params['place_id'].strip(), fallback_query=params['name'], language=resolve_request_language(request)
-        )
-        if isinstance(details, dict) and details.get('error') and not details.get('description'):
-            raise APIError(details['error'], code='upstream_error', status=status.HTTP_502_BAD_GATEWAY)
-        return Response(details)
+        place = engine.details(params['place_id'], params['name'], language=resolve_request_language(request))
+        if not place:
+            raise APIError(
+                'Unable to enrich place description', code='upstream_error', status=status.HTTP_502_BAD_GATEWAY
+            )
+        return Response(PlaceDetailsSerializer(place).data)
 
     @extend_schema(
         parameters=[ReverseGeocodeQuerySerializer],
@@ -114,7 +114,8 @@ class PlacesViewSet(viewsets.ViewSet):
                 'No place could be found for these coordinates.', code='upstream_error',
                 status=status.HTTP_502_BAD_GATEWAY,
             )
-        return Response(data)
+        place = data['place'] and PlaceSearchResultSerializer(data['place']).data
+        return Response({**data, 'place': place})
 
     @extend_schema(
         parameters=[DescriptionQuerySerializer],

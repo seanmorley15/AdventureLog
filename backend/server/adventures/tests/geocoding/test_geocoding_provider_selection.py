@@ -3,13 +3,13 @@ from unittest.mock import patch
 from django.test import SimpleTestCase, override_settings
 
 from core.results import ProviderResult
-from adventures.services.places.search import search_places
+from adventures.services.places.engine import search
 
 
 class ProviderSelectionTests(SimpleTestCase):
     @override_settings(GOOGLE_MAPS_API_KEY="test-key")
-    @patch("adventures.services.places.search.osm_search")
-    @patch("adventures.services.places.search.google_search")
+    @patch("adventures.providers.nominatim.search_places")
+    @patch("adventures.providers.google.search_places")
     def test_search_places_prefers_google_when_scores_higher(self, mock_google, mock_osm):
         mock_google.return_value = ProviderResult(
             data=[
@@ -39,15 +39,14 @@ class ProviderSelectionTests(SimpleTestCase):
             ]
         )
 
-        selection = search_places("40.78,-73.96")
+        selection = search("40.78,-73.96")
 
-        self.assertIsNone(selection.error)
-        self.assertEqual(selection.provider_used, "google")
-        self.assertTrue(selection.results)
+        self.assertEqual(selection.used, "google")
+        self.assertTrue(selection.places)
 
     @override_settings(GOOGLE_MAPS_API_KEY="test-key")
-    @patch("adventures.services.places.search.osm_search")
-    @patch("adventures.services.places.search.google_search")
+    @patch("adventures.providers.nominatim.search_places")
+    @patch("adventures.providers.google.search_places")
     def test_search_places_falls_back_to_osm_when_google_errors(self, mock_google, mock_osm):
         mock_google.return_value = ProviderResult(error="Google unavailable")
         mock_osm.return_value = ProviderResult(
@@ -65,15 +64,14 @@ class ProviderSelectionTests(SimpleTestCase):
             ]
         )
 
-        selection = search_places("Lisbon")
+        selection = search("Lisbon")
 
-        self.assertIsNone(selection.error)
-        self.assertEqual(selection.provider_used, "osm")
-        self.assertTrue(selection.results)
+        self.assertEqual(selection.used, "osm")
+        self.assertTrue(selection.places)
 
     @override_settings(GOOGLE_MAPS_API_KEY="test-key")
-    @patch("adventures.services.places.search.osm_search")
-    @patch("adventures.services.places.search.google_search")
+    @patch("adventures.providers.nominatim.search_places")
+    @patch("adventures.providers.google.search_places")
     def test_search_places_returns_mixed_when_scores_close(self, mock_google, mock_osm):
         mock_google.return_value = ProviderResult(
             data=[
@@ -101,8 +99,7 @@ class ProviderSelectionTests(SimpleTestCase):
             ]
         )
 
-        selection = search_places("-33.86,151.20")
+        selection = search("-33.86,151.20")
 
-        self.assertIsNone(selection.error)
-        self.assertEqual(selection.provider_used, "mixed")
-        self.assertTrue(selection.results)
+        self.assertEqual(selection.used, "mixed")
+        self.assertTrue(selection.places)

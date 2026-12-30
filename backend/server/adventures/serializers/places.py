@@ -31,7 +31,7 @@ class PlaceSearchQuerySerializer(LanguageQuerySerializer):
 
 class PlaceSearchResultSerializer(serializers.Serializer):
     name = serializers.CharField(allow_null=True)
-    display_name = serializers.CharField(allow_null=True, help_text='The full address or label.')
+    display_name = serializers.CharField(source='address', allow_null=True, help_text='The full address or label.')
     lat = serializers.FloatField(allow_null=True)
     lon = serializers.FloatField(allow_null=True)
     place_id = serializers.CharField(allow_null=True, help_text='Pass to `/api/places/details/`.')
@@ -50,7 +50,7 @@ class PlaceSearchResultSerializer(serializers.Serializer):
         help_text='Photo addresses on this server (`/api/places/photo/?...`); the Google key is never included.',
     )
     addresstype = serializers.CharField(allow_null=True)
-    provider = serializers.CharField(allow_null=True, help_text='`google` or `osm`.')
+    provider = serializers.CharField(source='source', allow_null=True, help_text='`google` or `osm`.')
     powered_by = serializers.CharField(allow_null=True)
 
 
@@ -72,15 +72,15 @@ class PlaceDetailsQuerySerializer(LanguageQuerySerializer):
 class PlaceDetailsSerializer(serializers.Serializer):
     name = serializers.CharField(allow_null=True)
     description = serializers.CharField(allow_null=True)
-    formatted_address = serializers.CharField(allow_null=True)
+    formatted_address = serializers.CharField(source='address', allow_null=True)
     types = serializers.ListField(child=serializers.CharField())
     rating = serializers.FloatField(allow_null=True)
     review_count = serializers.IntegerField(allow_null=True)
     website = serializers.CharField(allow_null=True)
     phone_number = serializers.CharField(allow_null=True)
     google_maps_url = serializers.CharField(allow_null=True)
-    source = serializers.CharField(allow_null=True)
-    provider_used = serializers.CharField(allow_null=True)
+    source = serializers.CharField(source='description_source', allow_null=True)
+    provider_used = serializers.CharField(source='description_source', allow_null=True)
 
 
 class ReverseGeocodeQuerySerializer(LanguageQuerySerializer):
@@ -196,15 +196,15 @@ class RecommendationSerializer(serializers.Serializer):
     category = serializers.CharField()
     name = serializers.CharField()
     description = serializers.CharField(allow_null=True)
-    latitude = serializers.FloatField()
-    longitude = serializers.FloatField()
+    latitude = serializers.FloatField(source='lat')
+    longitude = serializers.FloatField(source='lon')
     address = serializers.CharField(allow_null=True)
     distance_km = serializers.FloatField(allow_null=True)
     rating = serializers.FloatField(allow_null=True)
     review_count = serializers.IntegerField(allow_null=True)
     price_level = serializers.IntegerField(allow_null=True, help_text='0 (free) to 4 (very expensive).')
     types = serializers.ListField(child=serializers.CharField())
-    primary_type = serializers.CharField(allow_null=True)
+    primary_type = serializers.CharField(source='type', allow_null=True)
     business_status = serializers.CharField(allow_null=True)
     is_open_now = serializers.BooleanField(allow_null=True)
     opening_hours = serializers.ListField(child=serializers.CharField(), allow_null=True)

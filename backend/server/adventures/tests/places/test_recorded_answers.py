@@ -11,6 +11,7 @@ After an intended change, record again and read the diff:
     RECORD_ANSWERS=1 python manage.py test adventures.tests.places.test_recorded_answers
 """
 
+import base64
 import difflib
 import hashlib
 import itertools
@@ -18,6 +19,7 @@ import json
 import os
 import re
 import socket
+import tempfile
 import time
 from pathlib import Path
 from unittest.mock import patch
@@ -44,6 +46,8 @@ SERVICES = {
     ('GET', 'places.googleapis.com', '/v1/places/gLouvre'): 'google_details',
     ('GET', 'places.googleapis.com', '/v1/places/gWeak'): 'google_details',
     ('POST', 'places.googleapis.com', '/v1/places:searchNearby'): 'google_nearby',
+    ('GET', 'places.googleapis.com', '/v1/places/gLouvre/photos/p0/media'): 'google_photo',
+    ('GET', 'lh3.googleusercontent.com', '/louvre'): 'picture',
     ('GET', 'maps.googleapis.com', '/maps/api/geocode/json'): 'google_geocode',
     ('GET', 'maps.googleapis.com', '/maps/api/place/nearbysearch/json'): 'google_legacy',
     ('GET', 'nominatim.openstreetmap.org', '/search'): 'nominatim_search',
@@ -68,6 +72,7 @@ ALL_DOWN = {
 }
 
 SPOT = {'lat': 48.8606, 'lon': 2.3376}
+PHOTO = '/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp0&size=800'
 PIN = {'name': 'Louvre Museum', 'latitude': 48.8606, 'longitude': 2.3376, 'place_id': 'gLouvre'}
 
 
@@ -193,6 +198,8 @@ CASES = {
     'quick_add_google_short_details': (quick_add(), True, {'google_details': 'google_details_short'}),
     'quick_add_google_down': (quick_add(), True, GOOGLE_DOWN),
     'quick_add_all_down': (quick_add(), True, ALL_DOWN),
+    'quick_add_photo': (quick_add(photos=[PHOTO]), True, {}),
+    'quick_add_photo_down': (quick_add(photos=[PHOTO]), True, {'google_photo': 500}),
     'quick_add_lodging_google': (quick_add('lodgings'), True, {'google_details': 'google_details_short'}),
     'quick_add_lodging_osm_only': (quick_add('lodgings', place_id=None), False, {}),
 }
@@ -264,6 +271,9 @@ class Network:
         response.status_code = answer if isinstance(answer, int) else 200
         if answer == 'html' or isinstance(answer, int):
             response._content = b'<html>no</html>'
+        elif answer == 'picture':
+            response._content = base64.b64decode(PAYLOADS[answer])
+            response.headers['Content-Type'] = 'image/png'
         else:
             response._content = _dumps(PAYLOADS[answer]).encode()
         return response
@@ -276,6 +286,9 @@ def _dumps(value, **kwargs):
 @override_settings(OVERPASS_URL='', NOMINATIM_BASE_URL='')
 class RecordedAnswerTests(APITestCase):
     def setUp(self):
+        media = tempfile.TemporaryDirectory()
+        self.addCleanup(media.cleanup)
+        self.enterContext(override_settings(MEDIA_ROOT=media.name))
         self.client.force_authenticate(make_user('traveller'))
         france = Country.objects.create(id=1, name='France', country_code='FR', coordinates=make_point(2.2, 46.2))
         region = Region.objects.create(

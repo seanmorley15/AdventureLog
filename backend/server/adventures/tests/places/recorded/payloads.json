@@ -1945,5 +1945,9 @@
     }
    }
   }
- }
+ },
+ "google_photo": {
+  "photoUri": "https://lh3.googleusercontent.com/louvre"
+ },
+ "picture": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
 }

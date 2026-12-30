@@ -56,6 +56,8 @@ class GoogleIsNeverCachedTests(SimpleTestCase):
 class OsmCacheTests(SimpleTestCase):
     def setUp(self):
         cache.clear()
+        # Another test may have left a mirror marked as down.
+        overpass._mirror_unavailable_until.clear()
 
     def test_every_osm_lookup_uses_the_one_setting(self):
         self.assertEqual(settings.OSM_CACHE_TIMEOUT, 60 * 60 * 24)

@@ -80,12 +80,12 @@ def search_places(
     try:
         response = requests.post(SEARCH_URL, json=payload, headers=headers, timeout=(2, 5))
         response.raise_for_status()
+        data = response.json() or {}
     except requests.exceptions.Timeout:
         return ProviderResult(error="Request timed out while contacting Google Maps")
     except requests.exceptions.RequestException:
         return ProviderResult(error="Google Maps service error")
 
-    data = response.json() or {}
     return ProviderResult(data=data.get("places", []))
 
 
@@ -105,12 +105,13 @@ def fetch_place_details(place_id: str, api_key: str) -> ProviderResult[Dict]:
             timeout=(2, 6),
         )
         response.raise_for_status()
+        data = response.json() or {}
     except requests.exceptions.Timeout:
         return ProviderResult(error="Request timed out while contacting Google Maps")
     except requests.exceptions.RequestException:
         return ProviderResult(error="Google Maps service error")
 
-    return ProviderResult(data=response.json() or {})
+    return ProviderResult(data=data)
 
 
 def reverse_geocode(lat: float, lon: float, api_key: str) -> ProviderResult[Dict]:
@@ -200,6 +201,7 @@ def nearby_recommendations(
     try:
         response = requests.post(NEARBY_URL, json=payload, headers=headers, timeout=15)
         response.raise_for_status()
+        data = response.json() or {}
     except requests.exceptions.Timeout:
         return ProviderResult(error="Google Places API timeout")
     except requests.exceptions.RequestException as e:
@@ -257,5 +259,4 @@ def nearby_recommendations(
 
         return ProviderResult(error="Google Places API error")
 
-    data = response.json() or {}
     return ProviderResult(data=data.get("places", []))

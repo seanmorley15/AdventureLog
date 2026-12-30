@@ -23,7 +23,7 @@ from drf_spectacular.renderers import OpenApiYamlRenderer
 from rest_framework.test import APITestCase
 
 from adventures.models import Collection, ContentImage, Location
-from adventures.services.places.search import ProviderSearchResult
+from adventures.services.places.model import Place, Result
 from core.testing import make_user
 from main.openapi import TAGS
 
@@ -218,36 +218,22 @@ class ResponseContractTests(ContractTestCase):
         self.assertMatchesSchema(self.client.get('/api/auth/config/'), '/api/auth/config/', 'get')
 
     def test_recommendations(self):
-        result = {
-            'count': 1,
-            'category': 'food',
-            'results': [{
-                'id': 'google:x', 'external_id': 'x', 'place_id': 'x', 'source': 'google', 'sources': ['google'],
-                'category': 'food', 'name': 'Cafe', 'description': None, 'latitude': 1.0, 'longitude': 2.0,
-                'address': None, 'distance_km': 0.4, 'rating': 4.5, 'review_count': 10, 'price_level': 2,
-                'types': ['cafe'], 'primary_type': 'cafe', 'business_status': 'OPERATIONAL', 'is_open_now': None,
-                'opening_hours': None, 'phone_number': None, 'website': None, 'google_maps_url': None,
-                'photos': [], 'is_verified': True, 'quality_score': 71.5,
-            }],
-            'sources_used': {'google': 1, 'osm': 0, 'merged': 0},
-            'warnings': [],
-        }
-        with patch('adventures.views.recommendations.get_recommendations', return_value=result):
+        cafe = Place(
+            id='google:x', external_id='x', place_id='x', sources=['google'], category='food', name='Cafe', lat=1.0,
+            lon=2.0, distance_km=0.4, rating=4.5, review_count=10, price_level=2, types=['cafe'], type='cafe',
+            business_status='OPERATIONAL', is_verified=True, quality_score=71.5,
+        )
+        with patch('adventures.services.places.engine.nearby', return_value=Result([cafe], {'google': 1}, [])):
             response = self.client.get('/api/recommendations/', {'lat': 1, 'lon': 2, 'category': 'food'})
         self.assertMatchesSchema(response, '/api/recommendations/', 'get')
         self.assertEqual(response.json()['results'][0]['price_level'], 2)
 
     def test_place_search(self):
-        result = ProviderSearchResult(
-            results=[{'name': 'Eiffel Tower', 'display_name': 'Paris', 'lat': 48.85, 'lon': 2.29, 'place_id': 'x',
-                      'type': 'attraction', 'types': [], 'category': None, 'description': None, 'website': None,
-                      'phone_number': None, 'google_maps_url': None, 'importance': 0.9, 'rating': None,
-                      'review_count': None, 'photos': [], 'addresstype': None, 'provider': 'osm',
-                      'powered_by': 'OpenStreetMap'}],
-            provider_used='osm',
-            providers_attempted=['osm'],
+        tower = Place(
+            name='Eiffel Tower', address='Paris', lat=48.85, lon=2.29, place_id='x', type='attraction',
+            importance=0.9, sources=['osm'], powered_by='OpenStreetMap',
         )
-        with patch('adventures.views.places.search_places', return_value=result):
+        with patch('adventures.services.places.engine.search', return_value=Result([tower], {'osm': 1}, [], used='osm')):
             response = self.client.get('/api/places/search/', {'q': 'eiffel'})
         self.assertMatchesSchema(response, '/api/places/search/', 'get')
         self.assertEqual(response.json()['count'], 1)

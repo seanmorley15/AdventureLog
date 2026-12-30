@@ -18,7 +18,8 @@ from adventures.models import Category, Collection, CollectionItineraryDay, Coll
 from adventures.services import day_plan
 from adventures.services.geocoding.reverse import reverse_geocode as reverse_geocode_service
 from adventures.services.images.fetch import import_remote_images_for_object
-from adventures.services.places.details import get_place_details
+from adventures.services.places import engine
+from adventures.services.places.model import Place
 from adventures.services.places.photos import parse_proxy_photo_url
 from core.dates import aware_utc_from_date
 from core.errors import ServiceError
@@ -60,12 +61,11 @@ def build_quick_add_description(base_description, detailed_description):
 def resolve_quick_add_location_label(payload, reverse_data, details, exact=False):
     """The area around it, from the server's own lookup, or with `exact` the street address first."""
     reverse_data = reverse_data if isinstance(reverse_data, dict) else {}
-    details = details if isinstance(details, dict) else {}
     payload = payload if isinstance(payload, dict) else {}
 
     area = str(reverse_data.get('display_name') or '').strip()
     given = str(payload.get('location') or '').strip()
-    found = str(details.get('formatted_address') or (exact and reverse_data.get('address')) or '').strip()
+    found = str(details.address or (exact and reverse_data.get('address')) or '').strip()
     label = (given or found or area)[:200] if exact else (area or given or found)
     return label or None
 
@@ -84,24 +84,16 @@ def resolve_quick_add_collection(collection_id, can_add: Callable[[Collection], 
     return collection
 
 
-def extract_google_place_details(payload, fallback_query="", language=None):
-    place_id = str(payload.get("place_id") or "").strip() or None
-    details = {}
-
-    if not place_id:
-        return place_id, details
-
-    details_result = get_place_details(place_id, fallback_query=fallback_query, language=language)
-    if isinstance(details_result, dict):
-        if "error" not in details_result or details_result.get("description"):
-            details = details_result
-
-    return place_id, details
+def lookup_details(payload, name, language) -> Place:
+    """What the place sources know about the place picked, empty when it came without an id or nothing is known."""
+    place_id = str(payload.get("place_id") or "").strip()
+    found = engine.details(place_id, name, language) if place_id else None
+    return found or Place()
 
 
 def preferred_link(payload, details):
-    website = clean_url(details.get("website")) or clean_url(payload.get("website"))
-    maps_url = clean_url(details.get("google_maps_url")) or clean_url(payload.get("google_maps_url"))
+    website = clean_url(details.website) or clean_url(payload.get("website"))
+    maps_url = clean_url(details.google_maps_url) or clean_url(payload.get("google_maps_url"))
     return clean_url(payload.get("link")) or website or maps_url
 
 
@@ -343,9 +335,9 @@ def prepare_location_quick_add(user, payload, can_add_to_collection, language=No
     )
 
     try:
-        _, details = extract_google_place_details(payload, fallback_query=name, language=language)
+        details = lookup_details(payload, name, language)
     except Exception:
-        details = {}
+        details = Place()
     reverse_data = lookup_reverse_geocode(user, latitude, longitude, language=language)
 
     location_label = resolve_quick_add_location_label(payload, reverse_data, details)
@@ -358,7 +350,7 @@ def prepare_location_quick_add(user, payload, can_add_to_collection, language=No
         'longitude': longitude,
         'description': build_quick_add_description(
             base_description=payload.get('description'),
-            detailed_description=details.get('description'),
+            detailed_description=details.description,
         ),
         'link': preferred_link(payload, details),
         'tags': sanitize_tags(payload.get('tags')),
@@ -388,13 +380,13 @@ def prepare_lodging_quick_add(user, payload, can_add_to_collection, language=Non
     )
 
     reverse_data = lookup_reverse_geocode(user, latitude, longitude, language=language)
-    _, details = extract_google_place_details(payload, fallback_query=name, language=language)
+    details = lookup_details(payload, name, language)
 
     location_label = resolve_quick_add_location_label(payload, reverse_data, details, exact=True)
 
     place_types = payload.get('types')
     if not isinstance(place_types, list) or not place_types:
-        place_types = details.get('types') if isinstance(details.get('types'), list) else []
+        place_types = details.types
 
     serializer_payload = {
         'name': name,
@@ -404,7 +396,7 @@ def prepare_lodging_quick_add(user, payload, can_add_to_collection, language=Non
         'longitude': longitude,
         'description': build_quick_add_description(
             base_description=payload.get('description'),
-            detailed_description=details.get('description'),
+            detailed_description=details.description,
         ),
         'link': preferred_link(payload, details),
         'is_public': coerce_bool(payload.get('is_public'), default=False),
