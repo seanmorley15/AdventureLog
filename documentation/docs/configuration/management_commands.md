@@ -49,6 +49,7 @@ Both use the stored world data only and make no geocoding requests. Without `--a
 | Command | What it does |
 | ------- | ------------ |
 | `backfill_image_coordinates` | Stores GPS coordinates for photos uploaded before AdventureLog read them, so they appear on maps with **Photo locations** turned on |
+| `draw_map_pictures` | Draws the [map pictures](environment_variables.md#map-pictures) of everything without a photo. Needs a `MAP_PICTURE_SOURCE_URL` of your own. |
 | `image_cleanup` | Lists stored files that no location or collection uses, and asks before deleting them. `--dry-run` only lists them. |
 
 `backfill_image_coordinates` reads each photo's EXIF data, then falls back to the linked Immich photo if there is one. Photos converted to WEBP may have lost their EXIF data. Options:

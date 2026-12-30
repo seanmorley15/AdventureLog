@@ -35,6 +35,11 @@ AdventureLog connects to the services you already run or use. Each one is option
 ## Maps and places
 
 <div class="al-cards">
+  <a class="al-card" href="./place_data">
+    <strong>Place data</strong>
+    <span>Where searches, recommendations and place photos come from, and how to use your own OpenStreetMap servers.</span>
+    <em>Works without setup</em>
+  </a>
   <a class="al-card" href="./google_maps_integration">
     <strong>Google Maps</strong>
     <span>Use Google Maps for place search and geocoding in place of OpenStreetMap.</span>

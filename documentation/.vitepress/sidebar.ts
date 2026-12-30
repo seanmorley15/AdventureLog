@@ -128,6 +128,10 @@ export const sidebar: DefaultTheme.SidebarItem[] = [
             link: "/docs/configuration/wanderer_integration",
           },
           {
+            text: "Place Data",
+            link: "/docs/configuration/place_data",
+          },
+          {
             text: "Google Maps",
             link: "/docs/configuration/google_maps_integration",
           },

@@ -881,7 +881,7 @@
 												</div>
 
 												{#if visitDate && adventure.latitude && adventure.longitude}
-													<div class="shrink-0 self-start">
+													<div class="flex shrink-0 flex-col items-end gap-1 self-start">
 														{#if visitSunriseSunset[visitDate]}
 															{@const sunriseSunset = visitSunriseSunset[visitDate]}
 															<div
@@ -902,6 +902,13 @@
 																	<WeatherSunset class="h-5 w-5" />
 																</button>
 															</div>
+															<!-- The service asks for a link wherever its times are shown. -->
+															<a
+																class="link link-hover text-xs text-base-content/60"
+																href="https://sunrisesunset.io"
+																target="_blank"
+																rel="noopener noreferrer">SunriseSunset.io</a
+															>
 														{:else if sunriseSunsetLoading[visitDate]}
 															<button
 																class="btn btn-circle btn-ghost btn-sm"

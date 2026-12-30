@@ -216,6 +216,11 @@ export const pageSeo: Record<string, PageSeo> = {
       "Connect AdventureLog to Immich for photo imports and linking images to travel locations from your self-hosted media library.",
     keywords: ["AdventureLog Immich integration", "photo travel log"],
   },
+  "docs/configuration/place_data.md": {
+    description:
+      "Where AdventureLog gets places from: the free OpenStreetMap default, your own Photon and Overpass servers, or Google Maps, and which service is asked for what.",
+    keywords: ["AdventureLog Photon", "self-hosted place search", "Overpass"],
+  },
   "docs/configuration/google_maps_integration.md": {
     description:
       "Enable Google Maps in AdventureLog for enhanced map tiles and place search using a Google Maps API key.",

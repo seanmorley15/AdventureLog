@@ -2,7 +2,7 @@
 
 By default AdventureLog uses OpenStreetMap to search for places and look up addresses. With a Google Maps API key, it uses Google instead for place search, place details, recommendations, and addresses.
 
-If you also set up [Photon](./environment_variables.md#photon), Photon handles place search and addresses. Places you search for then come without Google's photos, ratings and details; recommendations still have them.
+If you also set up [Photon](./place_data.md#use-a-photon-server), Photon handles place search and addresses. Places you search for then come without Google's photos, ratings and details; recommendations still have them.
 
 **Who sets it up:** the server admin, once, for everyone on the server. Users see it as on or off under **Settings → Integrations**.
 

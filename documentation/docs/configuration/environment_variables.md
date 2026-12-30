@@ -108,12 +108,12 @@ The elevation lines come from the public [Terrain Tiles](https://registry.openda
 
 ## OpenStreetMap lookup providers
 
-| Variable             | Required | Description                                                                                                                                                             | Default                                                                 |
-| -------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `NOMINATIM_BASE_URL` | No       | Base HTTP(S) URL of a Nominatim instance. AdventureLog appends `/search` for place search and `/reverse` for reverse geocoding. The base URL can include a path prefix. | `https://nominatim.openstreetmap.org`                                   |
-| `OVERPASS_URL`       | No       | Full HTTP(S) interpreter URL used for nearby recommendations, place details and some searches. When configured, AdventureLog uses that endpoint exclusively.            | `https://overpass-api.de/api/interpreter`, with public mirror fallbacks |
-| `PHOTON_URL`         | No       | Base HTTP(S) URL of a [Photon server](#photon), used for place search and reverse geocoding instead of Google and the public Nominatim server.                          | empty (off)                                                             |
-| `PHOTON_API_KEY`     | No       | Sent to the Photon server in the `X-Api-Key` header. Requires an HTTPS `PHOTON_URL`.                                                                                    | empty                                                                   |
+| Variable             | Required | Description                                                                                                                                                              | Default                                                                 |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `NOMINATIM_BASE_URL` | No       | Base HTTP(S) URL of a Nominatim instance. AdventureLog appends `/search` for place search and `/reverse` for reverse geocoding. The base URL can include a path prefix.  | `https://nominatim.openstreetmap.org`                                   |
+| `OVERPASS_URL`       | No       | Full HTTP(S) interpreter URL used for nearby recommendations, place details and some searches. When configured, AdventureLog uses that endpoint exclusively.             | `https://overpass-api.de/api/interpreter`, with public mirror fallbacks |
+| `PHOTON_URL`         | No       | Base HTTP(S) URL of a [Photon server](place_data.md#use-a-photon-server), used for place search and reverse geocoding instead of Google and the public Nominatim server. | empty (off)                                                             |
+| `PHOTON_API_KEY`     | No       | Sent to the Photon server in the `X-Api-Key` header. Requires an HTTPS `PHOTON_URL`.                                                                                     | empty                                                                   |
 
 Set these in the backend environment (`.env` for Standard Deployment or `.env.advanced` for Advanced Deployment). The backend must be able to resolve and reach the configured hosts. Unset or empty values select the public defaults. Cached results are scoped to the endpoint configuration.
 
@@ -121,42 +121,7 @@ With the public Nominatim server, places are searched for when you press Enter o
 
 On a map that is zoomed in, or in a collection whose places are close together, Photon and Nominatim are also told roughly where that is (to about a kilometer), and list places there first.
 
-### Who is asked for what
-
-| Lookup                          | No settings                                           | With a Google Maps key                                                                                      | With `PHOTON_URL`                                                                                      |
-| ------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Place search                    | Nominatim; Wikipedia and Overpass if nothing is found | Google, then Nominatim; Wikipedia and Overpass if nothing is found                                          | Photon, then Nominatim if `NOMINATIM_BASE_URL` is set too; Wikipedia, and Overpass if needed, on Enter |
-| What is at a point              | Nominatim                                             | Google, then Nominatim                                                                                      | Photon, then Nominatim if `NOMINATIM_BASE_URL` is set too                                              |
-| Recommendations                 | Overpass; Wikidata and Wikimedia Commons for photos   | Google, then Overpass                                                                                       | the same as without Photon                                                                             |
-| Place details and photos        | Overpass, Wikidata, Wikipedia, Wikimedia Commons      | Google, then Wikipedia for a short description; Wikimedia Commons for photos taken nearby if there are none | as with no settings; Google for its own recommendations                                                |
-| Descriptions and picture search | Wikipedia                                             | Wikipedia, or Google when you choose it                                                                     | the same as without Photon                                                                             |
-
-The next provider is asked when the first one fails or finds too little. Everything you save is kept in AdventureLog, so your locations and photos do not depend on any of them.
-
-Basemaps are configured separately.
-
-### Photon
-
-[Photon](https://github.com/komoot/photon) is a search engine for OpenStreetMap that finds places as you type and forgives typos. Run your own, or use a hosted server you trust: it receives what people search for and the coordinates of the points they open or save.
-
-```env
-PHOTON_URL=http://photon:2322
-```
-
-AdventureLog appends `/api` for place search and `/reverse` for reverse geocoding, so the base URL can include a path prefix. Use the final address, as redirects are not followed.
-
-While `PHOTON_URL` is set, Google is not asked for these two lookups, even if Photon is unavailable. Places you search for then get their details and photos from OpenStreetMap, Wikipedia and Wikimedia Commons. Recommendations and basemaps are not affected.
-
-Photon is quick, but does not know most abbreviations and nicknames, and forgives only small typing errors. When you press Enter, AdventureLog also asks Wikipedia which well-known place you mean, such as "uconn" or "colloseum rome", and looks that place up in Photon. If the map has it under its local name only, such as "Slovenski planinski muzej" for "Slovenian Alpine Museum", Overpass is asked for that name first. With Google or Nominatim alone, it does so when nothing was found.
-
-To have a second search provider instead, set `NOMINATIM_BASE_URL` as well. Photon then answers while you type, and Enter asks both. This works with your own server, or for a small installation with the public one:
-
-```env
-PHOTON_URL=http://photon:2322
-NOMINATIM_BASE_URL=https://nominatim.openstreetmap.org
-```
-
-Photon tells what is nearest to a point. In empty country close to a border, that can be on the other side.
+See [Place Data](place_data.md) for ready-made setups and for which service is asked for what.
 
 ## Registration and authentication
 
