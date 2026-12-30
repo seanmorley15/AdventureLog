@@ -26,6 +26,12 @@ def build_cache_key(prefix: str, *parts: str) -> str:
     return key
 
 
+def endpoint_cache_key(*urls: str) -> str:
+    """The key part for a configurable service address, so answers from two servers stay apart."""
+    # Hashed because an address can hold an API key, and its letter case matters.
+    return hashlib.sha256(repr(urls).encode()).hexdigest()
+
+
 def get_cached(prefix: str, *parts: str) -> Optional[T]:
     try:
         return cache.get(build_cache_key(prefix, *parts))

@@ -14,7 +14,7 @@ from unittest.mock import MagicMock, patch
 from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
-from adventures.providers.geocoding import osm
+from adventures.providers import nominatim
 from adventures.services.images.fetch import download_remote_image
 from integrations.errors import IntegrationError
 from integrations.services.endurain import normalize_server_url
@@ -215,7 +215,7 @@ class OsmReachabilityProbeTests(SimpleTestCase):
     def test_unresolvable_nominatim_returns_a_provider_error(self):
         with patch('socket.getaddrinfo', side_effect=socket.gaierror), \
                 patch('requests.Session.get', side_effect=AssertionError('must not fetch')):
-            result = osm.reverse_geocode(10.1111, 20.2222)
+            result = nominatim.reverse_geocode(10.1111, 20.2222)
         self.assertEqual(result.error, 'Unable to resolve OpenStreetMap service')
 
     def test_resolvable_nominatim_proceeds_to_the_request(self):
@@ -223,7 +223,7 @@ class OsmReachabilityProbeTests(SimpleTestCase):
         response.json.return_value = {'display_name': 'Somewhere'}
         with patch('socket.getaddrinfo', return_value=_addr_infos('1.2.3.4')), \
                 patch('requests.get', return_value=response) as get:
-            result = osm.reverse_geocode(30.3333, 40.4444)
+            result = nominatim.reverse_geocode(30.3333, 40.4444)
         get.assert_called_once()
         self.assertEqual(result.data, {'display_name': 'Somewhere'})
 

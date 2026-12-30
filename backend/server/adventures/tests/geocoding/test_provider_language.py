@@ -7,8 +7,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
-from adventures.providers.geocoding.osm import reverse_geocode
-from adventures.providers.places.osm import search_places as osm_search_places
+from adventures.providers.nominatim import reverse_geocode, search_places as osm_search_places
 from adventures.providers.wikipedia import fetch_summary
 from adventures.services.places.search import ProviderSearchResult, search_places as search_places_service
 from adventures.services.quick_add import extract_google_place_details
@@ -52,19 +51,19 @@ class OSMProviderLanguageTests(SimpleTestCase):
     def setUp(self):
         cache.clear()
 
-    @patch('adventures.providers.places.osm.requests.get')
+    @patch('adventures.providers.nominatim.requests.get')
     def test_places_sends_accept_language(self, mock_get):
         mock_get.return_value = _response([{'name': 'Tokyo'}])
         osm_search_places('Tokyo', language='ja')
         self.assertEqual(mock_get.call_args.kwargs['headers']['Accept-Language'], 'ja')
 
-    @patch('adventures.providers.places.osm.requests.get')
+    @patch('adventures.providers.nominatim.requests.get')
     def test_places_omits_accept_language_by_default(self, mock_get):
         mock_get.return_value = _response([{'name': 'Tokyo'}])
         osm_search_places('Tokyo')
         self.assertNotIn('Accept-Language', mock_get.call_args.kwargs['headers'])
 
-    @patch('adventures.providers.places.osm.requests.get')
+    @patch('adventures.providers.nominatim.requests.get')
     def test_places_cache_is_per_language(self, mock_get):
         """A result cached for one language must not be served to someone who reads another."""
         mock_get.side_effect = [_response([{'name': 'Tokyo'}]), _response([{'name': '東京'}])]
@@ -78,15 +77,15 @@ class OSMProviderLanguageTests(SimpleTestCase):
         self.assertEqual(japanese_again.data[0]['name'], '東京')
         self.assertEqual(mock_get.call_count, 2)
 
-    @patch('adventures.providers.geocoding.osm.is_resolvable', return_value=True)
-    @patch('adventures.providers.geocoding.osm.requests.get')
+    @patch('adventures.providers.nominatim.is_resolvable', return_value=True)
+    @patch('adventures.providers.nominatim.requests.get')
     def test_reverse_geocode_sends_accept_language(self, mock_get, _resolvable):
         mock_get.return_value = _response({'name': 'x'})
         reverse_geocode(35.0, 139.0, language='ja')
         self.assertEqual(mock_get.call_args.kwargs['headers']['Accept-Language'], 'ja')
 
-    @patch('adventures.providers.geocoding.osm.is_resolvable', return_value=True)
-    @patch('adventures.providers.geocoding.osm.requests.get')
+    @patch('adventures.providers.nominatim.is_resolvable', return_value=True)
+    @patch('adventures.providers.nominatim.requests.get')
     def test_reverse_geocode_cache_is_per_language(self, mock_get, _resolvable):
         mock_get.side_effect = [_response({'name': 'Tokyo'}), _response({'name': '東京'})]
 

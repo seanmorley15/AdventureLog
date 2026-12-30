@@ -7,8 +7,8 @@ from adventures.services.recommendations.search import build_overpass_query, get
 from core.errors import ServiceError
 from core.results import ProviderResult
 
-GOOGLE = 'adventures.services.recommendations.search.google_reco_provider.search_nearby'
-OSM = 'adventures.services.recommendations.search.osm_reco_provider.execute_overpass_query'
+GOOGLE = 'adventures.services.recommendations.search.google.nearby_recommendations'
+OSM = 'adventures.services.recommendations.search.overpass.execute_overpass_query'
 
 
 def g_place(i, name=None):

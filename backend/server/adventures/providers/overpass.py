@@ -1,16 +1,15 @@
-from typing import Dict, List
-from urllib.parse import urlsplit
-
+"""Overpass, OpenStreetMap's query service, over HTTP."""
 import logging
 import time
+from typing import Dict, List
+from urllib.parse import urlsplit
 
 import requests
 
 from django.conf import settings
 
-from adventures.providers.osm import endpoint_cache_key
+from core.cache import cached_provider, endpoint_cache_key
 from core.results import ProviderResult
-from core.cache import cached_provider
 
 logger = logging.getLogger(__name__)
 

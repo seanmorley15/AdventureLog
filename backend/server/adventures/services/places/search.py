@@ -5,8 +5,8 @@ from typing import Any, Dict, List, Optional
 
 from django.conf import settings
 
-from adventures.providers.places.google import search_places as google_search
-from adventures.providers.places.osm import search_places as osm_search
+from adventures.providers.google import search_places as google_search
+from adventures.providers.nominatim import search_places as osm_search
 from adventures.services.places.photos import proxy_photo_url
 
 

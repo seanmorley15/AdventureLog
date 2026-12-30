@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional
 
 from django.conf import settings
 
-from adventures.providers.places.google import fetch_place_details
+from adventures.providers.google import fetch_place_details
 from adventures.providers.wikipedia import fetch_summary
 
 

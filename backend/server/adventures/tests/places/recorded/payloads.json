@@ -1,0 +1,1949 @@
+{
+ "google_search": {
+  "places": [
+   {
+    "id": "gLouvre",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum",
+     "tourist_attraction"
+    ],
+    "formattedAddress": "gLouvre Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre Museum"
+    },
+    "rating": 4.7,
+    "userRatingCount": 300000,
+    "photos": [
+     {
+      "name": "places/gLouvre/photos/p0"
+     },
+     {
+      "name": "places/gLouvre/photos/p1"
+     },
+     {
+      "name": "places/gLouvre/photos/p2"
+     },
+     {
+      "name": "places/gLouvre/photos/p3"
+     },
+     {
+      "name": "places/gLouvre/photos/p4"
+     },
+     {
+      "name": "places/gLouvre/photos/p5"
+     },
+     {
+      "name": "places/gLouvre/photos/p6"
+     }
+    ],
+    "websiteUri": "https://louvre.example",
+    "internationalPhoneNumber": "+33 1 40 20 50 50",
+    "nationalPhoneNumber": "01 40 20 50 50",
+    "googleMapsUri": "https://maps.google.example/louvre",
+    "editorialSummary": {
+     "text": "Former royal palace."
+    },
+    "priceLevel": "PRICE_LEVEL_MODERATE",
+    "businessStatus": "OPERATIONAL",
+    "currentOpeningHours": {
+     "openNow": true
+    },
+    "regularOpeningHours": {
+     "weekdayDescriptions": [
+      "Monday: 9-6",
+      "Tuesday: Closed"
+     ]
+    }
+   },
+   {
+    "id": "gOrsay",
+    "location": {
+     "latitude": 48.8596,
+     "longitude": 2.3266
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gOrsay Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Musee d'Orsay"
+    },
+    "rating": 4.8,
+    "userRatingCount": 90000,
+    "photos": [
+     {
+      "name": "places/gOrsay/photos/p0"
+     }
+    ],
+    "nationalPhoneNumber": "01 40 49 48 14",
+    "businessStatus": "OPERATIONAL"
+   },
+   {
+    "id": "gArts",
+    "location": {
+     "latitude": 48.8631,
+     "longitude": 2.3333
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gArts Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Musée des Arts Décoratifs"
+    },
+    "rating": 4.5,
+    "userRatingCount": 8000,
+    "priceLevel": "PRICE_LEVEL_EXPENSIVE",
+    "businessStatus": "OPERATIONAL"
+   },
+   {
+    "id": "gPalais",
+    "location": {
+     "latitude": 48.8637,
+     "longitude": 2.3375
+    },
+    "types": [
+     "tourist_attraction"
+    ],
+    "formattedAddress": "gPalais Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Palais Royal"
+    },
+    "rating": 4.6,
+    "userRatingCount": 12
+   }
+  ]
+ },
+ "google_search_sparse": {
+  "places": [
+   {
+    "id": "gCafe",
+    "location": {
+     "latitude": 48.8614,
+     "longitude": 2.3384
+    },
+    "types": [
+     "cafe"
+    ],
+    "formattedAddress": "gCafe Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre Cafe"
+    },
+    "rating": 4.5,
+    "userRatingCount": 200
+   }
+  ]
+ },
+ "google_search_weak": {
+  "places": [
+   {
+    "id": "gWeak",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gWeak Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre Museum"
+    }
+   }
+  ]
+ },
+ "google_search_middling": {
+  "places": [
+   {
+    "id": "gCarrousel",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "store"
+    ],
+    "formattedAddress": "gCarrousel Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Carrousel"
+    },
+    "rating": 3.0,
+    "userRatingCount": 5
+   }
+  ]
+ },
+ "google_search_unrelated": {
+  "places": [
+   {
+    "id": "gOther0",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "store"
+    ],
+    "formattedAddress": "gOther0 Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Carrousel 0"
+    }
+   },
+   {
+    "id": "gOther1",
+    "location": {
+     "latitude": 48.8616,
+     "longitude": 2.3376
+    },
+    "types": [
+     "store"
+    ],
+    "formattedAddress": "gOther1 Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Carrousel 1"
+    }
+   },
+   {
+    "id": "gOther2",
+    "location": {
+     "latitude": 48.8626,
+     "longitude": 2.3376
+    },
+    "types": [
+     "store"
+    ],
+    "formattedAddress": "gOther2 Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Carrousel 2"
+    }
+   }
+  ]
+ },
+ "google_search_none": {
+  "places": []
+ },
+ "google_details": {
+  "id": "gLouvre",
+  "displayName": {
+   "text": "Louvre Museum"
+  },
+  "formattedAddress": "Rue de Rivoli, Paris",
+  "editorialSummary": {
+   "text": "Former royal palace holding one of the largest art collections there is."
+  },
+  "types": [
+   "museum",
+   "tourist_attraction"
+  ],
+  "rating": 4.7,
+  "userRatingCount": 300000,
+  "websiteUri": "https://louvre.example",
+  "nationalPhoneNumber": "01 40 20 50 50",
+  "internationalPhoneNumber": "+33 1 40 20 50 50",
+  "googleMapsUri": "https://maps.google.example/louvre",
+  "reviews": [
+   {
+    "text": {
+     "text": "Too short."
+    }
+   },
+   {
+    "text": {
+     "text": "Go early in the morning, the queues get very long by eleven."
+    }
+   },
+   {
+    "text": {
+     "text": "The Egyptian wing alone is worth the whole ticket price for us."
+    }
+   },
+   {
+    "text": {
+     "text": "A third long review that must not appear in the description."
+    }
+   }
+  ]
+ },
+ "google_details_short": {
+  "id": "gLouvre",
+  "displayName": {
+   "text": "Louvre Museum"
+  },
+  "types": [
+   "hotel"
+  ],
+  "editorialSummary": {
+   "text": "Former royal palace."
+  }
+ },
+ "google_geocode": {
+  "status": "OK",
+  "results": [
+   {
+    "formatted_address": "8FW4V86Q+68 Paris",
+    "types": [
+     "plus_code"
+    ],
+    "address_components": []
+   },
+   {
+    "formatted_address": "99 Rue de Rivoli, 75001 Paris, France",
+    "types": [
+     "street_address"
+    ],
+    "address_components": [
+     {
+      "long_name": "99",
+      "short_name": "99",
+      "types": [
+       "street_number"
+      ]
+     },
+     {
+      "long_name": "Rue de Rivoli",
+      "short_name": "Rue de Rivoli",
+      "types": [
+       "route"
+      ]
+     },
+     {
+      "long_name": "Paris",
+      "short_name": "Paris",
+      "types": [
+       "locality",
+       "political"
+      ]
+     },
+     {
+      "long_name": "Île-de-France",
+      "short_name": "IDF",
+      "types": [
+       "administrative_area_level_1"
+      ]
+     },
+     {
+      "long_name": "France",
+      "short_name": "FR",
+      "types": [
+       "country",
+       "political"
+      ]
+     },
+     {
+      "long_name": "75001",
+      "short_name": "75001",
+      "types": [
+       "postal_code"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "google_at": {
+  "places": [
+   {
+    "id": "gKiosk",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "store"
+    ],
+    "formattedAddress": "gKiosk Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Kiosk"
+    },
+    "rating": 3.9,
+    "userRatingCount": 3
+   },
+   {
+    "id": "gLouvreAt",
+    "location": {
+     "latitude": 48.8608,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gLouvreAt Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre Museum"
+    },
+    "rating": 4.7,
+    "userRatingCount": 300000,
+    "photos": [
+     {
+      "name": "places/gLouvreAt/photos/p0"
+     },
+     {
+      "name": "places/gLouvreAt/photos/p1"
+     }
+    ],
+    "websiteUri": "https://louvre.example"
+   }
+  ]
+ },
+ "google_at_other": {
+  "places": [
+   {
+    "id": "gKiosk",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "store"
+    ],
+    "formattedAddress": "gKiosk Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Kiosk"
+    },
+    "userRatingCount": 3
+   },
+   {
+    "id": "gStreet",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gStreet Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "12 Main Street"
+    },
+    "userRatingCount": 10
+   },
+   {
+    "id": "gPyramid",
+    "location": {
+     "latitude": 48.8608,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gPyramid Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Pyramid"
+    },
+    "userRatingCount": 5000,
+    "photos": [
+     {
+      "name": "places/gPyramid/photos/p0"
+     }
+    ]
+   }
+  ]
+ },
+ "google_nearby": {
+  "places": [
+   {
+    "id": "gLouvre",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum",
+     "tourist_attraction"
+    ],
+    "formattedAddress": "gLouvre Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre Museum"
+    },
+    "rating": 4.7,
+    "userRatingCount": 300000,
+    "photos": [
+     {
+      "name": "places/gLouvre/photos/p0"
+     },
+     {
+      "name": "places/gLouvre/photos/p1"
+     },
+     {
+      "name": "places/gLouvre/photos/p2"
+     },
+     {
+      "name": "places/gLouvre/photos/p3"
+     },
+     {
+      "name": "places/gLouvre/photos/p4"
+     },
+     {
+      "name": "places/gLouvre/photos/p5"
+     },
+     {
+      "name": "places/gLouvre/photos/p6"
+     }
+    ],
+    "websiteUri": "https://louvre.example",
+    "internationalPhoneNumber": "+33 1 40 20 50 50",
+    "nationalPhoneNumber": "01 40 20 50 50",
+    "googleMapsUri": "https://maps.google.example/louvre",
+    "editorialSummary": {
+     "text": "Former royal palace."
+    },
+    "priceLevel": "PRICE_LEVEL_MODERATE",
+    "businessStatus": "OPERATIONAL",
+    "currentOpeningHours": {
+     "openNow": true
+    },
+    "regularOpeningHours": {
+     "weekdayDescriptions": [
+      "Monday: 9-6",
+      "Tuesday: Closed"
+     ]
+    }
+   },
+   {
+    "id": "gOrsay",
+    "location": {
+     "latitude": 48.8596,
+     "longitude": 2.3266
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gOrsay Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Musee d'Orsay"
+    },
+    "rating": 4.8,
+    "userRatingCount": 90000,
+    "photos": [
+     {
+      "name": "places/gOrsay/photos/p0"
+     }
+    ],
+    "nationalPhoneNumber": "01 40 49 48 14",
+    "businessStatus": "OPERATIONAL"
+   },
+   {
+    "id": "gTuileries",
+    "location": {
+     "latitude": 48.8635,
+     "longitude": 2.3275
+    },
+    "types": [
+     "park"
+    ],
+    "formattedAddress": "gTuileries Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Tuileries Garden"
+    },
+    "rating": 4.6,
+    "userRatingCount": 120000
+   },
+   {
+    "id": "gArts",
+    "location": {
+     "latitude": 48.8631,
+     "longitude": 2.3333
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gArts Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Musée des Arts Décoratifs"
+    },
+    "rating": 4.5,
+    "userRatingCount": 8000,
+    "priceLevel": "PRICE_LEVEL_EXPENSIVE",
+    "businessStatus": "OPERATIONAL"
+   },
+   {
+    "id": "gPalais",
+    "location": {
+     "latitude": 48.8637,
+     "longitude": 2.3375
+    },
+    "types": [
+     "tourist_attraction"
+    ],
+    "formattedAddress": "gPalais Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Palais Royal"
+    },
+    "rating": 4.6,
+    "userRatingCount": 12
+   },
+   {
+    "id": "gOrangerie",
+    "location": {
+     "latitude": 48.8638,
+     "longitude": 2.3226
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gOrangerie Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Musee de l'Orangerie"
+    },
+    "rating": 4.7,
+    "userRatingCount": 30000
+   },
+   {
+    "id": "gPinault",
+    "location": {
+     "latitude": 48.8628,
+     "longitude": 2.3425
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gPinault Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Bourse de Commerce"
+    },
+    "rating": 4.2,
+    "userRatingCount": 40
+   },
+   {
+    "id": "gNoRating",
+    "location": {
+     "latitude": 48.8607,
+     "longitude": 2.3382
+    },
+    "types": [
+     "art_gallery"
+    ],
+    "formattedAddress": "gNoRating Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Quiet Gallery"
+    }
+   },
+   {
+    "id": "gClosed",
+    "location": {
+     "latitude": 48.8616,
+     "longitude": 2.3386
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gClosed Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Closed Museum"
+    },
+    "rating": 4.9,
+    "userRatingCount": 10,
+    "businessStatus": "CLOSED_PERMANENTLY"
+   },
+   {
+    "id": "gBad",
+    "location": {
+     "latitude": 48.8616,
+     "longitude": 2.3396
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gBad Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Tourist Trap"
+    },
+    "rating": 2.1,
+    "userRatingCount": 500
+   },
+   {
+    "id": "gNameless",
+    "location": {
+     "latitude": 48.8616,
+     "longitude": 2.3406
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gNameless Rue de Rivoli, Paris"
+   },
+   {
+    "id": "gHotel",
+    "location": {
+     "latitude": 48.8621,
+     "longitude": 2.3364
+    },
+    "types": [
+     "hotel",
+     "lodging"
+    ],
+    "formattedAddress": "gHotel Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Hotel du Louvre"
+    },
+    "rating": 4.3,
+    "userRatingCount": 2500,
+    "photos": [
+     {
+      "name": "places/gHotel/photos/p0"
+     },
+     {
+      "name": "places/gHotel/photos/p1"
+     }
+    ]
+   }
+  ]
+ },
+ "google_nearby_sparse": {
+  "places": [
+   {
+    "id": "gLouvre",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum",
+     "tourist_attraction"
+    ],
+    "formattedAddress": "gLouvre Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre Museum"
+    },
+    "rating": 4.7,
+    "userRatingCount": 300000,
+    "photos": [
+     {
+      "name": "places/gLouvre/photos/p0"
+     },
+     {
+      "name": "places/gLouvre/photos/p1"
+     },
+     {
+      "name": "places/gLouvre/photos/p2"
+     },
+     {
+      "name": "places/gLouvre/photos/p3"
+     },
+     {
+      "name": "places/gLouvre/photos/p4"
+     },
+     {
+      "name": "places/gLouvre/photos/p5"
+     },
+     {
+      "name": "places/gLouvre/photos/p6"
+     }
+    ],
+    "websiteUri": "https://louvre.example",
+    "internationalPhoneNumber": "+33 1 40 20 50 50",
+    "nationalPhoneNumber": "01 40 20 50 50",
+    "googleMapsUri": "https://maps.google.example/louvre",
+    "editorialSummary": {
+     "text": "Former royal palace."
+    },
+    "priceLevel": "PRICE_LEVEL_MODERATE",
+    "businessStatus": "OPERATIONAL",
+    "currentOpeningHours": {
+     "openNow": true
+    },
+    "regularOpeningHours": {
+     "weekdayDescriptions": [
+      "Monday: 9-6",
+      "Tuesday: Closed"
+     ]
+    }
+   },
+   {
+    "id": "gOrsay",
+    "location": {
+     "latitude": 48.8596,
+     "longitude": 2.3266
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gOrsay Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Musee d'Orsay"
+    },
+    "rating": 4.8,
+    "userRatingCount": 90000,
+    "photos": [
+     {
+      "name": "places/gOrsay/photos/p0"
+     }
+    ],
+    "nationalPhoneNumber": "01 40 49 48 14",
+    "businessStatus": "OPERATIONAL"
+   },
+   {
+    "id": "gTuileries",
+    "location": {
+     "latitude": 48.8635,
+     "longitude": 2.3275
+    },
+    "types": [
+     "park"
+    ],
+    "formattedAddress": "gTuileries Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Tuileries Garden"
+    },
+    "rating": 4.6,
+    "userRatingCount": 120000
+   }
+  ]
+ },
+ "google_legacy": {
+  "results": [
+   {
+    "place_id": "legacy1",
+    "name": "Louvre Museum",
+    "vicinity": "Rue de Rivoli",
+    "geometry": {
+     "location": {
+      "lat": 48.8606,
+      "lng": 2.3376
+     }
+    },
+    "types": [
+     "museum"
+    ],
+    "rating": 4.7,
+    "user_ratings_total": 1000,
+    "price_level": 2,
+    "photos": [
+     {
+      "photo_reference": "ref_1"
+     }
+    ],
+    "opening_hours": {
+     "open_now": false
+    }
+   }
+  ]
+ },
+ "nominatim_search": [
+  {
+   "lat": "48.860601",
+   "lon": "2.3376",
+   "name": "Louvre Museum",
+   "display_name": "Louvre Museum, Paris, France",
+   "importance": 0.6,
+   "type": "museum",
+   "category": "tourism",
+   "addresstype": "tourism"
+  },
+  {
+   "lat": "48.861",
+   "lon": "2.338",
+   "name": "Louvre",
+   "display_name": "Louvre, Paris, France",
+   "importance": 0.55,
+   "type": "station",
+   "category": "railway"
+  },
+  {
+   "lat": "48.8706",
+   "lon": "2.3476",
+   "name": null,
+   "display_name": "Near the Louvre, Paris, France",
+   "importance": 0.2,
+   "type": "house",
+   "category": "place",
+   "addresstype": "house"
+  },
+  {
+   "lat": "50.4306",
+   "lon": "2.8076",
+   "name": "Louvre-Lens",
+   "display_name": "Louvre-Lens, Paris, France",
+   "importance": 0.4,
+   "type": "museum",
+   "category": "tourism"
+  }
+ ],
+ "nominatim_reverse": {
+  "name": "Louvre Museum",
+  "category": "tourism",
+  "type": "museum",
+  "addresstype": "tourism",
+  "display_name": "Louvre Museum, 99, Rue de Rivoli, 75001 Paris, France",
+  "boundingbox": [
+   "48.8590",
+   "48.8630",
+   "2.3330",
+   "2.3420"
+  ],
+  "address": {
+   "house_number": "99",
+   "road": "Rue de Rivoli",
+   "postcode": "75001",
+   "city": "Paris",
+   "state": "Île-de-France",
+   "ISO3166-2-lvl4": "FR-IDF",
+   "country": "France",
+   "country_code": "fr",
+   "tourism": "Louvre Museum"
+  },
+  "namedetails": {
+   "name": "Musée du Louvre",
+   "name:de": "Louvre-Museum"
+  },
+  "extratags": {
+   "website": "https://osm-louvre.example",
+   "phone": "+33 1 40 20 53 17"
+  }
+ },
+ "nominatim_reverse_street": {
+  "name": "Rue de Rivoli",
+  "category": "highway",
+  "type": "primary",
+  "addresstype": "road",
+  "display_name": "Rue de Rivoli, 75001 Paris, France",
+  "address": {
+   "road": "Rue de Rivoli",
+   "postcode": "75001",
+   "city": "Paris",
+   "state": "Île-de-France",
+   "ISO3166-2-lvl4": "FR-IDF",
+   "country": "France",
+   "country_code": "fr"
+  }
+ },
+ "nominatim_reverse_no_city": {
+  "name": "Louvre Museum",
+  "category": "tourism",
+  "type": "museum",
+  "addresstype": "tourism",
+  "display_name": "Louvre Museum, 99, Rue de Rivoli, 75001 Paris, France",
+  "boundingbox": [
+   "48.8590",
+   "48.8630",
+   "2.3330",
+   "2.3420"
+  ],
+  "address": {
+   "house_number": "99",
+   "road": "Rue de Rivoli",
+   "postcode": "75001",
+   "city": "Lutetia",
+   "state": "Île-de-France",
+   "ISO3166-2-lvl4": "FR-IDF",
+   "country": "France",
+   "country_code": "fr",
+   "tourism": "Louvre Museum"
+  },
+  "namedetails": {
+   "name": "Musée du Louvre",
+   "name:de": "Louvre-Museum"
+  },
+  "extratags": {
+   "website": "https://osm-louvre.example",
+   "phone": "+33 1 40 20 53 17"
+  }
+ },
+ "overpass": {
+  "elements": [
+   {
+    "type": "way",
+    "id": 1,
+    "center": {
+     "lat": 48.8609,
+     "lon": 2.3376
+    },
+    "tags": {
+     "name": "Louvre",
+     "tourism": "museum",
+     "wikidata": "Q19675",
+     "wikipedia": "fr:Musée du Louvre",
+     "website": "https://osm-louvre.example",
+     "opening_hours": "Mo,We-Su 09:00-18:00",
+     "stars": "5",
+     "image": "https://upload.example/louvre.jpg",
+     "addr:street": "Rue de Rivoli",
+     "addr:city": "Paris"
+    }
+   },
+   {
+    "type": "node",
+    "id": 2,
+    "lat": 48.8616,
+    "lon": 2.3266,
+    "tags": {
+     "name": "Musee d'Orsay",
+     "tourism": "museum",
+     "wikidata": "Q23402"
+    }
+   },
+   {
+    "type": "way",
+    "id": 3,
+    "center": {
+     "lat": 48.86385,
+     "lon": 2.3275
+    },
+    "tags": {
+     "name": "Tuileries Gardens",
+     "leisure": "garden",
+     "description": "Public garden",
+     "contact:phone": "+33 1 40 20 90 43",
+     "contact:website": "https://tuileries.example",
+     "addr:street": "Place de la Concorde",
+     "addr:housenumber": "1",
+     "addr:postcode": "75001",
+     "addr:country": "FR",
+     "addr:suburb": "Louvre",
+     "addr:state": "IDF"
+    }
+   },
+   {
+    "type": "node",
+    "id": 4,
+    "lat": 48.8616,
+    "lon": 2.3386,
+    "tags": {
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "relation",
+    "id": 5,
+    "center": {
+     "lat": 48.8646,
+     "lon": 2.3416
+    },
+    "tags": {
+     "official_name": "Galerie Vivienne",
+     "historic": "monument",
+     "wikipedia": "fr:Galerie Vivienne"
+    }
+   },
+   {
+    "type": "node",
+    "id": 6,
+    "lat": 48.8626,
+    "lon": 2.3396,
+    "tags": {
+     "name": "Old Arcade",
+     "historic": "ruins",
+     "disused": "yes"
+    }
+   },
+   {
+    "type": "node",
+    "id": 7,
+    "lat": 48.8626,
+    "lon": 2.3406,
+    "tags": {
+     "name": "Untyped Thing"
+    }
+   },
+   {
+    "type": "node",
+    "id": 8,
+    "lat": 48.8586,
+    "lon": 2.3396,
+    "tags": {
+     "alt_name": "Cafe Marly",
+     "amenity": "cafe",
+     "cuisine": "french",
+     "url": "https://marly.example"
+    }
+   }
+  ]
+ },
+ "overpass_empty": {
+  "elements": []
+ },
+ "wikipedia": {
+  "type": "standard",
+  "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo."
+ },
+ "google_nearby_seven": {
+  "places": [
+   {
+    "id": "gLouvre",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum",
+     "tourist_attraction"
+    ],
+    "formattedAddress": "gLouvre Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre Museum"
+    },
+    "rating": 4.7,
+    "userRatingCount": 300000,
+    "photos": [
+     {
+      "name": "places/gLouvre/photos/p0"
+     },
+     {
+      "name": "places/gLouvre/photos/p1"
+     },
+     {
+      "name": "places/gLouvre/photos/p2"
+     },
+     {
+      "name": "places/gLouvre/photos/p3"
+     },
+     {
+      "name": "places/gLouvre/photos/p4"
+     },
+     {
+      "name": "places/gLouvre/photos/p5"
+     },
+     {
+      "name": "places/gLouvre/photos/p6"
+     }
+    ],
+    "websiteUri": "https://louvre.example",
+    "internationalPhoneNumber": "+33 1 40 20 50 50",
+    "nationalPhoneNumber": "01 40 20 50 50",
+    "googleMapsUri": "https://maps.google.example/louvre",
+    "editorialSummary": {
+     "text": "Former royal palace."
+    },
+    "priceLevel": "PRICE_LEVEL_MODERATE",
+    "businessStatus": "OPERATIONAL",
+    "currentOpeningHours": {
+     "openNow": true
+    },
+    "regularOpeningHours": {
+     "weekdayDescriptions": [
+      "Monday: 9-6",
+      "Tuesday: Closed"
+     ]
+    }
+   },
+   {
+    "id": "gOrsay",
+    "location": {
+     "latitude": 48.8596,
+     "longitude": 2.3266
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gOrsay Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Musee d'Orsay"
+    },
+    "rating": 4.8,
+    "userRatingCount": 90000,
+    "photos": [
+     {
+      "name": "places/gOrsay/photos/p0"
+     }
+    ],
+    "nationalPhoneNumber": "01 40 49 48 14",
+    "businessStatus": "OPERATIONAL"
+   },
+   {
+    "id": "gTuileries",
+    "location": {
+     "latitude": 48.8635,
+     "longitude": 2.3275
+    },
+    "types": [
+     "park"
+    ],
+    "formattedAddress": "gTuileries Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Tuileries Garden"
+    },
+    "rating": 4.6,
+    "userRatingCount": 120000
+   },
+   {
+    "id": "gArts",
+    "location": {
+     "latitude": 48.8631,
+     "longitude": 2.3333
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gArts Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Musée des Arts Décoratifs"
+    },
+    "rating": 4.5,
+    "userRatingCount": 8000,
+    "priceLevel": "PRICE_LEVEL_EXPENSIVE",
+    "businessStatus": "OPERATIONAL"
+   },
+   {
+    "id": "gPalais",
+    "location": {
+     "latitude": 48.8637,
+     "longitude": 2.3375
+    },
+    "types": [
+     "tourist_attraction"
+    ],
+    "formattedAddress": "gPalais Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Palais Royal"
+    },
+    "rating": 4.6,
+    "userRatingCount": 12
+   },
+   {
+    "id": "gOrangerie",
+    "location": {
+     "latitude": 48.8638,
+     "longitude": 2.3226
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gOrangerie Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Musee de l'Orangerie"
+    },
+    "rating": 4.7,
+    "userRatingCount": 30000
+   },
+   {
+    "id": "gFewReviews",
+    "location": {
+     "latitude": 48.8616,
+     "longitude": 2.3396
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gFewReviews Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "New Stall"
+    },
+    "rating": 2.1,
+    "userRatingCount": 9
+   },
+   {
+    "id": "gTenReviews",
+    "location": {
+     "latitude": 48.8616,
+     "longitude": 2.3401
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gTenReviews Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Poor Stall"
+    },
+    "rating": 2.1,
+    "userRatingCount": 10
+   },
+   {
+    "id": "gShutForNow",
+    "location": {
+     "latitude": 48.8616,
+     "longitude": 2.3391
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gShutForNow Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Shut For Now"
+    },
+    "businessStatus": "CLOSED_TEMPORARILY"
+   }
+  ]
+ },
+ "google_nearby_eight": {
+  "places": [
+   {
+    "id": "gLouvre",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum",
+     "tourist_attraction"
+    ],
+    "formattedAddress": "gLouvre Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre Museum"
+    },
+    "rating": 4.7,
+    "userRatingCount": 300000,
+    "photos": [
+     {
+      "name": "places/gLouvre/photos/p0"
+     },
+     {
+      "name": "places/gLouvre/photos/p1"
+     },
+     {
+      "name": "places/gLouvre/photos/p2"
+     },
+     {
+      "name": "places/gLouvre/photos/p3"
+     },
+     {
+      "name": "places/gLouvre/photos/p4"
+     },
+     {
+      "name": "places/gLouvre/photos/p5"
+     },
+     {
+      "name": "places/gLouvre/photos/p6"
+     }
+    ],
+    "websiteUri": "https://louvre.example",
+    "internationalPhoneNumber": "+33 1 40 20 50 50",
+    "nationalPhoneNumber": "01 40 20 50 50",
+    "googleMapsUri": "https://maps.google.example/louvre",
+    "editorialSummary": {
+     "text": "Former royal palace."
+    },
+    "priceLevel": "PRICE_LEVEL_MODERATE",
+    "businessStatus": "OPERATIONAL",
+    "currentOpeningHours": {
+     "openNow": true
+    },
+    "regularOpeningHours": {
+     "weekdayDescriptions": [
+      "Monday: 9-6",
+      "Tuesday: Closed"
+     ]
+    }
+   },
+   {
+    "id": "gOrsay",
+    "location": {
+     "latitude": 48.8596,
+     "longitude": 2.3266
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gOrsay Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Musee d'Orsay"
+    },
+    "rating": 4.8,
+    "userRatingCount": 90000,
+    "photos": [
+     {
+      "name": "places/gOrsay/photos/p0"
+     }
+    ],
+    "nationalPhoneNumber": "01 40 49 48 14",
+    "businessStatus": "OPERATIONAL"
+   },
+   {
+    "id": "gTuileries",
+    "location": {
+     "latitude": 48.8635,
+     "longitude": 2.3275
+    },
+    "types": [
+     "park"
+    ],
+    "formattedAddress": "gTuileries Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Tuileries Garden"
+    },
+    "rating": 4.6,
+    "userRatingCount": 120000
+   },
+   {
+    "id": "gArts",
+    "location": {
+     "latitude": 48.8631,
+     "longitude": 2.3333
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gArts Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Musée des Arts Décoratifs"
+    },
+    "rating": 4.5,
+    "userRatingCount": 8000,
+    "priceLevel": "PRICE_LEVEL_EXPENSIVE",
+    "businessStatus": "OPERATIONAL"
+   },
+   {
+    "id": "gPalais",
+    "location": {
+     "latitude": 48.8637,
+     "longitude": 2.3375
+    },
+    "types": [
+     "tourist_attraction"
+    ],
+    "formattedAddress": "gPalais Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Palais Royal"
+    },
+    "rating": 4.6,
+    "userRatingCount": 12
+   },
+   {
+    "id": "gOrangerie",
+    "location": {
+     "latitude": 48.8638,
+     "longitude": 2.3226
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gOrangerie Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Musee de l'Orangerie"
+    },
+    "rating": 4.7,
+    "userRatingCount": 30000
+   },
+   {
+    "id": "gPinault",
+    "location": {
+     "latitude": 48.8628,
+     "longitude": 2.3425
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gPinault Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Bourse de Commerce"
+    },
+    "rating": 4.2,
+    "userRatingCount": 40
+   },
+   {
+    "id": "gNoRating",
+    "location": {
+     "latitude": 48.8607,
+     "longitude": 2.3382
+    },
+    "types": [
+     "art_gallery"
+    ],
+    "formattedAddress": "gNoRating Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Quiet Gallery"
+    }
+   }
+  ]
+ },
+ "google_search_two": {
+  "places": [
+   {
+    "id": "gTwo0",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gTwo0 Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre 0"
+    },
+    "rating": 4.5,
+    "userRatingCount": 200
+   },
+   {
+    "id": "gTwo1",
+    "location": {
+     "latitude": 48.8616,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gTwo1 Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre 1"
+    },
+    "rating": 4.5,
+    "userRatingCount": 200
+   }
+  ]
+ },
+ "google_search_three": {
+  "places": [
+   {
+    "id": "gThree0",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gThree0 Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre 0"
+    },
+    "rating": 4.5,
+    "userRatingCount": 200
+   },
+   {
+    "id": "gThree1",
+    "location": {
+     "latitude": 48.8616,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gThree1 Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre 1"
+    },
+    "rating": 4.5,
+    "userRatingCount": 200
+   },
+   {
+    "id": "gThree2",
+    "location": {
+     "latitude": 48.8626,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gThree2 Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre 2"
+    },
+    "rating": 4.5,
+    "userRatingCount": 200
+   }
+  ]
+ },
+ "google_search_gap12": {
+  "places": [
+   {
+    "id": "gNear",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "store"
+    ],
+    "formattedAddress": "gNear Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Carrousel"
+    },
+    "rating": 3.5,
+    "userRatingCount": 2
+   }
+  ]
+ },
+ "google_search_gap20": {
+  "places": [
+   {
+    "id": "gFar",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "store"
+    ],
+    "formattedAddress": "gFar Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Carrousel"
+    },
+    "rating": 3.6,
+    "userRatingCount": 1
+   }
+  ]
+ },
+ "google_nearby_pairs": {
+  "places": [
+   {
+    "id": "gPair0",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gPair0 Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Alpha Hall"
+    }
+   },
+   {
+    "id": "gPair1",
+    "location": {
+     "latitude": 48.8651,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gPair1 Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Beta Hall"
+    }
+   },
+   {
+    "id": "gPair2",
+    "location": {
+     "latitude": 48.8696,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gPair2 Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Éléphant Étoilé"
+    }
+   },
+   {
+    "id": "gPair3",
+    "location": {
+     "latitude": 48.8741,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gPair3 Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Chapelle Expiatoire"
+    }
+   },
+   {
+    "id": "gPair4",
+    "location": {
+     "latitude": 48.8786,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gPair4 Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Pharmacie Centrale"
+    }
+   }
+  ]
+ },
+ "overpass_pairs": {
+  "elements": [
+   {
+    "type": "node",
+    "id": 100,
+    "lat": 48.86123,
+    "lon": 2.3376,
+    "tags": {
+     "name": "Alpha Hall",
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "node",
+    "id": 101,
+    "lat": 48.865819,
+    "lon": 2.3376,
+    "tags": {
+     "name": "Beta Hall",
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "node",
+    "id": 102,
+    "lat": 48.86969,
+    "lon": 2.3376,
+    "tags": {
+     "name": "Elephant Etoile",
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "node",
+    "id": 103,
+    "lat": 48.87419,
+    "lon": 2.3376,
+    "tags": {
+     "name": "Chapel Expiatory",
+     "tourism": "museum"
+    }
+   },
+   {
+    "type": "node",
+    "id": 104,
+    "lat": 48.87869,
+    "lon": 2.3376,
+    "tags": {
+     "name": "Brasserie Centrale",
+     "tourism": "museum"
+    }
+   }
+  ]
+ },
+ "google_geocode_no_city": {
+  "status": "OK",
+  "results": [
+   {
+    "formatted_address": "8FW4V86Q+68 Paris",
+    "types": [
+     "plus_code"
+    ],
+    "address_components": []
+   },
+   {
+    "formatted_address": "99 Rue de Rivoli, 75001 Paris, France",
+    "types": [
+     "street_address"
+    ],
+    "address_components": [
+     {
+      "long_name": "99",
+      "short_name": "99",
+      "types": [
+       "street_number"
+      ]
+     },
+     {
+      "long_name": "Rue de Rivoli",
+      "short_name": "Rue de Rivoli",
+      "types": [
+       "route"
+      ]
+     },
+     {
+      "long_name": "Île-de-France",
+      "short_name": "IDF",
+      "types": [
+       "administrative_area_level_1"
+      ]
+     },
+     {
+      "long_name": "France",
+      "short_name": "FR",
+      "types": [
+       "country",
+       "political"
+      ]
+     },
+     {
+      "long_name": "75001",
+      "short_name": "75001",
+      "types": [
+       "postal_code"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "google_far": {
+  "places": [
+   {
+    "id": "gAway",
+    "location": {
+     "latitude": 48.870043,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gAway Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre Museum"
+    },
+    "userRatingCount": 50,
+    "photos": [
+     {
+      "name": "places/gAway/photos/p0"
+     }
+    ]
+   }
+  ]
+ },
+ "nominatim_reverse_elsewhere": {
+  "name": "Louvre Museum",
+  "category": "tourism",
+  "type": "museum",
+  "addresstype": "tourism",
+  "display_name": "Louvre Museum, 99, Rue de Rivoli, 75001 Paris, France",
+  "boundingbox": [
+   "48.8700",
+   "48.8710",
+   "2.3330",
+   "2.3420"
+  ],
+  "address": {
+   "house_number": "99",
+   "road": "Rue de Rivoli",
+   "postcode": "75001",
+   "city": "Paris",
+   "state": "Île-de-France",
+   "ISO3166-2-lvl4": "FR-IDF",
+   "country": "France",
+   "country_code": "fr",
+   "tourism": "Louvre Museum"
+  },
+  "namedetails": {
+   "name": "Musée du Louvre",
+   "name:de": "Louvre-Museum"
+  },
+  "extratags": {
+   "website": "https://osm-louvre.example",
+   "phone": "+33 1 40 20 53 17"
+  }
+ },
+ "google_search_bare": {
+  "places": [
+   {
+    "id": "gWeak",
+    "location": {
+     "latitude": 48.8606,
+     "longitude": 2.3376
+    },
+    "types": [
+     "museum"
+    ],
+    "formattedAddress": "gWeak Rue de Rivoli, Paris",
+    "displayName": {
+     "text": "Louvre Museum"
+    }
+   }
+  ]
+ },
+ "wiki_search": {
+  "query": {
+   "search": [
+    {
+     "title": "List of works in the Louvre",
+     "pageid": 4
+    },
+    {
+     "title": "Louvre (disambiguation)",
+     "pageid": 3
+    },
+    {
+     "title": "Louvre Palace",
+     "pageid": 2
+    },
+    {
+     "title": "Louvre Museum",
+     "pageid": 1
+    }
+   ]
+  }
+ },
+ "wiki_page": {
+  "query": {
+   "pages": {
+    "1": {
+     "title": "Louvre Museum",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+     "original": {
+      "source": "https://upload.wikimedia.org/louvre.jpg",
+      "width": 4000,
+      "height": 3000
+     }
+    },
+    "2": {
+     "title": "Louvre Palace",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+     "original": {
+      "source": "https://upload.wikimedia.org/plan.svg",
+      "width": 10,
+      "height": 10
+     },
+     "thumbnail": {
+      "source": "https://upload.wikimedia.org/palace.png",
+      "width": 640,
+      "height": 400
+     }
+    },
+    "3": {
+     "title": "Louvre (disambiguation)",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+     "original": {
+      "source": "https://upload.wikimedia.org/no.jpg"
+     }
+    },
+    "4": {
+     "title": "List of works in the Louvre",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+     "original": {
+      "source": "https://upload.wikimedia.org/no2.jpg"
+     }
+    }
+   }
+  }
+ },
+ "wiki_images": {
+  "query": {
+   "pages": {
+    "1": {
+     "title": "Louvre Museum",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+     "original": {
+      "source": "https://upload.wikimedia.org/louvre.jpg",
+      "width": 4000,
+      "height": 3000
+     }
+    },
+    "2": {
+     "title": "Louvre Palace",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+     "original": {
+      "source": "https://upload.wikimedia.org/plan.svg",
+      "width": 10,
+      "height": 10
+     },
+     "thumbnail": {
+      "source": "https://upload.wikimedia.org/palace.png",
+      "width": 640,
+      "height": 400
+     }
+    },
+    "3": {
+     "title": "Louvre (disambiguation)",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+     "original": {
+      "source": "https://upload.wikimedia.org/no.jpg"
+     }
+    },
+    "4": {
+     "title": "List of works in the Louvre",
+     "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+     "original": {
+      "source": "https://upload.wikimedia.org/no2.jpg"
+     }
+    }
+   }
+  }
+ },
+ "wiki_search_none": {
+  "query": {
+   "search": []
+  }
+ },
+ "wiki_page_none": {
+  "query": {
+   "pages": {
+    "-1": {
+     "missing": ""
+    }
+   }
+  }
+ }
+}

@@ -5,7 +5,7 @@ from typing import Optional
 from django.conf import settings
 from django.utils.dateparse import parse_date, parse_datetime
 
-from adventures.providers.sun.sunrisesunset import SunriseSunsetData, fetch_sunrise_sunset
+from adventures.providers.sunrisesunset import SunriseSunsetData, fetch_sunrise_sunset
 from core.cache import get_or_fetch_cached
 
 logger = logging.getLogger(__name__)

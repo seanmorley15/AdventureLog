@@ -5,8 +5,7 @@ from typing import Any, Dict, List, Optional
 
 from django.conf import settings
 
-from adventures.providers.recommendations import google as google_reco_provider
-from adventures.providers.recommendations import osm as osm_reco_provider
+from adventures.providers import google, overpass
 from core.errors import ServiceError
 
 from .categories import Category, get_category, resolve_category_key
@@ -58,7 +57,7 @@ def get_recommendations(
 
     use_google = bool(api_key) and sources in ('google', 'both')
     if use_google:
-        payload = google_reco_provider.search_nearby(
+        payload = google.nearby_recommendations(
             lat, lon, radius, api_key, list(spec.google_types), max_results=20, language_code=lang or ''
         )
         if payload.error:
@@ -76,7 +75,7 @@ def get_recommendations(
             warnings.append('OpenStreetMap results are limited to a 10 km radius.')
         query = build_overpass_query(spec, origin[0], origin[1], radius)
         # As a top-up, never let a slow public mirror hold up results Google already gave (5 s total budget).
-        osm_payload = osm_reco_provider.execute_overpass_query(
+        osm_payload = overpass.execute_overpass_query(
             query, timeout=15 if osm_only else 5, max_mirrors=3 if osm_only else 2
         )
         if osm_payload.error:

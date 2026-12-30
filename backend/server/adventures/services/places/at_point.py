@@ -3,8 +3,7 @@
 import math
 import re
 
-from adventures.providers.geocoding.google import search_nearby
-from adventures.providers.places.google import search_places as google_search
+from adventures.providers.google import search_nearby, search_places as google_search
 from adventures.services.geocoding.naming import extract_osm_location_name, looks_like_street_address
 from adventures.services.places.search import PlaceSearchResult, normalize_google_places
 from core.geo import distance_km

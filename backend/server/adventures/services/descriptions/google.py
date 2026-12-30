@@ -2,7 +2,7 @@ from typing import Any, Dict, Optional
 
 from django.conf import settings
 
-from adventures.providers.places.google import fetch_place_details, search_places
+from adventures.providers.google import fetch_place_details, search_places
 from adventures.services.places.details import _compose_place_description
 
 

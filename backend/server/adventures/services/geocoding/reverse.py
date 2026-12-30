@@ -11,8 +11,8 @@ from typing import Any, Dict, Optional
 
 from django.conf import settings
 
-from adventures.providers.geocoding.google import reverse_geocode as google_reverse
-from adventures.providers.geocoding.osm import reverse_geocode as osm_reverse
+from adventures.providers.google import reverse_geocode as google_reverse
+from adventures.providers.nominatim import reverse_geocode as osm_reverse
 from adventures.services.geocoding.matching import extract_iso_code
 from adventures.services.geocoding.naming import (
     extract_google_location_name,

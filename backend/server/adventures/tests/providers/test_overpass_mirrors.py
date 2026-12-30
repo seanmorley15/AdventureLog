@@ -4,7 +4,7 @@ import requests
 from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
-from adventures.providers.recommendations import osm
+from adventures.providers import overpass
 
 
 def ok():
@@ -17,42 +17,42 @@ def ok():
 class OverpassMirrorTests(SimpleTestCase):
     def setUp(self):
         cache.clear()
-        osm._mirror_unavailable_until.clear()
-        self.addCleanup(osm._mirror_unavailable_until.clear)
+        overpass._mirror_unavailable_until.clear()
+        self.addCleanup(overpass._mirror_unavailable_until.clear)
 
     def test_failed_mirror_is_skipped_on_the_next_search(self):
         calls = []
 
         def post(url, **kw):
             calls.append(url)
-            if url == osm.OVERPASS_URLS[0]:
+            if url == overpass.OVERPASS_URLS[0]:
                 raise requests.exceptions.ReadTimeout('slow')
             return ok()
 
-        with patch.object(osm.requests, 'post', side_effect=post):
-            self.assertIsNone(osm.execute_overpass_query('q1', timeout=5, max_mirrors=2).error)
-            osm.execute_overpass_query('q2', timeout=5, max_mirrors=2)
-        self.assertEqual(calls, [osm.OVERPASS_URLS[0], osm.OVERPASS_URLS[1], osm.OVERPASS_URLS[1]])
+        with patch.object(overpass.requests, 'post', side_effect=post):
+            self.assertIsNone(overpass.execute_overpass_query('q1', timeout=5, max_mirrors=2).error)
+            overpass.execute_overpass_query('q2', timeout=5, max_mirrors=2)
+        self.assertEqual(calls, [overpass.OVERPASS_URLS[0], overpass.OVERPASS_URLS[1], overpass.OVERPASS_URLS[1]])
 
     def test_timeout_is_a_total_budget_across_mirrors(self):
-        with patch.object(osm.requests, 'post', side_effect=requests.exceptions.ConnectTimeout('x')) as post:
-            result = osm.execute_overpass_query('q3', timeout=5, max_mirrors=3)
+        with patch.object(overpass.requests, 'post', side_effect=requests.exceptions.ConnectTimeout('x')) as post:
+            result = overpass.execute_overpass_query('q3', timeout=5, max_mirrors=3)
         self.assertTrue(result.error)
         for call in post.call_args_list:
             connect, read = call.kwargs['timeout']
             self.assertLessEqual(read, 5)
 
     def test_all_mirrors_cooling_down_fails_fast(self):
-        with patch.object(osm.requests, 'post', side_effect=requests.exceptions.ConnectTimeout('x')):
-            osm.execute_overpass_query('q4', timeout=5)
-        with patch.object(osm.requests, 'post') as post:
-            self.assertTrue(osm.execute_overpass_query('q5', timeout=5).error)
+        with patch.object(overpass.requests, 'post', side_effect=requests.exceptions.ConnectTimeout('x')):
+            overpass.execute_overpass_query('q4', timeout=5)
+        with patch.object(overpass.requests, 'post') as post:
+            self.assertTrue(overpass.execute_overpass_query('q5', timeout=5).error)
         post.assert_not_called()
 
     @override_settings(OVERPASS_URL='http://overpass:8080/api/interpreter')
     def test_configured_endpoint_never_falls_back_to_public_mirrors(self):
-        with patch.object(osm.requests, 'post', side_effect=requests.exceptions.ConnectTimeout) as post:
-            result = osm.execute_overpass_query('q6')
+        with patch.object(overpass.requests, 'post', side_effect=requests.exceptions.ConnectTimeout) as post:
+            result = overpass.execute_overpass_query('q6')
         self.assertTrue(result.error)
         post.assert_called_once()
         self.assertEqual(post.call_args.args[0], 'http://overpass:8080/api/interpreter')
@@ -70,9 +70,9 @@ class OverpassMirrorTests(SimpleTestCase):
         ]
         for expected, post in cases:
             with self.subTest(expected):
-                osm._mirror_unavailable_until.clear()
-                with patch.object(osm.requests, 'post', **post), self.assertLogs(osm.logger) as logs:
-                    osm.execute_overpass_query(f'q-{expected}')
+                overpass._mirror_unavailable_until.clear()
+                with patch.object(overpass.requests, 'post', **post), self.assertLogs(overpass.logger) as logs:
+                    overpass.execute_overpass_query(f'q-{expected}')
                 output = '\n'.join(logs.output)
                 self.assertIn('host.example', output)
                 self.assertIn(expected, output)
