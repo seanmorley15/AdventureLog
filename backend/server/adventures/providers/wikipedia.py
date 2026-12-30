@@ -14,6 +14,7 @@ from urllib.parse import quote
 import requests
 from django.conf import settings
 
+from core import http
 from core.cache import endpoint_cache_key, get_or_fetch_cached
 from core.results import ProviderResult
 
@@ -59,7 +60,7 @@ def _fetch_summary_uncached(query: str, language: str, exact: bool) -> Optional[
         try:
             encoded_query = quote(candidate, safe="")
             url = f"https://{language}.wikipedia.org/api/rest_v1/page/summary/{encoded_query}"
-            response = requests.get(
+            response = http.get(
                 url,
                 headers={"User-Agent": settings.EXTERNAL_USER_AGENT},
                 timeout=(2, 5),
@@ -82,7 +83,7 @@ def _fetch_summary_uncached(query: str, language: str, exact: bool) -> Optional[
 
 def _action_api(language: str, **params) -> Dict:
     """What the MediaWiki action API answers a query with. Raises when it cannot be reached, or refuses."""
-    response = requests.get(
+    response = http.get(
         f"https://{language.split('-', 1)[0]}.wikipedia.org/w/api.php",
         headers={
             'User-Agent': settings.EXTERNAL_USER_AGENT, 'Accept-Language': language, 'Accept': 'application/json',

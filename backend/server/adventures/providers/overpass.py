@@ -8,6 +8,7 @@ import requests
 
 from django.conf import settings
 
+from core import http
 from core.cache import cached_provider, endpoint_cache_key
 from core.results import ProviderResult
 
@@ -61,7 +62,7 @@ def execute_overpass_query(query: str, timeout: int = 12, max_mirrors: int = len
                 "Accept": "application/json",
             }
             # Send the query as a form field named 'data' which Overpass accepts
-            response = requests.post(
+            response = http.post(
                 url, data={"data": query}, timeout=(min(CONNECT_TIMEOUT, remaining), remaining), headers=headers
             )
             if response.status_code == 429 or response.status_code >= 500:

@@ -22,14 +22,14 @@ class FetchSummaryTests(SimpleTestCase):
         cache.clear()
 
     def test_empty_query_is_an_error_without_a_request(self):
-        with patch('requests.get') as get:
+        with patch('core.http.get') as get:
             result = fetch_summary('   ')
 
         self.assertEqual(result.error, 'Missing query')
         get.assert_not_called()
 
     def test_returns_the_extract_and_encodes_the_title_and_language(self):
-        with patch('requests.get', return_value=_response(payload={'extract': LONG_EXTRACT})) as get:
+        with patch('core.http.get', return_value=_response(payload={'extract': LONG_EXTRACT})) as get:
             result = fetch_summary('Paris, France', language=' EN ')
 
         self.assertEqual(result.data, LONG_EXTRACT.strip())
@@ -43,14 +43,14 @@ class FetchSummaryTests(SimpleTestCase):
         for tag, host in (('pt-br', 'pt'), ('zh-hans', 'zh'), ('en-GB', 'en'), ('fr', 'fr')):
             with self.subTest(tag=tag):
                 cache.clear()
-                with patch('requests.get', return_value=_response(payload={'extract': LONG_EXTRACT})) as get:
+                with patch('core.http.get', return_value=_response(payload={'extract': LONG_EXTRACT})) as get:
                     result = fetch_summary('Lisboa', language=tag)
                 self.assertEqual(result.data, LONG_EXTRACT.strip())
                 self.assertTrue(get.call_args.args[0].startswith(f'https://{host}.wikipedia.org/'))
 
     def test_falls_back_to_the_part_before_the_first_comma(self):
         responses = [_response(status=404), _response(payload={'extract': LONG_EXTRACT})]
-        with patch('requests.get', side_effect=responses) as get:
+        with patch('core.http.get', side_effect=responses) as get:
             result = fetch_summary('Paris, France')
 
         self.assertEqual(result.data, LONG_EXTRACT.strip())
@@ -61,21 +61,21 @@ class FetchSummaryTests(SimpleTestCase):
             _response(payload={'type': 'disambiguation', 'extract': LONG_EXTRACT}),
             _response(payload={'extract': 'Too short.'}),
         ]
-        with patch('requests.get', side_effect=responses):
+        with patch('core.http.get', side_effect=responses):
             result = fetch_summary('Paris, France')
 
         self.assertIsNone(result.data)
         self.assertIsNone(result.error)
 
     def test_request_errors_are_swallowed(self):
-        with patch('requests.get', side_effect=requests.exceptions.ConnectionError):
+        with patch('core.http.get', side_effect=requests.exceptions.ConnectionError):
             result = fetch_summary('Paris')
 
         self.assertIsNone(result.data)
         self.assertIsNone(result.error)
 
     def test_a_found_summary_is_cached(self):
-        with patch('requests.get', return_value=_response(payload={'extract': LONG_EXTRACT})) as get:
+        with patch('core.http.get', return_value=_response(payload={'extract': LONG_EXTRACT})) as get:
             fetch_summary('Paris')
             fetch_summary('Paris')
 
@@ -85,7 +85,7 @@ class FetchSummaryTests(SimpleTestCase):
 class ActionApiTests(SimpleTestCase):
     def test_the_host_has_the_primary_language_subtag_and_the_headers_the_whole_tag(self):
         for language, host in (('pt-br', 'pt'), ('en', 'en')):
-            with patch('requests.get', return_value=_response()) as get:
+            with patch('core.http.get', return_value=_response()) as get:
                 find_pages('Lisboa', language)
             self.assertEqual(get.call_args.args[0], f'https://{host}.wikipedia.org/w/api.php')
             self.assertEqual(get.call_args.kwargs['headers'], {
@@ -100,16 +100,16 @@ class ActionApiTests(SimpleTestCase):
             ('Old Pier', [{'from': 'Old Pier', 'to': 'List of piers', 'tofragment': 'Old'}], None),
             ('List of piers#Old', [], None),
         ):
-            with patch('requests.get', return_value=_response(payload={'query': {'redirects': redirects, 'pages': pages}})):
+            with patch('core.http.get', return_value=_response(payload={'query': {'redirects': redirects, 'pages': pages}})):
                 self.assertEqual(fetch_item(title, 'en'), expected, title)
 
     def test_no_term_means_no_candidates_and_no_request(self):
-        with patch('requests.get') as get:
+        with patch('core.http.get') as get:
             self.assertEqual(find_pages('', 'en'), [])
         get.assert_not_called()
 
     def test_no_search_hits_falls_back_to_the_term_itself(self):
-        with patch('requests.get', return_value=_response(payload={'query': {'search': []}})):
+        with patch('core.http.get', return_value=_response(payload={'query': {'search': []}})):
             result = find_pages('Atlantis', 'en')
 
         self.assertEqual(result, [{'title': 'Atlantis', 'pageid': None}])
@@ -122,7 +122,7 @@ class ActionApiTests(SimpleTestCase):
             {'title': 'Paris', 'pageid': 4, 'score': 1},
             {'title': 'paris', 'pageid': 5, 'score': 1},
         ]
-        with patch('requests.get', return_value=_response(payload={'query': {'search': hits}})):
+        with patch('core.http.get', return_value=_response(payload={'query': {'search': hits}})):
             result = find_pages('Paris', 'en')
 
         titles = [candidate['title'] for candidate in result]
@@ -133,14 +133,14 @@ class ActionApiTests(SimpleTestCase):
 
     def test_fetch_page_addresses_by_pageid_when_known_else_by_title(self):
         page = {'1': {'pageid': 1, 'extract': 'x'}}
-        with patch('requests.get', return_value=_response(payload={'query': {'pages': page}})) as get:
+        with patch('core.http.get', return_value=_response(payload={'query': {'pages': page}})) as get:
             result = fetch_page('en', {'title': 'Paris', 'pageid': 1}, 'extracts', exintro=1)
         params = get.call_args.kwargs['params']
         self.assertEqual((params['pageids'], params['prop'], params['exintro']), (1, 'extracts', 1))
         self.assertNotIn('titles', params)
         self.assertEqual(result['title'], 'Paris')
 
-        with patch('requests.get', return_value=_response(payload={'query': {'pages': page}})) as get:
+        with patch('core.http.get', return_value=_response(payload={'query': {'pages': page}})) as get:
             fetch_page('en', {'title': 'Paris', 'pageid': None}, 'extracts')
         self.assertEqual(get.call_args.kwargs['params']['titles'], 'Paris')
 

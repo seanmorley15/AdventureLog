@@ -222,7 +222,7 @@ class OsmReachabilityProbeTests(SimpleTestCase):
         response = MagicMock()
         response.json.return_value = {'display_name': 'Somewhere'}
         with patch('socket.getaddrinfo', return_value=_addr_infos('1.2.3.4')), \
-                patch('requests.get', return_value=response) as get:
+                patch('core.http.get', return_value=response) as get:
             result = nominatim.reverse_geocode(30.3333, 40.4444)
         get.assert_called_once()
         self.assertEqual(result.data, {'display_name': 'Somewhere'})

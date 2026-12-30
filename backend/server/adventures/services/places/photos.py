@@ -19,6 +19,7 @@ from django.conf import settings
 
 from adventures.providers import wikimedia
 from adventures.services.images.fetch import download_remote_image
+from core import http
 
 PHOTO_PROXY_PATH = '/api/places/photo/'
 
@@ -158,7 +159,7 @@ def fetch_google_photo(*, name: Optional[str] = None, reference: Optional[str] =
 def _resolve_image_url(api_key: str, name: Optional[str], reference: Optional[str], size: int) -> str:
     """Ask Google where the picture is. The key goes to Google only, never to the image host."""
     if name:
-        response = requests.get(
+        response = http.get(
             _V1_MEDIA_URL.format(name=name),
             params={'maxHeightPx': size, 'maxWidthPx': size, 'skipHttpRedirect': 'true'},
             headers={'X-Goog-Api-Key': api_key},
@@ -171,7 +172,7 @@ def _resolve_image_url(api_key: str, name: Optional[str], reference: Optional[st
     else:
         # The legacy API only takes the key as a query parameter. It answers with a redirect to
         # the image host, which is read here rather than followed so the key stays with Google.
-        response = requests.get(
+        response = http.get(
             _LEGACY_PHOTO_URL,
             params={'maxwidth': size, 'photoreference': reference, 'key': api_key},
             timeout=PHOTO_TIMEOUT,

@@ -17,6 +17,7 @@ from django.core.cache import cache
 from django.utils.html import strip_tags
 from PIL import Image, ImageMath
 
+from core import http
 from core.cache import endpoint_cache_key
 
 ELEVATION_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
@@ -43,7 +44,7 @@ class Shape(NamedTuple):
 
 def _get(url: str) -> requests.Response:
     try:
-        response = requests.get(url, headers={'User-Agent': settings.EXTERNAL_USER_AGENT}, timeout=TIMEOUT)
+        response = http.get(url, headers={'User-Agent': settings.EXTERNAL_USER_AGENT}, timeout=TIMEOUT)
         response.raise_for_status()
         return response
     except requests.RequestException as exc:

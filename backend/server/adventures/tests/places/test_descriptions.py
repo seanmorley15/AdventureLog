@@ -116,7 +116,7 @@ class WikipediaDescriptionCacheTests(SimpleTestCase):
         self.assertEqual(args[1], 'en')
         self.assertEqual(args[2], 'Paris')
 
-    @patch('adventures.providers.wikipedia.requests.get')
+    @patch('core.http.get')
     def test_a_language_cannot_send_the_request_elsewhere(self, get):
         get.return_value.json.return_value = {}
 

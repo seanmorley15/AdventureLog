@@ -15,7 +15,7 @@ from core.testing import make_user
 
 KEY = 'SECRET-KEY-123'
 NAME = 'places/abc/photos/def'
-GET = 'adventures.services.places.photos.requests.get'
+GET = 'core.http.get'
 DOWNLOAD = 'adventures.services.places.photos.download_remote_image'
 IMAGE = {'content': b'\xff\xd8jpeg', 'content_type': 'image/jpeg', 'filename': 'x.jpg', 'source_url': 'u'}
 

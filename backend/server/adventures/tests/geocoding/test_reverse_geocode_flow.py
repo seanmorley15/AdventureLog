@@ -63,7 +63,7 @@ class ReverseGeocodeProviderFlowTests(GeocodeFixtureMixin, TestCase):
     def test_google_result_is_matched_and_prefers_the_nearby_place_name(self):
         with patch('adventures.providers.google.reverse_geocode',
                    return_value=ProviderResult(data=GOOGLE_RESULTS)), \
-                patch('requests.post', return_value=_nearby_response('Pyramide du Louvre')) as post:
+                patch('core.http.post', return_value=_nearby_response('Pyramide du Louvre')) as post:
             result = engine.locate(48.86, 2.33, self.user)
 
         self.assertEqual(result['provider_used'], 'google')
@@ -79,7 +79,7 @@ class ReverseGeocodeProviderFlowTests(GeocodeFixtureMixin, TestCase):
     def test_failed_nearby_lookup_falls_back_to_the_address_component_name(self):
         with patch('adventures.providers.google.reverse_geocode',
                    return_value=ProviderResult(data=GOOGLE_RESULTS)), \
-                patch('requests.post', side_effect=requests.exceptions.ConnectionError):
+                patch('core.http.post', side_effect=requests.exceptions.ConnectionError):
             result = engine.locate(48.86, 2.33, self.user)
 
         self.assertEqual(result['provider_used'], 'google')
@@ -89,7 +89,7 @@ class ReverseGeocodeProviderFlowTests(GeocodeFixtureMixin, TestCase):
     def test_street_address_nearby_names_are_not_used(self):
         with patch('adventures.providers.google.reverse_geocode',
                    return_value=ProviderResult(data=GOOGLE_RESULTS)), \
-                patch('requests.post', return_value=_nearby_response('12 Main Street, Paris')):
+                patch('core.http.post', return_value=_nearby_response('12 Main Street, Paris')):
             result = engine.locate(48.86, 2.33, self.user)
 
         self.assertEqual(result['location_name'], 'Musee du Louvre')
@@ -97,7 +97,7 @@ class ReverseGeocodeProviderFlowTests(GeocodeFixtureMixin, TestCase):
     @override_settings(GOOGLE_MAPS_API_KEY=None)
     def test_without_a_google_key_osm_is_used_and_google_is_never_called(self):
         with patch('adventures.providers.google.reverse_geocode') as google, \
-                patch('requests.post') as post, \
+                patch('core.http.post') as post, \
                 patch('adventures.providers.nominatim.reverse_geocode',
                       return_value=ProviderResult(data=dict(OSM_DATA))):
             result = engine.locate(48.85, 2.29, self.user)
@@ -140,7 +140,7 @@ class ReverseGeocodeProviderFlowTests(GeocodeFixtureMixin, TestCase):
     @override_settings(GOOGLE_MAPS_API_KEY='key')
     def test_the_area_alone_asks_one_provider_once(self):
         with patch('adventures.providers.google.reverse_geocode',
-                   return_value=ProviderResult(data=GOOGLE_RESULTS)), patch('requests.post') as post:
+                   return_value=ProviderResult(data=GOOGLE_RESULTS)), patch('core.http.post') as post:
             result = engine.locate(48.86, 2.33, self.user, with_place=False)
 
         self.assertEqual(result['city_id'], 'FR-IDF-1')

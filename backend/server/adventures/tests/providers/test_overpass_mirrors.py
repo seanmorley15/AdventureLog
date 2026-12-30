@@ -29,13 +29,13 @@ class OverpassMirrorTests(SimpleTestCase):
                 raise requests.exceptions.ReadTimeout('slow')
             return ok()
 
-        with patch.object(overpass.requests, 'post', side_effect=post):
+        with patch.object(overpass.http, 'post', side_effect=post):
             self.assertIsNone(overpass.execute_overpass_query('q1', timeout=5, max_mirrors=2).error)
             overpass.execute_overpass_query('q2', timeout=5, max_mirrors=2)
         self.assertEqual(calls, [overpass.OVERPASS_URLS[0], overpass.OVERPASS_URLS[1], overpass.OVERPASS_URLS[1]])
 
     def test_timeout_is_a_total_budget_across_mirrors(self):
-        with patch.object(overpass.requests, 'post', side_effect=requests.exceptions.ConnectTimeout('x')) as post:
+        with patch.object(overpass.http, 'post', side_effect=requests.exceptions.ConnectTimeout('x')) as post:
             result = overpass.execute_overpass_query('q3', timeout=5, max_mirrors=3)
         self.assertTrue(result.error)
         for call in post.call_args_list:
@@ -44,22 +44,22 @@ class OverpassMirrorTests(SimpleTestCase):
 
     def test_a_query_that_was_not_finished_is_not_remembered_as_nothing_found(self):
         unfinished = MagicMock(status_code=200, json=lambda: {'elements': [], 'remark': 'runtime error: timed out'})
-        with patch.object(overpass.requests, 'post', return_value=unfinished):
+        with patch.object(overpass.http, 'post', return_value=unfinished):
             self.assertTrue(overpass.execute_overpass_query('q7', timeout=5).error)
-        with patch.object(overpass.requests, 'post', side_effect=[unfinished, ok()]) as post:
+        with patch.object(overpass.http, 'post', side_effect=[unfinished, ok()]) as post:
             self.assertIsNone(overpass.execute_overpass_query('q7', timeout=5).error)
         self.assertEqual(post.call_count, 2)
 
     def test_all_mirrors_cooling_down_fails_fast(self):
-        with patch.object(overpass.requests, 'post', side_effect=requests.exceptions.ConnectTimeout('x')):
+        with patch.object(overpass.http, 'post', side_effect=requests.exceptions.ConnectTimeout('x')):
             overpass.execute_overpass_query('q4', timeout=5)
-        with patch.object(overpass.requests, 'post') as post:
+        with patch.object(overpass.http, 'post') as post:
             self.assertTrue(overpass.execute_overpass_query('q5', timeout=5).error)
         post.assert_not_called()
 
     @override_settings(OVERPASS_URL='http://overpass:8080/api/interpreter')
     def test_configured_endpoint_never_falls_back_to_public_mirrors(self):
-        with patch.object(overpass.requests, 'post', side_effect=requests.exceptions.ConnectTimeout) as post:
+        with patch.object(overpass.http, 'post', side_effect=requests.exceptions.ConnectTimeout) as post:
             result = overpass.execute_overpass_query('q6')
         self.assertTrue(result.error)
         post.assert_called_once()
@@ -79,7 +79,7 @@ class OverpassMirrorTests(SimpleTestCase):
         for expected, post in cases:
             with self.subTest(expected):
                 overpass._mirror_unavailable_until.clear()
-                with patch.object(overpass.requests, 'post', **post), self.assertLogs(overpass.logger) as logs:
+                with patch.object(overpass.http, 'post', **post), self.assertLogs(overpass.logger) as logs:
                     overpass.execute_overpass_query(f'q-{expected}')
                 output = '\n'.join(logs.output)
                 self.assertIn('host.example', output)

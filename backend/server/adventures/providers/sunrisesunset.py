@@ -3,6 +3,7 @@ from typing import TypedDict
 
 import requests
 
+from core import http
 from core.results import ProviderResult
 
 logger = logging.getLogger(__name__)
@@ -25,7 +26,7 @@ def fetch_sunrise_sunset(latitude: float, longitude: float, date: str) -> Provid
 
     api_url = f'{API_BASE_URL}?lat={latitude}&lng={longitude}&date={date}'
     try:
-        response = requests.get(api_url, timeout=10)
+        response = http.get(api_url, timeout=10)
     except requests.RequestException as exc:
         logger.warning('Sunrise/sunset API request failed for %s: %s', date, exc)
         return ProviderResult(error='Sunrise/sunset API request failed')

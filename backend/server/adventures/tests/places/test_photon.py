@@ -43,8 +43,8 @@ class PhotonTests(TestCase):
         self.addCleanup(cache.clear)
         self.client.force_login(self.user)
         # One stand-in for every provider's requests: a call to another server fails the test.
-        self.get = self.enterContext(patch('requests.get', side_effect=self.answer))
-        self.post = self.enterContext(patch('requests.post', side_effect=AssertionError('asked another service')))
+        self.get = self.enterContext(patch('core.http.get', side_effect=self.answer))
+        self.post = self.enterContext(patch('core.http.post', side_effect=AssertionError('asked another service')))
         self.reply = Mock(status_code=200)
         self.linked = self.enterContext(patch('adventures.services.places.sources.osm.by_wikidata', return_value=None))
         self.titled = self.enterContext(patch('adventures.providers.wikipedia.fetch_located', return_value=[]))

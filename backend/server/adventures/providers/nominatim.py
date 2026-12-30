@@ -6,6 +6,7 @@ import requests
 
 from django.conf import settings
 
+from core import http
 from core.cache import cached_provider, coordinate_key, endpoint_cache_key
 from core.net import is_resolvable
 from core.results import ProviderResult
@@ -56,7 +57,7 @@ def search_places(
         params["viewbox"] = f'{lon - NEAR_DEGREES},{lat - NEAR_DEGREES},{lon + NEAR_DEGREES},{lat + NEAR_DEGREES}'
 
     try:
-        response = requests.get(nominatim_url('search'), headers=headers, params=params, timeout=(2, 5))
+        response = http.get(nominatim_url('search'), headers=headers, params=params, timeout=(2, 5))
         response.raise_for_status()
     except requests.exceptions.Timeout:
         return ProviderResult(error="Request timed out while contacting OpenStreetMap")
@@ -107,7 +108,7 @@ def reverse_geocode(
     headers = _headers(language)
 
     try:
-        response = requests.get(url, headers=headers, params=params, timeout=(1, 5))
+        response = http.get(url, headers=headers, params=params, timeout=(1, 5))
         response.raise_for_status()
         data = response.json() or {}
     except requests.exceptions.Timeout:

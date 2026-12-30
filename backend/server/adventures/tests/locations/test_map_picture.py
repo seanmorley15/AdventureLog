@@ -177,7 +177,7 @@ class MapDrawingTests(SimpleTestCase):
             response.status_code = 200 if url in pages else 503
             response.json = lambda: pages[url]
             return response
-        return patch('adventures.services.map_pictures.tiles.requests.get', side_effect=get)
+        return patch('core.http.get', side_effect=get)
 
     def test_a_style_leads_to_the_tiles_its_roads_come_from(self):
         pages = {

@@ -5,6 +5,7 @@ import requests
 
 from django.conf import settings
 
+from core import http
 from core.cache import cached_provider, coordinate_key, endpoint_cache_key
 from core.results import ProviderResult
 
@@ -30,7 +31,7 @@ def _features(operation: str, params: Dict, language: Optional[str]) -> Provider
             return ProviderResult(error='Photon API keys require HTTPS')
         headers['X-Api-Key'] = settings.PHOTON_API_KEY
     try:
-        response = requests.get(
+        response = http.get(
             f"{settings.PHOTON_URL.rstrip('/')}/{operation}", params=params, headers=headers, timeout=(2, 5),
             allow_redirects=False,
         )

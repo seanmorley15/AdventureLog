@@ -18,7 +18,7 @@ class ArticleTitleTests(SimpleTestCase):
     def title(self, *items, name='Name'):
         entities = {f'Q{number}': item for number, item in enumerate(items)}
         answers = [{'query': {'search': [{'title': id} for id in entities]}}, {'entities': entities}]
-        with patch('requests.post') as get:
+        with patch('core.http.post') as get:
             get.return_value.json.side_effect = answers
             return article_title('XX', name, 'en')
 
@@ -38,7 +38,7 @@ class ArticleTitleTests(SimpleTestCase):
 
     def test_odd_answers(self):
         self.assertIsNone(self.title({'missing': ''}, {'claims': [], 'sitelinks': []}))
-        with patch('requests.post') as get:
+        with patch('core.http.post') as get:
             get.return_value.json.return_value = {'error': {'code': 'maxlag'}}
             with self.assertRaises(ValueError):
                 article_title('XX', 'Name', 'en')
@@ -48,7 +48,7 @@ class ManyTests(SimpleTestCase):
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)
-        self.get = self.enterContext(patch('requests.post'))
+        self.get = self.enterContext(patch('core.http.post'))
 
     def answer(self, body):
         self.get.return_value = Mock(status_code=200, json=lambda: body)

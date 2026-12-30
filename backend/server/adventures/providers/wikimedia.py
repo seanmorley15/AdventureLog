@@ -16,6 +16,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils.html import strip_tags
 
+from core import http
 from core.cache import endpoint_cache_key
 from core.geo import distance_km
 
@@ -51,7 +52,7 @@ COMMONS_FILE = re.compile(
 def _ask(host: str, **params) -> Dict:
     """Raises when it cannot be reached, or answers with an error."""
     # A POST, as fifty names in another script are too long for an address.
-    response = requests.post(
+    response = http.post(
         f'https://{host}/w/api.php',
         headers={'User-Agent': settings.EXTERNAL_USER_AGENT, 'Accept': 'application/json'},
         data={'format': 'json', **params},

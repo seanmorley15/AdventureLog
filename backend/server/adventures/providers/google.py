@@ -4,6 +4,7 @@ from typing import Dict, List, Optional, Tuple
 
 import requests
 
+from core import http
 from core.results import ProviderResult
 
 # Google's Maps Platform terms allow caching only place IDs and coordinates, so Google
@@ -78,7 +79,7 @@ def search_places(
         payload["languageCode"] = language
 
     try:
-        response = requests.post(SEARCH_URL, json=payload, headers=headers, timeout=(2, 5))
+        response = http.post(SEARCH_URL, json=payload, headers=headers, timeout=(2, 5))
         response.raise_for_status()
         data = response.json() or {}
     except requests.exceptions.Timeout:
@@ -99,7 +100,7 @@ def fetch_place_details(place_id: str, api_key: str) -> ProviderResult[Dict]:
     }
 
     try:
-        response = requests.get(
+        response = http.get(
             DETAILS_URL.format(place_id=place_id),
             headers=headers,
             timeout=(2, 6),
@@ -122,7 +123,7 @@ def reverse_geocode(lat: float, lon: float, api_key: str) -> ProviderResult[Dict
     params = {"latlng": f"{lat},{lon}", "key": api_key, "language": "en"}
 
     try:
-        response = requests.get(GEOCODE_URL, params=params, timeout=(2, 5))
+        response = http.get(GEOCODE_URL, params=params, timeout=(2, 5))
         response.raise_for_status()
         data = response.json() or {}
     except requests.exceptions.Timeout:
@@ -158,7 +159,7 @@ def search_nearby(lat: float, lon: float, api_key: str, language: Optional[str] 
         payload["languageCode"] = language
 
     try:
-        response = requests.post(NEARBY_URL, headers=headers, json=payload, timeout=(2, 5))
+        response = http.post(NEARBY_URL, headers=headers, json=payload, timeout=(2, 5))
         response.raise_for_status()
         places = (response.json() or {}).get("places", [])
     except requests.exceptions.RequestException as error:
@@ -199,7 +200,7 @@ def nearby_recommendations(
     }
 
     try:
-        response = requests.post(NEARBY_URL, json=payload, headers=headers, timeout=15)
+        response = http.post(NEARBY_URL, json=payload, headers=headers, timeout=15)
         response.raise_for_status()
         data = response.json() or {}
     except requests.exceptions.Timeout:
@@ -226,7 +227,7 @@ def nearby_recommendations(
                 if language_code:
                     params['language'] = language_code
 
-                legacy_resp = requests.get(legacy_url, params=params, timeout=10)
+                legacy_resp = http.get(legacy_url, params=params, timeout=10)
                 legacy_resp.raise_for_status()
                 legacy_data = legacy_resp.json() or {}
                 places = []

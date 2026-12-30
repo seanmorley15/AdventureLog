@@ -26,7 +26,7 @@ class GoogleIsNeverCachedTests(SimpleTestCase):
     def test_recommendations(self):
         from adventures.providers import google
 
-        with patch.object(google.requests, 'post', return_value=ok({'places': [{'id': 'x'}]})) as post:
+        with patch.object(google.http, 'post', return_value=ok({'places': [{'id': 'x'}]})) as post:
             google.nearby_recommendations(1.0, 2.0, 500, 'key', ['cafe'])
             google.nearby_recommendations(1.0, 2.0, 500, 'key', ['cafe'])
         self.assertEqual(post.call_count, 2)
@@ -34,10 +34,10 @@ class GoogleIsNeverCachedTests(SimpleTestCase):
     def test_place_search_and_details(self):
         from adventures.providers import google
 
-        with patch.object(google.requests, 'post', return_value=ok({'places': [{'id': 'x'}]})) as post:
+        with patch.object(google.http, 'post', return_value=ok({'places': [{'id': 'x'}]})) as post:
             google.search_places('louvre', 'key')
             google.search_places('louvre', 'key')
-        with patch.object(google.requests, 'get', return_value=ok({'id': 'x'})) as get:
+        with patch.object(google.http, 'get', return_value=ok({'id': 'x'})) as get:
             google.fetch_place_details('x', 'key')
             google.fetch_place_details('x', 'key')
         self.assertEqual((post.call_count, get.call_count), (2, 2))
@@ -46,7 +46,7 @@ class GoogleIsNeverCachedTests(SimpleTestCase):
         from adventures.providers import google
 
         payload = {'status': 'OK', 'results': [{'formatted_address': 'Paris'}]}
-        with patch.object(google.requests, 'get', return_value=ok(payload)) as get:
+        with patch.object(google.http, 'get', return_value=ok(payload)) as get:
             google.reverse_geocode(48.0, 2.0, 'key')
             google.reverse_geocode(48.0, 2.0, 'key')
         self.assertEqual(get.call_count, 2)
@@ -65,7 +65,7 @@ class OsmCacheTests(SimpleTestCase):
             self.assertEqual(module.OSM_CACHE_TIMEOUT, settings.OSM_CACHE_TIMEOUT, module.__name__)
 
     def test_overpass_answers_are_reused_including_empty_ones(self):
-        with patch.object(overpass.requests, 'post', return_value=ok({'elements': []})) as post, \
+        with patch.object(overpass.http, 'post', return_value=ok({'elements': []})) as post, \
                 patch('core.cache.set_cached', wraps=__import__('core.cache', fromlist=['set_cached']).set_cached) as stored:
             overpass.execute_overpass_query('[out:json];node(1);out;')
             overpass.execute_overpass_query('[out:json];node(1);out;')
@@ -75,7 +75,7 @@ class OsmCacheTests(SimpleTestCase):
     def test_place_search_uses_and_caches_each_nominatim_endpoint(self):
         public = [{'display_name': 'Public'}]
         custom = [{'display_name': 'Custom'}]
-        with patch.object(nominatim.requests, 'get', side_effect=[ok(public), ok(custom)]) as get:
+        with patch.object(nominatim.http, 'get', side_effect=[ok(public), ok(custom)]) as get:
             self.assertEqual(nominatim.search_places('Prague').data, public)
             with self.settings(NOMINATIM_BASE_URL='http://nominatim:8080/geocoding/'):
                 self.assertEqual(nominatim.search_places('Prague').data, custom)
@@ -91,7 +91,7 @@ class OsmCacheTests(SimpleTestCase):
         public = {'display_name': 'Public'}
         custom = {'display_name': 'Custom'}
         with patch.object(nominatim, 'is_resolvable', return_value=True) as resolvable, \
-                patch.object(nominatim.requests, 'get', side_effect=[ok(public), ok(custom)]) as get:
+                patch.object(nominatim.http, 'get', side_effect=[ok(public), ok(custom)]) as get:
             self.assertEqual(nominatim.reverse_geocode(50, 14).data, public)
             with self.settings(NOMINATIM_BASE_URL='http://nominatim:8080/geocoding/'):
                 self.assertEqual(nominatim.reverse_geocode(50, 14).data, custom)
@@ -109,7 +109,7 @@ class OsmCacheTests(SimpleTestCase):
         public = {'elements': [{'id': 1}]}
         custom = {'elements': [{'id': 2}]}
         other = {'elements': [{'id': 3}]}
-        with patch.object(overpass.requests, 'post', side_effect=[ok(public), ok(custom), ok(other)]) as post:
+        with patch.object(overpass.http, 'post', side_effect=[ok(public), ok(custom), ok(other)]) as post:
             self.assertEqual(overpass.execute_overpass_query(query).data, public)
             with self.settings(OVERPASS_URL='http://overpass:8080/custom/api/interpreter'):
                 self.assertEqual(overpass.execute_overpass_query(query).data, custom)
