@@ -19,7 +19,7 @@
 		user?: User | null;
 		start_date?: string | null;
 		end_date?: string | null;
-		pendingGooglePhotoUrls?: string[];
+		pendingPlacePhotoUrls?: string[];
 		/** Off where tabs lead back. */
 		showBack?: boolean;
 		/** The day the Immich picker opens on. */
@@ -39,7 +39,7 @@
 		user = null,
 		start_date = null,
 		end_date = null,
-		pendingGooglePhotoUrls = $bindable([]),
+		pendingPlacePhotoUrls = $bindable([]),
 		showBack = true,
 		defaultDate = '',
 		doneLabel = $t('adventures.done'),
@@ -102,7 +102,7 @@
 		<!-- Image Management Section -->
 		<ImageManagement
 			bind:images
-			bind:pendingGooglePhotoUrls
+			bind:pendingPlacePhotoUrls
 			objectId={itemId}
 			{contentType}
 			defaultSearchTerm={itemName}

@@ -10880,8 +10880,9 @@ paths:
   /api/places/details/:
     get:
       operationId: places_details
-      description: Address, contact details, rating and a short description for a
-        `place_id` from a search.
+      description: |-
+        Contact details, opening hours, a short description and photos for a `place_id` or `osm_id`
+        from a search. A `place_id` also has a rating.
       summary: Get a place's details
       parameters:
       - in: query
@@ -10897,14 +10898,20 @@ paths:
           type: string
           minLength: 1
           default: ''
-        description: Used to search again if the id is unknown.
+        description: 'With `place_id`: finds a description when the provider has none.'
+      - in: query
+        name: osm_id
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^(node|way|relation)/[0-9]{1,15}$
+        description: An `osm_id` from a search result, e.g. `way/5013364`.
       - in: query
         name: place_id
         schema:
           type: string
           minLength: 1
-        description: A `place_id` from a search result.
-        required: true
+        description: A `place_id` from a search result. Give this or `osm_id`.
       tags:
       - Places
       security:
@@ -21308,6 +21315,12 @@ components:
     PlaceDetails:
       type: object
       properties:
+        photo_credits:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PhotoCredit'
+          description: 'By photo address: whom to name with it. Photos that need none
+            are left out.'
         name:
           type: string
           nullable: true
@@ -21337,6 +21350,15 @@ components:
         google_maps_url:
           type: string
           nullable: true
+        opening_hours:
+          type: array
+          items:
+            type: string
+          nullable: true
+        photos:
+          type: array
+          items:
+            type: string
         source:
           type: string
           nullable: true
@@ -21348,7 +21370,10 @@ components:
       - formatted_address
       - google_maps_url
       - name
+      - opening_hours
       - phone_number
+      - photo_credits
+      - photos
       - provider_used
       - rating
       - review_count
@@ -22448,6 +22473,11 @@ components:
           type: string
           minLength: 1
           description: A Google place id; fills in missing details.
+        osm_id:
+          type: string
+          minLength: 1
+          description: An OpenStreetMap object, e.g. `way/5013364`; fills in a missing
+            description.
         description:
           type: string
           minLength: 1
@@ -22564,6 +22594,12 @@ components:
     Recommendation:
       type: object
       properties:
+        photo_credits:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PhotoCredit'
+          description: 'By photo address: whom to name with it. Photos that need none
+            are left out.'
         id:
           type: string
         external_id:
@@ -22642,12 +22678,6 @@ components:
           type: array
           items:
             type: string
-        photo_credits:
-          type: object
-          additionalProperties:
-            $ref: '#/components/schemas/PhotoCredit'
-          description: 'By photo address: whom to name with it. Photos that need none
-            are left out.'
         is_verified:
           type: boolean
         quality_score:
@@ -22657,6 +22687,10 @@ components:
         osm_type:
           type: string
           nullable: true
+        osm_id:
+          type: string
+          nullable: true
+          description: The OpenStreetMap object, e.g. `way/5013364`.
         wikipedia:
           type: string
           nullable: true
@@ -22684,6 +22718,7 @@ components:
       - longitude
       - name
       - opening_hours
+      - osm_id
       - phone_number
       - photo_credits
       - photos

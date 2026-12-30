@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeContentImage, visitPhotoDay } from './images.js';
+import { normalizeContentImage, placeContentImage, visitPhotoDay } from './images.js';
 
 type Ref = { start_date: string | null; end_date?: string | null; timezone: string | null };
 const photo = (visit: Ref | null) => ({
@@ -39,5 +39,23 @@ describe('visitPhotoDay', () => {
 	it("has no day for the location's own photos", () => {
 		expect(visitPhotoDay(photo(null))).toBeNull();
 		expect(visitPhotoDay(photo({ start_date: null, timezone: null }))).toBeNull();
+	});
+});
+
+describe('placeContentImage', () => {
+	it('takes the source from the address, and keeps what a saved copy must be credited with', () => {
+		const google = placeContentImage('1', '/api/places/photo/?name=places/a/photos/b');
+		expect([google.source, google.source_url, google.credit]).toEqual(['google', null, null]);
+
+		const url = 'https://upload.wikimedia.org/wikipedia/commons/a/a8/Tower.jpg';
+		const credit = { author: 'A', license: 'CC BY 4.0', license_url: '', page_url: '' };
+		const commons = placeContentImage('2', url, true, { [url]: credit });
+		expect([commons.source, commons.source_url, commons.credit]).toEqual([
+			'wikipedia',
+			url,
+			credit
+		]);
+
+		expect(placeContentImage('3', 'https://wikimedia.org.example/a.jpg').source).toBe('url');
 	});
 });

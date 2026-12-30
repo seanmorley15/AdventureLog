@@ -799,11 +799,11 @@
 		selected = { kind: 'place', place };
 		revealDetails();
 		flyTo(place.lat, place.lng);
-		if (place.place_id) {
-			place = await enrichPlace(place);
-			selectedPlace = place;
-			selected = { kind: 'place', place };
-		}
+		const enriched = await enrichPlace(place);
+		// Another one was picked meanwhile.
+		if (enriched === place || selected?.kind !== 'place' || selected.place.id !== place.id) return;
+		selectedPlace = enriched;
+		selected = { kind: 'place', place: enriched };
 	}
 
 	function selectRecommendation(item: Recommendation) {
@@ -973,12 +973,11 @@
 	async function openModalFromSelection() {
 		initialLatLng = null;
 		if (selected?.kind === 'place') {
-			let place = selectedPlace ?? selected.place;
-			if (place.place_id) {
-				place = await enrichPlace(place);
-				selectedPlace = place;
-				selected = { kind: 'place', place };
-			}
+			const place = await enrichPlace(selected.place);
+			// Another one was picked meanwhile.
+			if (selected?.kind !== 'place' || selected.place.id !== place.id) return;
+			selectedPlace = place;
+			selected = { kind: 'place', place };
 			modalLocationPrefill = locationDraft(placeToLocationPrefill(place));
 		} else if (selected?.kind === 'recommendation') {
 			modalLocationPrefill = locationDraft(recommendationToLocationPrefill(selected.item));
@@ -1002,7 +1001,7 @@
 		try {
 			const payload =
 				selected.kind === 'place'
-					? placeToQuickAddPayload(selected.place, placeCategory.current)
+					? placeToQuickAddPayload(await enrichPlace(selected.place), placeCategory.current)
 					: recommendationToQuickAddPayload(selected.item, placeCategory.current);
 			const resolved = await resolveQuickAddPayload(payload);
 			const created = await quickAddLocation(resolved);
@@ -1194,7 +1193,7 @@
 		// The view (lat, lng, zoom) and anything else stays.
 		// Plain history API: kit's replaceState throws if this runs before the router has started.
 		const url = new URL(window.location.href);
-		for (const key of ['name', 'place_id', 'address']) url.searchParams.delete(key);
+		for (const key of ['name', 'place_id', 'osm_id', 'address']) url.searchParams.delete(key);
 		history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
 	});
 

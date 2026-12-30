@@ -3,7 +3,7 @@
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import type { ContentImage, ImageSource, PlaceSearchResult } from '#lib/types.js';
 	import { normalizeContentImage } from '#lib/images.js';
-	import { extractGooglePhotoUrls, searchPlaces } from '#lib/map/places.js';
+	import { extractPlacePhotoUrls, searchPlaces } from '#lib/map/places.js';
 	import { createEventDispatcher, onMount, untrack } from 'svelte';
 	import { t, locale } from 'svelte-i18n';
 	import { deserialize } from '$app/forms';
@@ -15,7 +15,6 @@
 	import CheckIcon from '~icons/mdi/check';
 	import PinIcon from '~icons/mdi/map-marker';
 	import ImageIcon from '~icons/mdi/image';
-	import GoogleIcon from '~icons/mdi/google';
 
 	import { addToast } from '#lib/toasts.js';
 	import { deferredDelete, hideFromList } from '#lib/deferred-delete.js';
@@ -30,9 +29,9 @@
 	let imageError: string = $state('');
 	let wikiImageError: string = $state('');
 	let isLoading: boolean = $state(false);
-	let importingGooglePhotos = $state(false);
-	let googlePhotoError = $state('');
-	let deselectedGooglePhotoUrls = $state(new Set<string>());
+	let importingPlacePhotos = $state(false);
+	let placePhotoError = $state('');
+	let deselectedPhotoUrls = $state(new Set<string>());
 
 	let wikiPhotos: FoundPhoto[] = $state([]);
 
@@ -123,8 +122,8 @@
 		defaultDate?: string;
 		/** The zone `defaultDate` is a day in, for the Immich date search. */
 		timezone?: string | null;
-		/** Google photo URLs from place search; imported only when the user chooses. */
-		pendingGooglePhotoUrls?: string[];
+		/** Photos of the place that was picked; imported only when the user chooses. */
+		pendingPlacePhotoUrls?: string[];
 		/** Offer to find a place and its Google photos. */
 		placePhotoSearch?: boolean;
 		// Import temporary recommendation images (id starting with 'rec-') once objectId is available
@@ -142,7 +141,7 @@
 		copyImmichLocally = false,
 		defaultDate = '',
 		timezone = null,
-		pendingGooglePhotoUrls = $bindable([]),
+		pendingPlacePhotoUrls = $bindable([]),
 		placePhotoSearch = false,
 		importInProgress = $bindable(false),
 		allowPrimary = true
@@ -180,11 +179,11 @@
 
 	function showPlacePhotos(place: PlaceSearchResult) {
 		placeName = place.name;
-		placePhotos = extractGooglePhotoUrls(place.photos).map((source) => ({
+		placePhotos = extractPlacePhotoUrls(place.photos).map((source) => ({
 			source,
 			title: place.name
 		}));
-		placeMessage = placePhotos.length ? '' : $t('adventures.google_photos_none_found');
+		placeMessage = placePhotos.length ? '' : $t('adventures.place_photos_none_found');
 	}
 
 	// A location's gallery also holds its visits' photos; those are managed on their visit.
@@ -204,7 +203,10 @@
 				const blob = await res.blob();
 				const file = new File([blob], 'image.jpg', { type: blob.type || 'image/jpeg' });
 
-				const newImage = await uploadImageToServer(file, { source: 'google' });
+				const newImage = await uploadImageToServer(file, {
+					source: img.source,
+					sourceUrl: img.source_url ?? undefined
+				});
 				if (newImage) {
 					images = images.map((i) => (i.id === img.id ? newImage : i));
 					dispatch('imagesUpdated', images);
@@ -328,7 +330,7 @@
 			wikiPhotos = [...bySource].flatMap(([source, image]) =>
 				source ? [{ source, title: image.title, detail: `${image.width} × ${image.height}` }] : []
 			);
-			if (!wikiPhotos.length) wikiImageError = $t('adventures.google_photos_none_found');
+			if (!wikiPhotos.length) wikiImageError = $t('adventures.place_photos_none_found');
 		} catch (error) {
 			console.error('Search error:', error);
 			wikiImageError = $t('map.search_error');
@@ -450,23 +452,23 @@
 		}
 	}
 
-	function toggleGooglePhotoSelection(url: string) {
+	function togglePhotoSelection(url: string) {
 		// Plain Sets in $state aren't deeply reactive; assign a fresh Set to trigger updates.
-		const next = new Set(deselectedGooglePhotoUrls);
+		const next = new Set(deselectedPhotoUrls);
 		if (next.has(url)) {
 			next.delete(url);
 		} else {
 			next.add(url);
 		}
-		deselectedGooglePhotoUrls = next;
+		deselectedPhotoUrls = next;
 	}
 
-	async function importGooglePhotos(urls: string[]) {
+	async function importPlacePhotos(urls: string[]) {
 		if (!objectId || urls.length === 0) return;
 
-		importingGooglePhotos = true;
+		importingPlacePhotos = true;
 		importInProgress = true;
-		googlePhotoError = '';
+		placePhotoError = '';
 
 		try {
 			// The images are downloaded by a background job. Follow it, then load what it created.
@@ -475,8 +477,7 @@
 				body: JSON.stringify({
 					content_type: contentType,
 					object_id: objectId,
-					urls,
-					source: 'google'
+					urls
 				})
 			});
 			const finished = await waitForJob(started.id);
@@ -497,34 +498,38 @@
 					.map((img) => createImageFromData(img));
 				images = [...images, ...imported];
 				dispatch('imagesUpdated', images);
-				addToast('success', $t('adventures.google_photos_import_success'));
+				addToast('success', $t('adventures.place_photos_import_success'));
 			}
 
-			const importedUrls = new Set(urls);
-			pendingGooglePhotoUrls = pendingGooglePhotoUrls.filter((url) => !importedUrls.has(url));
+			// Those that failed stay, to try again.
+			const results: { url: string; status: string }[] = finished.result?.results ?? [];
+			const importedUrls = new Set(
+				results.filter((result) => result.status === 'created').map((result) => result.url)
+			);
+			pendingPlacePhotoUrls = pendingPlacePhotoUrls.filter((url) => !importedUrls.has(url));
 		} catch {
-			googlePhotoError = $t('adventures.google_photos_import_error');
-			addToast('warning', $t('adventures.google_photos_import_error'));
+			placePhotoError = $t('adventures.place_photos_import_error');
+			addToast('warning', $t('adventures.place_photos_import_error'));
 		} finally {
-			importingGooglePhotos = false;
+			importingPlacePhotos = false;
 			importInProgress = false;
 		}
 	}
 
-	function importAllGooglePhotos() {
-		void importGooglePhotos([...pendingGooglePhotoUrls]);
+	function importAllPhotos() {
+		void importPlacePhotos([...pendingPlacePhotoUrls]);
 	}
 
-	function importSelectedGooglePhotos() {
-		void importGooglePhotos([...selectedGooglePhotoUrls]);
+	function importSelectedPhotos() {
+		void importPlacePhotos([...selectedPhotoUrls]);
 	}
 	$effect(() => {
-		if (pendingGooglePhotoUrls.length === 0) {
-			deselectedGooglePhotoUrls = new Set();
+		if (pendingPlacePhotoUrls.length === 0) {
+			deselectedPhotoUrls = new Set();
 		}
 	});
-	let selectedGooglePhotoUrls = $derived(
-		pendingGooglePhotoUrls.filter((url) => !deselectedGooglePhotoUrls.has(url))
+	let selectedPhotoUrls = $derived(
+		pendingPlacePhotoUrls.filter((url) => !deselectedPhotoUrls.has(url))
 	);
 	// React to objectId becoming available later
 	$effect(() => {
@@ -605,12 +610,12 @@
 				title={$t('adventures.google_photos')}
 				placeholder={$t('place_search.location_placeholder')}
 				bind:value={placeQuery}
-				busy={searchingPlaces || importingGooglePhotos}
+				busy={searchingPlaces || importingPlacePhotos}
 				message={placeMessage}
 				photos={placePhotos}
 				photosTitle={placeName}
 				onsearch={handlePlaceSearch}
-				onpick={(photo) => importGooglePhotos([photo.source])}
+				onpick={(photo) => importPlacePhotos([photo.source])}
 				onclosephotos={() => (placePhotos = [])}
 				onclear={() => {
 					placeQuery = '';
@@ -660,48 +665,48 @@
 		{/if}
 	</div>
 
-	{#if pendingGooglePhotoUrls.length > 0}
+	{#if pendingPlacePhotoUrls.length > 0}
 		<div class="bg-base-200/40 p-4 rounded-lg border border-base-300 mb-6 relative">
 			<div class="flex items-center gap-3 mb-3">
 				<div class="p-2 bg-primary/10 rounded-lg">
-					<GoogleIcon class="w-5 h-5 text-primary" />
+					<ImageIcon class="w-5 h-5 text-primary" />
 				</div>
 				<div class="flex-1">
 					<h4 class="font-medium text-base-content/70">
-						{$t('adventures.google_photos_available', {
-							values: { count: pendingGooglePhotoUrls.length }
+						{$t('adventures.place_photos_available', {
+							values: { count: pendingPlacePhotoUrls.length }
 						})}
 					</h4>
 					<p class="text-sm text-base-content/70">
-						{$t('adventures.google_photos_select_hint')}
+						{$t('adventures.place_photos_select_hint')}
 					</p>
 				</div>
 			</div>
 
 			<div class="relative mb-4">
 				<div
-					class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 transition-opacity duration-200 {importingGooglePhotos
+					class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 transition-opacity duration-200 {importingPlacePhotos
 						? 'opacity-40 pointer-events-none'
 						: ''}"
 				>
-					{#each pendingGooglePhotoUrls as url, i (url + '-' + i)}
+					{#each pendingPlacePhotoUrls as url, i (url + '-' + i)}
 						<button
 							type="button"
-							class="relative aspect-square overflow-hidden rounded-lg border-2 transition-all cursor-pointer group {!deselectedGooglePhotoUrls.has(
+							class="relative aspect-square overflow-hidden rounded-lg border-2 transition-all cursor-pointer group {!deselectedPhotoUrls.has(
 								url
 							)
 								? 'border-primary ring-2 ring-primary/30'
 								: 'border-base-300 opacity-70 hover:opacity-100'}"
-							onclick={() => toggleGooglePhotoSelection(url)}
-							disabled={importingGooglePhotos}
+							onclick={() => togglePhotoSelection(url)}
+							disabled={importingPlacePhotos}
 						>
 							<img
 								src={url}
-								alt={$t('adventures.google_place_alt')}
+								alt={$t('adventures.place_photo_alt')}
 								class="w-full h-full object-cover"
 								loading="lazy"
 							/>
-							{#if !deselectedGooglePhotoUrls.has(url)}
+							{#if !deselectedPhotoUrls.has(url)}
 								<div
 									class="absolute top-1 end-1 bg-primary text-primary-content rounded-full p-0.5"
 								>
@@ -712,7 +717,7 @@
 					{/each}
 				</div>
 
-				{#if importingGooglePhotos}
+				{#if importingPlacePhotos}
 					<div
 						class="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-base-100/60 backdrop-blur-[2px]"
 						role="status"
@@ -720,7 +725,7 @@
 					>
 						<span class="loading loading-spinner loading-md text-primary"></span>
 						<span class="text-sm font-medium text-base-content/70">
-							{$t('adventures.google_photos_importing')}
+							{$t('adventures.place_photos_importing')}
 						</span>
 					</div>
 				{/if}
@@ -730,28 +735,28 @@
 				<button
 					type="button"
 					class="btn btn-primary btn-sm"
-					disabled={importingGooglePhotos || !objectId || pendingGooglePhotoUrls.length === 0}
-					onclick={importAllGooglePhotos}
+					disabled={importingPlacePhotos || !objectId || pendingPlacePhotoUrls.length === 0}
+					onclick={importAllPhotos}
 				>
-					{$t('adventures.google_photos_import_all')}
+					{$t('adventures.place_photos_import_all')}
 				</button>
 				<button
 					type="button"
 					class="btn btn-outline btn-sm"
-					disabled={importingGooglePhotos || !objectId || selectedGooglePhotoUrls.length === 0}
-					onclick={importSelectedGooglePhotos}
+					disabled={importingPlacePhotos || !objectId || selectedPhotoUrls.length === 0}
+					onclick={importSelectedPhotos}
 				>
-					{$t('adventures.google_photos_import_selected')}
+					{$t('adventures.place_photos_import_selected')}
 				</button>
 			</div>
 
 			{#if !objectId}
-				<p class="text-sm text-caution mt-2">{$t('adventures.google_photos_save_first')}</p>
+				<p class="text-sm text-caution mt-2">{$t('adventures.place_photos_save_first')}</p>
 			{/if}
 
-			{#if googlePhotoError}
+			{#if placePhotoError}
 				<div class="alert alert-error mt-2 py-2">
-					<span class="text-sm">{googlePhotoError}</span>
+					<span class="text-sm">{placePhotoError}</span>
 				</div>
 			{/if}
 		</div>

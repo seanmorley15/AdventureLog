@@ -9,6 +9,7 @@
 	import type { Category, DuplicateLocationMatch, PlaceSearchResult } from '#lib/types.js';
 	import type { DuplicateTrip } from '#lib/location-duplicates.js';
 	import {
+		enrichPlace,
 		exactAddress,
 		fetchFormattedLocation,
 		nameAtPoint,
@@ -17,6 +18,7 @@
 	} from '#lib/map/places.js';
 	import { currentPosition } from '#lib/map/currentPosition.js';
 	import MapStep from './MapStep.svelte';
+	import PhotoCredits from './PhotoCredits.svelte';
 	import PlaceSearchField from './PlaceSearchField.svelte';
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
 	import DuplicateLocationPrompt from '#lib/components/locations/DuplicateLocationPrompt.svelte';
@@ -76,7 +78,6 @@
 	let selectedMarker: { lng: number; lat: number } | null = $state(null);
 	let locationData: FormattedLocationData | null = $state(null);
 	let selectedQuickAddCategory: Category | null = $state(null);
-	const placeDetailsCache = new Map<string, any>();
 	const duplicates = new LocationDuplicateChecker();
 
 	function needsDescriptionEnrichment(place: SelectedPlace | null) {
@@ -88,61 +89,28 @@
 		return text.length < 220;
 	}
 
-	async function fetchPlaceDetails(placeId: string, name: string) {
-		if (placeDetailsCache.has(placeId)) {
-			return placeDetailsCache.get(placeId);
-		}
-
-		const response = await fetch(
-			`/api/places/details/?place_id=${encodeURIComponent(placeId)}&name=${encodeURIComponent(name || '')}`
-		);
-		if (!response.ok) {
-			throw new Error('Unable to fetch place details');
-		}
-
-		const details = await response.json();
-		placeDetailsCache.set(placeId, details);
-		return details;
+	/** Fills in what more is known about the selected place. */
+	async function addDetails() {
+		const place = selectedLocation;
+		if (!place) return;
+		isEnrichingDescription = true;
+		const details = await enrichPlace(place);
+		// Another one was picked meanwhile.
+		if (selectedLocation?.id !== place.id) return;
+		isEnrichingDescription = false;
+		selectedLocation = {
+			...details,
+			// The area may have been found in the meantime.
+			location: place.place_id ? details.location : selectedLocation.location
+		};
 	}
 
-	async function enrichSelectedLocationDescription(force = false) {
-		if (!selectedLocation?.place_id) {
-			return;
-		}
-
-		const placeId = selectedLocation.place_id;
-		if (!placeId || (!force && !needsDescriptionEnrichment(selectedLocation))) {
-			return;
-		}
-
-		isEnrichingDescription = true;
-		try {
-			const details = await fetchPlaceDetails(placeId, selectedLocation.name || '');
-
-			if (!selectedLocation || selectedLocation.place_id !== placeId) {
-				return;
-			}
-
-			selectedLocation = {
-				...selectedLocation,
-				name: details.name || selectedLocation.name,
-				location: details.formatted_address || selectedLocation.location,
-				types:
-					Array.isArray(details.types) && details.types.length > 0
-						? details.types
-						: selectedLocation.types,
-				rating: details.rating ?? selectedLocation.rating ?? null,
-				review_count: details.review_count ?? selectedLocation.review_count ?? null,
-				description: details.description || selectedLocation.description || null,
-				website: details.website || selectedLocation.website || null,
-				phone_number: details.phone_number || selectedLocation.phone_number || null,
-				google_maps_url: details.google_maps_url || selectedLocation.google_maps_url || null
-			};
-		} catch (error) {
-			console.error('Place details enrichment error:', error);
-		} finally {
-			isEnrichingDescription = false;
-		}
+	// A place from the map: its details cost nothing, so they are shown right away.
+	let mapDetails: Promise<void> | undefined;
+	function showMapDetails() {
+		const fromMap = selectedLocation?.osm_id && !selectedLocation.place_id;
+		isEnrichingDescription = false;
+		mapDetails = fromMap ? addDetails() : undefined;
 	}
 
 	// Only the latest pick may fill the card.
@@ -150,10 +118,12 @@
 
 	async function selectSearchResult(place: SelectedPlace) {
 		selectedLocation = place;
+		locationData = null;
 		selectedMarker = { lng: place.lng, lat: place.lat };
 		mapCenter = [place.lng, place.lat];
 		mapZoom = 14;
 		searchQuery = place.name;
+		showMapDetails();
 		await lookUpArea(place.lat, place.lng);
 	}
 
@@ -181,6 +151,7 @@
 				`${lat.toFixed(4)}, ${lng.toFixed(4)}`
 		};
 		searchQuery = selectedLocation.name;
+		showMapDetails();
 	}
 
 	/** The area around a place that search found. */
@@ -201,7 +172,7 @@
 	}
 
 	async function ensureAdventureLogFormattedLocation() {
-		if (!selectedMarker) {
+		if (!selectedLocation) {
 			return;
 		}
 
@@ -209,7 +180,7 @@
 			return;
 		}
 
-		await lookUpArea(selectedMarker.lat, selectedMarker.lng);
+		await lookUpArea(selectedLocation.lat, selectedLocation.lng);
 	}
 
 	async function useCurrentLocation() {
@@ -223,6 +194,8 @@
 	function clearSelection() {
 		latest++;
 		isReverseGeocoding = false;
+		isEnrichingDescription = false;
+		mapDetails = undefined;
 		selectedLocation = null;
 		selectedMarker = null;
 		locationData = null;
@@ -235,7 +208,7 @@
 	}
 
 	function buildPrefillPayload() {
-		if (!selectedLocation || !selectedMarker) {
+		if (!selectedLocation) {
 			return null;
 		}
 
@@ -246,8 +219,8 @@
 
 		return {
 			name: selectedLocation.name,
-			latitude: selectedMarker.lat,
-			longitude: selectedMarker.lng,
+			latitude: selectedLocation.lat,
+			longitude: selectedLocation.lng,
 			location: formattedLocation,
 			type: selectedLocation.type,
 			category: selectedLocation.category,
@@ -261,6 +234,7 @@
 			website: selectedLocation.website || null,
 			phone_number: selectedLocation.phone_number || null,
 			place_id: selectedLocation.place_id || null,
+			osm_id: selectedLocation.osm_id || null,
 			google_maps_url: selectedLocation.google_maps_url || null,
 			types: selectedLocation.types || [],
 			selected_category: selectedQuickAddCategory
@@ -268,11 +242,15 @@
 	}
 
 	async function continueWithDetails() {
+		const chosen = selectedLocation?.id;
+		await mapDetails;
 		await ensureAdventureLogFormattedLocation();
 
 		if (selectedLocation?.place_id && needsDescriptionEnrichment(selectedLocation)) {
-			await enrichSelectedLocationDescription();
+			await addDetails();
 		}
+		// Another one was picked meanwhile.
+		if (selectedLocation?.id !== chosen) return;
 
 		const prefill = buildPrefillPayload();
 		if (prefill) {
@@ -284,16 +262,21 @@
 	}
 
 	async function quickAdd() {
-		await ensureAdventureLogFormattedLocation();
-
-		const prefill = buildPrefillPayload();
-		if (!prefill) {
-			addToast('warning', $t('adventures.pick_place_first'));
-			return;
-		}
-
+		if (isQuickAdding) return;
+		const chosen = selectedLocation?.id;
 		isQuickAdding = true;
 		try {
+			await mapDetails;
+			await ensureAdventureLogFormattedLocation();
+			// Another one was picked meanwhile.
+			if (selectedLocation?.id !== chosen) return;
+
+			const prefill = buildPrefillPayload();
+			if (!prefill) {
+				addToast('warning', $t('adventures.pick_place_first'));
+				return;
+			}
+
 			const payload: Record<string, any> = {
 				name: prefill.name,
 				type: prefill.type,
@@ -301,6 +284,7 @@
 				latitude: prefill.latitude,
 				longitude: prefill.longitude,
 				place_id: prefill.place_id,
+				osm_id: prefill.osm_id,
 				description: prefill.description,
 				website: prefill.website,
 				phone_number: prefill.phone_number,
@@ -432,10 +416,14 @@
 				<img
 					src={selectedLocation.photos[0]}
 					alt=""
-					class="mb-3 h-32 w-full rounded-field object-cover sm:h-44"
+					class="h-32 w-full rounded-field object-cover sm:h-44"
+				/>
+				<PhotoCredits
+					credits={[selectedLocation.photo_credits?.[selectedLocation.photos[0]]]}
+					class="mt-1"
 				/>
 			{/if}
-			<h3 class="text-lg font-bold wrap-anywhere">{selectedLocation.name}</h3>
+			<h3 class="mt-3 text-lg font-bold wrap-anywhere">{selectedLocation.name}</h3>
 			{#if selectedLocation.rating}
 				<p class="mt-0.5 flex items-center gap-1 text-sm">
 					<StarIcon class="h-4 w-4 text-warning" />

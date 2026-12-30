@@ -209,6 +209,14 @@ export type CollectionSharing = {
 
 export type ImageSource = 'upload' | 'google' | 'wikipedia' | 'url' | 'immich';
 
+/** Whom to name with a photo, as its license asks. */
+export type PhotoCredit = {
+	author: string;
+	license: string;
+	license_url: string;
+	page_url: string;
+};
+
 export type ContentImage = {
 	id: string;
 	image: string;
@@ -216,6 +224,7 @@ export type ContentImage = {
 	immich_id: string | null;
 	source: ImageSource;
 	source_url?: string | null;
+	credit?: PhotoCredit | null;
 	latitude?: number | null;
 	longitude?: number | null;
 	content_type?: string;
@@ -969,10 +978,13 @@ export type Recommendation = {
 	website: string | null;
 	google_maps_url: string | null;
 	photos: string[];
+	/** By photo address. */
+	photo_credits: Record<string, PhotoCredit>;
 	is_verified: boolean;
 	quality_score: number;
 	// OSM-specific fields
 	osm_type?: string | null;
+	osm_id?: string | null;
 	wikipedia?: string | null;
 	wikidata?: string | null;
 	stars?: string | null;
@@ -1003,10 +1015,13 @@ export type PlaceSearchResult = {
 	rating?: number | null;
 	review_count?: number | null;
 	photos?: string[];
+	photo_credits?: Record<string, PhotoCredit>;
+	opening_hours?: string[] | null;
 	description?: string | null;
 	website?: string | null;
 	phone_number?: string | null;
 	place_id?: string | null;
+	osm_id?: string | null;
 	google_maps_url?: string | null;
 	powered_by?: string;
 	provider?: string;

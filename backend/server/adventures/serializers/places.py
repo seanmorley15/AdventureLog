@@ -9,7 +9,12 @@ from rest_framework import serializers
 
 from adventures.serializers.media import PhotoCreditSerializer
 from adventures.services.places.categories import CATEGORY_CHOICES
+from adventures.services.places.model import OSM_ID
 from adventures.services.places.photos import DEFAULT_SIZE, MAX_SIZE, PHOTO_NAME_RE, PHOTO_REFERENCE_RE
+
+PHOTO_CREDITS = serializers.DictField(
+    child=PhotoCreditSerializer(), help_text='By photo address: whom to name with it. Photos that need none are left out.',
+)
 
 
 class LanguageQuerySerializer(serializers.Serializer):
@@ -70,8 +75,19 @@ class PlaceSearchResponseSerializer(serializers.Serializer):
 
 
 class PlaceDetailsQuerySerializer(LanguageQuerySerializer):
-    place_id = serializers.CharField(help_text='A `place_id` from a search result.')
-    name = serializers.CharField(required=False, default='', help_text='Used to search again if the id is unknown.')
+    place_id = serializers.CharField(required=False, help_text='A `place_id` from a search result. Give this or `osm_id`.')
+    osm_id = serializers.RegexField(
+        OSM_ID, required=False,
+        help_text='An `osm_id` from a search result, e.g. `way/5013364`.',
+    )
+    name = serializers.CharField(
+        required=False, default='', help_text='With `place_id`: finds a description when the provider has none.',
+    )
+
+    def validate(self, attrs):
+        if bool(attrs.get('place_id')) == bool(attrs.get('osm_id')):
+            raise serializers.ValidationError('Give either a place_id or an osm_id.')
+        return attrs
 
 
 class PlaceDetailsSerializer(serializers.Serializer):
@@ -84,6 +100,9 @@ class PlaceDetailsSerializer(serializers.Serializer):
     website = serializers.CharField(allow_null=True)
     phone_number = serializers.CharField(allow_null=True)
     google_maps_url = serializers.CharField(allow_null=True)
+    opening_hours = serializers.ListField(child=serializers.CharField(), allow_null=True)
+    photos = serializers.ListField(child=serializers.CharField())
+    photo_credits = PHOTO_CREDITS
     source = serializers.CharField(source='description_source', allow_null=True)
     provider_used = serializers.CharField(source='description_source', allow_null=True)
 
@@ -222,12 +241,11 @@ class RecommendationSerializer(serializers.Serializer):
     website = serializers.CharField(allow_null=True)
     google_maps_url = serializers.CharField(allow_null=True)
     photos = serializers.ListField(child=serializers.CharField())
-    photo_credits = serializers.DictField(
-        child=PhotoCreditSerializer(), help_text='By photo address: whom to name with it. Photos that need none are left out.',
-    )
+    photo_credits = PHOTO_CREDITS
     is_verified = serializers.BooleanField()
     quality_score = serializers.FloatField(help_text='0 to 100; results are sorted by it.')
     osm_type = serializers.CharField(required=False, allow_null=True)
+    osm_id = serializers.CharField(allow_null=True, help_text='The OpenStreetMap object, e.g. `way/5013364`.')
     wikipedia = serializers.CharField(required=False, allow_null=True)
     wikidata = serializers.CharField(required=False, allow_null=True)
     stars = serializers.CharField(required=False, allow_null=True)

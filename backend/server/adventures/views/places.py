@@ -80,10 +80,13 @@ class PlacesViewSet(viewsets.ViewSet):
         """
         Get a place's details
 
-        Address, contact details, rating and a short description for a `place_id` from a search.
+        Contact details, opening hours, a short description and photos for a `place_id` or `osm_id`
+        from a search. A `place_id` also has a rating.
         """
         params = validated(PlaceDetailsQuerySerializer, request.query_params)
-        place = engine.details(params['place_id'], params['name'], language=resolve_request_language(request))
+        place = engine.details(
+            params.get('place_id'), params['name'], resolve_request_language(request), osm_id=params.get('osm_id')
+        )
         if not place:
             raise APIError(
                 'Unable to enrich place description', code='upstream_error', status=status.HTTP_502_BAD_GATEWAY

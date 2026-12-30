@@ -19,6 +19,7 @@ class QuickAddSerializer(serializers.Serializer):
     longitude = serializers.FloatField(min_value=-180, max_value=180)
     location = serializers.CharField(required=False, help_text='An address label. Reverse geocoding may replace it.')
     place_id = serializers.CharField(required=False, help_text='A Google place id; fills in missing details.')
+    osm_id = serializers.CharField(required=False, help_text='An OpenStreetMap object, e.g. `way/5013364`; fills in a missing description.')
     description = serializers.CharField(required=False)
     rating = serializers.FloatField(required=False)
     website = serializers.URLField(required=False)

@@ -114,7 +114,7 @@ class ReverseGeocodeProviderFlowTests(GeocodeFixtureMixin, TestCase):
                    return_value=ProviderResult(error='Google Maps service error')), \
                 patch('adventures.providers.nominatim.reverse_geocode',
                       return_value=ProviderResult(data=dict(OSM_DATA))):
-            result = engine.locate(48.85, 2.29, self.user)
+            result = engine.locate(48.85, 2.29, self.user, with_place=False)
 
         self.assertEqual(result['provider_used'], 'osm')
 

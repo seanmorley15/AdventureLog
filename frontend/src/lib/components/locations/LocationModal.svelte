@@ -4,7 +4,7 @@
 	import { t } from 'svelte-i18n';
 	import { normalizeBasemapType } from '#lib';
 	import { createEmptyLocation } from '#lib/location-draft.js';
-	import { extractGooglePhotoUrls, tripPoints } from '#lib/map/places.js';
+	import { extractPlacePhotoUrls, tripPoints } from '#lib/map/places.js';
 	import { openLocationHref } from '#lib/location-drawer.svelte.js';
 	import LocationQuickStart from './LocationQuickStart.svelte';
 	import LocationDetails from './LocationDetails.svelte';
@@ -28,7 +28,7 @@
 	let details: ReturnType<typeof LocationDetails> | null = $state(null);
 	let visitsStep: ReturnType<typeof LocationVisits> | null = $state(null);
 	let googleMapsEnabled = $state(false);
-	let pendingGooglePhotoUrls: string[] = $state([]);
+	let pendingPlacePhotoUrls: string[] = $state([]);
 
 	// Whether a save/create occurred during this modal session
 	let didSave = $state(false);
@@ -141,17 +141,17 @@
 		if (prefill.selected_category && typeof prefill.selected_category === 'object') {
 			location.category = prefill.selected_category;
 		}
-		pendingGooglePhotoUrls = extractGooglePhotoUrls(prefill.photos, prefill.images);
+		pendingPlacePhotoUrls = extractPlacePhotoUrls(prefill.photos, prefill.images);
 	}
 
-	function initPendingGooglePhotosFromPrefill(loc: Location | null) {
+	function initPendingPhotosFromPrefill(loc: Location | null) {
 		if (!loc) return;
-		const photos = extractGooglePhotoUrls(
+		const photos = extractPlacePhotoUrls(
 			(loc as Location & { photos?: string[] }).photos,
 			loc.images
 		);
 		if (photos.length > 0) {
-			pendingGooglePhotoUrls = photos;
+			pendingPlacePhotoUrls = photos;
 		}
 	}
 
@@ -242,7 +242,7 @@
 
 	onMount(() => {
 		if (!isEditMode && locationToEdit) {
-			initPendingGooglePhotosFromPrefill(locationToEdit);
+			initPendingPhotosFromPrefill(locationToEdit);
 		}
 
 		void loadIntegrations();
@@ -275,7 +275,7 @@
 	/** An existing location was added to the trip instead of creating a new one: the trip refreshes as it does after a create. */
 	function linkedExisting(linked: Location) {
 		location = linked;
-		pendingGooglePhotoUrls = [];
+		pendingPlacePhotoUrls = [];
 		didSave = true;
 		close();
 	}
@@ -376,7 +376,7 @@
 			on:manual={() => setStep('details')}
 			on:quickAdded={(e) => {
 				location = e.detail.location;
-				pendingGooglePhotoUrls = [];
+				pendingPlacePhotoUrls = [];
 				didSave = true;
 				dispatch('quickAddCreated', {
 					location: e.detail.location,
@@ -388,13 +388,13 @@
 			on:linked={(e) => linkedExisting(e.detail.location)}
 			on:quickAddedEdit={(e) => {
 				location = e.detail.location;
-				pendingGooglePhotoUrls = [];
+				pendingPlacePhotoUrls = [];
 				didSave = true;
 				setStep('details');
 			}}
 			on:quickAddedDone={(e) => {
 				location = e.detail.location;
-				pendingGooglePhotoUrls = [];
+				pendingPlacePhotoUrls = [];
 				didSave = true;
 				close();
 			}}
@@ -410,7 +410,7 @@
 				{collection}
 				isNew={!isEditMode}
 				{near}
-				onPhotosFound={(photos) => (pendingGooglePhotoUrls = extractGooglePhotoUrls(photos))}
+				onPhotosFound={(photos) => (pendingPlacePhotoUrls = extractPlacePhotoUrls(photos))}
 				onOpenExisting={openExisting}
 				on:back={() => (isEditMode || location.id ? requestClose() : setStep('place'))}
 				on:linked={(e) => linkedExisting(e.detail.location)}
@@ -437,7 +437,7 @@
 		<MediaStep
 			bind:images={location.images}
 			bind:attachments={location.attachments}
-			bind:pendingGooglePhotoUrls
+			bind:pendingPlacePhotoUrls
 			itemName={location.name}
 			itemId={location.id}
 			contentType="location"

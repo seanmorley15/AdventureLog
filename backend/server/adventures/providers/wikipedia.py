@@ -14,14 +14,15 @@ from urllib.parse import quote
 import requests
 from django.conf import settings
 
-from core.cache import get_or_fetch_cached
+from core.cache import endpoint_cache_key, get_or_fetch_cached
 from core.results import ProviderResult
 
 WIKIPEDIA_SUMMARY_CACHE_PREFIX = 'wikipedia_summary_v1'
 WIKIPEDIA_SUMMARY_CACHE_TIMEOUT = getattr(settings, 'WIKIPEDIA_SUMMARY_CACHE_TIMEOUT', 60 * 60 * 24 * 7)
 
 
-def fetch_summary(query: str, language: str = "en") -> ProviderResult[Optional[str]]:
+def fetch_summary(query: str, language: str = "en", exact: bool = False) -> ProviderResult[Optional[str]]:
+    """The first paragraph of an article. ``exact`` never takes "Springfield" for "Springfield, Illinois"."""
     normalized_query = (query or "").strip()
     if not normalized_query:
         return ProviderResult(error="Missing query")
@@ -32,12 +33,13 @@ def fetch_summary(query: str, language: str = "en") -> ProviderResult[Optional[s
     )
 
     def fetch() -> Optional[str]:
-        return _fetch_summary_uncached(normalized_query, normalized_language)
+        return _fetch_summary_uncached(normalized_query, normalized_language, exact)
 
     cached = get_or_fetch_cached(
         WIKIPEDIA_SUMMARY_CACHE_PREFIX,
         normalized_language,
-        normalized_query,
+        # Two articles may differ only in letter case, which other keys ignore.
+        endpoint_cache_key(normalized_query) if exact else normalized_query,
         fetch_fn=fetch,
         timeout=WIKIPEDIA_SUMMARY_CACHE_TIMEOUT,
     )
@@ -46,9 +48,9 @@ def fetch_summary(query: str, language: str = "en") -> ProviderResult[Optional[s
     return ProviderResult(data=None)
 
 
-def _fetch_summary_uncached(query: str, language: str) -> Optional[str]:
+def _fetch_summary_uncached(query: str, language: str, exact: bool) -> Optional[str]:
     candidates = [query]
-    if "," in query:
+    if "," in query and not exact:
         head = query.split(",")[0].strip()
         if head and head not in candidates:
             candidates.append(head)
@@ -70,7 +72,7 @@ def _fetch_summary_uncached(query: str, language: str) -> Optional[str]:
                 continue
 
             extract = (data.get("extract") or "").strip()
-            if len(extract) >= 120:
+            if extract and (exact or len(extract) >= 120):
                 return extract
         except requests.exceptions.RequestException:
             continue

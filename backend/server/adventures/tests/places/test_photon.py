@@ -58,7 +58,9 @@ class PhotonTests(TestCase):
 
     def test_search(self):
         self.found(
-            feature(**EIFFEL_TOWER), feature(housenumber='10', street='Rue de Rivoli', city='Paris', countrycode='FR'),
+            # The same object twice, once for each of its categories.
+            feature(**EIFFEL_TOWER), feature(**{**EIFFEL_TOWER, 'osm_key': 'tourism'}),
+            feature(housenumber='10', street='Rue de Rivoli', city='Paris', countrycode='FR'),
         )
         body = self.client.get('/api/places/search/', {'q': 'eifel towr', 'lang': 'pt_BR'}).json()
         self.assertEqual((body['provider_used'], body['providers_attempted']), ('photon', ['photon']))

@@ -28,6 +28,8 @@ BATCH = 50
 PHOTO_WIDTH = 960
 # How Wikidata says that an item is a person.
 HUMAN = {'entity-type': 'item', 'numeric-id': 5, 'id': 'Q5'}
+# Sites named like a Wikipedia that are not one.
+NOT_A_LANGUAGE = {'commonswiki', 'specieswiki', 'metawiki', 'mediawikiwiki', 'wikidatawiki', 'sourceswiki'}
 PAUSE_KEY = 'wikimedia_pause'
 # A file on Commons, which is free to use. The other Wikipedias also hold files that are not.
 COMMONS_FILE = re.compile(
@@ -83,8 +85,8 @@ def article_title(code: str, name: str, language: str) -> Optional[str]:
 
 def fetch_entities(ids: Iterable[str]) -> Dict[str, Dict]:
     """
-    What Wikidata knows about places, by id: the file name of an ``image``, a ``website``, and in how
-    many Wikipedias they have an article (``articles``), which tells how well known they are.
+    What Wikidata knows about places, by id: the file name of an ``image``, a ``website``, and in which
+    Wikipedias they have an article (``articles``: the title by language).
     """
     def fetch(batch):
         items = _ask(WIKIDATA, action='wbgetentities', ids='|'.join(batch), props='claims|sitelinks')['entities']
@@ -94,7 +96,7 @@ def fetch_entities(ids: Iterable[str]) -> Dict[str, Dict]:
         }
 
     # One id that is written wrong makes Wikidata refuse the whole request.
-    return _fetch_many('wikidata_entity_v1', [id for id in ids if re.fullmatch(r'Q[1-9][0-9]{0,8}', id)], fetch)
+    return _fetch_many('wikidata_entity_v2', [id for id in ids if re.fullmatch(r'Q[1-9][0-9]{0,8}', id)], fetch)
 
 
 def _facts(item: Dict) -> Dict:
@@ -104,7 +106,10 @@ def _facts(item: Dict) -> Dict:
     return {
         'image': _value(item, 'P18'),
         'website': _value(item, 'P856'),
-        'articles': sum(site.endswith('wiki') for site in item.get('sitelinks') or {}),
+        'articles': {
+            site.removesuffix('wiki'): link['title'] for site, link in (item.get('sitelinks') or {}).items()
+            if site.endswith('wiki') and site not in NOT_A_LANGUAGE
+        },
     }
 
 

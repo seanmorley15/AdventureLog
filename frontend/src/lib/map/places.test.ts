@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+	enrichPlace,
 	coordinatePlaceholderName,
 	exactAddress,
 	fillBlank,
@@ -143,5 +144,43 @@ describe('view around a trip', () => {
 		]);
 		expect(view?.center).toEqual([-36, 44]);
 		expect(view?.zoom).toBeLessThan(3);
+	});
+});
+
+describe('enrichPlace', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	const place = { id: 'x', name: 'Louvre', lat: 48.86, lng: 2.33, location: 'Paris, France' };
+	const details = {
+		name: 'Musée du Louvre',
+		formatted_address: 'Rue de Rivoli',
+		photos: ['https://upload.wikimedia.org/a.jpg'],
+		description: 'A museum.'
+	};
+	const answer = (body: unknown, ok = true) => {
+		const fetchMock = vi.fn(async (_url: string) => ({ ok, json: async () => body }));
+		vi.stubGlobal('fetch', fetchMock);
+		return fetchMock;
+	};
+
+	it('looks a map place up by its id, and keeps the name and address that were picked', async () => {
+		const fetchMock = answer(details);
+		const found = await enrichPlace({ ...place, osm_id: 'way/1' });
+		expect(fetchMock.mock.calls[0][0]).toBe('/api/places/details/?osm_id=way%2F1');
+		expect(found).toMatchObject({
+			name: 'Louvre',
+			location: 'Paris, France',
+			photos: details.photos,
+			description: 'A museum.'
+		});
+	});
+
+	it('gives the place back as it was when the lookup fails, and asks nothing without an id', async () => {
+		const fetchMock = answer({ detail: 'down' }, false);
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const picked = { ...place, osm_id: 'way/1' };
+		expect(await enrichPlace(picked)).toBe(picked);
+		expect(await enrichPlace(place)).toBe(place);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
 	});
 });

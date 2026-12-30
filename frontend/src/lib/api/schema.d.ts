@@ -3181,7 +3181,8 @@ export interface paths {
         };
         /**
          * Get a place's details
-         * @description Address, contact details, rating and a short description for a `place_id` from a search.
+         * @description Contact details, opening hours, a short description and photos for a `place_id` or `osm_id`
+         *     from a search. A `place_id` also has a rating.
          */
         get: operations["places_details"];
         put?: never;
@@ -7419,6 +7420,10 @@ export interface components {
             page_url: string;
         };
         PlaceDetails: {
+            /** @description By photo address: whom to name with it. Photos that need none are left out. */
+            photo_credits: {
+                [key: string]: components["schemas"]["PhotoCredit"];
+            };
             name: string | null;
             description: string | null;
             formatted_address: string | null;
@@ -7429,6 +7434,8 @@ export interface components {
             website: string | null;
             phone_number: string | null;
             google_maps_url: string | null;
+            opening_hours: string[] | null;
+            photos: string[];
             source: string | null;
             provider_used: string | null;
         };
@@ -7936,6 +7943,8 @@ export interface components {
             location?: string;
             /** @description A Google place id; fills in missing details. */
             place_id?: string;
+            /** @description An OpenStreetMap object, e.g. `way/5013364`; fills in a missing description. */
+            osm_id?: string;
             description?: string;
             /** Format: double */
             rating?: number;
@@ -8006,6 +8015,10 @@ export interface components {
          */
         ReasonEnum: "not_found" | "unmatched_visits" | "hidden_visits" | "other_travelers" | "changed_notes" | "changed_rating" | "changed_cost" | "own_files" | "in_collections";
         Recommendation: {
+            /** @description By photo address: whom to name with it. Photos that need none are left out. */
+            photo_credits: {
+                [key: string]: components["schemas"]["PhotoCredit"];
+            };
             id: string;
             external_id: string;
             /** @description A Google place id, when Google knows the place. */
@@ -8038,10 +8051,6 @@ export interface components {
             website: string | null;
             google_maps_url: string | null;
             photos: string[];
-            /** @description By photo address: whom to name with it. Photos that need none are left out. */
-            photo_credits: {
-                [key: string]: components["schemas"]["PhotoCredit"];
-            };
             is_verified: boolean;
             /**
              * Format: double
@@ -8049,6 +8058,8 @@ export interface components {
              */
             quality_score: number;
             osm_type?: string | null;
+            /** @description The OpenStreetMap object, e.g. `way/5013364`. */
+            osm_id: string | null;
             wikipedia?: string | null;
             wikidata?: string | null;
             stars?: string | null;
@@ -20285,13 +20296,15 @@ export interface operations {
     };
     places_details: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Language for names and text, e.g. `de`. Defaults to the signed-in user's interface language (`X-AdventureLog-Locale`, then `Accept-Language`). */
                 lang?: string;
-                /** @description Used to search again if the id is unknown. */
+                /** @description With `place_id`: finds a description when the provider has none. */
                 name?: string;
-                /** @description A `place_id` from a search result. */
-                place_id: string;
+                /** @description An `osm_id` from a search result, e.g. `way/5013364`. */
+                osm_id?: string;
+                /** @description A `place_id` from a search result. Give this or `osm_id`. */
+                place_id?: string;
             };
             header?: never;
             path?: never;

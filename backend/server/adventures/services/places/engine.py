@@ -57,10 +57,9 @@ def search(query: str, language: Optional[str] = None) -> Result:
         return Result([], counts, errors or ['No locations found for the given query.'])
     best = max(fit.values())
     shown = [name for name in fit if best - fit[name] <= ALIKE * max(best, 0.1)]
-    if len(shown) == 1:
-        return Result(found[shown[0]], counts, errors, used=shown[0])
+    # One source may repeat itself too: Photon lists a fountain as a fountain and as water.
     places = without_repeats([place for name in shown for place in found[name]])
-    return Result(places[:SEARCH_LIMIT], counts, errors, used='mixed')
+    return Result(places[:SEARCH_LIMIT], counts, errors, used=shown[0] if len(shown) == 1 else 'mixed')
 
 
 def nearby(
@@ -185,8 +184,22 @@ def locate(
     return area
 
 
-def details(place_id: str, name: str = '', language: Optional[str] = None) -> Optional[Place]:
-    """What is known about one place, with a description, or None. ``name`` finds it in Wikipedia."""
+def details(
+    place_id: Optional[str] = None, name: str = '', language: Optional[str] = None, osm_id: Optional[str] = None
+) -> Optional[Place]:
+    """
+    What is known about one place, or None, given one of its ids.
+
+    With an ``osm_id`` its own Wikipedia article describes it, if it has one. A ``place_id`` does not
+    tell which article that is: ``name`` finds it, and a place without a description is not an answer.
+    """
+    if osm_id:
+        [source] = active_sources('osm')
+        place = source.by_osm_id(osm_id)
+        if place:
+            enrich([place])
+            descriptions.add_article(place, language)
+        return place
     place = Place()
     for source in active_sources():
         known = source.details(place_id)

@@ -4,7 +4,7 @@
 	import { addToast } from '#lib/toasts.js';
 	import { t } from 'svelte-i18n';
 	import { normalizeBasemapType } from '#lib';
-	import { tripPoints } from '#lib/map/places.js';
+	import { extractPlacePhotoUrls, tripPoints } from '#lib/map/places.js';
 	import Bed from '~icons/mdi/bed';
 	import FormIcon from '~icons/mdi/text-box-edit-outline';
 	import ImageIcon from '~icons/mdi/image-multiple';
@@ -39,7 +39,7 @@
 	let dialog: AppDialog | null = $state(null);
 	let details: LodgingDetails | null = $state(null);
 	let googleMapsEnabled = $state(false);
-	let pendingGooglePhotoUrls: string[] = $state([]);
+	let pendingPlacePhotoUrls: string[] = $state([]);
 
 	// Fixed for as long as the editor is open, also when the parent clears its own.
 	const visitDate = untrack(() => initialVisitDate);
@@ -106,9 +106,7 @@
 			current.type = inferLodgingTypeFromPlace(prefill.type, prefill.types);
 		}
 
-		pendingGooglePhotoUrls = Array.isArray(prefill.photos)
-			? prefill.photos.filter((url: unknown) => typeof url === 'string' && url.trim()).slice(0, 5)
-			: [];
+		pendingPlacePhotoUrls = extractPlacePhotoUrls(prefill.photos);
 	}
 
 	async function loadIntegrations() {
@@ -304,7 +302,7 @@
 			on:manual={() => setStep('details')}
 			on:quickAdded={(e) => {
 				lodging = e.detail.location;
-				pendingGooglePhotoUrls = [];
+				pendingPlacePhotoUrls = [];
 				didSave = true;
 				dispatch('quickAddCreated', {
 					location: e.detail.location,
@@ -315,13 +313,13 @@
 			}}
 			on:quickAddedEdit={(e) => {
 				lodging = e.detail.location;
-				pendingGooglePhotoUrls = [];
+				pendingPlacePhotoUrls = [];
 				didSave = true;
 				setStep('details');
 			}}
 			on:quickAddedDone={(e) => {
 				lodging = e.detail.location;
-				pendingGooglePhotoUrls = [];
+				pendingPlacePhotoUrls = [];
 				didSave = true;
 				close();
 			}}
@@ -348,7 +346,7 @@
 		<MediaStep
 			bind:images={lodging.images}
 			bind:attachments={lodging.attachments}
-			bind:pendingGooglePhotoUrls
+			bind:pendingPlacePhotoUrls
 			itemName={lodging.name}
 			showBack={!isEditMode}
 			on:back={() => setStep('details')}

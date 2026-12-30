@@ -1431,6 +1431,7 @@
  "details_google_enough": {
   "status": 200,
   "body": {
+   "photo_credits": {},
    "name": "Louvre Museum",
    "description": "### About\n\nFormer royal palace holding one of the largest art collections there is.\n\n### Visitor Highlights\n\n- Go early in the morning, the queues get very long by eleven.\n- The Egyptian wing alone is worth the whole ticket price for us.",
    "formatted_address": "Rue de Rivoli, Paris",
@@ -1443,6 +1444,8 @@
    "website": "https://louvre.example",
    "phone_number": "+33 1 40 20 50 50",
    "google_maps_url": "https://maps.google.example/louvre",
+   "opening_hours": null,
+   "photos": [],
    "source": "google",
    "provider_used": "google"
   },
@@ -1460,6 +1463,7 @@
  "details_google_and_wikipedia": {
   "status": 200,
   "body": {
+   "photo_credits": {},
    "name": "Louvre Museum",
    "description": "### About\n\nFormer royal palace.\n\n### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "formatted_address": null,
@@ -1471,6 +1475,8 @@
    "website": null,
    "phone_number": null,
    "google_maps_url": null,
+   "opening_hours": null,
+   "photos": [],
    "source": "google+wikipedia",
    "provider_used": "google+wikipedia"
   },
@@ -1496,6 +1502,7 @@
  "details_google_without_wikipedia": {
   "status": 200,
   "body": {
+   "photo_credits": {},
    "name": "Louvre Museum",
    "description": "### About\n\nFormer royal palace.",
    "formatted_address": null,
@@ -1507,6 +1514,8 @@
    "website": null,
    "phone_number": null,
    "google_maps_url": null,
+   "opening_hours": null,
+   "photos": [],
    "source": "google",
    "provider_used": "google"
   },
@@ -1532,6 +1541,7 @@
  "details_no_google": {
   "status": 200,
   "body": {
+   "photo_credits": {},
    "name": null,
    "description": "### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "formatted_address": null,
@@ -1541,6 +1551,8 @@
    "website": null,
    "phone_number": null,
    "google_maps_url": null,
+   "opening_hours": null,
+   "photos": [],
    "source": "wikipedia",
    "provider_used": "wikipedia"
   },
@@ -1558,6 +1570,7 @@
  "details_google_down": {
   "status": 200,
   "body": {
+   "photo_credits": {},
    "name": null,
    "description": "### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "formatted_address": null,
@@ -1567,6 +1580,8 @@
    "website": null,
    "phone_number": null,
    "google_maps_url": null,
+   "opening_hours": null,
+   "photos": [],
    "source": "wikipedia",
    "provider_used": "wikipedia"
   },
@@ -2358,6 +2373,7 @@
    "category": "culture",
    "results": [
     {
+     "photo_credits": {},
      "id": "google:gLouvre",
      "external_id": "gLouvre",
      "place_id": "gLouvre",
@@ -2396,16 +2412,17 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gOrsay",
      "external_id": "gOrsay",
      "place_id": "gOrsay",
@@ -2436,16 +2453,17 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gHotel",
      "external_id": "gHotel",
      "place_id": "gHotel",
@@ -2478,16 +2496,17 @@
       "/api/places/photo/?name=places%2FgHotel%2Fphotos%2Fp0&size=800",
       "/api/places/photo/?name=places%2FgHotel%2Fphotos%2Fp1&size=800"
      ],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 81.96,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gArts",
      "external_id": "gArts",
      "place_id": "gArts",
@@ -2516,16 +2535,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 80.19,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gOrangerie",
      "external_id": "gOrangerie",
      "place_id": "gOrangerie",
@@ -2554,16 +2574,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.18,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gTuileries",
      "external_id": "gTuileries",
      "place_id": "gTuileries",
@@ -2592,16 +2613,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.11,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gPinault",
      "external_id": "gPinault",
      "place_id": "gPinault",
@@ -2630,16 +2652,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 63.98,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gPalais",
      "external_id": "gPalais",
      "place_id": "gPalais",
@@ -2668,16 +2691,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 62.84,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gNoRating",
      "external_id": "gNoRating",
      "place_id": "gNoRating",
@@ -2706,10 +2730,10 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 34.79,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
@@ -2758,6 +2782,7 @@
    "category": "culture",
    "results": [
     {
+     "photo_credits": {},
      "id": "google:gLouvre",
      "external_id": "gLouvre",
      "place_id": "gLouvre",
@@ -2797,16 +2822,17 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": "way",
+     "osm_id": "way/1",
      "wikipedia": "fr:Musée du Louvre",
      "wikidata": "Q19675",
      "stars": "5",
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gOrsay",
      "external_id": "gOrsay",
      "place_id": "gOrsay",
@@ -2837,16 +2863,17 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gTuileries",
      "external_id": "gTuileries",
      "place_id": "gTuileries",
@@ -2876,16 +2903,17 @@
      "website": "https://tuileries.example",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 84.11,
      "osm_type": "way",
+     "osm_id": "way/3",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:node:2",
      "external_id": "2",
      "place_id": null,
@@ -2914,16 +2942,24 @@
      "website": "https://www.musee-orsay.fr/",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 61.28,
      "osm_type": "node",
+     "osm_id": "node/2",
      "wikipedia": null,
      "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
+       "author": "Cem",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
+      }
+     },
      "id": "osm:relation:5",
      "external_id": "5",
      "place_id": null,
@@ -2954,23 +2990,17 @@
      "photos": [
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg"
      ],
-     "photo_credits": {
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
-       "author": "Cem",
-       "license": "CC BY 4.0",
-       "license_url": "https://creativecommons.org/licenses/by/4.0",
-       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
-      }
-     },
      "is_verified": true,
      "quality_score": 57.74,
      "osm_type": "relation",
+     "osm_id": "relation/5",
      "wikipedia": "fr:Galerie Vivienne",
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:node:8",
      "external_id": "8",
      "place_id": null,
@@ -2999,10 +3029,10 @@
      "website": "https://marly.example",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 43.86,
      "osm_type": "node",
+     "osm_id": "node/8",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
@@ -3095,6 +3125,7 @@
    "category": "culture",
    "results": [
     {
+     "photo_credits": {},
      "id": "google:gLouvre",
      "external_id": "gLouvre",
      "place_id": "gLouvre",
@@ -3133,16 +3164,17 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gOrsay",
      "external_id": "gOrsay",
      "place_id": "gOrsay",
@@ -3173,16 +3205,17 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gTuileries",
      "external_id": "gTuileries",
      "place_id": "gTuileries",
@@ -3211,10 +3244,10 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.11,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
@@ -3287,6 +3320,14 @@
    "category": "attractions",
    "results": [
     {
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg": {
+       "author": "Ana",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Louvre_at_night.jpg"
+      }
+     },
      "id": "osm:way:1",
      "external_id": "1",
      "place_id": null,
@@ -3319,23 +3360,17 @@
      "photos": [
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg"
      ],
-     "photo_credits": {
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg": {
-       "author": "Ana",
-       "license": "CC BY 4.0",
-       "license_url": "https://creativecommons.org/licenses/by/4.0",
-       "page_url": "https://commons.wikimedia.org/wiki/File:Louvre_at_night.jpg"
-      }
-     },
      "is_verified": true,
      "quality_score": 95.75,
      "osm_type": "way",
+     "osm_id": "way/1",
      "wikipedia": "fr:Musée du Louvre",
      "wikidata": "Q19675",
      "stars": "5",
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:node:2",
      "external_id": "2",
      "place_id": null,
@@ -3364,16 +3399,24 @@
      "website": "https://www.musee-orsay.fr/",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 63.92,
      "osm_type": "node",
+     "osm_id": "node/2",
      "wikipedia": null,
      "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
+       "author": "Cem",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
+      }
+     },
      "id": "osm:relation:5",
      "external_id": "5",
      "place_id": null,
@@ -3404,23 +3447,17 @@
      "photos": [
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg"
      ],
-     "photo_credits": {
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
-       "author": "Cem",
-       "license": "CC BY 4.0",
-       "license_url": "https://creativecommons.org/licenses/by/4.0",
-       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
-      }
-     },
      "is_verified": true,
      "quality_score": 59.44,
      "osm_type": "relation",
+     "osm_id": "relation/5",
      "wikipedia": "fr:Galerie Vivienne",
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:way:3",
      "external_id": "3",
      "place_id": null,
@@ -3449,16 +3486,17 @@
      "website": "https://tuileries.example",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 46.13,
      "osm_type": "way",
+     "osm_id": "way/3",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:node:8",
      "external_id": "8",
      "place_id": null,
@@ -3487,10 +3525,10 @@
      "website": "https://marly.example",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 44.72,
      "osm_type": "node",
+     "osm_id": "node/8",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
@@ -3560,6 +3598,14 @@
    "category": "culture",
    "results": [
     {
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg": {
+       "author": "Ana",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Louvre_at_night.jpg"
+      }
+     },
      "id": "osm:way:1",
      "external_id": "1",
      "place_id": null,
@@ -3592,23 +3638,17 @@
      "photos": [
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg"
      ],
-     "photo_credits": {
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg": {
-       "author": "Ana",
-       "license": "CC BY 4.0",
-       "license_url": "https://creativecommons.org/licenses/by/4.0",
-       "page_url": "https://commons.wikimedia.org/wiki/File:Louvre_at_night.jpg"
-      }
-     },
      "is_verified": true,
      "quality_score": 95.66,
      "osm_type": "way",
+     "osm_id": "way/1",
      "wikipedia": "fr:Musée du Louvre",
      "wikidata": "Q19675",
      "stars": "5",
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:node:2",
      "external_id": "2",
      "place_id": null,
@@ -3637,16 +3677,24 @@
      "website": "https://www.musee-orsay.fr/",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 61.28,
      "osm_type": "node",
+     "osm_id": "node/2",
      "wikipedia": null,
      "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
+       "author": "Cem",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
+      }
+     },
      "id": "osm:relation:5",
      "external_id": "5",
      "place_id": null,
@@ -3677,17 +3725,10 @@
      "photos": [
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg"
      ],
-     "photo_credits": {
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
-       "author": "Cem",
-       "license": "CC BY 4.0",
-       "license_url": "https://creativecommons.org/licenses/by/4.0",
-       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
-      }
-     },
      "is_verified": true,
      "quality_score": 57.74,
      "osm_type": "relation",
+     "osm_id": "relation/5",
      "wikipedia": "fr:Galerie Vivienne",
      "wikidata": null,
      "stars": null,
@@ -3755,6 +3796,7 @@
    "category": "culture",
    "results": [
     {
+     "photo_credits": {},
      "id": "google:gLouvre",
      "external_id": "gLouvre",
      "place_id": "gLouvre",
@@ -3793,16 +3835,17 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gOrsay",
      "external_id": "gOrsay",
      "place_id": "gOrsay",
@@ -3833,16 +3876,17 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gTuileries",
      "external_id": "gTuileries",
      "place_id": "gTuileries",
@@ -3871,10 +3915,10 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.11,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
@@ -3931,6 +3975,14 @@
    "category": "culture",
    "results": [
     {
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg": {
+       "author": "Ana",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Louvre_at_night.jpg"
+      }
+     },
      "id": "osm:way:1",
      "external_id": "1",
      "place_id": null,
@@ -3963,23 +4015,17 @@
      "photos": [
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg"
      ],
-     "photo_credits": {
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg": {
-       "author": "Ana",
-       "license": "CC BY 4.0",
-       "license_url": "https://creativecommons.org/licenses/by/4.0",
-       "page_url": "https://commons.wikimedia.org/wiki/File:Louvre_at_night.jpg"
-      }
-     },
      "is_verified": true,
      "quality_score": 95.66,
      "osm_type": "way",
+     "osm_id": "way/1",
      "wikipedia": "fr:Musée du Louvre",
      "wikidata": "Q19675",
      "stars": "5",
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:node:2",
      "external_id": "2",
      "place_id": null,
@@ -4008,16 +4054,24 @@
      "website": "https://www.musee-orsay.fr/",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 61.28,
      "osm_type": "node",
+     "osm_id": "node/2",
      "wikipedia": null,
      "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
+       "author": "Cem",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
+      }
+     },
      "id": "osm:relation:5",
      "external_id": "5",
      "place_id": null,
@@ -4048,23 +4102,17 @@
      "photos": [
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg"
      ],
-     "photo_credits": {
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
-       "author": "Cem",
-       "license": "CC BY 4.0",
-       "license_url": "https://creativecommons.org/licenses/by/4.0",
-       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
-      }
-     },
      "is_verified": true,
      "quality_score": 57.74,
      "osm_type": "relation",
+     "osm_id": "relation/5",
      "wikipedia": "fr:Galerie Vivienne",
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:node:8",
      "external_id": "8",
      "place_id": null,
@@ -4093,16 +4141,17 @@
      "website": "https://marly.example",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 43.86,
      "osm_type": "node",
+     "osm_id": "node/8",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": "french"
     },
     {
+     "photo_credits": {},
      "id": "osm:way:3",
      "external_id": "3",
      "place_id": null,
@@ -4131,10 +4180,10 @@
      "website": "https://tuileries.example",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 43.46,
      "osm_type": "way",
+     "osm_id": "way/3",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
@@ -4229,6 +4278,7 @@
    "category": "culture",
    "results": [
     {
+     "photo_credits": {},
      "id": "google:legacy1",
      "external_id": "legacy1",
      "place_id": "legacy1",
@@ -4262,16 +4312,17 @@
      "photos": [
       "/api/places/photo/?reference=ref_1&size=800"
      ],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 90.98,
      "osm_type": "way",
+     "osm_id": "way/1",
      "wikipedia": "fr:Musée du Louvre",
      "wikidata": "Q19675",
      "stars": "5",
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:node:2",
      "external_id": "2",
      "place_id": null,
@@ -4300,16 +4351,24 @@
      "website": "https://www.musee-orsay.fr/",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 61.28,
      "osm_type": "node",
+     "osm_id": "node/2",
      "wikipedia": null,
      "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
+       "author": "Cem",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
+      }
+     },
      "id": "osm:relation:5",
      "external_id": "5",
      "place_id": null,
@@ -4340,23 +4399,17 @@
      "photos": [
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg"
      ],
-     "photo_credits": {
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
-       "author": "Cem",
-       "license": "CC BY 4.0",
-       "license_url": "https://creativecommons.org/licenses/by/4.0",
-       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
-      }
-     },
      "is_verified": true,
      "quality_score": 57.74,
      "osm_type": "relation",
+     "osm_id": "relation/5",
      "wikipedia": "fr:Galerie Vivienne",
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:node:8",
      "external_id": "8",
      "place_id": null,
@@ -4385,16 +4438,17 @@
      "website": "https://marly.example",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 43.86,
      "osm_type": "node",
+     "osm_id": "node/8",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": "french"
     },
     {
+     "photo_credits": {},
      "id": "osm:way:3",
      "external_id": "3",
      "place_id": null,
@@ -4423,10 +4477,10 @@
      "website": "https://tuileries.example",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 43.46,
      "osm_type": "way",
+     "osm_id": "way/3",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
@@ -4638,6 +4692,7 @@
    "category": "culture",
    "results": [
     {
+     "photo_credits": {},
      "id": "google:gLouvre",
      "external_id": "gLouvre",
      "place_id": "gLouvre",
@@ -4676,16 +4731,17 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gOrsay",
      "external_id": "gOrsay",
      "place_id": "gOrsay",
@@ -4716,16 +4772,17 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gHotel",
      "external_id": "gHotel",
      "place_id": "gHotel",
@@ -4758,16 +4815,17 @@
       "/api/places/photo/?name=places%2FgHotel%2Fphotos%2Fp0&size=800",
       "/api/places/photo/?name=places%2FgHotel%2Fphotos%2Fp1&size=800"
      ],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 81.96,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gArts",
      "external_id": "gArts",
      "place_id": "gArts",
@@ -4796,16 +4854,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 80.19,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gOrangerie",
      "external_id": "gOrangerie",
      "place_id": "gOrangerie",
@@ -4834,16 +4893,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.18,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gTuileries",
      "external_id": "gTuileries",
      "place_id": "gTuileries",
@@ -4872,16 +4932,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.11,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gPinault",
      "external_id": "gPinault",
      "place_id": "gPinault",
@@ -4910,16 +4971,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 63.98,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gPalais",
      "external_id": "gPalais",
      "place_id": "gPalais",
@@ -4948,16 +5010,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 62.84,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gNoRating",
      "external_id": "gNoRating",
      "place_id": "gNoRating",
@@ -4986,10 +5049,10 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 34.79,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
@@ -5050,6 +5113,7 @@
    "category": "culture",
    "results": [
     {
+     "photo_credits": {},
      "id": "google:gLouvre",
      "external_id": "gLouvre",
      "place_id": "gLouvre",
@@ -5089,16 +5153,17 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": "way",
+     "osm_id": "way/1",
      "wikipedia": "fr:Musée du Louvre",
      "wikidata": "Q19675",
      "stars": "5",
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gOrsay",
      "external_id": "gOrsay",
      "place_id": "gOrsay",
@@ -5129,16 +5194,17 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gTuileries",
      "external_id": "gTuileries",
      "place_id": "gTuileries",
@@ -5168,16 +5234,17 @@
      "website": "https://tuileries.example",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 84.11,
      "osm_type": "way",
+     "osm_id": "way/3",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gArts",
      "external_id": "gArts",
      "place_id": "gArts",
@@ -5206,16 +5273,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 80.19,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gOrangerie",
      "external_id": "gOrangerie",
      "place_id": "gOrangerie",
@@ -5244,16 +5312,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.18,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gPalais",
      "external_id": "gPalais",
      "place_id": "gPalais",
@@ -5282,16 +5351,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 62.84,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:node:2",
      "external_id": "2",
      "place_id": null,
@@ -5320,16 +5390,24 @@
      "website": "https://www.musee-orsay.fr/",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 61.28,
      "osm_type": "node",
+     "osm_id": "node/2",
      "wikipedia": null,
      "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
+       "author": "Cem",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
+      }
+     },
      "id": "osm:relation:5",
      "external_id": "5",
      "place_id": null,
@@ -5360,23 +5438,17 @@
      "photos": [
       "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg"
      ],
-     "photo_credits": {
-      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
-       "author": "Cem",
-       "license": "CC BY 4.0",
-       "license_url": "https://creativecommons.org/licenses/by/4.0",
-       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
-      }
-     },
      "is_verified": true,
      "quality_score": 57.74,
      "osm_type": "relation",
+     "osm_id": "relation/5",
      "wikipedia": "fr:Galerie Vivienne",
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gFewReviews",
      "external_id": "gFewReviews",
      "place_id": "gFewReviews",
@@ -5405,16 +5477,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 49.81,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:node:8",
      "external_id": "8",
      "place_id": null,
@@ -5443,10 +5516,10 @@
      "website": "https://marly.example",
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 43.86,
      "osm_type": "node",
+     "osm_id": "node/8",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
@@ -5539,6 +5612,7 @@
    "category": "culture",
    "results": [
     {
+     "photo_credits": {},
      "id": "google:gLouvre",
      "external_id": "gLouvre",
      "place_id": "gLouvre",
@@ -5577,16 +5651,17 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gOrsay",
      "external_id": "gOrsay",
      "place_id": "gOrsay",
@@ -5617,16 +5692,17 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gArts",
      "external_id": "gArts",
      "place_id": "gArts",
@@ -5655,16 +5731,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 80.19,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gOrangerie",
      "external_id": "gOrangerie",
      "place_id": "gOrangerie",
@@ -5693,16 +5770,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.18,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gTuileries",
      "external_id": "gTuileries",
      "place_id": "gTuileries",
@@ -5731,16 +5809,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.11,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gPinault",
      "external_id": "gPinault",
      "place_id": "gPinault",
@@ -5769,16 +5848,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 63.98,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gPalais",
      "external_id": "gPalais",
      "place_id": "gPalais",
@@ -5807,16 +5887,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 62.84,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gNoRating",
      "external_id": "gNoRating",
      "place_id": "gNoRating",
@@ -5845,10 +5926,10 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 34.79,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
@@ -5897,6 +5978,7 @@
    "category": "culture",
    "results": [
     {
+     "photo_credits": {},
      "id": "google:gPair0",
      "external_id": "gPair0",
      "place_id": "gPair0",
@@ -5926,16 +6008,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 35.0,
      "osm_type": "node",
+     "osm_id": "node/100",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gPair1",
      "external_id": "gPair1",
      "place_id": "gPair1",
@@ -5964,16 +6047,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 32.87,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gPair2",
      "external_id": "gPair2",
      "place_id": "gPair2",
@@ -6003,16 +6087,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 30.66,
      "osm_type": "node",
+     "osm_id": "node/102",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gPair3",
      "external_id": "gPair3",
      "place_id": "gPair3",
@@ -6042,16 +6127,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 28.37,
      "osm_type": "node",
+     "osm_id": "node/103",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:node:101",
      "external_id": "101",
      "place_id": null,
@@ -6080,16 +6166,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 27.52,
      "osm_type": "node",
+     "osm_id": "node/101",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gPair4",
      "external_id": "gPair4",
      "place_id": "gPair4",
@@ -6118,16 +6205,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 25.98,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "osm:node:104",
      "external_id": "104",
      "place_id": null,
@@ -6156,10 +6244,10 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 20.93,
      "osm_type": "node",
+     "osm_id": "node/104",
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
@@ -6219,6 +6307,7 @@
    "category": "culture",
    "results": [
     {
+     "photo_credits": {},
      "id": "google:gLouvre",
      "external_id": "gLouvre",
      "place_id": "gLouvre",
@@ -6257,16 +6346,17 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gOrsay",
      "external_id": "gOrsay",
      "place_id": "gOrsay",
@@ -6297,16 +6387,17 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gHotel",
      "external_id": "gHotel",
      "place_id": "gHotel",
@@ -6339,16 +6430,17 @@
       "/api/places/photo/?name=places%2FgHotel%2Fphotos%2Fp0&size=800",
       "/api/places/photo/?name=places%2FgHotel%2Fphotos%2Fp1&size=800"
      ],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 81.96,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gArts",
      "external_id": "gArts",
      "place_id": "gArts",
@@ -6377,16 +6469,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": true,
      "quality_score": 80.19,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gOrangerie",
      "external_id": "gOrangerie",
      "place_id": "gOrangerie",
@@ -6415,16 +6508,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.18,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gTuileries",
      "external_id": "gTuileries",
      "place_id": "gTuileries",
@@ -6453,16 +6547,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.11,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gPinault",
      "external_id": "gPinault",
      "place_id": "gPinault",
@@ -6491,16 +6586,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 63.98,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gPalais",
      "external_id": "gPalais",
      "place_id": "gPalais",
@@ -6529,16 +6625,17 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 62.84,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
      "cuisine": null
     },
     {
+     "photo_credits": {},
      "id": "google:gNoRating",
      "external_id": "gNoRating",
      "place_id": "gNoRating",
@@ -6567,10 +6664,10 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
-     "photo_credits": {},
      "is_verified": false,
      "quality_score": 34.79,
      "osm_type": null,
+     "osm_id": null,
      "wikipedia": null,
      "wikidata": null,
      "stars": null,
@@ -7678,7 +7775,7 @@
    "title": "Louvre Museum",
    "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "original": {
-    "source": "https://upload.wikimedia.org/louvre.jpg",
+    "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/louvre.jpg",
     "width": 4000,
     "height": 3000
    },
@@ -7726,7 +7823,7 @@
    "title": "Louvre Museum",
    "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "original": {
-    "source": "https://upload.wikimedia.org/louvre.jpg",
+    "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/louvre.jpg",
     "width": 4000,
     "height": 3000
    },
@@ -7956,14 +8053,14 @@
   "body": {
    "images": [
     {
-     "source": "https://upload.wikimedia.org/louvre.jpg",
+     "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/louvre.jpg",
      "width": 4000,
      "height": 3000,
      "title": "Louvre Museum",
      "type": "original"
     },
     {
-     "source": "https://upload.wikimedia.org/palace.png",
+     "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/palace.png",
      "width": 640,
      "height": 400,
      "title": "Louvre Palace",
@@ -8059,14 +8156,14 @@
   "body": {
    "images": [
     {
-     "source": "https://upload.wikimedia.org/louvre.jpg",
+     "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/louvre.jpg",
      "width": 4000,
      "height": 3000,
      "title": "Louvre Museum",
      "type": "original"
     },
     {
-     "source": "https://upload.wikimedia.org/palace.png",
+     "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/palace.png",
      "width": 640,
      "height": 400,
      "title": "Louvre Palace",
@@ -10272,7 +10369,7 @@
    "title": "Louvre Museum",
    "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "original": {
-    "source": "https://upload.wikimedia.org/louvre.jpg",
+    "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/louvre.jpg",
     "width": 4000,
     "height": 3000
    },
@@ -10333,7 +10430,7 @@
    "title": "Louvre Museum",
    "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "original": {
-    "source": "https://upload.wikimedia.org/louvre.jpg",
+    "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/louvre.jpg",
     "width": 4000,
     "height": 3000
    },
@@ -10394,7 +10491,7 @@
    "title": "Louvre Museum",
    "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "original": {
-    "source": "https://upload.wikimedia.org/louvre.jpg",
+    "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/louvre.jpg",
     "width": 4000,
     "height": 3000
    },

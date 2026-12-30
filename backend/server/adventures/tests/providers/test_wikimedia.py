@@ -69,20 +69,22 @@ class EntityTests(ManyTests):
                     'P18': [claim('Wrong.jpg', 'deprecated'), claim('Old.jpg'), claim('Best.jpg', 'preferred')],
                     'P856': [claim('https://before', qualifiers={'P582': [{}]}), {'mainsnak': {'snaktype': 'novalue'}}],
                 },
-                'sitelinks': {'enwiki': {}, 'dewiki': {}, 'enwikiquote': {}},
+                'sitelinks': {
+                    site: {'title': 'A'} for site in ('enwiki', 'dewiki', 'enwikiquote', 'commonswiki')
+                },
             },
             'Q2': {'missing': ''},
         }})
         self.assertEqual(fetch_entities(['Q1', 'Q2']), {
-            'Q1': {'image': 'Best.jpg', 'website': None, 'articles': 2},
-            'Q2': {'image': None, 'website': None, 'articles': 0},
+            'Q1': {'image': 'Best.jpg', 'website': None, 'articles': {'en': 'A', 'de': 'A'}},
+            'Q2': {'image': None, 'website': None, 'articles': {}},
         })
 
     def test_a_person_says_nothing_about_the_place_named_after_them(self):
         human = {'mainsnak': {'datavalue': {'value': {'entity-type': 'item', 'numeric-id': 5, 'id': 'Q5'}}}}
         portrait = {'mainsnak': {'datavalue': {'value': 'Portrait.jpg'}}}
-        self.answer({'entities': {'Q1': {'claims': {'P31': [human], 'P18': [portrait]}, 'sitelinks': {'enwiki': {}}}}})
-        self.assertEqual(fetch_entities(['Q1']), {'Q1': {'image': None, 'website': None, 'articles': 0}})
+        self.answer({'entities': {'Q1': {'claims': {'P31': [human], 'P18': [portrait]}, 'sitelinks': {'enwiki': {'title': 'A'}}}}})
+        self.assertEqual(fetch_entities(['Q1']), {'Q1': {'image': None, 'website': None, 'articles': {}}})
 
     def test_fifty_at_a_time_and_each_only_once(self):
         self.answer({'entities': {f'Q{n}': {} for n in range(1, 52)}})

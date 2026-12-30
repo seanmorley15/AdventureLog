@@ -7,7 +7,7 @@ import type {
 	Recommendation,
 	RecommendationResponse
 } from '#lib/types.js';
-import { googleContentImage } from '#lib/images.js';
+import { placeContentImage } from '#lib/images.js';
 import type { RecommendationCategory } from '#lib/recommendations/categories.js';
 
 export type PlacesSearchMeta = {
@@ -31,10 +31,12 @@ export function toPlaceResult(result: Record<string, unknown>): PlaceSearchResul
 		rating: (result.rating as number | null | undefined) ?? null,
 		review_count: (result.review_count as number | null | undefined) ?? null,
 		photos: Array.isArray(result.photos) ? (result.photos as string[]) : [],
+		opening_hours: (result.opening_hours as string[] | null | undefined) ?? null,
 		description: (result.description as string | null | undefined) ?? null,
 		website: (result.website as string | null | undefined) ?? null,
 		phone_number: (result.phone_number as string | null | undefined) ?? null,
 		place_id: (result.place_id as string | null | undefined) ?? null,
+		osm_id: (result.osm_id as string | null | undefined) ?? null,
 		google_maps_url: (result.google_maps_url as string | null | undefined) ?? null,
 		powered_by: result.powered_by ? String(result.powered_by) : undefined,
 		provider: result.provider
@@ -72,13 +74,11 @@ export async function searchPlaces(query: string): Promise<PlacesSearchMeta> {
 	};
 }
 
-export async function fetchPlaceDetails(
-	placeId: string,
-	name = ''
-): Promise<Record<string, unknown>> {
-	const response = await fetch(
-		`/api/places/details/?place_id=${encodeURIComponent(placeId)}&name=${encodeURIComponent(name)}`
+async function fetchPlaceDetails(place: PlaceSearchResult): Promise<Record<string, unknown>> {
+	const params = new URLSearchParams(
+		place.place_id ? { place_id: place.place_id, name: place.name } : { osm_id: place.osm_id ?? '' }
 	);
+	const response = await fetch(`/api/places/details/?${params}`);
 	const details = await response.json();
 	if (!response.ok) {
 		throw new Error(apiErrorMessage(details, 'Unable to fetch place details'));
@@ -86,14 +86,24 @@ export async function fetchPlaceDetails(
 	return details;
 }
 
+/** The place with what more is known about it: photos, a description, a website, opening hours. */
 export async function enrichPlace(place: PlaceSearchResult): Promise<PlaceSearchResult> {
-	if (!place.place_id) return place;
+	if (!place.place_id && !place.osm_id) return place;
 	try {
-		const details = await fetchPlaceDetails(place.place_id, place.name);
+		const details = await fetchPlaceDetails(place);
 		return {
 			...place,
-			name: String(details.name || place.name),
-			location: String(details.formatted_address || place.location),
+			// The map's own record has the name in the local language, and no full address.
+			name: String((place.place_id && details.name) || place.name),
+			location: String((place.place_id && details.formatted_address) || place.location),
+			...(place.photos?.length
+				? {}
+				: {
+						photos: (details.photos as string[] | undefined) ?? [],
+						photo_credits: (details.photo_credits as PlaceSearchResult['photo_credits']) ?? {}
+					}),
+			opening_hours:
+				(details.opening_hours as string[] | null | undefined) ?? place.opening_hours ?? null,
 			types:
 				Array.isArray(details.types) && details.types.length > 0
 					? (details.types as string[])
@@ -249,6 +259,7 @@ export type QuickAddPayload = {
 	longitude: number;
 	location: string;
 	place_id?: string | null;
+	osm_id?: string | null;
 	description?: string | null;
 	website?: string | null;
 	phone_number?: string | null;
@@ -282,6 +293,7 @@ async function postQuickAdd<T>(
 		longitude: payload.longitude,
 		location: payload.location,
 		place_id: payload.place_id,
+		osm_id: payload.osm_id,
 		description: payload.description,
 		website: payload.website,
 		phone_number: payload.phone_number,
@@ -350,6 +362,7 @@ export function placeToQuickAddPayload(
 		longitude: place.lng,
 		location: place.location,
 		place_id: place.place_id,
+		osm_id: place.osm_id,
 		description: place.description,
 		website: place.website,
 		phone_number: place.phone_number,
@@ -370,6 +383,7 @@ export function recommendationToQuickAddPayload(
 		longitude: rec.longitude,
 		location: rec.address || rec.description || '',
 		place_id: rec.place_id,
+		osm_id: rec.osm_id,
 		description: rec.description,
 		website: rec.website,
 		phone_number: rec.phone_number,
@@ -393,7 +407,7 @@ export function placePhotoThumbnail(url: string, size = 200): string {
 }
 
 /** Photo URLs to import after save (matches LocationModal quick-start add-details flow). */
-export function extractGooglePhotoUrls(
+export function extractPlacePhotoUrls(
 	photos?: string[] | null,
 	images?: Array<{ image?: string | null }> | null
 ): string[] {
@@ -411,7 +425,7 @@ export function extractGooglePhotoUrls(
 }
 
 export function placeToLocationPrefill(place: PlaceSearchResult) {
-	const photoUrls = extractGooglePhotoUrls(place.photos);
+	const photoUrls = extractPlacePhotoUrls(place.photos);
 	return {
 		id: '',
 		name: place.name,
@@ -423,12 +437,14 @@ export function placeToLocationPrefill(place: PlaceSearchResult) {
 		link: place.website || place.google_maps_url || null,
 		tags: place.types?.slice(0, 8) || [],
 		photos: photoUrls,
-		images: photoUrls.map((url, i) => googleContentImage(`place-${i}`, url, i === 0))
+		images: photoUrls.map((url, i) =>
+			placeContentImage(`place-${i}`, url, i === 0, place.photo_credits)
+		)
 	};
 }
 
 export function recommendationToLocationPrefill(rec: Recommendation) {
-	const photoUrls = extractGooglePhotoUrls(rec.photos);
+	const photoUrls = extractPlacePhotoUrls(rec.photos);
 	return {
 		id: '',
 		name: rec.name,
@@ -440,7 +456,9 @@ export function recommendationToLocationPrefill(rec: Recommendation) {
 		link: rec.website || rec.google_maps_url || null,
 		tags: rec.types?.slice(0, 8) || [],
 		photos: photoUrls,
-		images: photoUrls.map((url, i) => googleContentImage(`rec-${i}`, url, i === 0))
+		images: photoUrls.map((url, i) =>
+			placeContentImage(`rec-${i}`, url, i === 0, rec.photo_credits)
+		)
 	};
 }
 
@@ -472,7 +490,9 @@ export function recommendationToLodgingPrefill(
 		collection_name: null,
 		created_at: '',
 		updated_at: '',
-		images: (rec.photos || []).map((url, i) => googleContentImage(`rec-${i}`, url, i === 0)),
+		images: (rec.photos || []).map((url, i) =>
+			placeContentImage(`rec-${i}`, url, i === 0, rec.photo_credits)
+		),
 		attachments: []
 	} as Lodging;
 }
@@ -534,6 +554,7 @@ export function placeMapUrl(place: PlaceSearchResult, zoom = 14): string {
 		name: place.name
 	});
 	if (place.place_id) params.set('place_id', place.place_id);
+	else if (place.osm_id) params.set('osm_id', place.osm_id);
 	if (place.location) params.set('address', place.location);
 	return `/map?${params}`;
 }
@@ -553,7 +574,8 @@ export function placeFromSearchParams(
 		lat,
 		lng,
 		location: params.get('address') ?? '',
-		place_id: placeId || null
+		place_id: placeId || null,
+		osm_id: params.get('osm_id')
 	};
 }
 

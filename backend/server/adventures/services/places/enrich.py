@@ -16,7 +16,8 @@ def enrich(places: List[Place]) -> None:
     for place in places:
         known = facts.get(place.wikidata)
         if known:
-            place.languages = known['articles']
+            place.articles = known['articles']
+            place.languages = len(place.articles)
             place.website = place.website or known['website']
             place.commons_file = known['image'] or place.commons_file
 

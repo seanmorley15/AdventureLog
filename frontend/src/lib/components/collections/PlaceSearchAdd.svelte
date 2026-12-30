@@ -20,6 +20,7 @@
 		placePhotoThumbnail
 	} from '#lib/map/places.js';
 	import { PlaceSearch } from '#lib/map/place-search.svelte.js';
+	import PhotoCredits from '#lib/components/shared/PhotoCredits.svelte';
 	import SearchPlacesButton from '#lib/components/shared/SearchPlacesButton.svelte';
 	import { renderMarkdown } from '#lib/markdown.js';
 	import { defaultPlanDay, errorMessage, indexedDays, planRequest } from '#lib/collections/plan.js';
@@ -107,8 +108,8 @@
 		open = false;
 		onSelect?.(place);
 		// Details (photos, website, rating) arrive after the card is already usable.
-		const enriched = await enrichPlace(place).catch(() => place);
-		if (picked === place && enriched !== place) picked = enriched;
+		const enriched = await enrichPlace(place);
+		if (picked?.id === place.id) picked = enriched;
 	}
 
 	/** Resets the search box and drops the picked place. */
@@ -173,7 +174,7 @@
 			}
 			duplicateMatches = [];
 			const payload = await resolveQuickAddPayload(
-				placeToQuickAddPayload(place, placeCategory.current)
+				placeToQuickAddPayload(await enrichPlace(place), placeCategory.current)
 			);
 			const created = await quickAddLocation(payload, { collectionId: String(collection.id) });
 			await settle(created, true);
@@ -194,10 +195,13 @@
 		}
 	}
 
-	function details() {
+	async function details() {
 		if (!picked) return;
+		const place = await enrichPlace(picked);
+		// Another one was picked meanwhile.
+		if (picked?.id !== place.id) return;
 		onDetails?.({
-			...placeToLocationPrefill(picked),
+			...placeToLocationPrefill(place),
 			visits: [],
 			collections: [collection.id],
 			user,
@@ -320,6 +324,9 @@
 							/>
 						{/each}
 					</div>
+					<PhotoCredits
+						credits={picked.photos.slice(0, 6).map((photo) => picked?.photo_credits?.[photo])}
+					/>
 				{/if}
 
 				{#if picked.rating != null || picked.website}

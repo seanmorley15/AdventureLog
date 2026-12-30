@@ -21,7 +21,8 @@
 	import { providerLabel } from '#lib/map/places.js';
 	import ImageDisplayModal from '#lib/components/ImageDisplayModal.svelte';
 	import ImageFrame from '#lib/components/ImageFrame.svelte';
-	import { googleContentImage } from '#lib/images.js';
+	import PhotoCredits from '#lib/components/shared/PhotoCredits.svelte';
+	import { placeContentImage } from '#lib/images.js';
 	import { page } from '$app/state';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 
@@ -135,7 +136,7 @@
 
 	function openPhotoUrls(urls: string[], title: string, subtitle = '', startIndex = 0) {
 		selectedPhotos = urls.map((url, index) =>
-			googleContentImage(`photo-${index}`, url, index === 0)
+			placeContentImage(`photo-${index}`, url, index === 0, photoCredits)
 		);
 		photoTitle = title;
 		photoSubtitle = subtitle;
@@ -211,6 +212,14 @@
 			: selectionKind === 'recommendation'
 				? recommendation?.photos || []
 				: []
+	);
+	let photoCredits = $derived(
+		(selectionKind === 'place' ? place : recommendation)?.photo_credits ?? {}
+	);
+	let openingHours = $derived(
+		selectionKind === 'place' || selectionKind === 'recommendation'
+			? (selectionKind === 'place' ? place : recommendation)?.opening_hours
+			: null
 	);
 	let locationImages = $derived(
 		selectionKind === 'pin' && location?.images?.length ? location.images : []
@@ -472,12 +481,16 @@
 								]}
 								onclick={() => openPhotoUrls(externalPhotoUrls, title || '', subtitle || '', i)}
 							>
-								<ImageFrame source="google" className="w-full h-full">
+								<ImageFrame className="w-full h-full">
 									<img src={photo} alt="" class="w-full h-full object-cover" />
 								</ImageFrame>
 							</button>
 						{/each}
 					</div>
+					<PhotoCredits
+						credits={externalPhotoUrls.slice(0, 6).map((url) => photoCredits[url])}
+						class="mt-1.5"
+					/>
 				</div>
 			{/if}
 
@@ -583,13 +596,13 @@
 				</div>
 			{/if}
 
-			{#if selectionKind === 'recommendation' && recommendation?.opening_hours?.length}
+			{#if openingHours?.length}
 				<div class="text-xs space-y-1">
 					<div class="font-semibold flex items-center gap-1">
 						<ClockOutline class="w-4 h-4" />
 						{$t('map.hours')}
 					</div>
-					{#each recommendation.opening_hours as hour}
+					{#each openingHours as hour}
 						<p class="text-base-content/70">{hour}</p>
 					{/each}
 				</div>

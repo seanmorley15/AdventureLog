@@ -1,4 +1,4 @@
-import type { ContentImage, ImageSource } from '#lib/types.js';
+import type { ContentImage, ImageSource, PhotoCredit } from '#lib/types.js';
 import { visitLocalDates } from '#lib/visit-dates.js';
 
 export function normalizeContentImage(
@@ -11,13 +11,29 @@ export function normalizeContentImage(
 		immich_id: partial.immich_id ?? null,
 		source: partial.source ?? 'upload',
 		source_url: partial.source_url ?? null,
+		credit: partial.credit ?? null,
 		latitude: partial.latitude ?? null,
 		longitude: partial.longitude ?? null
 	};
 }
 
-export function googleContentImage(id: string, image: string, isPrimary = false): ContentImage {
-	return normalizeContentImage({ id, image, is_primary: isPrimary, source: 'google' });
+/** A photo found with a place, not saved yet. Google's come through this server; its address tells. */
+export function placeContentImage(
+	id: string,
+	image: string,
+	isPrimary = false,
+	credits: Record<string, PhotoCredit> = {}
+): ContentImage {
+	const google = image.startsWith('/api/places/photo/');
+	const wikimedia = /^https:\/\/\w+\.wikimedia\.org\//.test(image);
+	return normalizeContentImage({
+		id,
+		image,
+		is_primary: isPrimary,
+		source: google ? 'google' : wikimedia ? 'wikipedia' : 'url',
+		source_url: google ? null : image,
+		credit: credits[image]
+	});
 }
 
 export function defaultImageSource(source?: ImageSource | null): ImageSource {

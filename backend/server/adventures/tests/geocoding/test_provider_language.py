@@ -126,7 +126,7 @@ class PlacesViewLanguageTests(TestCase):
             '/api/places/details/', {'place_id': 'abc', 'name': 'Tokyo'}, HTTP_X_ADVENTURELOG_LOCALE='ja'
         )
         self.assertEqual(response.status_code, 200)
-        mock_details.assert_called_once_with('abc', 'Tokyo', language='ja')
+        mock_details.assert_called_once_with('abc', 'Tokyo', 'ja', osm_id=None)
 
     @patch('adventures.services.places.engine.details')
     def test_details_explicit_lang_wins(self, mock_details):
@@ -134,7 +134,7 @@ class PlacesViewLanguageTests(TestCase):
         self.client.get(
             '/api/places/details/', {'place_id': 'abc', 'lang': 'de'}, HTTP_X_ADVENTURELOG_LOCALE='ja'
         )
-        mock_details.assert_called_once_with('abc', '', language='de')
+        mock_details.assert_called_once_with('abc', '', 'de', osm_id=None)
 
     @patch('adventures.services.places.engine.locate')
     def test_reverse_forwards_ui_locale(self, mock_reverse):

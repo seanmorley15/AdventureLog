@@ -193,10 +193,17 @@
 	let latestPick = 0;
 
 	async function handlePicked(place: PlaceSearchResult | undefined, onOpen: boolean) {
-		if (isNew) return onPhotosFound?.(place?.photos ?? []);
+		const mine = ++latestPick;
+		if (isNew) {
+			onPhotosFound?.(place?.photos ?? []);
+			// Google's come along with the search, those of the map with the details.
+			if (!place?.osm_id || place.place_id) return;
+			const { photos } = await enrichPlace(place);
+			if (mine === latestPick) onPhotosFound?.(photos ?? []);
+			return;
+		}
 		// Opening the editor is not picking a place.
 		if (onOpen) return;
-		const mine = ++latestPick;
 		const fields = ['description', 'link'] as const;
 		// Both hold the person's own text: nothing to look up.
 		if (fields.every((field) => fillBlank(location[field], filled[field], ''))) return;

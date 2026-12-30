@@ -1854,7 +1854,7 @@
      "title": "Louvre Museum",
      "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
      "original": {
-      "source": "https://upload.wikimedia.org/louvre.jpg",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/louvre.jpg",
       "width": 4000,
       "height": 3000
      }
@@ -1863,12 +1863,12 @@
      "title": "Louvre Palace",
      "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
      "original": {
-      "source": "https://upload.wikimedia.org/plan.svg",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/plan.svg",
       "width": 10,
       "height": 10
      },
      "thumbnail": {
-      "source": "https://upload.wikimedia.org/palace.png",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/palace.png",
       "width": 640,
       "height": 400
      }
@@ -1877,7 +1877,7 @@
      "title": "Louvre (disambiguation)",
      "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
      "original": {
-      "source": "https://upload.wikimedia.org/no.jpg"
+      "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/no.jpg"
      },
      "pageprops": {
       "disambiguation": ""
@@ -1887,7 +1887,7 @@
      "title": "List of works in the Louvre",
      "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
      "original": {
-      "source": "https://upload.wikimedia.org/no2.jpg"
+      "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/no2.jpg"
      }
     }
    }
@@ -1900,7 +1900,7 @@
      "title": "Louvre Museum",
      "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
      "original": {
-      "source": "https://upload.wikimedia.org/louvre.jpg",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/louvre.jpg",
       "width": 4000,
       "height": 3000
      }
@@ -1909,12 +1909,12 @@
      "title": "Louvre Palace",
      "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
      "original": {
-      "source": "https://upload.wikimedia.org/plan.svg",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/plan.svg",
       "width": 10,
       "height": 10
      },
      "thumbnail": {
-      "source": "https://upload.wikimedia.org/palace.png",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/palace.png",
       "width": 640,
       "height": 400
      }
@@ -1923,7 +1923,7 @@
      "title": "Louvre (disambiguation)",
      "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
      "original": {
-      "source": "https://upload.wikimedia.org/no.jpg"
+      "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/no.jpg"
      },
      "pageprops": {
       "disambiguation": ""
@@ -1933,7 +1933,7 @@
      "title": "List of works in the Louvre",
      "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
      "original": {
-      "source": "https://upload.wikimedia.org/no2.jpg"
+      "source": "https://upload.wikimedia.org/wikipedia/commons/a/ab/no2.jpg"
      }
     }
    }
@@ -2283,11 +2283,21 @@
      ]
     },
     "sitelinks": {
-     "enwiki": {},
-     "frwiki": {},
-     "dewiki": {},
-     "eswiki": {},
-     "itwiki": {}
+     "enwiki": {
+      "title": "Louvre Museum"
+     },
+     "frwiki": {
+      "title": "Louvre Museum"
+     },
+     "dewiki": {
+      "title": "Louvre Museum"
+     },
+     "eswiki": {
+      "title": "Louvre Museum"
+     },
+     "itwiki": {
+      "title": "Louvre Museum"
+     }
     }
    },
    "Q23402": {
@@ -2318,8 +2328,12 @@
      ]
     },
     "sitelinks": {
-     "enwiki": {},
-     "frwiki": {}
+     "enwiki": {
+      "title": "Louvre Museum"
+     },
+     "frwiki": {
+      "title": "Louvre Museum"
+     }
     }
    }
   }

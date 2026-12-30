@@ -1,7 +1,11 @@
 """What the place engine answers with, whichever source it came from."""
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
+
+# An object on the map, such as ``way/5013364``.
+OSM_ID = re.compile(r'^(node|way|relation)/[0-9]{1,15}$')
 
 
 @dataclass
@@ -45,6 +49,7 @@ class Place:
     wikipedia: Optional[str] = None
     wikidata: Optional[str] = None
     commons_file: Optional[str] = None  # the photo of it on Wikimedia Commons
+    articles: Dict[str, str] = field(default_factory=dict)  # its Wikipedia article's title, by language
     languages: int = 0  # how many know it: its names on the map, and once looked up its Wikipedia articles
     stars: Optional[str] = None
     cuisine: Optional[str] = None

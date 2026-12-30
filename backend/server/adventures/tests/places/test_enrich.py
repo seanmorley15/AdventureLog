@@ -18,8 +18,8 @@ class EnrichTests(SimpleTestCase):
         cache.clear()
         self.addCleanup(cache.clear)
         known = {
-            'Q1': {'image': 'A.jpg', 'website': 'https://a', 'articles': 9},
-            'Q2': {'image': None, 'website': None, 'articles': 0},
+            'Q1': {'image': 'A.jpg', 'website': 'https://a', 'articles': {f'l{n}': 'A' for n in range(9)}},
+            'Q2': {'image': None, 'website': None, 'articles': {}},
         }
         self.asked = []
         self.facts = self.enterContext(patch(

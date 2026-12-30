@@ -43,6 +43,24 @@ def add_background(place: Place, name: str, language: Optional[str]) -> None:
         place.description_source = '+'.join(filter(None, (place.description_source, 'wikipedia')))
 
 
+def add_article(place: Place, language: Optional[str]) -> None:
+    """Add the summary of the place's own Wikipedia article, in the reader's language or else in English."""
+    articles = place.articles
+    # With an item, the article must be the item's: the map may name that of the person it is named after.
+    if not place.wikidata and place.wikipedia:
+        site, _, title = place.wikipedia.partition(':')
+        articles = {site: title}
+    site = _site_language(language).split('-')[0]
+    if site not in articles:
+        site = 'en'
+    summary = site in articles and wikipedia.fetch_summary(articles[site], site, exact=True).data
+    if summary:
+        place.description_source = 'osm+wikipedia' if place.description else 'wikipedia'
+        place.description = add_section(place.description, 'Background', summary) if place.description else summary
+    else:
+        place.description_source = 'osm' if place.description else None
+
+
 def article(name: str, language: Optional[str]) -> Optional[Dict[str, Any]]:
     """
     The article about what a name stands for, with its introduction as ``extract``, or None.
@@ -111,7 +129,8 @@ def _words_after(title: str, name: str) -> Optional[Set[str]]:
 def _picture(page: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     for kind in ('original', 'thumbnail'):
         image = page.get(kind) or {}
-        if wikipedia.is_valid_image_url(image.get('source')):
+        # What is only on one Wikipedia, such as a logo, is not free to use.
+        if wikipedia.is_valid_image_url(image.get('source')) and wikimedia.commons_file_name(image['source']):
             return {
                 'source': image['source'], 'width': image.get('width'), 'height': image.get('height'),
                 'title': page.get('title'), 'type': kind,

@@ -86,7 +86,13 @@ def resolve_quick_add_collection(collection_id, can_add: Callable[[Collection], 
 def lookup_details(payload, name, language) -> Place:
     """What the place sources know about the place picked, empty when it came without an id or nothing is known."""
     place_id = str(payload.get("place_id") or "").strip()
-    found = engine.details(place_id, name, language) if place_id else None
+    osm_id = str(payload.get("osm_id") or "").strip()
+    if place_id:
+        found = engine.details(place_id, name, language)
+    elif osm_id and not payload.get("description"):  # the apps send one when they looked it up
+        found = engine.details(osm_id=osm_id, language=language)
+    else:
+        found = None
     return found or Place()
 
 

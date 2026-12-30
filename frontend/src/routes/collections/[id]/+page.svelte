@@ -254,7 +254,8 @@
 				form.append('image', file);
 				form.append('object_id', item.id);
 				form.append('content_type', contentType || 'location');
-				form.append('source', img.source || 'google');
+				form.append('source', img.source);
+				if (img.source_url) form.append('source_url', img.source_url);
 
 				const upload = await fetch('/locations?/image', {
 					method: 'POST',

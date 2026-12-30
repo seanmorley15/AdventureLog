@@ -5,6 +5,7 @@
 	import type { ContentImage } from '#lib/types.js';
 	import { defaultImageSource } from '#lib/images.js';
 	import ImageSourceBadge from './ImageSourceBadge.svelte';
+	import PhotoCredits from '#lib/components/shared/PhotoCredits.svelte';
 	import ChevronLeft from '~icons/mdi/chevron-left';
 	import ChevronRight from '~icons/mdi/chevron-right';
 	import Close from '~icons/mdi/close';
@@ -117,6 +118,8 @@
 				{@render arrow(1, $t('images.next'), 'end-3')}
 			{/if}
 		</div>
+
+		<PhotoCredits credits={[image?.credit]} class="shrink-0 px-4 py-2" />
 
 		{#if several}
 			<div bind:this={thumbs} class="flex shrink-0 gap-2 overflow-x-auto p-3">

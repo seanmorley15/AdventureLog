@@ -27,7 +27,6 @@
 
 	import WeatherSunset from '~icons/mdi/weather-sunset';
 	import ImageDisplayModal from '#lib/components/ImageDisplayModal.svelte';
-	import { googleContentImage } from '#lib/images.js';
 	import AttachmentCard from '#lib/components/cards/AttachmentCard.svelte';
 	import { addToast } from '#lib/toasts.js';
 	import { getActivityColor, normalizeBasemapType, isVisitAllDay, copyToClipboard } from '#lib';
