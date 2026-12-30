@@ -92,6 +92,8 @@
 		tags: [...(initial.tags ?? [])] as string[]
 	});
 	const ownerUser: User | null = initial.user || null;
+	/** A location added to someone's collection is theirs, so making it public is up to them. */
+	const ownerUuid = $derived(ownerUser?.uuid ?? collection?.user);
 
 	let isSaving = $state(false);
 	let isLocating = $state(false);
@@ -314,7 +316,7 @@
 
 				<!-- Public Toggle -->
 				<!-- The place's own flag. It does not follow any collection. -->
-				{#if !ownerUser || currentUser?.uuid === ownerUser.uuid}
+				{#if !ownerUuid || currentUser?.uuid === ownerUuid}
 					<div class="flex flex-col">
 						<label class="field-toggle" for="is_public">
 							<input
@@ -333,7 +335,7 @@
 							</span>
 						</label>
 					</div>
-				{:else}
+				{:else if ownerUser}
 					<!-- Puts the place on its owner's public profile, so it stays theirs. -->
 					<p class="field-hint" data-testid="location-public-owner-only">
 						{$t('locations.public_owner_only', {

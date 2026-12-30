@@ -67,6 +67,31 @@ class SocialEmailAuthenticationTests(TestCase):
         self.assertIsNone(user.legacy_email_login)
 
 
+class OpenIDConnectClaimTests(TestCase):
+    """The provider's ``email_verified`` claim, which allauth keeps as it was sent."""
+
+    def _signs_in(self, claim):
+        app = SocialApp.objects.create(
+            provider='openid_connect', provider_id=f'idp-{claim!r}', name='IdP', client_id='id', secret='secret',
+            settings={'server_url': 'https://idp.example.com'},
+        )
+        app.sites.add(Site.objects.get_current())
+        request = RequestFactory().get('/')
+        with context.request_context(request):
+            login = app.get_provider(request).sociallogin_from_response(
+                request, {'sub': '42', 'email': VICTIM_EMAIL, 'email_verified': claim}
+            )
+            login.lookup()
+        return login.is_existing
+
+    def test_only_a_true_claim_signs_into_an_existing_account(self):
+        owner = User.objects.create_user('owner', VICTIM_EMAIL, 'owner-password-1')
+        EmailAddress.objects.create(user=owner, email=VICTIM_EMAIL, verified=True, primary=True)
+
+        self.assertEqual([self._signs_in(claim) for claim in (True, 'true')], [True, True])
+        self.assertEqual([self._signs_in(claim) for claim in (False, 'false', '0', 'no', None)], [False] * 5)
+
+
 class LegacyEmailLoginTests(SocialEmailAuthenticationTests):
     """Accounts from before the rule keep signing in by their email, and only by that one."""
 

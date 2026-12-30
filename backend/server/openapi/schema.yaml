@@ -6274,6 +6274,8 @@ paths:
     post:
       operationId: collections_import_collection
       description: |-
+        The new collection and everything in it is private, whatever the file says.
+
         Adds the collection in an archive from `GET /api/collections/{id}/archive/` to your
         account, next to what you have. `existing_locations` decides what happens to places
         you already have.
@@ -19092,11 +19094,11 @@ components:
         collection:
           type: string
           format: uuid
+          readOnly: true
           nullable: true
           description: The trip it was marked visited from. Shown only to its owner,
             its members and its guest links, while it still holds the location; null
-            for everyone else. Set it when creating a visit from a trip you can edit
-            that holds the location. It cannot be changed afterwards.
+            for everyone else. Saving a location never changes it.
         travelers:
           type: array
           items:
@@ -19128,6 +19130,7 @@ components:
       required:
       - activities
       - attachments
+      - collection
       - collection_name
       - cost_currency
       - created_at
@@ -19175,14 +19178,6 @@ components:
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
           nullable: true
-        collection:
-          type: string
-          format: uuid
-          nullable: true
-          description: The trip it was marked visited from. Shown only to its owner,
-            its members and its guest links, while it still holds the location; null
-            for everyone else. Set it when creating a visit from a trip you can edit
-            that holds the location. It cannot be changed afterwards.
     Lodging:
       type: object
       description: The ``images`` and ``attachments`` fields of records that carry
@@ -22270,7 +22265,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/UltraSlimCollection'
-          description: Their collections whose visibility is `public`, as cards.
+          description: 'Their collections whose visibility is `public`, as cards.
+            Unless you are on the trip, a card has only what its story shows: no members,
+            and no photo locations while the owner keeps them hidden.'
       required:
       - collections
       - locations

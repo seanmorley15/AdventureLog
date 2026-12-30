@@ -97,7 +97,7 @@ A collection can be saved to a ZIP file and added to any AdventureLog account, w
 
 - **What the file contains:** the collection and everything in it: locations with their visits, trails, activities, photos and attachments, plus transportation, lodging, notes, checklists, the day-by-day plan, and comments.
 - **What it leaves out:** who the collection is shared with and any guest links, so the file can be passed around without giving anyone access. Comments keep the name of whoever wrote them but are not linked to their accounts. Who traveled on each visit is not included either, and only the visits you were on are: an imported visit lists you as its only traveler. Your world travel visits are not included; use a full backup from Settings for those.
-- **Importing:** the collection is added next to what you already have. If you already have a collection with the same name, the new one is called "Name (1)".
+- **Importing:** the collection is added next to what you already have. If you already have a collection with the same name, the new one is called "Name (1)". It starts out private, and so does everything in it, even if the original was shared or public.
 - **Locations you already have:** with **Use locations I already have** on (the default), a location in the file that matches one in your account is added to the new collection instead of being copied, and its visits and photos in your account are left as they are. Turn it off to create a new copy of every location.
 
 A full backup from Settings is a different file. It replaces everything in your account, so it cannot be imported as a collection, and a collection file cannot be restored as a full backup. Collection files exported by older versions can still be imported.

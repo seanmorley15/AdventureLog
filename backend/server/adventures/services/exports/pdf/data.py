@@ -304,7 +304,8 @@ def apply_story_groups(collection: Collection, viewer=None) -> None:
 
     Uses the same groups as the story payload: costs, reservations, lodging
     address, coordinates, note text, and checklist text, all off until the
-    owner turns them on. Private notes and checklist items stay hidden. A
+    owner turns them on. Private notes and checklist items stay hidden, and so
+    do categories, tags, a place's trails and booking ratings, which no group shows. A
     place's photos are the web story's: its own, then this trip's visits'
     (``gallery``), whatever the groups; a stay shows its photos too. Its visit
     notes are the web story's for ``viewer`` (``story.story_visit_notes``).
@@ -322,6 +323,8 @@ def apply_story_groups(collection: Collection, viewer=None) -> None:
         location._story_hide_visits = True
         location._story_visit_notes = visit_notes.get(location.pk, [])
         location.category = None
+        location.tags = None
+        _replace_prefetched(location, 'trails', [])
         if not location.is_public and not on('place_details'):
             location._story_hide_rating = True
             location.description = None
@@ -336,6 +339,7 @@ def apply_story_groups(collection: Collection, viewer=None) -> None:
         if not on('costs'):
             location.price = None
     for transport in collection.transportation_set.all():
+        transport.rating = None
         if not on('coordinates'):
             transport.origin = None
             transport.destination = None
@@ -347,6 +351,7 @@ def apply_story_groups(collection: Collection, viewer=None) -> None:
         if not on('note_text'):
             transport.description = None
     for lodging in collection.lodging_set.all():
+        lodging.rating = None
         if not on('reservations'):
             lodging.reservation_number = None
             lodging.link = None

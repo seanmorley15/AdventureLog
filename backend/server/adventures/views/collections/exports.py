@@ -16,6 +16,7 @@ from adventures.services.backup import (
     export_collection_archive,
     restore_collection_archive,
 )
+from adventures.services.story import names_owner
 from core.exceptions import APIError
 from jobs.registry import start_job
 from jobs.responses import accepted, wants_async
@@ -126,7 +127,10 @@ class ExportActionsMixin:
         try:
             collection = get_collection_for_share(collection.id)
             page_url = resolve_share_page_url(request, path)
-            png_bytes = build_share_image(collection, aspect, page_url)
+            png_bytes = build_share_image(
+                collection, aspect, page_url,
+                name_owner=audience.is_member or names_owner(collection, request.user),
+            )
         except Exception:
             logger.exception('Failed to generate share image for collection %s', collection.id)
             raise APIError('The share image could not be made. Please try again later.', code='server_error', status=500)
@@ -179,6 +183,8 @@ class ExportActionsMixin:
     def import_collection(self, request):
         """
         Import a collection
+
+        The new collection and everything in it is private, whatever the file says.
 
         Adds the collection in an archive from `GET /api/collections/{id}/archive/` to your
         account, next to what you have. `existing_locations` decides what happens to places

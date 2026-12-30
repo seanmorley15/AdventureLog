@@ -582,6 +582,25 @@ class TripBookAfterTheTripTests(BookFixtureMixin, TestCase):
         self.assertEqual(fetch.call_args.args[1], linked.immich_id)
 
 
+class PdfLinkTests(BookFixtureMixin, TestCase):
+    def test_a_quote_in_a_saved_link_stays_part_of_the_link(self):
+        self.make_users()
+        trip = self.make_trip()
+        url = 'https://example.com/a"href="https://example.org/other'
+        Location.objects.filter(pk=self.eiffel.pk).update(link=url)
+        Trail.objects.create(user=self.user, location=self.eiffel, name='Path', link=url)
+        Note.objects.filter(collection=trip).update(links=[url])
+
+        reader = PdfReader(io.BytesIO(self.build(trip)))
+
+        targets = [
+            annotation.get_object().get('/A', {}).get('/URI')
+            for page in reader.pages for annotation in page.get('/Annots') or []
+        ]
+        self.assertEqual(targets.count(url), 3, targets)
+        self.assertNotIn('https://example.org/other', targets)
+
+
 class PdfDistanceTests(SimpleTestCase):
     def test_short_distances_are_whole_metres_or_feet_like_the_app(self):
         from adventures.services.exports.pdf.text import format_distance
@@ -688,6 +707,22 @@ class StoryCopyTests(BookFixtureMixin, TestCase):
         text = pdf_text(self.build(self.trip, story=True))
         for shown in ('HDM-48213', 'AF1234', '540.00 EUR', '48.85840'):
             self.assertIn(shown, text)
+
+    def test_what_no_group_shows_stays_out_of_both_books(self):
+        folder = self.make_folder()
+        for place, collection in ((self.eiffel, self.trip), (self.utopie, folder)):
+            place.tags = ['secret-spot']
+            place.save()
+            Trail.objects.create(user=self.user, location=place, name='Back ridge', link='https://example.com/ridge')
+            stay = dict(user=self.user, collection=collection, rating=2)
+            Lodging.objects.create(name='Inn', **stay)
+            Transportation.objects.create(name='Bus', type='bus', **stay)
+            collection.story_groups = dict.fromkeys(Collection.STORY_GROUPS, True)
+            collection.save()
+            self.assertIn('secret-spot', pdf_text(self.build(collection)))
+            text = pdf_text(self.build(collection, story=True))
+            for hidden in ('secret-spot', 'Back ridge', 'Rating 2/5'):
+                self.assertNotIn(hidden, text)
 
     def test_no_coordinates_means_no_map_pins_or_qr_codes(self):
         story = self.build(self.trip, story=True)

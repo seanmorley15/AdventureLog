@@ -105,6 +105,7 @@ Codes clients rely on (keep them stable):
 | `media_quota_exceeded`                                                                                                                   | Uploads, backups, archives and a chosen place copy over the storage limit.                                |
 | `subscription_required`                                                                                                                  | 402 on hosted servers.                                                                                    |
 | `date_required`, `destination_required`, `stop_required`, `already_planned`, `no_anchor`, `not_day_based`, `day_based`, `order_conflict` | The day plan.                                                                                             |
+| `image_too_large`                                                                                                                        | A photo of more than 110 megapixels.                                                                      |
 | `invalid_backup`                                                                                                                         | A backup or collection archive that cannot be read.                                                       |
 | `immich.*`, `strava.*`, `endurain.*`, `wanderer.*`                                                                                       | Integrations.                                                                                             |
 | `upstream_error`, `upstream_timeout`, `not_configured`                                                                                   | Place lookups, recommendations and image fetching.                                                        |
@@ -444,7 +445,8 @@ files and activities you added to them, the place's stored photos (not the owner
 or trails, as your own copy would hold it. A collection archive carries only the visits the exporter travelled on.
 On restore every visit gets the importer as its only traveler, and a `travelled_copy` location becomes one of their
 own (the usual storage limit applies). Other people's locations are always carried with `is_public: false`, in a
-collection archive too, so restoring one never publishes the importer's visits. Restored into an account that is
+collection archive too, so restoring one never publishes the importer's visits; and importing a
+collection archive makes a private collection of private records, shared with nobody. Restored into an account that is
 still on one of the original's visits (the same start and end) and can still open it, that visit is not made twice:
 it keeps what the importer added to it, and only the other visits make a copy. With none left the location is
 skipped, unless it is in a restored collection. A visit only a replaced collection let them open comes back from

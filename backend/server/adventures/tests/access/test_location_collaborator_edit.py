@@ -1,7 +1,7 @@
 """Editors of a collection change the details of the places in it; only the owner changes ``is_public``."""
 from rest_framework.test import APITestCase
 
-from adventures.models import Category, Collection, CollectionMember, Location
+from adventures.models import Category, Collection, CollectionMember, Location, Visit
 from users.models import CustomUser
 
 
@@ -56,6 +56,33 @@ class CollaboratorLocationEditTests(APITestCase):
         self.assertEqual(response.status_code, 403)
         self.place.refresh_from_db()
         self.assertEqual((self.place.name, self.place.is_public), ('Eifel Tower', False))
+
+    def test_a_place_an_editor_adds_to_the_trip_cannot_start_out_public(self):
+        self.client.force_authenticate(user=self.editor)
+        new = {'name': 'Louvre', 'collections': [str(self.trip.id)]}
+
+        refused = self.client.post('/api/locations/', {**new, 'is_public': True}, format='json')
+        allowed = self.client.post('/api/locations/', {**new, 'is_public': False}, format='json')
+        own = self.client.post('/api/locations/', {'name': 'Mine', 'is_public': True}, format='json')
+
+        self.assertEqual((refused.status_code, allowed.status_code, own.status_code), (403, 201, 201))
+        self.assertEqual(Location.objects.get(name='Louvre').user, self.owner)
+        self.assertFalse(Location.objects.filter(user=self.owner, is_public=True).exists())
+
+    def test_saving_a_place_never_changes_the_trip_of_a_visit(self):
+        story = Collection.objects.create(user=self.outsider, name='Public trip', visibility='public')
+        visit = Visit.objects.create(location=self.place, collection=self.trip, notes='Ours', created_by=self.editor)
+        visit.travelers.set([self.editor])
+
+        response = self.patch(self.editor, {'visits': [
+            {'id': str(visit.id), 'notes': 'Changed', 'collection': str(story.id)},
+            {'start_date': '2026-01-02T00:00:00Z', 'notes': 'New', 'collection': str(story.id)},
+        ]})
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            sorted(self.place.visits.values_list('notes', 'collection')), [('Changed', self.trip.pk), ('New', None)],
+        )
 
     def test_viewer_and_outsider_change_nothing(self):
         for user in (self.viewer, self.outsider):

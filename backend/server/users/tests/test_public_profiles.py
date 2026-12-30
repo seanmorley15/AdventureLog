@@ -1,6 +1,9 @@
 from rest_framework.test import APITestCase
 
-from adventures.models import Collection
+from django.contrib.contenttypes.models import ContentType
+
+from adventures.models import Collection, ContentImage, Location
+from core.geo import make_point
 from users.models import CustomUser
 
 PRIVATE_FIELDS = ('has_password', 'disable_password', 'shared_collection_count', 'pending_collection_invite_count')
@@ -246,3 +249,51 @@ class PublicStatsMatchTheListsTests(APITestCase):
             (4, 4, 4, 4),
         )
         self.assertEqual(own['activity_distance'], 25000.0)
+
+
+class PublicProfileCollectionCardTests(APITestCase):
+    """A card on a profile shows what the trip's story does, unless the reader is on the trip."""
+
+    def setUp(self):
+        def person(name, **fields):
+            return CustomUser.objects.create_user(
+                username=name, email=f'{name}@example.com', password='testpassword123', **fields
+            )
+
+        self.owner, self.member, self.reader = person('pc-owner', public_profile=True), person('pc-member'), person('pc-reader')
+        self.trip = Collection.objects.create(user=self.owner, name='Alps', visibility='public')
+        self.trip.shared_with.add(self.member)
+        place = Location.objects.create(user=self.owner, name='Hut')
+        place.collections.add(self.trip)
+        photo = ContentImage(
+            user=self.owner, content_type=ContentType.objects.get_for_model(Location), object_id=place.pk,
+            image='images/hut.webp', coordinates=make_point(6.8, 45.9), source_url='https://example.com/hut',
+        )
+        ContentImage.objects.bulk_create([photo])
+        self.trip.primary_image = photo
+        self.trip.save()
+
+    def card(self, user=None):
+        self.client.force_authenticate(user=user)
+        return self.client.get('/api/users/pc-owner/').json()['collections'][0]
+
+    def test_a_reader_gets_no_members_and_no_photo_locations(self):
+        for reader in (None, self.reader):
+            card = self.card(reader)
+            self.assertEqual(([p['username'] for p in card['collaborators']], card['shared_with']), (['pc-owner'], []))
+            self.assertEqual(card['location_count'], 1)
+            for photo in (card['primary_image'], *card['location_images']):
+                self.assertTrue(photo['image'])
+                for hidden in ('latitude', 'longitude', 'user', 'source_url', 'immich_id'):
+                    self.assertNotIn(hidden, photo)
+
+    def test_photo_locations_follow_the_storys_coordinates(self):
+        self.trip.story_groups = {'coordinates': True}
+        self.trip.save()
+        self.assertAlmostEqual(float(self.card()['location_images'][0]['latitude']), 45.9)
+
+    def test_the_owner_and_members_get_the_whole_card(self):
+        for person in (self.owner, self.member):
+            card = self.card(person)
+            self.assertEqual(card['shared_with'], [str(self.member.uuid)])
+            self.assertIn('latitude', card['location_images'][0])

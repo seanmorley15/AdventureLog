@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.contrib.contenttypes.models import ContentType
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from rest_framework.test import APIRequestFactory
 
@@ -14,7 +15,9 @@ from adventures.services.images.metadata import (
     resolve_image_metadata,
     _dms_to_decimal,
 )
+from adventures.tests.travelers.helpers import TempMedia
 from core.geo import make_point, point_to_lat_lon
+from core.tests.test_photos import photo as gps_photo
 from users.models import CustomUser
 
 
@@ -308,3 +311,33 @@ class ImageMapPinSerializerTests(TestCase):
 
         data = ImageMapPinSerializer(image).data
         self.assertEqual(dict(data), {})
+
+
+class UploadedPhotoTests(TempMedia, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.user = CustomUser.objects.create_user(username='up-user', password='testpassword123')
+        self.place = Location.objects.create(user=self.user, name='Hut')
+        self.client.force_login(self.user)
+
+    def upload(self, content):
+        return self.client.post('/api/images/', {
+            'content_type': 'location', 'object_id': str(self.place.id),
+            'image': SimpleUploadedFile('a.jpg', content, content_type='image/jpeg'),
+        })
+
+    def test_the_location_is_saved_beside_the_photo_and_not_in_it(self):
+        response = self.upload(gps_photo())
+
+        self.assertEqual(response.status_code, 201, response.content)
+        image = ContentImage.objects.get()
+        self.assertAlmostEqual(image.coordinates.y, 45.92, places=2)
+        with image.image.open() as file:
+            self.assertIsNone(extract_gps_from_bytes(file.read()))
+
+    def test_a_photo_with_too_many_pixels_is_a_400(self):
+        with patch('core.photos.MAX_PHOTO_PIXELS', 100):
+            response = self.upload(gps_photo())
+
+        self.assertEqual((response.status_code, response.json()['code']), (400, 'image_too_large'))
+        self.assertFalse(ContentImage.objects.exists())

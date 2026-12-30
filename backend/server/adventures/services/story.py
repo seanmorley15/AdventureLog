@@ -220,6 +220,26 @@ def story_locations(rows, collection, viewer=None):
     ]
 
 
+def _named_owner(data, collection, viewer):
+    """The owner as the story's only collaborator, or nobody when ``viewer`` may not see their profile."""
+    owner = next((c for c in data.get('collaborators') or [] if c.get('is_owner')), None)
+    if not owner or not names_owner(collection, viewer):
+        return []
+    return [_pick(owner, ('uuid', 'username', 'first_name', 'last_name', 'profile_pic', 'public_profile', 'is_owner'))]
+
+
+def story_card(card, collection, viewer=None):
+    """The card of ``collection`` for someone who only reads its story, from the member card."""
+    groups = {name: collection.story_group(name) for name in collection.STORY_GROUPS}
+    picked = _pick(card, (*COLLECTION_FIELDS, 'user', 'location_count'))
+    picked['primary_image'] = (_images([card.get('primary_image')], groups) or [None])[0]
+    picked['location_images'] = _images(card.get('location_images'), groups)
+    picked['collaborators'] = _named_owner(card, collection, viewer)
+    picked['shared_with'] = []
+    picked['share_secret'] = None
+    return picked
+
+
 def build_story_payload(data, collection, viewer=None):
     """
     The story a public reader receives, from the member payload of ``collection``. The owner is
@@ -231,10 +251,7 @@ def build_story_payload(data, collection, viewer=None):
     story['story_groups'] = groups
     story['primary_image'] = (_images([data.get('primary_image')], groups) or [None])[0]
 
-    owner = next((c for c in data.get('collaborators') or [] if c.get('is_owner')), None)
-    story['collaborators'] = [
-        _pick(owner, ('uuid', 'username', 'first_name', 'last_name', 'profile_pic', 'public_profile', 'is_owner'))
-    ] if owner and names_owner(collection, viewer) else []
+    story['collaborators'] = _named_owner(data, collection, viewer)
 
     story['locations'] = story_locations(data.get('locations'), collection, viewer)
     story['lodging'] = [_lodging(item, groups) for item in data.get('lodging') or []]

@@ -10,12 +10,12 @@ from urllib.parse import quote, urlparse
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis.geos import Point
 import requests
-from PIL import Image as PILImage
 from PIL.ExifTags import GPSTAGS, IFD
 
 from adventures.models import ContentImage
 from core.geo import make_point
 from core.net import self_hosted_session
+from core.photos import open_photo
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +100,7 @@ def _dms_to_decimal(values, ref) -> float | None:
 
 def extract_gps_from_bytes(content: bytes) -> Point | None:
     try:
-        with PILImage.open(io.BytesIO(content)) as img:
+        with open_photo(io.BytesIO(content)) as img:
             exif = img.getexif()
             if not exif:
                 return None

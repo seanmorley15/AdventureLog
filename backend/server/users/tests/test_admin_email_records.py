@@ -3,6 +3,8 @@
 from allauth.account.models import EmailAddress
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.contrib.sessions.models import Session
 from django.test import RequestFactory, TestCase
 
 from users.admin import CustomUserAdmin
@@ -62,3 +64,30 @@ class AdminEmailRecordTests(TestCase):
         user = User.objects.create_user('member', password='member-password-1')
         self._save_in_admin(user, change=False)
         self.assertFalse(EmailAddress.objects.filter(user=user).exists())
+
+
+class SessionAdminTests(TestCase):
+    """A session key signs in as its owner, so only superusers may see the sessions."""
+
+    def setUp(self):
+        self.url = '/admin/sessions/session/'
+        self.staff = User.objects.create_user('sess-staff', 'sess-staff@example.com', 'staff-password-1', is_staff=True)
+        self.staff.user_permissions.set(Permission.objects.filter(content_type__app_label='sessions'))
+        self.root = User.objects.create_superuser('sess-root', 'sess-root@example.com', 'root-password-1')
+
+    def test_staff_with_every_session_permission_are_refused(self):
+        self.client.force_login(self.staff)
+        key = self.client.session.session_key
+        for page in ('', f'{key}/change/', f'{key}/delete/'):
+            self.assertEqual(self.client.get(self.url + page).status_code, 403, page)
+
+    def test_a_superuser_can_list_and_end_a_session(self):
+        self.client.force_login(self.staff)
+        key = self.client.session.session_key
+        admin = self.client_class()
+        admin.force_login(self.root)
+
+        self.assertEqual(admin.get(self.url).status_code, 200)
+        self.assertEqual(admin.get(f'{self.url}{key}/change/').status_code, 200)
+        self.assertEqual(admin.post(f'{self.url}{key}/delete/', {'post': 'yes'}).status_code, 302)
+        self.assertFalse(Session.objects.filter(pk=key).exists())

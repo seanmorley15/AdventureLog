@@ -763,6 +763,12 @@ class LocationVisitSerializer(VisitSerializer):
     """
 
     id = serializers.UUIDField(required=False)
+    # Declared again because ``Meta.read_only_fields`` has no effect on a declared field.
+    collection = serializers.PrimaryKeyRelatedField(
+        read_only=True, allow_null=True,
+        help_text='The trip it was marked visited from. Shown only to its owner, its members and its guest links, '
+        'while it still holds the location; null for everyone else. Saving a location never changes it.',
+    )
     collection_name = serializers.SerializerMethodField(
         help_text='The name of the trip it was marked visited from (`collection`), shown when `collection` is.',
     )
@@ -776,7 +782,7 @@ class LocationVisitSerializer(VisitSerializer):
             'collection_name',
         ]
         # A location's own form never ties a visit to a trip: that is Mark visited's job.
-        read_only_fields = ['location', 'collection', 'created_at', 'updated_at']
+        read_only_fields = ['location', 'created_at', 'updated_at']
 
     def get_collection_name(self, obj) -> str | None:
         from adventures.services.visit_access import visit_trip_for

@@ -272,8 +272,13 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         ensure_can_add_to_collections(self.request, collections, 'location')
         # A place created inside a collection belongs to the collection owner,
         # including when a collaborator creates it. Their own map does not gain the pin.
+        owner = collections[0].user if collections else self.request.user
+        if owner != self.request.user:
+            for field in OWNER_ONLY_LOCATION_FIELDS:
+                if serializer.validated_data.get(field):
+                    raise PermissionDenied(f'Only the owner can set `{field}` of this location.')
         serializer.save(
-            user=collections[0].user if collections else self.request.user,
+            user=owner,
             created_by=self.request.user,
         )
 

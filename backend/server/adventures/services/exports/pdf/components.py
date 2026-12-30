@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import io
 from datetime import time
 from typing import Any, List, Optional, Sequence, Tuple
@@ -12,7 +13,7 @@ from adventures.services.day_plan.dates import local_date, visit_local_dates
 from core.formatting import format_short_date
 
 from .data import travelled_on
-from .fonts import escape_xml, pdf_markup, renderable_icon
+from .fonts import pdf_markup, renderable_icon
 from .layout import Ctx
 from .maps import MapLeg, MapPoint
 from .text import NOTE_PDF_MAX_LENGTH, body_paragraphs, booking_local, format_datetime, format_money
@@ -39,7 +40,7 @@ def P(text: str, style) -> Paragraph:
 
 
 def link(url: str, label: str) -> str:
-    return f'<link href="{escape_xml(url)}" color="#0f766e">{pdf_markup(label)}</link>'
+    return f'<link href="{html.escape(url)}" color="#0f766e">{pdf_markup(label)}</link>'
 
 
 def clock(value: Optional[time]) -> str:

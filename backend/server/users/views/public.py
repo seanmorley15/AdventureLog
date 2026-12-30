@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from adventures.models import Collection, ContentImage, Location
 from adventures.serializers import LocationListSerializer, LocationSerializer, UltraSlimCollectionSerializer
 from adventures.views.mixins import PaginatedResponseMixin
+from adventures.services.story import story_card
 from adventures.services.travelers import visited_by
 from adventures.services.user_stats import UserStatsService
 from adventures.services.visit_ratings import shown_rating
@@ -54,6 +55,21 @@ def _shown_collections(request, user):
     if request.user.is_authenticated:
         shown.append(Collection.Visibility.SIGNED_IN)
     return Collection.objects.filter(user=user, visibility__in=shown)
+
+
+def _collection_cards(request, user):
+    """The cards of ``_shown_collections``. Someone who is not on a trip gets what its story shows."""
+    collections = list(
+        _shown_collections(request, user)
+        .select_related('user', 'primary_image__user')
+        .prefetch_related('shared_with', 'members')
+    )
+    cards = UltraSlimCollectionSerializer(collections, many=True, context={'request': request}).data
+    viewer = request.user
+    return [
+        card if viewer == user or viewer in collection.shared_with.all() else story_card(card, collection, viewer)
+        for card, collection in zip(cards, collections)
+    ]
 
 
 class PublicUserListQuerySerializer(serializers.Serializer):
@@ -113,7 +129,9 @@ class PublicUserDetailView(APIView):
                 'user': PublicProfileSerializer(),
                 'locations': LocationSerializer(many=True, help_text='Their public locations.'),
                 'collections': UltraSlimCollectionSerializer(
-                    many=True, help_text='Their collections whose visibility is `public`, as cards.'
+                    many=True, help_text='Their collections whose visibility is `public`, as cards. Unless you are on '
+                    'the trip, a card has only what its story shows: no members, and no photo locations '
+                    'while the owner keeps them hidden.'
                 ),
             },
         )
@@ -129,9 +147,7 @@ class PublicUserDetailView(APIView):
         user = _visible_user(request, username)
         payload = {
             'user': PublicProfileSerializer(user).data,
-            'collections': UltraSlimCollectionSerializer(
-                _shown_collections(request, user), many=True, context={'request': request}
-            ).data,
+            'collections': _collection_cards(request, user),
         }
         if request.query_params.get('locations', 'true').lower() not in ('false', '0'):
             # Visited is the profile owner's, as on the paged list; everything else is loaded up front.

@@ -7,8 +7,8 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
-from django_resized import ResizedImageField
 
+from core.photos import PhotoField
 from core.visibility import ProfileVisibility
 
 
@@ -186,7 +186,7 @@ class CustomUser(AbstractUser):
     # NULL (not '') so more than one user can exist without an email.
     # PostgreSQL unique constraints treat NULL as distinct.
     email = models.EmailField(unique=True, null=True, blank=True)
-    profile_pic = ResizedImageField(force_format="WEBP", quality=75, null=True, blank=True, upload_to=profile_pic_path)
+    profile_pic = PhotoField(null=True, blank=True, upload_to=profile_pic_path)
     uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     # Who can see the profile and find this user to share with (#1226). ``public_profile``
     # mirrors ``profile_visibility == public`` for clients that only know the old switch.

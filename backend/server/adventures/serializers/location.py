@@ -598,6 +598,7 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
             visit_data = dict(visit_data)
             visit_id = visit_data.pop('id', None)
             visit_data.pop('location', None)
+            visit_data.pop('collection', None)  # only Mark visited ties a visit to a trip
             if visit_id in hidden:
                 continue
             visit = existing.get(visit_id)

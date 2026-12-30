@@ -62,6 +62,14 @@ class CustomAccountAdapter(DefaultAccountAdapter):
         return user_signed_up
 
 
+def _is_verified(address) -> bool:
+    """
+    Whether the provider said the address is verified. allauth keeps an OpenID Connect provider's claim
+    as sent and only asks if it is truthy, which the text "false" is. Some providers send the text "true".
+    """
+    return str(address.verified).lower() == 'true'
+
+
 class CustomSocialAccountAdapter(DefaultSocialAccountAdapter):
     """Control social signup based on SOCIALACCOUNT_ALLOW_SIGNUP setting"""
 
@@ -95,6 +103,8 @@ class CustomSocialAccountAdapter(DefaultSocialAccountAdapter):
         else links the provider from Settings -> Security, or an admin verifies the address.
         """
         if not super().can_authenticate_by_email(login, email):
+            return False
+        if not any(_is_verified(a) for a in login.email_addresses if a.email.lower() == email.lower()):
             return False
         users = filter_users_by_email(email, prefer_verified=True)
         if not users:

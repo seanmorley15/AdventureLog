@@ -1772,7 +1772,9 @@ export interface paths {
         put?: never;
         /**
          * Import a collection
-         * @description Adds the collection in an archive from `GET /api/collections/{id}/archive/` to your
+         * @description The new collection and everything in it is private, whatever the file says.
+         *
+         *     Adds the collection in an archive from `GET /api/collections/{id}/archive/` to your
          *     account, next to what you have. `existing_locations` decides what happens to places
          *     you already have.
          *
@@ -6464,9 +6466,9 @@ export interface components {
             readonly location: string;
             /**
              * Format: uuid
-             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
+             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Saving a location never changes it.
              */
-            collection?: string | null;
+            readonly collection: string | null;
             /** @description Who travelled. Left out unless you own the location, belong to a collection holding it, or travelled. Except for the location owner, it lists only the owner, you, and people you share a collection holding the location with. */
             readonly travelers: components["schemas"]["VisitTraveler"][];
             /** @description Whether this visit counts as visited for you: it has started and you were on it. */
@@ -6497,11 +6499,6 @@ export interface components {
             rating?: number | null;
             /** Format: decimal */
             cost?: string | null;
-            /**
-             * Format: uuid
-             * @description The trip it was marked visited from. Shown only to its owner, its members and its guest links, while it still holds the location; null for everyone else. Set it when creating a visit from a trip you can edit that holds the location. It cannot be changed afterwards.
-             */
-            collection?: string | null;
         };
         /** @description The ``images`` and ``attachments`` fields of records that carry photos and files. */
         Lodging: {
@@ -7862,7 +7859,7 @@ export interface components {
             user: components["schemas"]["PublicProfile"];
             /** @description Their public locations. */
             locations: components["schemas"]["Location"][];
-            /** @description Their collections whose visibility is `public`, as cards. */
+            /** @description Their collections whose visibility is `public`, as cards. Unless you are on the trip, a card has only what its story shows: no members, and no photo locations while the owner keeps them hidden. */
             collections: components["schemas"]["UltraSlimCollection"][];
         };
         PublicProfilePin: {

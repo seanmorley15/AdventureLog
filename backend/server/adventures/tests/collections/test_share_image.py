@@ -1,11 +1,13 @@
 from datetime import date, timedelta
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from PIL import Image as PILImage
 import io
 
-from adventures.models import Collection, Location
+from adventures.models import Collection, CollectionGuestLink, Location
+from adventures.services.exports import share_image
 from adventures.services.exports.share_image import (
     ASPECTS,
     build_collection_share_image,
@@ -63,6 +65,29 @@ class ShareImageServiceTests(TestCase):
             )
             self.assertTrue(png.startswith(b'\x89PNG'))
             self.assertEqual(self._png_size(png), (width, height))
+
+    def test_the_card_names_the_owner_only_to_readers_who_may_know(self):
+        trip = Collection.objects.create(user=self.user, name='Alps', visibility='public')
+        trip.shared_with.add(self.other)
+        stranger = User.objects.create_user(username='stranger', password='testpass123')
+        guest = CollectionGuestLink.objects.create(collection=trip, role='viewer')
+
+        def printed(user=None, **headers):
+            if user:
+                self.client.force_login(user)
+            else:
+                self.client.logout()
+            with mock.patch.object(share_image, '_compose_card', return_value=b'') as card:
+                response = self.client.get(f'/api/collections/{trip.id}/share-image/square/', **headers)
+            self.assertEqual(response.status_code, 200)
+            return card.call_args.kwargs['username']
+
+        self.assertEqual([printed(), printed(stranger)], ['', ''])
+        self.assertEqual([printed(self.user), printed(self.other)], ['shareuser', 'shareuser'])
+        self.assertEqual(printed(HTTP_X_GUEST_TOKEN=guest.token), 'shareuser')
+        self.user.profile_visibility = 'public'
+        self.user.save()
+        self.assertEqual(printed(), 'shareuser')
 
     def test_build_location_share_image_all_aspects(self):
         location = Location.objects.create(

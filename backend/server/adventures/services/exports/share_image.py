@@ -365,7 +365,10 @@ def build_location_share_image(location: Location, aspect: str, public_url: str,
     )
 
 
-def build_collection_share_image(collection: Collection, aspect: str, public_url: str) -> bytes:
+def build_collection_share_image(
+    collection: Collection, aspect: str, public_url: str, name_owner: bool = True
+) -> bytes:
+    """``name_owner=False`` leaves the owner's username out, for readers whose story does not name them."""
     width, height = aspect_dimensions(aspect)
     hero = _collection_hero_image(collection)
     date_range = _format_date_range(collection.start_date, collection.end_date)
@@ -378,7 +381,7 @@ def build_collection_share_image(collection: Collection, aspect: str, public_url
     top_locations = list(collection.locations.all()[:3])
     highlights = [loc.name for loc in top_locations]
 
-    username = getattr(collection.user, 'username', '') or ''
+    username = collection.user.username if name_owner else ''
 
     return _compose_card(
         width=width,
@@ -394,10 +397,10 @@ def build_collection_share_image(collection: Collection, aspect: str, public_url
 
 
 def build_share_image(
-    obj: Union[Collection, Location], aspect: str, public_url: str, requester=None
+    obj: Union[Collection, Location], aspect: str, public_url: str, requester=None, name_owner: bool = True
 ) -> bytes:
     if isinstance(obj, Collection):
-        return build_collection_share_image(obj, aspect, public_url)
+        return build_collection_share_image(obj, aspect, public_url, name_owner)
     if isinstance(obj, Location):
         return build_location_share_image(obj, aspect, public_url, requester)
     raise TypeError(f'Unsupported object type: {type(obj)}')

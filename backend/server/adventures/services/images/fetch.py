@@ -10,6 +10,7 @@ from django.core.files.base import ContentFile
 from django.contrib.contenttypes.models import ContentType
 
 from core.net import check_public_http_url, public_session
+from core.photos import PhotoTooLarge
 from adventures.services.media_quota import MediaQuotaExceeded, media_storage_room
 from adventures.models import ContentImage
 from adventures.services.images.metadata import create_content_image
@@ -163,8 +164,9 @@ def import_remote_images_for_object(
                     explicit_source=explicit_source,
                     is_primary=set_primary_next,
                 )
-        except MediaQuotaExceeded as exc:
-            failure = {"url": image_url, "error": "Media storage limit exceeded", "details": exc.extra}
+        except (MediaQuotaExceeded, PhotoTooLarge) as exc:
+            error = "Media storage limit exceeded" if isinstance(exc, MediaQuotaExceeded) else exc.message
+            failure = {"url": image_url, "error": error, "details": exc.extra}
             results.append({**failure, "status": "failed"})
             failed.append(failure)
             continue
