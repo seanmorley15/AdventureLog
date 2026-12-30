@@ -21,7 +21,13 @@
 		searchPlaces
 	} from '#lib/map/places.js';
 	import { renderMarkdown } from '#lib/markdown.js';
-	import { defaultPlanDay, errorMessage, indexedDays, planRequest } from '#lib/collections/plan.js';
+	import {
+		defaultPlanDay,
+		errorMessage,
+		indexedDays,
+		planRequest,
+		spanEndFromVisit
+	} from '#lib/collections/plan.js';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
 	import { checkDuplicateLocations } from '#lib/location-duplicates.js';
 	import DuplicateLocationPrompt from '#lib/components/locations/DuplicateLocationPrompt.svelte';
@@ -173,6 +179,7 @@
 					content_type: 'location',
 					object_id: location.id,
 					day_index: dayIndex,
+					span_end_index: spanEndFromVisit(location, dayIndex, days),
 					is_global: false
 				}
 			);

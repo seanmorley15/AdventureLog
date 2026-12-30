@@ -80,7 +80,7 @@ class CollectionItineraryItem(models.Model):
     is_global = models.BooleanField(default=False, help_text="Applies to the whole trip (no specific date)")
     order = models.PositiveIntegerField(help_text="Manual order within a day")
 
-    # Lodging and transportation can cover several days; the row lives on its
+    # Lodging, transportation and locations can cover several days; the row lives on its
     # start day and lists on every day through span_end_index.
     span_end_index = models.PositiveIntegerField(blank=True, null=True)
     is_optional = models.BooleanField(default=False)

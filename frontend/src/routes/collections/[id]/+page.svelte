@@ -42,7 +42,9 @@
 		keepTripVisit,
 		placementType,
 		showsDayPlanner,
+		indexedDays,
 		placementDayFor,
+		spanEndFromVisit,
 		startsOutsideTrip,
 		type PlanObject,
 		type PlanObjectType
@@ -342,11 +344,15 @@
 
 	// Re-reads the trip after something only the server works out changed: who is on its visits
 	// (the sharing sheet), or a location's visits (``trip_visit``).
-	async function refreshCollection() {
+	async function refreshCollection(): Promise<void> {
 		const id = collection?.id;
 		if (!id) return;
+		const planned = collection?.itinerary;
 		const fresh = await readCollection(id);
-		if (fresh && collection?.id === id) collection = { ...collection, ...fresh };
+		if (!fresh || collection?.id !== id) return;
+		// Something was put on the plan while this was read, so it may be missing here: read again.
+		if (collection.itinerary !== planned) return refreshCollection();
+		collection = { ...collection, ...fresh };
 	}
 
 	// A long list of locations is not sent with the page: read it a part at a time, showing what is here.
@@ -577,6 +583,10 @@
 	): Promise<boolean> {
 		if (!collection || !dayPlanner) return false;
 		if (alreadyPlaced(type, objectId, dayIndex, isGlobal)) return true;
+		const location =
+			type === 'location' && dayIndex && !isGlobal
+				? collection.locations?.find((item) => String(item.id) === String(objectId))
+				: null;
 		try {
 			const response = await fetch(`/api/collections/${collection.id}/itinerary-items/`, {
 				method: 'POST',
@@ -586,6 +596,10 @@
 					object_id: objectId,
 					day_index: isGlobal ? null : dayIndex,
 					is_global: isGlobal,
+					...(location &&
+						dayIndex && {
+							span_end_index: spanEndFromVisit(location, dayIndex, indexedDays(collection))
+						}),
 					is_optional: false
 				})
 			});

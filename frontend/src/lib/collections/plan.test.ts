@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { CollectionItineraryDay } from '#lib/types.js';
+import type { CollectionItineraryDay, Visit } from '#lib/types.js';
 import {
 	canUnlinkPlace,
 	removeChoices,
@@ -32,6 +32,7 @@ import {
 	withMarkedVisits,
 	keepTripVisit,
 	spanEndFromRecord,
+	spanEndFromVisit,
 	bookingExtraDays,
 	bookedStart,
 	bookedEnd,
@@ -937,6 +938,29 @@ describe("spanEndFromRecord counts nights in the booking's own zone", () => {
 			end_timezone: 'Europe/London'
 		} as unknown as PlanObject;
 		expect(spanEndFromRecord('transportation', flight, 1)).toBe(2);
+	});
+});
+
+describe('spanEndFromVisit suggests the length of the visit that starts on the day', () => {
+	const days = [10, 11, 12, 13].map((day, i) => ({
+		index: i + 1,
+		date: `2026-08-${day}`
+	})) as unknown as CollectionItineraryDay[];
+	const visit = (start: string, end: string) =>
+		({ start_date: `${start}T00:00:00Z`, end_date: `${end}T00:00:00Z` }) as Visit;
+
+	it('takes the visit starting that day, clipped to the trip', () => {
+		const location = { visits: [visit('2026-08-11', '2026-08-12')] };
+		expect(spanEndFromVisit(location, 2, days)).toBe(3);
+		expect(spanEndFromVisit({ visits: [visit('2026-08-11', '2026-08-20')] }, 2, days)).toBe(4);
+	});
+
+	it('is one day when no visit starts then, or the trip has no dates', () => {
+		const location = { visits: [visit('2026-08-11', '2026-08-13')] };
+		expect(spanEndFromVisit(location, 1, days)).toBeNull();
+		expect(spanEndFromVisit({ visits: [visit('2026-08-11', '2026-08-11')] }, 2, days)).toBeNull();
+		const undated = days.map((day) => ({ ...day, date: null })) as CollectionItineraryDay[];
+		expect(spanEndFromVisit(location, 2, undated)).toBeNull();
 	});
 });
 

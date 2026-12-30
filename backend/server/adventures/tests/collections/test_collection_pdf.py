@@ -196,8 +196,9 @@ from djmoney.money import Money
 from adventures.models import Activity, Category, Checklist, ChecklistItem, ContentImage, Lodging, Trail, Transportation, Visit
 from integrations.models import ImmichIntegration
 from adventures.services.exports.pdf import PdfOptions, get_collection_for_pdf
+from adventures.services.day_plan import convert_collection, place_object, set_duration
 from adventures.services.exports.pdf import maps
-from adventures.services.exports.pdf.data import cost_summary
+from adventures.services.exports.pdf.data import cost_summary, group_itinerary_days
 from adventures.services.exports.pdf.folder import group_places
 from adventures.services.exports.pdf.components import entry_time
 from adventures.services.exports.pdf.media import MediaCache
@@ -349,6 +350,30 @@ class TripBookTests(BookFixtureMixin, TestCase):
         self.assertIn('Line 399', pdf_text(self.build(self.trip)))
 
 
+class TripBookSpanTests(BookFixtureMixin, TestCase):
+    def test_a_location_over_several_days_continues_on_each_later_day(self):
+        self.make_users()
+        start = date.today() + timedelta(days=30)
+        trip = Collection.objects.create(
+            user=self.user, name='Lapland', type=Collection.Type.TRIP, start_date=start, end_date=start + timedelta(days=3),
+        )
+        lake = Location.objects.create(user=self.user, name='Tornetrask')
+        trip.locations.add(lake)
+        set_duration(trip, 4)
+        place_object(
+            trip, ContentType.objects.get_for_model(Location), lake.id,
+            day=trip.itinerary_days.get(index=1), span_end_index=3, span_given=True,
+        )
+        groups = group_itinerary_days(get_collection_for_pdf(trip.id))[0]
+        self.assertEqual([[(e['n'], e['of']) for e in g['continuing']] for g in groups], [[], [(2, 3)], [(3, 3)], []])
+
+        text = pdf_text(self.build(trip))
+        self.assertEqual(text.count('Tornetrask (continues)'), 2)
+        for expected in ('continues, day 2 of 3', 'continues, day 3 of 3'):
+            self.assertIn(expected, text)
+        self.assertEqual(text.count('Nothing planned for this day.'), 1)
+
+
 class TripBookTravelersTests(BookFixtureMixin, TestCase):
     """The cover names who travelled (from the logged visits), and a place lists the reader's own visits."""
 
@@ -482,6 +507,22 @@ class TripBookAfterTheTripTests(BookFixtureMixin, TestCase):
         for booking in ('AF1234', 'HDM-48213'):
             self.assertFalse(any(booking in page for page in pages[day_one:appendix]), booking)
             self.assertIn(booking, pages[appendix] + pages[appendix + 1])
+
+    def test_a_visit_of_several_days_continues_on_its_later_days(self):
+        visit = Visit.objects.create(
+            location=self.louvre, start_date=utc(2026, 6, 13), end_date=utc(2026, 6, 14), timezone='Europe/Paris',
+        )
+        visit.travelers.set([self.user])
+        convert_collection(self.trip)
+        self.trip.itinerary_items.filter(object_id=self.louvre.id).update(span_end_index=3)
+        pages = self._pages()
+        day_three = pages[self._page_of(pages, 'Sunday, June 14')]
+        for expected in ('What happened', 'Louvre Museum', 'continues, day 2 of 2'):
+            self.assertIn(expected, day_three)
+        self.assertNotIn('Nothing planned', day_three)
+        # The stop spans the same days, and is not listed a second time as the plan.
+        self.assertEqual(day_three.count('continues'), 1)
+        self.assertNotIn('The plan', day_three)
 
     def test_upcoming_trip_book_layout_unchanged(self):
         with mock.patch('django.utils.timezone.now', return_value=utc(2026, 6, 1, 12)):

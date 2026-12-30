@@ -1,7 +1,7 @@
 <script lang="ts">
 	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { t } from 'svelte-i18n';
-	import type { CollectionItineraryDay } from '#lib/types.js';
+	import type { CollectionItineraryDay, Location } from '#lib/types.js';
 	import { formatDisplayDate, type DateFormatPreference } from '#lib/dateFormat.js';
 	import {
 		clockValue,
@@ -9,6 +9,7 @@
 		GLOBAL_TYPES,
 		SPAN_TYPES,
 		spanEndFromRecord,
+		spanEndFromVisit,
 		spanEndOptions,
 		type PlacementPayload,
 		type PlanRow,
@@ -51,6 +52,13 @@
 	const tripDated = $derived(days.some((d) => Boolean(d.date)));
 	const onADay = $derived(mode !== 'add' && Boolean(row.item?.day_index));
 
+	/** A location newly put on a day starts with the length of its visit there, if it has one. */
+	function visitEnd(index: number | null | undefined): number | null {
+		return row.type === 'location' && row.object && index && !onADay
+			? spanEndFromVisit(row.object as Location, index, days)
+			: null;
+	}
+
 	// The dialog is mounted per edit, so the form starts from the props once.
 	function initialForm() {
 		const item = mode !== 'add' ? row.item : null;
@@ -64,7 +72,7 @@
 		return {
 			where: item?.is_global ? 'global' : index ? `day:${index}` : 'ideas',
 			index: item?.is_global ? null : (index ?? null),
-			spanEnd: dated ? ownEnd : (item?.span_end_index ?? null),
+			spanEnd: dated ? ownEnd : (item?.span_end_index ?? visitEnd(index)),
 			isOptional: Boolean(item?.is_optional),
 			startTime: clockValue(item?.start_time),
 			endTime: clockValue(item?.end_time)
@@ -152,6 +160,8 @@
 			spanEnd = null;
 		} else if (datedBooking && !lengthChosen && row.type && row.object) {
 			spanEnd = spanEndFromRecord(row.type, row.object, next);
+		} else if (row.type === 'location' && !onADay && !lengthChosen) {
+			spanEnd = visitEnd(next);
 		} else if (spanEnd !== null && previousIndex !== null) {
 			const length = spanEnd - previousIndex;
 			const shifted = datedBooking ? next + length : Math.min(next + length, days.length);

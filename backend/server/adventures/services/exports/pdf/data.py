@@ -127,7 +127,7 @@ def _group_indexed_days(collection: Collection) -> Tuple[List[Dict[str, Any]], L
             global_items.append(item)
         elif item.day_id in index_by_day:
             by_day.setdefault(item.day_id, []).append(item)
-            if item.content_type.model == 'lodging':
+            if item.span_end_index and item.span_end_index > index_by_day[item.day_id]:
                 spans.append(item)
 
     groups: List[Dict[str, Any]] = []
@@ -138,14 +138,21 @@ def _group_indexed_days(collection: Collection) -> Tuple[List[Dict[str, Any]], L
             if obj is not None:
                 resolved.append({'order': it.order, 'type': model, 'object': obj, 'item': it})
 
-        overnight = []
+        # Later days of a longer item: a stay goes in the day's header, anything else is a "continues" line.
+        overnight, continuing = [], []
         for it in spans:
             start = index_by_day[it.day_id]
-            end = it.span_end_index if it.span_end_index and it.span_end_index > start else start
-            if start < day.index <= end:
+            if start < day.index <= it.span_end_index:
                 model, obj = resolve_item(it, lookups)
-                if obj is not None:
+                if obj is None:
+                    continue
+                if model == 'lodging':
                     overnight.append(obj)
+                else:
+                    continuing.append({
+                        'type': model, 'object': obj,
+                        'n': day.index - start + 1, 'of': it.span_end_index - start + 1,
+                    })
 
         anchored_date = _projected_date(collection.start_date, day.index)
         label = f'Day {day.index}'
@@ -160,6 +167,7 @@ def _group_indexed_days(collection: Collection) -> Tuple[List[Dict[str, Any]], L
                 'day_description': plain_text(day.description) if day.description else None,
                 'items': resolved,
                 'overnight_lodging': overnight,
+                'continuing': continuing,
             }
         )
     return groups, global_items, lookups
@@ -221,6 +229,7 @@ def group_itinerary_days(collection: Collection) -> Tuple[List[Dict[str, Any]], 
                 'day_description': plain_text(meta.description) if meta and meta.description else None,
                 'items': resolved,
                 'overnight_lodging': overnight,
+                'continuing': [],  # Only a day plan's items can span days.
             }
         )
     return days, global_items, lookups
@@ -236,8 +245,8 @@ def add_day_logs(collection: Collection, day_groups: List[Dict[str, Any]], viewe
     What happened on each day of a finished trip, as each group's ``log``. The trip's visits
     (``trip_visits``) that ``viewer`` travelled on (all of them without a viewer, as ``place_text``
     lists them) go on their local start day; one dated before the first day or after the last goes
-    on that day. Then the day's own activities and trails, and the photos of its visits and of the
-    day itself.
+    on that day, and a visit of several days is in ``continuing`` on its later ones. Then the day's
+    own activities and trails, and the photos of its visits and of the day itself.
     """
     from adventures.services.day_plan.dates import visit_local_dates
     from adventures.services.day_plan.files import day_file_activities, day_file_images, day_file_trails
@@ -246,7 +255,7 @@ def add_day_logs(collection: Collection, day_groups: List[Dict[str, Any]], viewe
     from .media import printable
 
     for group in day_groups:
-        group['log'] = {'visits': [], 'activities': [], 'trails': [], 'photos': []}
+        group['log'] = {'visits': [], 'continuing': [], 'activities': [], 'trails': [], 'photos': []}
     dated = [group for group in day_groups if group['date']]
     if not dated:
         return
@@ -258,11 +267,18 @@ def add_day_logs(collection: Collection, day_groups: List[Dict[str, Any]], viewe
         if visit.pk in ids and travelled_on(visit, viewer)
     ]
     for visit in sorted(visits, key=lambda v: v.start_date or v.created_at):
-        start = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)[0]
+        start, end = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
         if start:
-            log = by_date[min(max(start, first), last)]['log']
+            shown_on = min(max(start, first), last)
+            log = by_date[shown_on]['log']
             log['visits'].append(visit)
             log['photos'].extend(photo for photo in visit.images.all() if printable(photo))
+            for day, group in by_date.items():
+                if end and shown_on < day <= end:
+                    group['log']['continuing'].append({
+                        'type': 'location', 'object': visit.location,
+                        'n': (day - start).days + 1, 'of': (end - start).days + 1,
+                    })
 
     by_day = {str(group['day'].pk): group['log'] for group in day_groups if group['day'] is not None}
     for kind, rows in (('activities', day_file_activities(collection)), ('trails', day_file_trails(collection))):

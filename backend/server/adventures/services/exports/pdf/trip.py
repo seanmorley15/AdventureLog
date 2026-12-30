@@ -236,7 +236,8 @@ def _overview(ctx: Ctx, day_groups: List[Dict[str, Any]]) -> List:
         for number, day in enumerate(day_groups, start=1):
             d = day['date']
             date_text = f'{d:%a}, {d:%b} {d.day}' if d else ''
-            names = [pdf_markup(e['object'].name) for e in day['items'] if getattr(e['object'], 'name', None)]
+            names = [f'{pdf_markup(e["object"].name)} (continues)' for e in day['continuing']]
+            names += [pdf_markup(e['object'].name) for e in day['items'] if getattr(e['object'], 'name', None)]
             plan = f'<b>{pdf_markup(day["day_name"])}</b>  ' if day['day_name'] else ''
             plan += ' · '.join(names[:4]) + (f' · +{len(names) - 4} more' if len(names) > 4 else '')
             page = f'<link href="#day-{number}" color="#0f766e">p. {ctx.page_of(f"day-{number}")}</link>'
@@ -322,7 +323,10 @@ def _days(ctx: Ctx, day_groups: List[Dict[str, Any]], numbering: Dict[str, List[
         out.append(Spacer(1, 10))
 
         # A finished trip prints its bookings once, in the appendix, not on the days.
-        items = [e for e in day['items'] if not (completed and e['type'] in ('transportation', 'lodging'))]
+        def on_page(entries):
+            return [e for e in entries if not (completed and e['type'] in ('transportation', 'lodging'))]
+
+        items, continuing = on_page(day['items']), on_page(day['continuing'])
         entries = [(e['type'], e['object'], str(i), color) for i, e in enumerate(items, start=1)]
         points, legs = map_data(entries)
         picture = map_flowable(ctx, points, DAY_MAP_HEIGHT, legs)
@@ -331,19 +335,27 @@ def _days(ctx: Ctx, day_groups: List[Dict[str, Any]], numbering: Dict[str, List[
             out.append(Spacer(1, 12))
 
         log = day.get('log')
+        if log:
+            # A visit still going is already under "What happened": not again under "The plan".
+            ongoing = {entry['object'].id for entry in log['continuing']}
+            continuing = [entry for entry in continuing if entry['object'].id not in ongoing]
         if log and any(log.values()):
             # A day with nothing logged keeps its plan alone; one with something shows it first.
             out.extend(_happened(ctx, log))
             for visit in log['visits']:
                 numbering[str(visit.location_id)].append(number)
-            if items:
+            if items or continuing:
                 out.extend(section_heading(ctx, 'The plan'))
-        elif not day['items']:
+        elif not (day['items'] or day['continuing']):
             out.append(Paragraph('Nothing planned for this day.', s['Hint']))
             out.append(Spacer(1, 8))
-        elif not items:
+        elif not (items or continuing):
             out.append(Paragraph('Bookings for this day are listed at the back.', s['Hint']))
             out.append(Spacer(1, 8))
+        out.extend(_continuing(ctx, continuing))
+        for entry in continuing + (log['continuing'] if log else []):
+            if entry['type'] == 'location':
+                numbering[str(entry['object'].id)].append(number)
         for index, entry in enumerate(items, start=1):
             model, obj, item = entry['type'], entry['object'], entry.get('item')
             if model == 'location':
@@ -358,12 +370,23 @@ def _days(ctx: Ctx, day_groups: List[Dict[str, Any]], numbering: Dict[str, List[
     return out
 
 
+def _continuing(ctx: Ctx, entries: List[Dict[str, Any]]) -> List:
+    """One line for each entry that started on an earlier day and is still going."""
+    if not entries:
+        return []
+    return [
+        Paragraph(f'<b>{pdf_markup(e["object"].name)}</b>  continues, day {e["n"]} of {e["of"]}', ctx.styles['ItemBody'])
+        for e in entries
+    ] + [Spacer(1, 8)]
+
+
 def _happened(ctx: Ctx, log: Dict[str, List]) -> List:
     """A finished trip's day: its visits, its activities and trails, then a few of its photos."""
     s = ctx.styles
     out: List = section_heading(ctx, 'What happened')
     for visit in log['visits']:
         out.extend(entry_table(ctx, 'visit', visit))
+    out.extend(_continuing(ctx, log['continuing']))
     if log['activities']:
         imperial = ctx.options.imperial
         rows = [[

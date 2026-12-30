@@ -37,6 +37,7 @@
 		pinCoversDay,
 		keepTripVisit,
 		planRequest,
+		spanEndFromVisit,
 		tripVisitState,
 		type PlanPin
 	} from '#lib/collections/plan.js';
@@ -749,17 +750,25 @@
 					!row.day &&
 					!row.is_global
 			);
+			const location =
+				props.type === 'location'
+					? collection.locations?.find((row) => String(row.id) === objectId)
+					: null;
+			const target = {
+				day_index: dayIndex,
+				is_global: false,
+				...(location && { span_end_index: spanEndFromVisit(location, dayIndex, planDays) })
+			};
 			const res = ideasItem
 				? await planRequest<any>(
 						`/api/collections/${collection.id}/itinerary-items/${ideasItem.id}/`,
 						'PATCH',
-						{ day_index: dayIndex, is_global: false }
+						target
 					)
 				: await planRequest<any>(`/api/collections/${collection.id}/itinerary-items/`, 'POST', {
 						content_type: props.type,
 						object_id: objectId,
-						day_index: dayIndex,
-						is_global: false
+						...target
 					});
 			if (!res.ok) {
 				addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));

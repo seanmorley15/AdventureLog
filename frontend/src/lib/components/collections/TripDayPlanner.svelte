@@ -71,6 +71,7 @@
 		planRequest,
 		placementMove,
 		spanEndFromRecord,
+		spanEndFromVisit,
 		type LogVisitResult,
 		type VisitDetails,
 		type PlacementPayload,
@@ -584,8 +585,14 @@
 		}
 		refetching = true;
 		try {
+			const planned = collection.itinerary;
 			const fresh = await readCollection(collection.id);
 			if (!fresh) return;
+			// The plan changed while this was read, so it may be out of date already: read again.
+			if (collection.itinerary !== planned) {
+				refetchAgain = true;
+				return;
+			}
 			lastFetchAt = Date.now();
 			if (announce && planFingerprint(fresh) !== planFingerprint(collection)) {
 				addToast('info', $t('itinerary.plan_updated_elsewhere'));
@@ -691,8 +698,13 @@
 		const lists = [...pendingZones].map((key) => ({ key, rows: zones[key] ?? [] }));
 		pendingZones.clear();
 		dragging = false;
-		const entries: { id: string; day_index: number | null; is_global: boolean; order: number }[] =
-			[];
+		const entries: {
+			id: string;
+			day_index: number | null;
+			is_global: boolean;
+			order: number;
+			span_end_index?: number | null;
+		}[] = [];
 		for (const { key, rows } of lists) {
 			const dayIndex = zoneDayIndex(key);
 			let order = 0;
@@ -705,8 +717,18 @@
 					if (!made) return false;
 					id = String(made.id);
 				}
-				if (id)
-					entries.push({ id, day_index: dayIndex, is_global: key === 'global', order: order++ });
+				if (!id) continue;
+				// A location newly put on a day takes the length of its visit there, if it has one.
+				const fresh = row.type === 'location' && row.object && dayIndex && !row.item?.day_index;
+				entries.push({
+					id,
+					day_index: dayIndex,
+					is_global: key === 'global',
+					order: order++,
+					...(fresh && {
+						span_end_index: spanEndFromVisit(row.object as Location, dayIndex, days)
+					})
+				});
 			}
 		}
 		if (!entries.length) return true;
@@ -1764,10 +1786,11 @@
 		const id = String(record.id);
 		if (!target || placedFromModal.has(id)) return;
 		placedFromModal.add(id);
-		const span =
-			target.dayIndex && (type === 'lodging' || type === 'transportation')
-				? spanEndFromRecord(type, record, target.dayIndex)
-				: null;
+		const span = !target.dayIndex
+			? null
+			: type === 'location'
+				? spanEndFromVisit(record as Location, target.dayIndex, days)
+				: spanEndFromRecord(type, record, target.dayIndex);
 		await createPlacement(type, id, {
 			day_index: target.dayIndex,
 			is_global: target.isGlobal,

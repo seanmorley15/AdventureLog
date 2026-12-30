@@ -1082,6 +1082,26 @@ export function spanEndFromRecord(
 }
 
 /**
+ * The last day to suggest for a location put on `startIndex`: that of its longest visit starting on
+ * that day's date, clipped to the trip. Null for one day, or when no visit starts then. Only a
+ * suggestion: the plan never follows the visit afterwards.
+ */
+export function spanEndFromVisit(
+	location: Pick<Location, 'visits'>,
+	startIndex: number,
+	days: CollectionItineraryDay[]
+): number | null {
+	const date = dateOnly(days.find((day) => day.index === startIndex)?.date);
+	if (!date) return null;
+	const lengths = (location.visits ?? [])
+		.map(visitLocalDates)
+		.filter(({ start }) => start === date)
+		.map(({ start, end }) => daysBetween(start, end));
+	const end = Math.min(startIndex + Math.max(0, ...lengths), days.length);
+	return end > startIndex ? end : null;
+}
+
+/**
  * The trip day a header-created record is placed on. A lodging or transport goes on the day that
  * matches its own check-in or departure date (in its own zone), or null (stays in Ideas) when no
  * trip day has that date. Anything else goes on `fallbackDay`, today's day.
