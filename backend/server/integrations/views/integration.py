@@ -5,6 +5,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from adventures.services.places import engine
 from core.exceptions import APIError
 from integrations.errors import IntegrationError
 from integrations.models import EndurainIntegration, ImmichIntegration, StravaToken, WandererIntegration
@@ -40,6 +41,8 @@ class IntegrationStatusView(APIView):
                 'web_url': immich_web_url(immich.server_url) if immich else None,
             },
             'google_maps': settings.GOOGLE_MAPS_API_KEY != '',
+            'photon': bool(settings.PHOTON_URL),
+            'search_as_you_type': engine.search_as_you_type(),
             'strava': {
                 'global': settings.STRAVA_CLIENT_ID != '' and settings.STRAVA_CLIENT_SECRET != '',
                 'user': StravaToken.objects.filter(user=request.user).exists(),

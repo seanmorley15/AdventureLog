@@ -39,6 +39,7 @@ class Place:
     is_open_now: Optional[bool] = None
     opening_hours: Optional[List[str]] = None
 
+    osm_id: Optional[str] = None  # which OpenStreetMap object it is, e.g. 'way/123'
     osm_type: Optional[str] = None
     wikipedia: Optional[str] = None
     wikidata: Optional[str] = None

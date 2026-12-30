@@ -1534,7 +1534,8 @@
 				bind:clientHeight={toolbarHeight}
 				class="map-ui-left absolute top-3 start-3 end-3 z-20 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 lg:grid-cols-[minmax(0,36rem)_auto] lg:justify-between pointer-events-none"
 			>
-				<div class="col-span-2 flex min-w-0 items-start gap-1.5 lg:col-span-1">
+				<!-- What the search finds opens over the rows below. -->
+				<div class="z-10 col-span-2 flex min-w-0 items-start gap-1.5 lg:col-span-1">
 					<button
 						type="button"
 						class="btn btn-ghost btn-square btn-sm relative shrink-0 bg-base-100/90 shadow-md pointer-events-auto lg:hidden"

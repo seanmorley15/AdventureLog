@@ -143,7 +143,9 @@ def _number(value: Any) -> Optional[float]:
 def _named_place(raw: Dict[str, Any], **known) -> Place:
     """A place from Nominatim."""
     return Place(
-        sources=[NAME], powered_by='nominatim', address=raw.get('display_name'), type=raw.get('type'),
+        sources=[NAME], powered_by='nominatim',
+        osm_id=f"{raw['osm_type']}/{raw['osm_id']}" if raw.get('osm_type') and raw.get('osm_id') else None,
+        address=raw.get('display_name'), type=raw.get('type'),
         category=raw.get('category'), addresstype=raw.get('addresstype'), **known,
     )
 

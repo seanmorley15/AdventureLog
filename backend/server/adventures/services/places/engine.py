@@ -1,23 +1,23 @@
 """
 The place engine: every way AdventureLog looks a place up.
 
-Each function asks the sources that are on (``sources.active_sources``), the preferred one first,
-and puts their answers together. What two answers have in common is decided in ``matching``, and
-which come first in ``ranking``. The world data a point is matched to is not theirs: ``geocoding``.
+Each function asks the sources that are on (``sources``), the preferred one first, and puts their
+answers together. What two answers have in common is decided in ``matching``, and which come first
+in ``ranking``. The world data a point is matched to is not theirs: ``geocoding``.
 """
 
 import logging
-import re
 from dataclasses import replace
 from typing import Any, Dict, List, Optional
 
 from adventures.services.geocoding.matching import extract_iso_code
 from adventures.services.places import descriptions
 from adventures.services.places.categories import get_category
-from adventures.services.places.matching import merge, namesake, without_repeats
+from adventures.services.places.matching import coordinates, merge, namesake, without_repeats
 from adventures.services.places.model import Place, Result
 from adventures.services.places.ranking import best_known, relevance, score
-from adventures.services.places.sources import active_sources
+from adventures.services.places.sources import active_sources, geocoders
+from adventures.services.places.sources import search_as_you_type  # noqa: F401 (for the apps)
 from core.errors import ServiceError
 from core.geo import distance_km
 
@@ -32,13 +32,11 @@ RELEVANT = 1.5
 # Sources whose answers fit a search this nearly as well as the best are shown together.
 ALIKE = 0.15
 
-COORDINATES = re.compile(r'\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*')
-
 
 def search(query: str, language: Optional[str] = None) -> Result:
     """Places by name or address, from the source whose answers fit best, or from several that fit alike."""
     found, errors = {}, []
-    for source in active_sources():
+    for source in geocoders():
         answer = source.search(query, SEARCH_LIMIT, language)
         if answer is None:
             continue
@@ -48,7 +46,7 @@ def search(query: str, language: Optional[str] = None) -> Result:
         if (
             len(places) >= ENOUGH_FOUND
             and relevance(places, query) >= RELEVANT
-            and not COORDINATES.fullmatch(query)
+            and not coordinates(query)
         ):
             break
 
@@ -115,7 +113,7 @@ def at(lat: float, lon: float, clicked: Optional[Place] = None, language: Option
     a place of that name there adds the photos; the same name elsewhere is another place. On a spot
     where the map has nothing, the best-known place is taken.
     """
-    for source in active_sources():
+    for source in geocoders():
         around = source.at(lat, lon, language)
         if around is None:
             continue
@@ -153,7 +151,7 @@ def locate(
     def city_is_known():
         return any(area.get('whole_city') for area in areas)
 
-    for source in active_sources():
+    for source in geocoders():
         if city_is_known() and (clicked or not with_place):
             break
         answer = source.address(lat, lon, language)

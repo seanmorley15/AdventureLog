@@ -51,6 +51,7 @@ type SessionsListResponse = {
 
 type IntegrationsSummary = {
 	google_maps: boolean;
+	photon?: boolean;
 	strava: { global: boolean; user: boolean };
 	wanderer: { exists: boolean };
 	endurain?: { exists: boolean };
@@ -112,6 +113,7 @@ export const load: PageServerLoad = async (event) => {
 			allowPublicAccess: publicUrlJson.allow_public_access ?? true,
 			socialProviders,
 			googleMapsEnabled: integrations.google_maps,
+			photonEnabled: integrations.photon ?? false,
 			stravaGlobalEnabled: integrations.strava.global,
 			stravaUserEnabled: integrations.strava.user,
 			wandererEnabled: integrations.wanderer.exists,

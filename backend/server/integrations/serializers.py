@@ -87,6 +87,11 @@ class IntegrationStatusSerializer(serializers.Serializer):
         help_text='`{exists, copy_locally, web_url}`: `web_url` is the Immich web app, or null.'
     )
     google_maps = serializers.BooleanField(help_text='Whether the server has a Google Maps key.')
+    photon = serializers.BooleanField(help_text='Whether Photon handles place search and reverse geocoding.')
+    search_as_you_type = serializers.BooleanField(
+        help_text='Whether apps may search for places at every pause in typing. If not, search when asked to: '
+                  "the server uses OpenStreetMap's public search, which does not allow more."
+    )
     strava = serializers.DictField(help_text='`{global, user}`: the server can use Strava; you connected it.')
     wanderer = serializers.DictField(help_text='`{exists}`')
     endurain = serializers.DictField(help_text='`{exists}`')

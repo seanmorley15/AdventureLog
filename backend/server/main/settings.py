@@ -448,12 +448,14 @@ WIKIPEDIA_DESC_CACHE_TIMEOUT = int(getenv('WIKIPEDIA_DESC_CACHE_TIMEOUT', str(60
 WIKIPEDIA_SUMMARY_CACHE_TIMEOUT = int(getenv('WIKIPEDIA_SUMMARY_CACHE_TIMEOUT', str(60 * 60 * 24 * 7)))
 EXTERNAL_API_CACHE_TIMEOUT = int(getenv('EXTERNAL_API_CACHE_TIMEOUT', str(60 * 60 * 24)))
 # Google Maps Platform results are cached for at most this long (their terms limit caching).
-# Seconds OpenStreetMap lookups (Nominatim, Overpass) are cached. Google results are never
+# Seconds OpenStreetMap lookups (Nominatim, Photon, Overpass) are cached. Google results are never
 # cached: its terms allow caching only place IDs and coordinates.
 OSM_CACHE_TIMEOUT = int(getenv('OSM_CACHE_TIMEOUT', str(60 * 60 * 24)))
 
 NOMINATIM_BASE_URL = getenv('NOMINATIM_BASE_URL', '').strip()
 OVERPASS_URL = getenv('OVERPASS_URL', '').strip()
+PHOTON_URL = getenv('PHOTON_URL', '').strip()
+PHOTON_API_KEY = getenv('PHOTON_API_KEY', '').strip()
 
 # Map tiles drawn into exported PDFs (trip books and field guides). The server fetches them while it
 # makes the file; if they cannot be fetched the maps are drawn without a basemap. Set

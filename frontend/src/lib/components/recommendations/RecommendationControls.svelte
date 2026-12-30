@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
-	import { searchPlaces } from '#lib/map/places.js';
-	import type { PlaceSearchResult } from '#lib/types.js';
+	import { PlaceSearch } from '#lib/map/place-search.svelte.js';
+	import SearchPlacesButton from '#lib/components/shared/SearchPlacesButton.svelte';
 	import FilterChip from '#lib/components/shared/FilterChip.svelte';
 	import {
 		RECOMMENDATION_CATEGORIES,
@@ -41,14 +41,9 @@
 	}: Props = $props();
 
 	let query = $state('');
-	let results = $state<PlaceSearchResult[]>([]);
-	let searching = $state(false);
-	let searchError = $state<string | null>(null);
-	// True once a search for the current text has finished, so "no results" is not shown early.
-	let searched = $state(false);
+	const search = new PlaceSearch();
+	const results = $derived(search.results.slice(0, 6));
 	let menu = $state<HTMLDetailsElement | null>(null);
-	let timer: ReturnType<typeof setTimeout> | null = null;
-	let requestId = 0;
 
 	const groups = $derived.by(() => {
 		const out = new Map<string, AnchorOption[]>();
@@ -65,41 +60,8 @@
 	function choose(next: Anchor) {
 		if (menu) menu.open = false;
 		query = '';
-		results = [];
-		searchError = null;
-		searched = false;
+		search.reset();
 		onAnchor(next);
-	}
-
-	function onQuery() {
-		if (timer) clearTimeout(timer);
-		const text = query.trim();
-		searchError = null;
-		searched = false;
-		if (text.length < 3) {
-			requestId++;
-			results = [];
-			searching = false;
-			return;
-		}
-		searching = true;
-		const id = ++requestId;
-		timer = setTimeout(async () => {
-			try {
-				const found = await searchPlaces(text);
-				if (id === requestId) results = found.results.slice(0, 6);
-			} catch (err) {
-				if (id === requestId) {
-					results = [];
-					searchError = err instanceof Error ? err.message : $t('map.search_error');
-				}
-			} finally {
-				if (id === requestId) {
-					searching = false;
-					searched = true;
-				}
-			}
-		}, 300);
 	}
 
 	// A <details> dropdown only closes through its own summary, so close it on any outside click or Esc.
@@ -146,14 +108,18 @@
 						class="grow"
 						placeholder={$t('recomendations.search_place_placeholder')}
 						bind:value={query}
-						oninput={onQuery}
+						oninput={() => search.type(query)}
+						onkeydown={(event) => search.enter(event, query)}
+						enterkeyhint="search"
 					/>
-					{#if searching}<span class="loading loading-spinner loading-xs"></span>{/if}
+					{#if search.searching}<span class="loading loading-spinner loading-xs"></span>{/if}
 				</label>
 				<ul class="menu menu-sm w-full p-0">
-					{#if searchError}
-						<li class="px-3 py-2 text-xs text-error">{searchError}</li>
-					{:else if searched && !results.length}
+					{#if search.waiting}
+						<li><SearchPlacesButton {search} /></li>
+					{:else if search.error}
+						<li class="px-3 py-2 text-xs text-error">{search.error}</li>
+					{:else if search.searched && !results.length}
 						<li class="px-3 py-2 text-xs opacity-70">{$t('collection.no_places_found')}</li>
 					{/if}
 					{#each results as place (place.id)}

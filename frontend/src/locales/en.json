@@ -799,6 +799,7 @@
 			"cancel": "Cancel",
 			"builtin": {
 				"nominatim_name": "OpenStreetMap Nominatim",
+				"photon_desc": "Place search and reverse geocoding on the configured Photon server.",
 				"nominatim_desc": "Fallback geocoding and place search when Google Maps is unavailable.",
 				"wikipedia_name": "Wikipedia",
 				"wikipedia_desc": "Enriches locations with background descriptions and reference images.",

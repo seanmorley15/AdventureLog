@@ -110,6 +110,12 @@ class OpenStreetMapTests(SimpleTestCase):
         # A way centered on 0,0 keeps its coordinates instead of being dropped as falsy.
         self.assertEqual(results[1].lat, 0.0)
 
+    def test_a_search_tells_which_object_it_found(self):
+        answer = ProviderResult(data=[{'name': 'Louvre', 'osm_type': 'way', 'osm_id': 123}, {'name': 'Postcode'}])
+        with patch('adventures.providers.nominatim.search_places', return_value=answer):
+            places = osm.search('Louvre', 20, 'en').data
+        self.assertEqual([place.osm_id for place in places], ['way/123', None])
+
     def test_filters(self):
         self.assertEqual(self.nearby(
             {'type': 'node', 'id': 1, 'lat': 1, 'lon': 1, 'tags': {'tourism': 'museum'}},

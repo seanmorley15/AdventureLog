@@ -42,8 +42,9 @@ class PlacesViewSet(viewsets.ViewSet):
     Lookups against the map and encyclopedia providers.
 
     Google is used when the server has a Google Maps API key, with OpenStreetMap as the
-    fallback; descriptions and pictures come from Wikipedia unless Google is asked for.
-    Results are cached on the server.
+    fallback. A server that is set to use Photon asks only Photon for searches and points.
+    Descriptions and pictures come from Wikipedia unless Google is asked for. Results are cached
+    on the server.
     """
 
     openapi_tags = ['Places']

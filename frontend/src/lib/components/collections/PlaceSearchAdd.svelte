@@ -17,9 +17,10 @@
 		placeToQuickAddPayload,
 		quickAddLocation,
 		resolveQuickAddPayload,
-		placePhotoThumbnail,
-		searchPlaces
+		placePhotoThumbnail
 	} from '#lib/map/places.js';
+	import { PlaceSearch } from '#lib/map/place-search.svelte.js';
+	import SearchPlacesButton from '#lib/components/shared/SearchPlacesButton.svelte';
 	import { renderMarkdown } from '#lib/markdown.js';
 	import { defaultPlanDay, errorMessage, indexedDays, planRequest } from '#lib/collections/plan.js';
 	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
@@ -68,14 +69,9 @@
 		class: className = ''
 	}: Props = $props();
 
-	const MIN_QUERY = 3;
-
 	let root: HTMLElement | undefined = $state();
 	let query = $state('');
-	let results: PlaceSearchResult[] = $state([]);
-	let searching = $state(false);
-	let searchError = $state<string | null>(null);
-	let hasSearched = $state(false);
+	const search = new PlaceSearch();
 	let open = $state(false);
 	let picked = $state<PlaceSearchResult | null>(null);
 	let adding = $state(false);
@@ -87,8 +83,6 @@
 	let dayIndex = $state<number | ''>(untrack(() => defaultDay));
 	const days = $derived(indexedDays(collection));
 	const dateFormat = $derived(dateFormatFromUser(user));
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	let requestId = 0;
 
 	const alreadyAdded = $derived(
 		picked
@@ -98,41 +92,11 @@
 				)
 			: null
 	);
-	const showDropdown = $derived(open && (searching || searchError || hasSearched));
+	const showDropdown = $derived(open && (search.waiting || search.searching || search.searched));
 
 	function onInput() {
-		clearTimeout(timer);
-		const q = query.trim();
-		if (q.length < MIN_QUERY) {
-			requestId++;
-			results = [];
-			searching = false;
-			searchError = null;
-			hasSearched = false;
-			return;
-		}
-		searching = true;
+		search.type(query);
 		open = true;
-		timer = setTimeout(() => void run(q), 300);
-	}
-
-	async function run(q: string) {
-		const id = ++requestId;
-		searchError = null;
-		try {
-			const response = await searchPlaces(q);
-			if (id !== requestId) return;
-			results = response.results;
-		} catch (err) {
-			if (id !== requestId) return;
-			results = [];
-			searchError = err instanceof Error ? err.message : $t('map.search_error');
-		} finally {
-			if (id === requestId) {
-				searching = false;
-				hasSearched = true;
-			}
-		}
 	}
 
 	async function pick(place: PlaceSearchResult) {
@@ -150,13 +114,8 @@
 	/** Resets the search box and drops the picked place. */
 	export function clear() {
 		duplicateMatches = [];
-		clearTimeout(timer);
-		requestId++;
+		search.reset();
 		query = '';
-		results = [];
-		searching = false;
-		searchError = null;
-		hasSearched = false;
 		open = false;
 		picked = null;
 		onSelect?.(null);
@@ -258,7 +217,7 @@
 		if (event.key === 'Escape' && open) open = false;
 	}
 
-	onDestroy(() => clearTimeout(timer));
+	onDestroy(() => search.reset());
 </script>
 
 <svelte:window onpointerdown={onWindowPointerDown} onkeydown={onWindowKeydown} />
@@ -277,11 +236,16 @@
 			aria-label={$t('collection.find_place')}
 			bind:value={query}
 			oninput={onInput}
+			onkeydown={(event) => {
+				if (event.key === 'Enter') open = true;
+				search.enter(event, query);
+			}}
+			enterkeyhint="search"
 			onfocus={() => {
-				if (hasSearched || searching) open = true;
+				open = true;
 			}}
 		/>
-		{#if searching}
+		{#if search.searching}
 			<span class="loading loading-spinner loading-xs"></span>
 		{/if}
 		{#if query}
@@ -300,18 +264,20 @@
 		<ul
 			class="menu absolute start-0 end-0 top-full z-[1100] mt-1 max-h-72 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-xl"
 		>
-			{#if searching && results.length === 0}
+			{#if search.waiting}
+				<li><SearchPlacesButton {search} /></li>
+			{:else if search.searching && search.results.length === 0}
 				<li class="menu-disabled px-3 py-2 text-sm opacity-70">
 					{$t('collection.searching_places')}
 				</li>
-			{:else if searchError}
-				<li class="px-3 py-2 text-sm text-error">{searchError}</li>
-			{:else if results.length === 0}
+			{:else if search.error}
+				<li class="px-3 py-2 text-sm text-error">{search.error}</li>
+			{:else if search.results.length === 0}
 				<li class="menu-disabled px-3 py-2 text-sm opacity-70">
 					{$t('collection.no_places_found')}
 				</li>
 			{:else}
-				{#each results as place (place.id)}
+				{#each search.results as place (place.id)}
 					<li>
 						<button type="button" class="items-start gap-2 text-start" onclick={() => pick(place)}>
 							<MapMarker class="mt-0.5 h-4 w-4 shrink-0 text-primary" />

@@ -5,6 +5,7 @@
 	import { goto } from '$app/navigation';
 	import { debounce } from '#lib';
 	import { openLocationHref } from '#lib/location-drawer.svelte.js';
+	import { askAboutTyping, MIN_PLACE_QUERY, typing } from '#lib/map/place-search.svelte.js';
 	import { searchPlaces } from '#lib/map/places.js';
 	import { matchingActions, quickNavActions } from '#lib/search/actions.js';
 	import { searchApp } from '#lib/search/api.js';
@@ -24,12 +25,14 @@
 
 	const uid = $props.id();
 	/** The shortest search each tab answers. */
-	const MIN: Record<SearchTab, number> = { log: 2, places: 3 };
+	const MIN: Record<SearchTab, number> = { log: 2, places: MIN_PLACE_QUERY };
 
 	let query = $state('');
 	let tab = $state<SearchTab>('log');
 	let selected = $state(0);
 	let loading = $state(false);
+	/** Places are only searched for when asked to: with Enter, or the button. */
+	let waiting = $state(false);
 	let failed = $state('');
 	/** What was found, and for which search: shown until the next answer comes. */
 	let found = $state<{ tab: SearchTab; term: string; entries: SearchEntry[] } | null>(null);
@@ -43,7 +46,12 @@
 	const results = $derived(found?.tab === tab && term.length >= MIN[tab] ? found.entries : []);
 	const entries = $derived([...actions.map((action) => actionEntry(action, $t)), ...results]);
 	const nothing = $derived(
-		!loading && !failed && found?.tab === tab && found.term === term && entries.length === 0
+		!loading &&
+			!waiting &&
+			!failed &&
+			found?.tab === tab &&
+			found.term === term &&
+			entries.length === 0
 	);
 
 	function show(node: HTMLDialogElement) {
@@ -51,12 +59,14 @@
 		tab = palette.tab;
 		selected = 0;
 		found = null;
+		waiting = false;
 		failed = '';
 		recent = getRecentSearches();
+		void askAboutTyping();
 		const opener = document.activeElement as HTMLElement | null;
 		node.showModal();
 		void tick().then(() => node.querySelector('input')?.select());
-		if (query) search();
+		if (query) search(true);
 		return () => {
 			// The answer to a search nobody waits for any more.
 			request++;
@@ -82,18 +92,21 @@
 		}
 	}, 300);
 
-	function search() {
+	/** `now`: it was asked for, and is not one more letter typed. */
+	function search(now = false) {
 		const id = ++request;
 		selected = 0;
 		failed = '';
-		loading = term.length >= MIN[tab];
+		const enough = term.length >= MIN[tab];
+		waiting = enough && tab === 'places' && !now && !typing.searches;
+		loading = enough && !waiting;
 		if (loading) lookUp(term, tab, id);
 		else found = null;
 	}
 
 	function chooseTab(next: SearchTab) {
 		tab = next;
-		search();
+		search(true);
 	}
 
 	/** Something was chosen: the search has done its work. */
@@ -117,9 +130,10 @@
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'ArrowDown') void move(1);
 		else if (event.key === 'ArrowUp') void move(-1);
-		else if (event.key === 'Enter' && !event.isComposing)
-			list?.querySelector<HTMLElement>('[aria-selected="true"]')?.click();
-		else return;
+		else if (event.key === 'Enter' && !event.isComposing) {
+			if (waiting || (failed && tab === 'places')) search(true);
+			else list?.querySelector<HTMLElement>('[aria-selected="true"]')?.click();
+		} else return;
 		event.preventDefault();
 	}
 
@@ -190,7 +204,7 @@
 							spellcheck="false"
 							enterkeyhint="go"
 							bind:value={query}
-							oninput={search}
+							oninput={() => search()}
 							onkeydown={handleKeydown}
 						/>
 						<kbd class="kbd kbd-sm max-sm:hidden">Esc</kbd>
@@ -236,7 +250,7 @@
 							class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start hover:bg-base-200"
 							onclick={(event) => {
 								query = earlier;
-								search();
+								search(true);
 								event.currentTarget.closest('dialog')?.querySelector('input')?.focus();
 							}}
 						>
@@ -245,7 +259,18 @@
 						</button>
 					{/each}
 				{/if}
-				{#if failed}
+				{#if waiting}
+					<div class="px-4 py-8 text-center">
+						<button
+							type="button"
+							class="btn h-auto max-w-full py-2 btn-outline"
+							onmousedown={(event) => event.preventDefault()}
+							onclick={() => search(true)}
+						>
+							{$t('search.search_places_for', { values: { query: term } })}
+						</button>
+					</div>
+				{:else if failed}
 					<p class="px-4 py-8 text-center text-error" role="alert">{failed}</p>
 				{:else if nothing}
 					<div class="px-4 py-8 text-center" role="status">

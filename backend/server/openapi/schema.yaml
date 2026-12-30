@@ -18007,6 +18007,14 @@ components:
         google_maps:
           type: boolean
           description: Whether the server has a Google Maps key.
+        photon:
+          type: boolean
+          description: Whether Photon handles place search and reverse geocoding.
+        search_as_you_type:
+          type: boolean
+          description: 'Whether apps may search for places at every pause in typing.
+            If not, search when asked to: the server uses OpenStreetMap''s public
+            search, which does not allow more.'
         strava:
           type: object
           additionalProperties: {}
@@ -18024,6 +18032,8 @@ components:
       - endurain
       - google_maps
       - immich
+      - photon
+      - search_as_you_type
       - strava
       - wanderer
     IntegrationTestResult:
@@ -21377,10 +21387,14 @@ components:
         addresstype:
           type: string
           nullable: true
+        osm_id:
+          type: string
+          nullable: true
+          description: The OpenStreetMap object, e.g. `way/5013364`.
         provider:
           type: string
           nullable: true
-          description: '`google` or `osm`.'
+          description: '`google`, `osm` or `photon`.'
         powered_by:
           type: string
           nullable: true
@@ -21394,6 +21408,7 @@ components:
       - lat
       - lon
       - name
+      - osm_id
       - phone_number
       - photos
       - place_id

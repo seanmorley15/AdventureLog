@@ -7,11 +7,17 @@ import {
 	placeFromSearchParams,
 	placeMapUrl,
 	placeToQuickAddPayload,
+	providerLabel,
 	quickAddLocation,
 	quickAddLodging,
 	recommendationToQuickAddPayload,
 	viewAround
 } from './places';
+
+it('credits OpenStreetMap for both Photon and Nominatim', () => {
+	expect(providerLabel('photon')).toBe('Photon (OpenStreetMap)');
+	expect(providerLabel('osm')).toBe('OpenStreetMap');
+});
 
 const place = {
 	id: 'p1',

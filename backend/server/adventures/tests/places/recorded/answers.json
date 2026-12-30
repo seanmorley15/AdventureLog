@@ -31,6 +31,7 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     },
@@ -56,6 +57,7 @@
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     },
@@ -79,6 +81,7 @@
      "review_count": 8000,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     },
@@ -102,6 +105,7 @@
      "review_count": 12,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     }
@@ -151,6 +155,7 @@
      "review_count": 200,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     }
@@ -215,6 +220,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     },
@@ -236,6 +242,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -257,6 +264,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "house",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -278,6 +286,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     }
@@ -342,6 +351,7 @@
      "review_count": 5,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     },
@@ -363,6 +373,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "tourism",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -384,6 +395,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -405,6 +417,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "house",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -426,6 +439,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     }
@@ -488,6 +502,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "tourism",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -509,6 +524,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -530,6 +546,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "house",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -551,6 +568,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     }
@@ -613,6 +631,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "tourism",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -634,6 +653,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -655,6 +675,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "house",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -676,6 +697,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     }
@@ -747,6 +769,7 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     },
@@ -772,6 +795,7 @@
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     },
@@ -795,6 +819,7 @@
      "review_count": 8000,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     },
@@ -818,6 +843,7 @@
      "review_count": 12,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     }
@@ -880,6 +906,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "tourism",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -901,6 +928,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -922,6 +950,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "house",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -943,6 +972,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     }
@@ -992,6 +1022,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "tourism",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -1013,6 +1044,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -1034,6 +1066,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "house",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -1055,6 +1088,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     }
@@ -1117,6 +1151,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "tourism",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -1138,6 +1173,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -1159,6 +1195,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "house",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -1180,6 +1217,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     }
@@ -1485,6 +1523,7 @@
      "/api/places/photo/?name=places%2FgLouvreAt%2Fphotos%2Fp1&size=800"
     ],
     "addresstype": null,
+    "osm_id": null,
     "provider": "google",
     "powered_by": "google"
    }
@@ -1587,6 +1626,7 @@
      "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
     ],
     "addresstype": null,
+    "osm_id": null,
     "provider": "google",
     "powered_by": "google"
    }
@@ -1706,6 +1746,7 @@
      "/api/places/photo/?name=places%2FgPyramid%2Fphotos%2Fp0&size=800"
     ],
     "addresstype": null,
+    "osm_id": null,
     "provider": "google",
     "powered_by": "google"
    }
@@ -1804,6 +1845,7 @@
      "/api/places/photo/?name=places%2FgLouvreAt%2Fphotos%2Fp1&size=800"
     ],
     "addresstype": null,
+    "osm_id": null,
     "provider": "google",
     "powered_by": "google"
    }
@@ -1897,6 +1939,7 @@
     "review_count": null,
     "photos": [],
     "addresstype": "tourism",
+    "osm_id": null,
     "provider": "osm",
     "powered_by": "nominatim"
    }
@@ -1956,6 +1999,7 @@
     "review_count": null,
     "photos": [],
     "addresstype": "tourism",
+    "osm_id": null,
     "provider": "osm",
     "powered_by": "nominatim"
    }
@@ -2032,6 +2076,7 @@
     "review_count": null,
     "photos": [],
     "addresstype": "tourism",
+    "osm_id": null,
     "provider": "osm",
     "powered_by": "nominatim"
    }
@@ -6125,6 +6170,7 @@
      "review_count": 200,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     },
@@ -6148,6 +6194,7 @@
      "review_count": 200,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     }
@@ -6212,6 +6259,7 @@
      "review_count": 200,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     },
@@ -6235,6 +6283,7 @@
      "review_count": 200,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     },
@@ -6258,6 +6307,7 @@
      "review_count": 200,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     }
@@ -6307,6 +6357,7 @@
      "review_count": 2,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "google",
      "powered_by": "google"
     },
@@ -6328,6 +6379,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "tourism",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -6349,6 +6401,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -6370,6 +6423,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "house",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -6391,6 +6445,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     }
@@ -6453,6 +6508,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "tourism",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -6474,6 +6530,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -6495,6 +6552,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": "house",
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     },
@@ -6516,6 +6574,7 @@
      "review_count": null,
      "photos": [],
      "addresstype": null,
+     "osm_id": null,
      "provider": "osm",
      "powered_by": "nominatim"
     }
@@ -6594,6 +6653,7 @@
      "/api/places/photo/?name=places%2FgLouvreAt%2Fphotos%2Fp1&size=800"
     ],
     "addresstype": null,
+    "osm_id": null,
     "provider": "google",
     "powered_by": "google"
    }
@@ -6687,6 +6747,7 @@
     "review_count": null,
     "photos": [],
     "addresstype": "tourism",
+    "osm_id": null,
     "provider": "osm",
     "powered_by": "nominatim"
    }
@@ -6768,6 +6829,7 @@
      "/api/places/photo/?name=places%2FgLouvreAt%2Fphotos%2Fp1&size=800"
     ],
     "addresstype": null,
+    "osm_id": null,
     "provider": "google",
     "powered_by": "google"
    }
@@ -6861,6 +6923,7 @@
     "review_count": null,
     "photos": [],
     "addresstype": "tourism",
+    "osm_id": null,
     "provider": "osm",
     "powered_by": "nominatim"
    }
@@ -6980,6 +7043,7 @@
      "/api/places/photo/?name=places%2FgPyramid%2Fphotos%2Fp0&size=800"
     ],
     "addresstype": null,
+    "osm_id": null,
     "provider": "google",
     "powered_by": "google"
    }
@@ -9375,6 +9439,7 @@
     "review_count": null,
     "photos": [],
     "addresstype": "tourism",
+    "osm_id": null,
     "provider": "osm",
     "powered_by": "nominatim"
    }

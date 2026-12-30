@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { run } from 'svelte/legacy';
 
-	import { createEventDispatcher, onMount, type Snippet } from 'svelte';
+	import { createEventDispatcher, onDestroy, type Snippet } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type { MapSearchMode, Pin, PlaceSearchResult } from '#lib/types.js';
-	import { searchPlaces } from '#lib/map/places.js';
+	import { PlaceSearch } from '#lib/map/place-search.svelte.js';
+	import SearchPlacesButton from '#lib/components/shared/SearchPlacesButton.svelte';
 	import DiceIcon from '~icons/mdi/dice-5';
 	import SearchIcon from '~icons/mdi/magnify';
 	import ClearIcon from '~icons/mdi/close';
@@ -16,8 +17,6 @@
 		mode?: MapSearchMode;
 		query?: string;
 		filteredPins?: Pin[];
-		isSearching?: boolean;
-		searchError?: string | null;
 		randomDisabled?: boolean;
 		/** What to look for and how far, in place of the search field. */
 		nearby: Snippet;
@@ -27,8 +26,6 @@
 		mode = 'my',
 		query = $bindable(''),
 		filteredPins = [],
-		isSearching = $bindable(false),
-		searchError = $bindable(null),
 		randomDisabled = false,
 		nearby
 	}: Props = $props();
@@ -41,10 +38,8 @@
 		random: void;
 	}>();
 
-	let placeResults: PlaceSearchResult[] = $state([]);
+	const search = new PlaceSearch();
 	let showDropdown = $state(false);
-	let searchTimeout: ReturnType<typeof setTimeout>;
-	let placeProvider: string | null = null;
 
 	const modes: {
 		id: MapSearchMode;
@@ -73,56 +68,26 @@
 	run(() => {
 		showDropdown = Boolean(
 			(mode === 'my' && myResults.length > 0 && query.trim().length > 0) ||
-			(mode === 'places' && (placeResults.length > 0 || isSearching || searchError))
+			(mode === 'places' &&
+				(search.waiting || search.searching || search.searched || search.results.length > 0))
 		);
 	});
 
 	function handleModeChange(newMode: MapSearchMode) {
 		if (newMode === mode) return;
-		placeResults = [];
-		searchError = null;
+		search.reset();
 		showDropdown = false;
 		dispatch('modeChange', newMode);
 	}
 
 	function handleInput() {
 		dispatch('queryChange', query);
-		if (mode !== 'places') {
-			placeResults = [];
-			searchError = null;
-			return;
-		}
-		clearTimeout(searchTimeout);
-		if (query.trim().length < 3) {
-			placeResults = [];
-			searchError = null;
-			isSearching = false;
-			return;
-		}
-		searchTimeout = setTimeout(runPlaceSearch, 300);
-	}
-
-	async function runPlaceSearch() {
-		const q = query.trim();
-		if (q.length < 3) return;
-		isSearching = true;
-		searchError = null;
-		try {
-			const meta = await searchPlaces(q);
-			placeResults = meta.results;
-			placeProvider = meta.provider_used || null;
-		} catch (err) {
-			placeResults = [];
-			searchError = err instanceof Error ? err.message : $t('map.search_error');
-		} finally {
-			isSearching = false;
-		}
+		if (mode === 'places') search.type(query);
 	}
 
 	function clearQuery() {
 		query = '';
-		placeResults = [];
-		searchError = null;
+		search.reset();
 		dispatch('queryChange', '');
 	}
 
@@ -137,7 +102,7 @@
 		dispatch('selectPlace', { place });
 	}
 
-	onMount(() => () => clearTimeout(searchTimeout));
+	onDestroy(() => search.reset());
 </script>
 
 <div class="flex flex-col gap-1.5 sm:gap-2 w-full min-w-0">
@@ -180,8 +145,12 @@
 							: $t('map.search_places_placeholder')}
 						bind:value={query}
 						oninput={handleInput}
+						onkeydown={(event) => {
+							if (mode === 'places') search.enter(event, query);
+						}}
+						enterkeyhint="search"
 						onfocus={() => {
-							if (mode === 'places' && placeResults.length) showDropdown = true;
+							if (mode === 'places' && search.results.length) showDropdown = true;
 						}}
 					/>
 					{#if query}
@@ -213,17 +182,19 @@
 								</li>
 							{/each}
 						{:else if mode === 'places'}
-							{#if isSearching}
+							{#if search.waiting}
+								<li><SearchPlacesButton {search} /></li>
+							{:else if search.searching}
 								<li class="px-3 py-2 text-sm text-base-content/70">
 									<span class="loading loading-spinner loading-xs"></span>
 									{$t('map.searching')}
 								</li>
-							{:else if searchError}
-								<li class="px-3 py-2 text-sm text-error">{searchError}</li>
-							{:else if placeResults.length === 0 && query.trim().length >= 3}
+							{:else if search.error}
+								<li class="px-3 py-2 text-sm text-error">{search.error}</li>
+							{:else if search.searched && search.results.length === 0}
 								<li class="px-3 py-2 text-sm text-base-content/70">{$t('map.no_results')}</li>
 							{:else}
-								{#each placeResults as place (place.id)}
+								{#each search.results as place (place.id)}
 									<li>
 										<button type="button" onclick={() => selectPlace(place)}>
 											<div class="flex flex-col items-start min-w-0">

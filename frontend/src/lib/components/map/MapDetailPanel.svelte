@@ -18,7 +18,7 @@
 	import DuplicateLocationPrompt from '#lib/components/locations/DuplicateLocationPrompt.svelte';
 	import type { ImagePinProperties } from '#lib/map/imagePins.js';
 	import { getImagePinNavigationUrl, getImagePinParentTypeKey } from '#lib/map/imagePins.js';
-	import { formatProviderLabel } from '#lib/map/places.js';
+	import { providerLabel } from '#lib/map/places.js';
 	import ImageDisplayModal from '#lib/components/ImageDisplayModal.svelte';
 	import ImageFrame from '#lib/components/ImageFrame.svelte';
 	import { googleContentImage } from '#lib/images.js';
@@ -224,9 +224,9 @@
 					? recommendation?.description
 					: null
 	);
-	let providerLabel = $derived(
+	let poweredBy = $derived(
 		selectionKind === 'place'
-			? formatProviderLabel(place?.provider || place?.powered_by)
+			? providerLabel(place?.provider || place?.powered_by)
 			: selectionKind === 'recommendation' && recommendation
 				? recommendation.source === 'google'
 					? 'Google Maps'
@@ -640,9 +640,9 @@
 				{/if}
 			{/if}
 
-			{#if providerLabel}
+			{#if poweredBy}
 				<p class="text-xs text-base-content/70">
-					{$t('map.powered_by', { values: { provider: providerLabel } })}
+					{$t('map.powered_by', { values: { provider: poweredBy } })}
 				</p>
 			{/if}
 		</div>

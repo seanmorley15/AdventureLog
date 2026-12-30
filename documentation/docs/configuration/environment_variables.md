@@ -82,7 +82,7 @@ See [Caching](caching.md) for what is cached and how to use Redis.
 | `REDIS_URL`                  | With Redis | Redis connection URL when `CACHE_BACKEND=redis`.                                                                                                                                                                                                                                                                                | `redis://127.0.0.1:6379/0`                       |
 | `CACHE_KEY_PREFIX`           | No         | Prefix for cache keys. Set it if several apps share one cache server.                                                                                                                                                                                                                                                           | empty                                            |
 | `EXTERNAL_API_CACHE_TIMEOUT` | No         | Seconds that geocoding, places and similar lookups are cached.                                                                                                                                                                                                                                                                  | `86400`                                          |
-| `OSM_CACHE_TIMEOUT`          | No         | Seconds that OpenStreetMap lookups (Nominatim search and reverse geocoding, Overpass recommendations) are cached. Google Maps results are never cached, as Google's terms require.                                                                                                                                              | `86400`                                          |
+| `OSM_CACHE_TIMEOUT`          | No         | Seconds that OpenStreetMap lookups (Nominatim or Photon search and reverse geocoding, Overpass recommendations) are cached. Google Maps results are never cached, as Google's terms require.                                                                                                                                              | `86400`                                          |
 | `PDF_MAP_TILES`              | No         | Draw map tiles into exported PDFs (the Trip Book and Field Guide). Set to `false` to never contact a tile server; the maps are then drawn without a basemap.                                                                                                                                                                    | `true`                                           |
 | `PDF_MAP_TILE_URL`           | No         | The tile server for PDF maps, with `{z}`, `{x}` and `{y}`. An `@2x` in the URL is read as retina tiles. The default is the OpenStreetMap tile server, whose [usage policy](https://operations.osmfoundation.org/policies/tiles/) is for light use: point this at your own or a paid tile server if you export many large trips. | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` |
 | `PDF_MAP_ATTRIBUTION`        | No         | The credit printed in the corner of each PDF map. Match it to your tile server.                                                                                                                                                                                                                                                 | `© OpenStreetMap contributors`                   |
@@ -94,10 +94,28 @@ See [Caching](caching.md) for what is cached and how to use Redis.
 | -------- | -------- | ----------- | ------- |
 | `NOMINATIM_BASE_URL` | No | Base HTTP(S) URL of a Nominatim instance. AdventureLog appends `/search` for place search and `/reverse` for reverse geocoding. The base URL can include a path prefix. | `https://nominatim.openstreetmap.org` |
 | `OVERPASS_URL` | No | Full HTTP(S) interpreter URL used for nearby recommendations. When configured, AdventureLog uses that endpoint exclusively. | `https://overpass-api.de/api/interpreter`, with public mirror fallbacks |
+| `PHOTON_URL` | No | Base HTTP(S) URL of a [Photon server](#photon), used for place search and reverse geocoding instead of Nominatim and Google. | empty (off) |
+| `PHOTON_API_KEY` | No | Sent to the Photon server in the `X-Api-Key` header. Requires an HTTPS `PHOTON_URL`. | empty |
 
 Set these in the backend environment (`.env` for Standard Deployment or `.env.advanced` for Advanced Deployment). The backend must be able to resolve and reach the configured hosts. Unset or empty values select the public defaults. Cached results are scoped to the endpoint configuration.
 
-These settings only affect OpenStreetMap lookups. Basemaps and Google Maps provider selection are configured separately.
+With the public Nominatim server, places are searched for when you press Enter or the search button, because its [usage policy](https://operations.osmfoundation.org/policies/nominatim/) forbids searching as you type. With your own Nominatim server, Photon or a Google Maps key, results appear as you type.
+
+Basemaps are configured separately.
+
+### Photon
+
+[Photon](https://github.com/komoot/photon) is a search engine for OpenStreetMap that finds places as you type and forgives typos. Run your own, or use a hosted server you trust: it receives what people search for and the coordinates of the points they open or save.
+
+```env
+PHOTON_URL=http://photon:2322
+```
+
+AdventureLog appends `/api` for place search and `/reverse` for reverse geocoding, so the base URL can include a path prefix. Use the final address, as redirects are not followed.
+
+While `PHOTON_URL` is set, these two lookups go only to Photon, even if it is unavailable or a Google Maps key is set. Recommendations, place details and basemaps are not affected.
+
+Photon tells what is nearest to a point. In empty country close to a border, that can be on the other side.
 
 ## Registration and authentication
 

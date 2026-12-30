@@ -6041,6 +6041,10 @@ export interface components {
             };
             /** @description Whether the server has a Google Maps key. */
             google_maps: boolean;
+            /** @description Whether Photon handles place search and reverse geocoding. */
+            photon: boolean;
+            /** @description Whether apps may search for places at every pause in typing. If not, search when asked to: the server uses OpenStreetMap's public search, which does not allow more. */
+            search_as_you_type: boolean;
             /** @description `{global, user}`: the server can use Strava; you connected it. */
             strava: {
                 [key: string]: unknown;
@@ -7439,7 +7443,9 @@ export interface components {
             /** @description Photo addresses on this server (`/api/places/photo/?...`); the Google key is never included. */
             photos: string[];
             addresstype: string | null;
-            /** @description `google` or `osm`. */
+            /** @description The OpenStreetMap object, e.g. `way/5013364`. */
+            osm_id: string | null;
+            /** @description `google`, `osm` or `photon`. */
             provider: string | null;
             powered_by: string | null;
         };

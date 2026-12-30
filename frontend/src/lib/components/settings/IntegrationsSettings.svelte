@@ -29,6 +29,7 @@
 		user: User;
 		immichIntegration?: ImmichIntegration | null;
 		googleMapsEnabled?: boolean;
+		photonEnabled?: boolean;
 		stravaGlobalEnabled?: boolean;
 		stravaUserEnabled?: boolean;
 		wandererEnabled?: boolean;
@@ -41,6 +42,7 @@
 		user,
 		immichIntegration = $bindable(null),
 		googleMapsEnabled = $bindable(false),
+		photonEnabled = false,
 		stravaGlobalEnabled = $bindable(false),
 		stravaUserEnabled = $bindable(false),
 		wandererEnabled = $bindable(false),
@@ -577,8 +579,15 @@
 				<li class="flex items-start gap-3">
 					<Icon class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
 					<div class="min-w-0">
-						<p class="font-medium">{$t(integration.nameKey)}</p>
-						<p class="text-sm text-base-content/70">{$t(integration.descriptionKey)}</p>
+						{#if photonEnabled && integration.id === 'nominatim'}
+							<p class="font-medium">Photon (OpenStreetMap)</p>
+							<p class="text-sm text-base-content/70">
+								{$t('settings.integrations_hub.builtin.photon_desc')}
+							</p>
+						{:else}
+							<p class="font-medium">{$t(integration.nameKey)}</p>
+							<p class="text-sm text-base-content/70">{$t(integration.descriptionKey)}</p>
+						{/if}
 					</div>
 				</li>
 			{/each}

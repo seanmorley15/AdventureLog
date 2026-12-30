@@ -2,7 +2,9 @@
 <script lang="ts">
 	import { onDestroy, type Component, type Snippet } from 'svelte';
 	import { t } from 'svelte-i18n';
-	import { providerLabel, searchPlaces } from '#lib/map/places.js';
+	import { MIN_PLACE_QUERY, PlaceSearch } from '#lib/map/place-search.svelte.js';
+	import { providerLabel } from '#lib/map/places.js';
+	import SearchPlacesButton from './SearchPlacesButton.svelte';
 	import type { PlaceSearchResult } from '#lib/types.js';
 	import SearchIcon from '~icons/mdi/magnify';
 	import ClearIcon from '~icons/mdi/close';
@@ -45,64 +47,23 @@
 		empty
 	}: Props = $props();
 
-	let results: PlaceSearchResult[] = $state([]);
-	let provider: string | null = $state(null);
-	let searching = $state(false);
-	let timer: ReturnType<typeof setTimeout>;
-	// Only the latest search may fill the list.
-	let latest = 0;
-
-	function reset() {
-		clearTimeout(timer);
-		latest++;
-		searching = false;
-		results = [];
-	}
-
-	function handleInput() {
-		clearTimeout(timer);
-		timer = setTimeout(search, 300);
-	}
-
-	function handleKeydown(event: KeyboardEvent) {
-		// Enter also confirms a word in Chinese or Japanese input.
-		if (event.key !== 'Enter' || event.isComposing) return;
-		// Not the form around it.
-		event.preventDefault();
-		void search();
-	}
-
-	async function search() {
-		clearTimeout(timer);
-		const text = value.trim();
-		if (text.length < 3) return reset();
-		const mine = ++latest;
-		searching = true;
-		try {
-			const found = await searchPlaces(query(text));
-			if (mine !== latest) return;
-			results = found.results;
-			provider = providerLabel(found.provider_used);
-		} catch (error) {
-			console.error('Search error:', error);
-			if (mine === latest) results = [];
-		} finally {
-			if (mine === latest) searching = false;
-		}
-	}
+	const search = new PlaceSearch();
+	// What was typed is long enough, not what is made of it ("J Airport").
+	const wanted = $derived(value.trim().length < MIN_PLACE_QUERY ? '' : query(value.trim()));
+	const provider = $derived(providerLabel(search.provider));
 
 	function pick(place: PlaceSearchResult) {
-		reset();
+		search.reset();
 		onpick(place, value);
 	}
 
 	// Moving on to another field keeps the text as typed.
 	function handleFocusOut(event: FocusEvent) {
 		const next = event.relatedTarget as Node | null;
-		if (next && !(event.currentTarget as HTMLElement).contains(next)) reset();
+		if (next && !(event.currentTarget as HTMLElement).contains(next)) search.reset();
 	}
 
-	onDestroy(reset);
+	onDestroy(() => search.reset());
 </script>
 
 <div onfocusout={handleFocusOut}>
@@ -113,15 +74,16 @@
 			type="text"
 			{id}
 			bind:value
-			oninput={handleInput}
-			onkeydown={handleKeydown}
+			oninput={() => search.type(wanted)}
+			onkeydown={(event) => search.enter(event, wanted)}
+			enterkeyhint="search"
 			autocomplete="off"
 			maxlength="200"
 			aria-label={label}
 			{placeholder}
 			class="min-w-0"
 		/>
-		{#if searching || busy}
+		{#if search.searching || busy}
 			<span class="loading loading-spinner loading-sm shrink-0"></span>
 		{:else if value}
 			<button
@@ -129,7 +91,7 @@
 				class="btn btn-ghost btn-square btn-xs"
 				aria-label={$t('adventures.clear')}
 				onclick={() => {
-					reset();
+					search.reset();
 					onclear();
 				}}
 			>
@@ -148,9 +110,13 @@
 		{/if}
 	</label>
 
-	{#if results.length > 0}
+	{#if search.waiting}
+		<div class="mt-2"><SearchPlacesButton {search} /></div>
+	{:else if search.error}
+		<p class="mt-2 text-sm text-error" role="alert">{search.error}</p>
+	{:else if search.results.length > 0}
 		<ul class="mt-2 max-h-72 divide-y divide-base-300/60 overflow-y-auto sm:max-h-80">
-			{#each results as result, index (index)}
+			{#each search.results as result, index (index)}
 				<li>
 					<button
 						type="button"
@@ -173,6 +139,8 @@
 			{/each}
 		</ul>
 		{#if provider}<p class="mt-2 text-xs text-base-content/70">{provider}</p>{/if}
+	{:else if search.searched}
+		<p class="mt-2 text-sm text-base-content/70" role="status">{$t('map.no_results')}</p>
 	{:else}
 		{@render empty?.()}
 	{/if}

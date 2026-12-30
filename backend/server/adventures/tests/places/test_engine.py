@@ -26,9 +26,8 @@ class EngineTestCase(SimpleTestCase):
             )
             for name in ('first', 'second')
         )
-        patcher = patch.object(engine, 'active_sources', return_value=[self.first, self.second])
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for chosen in ('active_sources', 'geocoders'):
+            self.enterContext(patch.object(engine, chosen, return_value=[self.first, self.second]))
 
 
 class NearbyTests(EngineTestCase):

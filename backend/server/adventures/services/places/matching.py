@@ -4,7 +4,7 @@ import re
 import unicodedata
 from dataclasses import fields
 from difflib import SequenceMatcher
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from adventures.services.places.model import Place
 from core.geo import distance_km
@@ -13,6 +13,14 @@ SAME_PLACE_KM = 0.075
 NAME_RATIO = 0.82
 # How far the middle of a large place (a park) can be from the spot in it that was clicked.
 LARGE_PLACE_KM = 1
+
+_COORDINATES = re.compile(r'\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*')
+
+
+def coordinates(text: str) -> Optional[Tuple[float, float]]:
+    """The latitude and longitude, when that is all the text holds."""
+    found = _COORDINATES.fullmatch(text)
+    return (float(found[1]), float(found[2])) if found else None
 
 
 def normalize_name(name: Optional[str]) -> str:

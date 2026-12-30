@@ -49,6 +49,7 @@ export function toPlaceResult(result: Record<string, unknown>): PlaceSearchResul
 export function providerLabel(provider?: string | null): string | null {
 	const known: Record<string, string> = {
 		google: 'Google Maps',
+		photon: 'Photon (OpenStreetMap)',
 		osm: 'OpenStreetMap',
 		nominatim: 'OpenStreetMap',
 		mixed: 'Google Maps + OpenStreetMap',
@@ -522,17 +523,6 @@ export async function refetchPins(): Promise<import('#lib/types.js').Pin[]> {
 	const response = await fetch('/api/locations/pins/');
 	if (!response.ok) return [];
 	return response.json();
-}
-
-export function formatProviderLabel(provider?: string | null): string | null {
-	const normalized = (provider || '').trim().toLowerCase();
-	if (!normalized) return null;
-	if (normalized === 'google') return 'Google Maps';
-	if (normalized === 'osm' || normalized === 'nominatim') return 'OpenStreetMap';
-	if (normalized === 'mixed') return 'Google Maps + OpenStreetMap';
-	if (normalized === 'google+wikipedia') return 'Google Maps + Wikipedia';
-	if (normalized === 'wikipedia') return 'Wikipedia';
-	return provider || null;
 }
 
 /** A /map link that flies to a searched place and opens it, even when /map is already showing. */

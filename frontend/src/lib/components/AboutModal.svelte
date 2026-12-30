@@ -106,14 +106,22 @@
 {#snippet attributions()}
 	{#if integrations}
 		{@const google = integrations.google_maps}
+		{@const photon = integrations.photon}
 		{$t('about.nominatim_1')}
 		<a
-			href={google
-				? 'https://developers.google.com/maps/terms'
-				: 'https://operations.osmfoundation.org/policies/nominatim/'}
+			href={photon
+				? 'https://github.com/komoot/photon'
+				: google
+					? 'https://developers.google.com/maps/terms'
+					: 'https://operations.osmfoundation.org/policies/nominatim/'}
 			target="_blank"
 			rel="noopener noreferrer"
-			class="link link-primary">{google ? 'Google Maps Platform' : 'OpenStreetMap Nominatim'}</a
+			class="link link-primary"
+			>{photon
+				? 'Photon (OpenStreetMap)'
+				: google
+					? 'Google Maps Platform'
+					: 'OpenStreetMap Nominatim'}</a
 		>.
 	{:else}
 		{$t('about.generic_attributions')}

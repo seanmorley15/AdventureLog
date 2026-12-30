@@ -48,7 +48,7 @@
 
 	// Component state
 	let immichIntegration: boolean = $state(false);
-	let googleMaps: boolean = $state(false);
+	let googlePhotos: boolean = $state(false);
 	let copyImmichLocally: boolean = $state(false);
 	let importInProgress: boolean = $state(false);
 
@@ -79,7 +79,8 @@
 			if (res.ok) {
 				const data = await res.json();
 
-				googleMaps = Boolean(data.google_maps);
+				// Google photos are found by searching places, which Photon takes over where it is set.
+				googlePhotos = Boolean(data.google_maps && !data.photon);
 
 				// Check Immich integration
 				const immich = parseImmichIntegration(data.immich);
@@ -106,7 +107,7 @@
 			{contentType}
 			defaultSearchTerm={itemName}
 			{immichIntegration}
-			placePhotoSearch={googleMaps && (contentType === 'location' || contentType === 'lodging')}
+			placePhotoSearch={googlePhotos && (contentType === 'location' || contentType === 'lodging')}
 			{copyImmichLocally}
 			{defaultDate}
 			on:imagesUpdated={handleImagesUpdated}

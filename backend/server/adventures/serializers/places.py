@@ -50,7 +50,8 @@ class PlaceSearchResultSerializer(serializers.Serializer):
         help_text='Photo addresses on this server (`/api/places/photo/?...`); the Google key is never included.',
     )
     addresstype = serializers.CharField(allow_null=True)
-    provider = serializers.CharField(source='source', allow_null=True, help_text='`google` or `osm`.')
+    osm_id = serializers.CharField(allow_null=True, help_text='The OpenStreetMap object, e.g. `way/5013364`.')
+    provider = serializers.CharField(source='source', allow_null=True, help_text='`google`, `osm` or `photon`.')
     powered_by = serializers.CharField(allow_null=True)
 
 

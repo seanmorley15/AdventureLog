@@ -642,6 +642,7 @@
 					<IntegrationsSettings
 						{user}
 						googleMapsEnabled={loaded.googleMapsEnabled}
+						photonEnabled={loaded.photonEnabled}
 						stravaGlobalEnabled={loaded.stravaGlobalEnabled}
 						bind:immichIntegration
 						bind:stravaUserEnabled
