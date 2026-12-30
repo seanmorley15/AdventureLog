@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock, patch
 
 import requests
+from django.conf import settings
 from django.core.cache import cache
 from django.test import SimpleTestCase
 
@@ -36,7 +37,7 @@ class FetchSummaryTests(SimpleTestCase):
         self.assertEqual(
             get.call_args.args[0], 'https://en.wikipedia.org/api/rest_v1/page/summary/Paris%2C%20France'
         )
-        self.assertEqual(get.call_args.kwargs['headers'], {'User-Agent': 'AdventureLog Server'})
+        self.assertEqual(get.call_args.kwargs['headers'], {'User-Agent': settings.EXTERNAL_USER_AGENT})
         self.assertEqual(get.call_args.kwargs['timeout'], (2, 5))
 
     def test_a_regional_language_tag_uses_the_primary_language_site(self):
@@ -94,7 +95,7 @@ class WikipediaClientTests(SimpleTestCase):
         headers = self.client_under_test.get_headers('fr')
         self.assertEqual(headers['Accept-Language'], 'fr')
         self.assertEqual(headers['Accept'], 'application/json')
-        self.assertTrue(headers['User-Agent'].startswith('AdventureLog/'))
+        self.assertEqual(headers['User-Agent'], settings.EXTERNAL_USER_AGENT)
 
     def test_no_term_means_no_candidates_and_no_request(self):
         with patch('requests.get') as get:

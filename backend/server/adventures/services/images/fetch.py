@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import List
 
 import requests
+from django.conf import settings
 from django.core.files.base import ContentFile
 from django.contrib.contenttypes.models import ContentType
 
@@ -49,7 +50,7 @@ def download_remote_image(image_url: str, max_redirects: int = 3, timeout: int =
     if not safe:
         raise ValueError(result)
 
-    headers = {"User-Agent": "AdventureLog/1.0 (Image Import)"}
+    headers = {"User-Agent": settings.EXTERNAL_USER_AGENT}
     session = public_session()
     try:
         return _download(session, image_url, headers, max_redirects, timeout)

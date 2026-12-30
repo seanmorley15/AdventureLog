@@ -56,3 +56,24 @@ class OverpassMirrorTests(SimpleTestCase):
         self.assertTrue(result.error)
         post.assert_called_once()
         self.assertEqual(post.call_args.args[0], 'http://overpass:8080/api/interpreter')
+
+    @override_settings(OVERPASS_URL='https://SECRET@host.example/v1/SECRET/interpreter?key=SECRET')
+    def test_logs_name_the_host_and_failure_but_never_the_address(self):
+        address = 'https://SECRET@host.example/v1/SECRET/interpreter?key=SECRET'
+        unreadable = MagicMock(status_code=200)
+        unreadable.json.side_effect = ValueError(address)
+        cases = [
+            ('500', {'return_value': MagicMock(status_code=500, text=address)}),
+            ('ReadTimeout', {'side_effect': requests.exceptions.ReadTimeout(address)}),
+            ('400', {'return_value': MagicMock(status_code=400, text=address)}),
+            ('Invalid JSON', {'return_value': unreadable}),
+        ]
+        for expected, post in cases:
+            with self.subTest(expected):
+                osm._mirror_unavailable_until.clear()
+                with patch.object(osm.requests, 'post', **post), self.assertLogs(osm.logger) as logs:
+                    osm.execute_overpass_query(f'q-{expected}')
+                output = '\n'.join(logs.output)
+                self.assertIn('host.example', output)
+                self.assertIn(expected, output)
+                self.assertNotIn('SECRET', output)

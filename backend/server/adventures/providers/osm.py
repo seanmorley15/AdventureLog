@@ -9,5 +9,5 @@ def nominatim_url(operation: str) -> str:
 
 
 def endpoint_cache_key(*urls: str) -> str:
-    # The cache normalizes case and punctuation, which can distinguish URL paths and ports.
+    # Hashed because an address can hold an API key, and its letter case matters.
     return hashlib.sha256(repr(urls).encode()).hexdigest()

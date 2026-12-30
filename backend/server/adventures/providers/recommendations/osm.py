@@ -1,4 +1,5 @@
 from typing import Dict, List
+from urllib.parse import urlsplit
 
 import logging
 import time
@@ -53,9 +54,11 @@ def execute_overpass_query(query: str, timeout: int = 12, max_mirrors: int = len
         remaining = deadline - time.monotonic()
         if remaining <= 0.5:
             break
+        # Only the host is ever logged: hosted services carry the API key in the rest of the address.
+        host = urlsplit(url).hostname
         try:
             headers = {
-                "User-Agent": "AdventureLog/1.0 (Overpass request)",
+                "User-Agent": settings.EXTERNAL_USER_AGENT,
                 "Accept": "application/json",
             }
             # Send the query as a form field named 'data' which Overpass accepts
@@ -63,28 +66,24 @@ def execute_overpass_query(query: str, timeout: int = 12, max_mirrors: int = len
                 url, data={"data": query}, timeout=(min(CONNECT_TIMEOUT, remaining), remaining), headers=headers
             )
             if response.status_code == 429 or response.status_code >= 500:
-                last_error = f"{response.status_code} from {url}"
+                last_error = f"{response.status_code} from {host}"
                 _mark_down(url)
                 continue
             if response.status_code != 200:
-                last_error = f"{response.status_code} from {url}"
-                logger.warning(
-                    "Overpass server %s returned status %s: %s",
-                    url,
-                    response.status_code,
-                    response.text[:1024],
-                )
+                last_error = f"{response.status_code} from {host}"
+                # Not the body: a server may echo the address back.
+                logger.warning("Overpass server %s returned status %s", host, response.status_code)
                 continue
             try:
                 data = response.json() or {}
             except ValueError:
-                logger.warning("Invalid JSON from Overpass server %s", url)
+                logger.warning("Invalid JSON from Overpass server %s", host)
                 return ProviderResult(error="Invalid OpenStreetMap response")
             _mirror_unavailable_until.pop(url, None)
             return ProviderResult(data=data)
 
         except requests.exceptions.RequestException as e:
-            last_error = str(e)
+            last_error = f"{type(e).__name__} from {host}"
             _mark_down(url)
             continue
 

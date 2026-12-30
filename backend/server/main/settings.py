@@ -702,6 +702,8 @@ MOBILE_AUTH_HANDOFF_SECONDS = 10 * 60  # how long the browser has to finish sign
 MOBILE_AUTH_CODE_SECONDS = 60  # how long the app has to redeem the code
 
 ADVENTURELOG_RELEASE_VERSION = 'v0.14.1'
+# Wikimedia limits clients that give no contact address. The project's own, never the operator's or a user's.
+EXTERNAL_USER_AGENT = f'AdventureLog/{ADVENTURELOG_RELEASE_VERSION} (https://adventurelog.app)'
 
 # https://github.com/dr5hn/countries-states-cities-database/tags
 COUNTRY_REGION_JSON_VERSION = 'v5.2.0'

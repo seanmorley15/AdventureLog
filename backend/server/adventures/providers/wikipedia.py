@@ -62,7 +62,7 @@ def _fetch_summary_uncached(query: str, language: str) -> Optional[str]:
             url = f"https://{language}.wikipedia.org/api/rest_v1/page/summary/{encoded_query}"
             response = requests.get(
                 url,
-                headers={"User-Agent": "AdventureLog Server"},
+                headers={"User-Agent": settings.EXTERNAL_USER_AGENT},
                 timeout=(2, 5),
             )
             if response.status_code != 200:
@@ -83,7 +83,7 @@ def _fetch_summary_uncached(query: str, language: str) -> Optional[str]:
 
 class WikipediaClient:
     BASE_HEADERS = {
-        'User-Agent': f'AdventureLog/{getattr(settings, "ADVENTURELOG_RELEASE_VERSION", "unknown")}'
+        'User-Agent': settings.EXTERNAL_USER_AGENT
     }
     DEFAULT_LANGUAGE = 'en'
     LANGUAGE_PATTERN = r'^[a-z0-9-]{2,12}$'

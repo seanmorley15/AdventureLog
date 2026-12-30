@@ -12,8 +12,8 @@ from core.cache import cached_provider
 OSM_CACHE_TIMEOUT = getattr(settings, 'OSM_CACHE_TIMEOUT', 60 * 60 * 24)
 
 
-def _headers(user_agent: str, language: Optional[str]) -> Dict[str, str]:
-    headers = {"User-Agent": user_agent}
+def _headers(language: Optional[str]) -> Dict[str, str]:
+    headers = {"User-Agent": settings.EXTERNAL_USER_AGENT}
     if language:
         headers["Accept-Language"] = language
     return headers
@@ -22,7 +22,7 @@ def _headers(user_agent: str, language: Optional[str]) -> Dict[str, str]:
 # Names come back in the requested language, so the language is part of the key.
 @cached_provider(
     'osm_search',
-    lambda query, limit=20, user_agent=None, language=None, **k: (
+    lambda query, limit=20, language=None, **k: (
         endpoint_cache_key(nominatim_url('search')), query, limit, language or '',
     ),
     OSM_CACHE_TIMEOUT,
@@ -30,10 +30,9 @@ def _headers(user_agent: str, language: Optional[str]) -> Dict[str, str]:
 def search_places(
     query: str,
     limit: int = 20,
-    user_agent: str = "AdventureLog Server",
     language: Optional[str] = None,
 ) -> ProviderResult[List[Dict]]:
-    headers = _headers(user_agent, language)
+    headers = _headers(language)
     params = {
         "q": query,
         "format": "jsonv2",

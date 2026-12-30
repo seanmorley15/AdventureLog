@@ -13,8 +13,9 @@ from core.net import is_resolvable
 # OpenStreetMap's usage policies ask clients to cache. One setting covers every OSM lookup.
 OSM_CACHE_TIMEOUT = getattr(settings, 'OSM_CACHE_TIMEOUT', 60 * 60 * 24)
 
-def _headers(user_agent: str, language: Optional[str]) -> Dict[str, str]:
-    headers = {"User-Agent": user_agent}
+
+def _headers(language: Optional[str]) -> Dict[str, str]:
+    headers = {"User-Agent": settings.EXTERNAL_USER_AGENT}
     if language:
         headers["Accept-Language"] = language
     return headers
@@ -23,7 +24,7 @@ def _headers(user_agent: str, language: Optional[str]) -> Dict[str, str]:
 @cached_provider(
     'osm_reverse',
     # Names come back in the requested language, so the language is part of the key.
-    lambda lat, lon, user_agent=None, language=None, **k: (
+    lambda lat, lon, language=None, **k: (
         endpoint_cache_key(nominatim_url('reverse')),
         coordinate_key(lat, 5),
         coordinate_key(lon, 5),
@@ -34,7 +35,6 @@ def _headers(user_agent: str, language: Optional[str]) -> Dict[str, str]:
 def reverse_geocode(
     lat: float,
     lon: float,
-    user_agent: str = "AdventureLog Server",
     language: Optional[str] = None,
 ) -> ProviderResult[Dict]:
     url = nominatim_url('reverse')
@@ -54,7 +54,7 @@ def reverse_geocode(
         "lat": lat,
         "lon": lon,
     }
-    headers = _headers(user_agent, language)
+    headers = _headers(language)
 
     try:
         response = requests.get(url, headers=headers, params=params, timeout=(1, 5))
