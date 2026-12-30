@@ -1,7 +1,7 @@
 import hashlib
 import logging
-import re
 from typing import Callable, Optional, TypeVar
+from urllib.parse import quote
 
 from django.conf import settings
 from django.core.cache import cache
@@ -13,16 +13,12 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar('T')
 
-# Memcached rejects whitespace and control characters. Keep keys URL/token-safe.
-_UNSAFE_CACHE_CHARS = re.compile(r'[^A-Za-z0-9._-]+')
-
 
 def build_cache_key(prefix: str, *parts: str) -> str:
-    sanitized_parts = [
-        _UNSAFE_CACHE_CHARS.sub('_', (part or '').strip().lower()).strip('_')
-        for part in parts
-    ]
-    normalized = ':'.join(part for part in sanitized_parts if part)
+    # Memcached rejects whitespace and control characters. Encoding rather than replacing them
+    # keeps different text, in any alphabet, on different keys.
+    encoded_parts = [quote((part or '').strip().lower(), safe='') for part in parts]
+    normalized = ':'.join(part for part in encoded_parts if part)
     key = f'{prefix}:{normalized}' if normalized else prefix
     if len(key) > 200:
         digest = hashlib.sha256(f'{prefix}:{normalized}'.encode()).hexdigest()

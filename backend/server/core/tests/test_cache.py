@@ -10,8 +10,13 @@ from core.cache import build_cache_key
 class ExternalCacheKeyTests(SimpleTestCase):
     def test_spaces_are_sanitized_for_memcached(self):
         key = build_cache_key('wikipedia_desc_v1', 'en', 'Acadia National Park')
-        self.assertEqual(key, 'wikipedia_desc_v1:en:acadia_national_park')
+        self.assertEqual(key, 'wikipedia_desc_v1:en:acadia%20national%20park')
         self.assertNotIn(' ', key)
+
+    def test_other_alphabets_and_accents_keep_their_own_keys(self):
+        keys = {build_cache_key('search', query) for query in ('東京', '京都', 'Москва')}
+        self.assertEqual(len(keys), 3)
+        self.assertNotEqual(build_cache_key('search', 'Köln'), build_cache_key('search', 'K ln'))
 
     def test_empty_parts_are_omitted(self):
         key = build_cache_key('wikipedia_summary_v1', 'en', '  ')
