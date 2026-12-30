@@ -22,6 +22,7 @@
 
 	import DeleteWarning from '../DeleteWarning.svelte';
 	import CardCarousel from '../CardCarousel.svelte';
+	import { mapPictureUrl } from '#lib/utils/mapPicture.js';
 	import Menu from '../shared/Menu.svelte';
 	import CardEndpoints from './parts/CardEndpoints.svelte';
 	import CardRating from './parts/CardRating.svelte';
@@ -51,7 +52,8 @@
 	let isWarningModalOpen: boolean = $state(false);
 
 	let TypeIcon = $derived(getLodgingTypeIcon(lodging.type));
-	let hasPhotos = $derived((lodging.images?.length ?? 0) > 0);
+	let map = $derived(mapPictureUrl('lodgings', lodging));
+	let hasMedia = $derived((lodging.images?.length ?? 0) > 0 || !!map);
 	let isOwnerOrCollaborator = $derived(
 		lodging.user == user?.uuid ||
 			!!(collection && user && collection.shared_with?.includes(user.uuid))
@@ -137,10 +139,10 @@
 	class="group card h-full flex flex-col rounded-box border border-base-300 bg-base-100 shadow-sm transition-shadow duration-300 hover:shadow-xl"
 	aria-label="lodging-card"
 >
-	<!-- No photos means no empty image block: the card opens straight on the details. -->
-	{#if hasPhotos}
+	<!-- Without photos or a spot on the map there is no empty image block: the card opens straight on the details. -->
+	{#if hasMedia}
 		<div class="relative overflow-hidden rounded-t-box">
-			<CardCarousel images={lodging.images} icon={TypeIcon} name={lodging.name} />
+			<CardCarousel images={lodging.images} icon={TypeIcon} name={lodging.name} {map} />
 			<div class="absolute end-2 top-2">
 				<CardVisibility visibility={lodging.is_public ? 'public' : 'private'} />
 			</div>
@@ -166,7 +168,7 @@
 			</div>
 
 			<div class="-me-1 -mt-1 flex shrink-0 items-center">
-				{#if !hasPhotos}
+				{#if !hasMedia}
 					<CardVisibility visibility={lodging.is_public ? 'public' : 'private'} onPhoto={false} />
 				{/if}
 				{#if canEdit}

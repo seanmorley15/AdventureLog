@@ -3,11 +3,13 @@ from rest_framework import viewsets
 from adventures.models import Transportation
 from adventures.serializers import TransportationSerializer
 from adventures.utils.query_optimization import media_prefetches
-from adventures.views.mixins import CollectionOwnedViewSetMixin
+from adventures.views.mixins import CollectionOwnedViewSetMixin, MapPictureMixin
 from core.sync import ClientIdsMixin, ConditionalWritesMixin
 
 
-class TransportationViewSet(ConditionalWritesMixin, ClientIdsMixin, CollectionOwnedViewSetMixin, viewsets.ModelViewSet):
+class TransportationViewSet(
+    ConditionalWritesMixin, ClientIdsMixin, MapPictureMixin, CollectionOwnedViewSetMixin, viewsets.ModelViewSet
+):
     """
     Flights, trains, drives and other journeys, on their own or in a collection.
 

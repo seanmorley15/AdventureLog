@@ -43,6 +43,7 @@
 	import RemoveStopConfirm from '../collections/RemoveStopConfirm.svelte';
 	import DeleteWarning from '../DeleteWarning.svelte';
 	import CardCarousel from '../CardCarousel.svelte';
+	import { mapPictureUrl } from '#lib/utils/mapPicture.js';
 	import Menu from '../shared/Menu.svelte';
 	import CardRating from './parts/CardRating.svelte';
 	import { ratedVisitCount, shownRating } from '#lib/rating.js';
@@ -461,7 +462,12 @@
 	aria-label="location-card"
 >
 	<div class="relative overflow-hidden rounded-t-box">
-		<CardCarousel images={adventure.images} icon={adventure.category?.icon} name={adventure.name} />
+		<CardCarousel
+			images={adventure.images}
+			icon={adventure.category?.icon}
+			name={adventure.name}
+			map={mapPictureUrl('locations', adventure)}
+		/>
 
 		<div class="absolute end-2 top-2">
 			<CardVisibility visibility={adventure.is_public ? 'public' : 'private'} />

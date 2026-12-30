@@ -86,7 +86,25 @@ See [Caching](caching.md) for what is cached and how to use Redis.
 | `PDF_MAP_TILES`              | No         | Draw map tiles into exported PDFs (the Trip Book and Field Guide). Set to `false` to never contact a tile server; the maps are then drawn without a basemap.                                                                                                                                                                    | `true`                                           |
 | `PDF_MAP_TILE_URL`           | No         | The tile server for PDF maps, with `{z}`, `{x}` and `{y}`. An `@2x` in the URL is read as retina tiles. The default is the OpenStreetMap tile server, whose [usage policy](https://operations.osmfoundation.org/policies/tiles/) is for light use: point this at your own or a paid tile server if you export many large trips. | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` |
 | `PDF_MAP_ATTRIBUTION`        | No         | The credit printed in the corner of each PDF map. Match it to your tile server.                                                                                                                                                                                                                                                 | `© OpenStreetMap contributors`                   |
+| `MAP_PICTURES`               | No         | Show a small map on locations, lodging and transportation that have no photo. The server draws it once per spot, in the background, and keeps it. Set to `false` to never contact a map server for it.                                                                                                                          | `true`                                           |
+| `MAP_PICTURE_SOURCE_URL`     | No         | Where the data of those maps comes from: the address of a map style (`style.json`) or a TileJSON file, with vector tiles in the OpenMapTiles or Protomaps layout. Only the server uses it, so it may contain an API key. See [Map pictures](#map-pictures).                                                                     | `https://tiles.openfreemap.org/planet`           |
 | `SESSION_CACHE_SECONDS`      | No         | How long a login session is kept in the cache before it is read from the database again.                                                                                                                                                                                                                                        | `300`                                            |
+
+## Map pictures
+
+A location, lodging or transportation with coordinates but no photo shows a small map of its surroundings (for transportation, where it arrives). Each map is drawn the first time someone looks at the item and takes a few seconds to appear, or longer when a whole page of items is new. With `MAP_PICTURES=false`, or while there is no map, they show a plain pattern instead.
+
+To draw the maps of everything you already have at once, set `MAP_PICTURE_SOURCE_URL` to a map source of your own (self-hosted, or a provider that allows it), then run:
+
+```bash
+docker compose exec app python3 manage.py draw_map_pictures
+```
+
+It skips maps that are already there, so you can stop it and run it again. It refuses to run with the default source, because the free OpenFreeMap server does not allow drawing many maps at once.
+
+The pictures are kept in the `map-pictures` folder of the media storage, at about 50 to 100 KB each. You can delete that folder at any time: the maps are drawn again when they are next looked at. Deleting an item does not delete its map, since other items at the same spot share it.
+
+The elevation lines come from the public [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Mapzen, whose [sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) are credited in the About window.
 
 ## OpenStreetMap lookup providers
 

@@ -61,6 +61,7 @@
 		"license": "Lizenziert unter der GPL-3.0-Lizenz.",
 		"message": "Hergestellt mit ❤️ in den Vereinigten Staaten von Amerika.",
 		"nominatim_1": "Ortssuche und Geokodierung werden bereitgestellt von",
+		"map_data": "Karten- und Höhendaten:",
 		"other_attributions": "Weitere Hinweise findest du in der README-Datei.",
 		"generic_attributions": "Melde dich bei AdventureLog an, um Zuschreibungen für aktivierte Integrationen und Dienste anzuzeigen.",
 		"close": "Schließen",

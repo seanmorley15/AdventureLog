@@ -9407,6 +9407,58 @@ paths:
           description: The copy's photos would take you over your media storage limit
             (`media_quota_exceeded`), `take_my_visits` included. Photos you added
             yourself add nothing.
+  /api/locations/{id}/map-picture/:
+    get:
+      operationId: locations_map_picture
+      description: |-
+        A small map of where this is (for a journey, where it ends), to show when it has no photo. It
+        has no color of its own: use it as a mask over the color you want. The first request has it
+        drawn in the background.
+      summary: Get a map picture
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this location.
+        required: true
+      tags:
+      - Locations
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '204':
+          description: No map yet. It is being drawn, or it cannot be.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
   /api/locations/{id}/share-image/{aspect}/:
     get:
       operationId: locations_share_image
@@ -10184,6 +10236,58 @@ paths:
                 $ref: '#/components/schemas/PreconditionFailed'
           description: The record changed since the `If-Match` version (`precondition_failed`).
             `current` is the record now.
+  /api/lodgings/{id}/map-picture/:
+    get:
+      operationId: lodgings_map_picture
+      description: |-
+        A small map of where this is (for a journey, where it ends), to show when it has no photo. It
+        has no color of its own: use it as a mask over the color you want. The first request has it
+        drawn in the background.
+      summary: Get a map picture
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lodging.
+        required: true
+      tags:
+      - Trip items
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '204':
+          description: No map yet. It is being drawn, or it cannot be.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
   /api/lodgings/quick-add/:
     post:
       operationId: lodgings_quick_add
@@ -12339,6 +12443,58 @@ paths:
                 $ref: '#/components/schemas/PreconditionFailed'
           description: The record changed since the `If-Match` version (`precondition_failed`).
             `current` is the record now.
+  /api/transportations/{id}/map-picture/:
+    get:
+      operationId: transportations_map_picture
+      description: |-
+        A small map of where this is (for a journey, where it ends), to show when it has no photo. It
+        has no color of its own: use it as a mask over the color you want. The first request has it
+        drawn in the background.
+      summary: Get a map picture
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this transportation.
+        required: true
+      tags:
+      - Trip items
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '204':
+          description: No map yet. It is being drawn, or it cannot be.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: You can see this resource but may not do this to it (`permission_denied`).
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: The resource does not exist, or you cannot see it (`not_found`).
   /api/users/:
     get:
       operationId: users_list

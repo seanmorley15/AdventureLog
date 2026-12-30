@@ -46,6 +46,7 @@ AWS_S3_FILE_OVERWRITE=true
 Notes:
 
 - For AWS use the normal S3 endpoint (leave `AWS_S3_ENDPOINT_URL` empty). For R2/MinIO/Spaces set the provider endpoint.
+- With restricted credentials on AWS, allow `s3:ListBucket` on the bucket besides reading, writing and deleting objects. Without it AWS answers "forbidden" instead of "not found" for a file that does not exist yet, such as a [map picture](environment_variables.md#map-pictures).
 - `AWS_S3_CUSTOM_DOMAIN` should point to a CDN or domain that proxies to the bucket (configure DNS/CNAME accordingly).
 - If you set `AWS_QUERYSTRING_AUTH=false` and use a public CDN, files will be publicly accessible — ensure that aligns with your privacy needs.
 

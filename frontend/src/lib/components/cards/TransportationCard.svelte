@@ -20,6 +20,7 @@
 
 	import DeleteWarning from '../DeleteWarning.svelte';
 	import CardCarousel from '../CardCarousel.svelte';
+	import { mapPictureUrl } from '#lib/utils/mapPicture.js';
 	import TransportationRoutePreview from './TransportationRoutePreview.svelte';
 	import Menu from '../shared/Menu.svelte';
 	import CardEndpoints from './parts/CardEndpoints.svelte';
@@ -77,7 +78,18 @@
 		transportation?.attachments?.find((attachment) => attachment?.geojson)?.geojson ?? null
 	);
 	let hasPhotos = $derived((transportation.images?.length ?? 0) > 0);
-	let hasMedia = $derived(!!routeGeojson || hasPhotos);
+	// Where it ends, or else where it starts, as the server draws it.
+	let arrives = $derived(
+		transportation.destination_latitude != null && transportation.destination_longitude != null
+	);
+	let map = $derived(
+		mapPictureUrl('transportations', {
+			id: transportation.id,
+			latitude: arrives ? transportation.destination_latitude : transportation.origin_latitude,
+			longitude: arrives ? transportation.destination_longitude : transportation.origin_longitude
+		})
+	);
+	let hasMedia = $derived(!!routeGeojson || hasPhotos || !!map);
 
 	// Viewers are members too, so only the audience's `can_edit` opens the edit menu.
 	let canEdit = $derived(
@@ -176,7 +188,7 @@
 	class="group card h-full flex flex-col rounded-box border border-base-300 bg-base-100 shadow-sm transition-shadow duration-300 hover:shadow-xl"
 	aria-label="transportation-card"
 >
-	<!-- A GPX route or photos get a media band; otherwise the card opens on the journey itself. -->
+	<!-- A GPX route, photos or a spot on the map get a media band; otherwise the card opens on the journey itself. -->
 	{#if hasMedia}
 		<div class="relative overflow-hidden rounded-t-box">
 			{#if routeGeojson}
@@ -186,7 +198,12 @@
 					images={transportation.images}
 				/>
 			{:else}
-				<CardCarousel images={transportation.images} icon={ModeIcon} name={transportation.name} />
+				<CardCarousel
+					images={transportation.images}
+					icon={ModeIcon}
+					name={transportation.name}
+					{map}
+				/>
 			{/if}
 			<div class="absolute end-2 top-2">
 				<CardVisibility visibility={transportation.is_public ? 'public' : 'private'} />

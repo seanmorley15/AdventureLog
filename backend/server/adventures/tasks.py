@@ -136,6 +136,22 @@ def fix_former_member_locations_task():
     fix_former_member_locations()
 
 
+# After everything else: a page of new cards asks for many of these at once.
+@app.task(name='adventures.draw_map_picture', queue='default', priority=-SMALL_TASK_PRIORITY)
+def draw_map_picture(model_label, item_id):
+    """Draw the map that stands in for a missing photo. When it cannot be drawn, the next look asks again."""
+    from adventures.services.map_pictures import MapSourceError, spot_of, store_map_picture
+
+    item = apps.get_model(model_label).objects.filter(pk=item_id).first()
+    lat, lon = spot_of(item) if item else (None, None)
+    if lat is None:
+        return  # deleted, or taken off the map, since it was queued
+    try:
+        store_map_picture(lat, lon)
+    except MapSourceError as exc:
+        logger.warning('A map picture could not be drawn (%s)', exc)
+
+
 # Replaces the nightly cron job. `lock` keeps two runs from overlapping; `queueing_lock` keeps one waiting.
 @app.periodic(cron='0 0 * * *')
 @app.task(name='adventures.sync_visited_regions', queueing_lock='adventures.sync_visited_regions', lock='adventures.sync_visited_regions')

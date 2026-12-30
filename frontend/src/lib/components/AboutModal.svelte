@@ -37,6 +37,15 @@
 		},
 		{ href: 'https://seanmorley.com/sponsor', icon: HeartIcon, label: 'about.sponsor' }
 	];
+	const mapCredits = [
+		{ href: 'https://www.openstreetmap.org/copyright', name: '© OpenStreetMap' },
+		{ href: 'https://openmaptiles.org', name: '© OpenMapTiles' },
+		// Lists the agencies behind the elevation data, who ask to be named.
+		{
+			href: 'https://github.com/tilezen/joerd/blob/master/docs/attribution.md',
+			name: 'Mapzen Terrain Tiles'
+		}
+	];
 	// The heart in the sentence is drawn as an icon.
 	const madeWith = $derived($t('about.message').split(/❤\uFE0F?/u));
 
@@ -127,6 +136,15 @@
 		{$t('about.generic_attributions')}
 	{/if}
 	{$t('about.other_attributions')}
+	<span class="mt-1 block">
+		{$t('about.map_data')}
+		{#each mapCredits as credit, index (credit.href)}{index > 0 ? ', ' : ''}<a
+				href={credit.href}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="link link-primary">{credit.name}</a
+			>{/each}.
+	</span>
 {/snippet}
 
 <AppDialog icon={InformationIcon} title={$t('navbar.about')} onClose={() => dispatch('close')}>

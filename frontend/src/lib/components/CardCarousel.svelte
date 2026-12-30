@@ -14,13 +14,15 @@
 		name?: string;
 		/** Shown when there is no photo: an mdi icon component, or an emoji string (e.g. a category). */
 		icon?: string | Component<any> | null;
+		/** The address of a map of where it is, shown when there is no photo. */
+		map?: string;
 		/** Show the "2/5" counter when there are several photos. */
 		showCount?: boolean;
 		/** Opens this page instead of the photo. The card names the link itself. */
 		href?: string;
 	}
 
-	let { images = [], name = '', icon = null, showCount = true, href }: Props = $props();
+	let { images = [], name = '', icon = null, map = '', showCount = true, href }: Props = $props();
 
 	let currentSlide = $state(0);
 	let showImageModal = $state(false);
@@ -130,7 +132,7 @@
 			class="block h-full w-full"
 			aria-hidden="true"
 		>
-			<NoPhoto {icon} {name} />
+			<NoPhoto {icon} {name} {map} />
 		</svelte:element>
 	{/if}
 </figure>

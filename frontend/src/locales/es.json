@@ -61,6 +61,7 @@
 		"license": "Licenciado bajo la Licencia GPL-3.0.",
 		"message": "Hecho con ❤️ en los Estados Unidos.",
 		"nominatim_1": "La búsqueda de ubicaciones y geocodificación es proporcionada por",
+		"map_data": "Datos de mapas y de elevación:",
 		"other_attributions": "Las atribuciones adicionales se encuentran en el archivo README.",
 		"generic_attributions": "Inicia sesión en AdventureLog para ver las atribuciones de las integraciones y servicios habilitados.",
 		"close": "Cerrar",

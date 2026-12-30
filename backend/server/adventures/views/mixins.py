@@ -1,15 +1,18 @@
 import uuid
 
 from django.db.models import Q
+from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers
+from rest_framework.decorators import action
 from rest_framework.exceptions import NotAuthenticated, NotFound, PermissionDenied
 from rest_framework.response import Response
 
 from adventures.models import Collection
 from adventures.permissions import IsOwnerOrSharedWithFullAccess, ensure_can_change_collection
 from adventures.access.audience import audience_for_request, can_edit, member_collections_q
+from adventures.services.map_pictures import map_picture
 from core.exceptions import APIError
 from core.serializers import validated
 from core.visibility import can_read_published
@@ -80,6 +83,39 @@ class CollectionScopedMixin:
         return collection
 
 
+class MapPictureMixin:
+    """``GET …/{id}/map-picture/`` for the records that are somewhere on the map."""
+
+    def get_map_item(self):
+        """The record, when the requester may read it."""
+        return self.get_object()
+
+    @extend_schema(
+        responses={
+            (200, 'image/webp'): OpenApiTypes.BINARY,
+            204: OpenApiResponse(description='No map yet. It is being drawn, or it cannot be.'),
+        },
+    )
+    # Not throttled: a page of cards asks for one each, as it does for their photos.
+    @action(detail=True, methods=['get'], url_path='map-picture', throttle_classes=[])
+    def map_picture(self, request, pk=None):
+        """
+        Get a map picture
+
+        A small map of where this is (for a journey, where it ends), to show when it has no photo. It
+        has no color of its own: use it as a mask over the color you want. The first request has it
+        drawn in the background.
+        """
+        picture = map_picture(self.get_map_item())
+        if picture is None:
+            response = HttpResponse(status=204)
+            response['Cache-Control'] = 'no-store'
+            return response
+        response = HttpResponse(picture, content_type='image/webp')
+        response['Cache-Control'] = 'private, max-age=86400'
+        return response
+
+
 class CollectionOwnedViewSetMixin:
     """
     Shared behavior of the records that live in a collection or stand alone: lodging,
@@ -101,7 +137,7 @@ class CollectionOwnedViewSetMixin:
         scope = member_collections_q(self.request, 'collection__')
         if user.is_authenticated:
             scope |= Q(user=user.id)
-        if self.action == 'retrieve' and can_read_published(user):
+        if self.action in ('retrieve', 'map_picture') and can_read_published(user):
             scope |= Q(is_public=True, collection__isnull=True)
         return self.model.objects.filter(scope).distinct().order_by('-updated_at')
 

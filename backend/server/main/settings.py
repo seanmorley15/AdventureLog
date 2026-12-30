@@ -466,6 +466,12 @@ PDF_MAP_TILES = getenv('PDF_MAP_TILES', 'true').lower() == 'true'
 PDF_MAP_TILE_URL = getenv('PDF_MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png')
 PDF_MAP_ATTRIBUTION = getenv('PDF_MAP_ATTRIBUTION', '© OpenStreetMap contributors')
 
+# The small map on an item without a photo. The server draws it once per spot, in the background, and
+# keeps it. MAP_PICTURES=false never contacts a map server for it. The source is the address of a map
+# style or a TileJSON file (OpenMapTiles or Protomaps layout); only the server uses it, so it may hold a key.
+MAP_PICTURES = getenv('MAP_PICTURES', 'true').lower() == 'true'
+MAP_PICTURE_SOURCE_URL = getenv('MAP_PICTURE_SOURCE_URL', '').strip() or 'https://tiles.openfreemap.org/planet'
+
 FORCE_SOCIALACCOUNT_LOGIN = getenv('FORCE_SOCIALACCOUNT_LOGIN', 'false').lower() == 'true' # When true, only social login is allowed (no password login) and the login page will show only social providers or redirect directly to the first provider if only one is configured.
 
 # Minimum password length enforced by allauth when AUTH_PASSWORD_VALIDATORS is empty.

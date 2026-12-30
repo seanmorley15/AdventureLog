@@ -64,7 +64,7 @@ from adventures.services.sunrise_sunset.times import get_sunrise_sunset_for_date
 from adventures.throttling import ExternalGeocodeThrottle, ExternalSunriseSunsetThrottle, SharingPreviewThrottle
 from adventures.utils.language import resolve_request_language
 from adventures.utils.query_optimization import optimize_locations
-from adventures.views.mixins import PaginatedResponseMixin, preview_response, refuse_anonymous_preview
+from adventures.views.mixins import MapPictureMixin, PaginatedResponseMixin, preview_response, refuse_anonymous_preview
 from core.visibility import can_read_published
 from core import pagination
 from core.errors import ServiceError
@@ -117,7 +117,7 @@ PNG_RESPONSE = {(200, 'image/png'): OpenApiResponse(response=bytes, description=
         '`GET …/delete-preview/` says who that would be.'
     ),
 )
-class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseMixin, viewsets.ModelViewSet):
+class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, MapPictureMixin, PaginatedResponseMixin, viewsets.ModelViewSet):
     """
     Locations: places you have been or want to go, with visits, photos, files, trails and activities.
 
@@ -487,6 +487,17 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         response['Content-Disposition'] = f'{disposition}; filename="{share_image_filename(location, aspect)}"'
         return response
 
+    def get_map_item(self):
+        return self._readable_location(self.request, self.kwargs['pk'])
+
+    @staticmethod
+    def _readable_location(request, pk):
+        """Guest links can read places in their collection, which the detail queryset leaves out."""
+        location = Location.objects.filter(pk=as_uuid(pk)).first() if as_uuid(pk) else None
+        if location is None or not can_read_location(request, location):
+            raise NotFound('Location not found.')
+        return location
+
     @extend_schema(
         parameters=[SunTimesQuerySerializer],
         responses={200: SunTimesSerializer, 404: OpenApiResponse(description='No times for this place or date.')},
@@ -499,10 +510,7 @@ class LocationViewSet(ConditionalWritesMixin, ClientIdsMixin, PaginatedResponseM
         Sunrise and sunset at the place on a date, in its local time. Needs coordinates.
         """
         params = validated(SunTimesQuerySerializer, request.query_params)
-        # Guest links can read places in their collection, which the detail queryset leaves out.
-        location = Location.objects.filter(pk=as_uuid(pk)).first() if as_uuid(pk) else None
-        if location is None or not can_read_location(request, location):
-            raise NotFound('Location not found.')
+        location = self._readable_location(request, pk)
         if not location.coordinates:
             raise APIError('This location has no coordinates.', code='no_coordinates')
         latitude, longitude = point_to_lat_lon(location.coordinates)
