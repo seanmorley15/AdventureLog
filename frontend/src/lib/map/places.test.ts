@@ -175,10 +175,22 @@ describe('enrichPlace', () => {
 		});
 	});
 
+	it('asks once for a place, and again after a failure', async () => {
+		const google = { ...place, place_id: 'g1' };
+		const down = answer({ detail: 'down' }, false);
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		await enrichPlace(google);
+		expect(down).toHaveBeenCalledTimes(1);
+		const up = answer(details);
+		await Promise.all([enrichPlace(google), enrichPlace(google)]);
+		await enrichPlace(google);
+		expect(up).toHaveBeenCalledTimes(1);
+	});
+
 	it('gives the place back as it was when the lookup fails, and asks nothing without an id', async () => {
 		const fetchMock = answer({ detail: 'down' }, false);
 		vi.spyOn(console, 'error').mockImplementation(() => {});
-		const picked = { ...place, osm_id: 'way/1' };
+		const picked = { ...place, osm_id: 'way/2' };
 		expect(await enrichPlace(picked)).toBe(picked);
 		expect(await enrichPlace(place)).toBe(place);
 		expect(fetchMock).toHaveBeenCalledTimes(1);

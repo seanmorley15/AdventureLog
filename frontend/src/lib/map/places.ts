@@ -86,11 +86,25 @@ async function fetchPlaceDetails(place: PlaceSearchResult): Promise<Record<strin
 	return details;
 }
 
+// Picking a place and then adding it needs the same details, which Google charges for each time.
+const knownDetails = new Map<string, Promise<Record<string, unknown>>>();
+
+function placeDetails(place: PlaceSearchResult): Promise<Record<string, unknown>> {
+	const id = (place.place_id || place.osm_id)!;
+	const known = knownDetails.get(id);
+	if (known) return known;
+	const asked = fetchPlaceDetails(place);
+	knownDetails.set(id, asked);
+	// A failed one may be tried again.
+	asked.catch(() => knownDetails.delete(id));
+	return asked;
+}
+
 /** The place with what more is known about it: photos, a description, a website, opening hours. */
 export async function enrichPlace(place: PlaceSearchResult): Promise<PlaceSearchResult> {
 	if (!place.place_id && !place.osm_id) return place;
 	try {
-		const details = await fetchPlaceDetails(place);
+		const details = await placeDetails(place);
 		return {
 			...place,
 			// The map's own record has the name in the local language, and no full address.
