@@ -29,6 +29,7 @@ def _photo_copy(photo, user, content_type, target):
         is_primary=photo.is_primary,
         source=photo.source,
         source_url=photo.source_url,
+        credit=photo.credit,
         coordinates=photo.coordinates,
     )
 

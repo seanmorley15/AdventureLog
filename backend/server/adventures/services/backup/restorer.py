@@ -74,6 +74,15 @@ class RestoreResult:
     collections: list = field(default_factory=list)
 
 
+def _credit(value):
+    """A photo's credit from a file someone may have changed: four short texts, with links that are web addresses."""
+    value = value if isinstance(value, dict) else {}
+    credit = {name: str(value.get(name) or '').replace('\x00', '')[:1000] for name in ('author', 'license', 'license_url', 'page_url')}
+    credit['license_url'] = ser.web_link(credit['license_url']) or ''
+    credit['page_url'] = ser.web_link(credit['page_url']) or ''
+    return credit if credit['license'] and credit['page_url'] else None
+
+
 def _new_summary():
     return {
         'categories': 0, 'collections': 0, 'locations': 0,
@@ -661,6 +670,7 @@ class BackupRestorer(FileRestore, DayPlanRestore):
                 explicit_source=explicit_source,
                 source_url=source_url,
                 coordinates=coordinates,
+                credit=_credit(img_data.get('credit')),
             )
             if member not in self.stored:
                 self._remember_file(member, image.image)

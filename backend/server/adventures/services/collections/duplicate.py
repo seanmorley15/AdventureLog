@@ -21,6 +21,9 @@ def _copy_image(image, user, target):
         image=image.image.name or None,
         immich_id=None if image.image else image.immich_id,
         is_primary=image.is_primary,
+        source=image.source,
+        source_url=image.source_url,
+        credit=image.credit,
     )
     copy.content_object = target
     copy.save()

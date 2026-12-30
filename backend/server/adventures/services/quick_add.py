@@ -14,7 +14,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.dateparse import parse_date, parse_datetime
 
-from adventures.models import Category, Collection, CollectionItineraryDay, CollectionItineraryItem, ContentImage
+from adventures.models import Category, Collection, CollectionItineraryDay, CollectionItineraryItem
 from adventures.services import day_plan
 from adventures.services.images.fetch import import_remote_images_for_object
 from adventures.services.places import engine
@@ -258,7 +258,6 @@ def import_quick_add_photos(content_object, payload):
         photo_urls,
         owner=content_object.user,
         max_workers=min(5, len(photo_urls)),
-        explicit_source=ContentImage.Source.GOOGLE,
     )
 
 

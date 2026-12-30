@@ -13,9 +13,10 @@ from typing import Any, Dict, List, Optional
 from adventures.services.geocoding.matching import extract_iso_code
 from adventures.services.places import descriptions
 from adventures.services.places.categories import get_category
+from adventures.services.places.enrich import enrich
 from adventures.services.places.matching import coordinates, merge, namesake, without_repeats
 from adventures.services.places.model import Place, Result
-from adventures.services.places.ranking import best_known, relevance, score
+from adventures.services.places.ranking import best_first, best_known, relevance
 from adventures.services.places.sources import active_sources, geocoders
 from adventures.services.places.sources import search_as_you_type  # noqa: F401 (for the apps)
 from core.errors import ServiceError
@@ -100,8 +101,9 @@ def nearby(
     for place in merged:
         place.category = wanted.key
         place.distance_km = round(distance_km(lat, lon, place.lat, place.lon), 2)
-        place.quality_score = score(place, radius_m)
-    merged.sort(key=lambda place: place.quality_score, reverse=True)
+    best_first(merged, radius_m)
+    enrich(merged)
+    best_first(merged, radius_m)
     return Result(merged[:limit], counts, warnings, repeated=len(found) - len(merged))
 
 

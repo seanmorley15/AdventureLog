@@ -171,6 +171,7 @@ def escape_xml(text: str) -> str:
         text.replace('&', '&amp;')
         .replace('<', '&lt;')
         .replace('>', '&gt;')
+        .replace('"', '&quot;')
     )
 
 

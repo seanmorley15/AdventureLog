@@ -57,6 +57,8 @@ class MediaCache:
         # Owner id -> their Immich integration; None when they have none or it did not answer (not asked again).
         self._immich: Dict[Any, Any] = {}
         self._attempts = 0
+        # The credits of the photos given out, once each.
+        self.credits: Dict[str, Dict[str, str]] = {}
 
     @staticmethod
     def _candidates(obj):
@@ -95,7 +97,13 @@ class MediaCache:
     def _load(self, content_image, key: Any, size: int, crop: Optional[tuple[float, float]] = None) -> Optional[Photo]:
         if key in self._cache:
             return self._cache[key]
-        photo = None
+        photo = self._read(content_image, size, crop)
+        if photo and content_image.credit:
+            self.credits[content_image.credit['page_url']] = content_image.credit
+        self._cache[key] = photo
+        return photo
+
+    def _read(self, content_image, size: int, crop: Optional[tuple[float, float]]) -> Optional[Photo]:
         try:
             fh = self._open(content_image)
             if fh is not None:
@@ -108,13 +116,12 @@ class MediaCache:
                         fitted = ImageOps.fit(source.convert('RGB'), (box_w, box_h), PILImage.LANCZOS)
                         photo = _encode(fitted)
                         fitted.close()
-                    else:
-                        source.thumbnail((size, size), PILImage.LANCZOS)
-                        photo = _encode(source)
+                        return photo
+                    source.thumbnail((size, size), PILImage.LANCZOS)
+                    return _encode(source)
         except Exception:  # noqa: BLE001 - a missing or broken file just means no photo
             logger.warning('Could not read image %s for the PDF', getattr(content_image, 'pk', '?'), exc_info=True)
-        self._cache[key] = photo
-        return photo
+        return None
 
     def thumbnail(self, obj) -> Optional[Photo]:
         """A small photo of a place or stay, or None."""

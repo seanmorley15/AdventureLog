@@ -107,13 +107,15 @@ def _download(session, image_url, headers, max_redirects, timeout):
     }
 
 
-def _download_in_batches(urls, batch_size):
+def _download_in_batches(urls, batch_size, credits):
     """
     Yield ``(url, file_data, error_message)`` in the order of ``urls``, ``batch_size`` at a time, so
     a long list never has every picture in memory at once.
     """
 
     def fetch(url):
+        if url in credits and not credits[url]:
+            return url, None, "Photo credit could not be loaded"
         try:
             return url, download_remote_image(url), None
         except Exception as exc:
@@ -132,6 +134,8 @@ def import_remote_images_for_object(
     max_workers: int = 5,
     explicit_source: str | None = None,
 ):
+    from adventures.services.places.photos import photo_credits
+
     content_type = ContentType.objects.get_for_model(content_object.__class__)
     object_id = str(content_object.id)
     image_owner = owner or getattr(content_object, "user", None)
@@ -139,11 +143,13 @@ def import_remote_images_for_object(
     existing_image_count = ContentImage.objects.filter(content_type=content_type, object_id=object_id).count()
     set_primary_next = existing_image_count == 0
 
+    # Looked up here, never taken from the request.
+    credits = photo_credits(urls)
     created_images = []
     results = []
     failed = []
 
-    for image_url, file_data, error_message in _download_in_batches(urls, max_workers):
+    for image_url, file_data, error_message in _download_in_batches(urls, max_workers, credits):
         if error_message:
             failure = {"url": image_url, "error": error_message}
             results.append({**failure, "status": "failed"})
@@ -161,7 +167,9 @@ def import_remote_images_for_object(
                     file_bytes=file_data["content"],
                     # Not `image_url`: an app photo path is relative, and source_url must be absolute.
                     source_url=file_data.get("source_url") or image_url,
-                    explicit_source=explicit_source,
+                    # Where a photo with a credit comes from is known.
+                    explicit_source=None if image_url in credits else explicit_source,
+                    credit=credits.get(image_url),
                     is_primary=set_primary_next,
                 )
         except MediaQuotaExceeded as exc:

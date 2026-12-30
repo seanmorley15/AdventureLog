@@ -54,6 +54,7 @@ from adventures.services.images.metadata import (
     create_content_image,
     fetch_immich_coordinates,
 )
+from adventures.services.places.photos import photo_credits
 
 logger = logging.getLogger(__name__)
 
@@ -461,6 +462,10 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
 
         explicit_source = request.data.get('source')
         source_url = request.data.get('source_url')
+        # A photo the browser downloaded first, from the Wikipedia picker.
+        credits = photo_credits([source_url]) if image_file and source_url else {}
+        if source_url in credits and not credits[source_url]:
+            raise APIError('Photo credit could not be loaded', code='upstream_error', status=502)
 
         coordinates = None
         immich_integration = None
@@ -489,6 +494,7 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
                 explicit_source=explicit_source,
                 immich_integration=immich_integration,
                 coordinates=coordinates,
+                credit=credits.get(source_url),
             )
 
         serializer = self.get_serializer(image)

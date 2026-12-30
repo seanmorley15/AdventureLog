@@ -16,6 +16,12 @@ def score(place: Place, radius_m: float) -> float:
     return round(_quality(place) + _proximity(place.distance_km, radius_m) + _completeness(place), 2)
 
 
+def best_first(places: List[Place], radius_m: float) -> None:
+    for place in places:
+        place.quality_score = score(place, radius_m)
+    places.sort(key=lambda place: place.quality_score, reverse=True)
+
+
 def _quality(place: Place) -> float:
     """0-60. Reviews where there are any, otherwise signs that the place is notable."""
     if place.rating:
@@ -23,14 +29,21 @@ def _quality(place: Place) -> float:
         weighted = (place.rating * n + PRIOR_RATING * PRIOR_WEIGHT) / (n + PRIOR_WEIGHT)
         stars = max(0.0, (weighted - 2.5) / 2.5) * 40  # 2.5 stars -> 0, 5 stars -> 40
         return min(60.0, stars + min(20.0, math.log10(n + 1) * 6))
-    return (
-        30 * bool(place.wikidata or place.wikipedia)
+    return min(60.0, (
+        _renown(place)
         + 8 * bool(place.website)
         + 6 * bool(place.opening_hours)
         + 6 * bool(place.photos)
         + 5 * bool(place.stars or place.cuisine)
         + 5 * bool(place.address)
-    )
+    ))
+
+
+def _renown(place: Place) -> float:
+    """0-40. Known in a hundred languages is a sight, in one a listed house."""
+    if not (place.wikidata or place.wikipedia):
+        return 0
+    return 20 + min(20.0, 10 * math.log10(place.languages + 1))
 
 
 def _proximity(distance_km: float, radius_m: float) -> float:

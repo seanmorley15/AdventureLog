@@ -30,6 +30,12 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
+     "opening_hours": [
+      "Monday: 9-6",
+      "Tuesday: Closed"
+     ],
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -56,6 +62,9 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -80,6 +89,9 @@
      "rating": 4.5,
      "review_count": 8000,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -104,6 +116,9 @@
      "rating": 4.6,
      "review_count": 12,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -154,6 +169,9 @@
      "rating": 4.5,
      "review_count": 200,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -182,6 +200,7 @@
    {
     "request": "GET https://nominatim.openstreetmap.org/search",
     "sent": {
+     "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
      "q": "louvre"
@@ -219,6 +238,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -241,6 +263,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -263,6 +288,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "house",
      "osm_id": null,
      "provider": "osm",
@@ -285,6 +313,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -313,6 +344,7 @@
    {
     "request": "GET https://nominatim.openstreetmap.org/search",
     "sent": {
+     "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
      "q": "louvre"
@@ -350,6 +382,9 @@
      "rating": 3.0,
      "review_count": 5,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -372,6 +407,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "tourism",
      "osm_id": null,
      "provider": "osm",
@@ -394,6 +432,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -416,6 +457,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "house",
      "osm_id": null,
      "provider": "osm",
@@ -438,6 +482,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -466,6 +513,7 @@
    {
     "request": "GET https://nominatim.openstreetmap.org/search",
     "sent": {
+     "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
      "q": "louvre"
@@ -501,6 +549,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "tourism",
      "osm_id": null,
      "provider": "osm",
@@ -523,6 +574,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -545,6 +599,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "house",
      "osm_id": null,
      "provider": "osm",
@@ -567,6 +624,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -595,6 +655,7 @@
    {
     "request": "GET https://nominatim.openstreetmap.org/search",
     "sent": {
+     "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
      "q": "louvre"
@@ -630,6 +691,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "tourism",
      "osm_id": null,
      "provider": "osm",
@@ -652,6 +716,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -674,6 +741,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "house",
      "osm_id": null,
      "provider": "osm",
@@ -696,6 +766,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -724,6 +797,7 @@
    {
     "request": "GET https://nominatim.openstreetmap.org/search",
     "sent": {
+     "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
      "q": "louvre"
@@ -768,6 +842,12 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
+     "opening_hours": [
+      "Monday: 9-6",
+      "Tuesday: Closed"
+     ],
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -794,6 +874,9 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -818,6 +901,9 @@
      "rating": 4.5,
      "review_count": 8000,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -842,6 +928,9 @@
      "rating": 4.6,
      "review_count": 12,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -870,6 +959,7 @@
    {
     "request": "GET https://nominatim.openstreetmap.org/search",
     "sent": {
+     "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
      "q": "48.8606, 2.3376"
@@ -905,6 +995,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "tourism",
      "osm_id": null,
      "provider": "osm",
@@ -927,6 +1020,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -949,6 +1045,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "house",
      "osm_id": null,
      "provider": "osm",
@@ -971,6 +1070,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -986,6 +1088,7 @@
    {
     "request": "GET https://nominatim.openstreetmap.org/search",
     "sent": {
+     "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
      "q": "louvre"
@@ -1021,6 +1124,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "tourism",
      "osm_id": null,
      "provider": "osm",
@@ -1043,6 +1149,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -1065,6 +1174,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "house",
      "osm_id": null,
      "provider": "osm",
@@ -1087,6 +1199,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -1115,6 +1230,7 @@
    {
     "request": "GET https://nominatim.openstreetmap.org/search",
     "sent": {
+     "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
      "q": "louvre"
@@ -1150,6 +1266,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "tourism",
      "osm_id": null,
      "provider": "osm",
@@ -1172,6 +1291,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -1194,6 +1316,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "house",
      "osm_id": null,
      "provider": "osm",
@@ -1216,6 +1341,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -1244,6 +1372,7 @@
    {
     "request": "GET https://nominatim.openstreetmap.org/search",
     "sent": {
+     "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
      "q": "louvre"
@@ -1285,6 +1414,7 @@
    {
     "request": "GET https://nominatim.openstreetmap.org/search",
     "sent": {
+     "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
      "q": "louvre"
@@ -1522,6 +1652,9 @@
      "/api/places/photo/?name=places%2FgLouvreAt%2Fphotos%2Fp0&size=800",
      "/api/places/photo/?name=places%2FgLouvreAt%2Fphotos%2Fp1&size=800"
     ],
+    "opening_hours": null,
+    "wikipedia": null,
+    "wikidata": null,
     "addresstype": null,
     "osm_id": null,
     "provider": "google",
@@ -1625,6 +1758,12 @@
      "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
      "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
     ],
+    "opening_hours": [
+     "Monday: 9-6",
+     "Tuesday: Closed"
+    ],
+    "wikipedia": null,
+    "wikidata": null,
     "addresstype": null,
     "osm_id": null,
     "provider": "google",
@@ -1745,6 +1884,9 @@
     "photos": [
      "/api/places/photo/?name=places%2FgPyramid%2Fphotos%2Fp0&size=800"
     ],
+    "opening_hours": null,
+    "wikipedia": null,
+    "wikidata": null,
     "addresstype": null,
     "osm_id": null,
     "provider": "google",
@@ -1844,6 +1986,9 @@
      "/api/places/photo/?name=places%2FgLouvreAt%2Fphotos%2Fp0&size=800",
      "/api/places/photo/?name=places%2FgLouvreAt%2Fphotos%2Fp1&size=800"
     ],
+    "opening_hours": null,
+    "wikipedia": null,
+    "wikidata": null,
     "addresstype": null,
     "osm_id": null,
     "provider": "google",
@@ -1938,6 +2083,9 @@
     "rating": null,
     "review_count": null,
     "photos": [],
+    "opening_hours": null,
+    "wikipedia": null,
+    "wikidata": null,
     "addresstype": "tourism",
     "osm_id": null,
     "provider": "osm",
@@ -1998,6 +2146,9 @@
     "rating": null,
     "review_count": null,
     "photos": [],
+    "opening_hours": null,
+    "wikipedia": null,
+    "wikidata": null,
     "addresstype": "tourism",
     "osm_id": null,
     "provider": "osm",
@@ -2075,6 +2226,9 @@
     "rating": null,
     "review_count": null,
     "photos": [],
+    "opening_hours": null,
+    "wikipedia": null,
+    "wikidata": null,
     "addresstype": "tourism",
     "osm_id": null,
     "provider": "osm",
@@ -2242,6 +2396,7 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": null,
@@ -2281,6 +2436,7 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
@@ -2322,6 +2478,7 @@
       "/api/places/photo/?name=places%2FgHotel%2Fphotos%2Fp0&size=800",
       "/api/places/photo/?name=places%2FgHotel%2Fphotos%2Fp1&size=800"
      ],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 81.96,
      "osm_type": null,
@@ -2359,6 +2516,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 80.19,
      "osm_type": null,
@@ -2396,6 +2554,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.18,
      "osm_type": null,
@@ -2433,6 +2592,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.11,
      "osm_type": null,
@@ -2470,6 +2630,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 63.98,
      "osm_type": null,
@@ -2507,6 +2668,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 62.84,
      "osm_type": null,
@@ -2544,6 +2706,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 34.79,
      "osm_type": null,
@@ -2634,6 +2797,7 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": "way",
@@ -2673,6 +2837,7 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
@@ -2711,11 +2876,50 @@
      "website": "https://tuileries.example",
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 84.11,
      "osm_type": "way",
      "wikipedia": null,
      "wikidata": null,
+     "stars": null,
+     "cuisine": null
+    },
+    {
+     "id": "osm:node:2",
+     "external_id": "2",
+     "place_id": null,
+     "source": "osm",
+     "sources": [
+      "osm"
+     ],
+     "category": "culture",
+     "name": "Musee d'Orsay",
+     "description": null,
+     "latitude": 48.8616,
+     "longitude": 2.3266,
+     "address": null,
+     "distance_km": 0.81,
+     "rating": null,
+     "review_count": null,
+     "price_level": null,
+     "types": [
+      "museum"
+     ],
+     "primary_type": "museum",
+     "business_status": null,
+     "is_open_now": null,
+     "opening_hours": null,
+     "phone_number": null,
+     "website": "https://www.musee-orsay.fr/",
+     "google_maps_url": null,
+     "photos": [],
+     "photo_credits": {},
+     "is_verified": true,
+     "quality_score": 61.28,
+     "osm_type": "node",
+     "wikipedia": null,
+     "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     },
@@ -2747,49 +2951,22 @@
      "phone_number": null,
      "website": null,
      "google_maps_url": null,
-     "photos": [],
+     "photos": [
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg"
+     ],
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
+       "author": "Cem",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
+      }
+     },
      "is_verified": true,
      "quality_score": 57.74,
      "osm_type": "relation",
      "wikipedia": "fr:Galerie Vivienne",
      "wikidata": null,
-     "stars": null,
-     "cuisine": null
-    },
-    {
-     "id": "osm:node:2",
-     "external_id": "2",
-     "place_id": null,
-     "source": "osm",
-     "sources": [
-      "osm"
-     ],
-     "category": "culture",
-     "name": "Musee d'Orsay",
-     "description": null,
-     "latitude": 48.8616,
-     "longitude": 2.3266,
-     "address": null,
-     "distance_km": 0.81,
-     "rating": null,
-     "review_count": null,
-     "price_level": null,
-     "types": [
-      "museum"
-     ],
-     "primary_type": "museum",
-     "business_status": null,
-     "is_open_now": null,
-     "opening_hours": null,
-     "phone_number": null,
-     "website": null,
-     "google_maps_url": null,
-     "photos": [],
-     "is_verified": true,
-     "quality_score": 56.51,
-     "osm_type": "node",
-     "wikipedia": null,
-     "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     },
@@ -2822,6 +2999,7 @@
      "website": "https://marly.example",
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 43.86,
      "osm_type": "node",
@@ -2867,12 +3045,45 @@
    {
     "request": "POST https://overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
      3,
      5
+    ]
+   },
+   {
+    "request": "POST https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "wbgetentities",
+     "format": "json",
+     "ids": "Q23402",
+     "props": "claims|sitelinks"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
+    ]
+   },
+   {
+    "request": "POST https://commons.wikimedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "formatversion": 2,
+     "iiextmetadatafilter": "Artist|LicenseShortName|LicenseUrl",
+     "iiprop": "url|extmetadata",
+     "iiurlwidth": 960,
+     "prop": "imageinfo",
+     "redirects": 1,
+     "titles": "File:Galerie Vivienne.jpg|File:Musée d'Orsay.jpg"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
     ]
    }
   ]
@@ -2922,6 +3133,7 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": null,
@@ -2961,6 +3173,7 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
@@ -2998,6 +3211,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.11,
      "osm_type": null,
@@ -3045,7 +3259,7 @@
    {
     "request": "POST https://overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
@@ -3056,7 +3270,7 @@
    {
     "request": "POST https://lz4.overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
@@ -3103,14 +3317,60 @@
      "website": "https://osm-louvre.example",
      "google_maps_url": null,
      "photos": [
-      "https://upload.example/louvre.jpg"
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg"
      ],
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg": {
+       "author": "Ana",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Louvre_at_night.jpg"
+      }
+     },
      "is_verified": true,
-     "quality_score": 97.97,
+     "quality_score": 95.75,
      "osm_type": "way",
      "wikipedia": "fr:Musée du Louvre",
      "wikidata": "Q19675",
      "stars": "5",
+     "cuisine": null
+    },
+    {
+     "id": "osm:node:2",
+     "external_id": "2",
+     "place_id": null,
+     "source": "osm",
+     "sources": [
+      "osm"
+     ],
+     "category": "attractions",
+     "name": "Musee d'Orsay",
+     "description": null,
+     "latitude": 48.8616,
+     "longitude": 2.3266,
+     "address": null,
+     "distance_km": 0.81,
+     "rating": null,
+     "review_count": null,
+     "price_level": null,
+     "types": [
+      "museum"
+     ],
+     "primary_type": "museum",
+     "business_status": null,
+     "is_open_now": null,
+     "opening_hours": null,
+     "phone_number": null,
+     "website": "https://www.musee-orsay.fr/",
+     "google_maps_url": null,
+     "photos": [],
+     "photo_credits": {},
+     "is_verified": true,
+     "quality_score": 63.92,
+     "osm_type": "node",
+     "wikipedia": null,
+     "wikidata": "Q23402",
+     "stars": null,
      "cuisine": null
     },
     {
@@ -3141,49 +3401,22 @@
      "phone_number": null,
      "website": null,
      "google_maps_url": null,
-     "photos": [],
+     "photos": [
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg"
+     ],
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
+       "author": "Cem",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
+      }
+     },
      "is_verified": true,
      "quality_score": 59.44,
      "osm_type": "relation",
      "wikipedia": "fr:Galerie Vivienne",
      "wikidata": null,
-     "stars": null,
-     "cuisine": null
-    },
-    {
-     "id": "osm:node:2",
-     "external_id": "2",
-     "place_id": null,
-     "source": "osm",
-     "sources": [
-      "osm"
-     ],
-     "category": "attractions",
-     "name": "Musee d'Orsay",
-     "description": null,
-     "latitude": 48.8616,
-     "longitude": 2.3266,
-     "address": null,
-     "distance_km": 0.81,
-     "rating": null,
-     "review_count": null,
-     "price_level": null,
-     "types": [
-      "museum"
-     ],
-     "primary_type": "museum",
-     "business_status": null,
-     "is_open_now": null,
-     "opening_hours": null,
-     "phone_number": null,
-     "website": null,
-     "google_maps_url": null,
-     "photos": [],
-     "is_verified": true,
-     "quality_score": 59.14,
-     "osm_type": "node",
-     "wikipedia": null,
-     "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     },
@@ -3216,6 +3449,7 @@
      "website": "https://tuileries.example",
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 46.13,
      "osm_type": "way",
@@ -3253,6 +3487,7 @@
      "website": "https://marly.example",
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 44.72,
      "osm_type": "node",
@@ -3275,12 +3510,45 @@
    {
     "request": "POST https://overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(attraction|viewpoint)$\"](around:10000,48.8606,2.3376);\n  nwr[\"historic\"~\"^(monument|castle|memorial|ruins|archaeological_site|fort)$\"](around:10000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(attraction|viewpoint)$\"](around:10000,48.8606,2.3376);\n  nwr[\"historic\"~\"^(monument|castle|memorial|ruins|archaeological_site|fort)$\"](around:10000,48.8606,2.3376);\n  nwr[\"tourism\"~\"^(museum)$\"][\"wikidata\"](around:10000,48.8606,2.3376);\n  nwr[\"leisure\"~\"^(park|stadium)$\"][\"wikidata\"](around:10000,48.8606,2.3376);\n  nwr[\"natural\"~\"^(peak)$\"][\"wikidata\"](around:10000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|planetarium)$\"][\"wikidata\"](around:10000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
      3,
      15
+    ]
+   },
+   {
+    "request": "POST https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "wbgetentities",
+     "format": "json",
+     "ids": "Q19675|Q23402",
+     "props": "claims|sitelinks"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
+    ]
+   },
+   {
+    "request": "POST https://commons.wikimedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "formatversion": 2,
+     "iiextmetadatafilter": "Artist|LicenseShortName|LicenseUrl",
+     "iiprop": "url|extmetadata",
+     "iiurlwidth": 960,
+     "prop": "imageinfo",
+     "redirects": 1,
+     "titles": "File:Louvre at night.jpg|File:Galerie Vivienne.jpg|File:Musée d'Orsay.jpg"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
     ]
    }
   ]
@@ -3322,14 +3590,60 @@
      "website": "https://osm-louvre.example",
      "google_maps_url": null,
      "photos": [
-      "https://upload.example/louvre.jpg"
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg"
      ],
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg": {
+       "author": "Ana",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Louvre_at_night.jpg"
+      }
+     },
      "is_verified": true,
-     "quality_score": 97.87,
+     "quality_score": 95.66,
      "osm_type": "way",
      "wikipedia": "fr:Musée du Louvre",
      "wikidata": "Q19675",
      "stars": "5",
+     "cuisine": null
+    },
+    {
+     "id": "osm:node:2",
+     "external_id": "2",
+     "place_id": null,
+     "source": "osm",
+     "sources": [
+      "osm"
+     ],
+     "category": "culture",
+     "name": "Musee d'Orsay",
+     "description": null,
+     "latitude": 48.8616,
+     "longitude": 2.3266,
+     "address": null,
+     "distance_km": 0.81,
+     "rating": null,
+     "review_count": null,
+     "price_level": null,
+     "types": [
+      "museum"
+     ],
+     "primary_type": "museum",
+     "business_status": null,
+     "is_open_now": null,
+     "opening_hours": null,
+     "phone_number": null,
+     "website": "https://www.musee-orsay.fr/",
+     "google_maps_url": null,
+     "photos": [],
+     "photo_credits": {},
+     "is_verified": true,
+     "quality_score": 61.28,
+     "osm_type": "node",
+     "wikipedia": null,
+     "wikidata": "Q23402",
+     "stars": null,
      "cuisine": null
     },
     {
@@ -3360,49 +3674,22 @@
      "phone_number": null,
      "website": null,
      "google_maps_url": null,
-     "photos": [],
+     "photos": [
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg"
+     ],
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
+       "author": "Cem",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
+      }
+     },
      "is_verified": true,
      "quality_score": 57.74,
      "osm_type": "relation",
      "wikipedia": "fr:Galerie Vivienne",
      "wikidata": null,
-     "stars": null,
-     "cuisine": null
-    },
-    {
-     "id": "osm:node:2",
-     "external_id": "2",
-     "place_id": null,
-     "source": "osm",
-     "sources": [
-      "osm"
-     ],
-     "category": "culture",
-     "name": "Musee d'Orsay",
-     "description": null,
-     "latitude": 48.8616,
-     "longitude": 2.3266,
-     "address": null,
-     "distance_km": 0.81,
-     "rating": null,
-     "review_count": null,
-     "price_level": null,
-     "types": [
-      "museum"
-     ],
-     "primary_type": "museum",
-     "business_status": null,
-     "is_open_now": null,
-     "opening_hours": null,
-     "phone_number": null,
-     "website": null,
-     "google_maps_url": null,
-     "photos": [],
-     "is_verified": true,
-     "quality_score": 56.51,
-     "osm_type": "node",
-     "wikipedia": null,
-     "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     }
@@ -3418,12 +3705,45 @@
    {
     "request": "POST https://overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
      3,
      15
+    ]
+   },
+   {
+    "request": "POST https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "wbgetentities",
+     "format": "json",
+     "ids": "Q19675|Q23402",
+     "props": "claims|sitelinks"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
+    ]
+   },
+   {
+    "request": "POST https://commons.wikimedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "formatversion": 2,
+     "iiextmetadatafilter": "Artist|LicenseShortName|LicenseUrl",
+     "iiprop": "url|extmetadata",
+     "iiurlwidth": 960,
+     "prop": "imageinfo",
+     "redirects": 1,
+     "titles": "File:Louvre at night.jpg|File:Galerie Vivienne.jpg|File:Musée d'Orsay.jpg"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
     ]
    }
   ]
@@ -3473,6 +3793,7 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": null,
@@ -3512,6 +3833,7 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
@@ -3549,6 +3871,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.11,
      "osm_type": null,
@@ -3638,14 +3961,60 @@
      "website": "https://osm-louvre.example",
      "google_maps_url": null,
      "photos": [
-      "https://upload.example/louvre.jpg"
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg"
      ],
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg": {
+       "author": "Ana",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Louvre_at_night.jpg"
+      }
+     },
      "is_verified": true,
-     "quality_score": 97.87,
+     "quality_score": 95.66,
      "osm_type": "way",
      "wikipedia": "fr:Musée du Louvre",
      "wikidata": "Q19675",
      "stars": "5",
+     "cuisine": null
+    },
+    {
+     "id": "osm:node:2",
+     "external_id": "2",
+     "place_id": null,
+     "source": "osm",
+     "sources": [
+      "osm"
+     ],
+     "category": "culture",
+     "name": "Musee d'Orsay",
+     "description": null,
+     "latitude": 48.8616,
+     "longitude": 2.3266,
+     "address": null,
+     "distance_km": 0.81,
+     "rating": null,
+     "review_count": null,
+     "price_level": null,
+     "types": [
+      "museum"
+     ],
+     "primary_type": "museum",
+     "business_status": null,
+     "is_open_now": null,
+     "opening_hours": null,
+     "phone_number": null,
+     "website": "https://www.musee-orsay.fr/",
+     "google_maps_url": null,
+     "photos": [],
+     "photo_credits": {},
+     "is_verified": true,
+     "quality_score": 61.28,
+     "osm_type": "node",
+     "wikipedia": null,
+     "wikidata": "Q23402",
+     "stars": null,
      "cuisine": null
     },
     {
@@ -3676,49 +4045,22 @@
      "phone_number": null,
      "website": null,
      "google_maps_url": null,
-     "photos": [],
+     "photos": [
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg"
+     ],
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
+       "author": "Cem",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
+      }
+     },
      "is_verified": true,
      "quality_score": 57.74,
      "osm_type": "relation",
      "wikipedia": "fr:Galerie Vivienne",
      "wikidata": null,
-     "stars": null,
-     "cuisine": null
-    },
-    {
-     "id": "osm:node:2",
-     "external_id": "2",
-     "place_id": null,
-     "source": "osm",
-     "sources": [
-      "osm"
-     ],
-     "category": "culture",
-     "name": "Musee d'Orsay",
-     "description": null,
-     "latitude": 48.8616,
-     "longitude": 2.3266,
-     "address": null,
-     "distance_km": 0.81,
-     "rating": null,
-     "review_count": null,
-     "price_level": null,
-     "types": [
-      "museum"
-     ],
-     "primary_type": "museum",
-     "business_status": null,
-     "is_open_now": null,
-     "opening_hours": null,
-     "phone_number": null,
-     "website": null,
-     "google_maps_url": null,
-     "photos": [],
-     "is_verified": true,
-     "quality_score": 56.51,
-     "osm_type": "node",
-     "wikipedia": null,
-     "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     },
@@ -3751,6 +4093,7 @@
      "website": "https://marly.example",
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 43.86,
      "osm_type": "node",
@@ -3788,6 +4131,7 @@
      "website": "https://tuileries.example",
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 43.46,
      "osm_type": "way",
@@ -3835,12 +4179,45 @@
    {
     "request": "POST https://overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
      3,
      5
+    ]
+   },
+   {
+    "request": "POST https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "wbgetentities",
+     "format": "json",
+     "ids": "Q19675|Q23402",
+     "props": "claims|sitelinks"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
+    ]
+   },
+   {
+    "request": "POST https://commons.wikimedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "formatversion": 2,
+     "iiextmetadatafilter": "Artist|LicenseShortName|LicenseUrl",
+     "iiprop": "url|extmetadata",
+     "iiurlwidth": 960,
+     "prop": "imageinfo",
+     "redirects": 1,
+     "titles": "File:Louvre at night.jpg|File:Galerie Vivienne.jpg|File:Musée d'Orsay.jpg"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
     ]
    }
   ]
@@ -3885,12 +4262,51 @@
      "photos": [
       "/api/places/photo/?reference=ref_1&size=800"
      ],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 90.98,
      "osm_type": "way",
      "wikipedia": "fr:Musée du Louvre",
      "wikidata": "Q19675",
      "stars": "5",
+     "cuisine": null
+    },
+    {
+     "id": "osm:node:2",
+     "external_id": "2",
+     "place_id": null,
+     "source": "osm",
+     "sources": [
+      "osm"
+     ],
+     "category": "culture",
+     "name": "Musee d'Orsay",
+     "description": null,
+     "latitude": 48.8616,
+     "longitude": 2.3266,
+     "address": null,
+     "distance_km": 0.81,
+     "rating": null,
+     "review_count": null,
+     "price_level": null,
+     "types": [
+      "museum"
+     ],
+     "primary_type": "museum",
+     "business_status": null,
+     "is_open_now": null,
+     "opening_hours": null,
+     "phone_number": null,
+     "website": "https://www.musee-orsay.fr/",
+     "google_maps_url": null,
+     "photos": [],
+     "photo_credits": {},
+     "is_verified": true,
+     "quality_score": 61.28,
+     "osm_type": "node",
+     "wikipedia": null,
+     "wikidata": "Q23402",
+     "stars": null,
      "cuisine": null
     },
     {
@@ -3921,49 +4337,22 @@
      "phone_number": null,
      "website": null,
      "google_maps_url": null,
-     "photos": [],
+     "photos": [
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg"
+     ],
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
+       "author": "Cem",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
+      }
+     },
      "is_verified": true,
      "quality_score": 57.74,
      "osm_type": "relation",
      "wikipedia": "fr:Galerie Vivienne",
      "wikidata": null,
-     "stars": null,
-     "cuisine": null
-    },
-    {
-     "id": "osm:node:2",
-     "external_id": "2",
-     "place_id": null,
-     "source": "osm",
-     "sources": [
-      "osm"
-     ],
-     "category": "culture",
-     "name": "Musee d'Orsay",
-     "description": null,
-     "latitude": 48.8616,
-     "longitude": 2.3266,
-     "address": null,
-     "distance_km": 0.81,
-     "rating": null,
-     "review_count": null,
-     "price_level": null,
-     "types": [
-      "museum"
-     ],
-     "primary_type": "museum",
-     "business_status": null,
-     "is_open_now": null,
-     "opening_hours": null,
-     "phone_number": null,
-     "website": null,
-     "google_maps_url": null,
-     "photos": [],
-     "is_verified": true,
-     "quality_score": 56.51,
-     "osm_type": "node",
-     "wikipedia": null,
-     "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     },
@@ -3996,6 +4385,7 @@
      "website": "https://marly.example",
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 43.86,
      "osm_type": "node",
@@ -4033,6 +4423,7 @@
      "website": "https://tuileries.example",
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 43.46,
      "osm_type": "way",
@@ -4089,12 +4480,45 @@
    {
     "request": "POST https://overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
      3,
      5
+    ]
+   },
+   {
+    "request": "POST https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "wbgetentities",
+     "format": "json",
+     "ids": "Q23402",
+     "props": "claims|sitelinks"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
+    ]
+   },
+   {
+    "request": "POST https://commons.wikimedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "formatversion": 2,
+     "iiextmetadatafilter": "Artist|LicenseShortName|LicenseUrl",
+     "iiprop": "url|extmetadata",
+     "iiurlwidth": 960,
+     "prop": "imageinfo",
+     "redirects": 1,
+     "titles": "File:Galerie Vivienne.jpg|File:Musée d'Orsay.jpg"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
     ]
    }
   ]
@@ -4134,7 +4558,7 @@
    {
     "request": "POST https://overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
@@ -4145,7 +4569,7 @@
    {
     "request": "POST https://lz4.overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
@@ -4197,7 +4621,7 @@
    {
     "request": "POST https://overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
@@ -4252,6 +4676,7 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": null,
@@ -4291,6 +4716,7 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
@@ -4332,6 +4758,7 @@
       "/api/places/photo/?name=places%2FgHotel%2Fphotos%2Fp0&size=800",
       "/api/places/photo/?name=places%2FgHotel%2Fphotos%2Fp1&size=800"
      ],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 81.96,
      "osm_type": null,
@@ -4369,6 +4796,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 80.19,
      "osm_type": null,
@@ -4406,6 +4834,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.18,
      "osm_type": null,
@@ -4443,6 +4872,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.11,
      "osm_type": null,
@@ -4480,6 +4910,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 63.98,
      "osm_type": null,
@@ -4517,6 +4948,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 62.84,
      "osm_type": null,
@@ -4554,6 +4986,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 34.79,
      "osm_type": null,
@@ -4656,6 +5089,7 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": "way",
@@ -4695,6 +5129,7 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
@@ -4733,6 +5168,7 @@
      "website": "https://tuileries.example",
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 84.11,
      "osm_type": "way",
@@ -4770,6 +5206,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 80.19,
      "osm_type": null,
@@ -4807,6 +5244,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.18,
      "osm_type": null,
@@ -4844,11 +5282,50 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 62.84,
      "osm_type": null,
      "wikipedia": null,
      "wikidata": null,
+     "stars": null,
+     "cuisine": null
+    },
+    {
+     "id": "osm:node:2",
+     "external_id": "2",
+     "place_id": null,
+     "source": "osm",
+     "sources": [
+      "osm"
+     ],
+     "category": "culture",
+     "name": "Musee d'Orsay",
+     "description": null,
+     "latitude": 48.8616,
+     "longitude": 2.3266,
+     "address": null,
+     "distance_km": 0.81,
+     "rating": null,
+     "review_count": null,
+     "price_level": null,
+     "types": [
+      "museum"
+     ],
+     "primary_type": "museum",
+     "business_status": null,
+     "is_open_now": null,
+     "opening_hours": null,
+     "phone_number": null,
+     "website": "https://www.musee-orsay.fr/",
+     "google_maps_url": null,
+     "photos": [],
+     "photo_credits": {},
+     "is_verified": true,
+     "quality_score": 61.28,
+     "osm_type": "node",
+     "wikipedia": null,
+     "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     },
@@ -4880,49 +5357,22 @@
      "phone_number": null,
      "website": null,
      "google_maps_url": null,
-     "photos": [],
+     "photos": [
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg"
+     ],
+     "photo_credits": {
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg": {
+       "author": "Cem",
+       "license": "CC BY 4.0",
+       "license_url": "https://creativecommons.org/licenses/by/4.0",
+       "page_url": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg"
+      }
+     },
      "is_verified": true,
      "quality_score": 57.74,
      "osm_type": "relation",
      "wikipedia": "fr:Galerie Vivienne",
      "wikidata": null,
-     "stars": null,
-     "cuisine": null
-    },
-    {
-     "id": "osm:node:2",
-     "external_id": "2",
-     "place_id": null,
-     "source": "osm",
-     "sources": [
-      "osm"
-     ],
-     "category": "culture",
-     "name": "Musee d'Orsay",
-     "description": null,
-     "latitude": 48.8616,
-     "longitude": 2.3266,
-     "address": null,
-     "distance_km": 0.81,
-     "rating": null,
-     "review_count": null,
-     "price_level": null,
-     "types": [
-      "museum"
-     ],
-     "primary_type": "museum",
-     "business_status": null,
-     "is_open_now": null,
-     "opening_hours": null,
-     "phone_number": null,
-     "website": null,
-     "google_maps_url": null,
-     "photos": [],
-     "is_verified": true,
-     "quality_score": 56.51,
-     "osm_type": "node",
-     "wikipedia": null,
-     "wikidata": "Q23402",
      "stars": null,
      "cuisine": null
     },
@@ -4955,6 +5405,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 49.81,
      "osm_type": null,
@@ -4992,6 +5443,7 @@
      "website": "https://marly.example",
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 43.86,
      "osm_type": "node",
@@ -5037,12 +5489,45 @@
    {
     "request": "POST https://overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
      3,
      5
+    ]
+   },
+   {
+    "request": "POST https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "wbgetentities",
+     "format": "json",
+     "ids": "Q23402",
+     "props": "claims|sitelinks"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
+    ]
+   },
+   {
+    "request": "POST https://commons.wikimedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "formatversion": 2,
+     "iiextmetadatafilter": "Artist|LicenseShortName|LicenseUrl",
+     "iiprop": "url|extmetadata",
+     "iiurlwidth": 960,
+     "prop": "imageinfo",
+     "redirects": 1,
+     "titles": "File:Galerie Vivienne.jpg|File:Musée d'Orsay.jpg"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
     ]
    }
   ]
@@ -5092,6 +5577,7 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": null,
@@ -5131,6 +5617,7 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
@@ -5168,6 +5655,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 80.19,
      "osm_type": null,
@@ -5205,6 +5693,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.18,
      "osm_type": null,
@@ -5242,6 +5731,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.11,
      "osm_type": null,
@@ -5279,6 +5769,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 63.98,
      "osm_type": null,
@@ -5316,6 +5807,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 62.84,
      "osm_type": null,
@@ -5353,6 +5845,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 34.79,
      "osm_type": null,
@@ -5433,6 +5926,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 35.0,
      "osm_type": "node",
@@ -5470,6 +5964,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 32.87,
      "osm_type": null,
@@ -5508,6 +6003,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 30.66,
      "osm_type": "node",
@@ -5546,6 +6042,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 28.37,
      "osm_type": "node",
@@ -5583,6 +6080,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 27.52,
      "osm_type": "node",
@@ -5620,6 +6118,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 25.98,
      "osm_type": null,
@@ -5657,6 +6156,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 20.93,
      "osm_type": "node",
@@ -5702,7 +6202,7 @@
    {
     "request": "POST https://overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
@@ -5757,6 +6257,7 @@
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp3&size=800",
       "/api/places/photo/?name=places%2FgLouvre%2Fphotos%2Fp4&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 95.2,
      "osm_type": null,
@@ -5796,6 +6297,7 @@
      "photos": [
       "/api/places/photo/?name=places%2FgOrsay%2Fphotos%2Fp0&size=800"
      ],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 89.31,
      "osm_type": null,
@@ -5837,6 +6339,7 @@
       "/api/places/photo/?name=places%2FgHotel%2Fphotos%2Fp0&size=800",
       "/api/places/photo/?name=places%2FgHotel%2Fphotos%2Fp1&size=800"
      ],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 81.96,
      "osm_type": null,
@@ -5874,6 +6377,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": true,
      "quality_score": 80.19,
      "osm_type": null,
@@ -5911,6 +6415,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.18,
      "osm_type": null,
@@ -5948,6 +6453,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 80.11,
      "osm_type": null,
@@ -5985,6 +6491,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 63.98,
      "osm_type": null,
@@ -6022,6 +6529,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 62.84,
      "osm_type": null,
@@ -6059,6 +6567,7 @@
      "website": null,
      "google_maps_url": null,
      "photos": [],
+     "photo_credits": {},
      "is_verified": false,
      "quality_score": 34.79,
      "osm_type": null,
@@ -6113,7 +6622,7 @@
    {
     "request": "POST https://overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
@@ -6124,7 +6633,7 @@
    {
     "request": "POST https://lz4.overpass-api.de/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
@@ -6135,7 +6644,7 @@
    {
     "request": "POST https://overpass.kumi.systems/api/interpreter",
     "sent": {
-     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n);\nout center tags 80;"
+     "data": "[out:json][timeout:8];\n(\n  nwr[\"tourism\"~\"^(museum|gallery)$\"](around:5000,48.8606,2.3376);\n  nwr[\"amenity\"~\"^(theatre|arts_centre)$\"](around:5000,48.8606,2.3376);\n)->.all;\nnwr.all[\"wikidata\"]->.known;\n.known out center tags 1000;\n(.all; - .known;);\nout center tags 80;"
     },
     "our_user_agent": true,
     "timeout": [
@@ -6169,6 +6678,9 @@
      "rating": 4.5,
      "review_count": 200,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -6193,6 +6705,9 @@
      "rating": 4.5,
      "review_count": 200,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -6221,6 +6736,7 @@
    {
     "request": "GET https://nominatim.openstreetmap.org/search",
     "sent": {
+     "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
      "q": "louvre"
@@ -6258,6 +6774,9 @@
      "rating": 4.5,
      "review_count": 200,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -6282,6 +6801,9 @@
      "rating": 4.5,
      "review_count": 200,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -6306,6 +6828,9 @@
      "rating": 4.5,
      "review_count": 200,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -6356,6 +6881,9 @@
      "rating": 3.5,
      "review_count": 2,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "google",
@@ -6378,6 +6906,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "tourism",
      "osm_id": null,
      "provider": "osm",
@@ -6400,6 +6931,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -6422,6 +6956,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "house",
      "osm_id": null,
      "provider": "osm",
@@ -6444,6 +6981,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -6472,6 +7012,7 @@
    {
     "request": "GET https://nominatim.openstreetmap.org/search",
     "sent": {
+     "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
      "q": "louvre"
@@ -6507,6 +7048,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "tourism",
      "osm_id": null,
      "provider": "osm",
@@ -6529,6 +7073,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -6551,6 +7098,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": "house",
      "osm_id": null,
      "provider": "osm",
@@ -6573,6 +7123,9 @@
      "rating": null,
      "review_count": null,
      "photos": [],
+     "opening_hours": null,
+     "wikipedia": null,
+     "wikidata": null,
      "addresstype": null,
      "osm_id": null,
      "provider": "osm",
@@ -6601,6 +7154,7 @@
    {
     "request": "GET https://nominatim.openstreetmap.org/search",
     "sent": {
+     "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
      "q": "louvre"
@@ -6652,6 +7206,9 @@
      "/api/places/photo/?name=places%2FgLouvreAt%2Fphotos%2Fp0&size=800",
      "/api/places/photo/?name=places%2FgLouvreAt%2Fphotos%2Fp1&size=800"
     ],
+    "opening_hours": null,
+    "wikipedia": null,
+    "wikidata": null,
     "addresstype": null,
     "osm_id": null,
     "provider": "google",
@@ -6746,6 +7303,9 @@
     "rating": null,
     "review_count": null,
     "photos": [],
+    "opening_hours": null,
+    "wikipedia": null,
+    "wikidata": null,
     "addresstype": "tourism",
     "osm_id": null,
     "provider": "osm",
@@ -6828,6 +7388,9 @@
      "/api/places/photo/?name=places%2FgLouvreAt%2Fphotos%2Fp0&size=800",
      "/api/places/photo/?name=places%2FgLouvreAt%2Fphotos%2Fp1&size=800"
     ],
+    "opening_hours": null,
+    "wikipedia": null,
+    "wikidata": null,
     "addresstype": null,
     "osm_id": null,
     "provider": "google",
@@ -6922,6 +7485,9 @@
     "rating": null,
     "review_count": null,
     "photos": [],
+    "opening_hours": null,
+    "wikipedia": null,
+    "wikidata": null,
     "addresstype": "tourism",
     "osm_id": null,
     "provider": "osm",
@@ -7042,6 +7608,9 @@
     "photos": [
      "/api/places/photo/?name=places%2FgPyramid%2Fphotos%2Fp0&size=800"
     ],
+    "opening_hours": null,
+    "wikipedia": null,
+    "wikidata": null,
     "addresstype": null,
     "osm_id": null,
     "provider": "google",
@@ -8328,6 +8897,7 @@
      "immich_id": null,
      "source": "google",
      "source_url": "https://places.googleapis.com/v1/places/gLouvre/photos/p0/media",
+     "credit": null,
      "latitude": null,
      "longitude": null,
      "visit": null
@@ -9438,6 +10008,9 @@
     "rating": null,
     "review_count": null,
     "photos": [],
+    "opening_hours": null,
+    "wikipedia": null,
+    "wikidata": null,
     "addresstype": "tourism",
     "osm_id": null,
     "provider": "osm",
@@ -9707,7 +10280,7 @@
   },
   "requests": [
    {
-    "request": "GET https://www.wikidata.org/w/api.php",
+    "request": "POST https://www.wikidata.org/w/api.php",
     "sent": {
      "action": "query",
      "format": "json",
@@ -9716,10 +10289,13 @@
      "srsearch": "haswbstatement:P297=GE"
     },
     "our_user_agent": true,
-    "timeout": 5
+    "timeout": [
+     2,
+     4
+    ]
    },
    {
-    "request": "GET https://www.wikidata.org/w/api.php",
+    "request": "POST https://www.wikidata.org/w/api.php",
     "sent": {
      "action": "wbgetentities",
      "format": "json",
@@ -9728,7 +10304,10 @@
      "sitefilter": "enwiki"
     },
     "our_user_agent": true,
-    "timeout": 5
+    "timeout": [
+     2,
+     4
+    ]
    },
    {
     "request": "GET https://en.wikipedia.org/w/api.php",
@@ -9762,7 +10341,7 @@
   },
   "requests": [
    {
-    "request": "GET https://www.wikidata.org/w/api.php",
+    "request": "POST https://www.wikidata.org/w/api.php",
     "sent": {
      "action": "query",
      "format": "json",
@@ -9771,10 +10350,13 @@
      "srsearch": "haswbstatement:P300=US-GA"
     },
     "our_user_agent": true,
-    "timeout": 5
+    "timeout": [
+     2,
+     4
+    ]
    },
    {
-    "request": "GET https://www.wikidata.org/w/api.php",
+    "request": "POST https://www.wikidata.org/w/api.php",
     "sent": {
      "action": "wbgetentities",
      "format": "json",
@@ -9783,7 +10365,10 @@
      "sitefilter": "enwiki"
     },
     "our_user_agent": true,
-    "timeout": 5
+    "timeout": [
+     2,
+     4
+    ]
    },
    {
     "request": "GET https://en.wikipedia.org/w/api.php",
@@ -9817,7 +10402,7 @@
   },
   "requests": [
    {
-    "request": "GET https://www.wikidata.org/w/api.php",
+    "request": "POST https://www.wikidata.org/w/api.php",
     "sent": {
      "action": "query",
      "format": "json",
@@ -9826,10 +10411,13 @@
      "srsearch": "haswbstatement:P297=GE"
     },
     "our_user_agent": true,
-    "timeout": 5
+    "timeout": [
+     2,
+     4
+    ]
    },
    {
-    "request": "GET https://www.wikidata.org/w/api.php",
+    "request": "POST https://www.wikidata.org/w/api.php",
     "sent": {
      "action": "wbgetentities",
      "format": "json",
@@ -9838,7 +10426,10 @@
      "sitefilter": "enwiki"
     },
     "our_user_agent": true,
-    "timeout": 5
+    "timeout": [
+     2,
+     4
+    ]
    },
    {
     "request": "GET https://en.wikipedia.org/w/api.php",
@@ -9866,7 +10457,7 @@
   },
   "requests": [
    {
-    "request": "GET https://www.wikidata.org/w/api.php",
+    "request": "POST https://www.wikidata.org/w/api.php",
     "sent": {
      "action": "query",
      "format": "json",
@@ -9875,7 +10466,10 @@
      "srsearch": "haswbstatement:P297=GE"
     },
     "our_user_agent": true,
-    "timeout": 5
+    "timeout": [
+     2,
+     4
+    ]
    }
   ]
  },
@@ -9887,7 +10481,7 @@
   },
   "requests": [
    {
-    "request": "GET https://www.wikidata.org/w/api.php",
+    "request": "POST https://www.wikidata.org/w/api.php",
     "sent": {
      "action": "query",
      "format": "json",
@@ -9896,7 +10490,10 @@
      "srsearch": "haswbstatement:P297=GE"
     },
     "our_user_agent": true,
-    "timeout": 5
+    "timeout": [
+     2,
+     4
+    ]
    }
   ]
  },

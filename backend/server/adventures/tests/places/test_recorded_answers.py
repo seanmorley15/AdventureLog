@@ -60,7 +60,8 @@ SERVICES = {
     ('GET', 'de.wikipedia.org', '/api/rest_v1/page/summary/Louvre%20Museum'): 'wikipedia',
     ('GET', 'en.wikipedia.org', '/w/api.php'): 'wiki',
     ('GET', 'de.wikipedia.org', '/w/api.php'): 'wiki',
-    ('GET', 'www.wikidata.org', '/w/api.php'): 'wikidata',
+    ('POST', 'www.wikidata.org', '/w/api.php'): 'wikidata',
+    ('POST', 'commons.wikimedia.org', '/w/api.php'): 'commons',
 }
 
 # A case's answer for a service is another payload's name, an HTTP status, 'timeout' or 'html'.
@@ -70,7 +71,7 @@ GOOGLE_DOWN = dict.fromkeys(
 ALL_DOWN = {
     **GOOGLE_DOWN,
     'google_legacy': 500, 'nominatim_search': 'html', 'nominatim_reverse': 500, 'overpass': 500,
-    'wikipedia': 'timeout',
+    'wikipedia': 'timeout', 'wikidata_places': 500, 'commons': 500,
 }
 NOTHING_THERE = {'google_geocode': 'google_geocode_nothing', 'nominatim_reverse': 'nominatim_reverse_nothing'}
 
@@ -306,7 +307,9 @@ class Network:
             kind = 'search' if 'list' in sent else 'images' if 'pageimages' in sent['prop'] else 'page'
             service = f'wiki_{kind}'
         elif service == 'wikidata':
-            service = 'wikidata_search' if 'list' in sent else 'wikidata_items'
+            # One country or region is looked up in one Wikipedia, and many places in all.
+            kind = 'search' if 'list' in sent else 'items' if 'sitefilter' in sent else 'places'
+            service = f'wikidata_{kind}'
         answer = self.answers.get(service, service)
         # Without a language, Nominatim answers with the names used locally: by default, the same ones.
         if service == 'nominatim_reverse' and 'Accept-Language' not in headers:

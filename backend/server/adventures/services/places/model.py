@@ -29,6 +29,7 @@ class Place:
     phone_number: Optional[str] = None
     google_maps_url: Optional[str] = None
     photos: List[str] = field(default_factory=list)
+    photo_credits: Dict[str, Dict[str, str]] = field(default_factory=dict)  # for the photos that need one, by address
 
     rating: Optional[float] = None
     review_count: Optional[int] = None
@@ -43,6 +44,8 @@ class Place:
     osm_type: Optional[str] = None
     wikipedia: Optional[str] = None
     wikidata: Optional[str] = None
+    commons_file: Optional[str] = None  # the photo of it on Wikimedia Commons
+    languages: int = 0  # how many know it: its names on the map, and once looked up its Wikipedia articles
     stars: Optional[str] = None
     cuisine: Optional[str] = None
 

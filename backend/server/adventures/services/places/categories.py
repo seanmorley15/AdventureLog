@@ -11,6 +11,8 @@ class Category:
     # (OSM tag, regex of accepted values). A value of ``.+`` accepts any value of the tag.
     osm_selectors: Tuple[Tuple[str, str], ...]
     is_lodging: bool = False
+    # Also these, but only the ones in Wikidata: a park people travel to, not every playground.
+    osm_selectors_if_known: Tuple[Tuple[str, str], ...] = ()
 
 
 CATEGORIES: Dict[str, Category] = {
@@ -20,6 +22,9 @@ CATEGORIES: Dict[str, Category] = {
             'attractions',
             ('tourist_attraction', 'historical_landmark', 'monument', 'cultural_landmark', 'visitor_center'),
             (('tourism', 'attraction|viewpoint'), ('historic', 'monument|castle|memorial|ruins|archaeological_site|fort')),
+            osm_selectors_if_known=(
+                ('tourism', 'museum'), ('leisure', 'park|stadium'), ('natural', 'peak'), ('amenity', 'theatre|planetarium'),
+            ),
         ),
         Category(
             'culture',

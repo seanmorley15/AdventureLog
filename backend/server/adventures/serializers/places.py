@@ -7,6 +7,7 @@ serializers.
 
 from rest_framework import serializers
 
+from adventures.serializers.media import PhotoCreditSerializer
 from adventures.services.places.categories import CATEGORY_CHOICES
 from adventures.services.places.photos import DEFAULT_SIZE, MAX_SIZE, PHOTO_NAME_RE, PHOTO_REFERENCE_RE
 
@@ -49,6 +50,9 @@ class PlaceSearchResultSerializer(serializers.Serializer):
         child=serializers.CharField(),
         help_text='Photo addresses on this server (`/api/places/photo/?...`); the Google key is never included.',
     )
+    opening_hours = serializers.ListField(child=serializers.CharField(), allow_null=True)
+    wikipedia = serializers.CharField(allow_null=True, help_text='An article, e.g. `fr:Musée du Louvre`.')
+    wikidata = serializers.CharField(allow_null=True, help_text='A Wikidata item, e.g. `Q19675`.')
     addresstype = serializers.CharField(allow_null=True)
     osm_id = serializers.CharField(allow_null=True, help_text='The OpenStreetMap object, e.g. `way/5013364`.')
     provider = serializers.CharField(source='source', allow_null=True, help_text='`google`, `osm` or `photon`.')
@@ -218,6 +222,9 @@ class RecommendationSerializer(serializers.Serializer):
     website = serializers.CharField(allow_null=True)
     google_maps_url = serializers.CharField(allow_null=True)
     photos = serializers.ListField(child=serializers.CharField())
+    photo_credits = serializers.DictField(
+        child=PhotoCreditSerializer(), help_text='By photo address: whom to name with it. Photos that need none are left out.',
+    )
     is_verified = serializers.BooleanField()
     quality_score = serializers.FloatField(help_text='0 to 100; results are sorted by it.')
     osm_type = serializers.CharField(required=False, allow_null=True)

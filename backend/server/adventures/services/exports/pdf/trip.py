@@ -20,6 +20,7 @@ from .components import (
     legend,
     link,
     map_flowable,
+    photo_credits,
     point_latlon,
     section_heading,
     stat_strip,
@@ -132,6 +133,7 @@ def build_trip_book(collection: Collection, options: PdfOptions, story: bool = F
         out.extend(_notes_pages(ctx))
         while out and isinstance(out[-1], PageBreak):
             out.pop()  # No blank page at the end.
+        out.extend(photo_credits(ctx))
         out.append(EndMarker())
         return out
 

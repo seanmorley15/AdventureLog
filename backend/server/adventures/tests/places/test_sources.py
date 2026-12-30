@@ -130,13 +130,28 @@ class OpenStreetMapTests(SimpleTestCase):
             'name': 'X', 'tourism': 'hotel', 'addr:street': 'Main', 'addr:housenumber': '5', 'addr:city': 'Town',
             'image': 'https://img/x.jpg'}})
         self.assertEqual(r.address, 'Main 5, Town')
-        self.assertEqual(r.photos, ['https://img/x.jpg'])
+        # Nothing tells whose photo that is.
+        self.assertEqual((r.photos, r.commons_file), ([], None))
+
+    def test_a_photo_on_commons(self):
+        for tags in (
+            {'image': 'http://commons.wikimedia.org/wiki/File:A_b.jpg'},
+            {'wikimedia_commons': 'File:A b.jpg', 'image': 'https://img/x.jpg'},
+            {'wikimedia_commons': 'Category:A', 'image': 'https://upload.wikimedia.org/wikipedia/commons/a/ab/A_b.jpg'},
+        ):
+            [found] = self.nearby({'type': 'node', 'id': 1, 'lat': 1, 'lon': 1, 'tags': {'name': 'X', 'tourism': 'museum', **tags}})
+            self.assertEqual(found.commons_file, 'A b.jpg')
 
     def test_query_uses_every_selector_and_rounds_coordinates(self):
         query = osm.overpass_query(get_category('culture'), 48.123456, 2.987654, 3000)
         self.assertIn('(around:3000,48.1235,2.9877)', query)
         self.assertIn('["tourism"~"^(museum|gallery)$"]', query)
         self.assertIn('["amenity"~"^(theatre|arts_centre)$"]', query)
+
+    def test_attractions_include_the_parks_and_museums_that_are_in_wikidata(self):
+        query = osm.overpass_query(get_category('attractions'), 48.1, 2.9, 3000)
+        self.assertIn('["leisure"~"^(park|stadium)$"]["wikidata"](around', query)
+        self.assertIn('["tourism"~"^(attraction|viewpoint)$"](around', query)
 
     def test_radius_is_capped(self):
         self.assertIn('around:10000,', osm.overpass_query(get_category('food'), 1, 1, 50000))

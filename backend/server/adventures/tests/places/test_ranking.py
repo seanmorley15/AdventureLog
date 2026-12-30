@@ -36,5 +36,12 @@ class ScoringTests(SimpleTestCase):
         modest_google = self.google(rating=4.0, review_count=30)
         self.assertGreater(score(osm, R), score(modest_google, R) - 15)
 
+    def test_the_better_known_of_two_ranks_higher(self):
+        def known(languages):
+            return score(Place(wikidata='Q1', languages=languages, distance_km=1.0), R)
+
+        self.assertGreater(known(100), known(1))
+        self.assertGreater(known(1), score(Place(distance_km=1.0), R))
+
     def test_unnotable_osm_place_ranks_below_good_google(self):
         self.assertLess(score(Place(distance_km=1.0), R), score(self.google(), R))

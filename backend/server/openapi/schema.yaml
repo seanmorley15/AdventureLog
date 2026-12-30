@@ -16656,6 +16656,12 @@ components:
           type: string
           format: uri
           readOnly: true
+        credit:
+          allOf:
+          - $ref: '#/components/schemas/PhotoCredit'
+          readOnly: true
+          nullable: true
+          description: Show this with the photo. Null when it needs none.
         latitude:
           type: number
           format: double
@@ -16665,6 +16671,7 @@ components:
           format: double
           nullable: true
       required:
+      - credit
       - id
       - image
       - immich_id
@@ -18635,6 +18642,12 @@ components:
           type: string
           format: uri
           readOnly: true
+        credit:
+          allOf:
+          - $ref: '#/components/schemas/PhotoCredit'
+          readOnly: true
+          nullable: true
+          description: Show this with the photo. Null when it needs none.
         latitude:
           type: number
           format: double
@@ -18650,6 +18663,7 @@ components:
           readOnly: true
           description: The visit the photo is from; null for the location's own photos.
       required:
+      - credit
       - id
       - image
       - immich_id
@@ -21247,6 +21261,50 @@ components:
           type: string
           writeOnly: true
           minLength: 1
+    PhotoCredit:
+      type: object
+      properties:
+        author:
+          type: string
+          description: Empty when the photo does not name anyone.
+        license:
+          type: string
+          description: For example `CC BY-SA 4.0`.
+        license_url:
+          type: string
+          description: The text of the license. Can be empty.
+        page_url:
+          type: string
+          description: The page of the photo.
+      required:
+      - author
+      - license
+      - license_url
+      - page_url
+    PhotoCreditRequest:
+      type: object
+      properties:
+        author:
+          type: string
+          minLength: 1
+          description: Empty when the photo does not name anyone.
+        license:
+          type: string
+          minLength: 1
+          description: For example `CC BY-SA 4.0`.
+        license_url:
+          type: string
+          minLength: 1
+          description: The text of the license. Can be empty.
+        page_url:
+          type: string
+          minLength: 1
+          description: The page of the photo.
+      required:
+      - author
+      - license
+      - license_url
+      - page_url
     PlaceDetails:
       type: object
       properties:
@@ -21384,6 +21442,19 @@ components:
             type: string
           description: Photo addresses on this server (`/api/places/photo/?...`);
             the Google key is never included.
+        opening_hours:
+          type: array
+          items:
+            type: string
+          nullable: true
+        wikipedia:
+          type: string
+          nullable: true
+          description: An article, e.g. `fr:Musée du Louvre`.
+        wikidata:
+          type: string
+          nullable: true
+          description: A Wikidata item, e.g. `Q19675`.
         addresstype:
           type: string
           nullable: true
@@ -21408,6 +21479,7 @@ components:
       - lat
       - lon
       - name
+      - opening_hours
       - osm_id
       - phone_number
       - photos
@@ -21419,6 +21491,8 @@ components:
       - type
       - types
       - website
+      - wikidata
+      - wikipedia
     PlaceableContentTypeEnum:
       enum:
       - location
@@ -22568,6 +22642,12 @@ components:
           type: array
           items:
             type: string
+        photo_credits:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PhotoCredit'
+          description: 'By photo address: whom to name with it. Photos that need none
+            are left out.'
         is_verified:
           type: boolean
         quality_score:
@@ -22605,6 +22685,7 @@ components:
       - name
       - opening_hours
       - phone_number
+      - photo_credits
       - photos
       - place_id
       - price_level

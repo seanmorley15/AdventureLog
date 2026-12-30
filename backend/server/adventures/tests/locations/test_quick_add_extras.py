@@ -53,7 +53,7 @@ class QuickAddExtrasTests(APITestCase):
         self.assertEqual(body['quick_add_image_import'], {'created_count': 1, 'failed_count': 1, 'failed': [FAILED_PHOTO]})
         self.assertEqual(body['quick_add_itinerary_item']['content_type'], 'location')
         self.assertEqual(CollectionItineraryItem.objects.filter(collection=self.trip).count(), 1)
-        self.assertEqual(import_photos.call_args.kwargs['explicit_source'], 'google')
+        self.assertNotIn('explicit_source', import_photos.call_args.kwargs)
         self.assertEqual(import_photos.call_args.args[0], Location.objects.get(id=body['id']))
 
     def test_lodging_reports_failed_photos_and_its_placement(self, import_photos):

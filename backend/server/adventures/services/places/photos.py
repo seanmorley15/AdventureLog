@@ -1,4 +1,8 @@
-"""Google place photos, served through the app so the Google API key never reaches a browser.
+"""Where the photos of places come from, and who made them.
+
+Photos on Wikimedia Commons are free to use when their author and license are shown (``photo_credits``).
+
+Google photos are served through the app so the Google API key never reaches a browser.
 
 Search and recommendation results carry ``/api/places/photo/?...`` paths instead of Google
 addresses. The browser asks the app for the picture; the app asks Google with the key (in a
@@ -7,12 +11,13 @@ the image bytes.
 """
 
 import re
-from typing import Optional, Tuple
+from typing import Dict, Iterable, Optional, Tuple
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import requests
 from django.conf import settings
 
+from adventures.providers import wikimedia
 from adventures.services.images.fetch import download_remote_image
 
 PHOTO_PROXY_PATH = '/api/places/photo/'
@@ -49,6 +54,21 @@ class PhotoError(Exception):
         super().__init__(PHOTO_ERROR_MESSAGES[code])
         self.code = code
         self.status = status
+
+
+def photo_credits(urls: Iterable[str]) -> Dict[str, Optional[Dict[str, str]]]:
+    """
+    The credit of each of these photos that is on Wikimedia Commons, by address. It is None when it
+    is not known: the file is gone, has no license, or Commons could not be asked.
+    """
+    names = {url: name for url in urls if (name := wikimedia.commons_file_name(url))}
+    photos = wikimedia.fetch_photos(names.values())
+    return {url: photos.get(name, {}).get('credit') for url, name in names.items()}
+
+
+def credits_are_available() -> bool:
+    """False for a while after Commons could not be asked."""
+    return not wikimedia.is_paused()
 
 
 def proxy_photo_url(*, name: Optional[str] = None, reference: Optional[str] = None, size: int = DEFAULT_SIZE) -> str:

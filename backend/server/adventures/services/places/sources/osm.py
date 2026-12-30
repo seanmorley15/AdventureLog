@@ -1,8 +1,9 @@
 """OpenStreetMap as a place source: Nominatim for names, Overpass for what is around a point."""
 
+import re
 from typing import Any, Dict, List, Optional
 
-from adventures.providers import nominatim, overpass
+from adventures.providers import nominatim, overpass, wikimedia
 from adventures.services.geocoding.naming import first_preferred_location_name, looks_like_street_address
 from adventures.services.places.categories import Category
 from adventures.services.places.model import Address, Place
@@ -14,6 +15,9 @@ MAX_RADIUS_M = 10000
 
 TYPE_TAGS = ('tourism', 'leisure', 'amenity', 'natural', 'historic', 'attraction', 'shop', 'sport')
 # Objects whose name is not that of a place to visit.
+# Enough for every one that is in Wikidata in the middle of a large city.
+MOST_KNOWN = 1000
+NAME_IN_A_LANGUAGE = re.compile(r'name:[a-z]{2,3}(-\w+)?')
 NOT_A_PLACE = {'highway', 'boundary', 'place', 'landuse'}
 # Where the parts of an address name the place itself.
 PLACE_PARTS = (
@@ -116,20 +120,29 @@ def place_at(raw: Dict[str, Any], lat: float, lon: float, language: Optional[str
     name = spot_name(raw, language)
     if looks_like_street_address(name):
         return None
-    tags = raw.get('extratags') or {}
     return _named_place(
         raw, name=name, lat=lat, lon=lon,
         other_names=[raw['name'], (raw.get('namedetails') or {}).get('name')],
-        website=tags.get('website') or tags.get('contact:website'),
-        phone_number=tags.get('phone') or tags.get('contact:phone'),
     )
 
 
 def overpass_query(category: Category, lat: float, lon: float, radius_m: float) -> str:
-    """Rounded coordinates make nearby searches share a cache entry."""
+    """
+    The places that are in Wikidata, then up to 80 others. In one list, the well-known ones could be
+    cut off: Overpass sorts by id.
+
+    Rounded coordinates make nearby searches share a cache entry.
+    """
     around = f'(around:{int(min(radius_m, MAX_RADIUS_M))},{round(lat, 4)},{round(lon, 4)})'
-    selectors = '\n'.join(f'  nwr["{tag}"~"^({pattern})$"]{around};' for tag, pattern in category.osm_selectors)
-    return f'[out:json][timeout:8];\n(\n{selectors}\n);\nout center tags 80;'
+    selectors = '\n'.join(
+        f'  nwr["{tag}"~"^({pattern})$"]{only}{around};'
+        for only, wanted in (('', category.osm_selectors), ('["wikidata"]', category.osm_selectors_if_known))
+        for tag, pattern in wanted
+    )
+    return (
+        f'[out:json][timeout:8];\n(\n{selectors}\n)->.all;\n'
+        f'nwr.all["wikidata"]->.known;\n.known out center tags {MOST_KNOWN};\n(.all; - .known;);\nout center tags 80;'
+    )
 
 
 def _number(value: Any) -> Optional[float]:
@@ -140,9 +153,27 @@ def _number(value: Any) -> Optional[float]:
         return None
 
 
+def _facts(tags: Dict[str, str]) -> Dict[str, Any]:
+    """What the tags of a place tell about it."""
+    photo = tags.get('wikimedia_commons', '')
+    return {
+        'website': tags.get('website') or tags.get('contact:website') or tags.get('url'),
+        'phone_number': tags.get('phone') or tags.get('contact:phone'),
+        'opening_hours': [tags['opening_hours']] if tags.get('opening_hours') else None,
+        'wikipedia': tags.get('wikipedia'),
+        'wikidata': tags.get('wikidata'),
+        'languages': sum(bool(NAME_IN_A_LANGUAGE.fullmatch(tag)) for tag in tags),
+        # Photos elsewhere are left out: nothing tells whose they are.
+        'commons_file': photo.removeprefix('File:') if photo.startswith('File:') else wikimedia.commons_file_name(
+            tags.get('image')
+        ),
+    }
+
+
 def _named_place(raw: Dict[str, Any], **known) -> Place:
     """A place from Nominatim."""
     return Place(
+        **_facts(raw.get('extratags') or {}),
         sources=[NAME], powered_by='nominatim',
         osm_id=f"{raw['osm_type']}/{raw['osm_id']}" if raw.get('osm_type') and raw.get('osm_id') else None,
         address=raw.get('display_name'), type=raw.get('type'),
@@ -177,14 +208,9 @@ def _tagged_place(element: Dict[str, Any]) -> Optional[Place]:
         types=types,
         address=', '.join(filter(None, address)) or None,
         description=tags.get('description') or tags.get('note'),
-        website=tags.get('website') or tags.get('contact:website') or tags.get('url'),
-        phone_number=tags.get('phone') or tags.get('contact:phone'),
-        photos=[tags['image']] if tags.get('image', '').startswith('http') else [],
         is_verified=bool(tags.get('wikipedia') or tags.get('wikidata')),
-        opening_hours=[tags['opening_hours']] if tags.get('opening_hours') else None,
         osm_type=element['type'],
-        wikipedia=tags.get('wikipedia'),
-        wikidata=tags.get('wikidata'),
         stars=tags.get('stars'),
         cuisine=tags.get('cuisine'),
+        **_facts(tags),
     )

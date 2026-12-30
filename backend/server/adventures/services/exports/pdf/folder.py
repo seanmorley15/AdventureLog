@@ -14,6 +14,7 @@ from .components import (
     grid_table,
     legend,
     map_flowable,
+    photo_credits,
     place_text,
     point_latlon,
     SPLIT_IN_ROW,
@@ -98,6 +99,7 @@ def build_field_guide(collection: Collection, options: PdfOptions, story: bool =
         out.extend(_places_to_add(ctx))
         while out and isinstance(out[-1], PageBreak):
             out.pop()
+        out.extend(photo_credits(ctx))
         out.append(EndMarker())
         return out
 

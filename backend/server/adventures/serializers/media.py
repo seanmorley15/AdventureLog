@@ -19,20 +19,30 @@ def _immich_integration_for(context, user_id):
     return cache[user_id]
 
 
+class PhotoCreditSerializer(serializers.Serializer):
+    author = serializers.CharField(help_text='Empty when the photo does not name anyone.')
+    license = serializers.CharField(help_text='For example `CC BY-SA 4.0`.')
+    license_url = serializers.CharField(help_text='The text of the license. Can be empty.')
+    page_url = serializers.CharField(help_text='The page of the photo.')
+
+
 class ContentImageSerializer(CoordinateSerializerMixin, CustomModelSerializer):
     source = serializers.ChoiceField(choices=ContentImage.Source.choices, read_only=True)
     source_url = serializers.URLField(read_only=True)
+    credit = PhotoCreditSerializer(
+        read_only=True, allow_null=True, help_text='Show this with the photo. Null when it needs none.',
+    )
 
     class Meta:
         model = ContentImage
         fields = [
             'id', 'image', 'is_primary', 'user', 'immich_id',
-            'source', 'source_url', 'latitude', 'longitude',
+            'source', 'source_url', 'credit', 'latitude', 'longitude',
         ]
         # Where an image comes from is fixed when it is created (see
         # ContentImageViewSet.create). Letting a later PATCH change it would let an
         # editor point a shared image at any asset in the owner's Immich library.
-        read_only_fields = ['id', 'user', 'image', 'immich_id', 'source', 'source_url']
+        read_only_fields = ['id', 'user', 'image', 'immich_id', 'source', 'source_url', 'credit']
 
     def _get_immich_integration(self, user_id):
         """Cache Immich integrations per request to avoid N+1 lookups."""

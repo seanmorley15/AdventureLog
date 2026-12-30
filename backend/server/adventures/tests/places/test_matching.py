@@ -38,6 +38,20 @@ class MergeTests(SimpleTestCase):
         restaurant = place('Hotel Lux Restaurant', 48.0, 2.0, place_id='b')
         self.assertEqual(len(merge([hotel, restaurant])), 2)
 
+    def test_a_wikidata_item_is_one_place(self):
+        street = [place('Shinkyogoku', 35.0 + n / 500, 135.7, source='osm', wikidata='Q1') for n in range(3)]
+        pyramid = place('Louvre Pyramid', 48.0, 2.0, source='osm', wikidata='Q2')
+        museum = place('Louvre', 48.0, 2.0, source='osm', wikidata='Q3')
+        self.assertEqual([found.wikidata for found in merge([*street, pyramid, museum])], ['Q1', 'Q2', 'Q3'])
+
+    def test_a_chain_linked_to_its_brand_stays_two_places(self):
+        self.assertEqual(len(merge([place('Burgers', lat, 2.0, source='osm', wikidata='Q1') for lat in (48.0, 48.05)])), 2)
+
+    def test_a_google_place_takes_in_both_the_museum_and_its_pyramid(self):
+        google = place('Louvre', 48.0, 2.0, place_id='g')
+        around = [place(name, 48.0, 2.0, source='osm', wikidata=id) for name, id in (('Louvre Pyramid', 'Q2'), ('Louvre', 'Q3'))]
+        self.assertEqual(len(merge([google, *around])), 1)
+
 
 class NamesakeTests(SimpleTestCase):
     def test_a_name_that_is_only_much_alike_is_another_place(self):

@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 from datetime import time
 from typing import Any, List, Optional, Sequence, Tuple
+from urllib.parse import unquote
 
 from reportlab.platypus import Image, KeepTogether, Paragraph, Spacer, Table, TableStyle
 
@@ -393,6 +394,22 @@ def entry_time(model: str, obj: Any, item=None) -> Tuple[str, str]:
 
 def section_heading(ctx: Ctx, text: str) -> List:
     return [Paragraph(pdf_markup(text), ctx.styles['SectionHeading'])]
+
+
+def photo_credits(ctx: Ctx) -> List:
+    """Who made the photos in the book, for those whose license asks for it. Comes after all of them."""
+    rows = []
+    for credit in ctx.media.credits.values():
+        title = unquote(credit['page_url'].rsplit('/', 1)[-1]).removeprefix('File:').replace('_', ' ')
+        license = credit['license']
+        rows.append(Paragraph(', '.join(filter(None, (
+            link(credit['page_url'], title),
+            pdf_markup(credit['author']),
+            link(credit['license_url'], license) if credit['license_url'] else pdf_markup(license),
+        ))), ctx.styles['ItemMeta']))
+    if not rows:
+        return []
+    return [*section_heading(ctx, 'Photo credits'), P('These photos were made smaller for this book.', ctx.styles['Hint']), *rows]
 
 
 def day_band(ctx: Ctx, number: int, color: str, kicker: str, title: str, description: Optional[str], overnight: Sequence) -> Table:

@@ -61,6 +61,8 @@ class ContentImage(models.Model):
         default=Source.UPLOAD,
     )
     source_url = models.URLField(max_length=2048, null=True, blank=True)
+    # Who made the photo and its license, for one that has to say so: author, license, license_url, page_url.
+    credit = models.JSONField(null=True, blank=True)
     coordinates = gis_models.PointField(srid=4326, null=True, blank=True)
     
     # Generic foreign key fields

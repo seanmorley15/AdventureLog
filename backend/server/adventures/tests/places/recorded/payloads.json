@@ -1015,7 +1015,8 @@
     "tags": {
      "official_name": "Galerie Vivienne",
      "historic": "monument",
-     "wikipedia": "fr:Galerie Vivienne"
+     "wikipedia": "fr:Galerie Vivienne",
+     "wikimedia_commons": "File:Galerie Vivienne.jpg"
     }
    },
    {
@@ -2250,6 +2251,137 @@
    "Q3": {
     "missing": ""
    }
+  }
+ },
+ "wikidata_places": {
+  "entities": {
+   "Q19675": {
+    "claims": {
+     "P18": [
+      {
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "value": "Louvre at night.jpg",
+         "type": "string"
+        }
+       },
+       "rank": "normal"
+      }
+     ],
+     "P856": [
+      {
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "value": "https://www.louvre.fr/",
+         "type": "string"
+        }
+       },
+       "rank": "normal"
+      }
+     ]
+    },
+    "sitelinks": {
+     "enwiki": {},
+     "frwiki": {},
+     "dewiki": {},
+     "eswiki": {},
+     "itwiki": {}
+    }
+   },
+   "Q23402": {
+    "claims": {
+     "P18": [
+      {
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "value": "Musée d'Orsay.jpg",
+         "type": "string"
+        }
+       },
+       "rank": "normal"
+      }
+     ],
+     "P856": [
+      {
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "value": "https://www.musee-orsay.fr/",
+         "type": "string"
+        }
+       },
+       "rank": "normal"
+      }
+     ]
+    },
+    "sitelinks": {
+     "enwiki": {},
+     "frwiki": {}
+    }
+   }
+  }
+ },
+ "commons": {
+  "query": {
+   "pages": [
+    {
+     "title": "File:Louvre at night.jpg",
+     "imageinfo": [
+      {
+       "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Louvre_at_night.jpg/960px-Louvre_at_night.jpg?utm_source=x",
+       "descriptionurl": "https://commons.wikimedia.org/wiki/File:Louvre_at_night.jpg",
+       "extmetadata": {
+        "LicenseShortName": {
+         "value": "CC BY 4.0"
+        },
+        "LicenseUrl": {
+         "value": "https://creativecommons.org/licenses/by/4.0"
+        },
+        "Artist": {
+         "value": "<a href=\"//x\">Ana</a>"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "title": "File:Musée d'Orsay.jpg",
+     "imageinfo": [
+      {
+       "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Musée_d'Orsay.jpg/960px-Musée_d'Orsay.jpg?utm_source=x",
+       "descriptionurl": "https://commons.wikimedia.org/wiki/File:Musée_d'Orsay.jpg",
+       "extmetadata": {
+        "Artist": {
+         "value": "Bo"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "title": "File:Galerie Vivienne.jpg",
+     "imageinfo": [
+      {
+       "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Galerie_Vivienne.jpg/960px-Galerie_Vivienne.jpg?utm_source=x",
+       "descriptionurl": "https://commons.wikimedia.org/wiki/File:Galerie_Vivienne.jpg",
+       "extmetadata": {
+        "LicenseShortName": {
+         "value": "CC BY 4.0"
+        },
+        "LicenseUrl": {
+         "value": "https://creativecommons.org/licenses/by/4.0"
+        },
+        "Artist": {
+         "value": "Cem"
+        }
+       }
+      }
+     ]
+    }
+   ]
   }
  }
 }

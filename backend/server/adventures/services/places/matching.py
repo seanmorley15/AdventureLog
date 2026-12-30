@@ -39,7 +39,11 @@ def names_match(a: Optional[str], b: Optional[str]) -> bool:
 def same_place(a: Place, b: Place) -> bool:
     if a.place_id and b.place_id:
         return a.place_id == b.place_id
-    return distance_km(a.lat, a.lon, b.lat, b.lon) < SAME_PLACE_KM and names_match(a.name, b.name)
+    away = distance_km(a.lat, a.lon, b.lat, b.lon)
+    if a.wikidata and b.wikidata and not (a.place_id or b.place_id):
+        # The map can have one place in parts: every stretch of a street, a market and its halls.
+        return a.wikidata == b.wikidata and away < LARGE_PLACE_KM
+    return away < SAME_PLACE_KM and names_match(a.name, b.name)
 
 
 def merge(places: List[Place]) -> List[Place]:

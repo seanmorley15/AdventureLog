@@ -137,7 +137,10 @@ def build_rich_account(owner, friend):
         reservation_number='CH-77', price=0, price_currency='EUR', coordinates=make_point(6.87, 45.92),
         location='Chamonix', is_public=False,
     )
-    _image(owner, inn, 'chalet.png')
+    _image(owner, inn, 'chalet.png', credit={
+        'author': 'Ana', 'license': 'CC BY 4.0', 'license_url': 'https://example.com/by',
+        'page_url': 'https://commons.wikimedia.org/wiki/File:Chalet.png',
+    })
     _attachment(owner, inn, 'Booking')
     packing = Note.objects.create(
         user=owner, collection=trip, name='Packing', content='Layers', links=['https://example.com/gear'],

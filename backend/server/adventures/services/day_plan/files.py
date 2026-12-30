@@ -251,6 +251,7 @@ def _duplicate_image(image, target, user):
         is_primary=False,
         source=image.source,
         source_url=image.source_url,
+        credit=image.credit,
         immich_id=image.immich_id,
         coordinates=image.coordinates,
         content_type=_content_type(type(target)),

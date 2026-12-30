@@ -5394,6 +5394,8 @@ export interface components {
             readonly source: components["schemas"]["ImageSourceEnum"];
             /** Format: uri */
             readonly source_url: string;
+            /** @description Show this with the photo. Null when it needs none. */
+            readonly credit: components["schemas"]["PhotoCredit"] | null;
             /** Format: double */
             latitude?: number | null;
             /** Format: double */
@@ -6313,6 +6315,8 @@ export interface components {
             readonly source: components["schemas"]["ImageSourceEnum"];
             /** Format: uri */
             readonly source_url: string;
+            /** @description Show this with the photo. Null when it needs none. */
+            readonly credit: components["schemas"]["PhotoCredit"] | null;
             /** Format: double */
             latitude?: number | null;
             /** Format: double */
@@ -7394,6 +7398,26 @@ export interface components {
             server_url?: string;
             api_key?: string;
         };
+        PhotoCredit: {
+            /** @description Empty when the photo does not name anyone. */
+            author: string;
+            /** @description For example `CC BY-SA 4.0`. */
+            license: string;
+            /** @description The text of the license. Can be empty. */
+            license_url: string;
+            /** @description The page of the photo. */
+            page_url: string;
+        };
+        PhotoCreditRequest: {
+            /** @description Empty when the photo does not name anyone. */
+            author: string;
+            /** @description For example `CC BY-SA 4.0`. */
+            license: string;
+            /** @description The text of the license. Can be empty. */
+            license_url: string;
+            /** @description The page of the photo. */
+            page_url: string;
+        };
         PlaceDetails: {
             name: string | null;
             description: string | null;
@@ -7442,6 +7466,11 @@ export interface components {
             review_count: number | null;
             /** @description Photo addresses on this server (`/api/places/photo/?...`); the Google key is never included. */
             photos: string[];
+            opening_hours: string[] | null;
+            /** @description An article, e.g. `fr:Musée du Louvre`. */
+            wikipedia: string | null;
+            /** @description A Wikidata item, e.g. `Q19675`. */
+            wikidata: string | null;
             addresstype: string | null;
             /** @description The OpenStreetMap object, e.g. `way/5013364`. */
             osm_id: string | null;
@@ -8009,6 +8038,10 @@ export interface components {
             website: string | null;
             google_maps_url: string | null;
             photos: string[];
+            /** @description By photo address: whom to name with it. Photos that need none are left out. */
+            photo_credits: {
+                [key: string]: components["schemas"]["PhotoCredit"];
+            };
             is_verified: boolean;
             /**
              * Format: double

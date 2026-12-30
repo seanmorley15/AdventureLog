@@ -43,6 +43,7 @@ def search_places(
     params = {
         "q": query,
         "format": "jsonv2",
+        "extratags": 1,
         "limit": limit,
     }
 

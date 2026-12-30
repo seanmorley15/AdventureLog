@@ -196,6 +196,7 @@
   "day_images": [
     {
       "collection_export_id": 0,
+      "credit": null,
       "day_index": null,
       "filename": "<file-16>",
       "immich_id": null,
@@ -207,6 +208,7 @@
     },
     {
       "collection_export_id": 0,
+      "credit": null,
       "day_index": 3,
       "filename": "<file-17>",
       "immich_id": null,
@@ -224,6 +226,7 @@
       "export_id": 0,
       "images": [
         {
+          "credit": null,
           "filename": "<file-14>",
           "immich_id": null,
           "is_primary": false,
@@ -405,6 +408,7 @@
       "export_id": 0,
       "images": [
         {
+          "credit": null,
           "filename": "<file-1>",
           "immich_id": null,
           "is_primary": true,
@@ -414,6 +418,7 @@
           "source_url": null
         },
         {
+          "credit": null,
           "filename": null,
           "immich_id": "immich-1",
           "is_primary": false,
@@ -423,6 +428,7 @@
           "source_url": null
         },
         {
+          "credit": null,
           "filename": "<file-7>",
           "immich_id": null,
           "is_primary": false,
@@ -451,6 +457,7 @@
           "created_at": "<created_at>",
           "images": [
             {
+              "credit": null,
               "filename": "<file-6>",
               "immich_id": null,
               "is_primary": false,
@@ -502,6 +509,7 @@
               "gpx_filename": "<file-2>",
               "images": [
                 {
+                  "credit": null,
                   "filename": "<file-3>",
                   "immich_id": null,
                   "is_primary": false,
@@ -539,6 +547,7 @@
           "export_id": 1,
           "images": [
             {
+              "credit": null,
               "filename": "<file-4>",
               "immich_id": null,
               "is_primary": false,
@@ -622,6 +631,12 @@
       "export_id": 0,
       "images": [
         {
+          "credit": {
+            "author": "Ana",
+            "license": "CC BY 4.0",
+            "license_url": "https://example.com/by",
+            "page_url": "https://commons.wikimedia.org/wiki/File:Chalet.png"
+          },
           "filename": "<file-12>",
           "immich_id": null,
           "is_primary": false,
@@ -654,6 +669,7 @@
       "export_id": 0,
       "images": [
         {
+          "credit": null,
           "filename": "<file-11>",
           "immich_id": null,
           "is_primary": false,
@@ -704,6 +720,7 @@
       "from_location": "Paris",
       "images": [
         {
+          "credit": null,
           "filename": "<file-9>",
           "immich_id": null,
           "is_primary": false,

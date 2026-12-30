@@ -214,6 +214,7 @@ def create_content_image(
     explicit_source: str | None = None,
     immich_integration=None,
     coordinates: Point | None = None,
+    credit: dict[str, str] | None = None,
 ) -> ContentImage:
     metadata = resolve_image_metadata(
         file_bytes=file_bytes,
@@ -234,6 +235,7 @@ def create_content_image(
         'source': metadata['source'],
         'source_url': metadata['source_url'],
         'coordinates': metadata['coordinates'],
+        'credit': credit,
     }
 
     if immich_id:
