@@ -11,7 +11,7 @@ the image bytes.
 """
 
 import re
-from typing import Dict, Iterable, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import requests
@@ -64,6 +64,14 @@ def photo_credits(urls: Iterable[str]) -> Dict[str, Optional[Dict[str, str]]]:
     names = {url: name for url in urls if (name := wikimedia.commons_file_name(url))}
     photos = wikimedia.fetch_photos(names.values())
     return {url: photos.get(name, {}).get('credit') for url, name in names.items()}
+
+
+def photos_taken_near(lat: float, lon: float) -> List[Dict]:
+    """
+    Free photos from around a point, closest first, with their credits. They may show anything there, so
+    they are offered as such and never taken for photos of a place.
+    """
+    return wikimedia.fetch_photos_near(lat, lon)
 
 
 def credits_are_available() -> bool:

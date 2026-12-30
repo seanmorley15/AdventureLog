@@ -579,6 +579,9 @@
 					embedded
 					selectionKind="recommendation"
 					recommendation={selected}
+					onpickphotos={(picked) => {
+						if (selected) selected = { ...selected, ...picked };
+					}}
 					{isMetric}
 					isQuickAdding={busyIds.has(selected.id)}
 					showLodgingAdd={isLodgingRecommendation(selected)}

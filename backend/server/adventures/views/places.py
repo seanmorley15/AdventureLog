@@ -14,6 +14,8 @@ from adventures.serializers.places import (
     DescriptionSerializer,
     ImageLookupQuerySerializer,
     ImageLookupSerializer,
+    NearbyPhotosQuerySerializer,
+    NearbyPhotosSerializer,
     PlaceDetailsQuerySerializer,
     PlacePhotoQuerySerializer,
     PlaceDetailsSerializer,
@@ -24,7 +26,7 @@ from adventures.serializers.places import (
     ReverseGeocodeSerializer,
 )
 from adventures.services.places import engine
-from adventures.services.places.photos import PHOTO_ERROR_MESSAGES, PhotoError, fetch_google_photo
+from adventures.services.places.photos import PHOTO_ERROR_MESSAGES, PhotoError, fetch_google_photo, photos_taken_near
 from adventures.throttling import ExternalGeocodeThrottle, ExternalWikipediaThrottle, PlacePhotoThrottle
 from adventures.utils.language import resolve_request_language
 from core.exceptions import APIError
@@ -168,6 +170,18 @@ class PlacesViewSet(viewsets.ViewSet):
         if not images:
             raise APIError('No pictures found.', code='not_found', status=status.HTTP_404_NOT_FOUND)
         return Response({'images': images})
+
+    @extend_schema(parameters=[NearbyPhotosQuerySerializer], responses=NearbyPhotosSerializer)
+    @action(detail=False, methods=['get'], url_path='nearby-photos', throttle_classes=[ExternalWikipediaThrottle])
+    def nearby_photos(self, request):
+        """
+        Photos taken nearby
+
+        Up to four free photos from Wikimedia Commons taken within 150 m of a point, closest first.
+        They may show something else than the place at the point, so say that they were taken nearby.
+        """
+        params = validated(NearbyPhotosQuerySerializer, request.query_params)
+        return Response({'photos': photos_taken_near(params['lat'], params['lon'])})
 
     @extend_schema(
         parameters=[PlacePhotoQuerySerializer],

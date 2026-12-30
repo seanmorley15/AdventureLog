@@ -17,6 +17,7 @@ from django.core.cache import cache
 from django.utils.html import strip_tags
 
 from core.cache import endpoint_cache_key
+from core.geo import distance_km
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,14 @@ CACHE_TIMEOUT = 60 * 60 * 24 * 30
 # The most a request may ask about.
 BATCH = 50
 PHOTO_WIDTH = 960
+# What a photo and its credit are made from.
+IMAGE_INFO = {
+    'iiprop': 'url|extmetadata', 'iiurlwidth': PHOTO_WIDTH, 'iiextmetadatafilter': 'Artist|LicenseShortName|LicenseUrl',
+}
+PHOTO_PREFIX = 'commons_photo_v1'
+# How far from a point, and how many, for photos taken near it.
+NEAR_M = 150
+NEAR_MOST = 4
 # How Wikidata says that an item is a person.
 HUMAN = {'entity-type': 'item', 'numeric-id': 5, 'id': 'Q5'}
 # Sites named like a Wikipedia that are not one.
@@ -145,8 +154,7 @@ def fetch_photos(file_names: Iterable[str]) -> Dict[str, Dict]:
     def fetch(batch):
         answer = _ask(
             COMMONS, action='query', formatversion=2, redirects=1, titles='|'.join(f'File:{name}' for name in batch),
-            prop='imageinfo', iiprop='url|extmetadata', iiurlwidth=PHOTO_WIDTH,
-            iiextmetadatafilter='Artist|LicenseShortName|LicenseUrl',
+            prop='imageinfo', **IMAGE_INFO,
         )['query']
         pages = {page['title']: page for page in answer.get('pages', [])}
         renamed = {row['from']: row['to'] for row in answer.get('normalized', []) + answer.get('redirects', [])}
@@ -164,8 +172,34 @@ def fetch_photos(file_names: Iterable[str]) -> Dict[str, Dict]:
         }
 
     # A | in a name would make it two.
-    photos = _fetch_many('commons_photo_v1', [name for name in file_names if '|' not in name], fetch)
+    photos = _fetch_many(PHOTO_PREFIX, [name for name in file_names if '|' not in name], fetch)
     return {name: photo for name, photo in photos.items() if photo}
+
+
+def fetch_photos_near(lat: float, lon: float) -> List[Dict]:
+    """
+    The photos on Commons taken closest to a point, like those of ``fetch_photos`` with their ``title``.
+    Not necessarily of what is there.
+    """
+    def fetch(points):
+        answer = _ask(
+            COMMONS, action='query', formatversion=2, generator='geosearch', ggscoord=f'{lat}|{lon}',
+            ggsradius=NEAR_M, ggsnamespace=6, ggslimit=BATCH, prop='coordinates|imageinfo', colimit=BATCH, **IMAGE_INFO,
+        )
+        pages = [
+            page for page in answer.get('query', {}).get('pages', [])
+            # Maps and drawings have a position as well.
+            if page.get('coordinates') and page['title'].lower().endswith(('.jpg', '.jpeg')) and _photo(page)
+        ]
+        pages.sort(key=lambda page: distance_km(lat, lon, page['coordinates'][0]['lat'], page['coordinates'][0]['lon']))
+        photos = {page['title'].removeprefix('File:'): _photo(page) for page in pages[:NEAR_MOST]}
+        # Saving one asks for its credit.
+        cache.set_many({_key(PHOTO_PREFIX, name): photo for name, photo in photos.items()}, CACHE_TIMEOUT)
+        return {point: [{'title': name.rsplit('.', 1)[0], **photo} for name, photo in photos.items()] for point in points}
+
+    lat, lon = round(lat, 4), round(lon, 4)
+    point = f'{lat},{lon}'
+    return _fetch_many('commons_near_v1', [point], fetch).get(point, [])
 
 
 def _photo(page: Dict) -> Dict:
@@ -202,8 +236,7 @@ def _fetch_many(prefix: str, names: Iterable[str], fetch: Callable[[List[str]], 
     What is remembered, and the rest from ``fetch``. When that fails the rest is missing, and Wikimedia
     is left alone for a while: whoever is waiting for the places does not wait for it again.
     """
-    # Hashed, as the letter case of a file name matters.
-    keys = {name: f'{prefix}:{endpoint_cache_key(name)}' for name in dict.fromkeys(names)}
+    keys = {name: _key(prefix, name) for name in dict.fromkeys(names)}
     remembered = cache.get_many(keys.values())
     known = {name: remembered[key] for name, key in keys.items() if key in remembered}
     missing = [name for name in keys if name not in known]
@@ -221,6 +254,11 @@ def _fetch_many(prefix: str, names: Iterable[str], fetch: Callable[[List[str]], 
         cache.set_many({keys[name]: value for name, value in found.items()}, CACHE_TIMEOUT)
         known.update(found)
     return known
+
+
+def _key(prefix: str, name: str) -> str:
+    # Hashed, as the letter case of a file name matters.
+    return f'{prefix}:{endpoint_cache_key(name)}'
 
 
 def is_paused() -> bool:

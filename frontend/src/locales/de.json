@@ -1706,6 +1706,9 @@
 	"images": {
 		"credit": "Foto: {author}",
 		"photo": "Foto",
+		"nearby": "In der Nähe aufgenommen",
+		"nearby_hint": "zeigt vielleicht etwas anderes",
+		"use": "Dieses Foto verwenden",
 		"position": "{n} von {total}",
 		"previous": "Vorheriges Foto",
 		"next": "Nächstes Foto",

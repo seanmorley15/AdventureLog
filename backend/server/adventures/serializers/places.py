@@ -200,6 +200,21 @@ class ImageLookupSerializer(serializers.Serializer):
     images = WikipediaImageSerializer(many=True)
 
 
+class NearbyPhotosQuerySerializer(serializers.Serializer):
+    lat = serializers.FloatField(min_value=-90, max_value=90)
+    lon = serializers.FloatField(min_value=-180, max_value=180)
+
+
+class NearbyPhotoSerializer(serializers.Serializer):
+    url = serializers.URLField()
+    title = serializers.CharField(help_text='What the photographer called it.')
+    credit = PhotoCreditSerializer(help_text='Show this with the photo.')
+
+
+class NearbyPhotosSerializer(serializers.Serializer):
+    photos = NearbyPhotoSerializer(many=True)
+
+
 class RecommendationQuerySerializer(LanguageQuerySerializer):
     category = serializers.ChoiceField(
         choices=CATEGORY_CHOICES,

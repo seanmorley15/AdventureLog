@@ -4,7 +4,7 @@ import requests
 from django.core.cache import cache
 from django.test import SimpleTestCase
 
-from adventures.providers.wikimedia import PAUSE_KEY, article_title, commons_file_name, fetch_entities, fetch_photos
+from adventures.providers.wikimedia import PAUSE_KEY, article_title, commons_file_name, fetch_entities, fetch_photos, fetch_photos_near
 
 
 def item(title, code='XX', rank='normal', ended=False):
@@ -179,6 +179,25 @@ class PhotoTests(ManyTests):
         # That there is none is remembered as well.
         fetch_photos(['Unclear.jpg', 'Gone.jpg'])
         self.get.assert_not_called()
+
+    def test_the_closest_photos_taken_near_a_point(self):
+        def taken(title, lat, **about):
+            page = self.page(title, **(about or {'LicenseShortName': 'CC0'}))
+            page['imageinfo'][0]['thumburl'] = f'https://thumb/{title}'
+            return {**page, 'coordinates': [{'lat': lat, 'lon': 0}]}
+
+        self.answer({'query': {'pages': [
+            taken('File:Far.jpg', 1.001), taken('File:Near.JPG', 1), taken('File:Map.png', 1),
+            taken('File:Unclear.jpg', 1, Artist='Ana'), taken('File:Middle.jpg', 1.0005), {'title': 'File:Nowhere.jpg'},
+        ]}})
+        for _ in range(2):
+            photos = fetch_photos_near(1.00001, 0)
+            self.assertEqual([photo['title'] for photo in photos], ['Near', 'Middle', 'Far'])
+        # Its credit is known when one is saved.
+        self.assertEqual(fetch_photos(['Near.JPG'])['Near.JPG']['url'], 'https://thumb/File:Near.JPG')
+        self.get.assert_called_once()
+        self.fail(500)
+        self.assertEqual(fetch_photos_near(2, 0), [])
 
     def test_which_addresses_are_on_commons(self):
         for address in (

@@ -21,6 +21,7 @@
 	import { providerLabel } from '#lib/map/places.js';
 	import ImageDisplayModal from '#lib/components/ImageDisplayModal.svelte';
 	import ImageFrame from '#lib/components/ImageFrame.svelte';
+	import NearbyPhotos from '#lib/components/shared/NearbyPhotos.svelte';
 	import PhotoCredits from '#lib/components/shared/PhotoCredits.svelte';
 	import { placeContentImage } from '#lib/images.js';
 	import { page } from '$app/state';
@@ -62,6 +63,10 @@
 		embedded?: boolean;
 		/** Embedded in a low sheet: the photos are one row and the buttons are small. */
 		compact?: boolean;
+		/** More is still being looked up about the place. */
+		lookingUp?: boolean;
+		/** Photos taken near a place without one of its own were picked for it. */
+		onpickphotos?: (picked: Pick<Recommendation, 'photos' | 'photo_credits'>) => void;
 		/** The surrounding modal already shows the name and address. */
 		hideHeading?: boolean;
 	}
@@ -85,6 +90,8 @@
 		showDuplicatePrompt = false,
 		embedded = false,
 		compact = false,
+		lookingUp = false,
+		onpickphotos,
 		hideHeading = false
 	}: Props = $props();
 
@@ -214,6 +221,13 @@
 			: selectionKind === 'recommendation'
 				? recommendation?.photos || []
 				: []
+	);
+	const foundAt = $derived(
+		selectionKind === 'place' && place
+			? { lat: place.lat, lng: place.lng }
+			: selectionKind === 'recommendation' && recommendation
+				? { lat: recommendation.latitude, lng: recommendation.longitude }
+				: null
 	);
 	let photoCredits = $derived(
 		(selectionKind === 'place' ? place : recommendation)?.photo_credits ?? {}
@@ -514,6 +528,15 @@
 						class="mt-1.5"
 					/>
 				</div>
+			{/if}
+
+			{#if foundAt && onpickphotos}
+				<NearbyPhotos
+					{...foundAt}
+					photos={externalPhotoUrls}
+					wait={lookingUp}
+					onpick={onpickphotos}
+				/>
 			{/if}
 
 			{#if selectionKind === 'pin' && location}

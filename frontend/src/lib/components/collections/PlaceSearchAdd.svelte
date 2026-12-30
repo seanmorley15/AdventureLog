@@ -23,6 +23,7 @@
 		placePhotoThumbnail
 	} from '#lib/map/places.js';
 	import { PlaceSearch } from '#lib/map/place-search.svelte.js';
+	import NearbyPhotos from '#lib/components/shared/NearbyPhotos.svelte';
 	import PhotoCredits from '#lib/components/shared/PhotoCredits.svelte';
 	import SearchPlacesButton from '#lib/components/shared/SearchPlacesButton.svelte';
 	import { renderMarkdown } from '#lib/markdown.js';
@@ -110,6 +111,8 @@
 		open = choosing = true;
 	}
 
+	let lookingUp = $state(false);
+
 	export async function pick(place: PlaceSearchResult) {
 		picked = place;
 		duplicateMatches = [];
@@ -118,8 +121,11 @@
 		open = choosing = false;
 		onSelect?.(place);
 		// Details (photos, website, rating) arrive after the card is already usable.
+		lookingUp = true;
 		const enriched = await enrichPlace(place);
-		if (picked?.id === place.id) picked = enriched;
+		if (picked?.id !== place.id) return;
+		picked = enriched;
+		lookingUp = false;
 	}
 
 	/** Resets the search box and drops the picked place. */
@@ -339,6 +345,16 @@
 						credits={picked.photos.slice(0, 6).map((photo) => picked?.photo_credits?.[photo])}
 					/>
 				{/if}
+
+				<NearbyPhotos
+					lat={picked.lat}
+					lng={picked.lng}
+					photos={picked.photos ?? []}
+					wait={lookingUp}
+					onpick={(chosen) => {
+						if (picked) picked = { ...picked, ...chosen };
+					}}
+				/>
 
 				{#if picked.rating != null || picked.website}
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">

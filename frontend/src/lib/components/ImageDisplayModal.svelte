@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { isRightToLeft } from '#lib/i18n-locales.js';
-	import { createEventDispatcher, onMount, untrack } from 'svelte';
+	import { createEventDispatcher, onMount, untrack, type Snippet } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type { ContentImage } from '#lib/types.js';
 	import { defaultImageSource } from '#lib/images.js';
@@ -15,9 +15,11 @@
 		initialIndex?: number;
 		name?: string;
 		location?: string;
+		/** What can be done with the photo that is shown, beside its credit. */
+		action?: Snippet<[ContentImage]>;
 	}
 
-	let { images = [], initialIndex = 0, name = '', location = '' }: Props = $props();
+	let { images = [], initialIndex = 0, name = '', location = '', action }: Props = $props();
 
 	const dispatch = createEventDispatcher();
 
@@ -39,6 +41,8 @@
 	const step = (by: number) => (picked = (index + by + images.length) % images.length);
 
 	function handleKeydown(event: KeyboardEvent) {
+		// It closes the photo, not the dialog that the photo was opened from.
+		if (event.key === 'Escape') event.stopPropagation();
 		if (!several) return;
 		if (event.key === 'ArrowLeft') step(isRightToLeft() ? 1 : -1);
 		else if (event.key === 'ArrowRight') step(isRightToLeft() ? -1 : 1);
@@ -119,7 +123,14 @@
 			{/if}
 		</div>
 
-		<PhotoCredits credits={[image?.credit]} class="shrink-0 px-4 py-2" />
+		{#if action && image}
+			<div class="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+				<PhotoCredits credits={[image.credit]} />
+				{@render action(image)}
+			</div>
+		{:else}
+			<PhotoCredits credits={[image?.credit]} class="shrink-0 px-4 py-2" />
+		{/if}
 
 		{#if several}
 			<div bind:this={thumbs} class="flex shrink-0 gap-2 overflow-x-auto p-3">

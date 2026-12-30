@@ -5,6 +5,7 @@ import type {
 	Category,
 	Location,
 	Lodging,
+	PhotoCredit,
 	PlaceSearchResult,
 	Recommendation,
 	RecommendationResponse
@@ -157,6 +158,18 @@ export async function enrichPlace(place: PlaceSearchResult): Promise<PlaceSearch
 		};
 	} catch {
 		return place;
+	}
+}
+
+export type NearbyPhoto = { url: string; title: string; credit: PhotoCredit };
+
+/** Free photos taken close to a point (`lat=…&lon=…`), or none when they cannot be loaded. */
+export async function photosTakenNear(point: string): Promise<NearbyPhoto[]> {
+	try {
+		const response = await fetch(`/api/places/nearby-photos/?${point}`);
+		return response.ok ? (await response.json()).photos : [];
+	} catch {
+		return [];
 	}
 }
 

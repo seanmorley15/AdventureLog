@@ -3214,6 +3214,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/nearby-photos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Photos taken nearby
+         * @description Up to four free photos from Wikimedia Commons taken within 150 m of a point, closest first.
+         *     They may show something else than the place at the point, so say that they were taken nearby.
+         */
+        get: operations["places_nearby_photos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/photo/": {
         parameters: {
             query?: never;
@@ -6864,6 +6885,17 @@ export interface components {
             unmatched_visits: number;
             /** @description How many of the copy's visits have a visit on the same dates that you can no longer see, so they cannot go back to it. A copy with any is not merged. */
             hidden_visits: number;
+        };
+        NearbyPhoto: {
+            /** Format: uri */
+            url: string;
+            /** @description What the photographer called it. */
+            title: string;
+            /** @description Show this with the photo. */
+            credit: components["schemas"]["PhotoCredit"];
+        };
+        NearbyPhotos: {
+            photos: components["schemas"]["NearbyPhoto"][];
         };
         /** @description A model serializer that shows the owning ``user`` by uuid. */
         Note: {
@@ -20422,6 +20454,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    places_nearby_photos: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NearbyPhotos"];
+                };
+            };
+            /** @description The request was not valid. `fields` lists the problems for each input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description No valid credentials were sent (`not_authenticated`), or an API key was rejected (`authentication_failed`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many requests (`throttled`). Wait and retry. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

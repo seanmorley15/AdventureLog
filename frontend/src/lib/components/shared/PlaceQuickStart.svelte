@@ -19,6 +19,7 @@
 	} from '#lib/map/places.js';
 	import { currentPosition } from '#lib/map/currentPosition.js';
 	import MapStep from './MapStep.svelte';
+	import NearbyPhotos from './NearbyPhotos.svelte';
 	import NoPhoto from './NoPhoto.svelte';
 	import PhotoCredits from './PhotoCredits.svelte';
 	import FoundPlaceMarkers from '../map/FoundPlaceMarkers.svelte';
@@ -457,6 +458,17 @@
 					{$t('adventures.getting_location_details')}
 				</p>
 			{/if}
+			<div class="mt-3">
+				<NearbyPhotos
+					lat={selectedLocation.lat}
+					lng={selectedLocation.lng}
+					photos={selectedLocation.photos ?? []}
+					wait={isReverseGeocoding || isEnrichingDescription}
+					onpick={(picked) => {
+						if (selectedLocation) selectedLocation = { ...selectedLocation, ...picked };
+					}}
+				/>
+			</div>
 			<button type="button" class="btn btn-outline btn-sm mt-3" onclick={clearSelection}>
 				<SearchIcon class="h-4 w-4" />
 				{$t('place_search.choose_another')}

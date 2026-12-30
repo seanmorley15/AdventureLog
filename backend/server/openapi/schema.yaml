@@ -11007,6 +11007,64 @@ paths:
           description: Too many requests (`throttled`). Wait and retry.
         '502':
           description: The provider failed (`upstream_error`).
+  /api/places/nearby-photos/:
+    get:
+      operationId: places_nearby_photos
+      description: |-
+        Up to four free photos from Wikimedia Commons taken within 150 m of a point, closest first.
+        They may show something else than the place at the point, so say that they were taken nearby.
+      summary: Photos taken nearby
+      parameters:
+      - in: query
+        name: lat
+        schema:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+        required: true
+      - in: query
+        name: lon
+        schema:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+        required: true
+      tags:
+      - Places
+      security:
+      - ApiKeyAuth: []
+      - ApiKeyAuthorization: []
+      - SessionTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NearbyPhotos'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+          description: The request was not valid. `fields` lists the problems for
+            each input.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No valid credentials were sent (`not_authenticated`), or an
+            API key was rejected (`authentication_failed`).
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Too many requests (`throttled`). Wait and retry.
   /api/places/photo/:
     get:
       operationId: places_photo
@@ -20120,6 +20178,32 @@ components:
       - original_id
       - original_visits_matching
       - unmatched_visits
+    NearbyPhoto:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        title:
+          type: string
+          description: What the photographer called it.
+        credit:
+          allOf:
+          - $ref: '#/components/schemas/PhotoCredit'
+          description: Show this with the photo.
+      required:
+      - credit
+      - title
+      - url
+    NearbyPhotos:
+      type: object
+      properties:
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/NearbyPhoto'
+      required:
+      - photos
     Note:
       type: object
       description: A model serializer that shows the owning ``user`` by uuid.

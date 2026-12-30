@@ -195,6 +195,8 @@
 	async function handlePicked(place: PlaceSearchResult | undefined, onOpen: boolean) {
 		const mine = ++latestPick;
 		if (isNew) {
+			// It came with photos: the ones of the place, or picked for it.
+			if (onOpen && initialLocation.images?.length) return;
 			onPhotosFound?.(place?.photos ?? []);
 			// Google's come along with the search, those of the map with the details.
 			if (!place?.osm_id || place.place_id) return;

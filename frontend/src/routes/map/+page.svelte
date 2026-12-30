@@ -798,14 +798,18 @@
 		await selectPlace(event.detail.place);
 	}
 
+	let lookingUp = $state(false);
+
 	async function selectPlace(place: PlaceSearchResult) {
 		selectedPlace = place;
 		selected = { kind: 'place', place };
 		revealDetails();
 		flyTo(place.lat, place.lng);
+		lookingUp = true;
 		const enriched = await enrichPlace(place);
 		// Another one was picked meanwhile.
-		if (enriched === place || selected?.kind !== 'place' || selected.place.id !== place.id) return;
+		if (selected?.kind !== 'place' || selected.place.id !== place.id) return;
+		lookingUp = false;
 		selectedPlace = enriched;
 		selected = { kind: 'place', place: enriched };
 	}
@@ -814,6 +818,14 @@
 		selected = { kind: 'recommendation', item };
 		revealDetails();
 		flyTo(item.latitude, item.longitude, 15);
+	}
+
+	function pickPhotos(picked: Pick<Recommendation, 'photos' | 'photo_credits'>) {
+		if (selected?.kind === 'place') {
+			selected = { kind: 'place', place: { ...selected.place, ...picked } };
+		} else if (selected?.kind === 'recommendation') {
+			selected = { kind: 'recommendation', item: { ...selected.item, ...picked } };
+		}
 	}
 
 	function handleSelectRecommendation(event: CustomEvent<{ item: Recommendation }>) {
@@ -1985,6 +1997,8 @@
 		pinCategoryIcon={selectedPin?.category?.icon ?? ''}
 		loading={previewLoading}
 		error={previewError}
+		lookingUp={selected?.kind === 'place' && lookingUp}
+		onpickphotos={pickPhotos}
 		{isQuickAdding}
 		{showLodgingAdd}
 		{isMetric}
