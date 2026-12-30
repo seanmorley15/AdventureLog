@@ -8,6 +8,11 @@ const LODGING_TYPE_MAP: Record<string, string> = {
 	campground: 'campground',
 	rv_park: 'campground',
 	camping_cabin: 'cabin',
+	camp_site: 'campground',
+	caravan_site: 'campground',
+	chalet: 'cabin',
+	alpine_hut: 'cabin',
+	wilderness_hut: 'cabin',
 	apartment_building: 'apartment',
 	lodging: 'hotel',
 	villa: 'villa'
@@ -35,11 +40,10 @@ export function inferLodgingTypeFromPlace(primaryType: unknown, placeTypes: unkn
 		}
 	}
 
-	const normalizedTypes = Array.isArray(placeTypes)
-		? placeTypes
-				.map((typeName) => (typeof typeName === 'string' ? typeName.trim().toLowerCase() : ''))
-				.filter(Boolean)
-		: [];
+	// What OpenStreetMap finds in a search has only a primary type.
+	const normalizedTypes = [...(Array.isArray(placeTypes) ? placeTypes : []), primaryType]
+		.map((typeName) => (typeof typeName === 'string' ? typeName.trim().toLowerCase() : ''))
+		.filter(Boolean);
 
 	for (const typeName of normalizedTypes) {
 		if (LODGING_TYPE_MAP[typeName]) {

@@ -27,7 +27,6 @@
 	let dialog: AppDialog | null = $state(null);
 	let details: ReturnType<typeof LocationDetails> | null = $state(null);
 	let visitsStep: ReturnType<typeof LocationVisits> | null = $state(null);
-	let googleMapsEnabled = $state(false);
 	let pendingPlacePhotoUrls: string[] = $state([]);
 
 	// Whether a save/create occurred during this modal session
@@ -155,17 +154,6 @@
 		}
 	}
 
-	async function loadIntegrations() {
-		try {
-			const res = await fetch('/api/integrations/');
-			if (!res.ok) return;
-			const integrations = await res.json();
-			googleMapsEnabled = Boolean(integrations?.google_maps);
-		} catch {
-			googleMapsEnabled = false;
-		}
-	}
-
 	let previousLocationToEdit: Location | null | undefined = undefined;
 
 	$effect.pre(() => {
@@ -244,8 +232,6 @@
 		if (!isEditMode && locationToEdit) {
 			initPendingPhotosFromPrefill(locationToEdit);
 		}
-
-		void loadIntegrations();
 	});
 
 	// A visit added, changed or removed, or its photos: the server works out the location's average
@@ -365,7 +351,6 @@
 >
 	{#if step === 'place'}
 		<LocationQuickStart
-			googleEnabled={googleMapsEnabled}
 			collectionId={collection?.id || null}
 			{collection}
 			onOpenExisting={openExisting}

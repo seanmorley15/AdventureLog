@@ -41,7 +41,6 @@
 
 	interface Props {
 		mode?: 'location' | 'lodging';
-		googleEnabled?: boolean;
 		collectionId?: string | null;
 		/** The trip, to offer its already-saved duplicates. */
 		collection?: DuplicateTrip | null;
@@ -56,7 +55,6 @@
 
 	let {
 		mode = 'location',
-		googleEnabled = false,
 		collectionId = null,
 		collection = null,
 		onOpenExisting,
@@ -379,9 +377,6 @@
 
 	onDestroy(() => duplicates.destroy());
 	let supportsCategory = $derived(mode === 'location');
-	// Locations quick-add without Google (the server tolerates missing place details); the
-	// lodging endpoint still reads Google details with no fallback, so it keeps the gate.
-	let canQuickAdd = $derived(mode === 'location' || googleEnabled);
 	let itemLabel = $derived(mode === 'lodging' ? 'lodging' : 'location');
 	let quickAddEndpoint = $derived(
 		mode === 'lodging' ? '/api/lodgings/quick-add/' : '/api/locations/quick-add/'
@@ -556,7 +551,7 @@
 			{$t('adventures.cancel') || 'Cancel'}
 		</button>
 
-		{#if selectedLocation && selectedMarker && canQuickAdd}
+		{#if selectedLocation && selectedMarker}
 			<button class="btn btn-outline" onclick={continueWithDetails}>
 				<PencilIcon class="h-4 w-4 max-sm:hidden" />
 				{$t('adventures.add_details') || 'Add Details'}

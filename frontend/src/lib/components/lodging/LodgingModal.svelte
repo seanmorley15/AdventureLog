@@ -41,7 +41,6 @@
 
 	let dialog: AppDialog | null = $state(null);
 	let details: LodgingDetails | null = $state(null);
-	let googleMapsEnabled = $state(false);
 	let pendingPlacePhotoUrls: string[] = $state([]);
 
 	// Fixed for as long as the editor is open, also when the parent clears its own.
@@ -112,17 +111,6 @@
 		pendingPlacePhotoUrls = extractPlacePhotoUrls(prefill.photos);
 	}
 
-	async function loadIntegrations() {
-		try {
-			const res = await fetch('/api/integrations/');
-			if (!res.ok) return;
-			const integrations = await res.json();
-			googleMapsEnabled = Boolean(integrations?.google_maps);
-		} catch {
-			googleMapsEnabled = false;
-		}
-	}
-
 	function createEmptyLodging(): Lodging {
 		return {
 			id: '',
@@ -189,7 +177,6 @@
 	let openedMedia = '';
 	onMount(() => {
 		openedMedia = mediaIds();
-		void loadIntegrations();
 	});
 
 	function handleDetailsSave(e: CustomEvent) {
@@ -292,7 +279,6 @@
 >
 	{#if step === 'place'}
 		<LodgingQuickStart
-			googleEnabled={googleMapsEnabled}
 			collectionId={collection?.id || null}
 			itineraryDate={visitDate}
 			{near}

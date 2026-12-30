@@ -152,6 +152,13 @@ class QuickAddStoresOnlyYourDataTests(APITestCase):
         self.assertEqual(sorted(location.tags), ['art', 'rainy-day'])
         self.assertIsNone(location.rating)
 
+    def test_lodging_from_openstreetmap_gets_its_type_even_when_the_lookup_fails(self, details, _reverse):
+        details.side_effect = RuntimeError('boom')
+        place = {'name': 'Hut', 'latitude': 46.3, 'longitude': 13.8, 'osm_id': 'node/1', 'type': 'alpine_hut', 'types': []}
+        response = self.client.post('/api/lodgings/quick-add/', place, format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(Lodging.objects.get(id=response.json()['id']).type, 'cabin')
+
     def test_lodging_quick_add_ignores_provider_rating(self, _details, _reverse):
         response = self.client.post('/api/lodgings/quick-add/', self.payload, format='json')
 

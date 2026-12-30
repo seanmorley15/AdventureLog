@@ -6,6 +6,7 @@ call ``finish_quick_add``. Anything the caller did wrong raises ``QuickAddError`
 """
 
 import datetime
+import logging
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Optional
 
@@ -29,6 +30,8 @@ from core.parsing import (
     sanitize_photo_urls,
     sanitize_tags,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class QuickAddError(ServiceError):
@@ -87,12 +90,14 @@ def lookup_details(payload, name, language) -> Place:
     """What the place sources know about the place picked, empty when it came without an id or nothing is known."""
     place_id = str(payload.get("place_id") or "").strip()
     osm_id = str(payload.get("osm_id") or "").strip()
-    if place_id:
-        found = engine.details(place_id, name, language)
-    elif osm_id and not payload.get("description"):  # the apps send one when they looked it up
-        found = engine.details(osm_id=osm_id, language=language)
-    else:
-        found = None
+    found = None
+    try:
+        if place_id:
+            found = engine.details(place_id, name, language)
+        elif osm_id and not payload.get("description"):  # the apps send one when they looked it up
+            found = engine.details(osm_id=osm_id, language=language)
+    except Exception:
+        logger.exception("Error looking up the details of a place to add")
     return found or Place()
 
 
@@ -124,7 +129,8 @@ def infer_lodging_type(primary_type, place_types):
 
     normalized_types = [
         str(type_name).strip().lower()
-        for type_name in (place_types or [])
+        # What OpenStreetMap finds in a search has only a primary type.
+        for type_name in [*(place_types or []), primary_type or ""]
         if str(type_name).strip()
     ]
 
@@ -138,6 +144,11 @@ def infer_lodging_type(primary_type, place_types):
         "campground": "campground",
         "rv_park": "campground",
         "camping_cabin": "cabin",
+        "camp_site": "campground",
+        "caravan_site": "campground",
+        "chalet": "cabin",
+        "alpine_hut": "cabin",
+        "wilderness_hut": "cabin",
         "apartment_building": "apartment",
         "lodging": "hotel",
         "villa": "villa",
@@ -335,10 +346,7 @@ def prepare_location_quick_add(user, payload, can_add_to_collection, language=No
         'You do not have permission to add this location to the selected collection.',
     )
 
-    try:
-        details = lookup_details(payload, name, language)
-    except Exception:
-        details = Place()
+    details = lookup_details(payload, name, language)
     reverse_data = lookup_reverse_geocode(user, latitude, longitude, language=language)
 
     location_label = resolve_quick_add_location_label(payload, reverse_data, details)

@@ -4,7 +4,6 @@
 	import type { DuplicateLocationMatch } from '#lib/types.js';
 
 	interface Props {
-		googleEnabled?: boolean;
 		collectionId?: string | null;
 		collection?: DuplicateTrip | null;
 		onOpenExisting?: (match: DuplicateLocationMatch) => void;
@@ -15,7 +14,6 @@
 	}
 
 	let {
-		googleEnabled = false,
 		collectionId = null,
 		collection = null,
 		onOpenExisting,
@@ -28,7 +26,6 @@
 
 <PlaceQuickStart
 	mode="location"
-	{googleEnabled}
 	{collectionId}
 	{collection}
 	{onOpenExisting}
