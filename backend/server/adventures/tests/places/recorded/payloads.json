@@ -2118,5 +2118,138 @@
     }
    }
   }
+ },
+ "wikidata_search": {
+  "query": {
+   "search": [
+    {
+     "title": "Q1"
+    },
+    {
+     "title": "Q2"
+    },
+    {
+     "title": "Q3"
+    }
+   ]
+  }
+ },
+ "wikidata_items": {
+  "entities": {
+   "Q1": {
+    "claims": {
+     "P297": [
+      {
+       "mainsnak": {
+        "datavalue": {
+         "value": "GE"
+        }
+       },
+       "qualifiers": {
+        "P582": [
+         {}
+        ]
+       }
+      }
+     ]
+    },
+    "sitelinks": {
+     "enwiki": {
+      "title": "Gilbert and Ellice Islands"
+     }
+    }
+   },
+   "Q3": {
+    "claims": {
+     "P297": [
+      {
+       "mainsnak": {
+        "datavalue": {
+         "value": "GE"
+        }
+       }
+      }
+     ]
+    },
+    "sitelinks": {
+     "enwiki": {
+      "title": "Georgia (country)"
+     }
+    }
+   }
+  }
+ },
+ "wikidata_items_region": {
+  "entities": {
+   "Q1": {
+    "claims": {
+     "P300": [
+      {
+       "mainsnak": {
+        "datavalue": {
+         "value": "US-GA"
+        }
+       }
+      }
+     ]
+    },
+    "sitelinks": {
+     "enwiki": {
+      "title": "Georgia (U.S. state)"
+     }
+    }
+   },
+   "Q3": {
+    "claims": {
+     "P300": [
+      {
+       "mainsnak": {
+        "datavalue": {
+         "value": "US-AL"
+        }
+       }
+      }
+     ]
+    },
+    "sitelinks": {
+     "enwiki": {
+      "title": "Alabama"
+     }
+    }
+   }
+  }
+ },
+ "wikidata_items_renamed": {
+  "entities": {
+   "Q1": {
+    "claims": {
+     "P297": [
+      {
+       "mainsnak": {
+        "datavalue": {
+         "value": "GE"
+        }
+       },
+       "qualifiers": {
+        "P582": [
+         {}
+        ]
+       }
+      }
+     ]
+    },
+    "sitelinks": {
+     "enwiki": {
+      "title": "Odisha"
+     }
+    }
+   },
+   "Q2": {
+    "missing": ""
+   },
+   "Q3": {
+    "missing": ""
+   }
+  }
  }
 }

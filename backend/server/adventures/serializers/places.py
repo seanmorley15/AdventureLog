@@ -114,6 +114,11 @@ class DescriptionQuerySerializer(serializers.Serializer):
     source = serializers.ChoiceField(choices=['wikipedia', 'google'], default='wikipedia')
     lang = serializers.CharField(required=False, help_text='Wikipedia language, e.g. `en`. Defaults to English.')
     place_id = serializers.CharField(required=False, help_text='With `source=google`, describe this exact place.')
+    code = serializers.RegexField(
+        r'^[A-Z]{2}(-[A-Z0-9]{1,5})?$', required=False,
+        help_text='With `source=wikipedia`, describe the country or region with this ISO 3166 code, e.g. `GE` or '
+                  '`US-GA`, whatever its name.',
+    )
 
 
 class DescriptionSerializer(serializers.Serializer):

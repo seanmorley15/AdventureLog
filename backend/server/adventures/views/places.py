@@ -128,7 +128,9 @@ class PlacesViewSet(viewsets.ViewSet):
         name = params['name'].strip()
         source = None if params['source'] == 'wikipedia' else params['source']
         try:
-            page = engine.describe(name, params.get('lang'), only=source, place_id=params.get('place_id'))
+            page = engine.describe(
+                name, params.get('lang'), only=source, place_id=params.get('place_id'), code=params.get('code')
+            )
         except ServiceError as error:
             raise APIError('Google Maps is not configured on this server.', code=error.code, status=error.status)
         except (requests.exceptions.RequestException, ValueError):

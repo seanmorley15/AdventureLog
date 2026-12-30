@@ -198,14 +198,21 @@ def details(place_id: str, name: str = '', language: Optional[str] = None) -> Op
 
 
 def describe(
-    name: str, language: Optional[str] = None, only: Optional[str] = None, place_id: Optional[str] = None
+    name: str,
+    language: Optional[str] = None,
+    only: Optional[str] = None,
+    place_id: Optional[str] = None,
+    code: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     A text about a place or topic, with its title, or None.
 
-    From Wikipedia, or from the one source asked for with ``only``, where ``place_id`` tells which place.
+    From Wikipedia, where an ISO 3166 ``code`` tells which country or region, or from the one source
+    asked for with ``only``, where ``place_id`` tells which place.
     """
     if not only:
+        if code:
+            return descriptions.article_by_code(code, name, language)
         return descriptions.article(name, language)
     [source] = active_sources(only)
     return source.describe(name, place_id)

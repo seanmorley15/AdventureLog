@@ -15,12 +15,12 @@
 	let description = $state<string | null>(null);
 
 	$effect(() => {
-		const name = region?.name;
 		description = null;
-		if (!name) return;
+		if (!region) return;
 
 		let cancelled = false;
-		fetch(`/api/places/description/?name=${encodeURIComponent(name)}`)
+		const query = new URLSearchParams({ name: region.name, code: region.id });
+		fetch(`/api/places/description/?${query}`)
 			.then((res) => (res.ok ? res.json() : null))
 			.then((json) => {
 				if (!cancelled && typeof json?.extract === 'string') description = json.extract;

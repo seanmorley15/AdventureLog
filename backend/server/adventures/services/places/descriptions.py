@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional, Set
 
 from django.conf import settings
 
-from adventures.providers import wikipedia
+from adventures.providers import wikidata, wikipedia
 from adventures.services.places.matching import normalize_name
 from adventures.services.places.model import Place
 from core.cache import get_or_fetch_cached
@@ -71,6 +71,21 @@ def article(name: str, language: Optional[str]) -> Optional[Dict[str, Any]]:
 
     return get_or_fetch_cached(
         WIKIPEDIA_DESC_CACHE_PREFIX, language, name, fetch_fn=find, timeout=settings.WIKIPEDIA_DESC_CACHE_TIMEOUT
+    )
+
+
+def article_by_code(code: str, name: str, language: Optional[str]) -> Optional[Dict[str, Any]]:
+    """The article about the country or region with an ISO 3166 code, or None. It may have another name."""
+    language = _site_language(language)
+
+    def find():
+        title = wikidata.article_title(code, name, language)
+        page = title and _page({'title': title, 'pageid': None}, language, 'extracts', exintro=1, explaintext=1)
+        return {**page, 'lang': language} if page and page.get('extract') else None
+
+    return get_or_fetch_cached(
+        WIKIPEDIA_DESC_CACHE_PREFIX, language, 'code', code, name, fetch_fn=find,
+        timeout=settings.WIKIPEDIA_DESC_CACHE_TIMEOUT,
     )
 
 

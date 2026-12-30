@@ -20166,6 +20166,8 @@ export interface operations {
     places_describe: {
         parameters: {
             query: {
+                /** @description With `source=wikipedia`, describe the country or region with this ISO 3166 code, e.g. `GE` or `US-GA`, whatever its name. */
+                code?: string;
                 /** @description Wikipedia language, e.g. `en`. Defaults to English. */
                 lang?: string;
                 /** @description The place or topic to describe. */

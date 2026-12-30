@@ -60,6 +60,7 @@ SERVICES = {
     ('GET', 'de.wikipedia.org', '/api/rest_v1/page/summary/Louvre%20Museum'): 'wikipedia',
     ('GET', 'en.wikipedia.org', '/w/api.php'): 'wiki',
     ('GET', 'de.wikipedia.org', '/w/api.php'): 'wiki',
+    ('GET', 'www.wikidata.org', '/w/api.php'): 'wikidata',
 }
 
 # A case's answer for a service is another payload's name, an HTTP status, 'timeout' or 'html'.
@@ -234,6 +235,17 @@ CASES = {
     'description_google_two_of_one_name': (
         describe(source='google'), True, {'google_search': 'google_search_namesakes'}
     ),
+    'description_by_code_country': (describe(name='Georgia', code='GE'), False, {}),
+    'description_by_code_region': (
+        describe(name='Georgia', code='US-GA'), False, {'wikidata_items': 'wikidata_items_region'}
+    ),
+    'description_by_an_old_code': (
+        describe(name='Odisha', code='GE'), False, {'wikidata_items': 'wikidata_items_renamed'}
+    ),
+    'description_by_code_unknown': (
+        describe(name='Georgia', code='GE'), False, {'wikidata_search': 'wiki_search_none'}
+    ),
+    'description_by_code_wikidata_down': (describe(name='Georgia', code='GE'), False, {'wikidata_search': 500}),
     'images_page_down': (images(), False, {'wiki_images': 500}),
 }
 
@@ -274,7 +286,7 @@ class Network:
             asked['sent'] = dict(sorted(sent.items()))
         if 'Accept-Language' in headers:
             asked['language'] = headers['Accept-Language']
-        if any(name in parts.hostname for name in ('nominatim', 'overpass', 'wikipedia')):
+        if any(name in parts.hostname for name in ('nominatim', 'overpass', 'wiki')):
             asked['our_user_agent'] = headers.get('User-Agent') == settings.EXTERNAL_USER_AGENT
         if 'X-Goog-FieldMask' in headers:
             asked['fields'] = hashlib.sha256(headers['X-Goog-FieldMask'].encode()).hexdigest()[:8]
@@ -293,6 +305,8 @@ class Network:
         elif service == 'wiki':
             kind = 'search' if 'list' in sent else 'images' if 'pageimages' in sent['prop'] else 'page'
             service = f'wiki_{kind}'
+        elif service == 'wikidata':
+            service = 'wikidata_search' if 'list' in sent else 'wikidata_items'
         answer = self.answers.get(service, service)
         # Without a language, Nominatim answers with the names used locally: by default, the same ones.
         if service == 'nominatim_reverse' and 'Accept-Language' not in headers:

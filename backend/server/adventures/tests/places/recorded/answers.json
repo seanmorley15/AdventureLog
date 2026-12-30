@@ -9628,6 +9628,213 @@
    }
   ]
  },
+ "description_by_code_country": {
+  "status": 200,
+  "body": {
+   "title": "Louvre Museum",
+   "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+   "original": {
+    "source": "https://upload.wikimedia.org/louvre.jpg",
+    "width": 4000,
+    "height": 3000
+   },
+   "lang": "en"
+  },
+  "requests": [
+   {
+    "request": "GET https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "list": "search",
+     "srlimit": 10,
+     "srsearch": "haswbstatement:P297=GE"
+    },
+    "our_user_agent": true,
+    "timeout": 5
+   },
+   {
+    "request": "GET https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "wbgetentities",
+     "format": "json",
+     "ids": "Q1|Q2|Q3",
+     "props": "claims|sitelinks",
+     "sitefilter": "enwiki"
+    },
+    "our_user_agent": true,
+    "timeout": 5
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "exintro": 1,
+     "explaintext": 1,
+     "format": "json",
+     "origin": "*",
+     "ppprop": "disambiguation",
+     "prop": "extracts|pageprops",
+     "titles": "Georgia (country)"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   }
+  ]
+ },
+ "description_by_code_region": {
+  "status": 200,
+  "body": {
+   "title": "Louvre Museum",
+   "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+   "original": {
+    "source": "https://upload.wikimedia.org/louvre.jpg",
+    "width": 4000,
+    "height": 3000
+   },
+   "lang": "en"
+  },
+  "requests": [
+   {
+    "request": "GET https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "list": "search",
+     "srlimit": 10,
+     "srsearch": "haswbstatement:P300=US-GA"
+    },
+    "our_user_agent": true,
+    "timeout": 5
+   },
+   {
+    "request": "GET https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "wbgetentities",
+     "format": "json",
+     "ids": "Q1|Q2|Q3",
+     "props": "claims|sitelinks",
+     "sitefilter": "enwiki"
+    },
+    "our_user_agent": true,
+    "timeout": 5
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "exintro": 1,
+     "explaintext": 1,
+     "format": "json",
+     "origin": "*",
+     "ppprop": "disambiguation",
+     "prop": "extracts|pageprops",
+     "titles": "Georgia (U.S. state)"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   }
+  ]
+ },
+ "description_by_an_old_code": {
+  "status": 200,
+  "body": {
+   "title": "Louvre Museum",
+   "extract": "The Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+   "original": {
+    "source": "https://upload.wikimedia.org/louvre.jpg",
+    "width": 4000,
+    "height": 3000
+   },
+   "lang": "en"
+  },
+  "requests": [
+   {
+    "request": "GET https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "list": "search",
+     "srlimit": 10,
+     "srsearch": "haswbstatement:P297=GE"
+    },
+    "our_user_agent": true,
+    "timeout": 5
+   },
+   {
+    "request": "GET https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "wbgetentities",
+     "format": "json",
+     "ids": "Q1|Q2|Q3",
+     "props": "claims|sitelinks",
+     "sitefilter": "enwiki"
+    },
+    "our_user_agent": true,
+    "timeout": 5
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "exintro": 1,
+     "explaintext": 1,
+     "format": "json",
+     "origin": "*",
+     "ppprop": "disambiguation",
+     "prop": "extracts|pageprops",
+     "titles": "Odisha"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": 10
+   }
+  ]
+ },
+ "description_by_code_unknown": {
+  "status": 404,
+  "body": {
+   "detail": "No description found.",
+   "code": "not_found"
+  },
+  "requests": [
+   {
+    "request": "GET https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "list": "search",
+     "srlimit": 10,
+     "srsearch": "haswbstatement:P297=GE"
+    },
+    "our_user_agent": true,
+    "timeout": 5
+   }
+  ]
+ },
+ "description_by_code_wikidata_down": {
+  "status": 502,
+  "body": {
+   "detail": "The description service could not be reached.",
+   "code": "upstream_error"
+  },
+  "requests": [
+   {
+    "request": "GET https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "format": "json",
+     "list": "search",
+     "srlimit": 10,
+     "srsearch": "haswbstatement:P297=GE"
+    },
+    "our_user_agent": true,
+    "timeout": 5
+   }
+  ]
+ },
  "images_page_down": {
   "status": 404,
   "body": {

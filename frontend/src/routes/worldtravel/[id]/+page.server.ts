@@ -27,9 +27,9 @@ export const load = (async (event) => {
 
 	// A short description (Wikipedia/Wikidata generated) for the country. Never throws: a country
 	// without one is shown without it.
-	const fetchDescription = async (name: string): Promise<string | null> => {
+	const fetchDescription = async (name: string, code: string): Promise<string | null> => {
 		try {
-			const descRes = await get(`/api/places/description/?name=${encodeURIComponent(name)}`);
+			const descRes = await get(`/api/places/description/?${new URLSearchParams({ name, code })}`);
 			if (descRes.ok) {
 				const descJson = await descRes.json();
 				if (descJson && typeof descJson.extract === 'string') {
@@ -53,7 +53,9 @@ export const load = (async (event) => {
 		response,
 		data: response.ok ? ((await response.json()) as Country) : null
 	}));
-	const descriptionRes = countryRes.then(({ data }) => (data ? fetchDescription(data.name) : null));
+	const descriptionRes = countryRes.then(({ data }) =>
+		data ? fetchDescription(data.name, id) : null
+	);
 
 	// We may return early (a 404, a failed request) while the others are still in flight. Their
 	// failures are then of no interest, and an unhandled rejection would take the server down.
