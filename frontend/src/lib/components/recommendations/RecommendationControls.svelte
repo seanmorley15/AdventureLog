@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
 	import { PlaceSearch } from '#lib/map/place-search.svelte.js';
+	import { searchArea, viewAround } from '#lib/map/places.js';
 	import SearchPlacesButton from '#lib/components/shared/SearchPlacesButton.svelte';
 	import FilterChip from '#lib/components/shared/FilterChip.svelte';
 	import {
@@ -41,7 +42,9 @@
 	}: Props = $props();
 
 	let query = $state('');
-	const search = new PlaceSearch();
+	const search = new PlaceSearch(() =>
+		searchArea(viewAround(anchorOptions.map(({ lat, lng }) => [lng, lat])))
+	);
 	const results = $derived(search.results.slice(0, 6));
 	let menu = $state<HTMLDetailsElement | null>(null);
 

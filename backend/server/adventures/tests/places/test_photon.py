@@ -8,6 +8,7 @@ from django.test import TestCase, override_settings
 
 from adventures.providers import photon
 from adventures.services.places import engine
+from adventures.services.places.model import Place
 from core.errors import ServiceError
 from core.geo import make_point
 from core.results import ProviderResult
@@ -45,7 +46,9 @@ class PhotonTests(TestCase):
         self.get = self.enterContext(patch('requests.get', side_effect=self.answer))
         self.post = self.enterContext(patch('requests.post', side_effect=AssertionError('asked another service')))
         self.reply = Mock(status_code=200)
-        self.article = self.enterContext(patch('adventures.providers.wikipedia.fetch_page', return_value=None))
+        self.linked = self.enterContext(patch('adventures.services.places.sources.osm.by_wikidata', return_value=None))
+        self.titled = self.enterContext(patch('adventures.providers.wikipedia.fetch_located', return_value=[]))
+        self.guessed = self.enterContext(patch('adventures.providers.wikipedia.search_located', return_value=[]))
         self.found(feature(**EIFFEL_TOWER))
 
     def answer(self, url, **kwargs):
@@ -77,31 +80,111 @@ class PhotonTests(TestCase):
         self.assertEqual(call.kwargs['params'], {'q': 'eifel towr', 'limit': 20})
         self.assertEqual(call.kwargs['headers']['Accept-Language'], 'pt-BR')
 
-    def test_the_place_an_abbreviation_stands_for_is_on_top(self):
-        named = {'eiffel tower': 'Eiffel Tower', 'uconn': 'UConn Forest', 'university of connecticut': 'University of Connecticut'}
+    def test_a_search_prefers_what_is_where_someone_looks(self):
+        self.client.get('/api/places/search/', {'q': 'city hall', 'lat': 39.73921, 'lon': -104.99029})
+        params = self.get.call_args.kwargs['params']
+        self.assertEqual((params['lat'], params['lon']), (39.74, -104.99))
+        # Another place has other answers, and half a point is none.
+        self.client.get('/api/places/search/', {'q': 'city hall', 'lat': 48.86})
+        self.assertNotIn('lat', self.get.call_args.kwargs['params'])
+        self.assertEqual(self.get.call_count, 2)
+        self.assertEqual(self.client.get('/api/places/search/', {'q': 'city hall', 'lat': 91, 'lon': 0}).status_code, 400)
 
+    def well_known(self, title, lat=HERE[0], lon=HERE[1]):
+        """What Wikipedia has, and a Photon that finds "UConn Forest" for anything but that title."""
         def answer(url, params, **kwargs):
-            self.found(feature(osm_type='W', osm_id=len(params['q']), name=named[params['q'].lower()]))
+            asked_for = title if params['q'] == title else 'UConn Forest'
+            self.found(feature(osm_type='W', osm_id=1 if asked_for == title else 2, name=asked_for))
             return self.reply
 
         self.get.side_effect = answer
-        self.article.return_value = {'title': 'University of Connecticut', 'pageid': 1}
-        self.assertEqual([p.name for p in engine.search('uconn').places], ['University of Connecticut', 'UConn Forest'])
+        return [{'title': title, 'lat': lat, 'lon': lon, 'wikidata': 'Q1'}]
+
+    def names(self, query, **options):
+        return [place.name for place in engine.search(query, **options).places]
+
+    def test_what_a_text_stands_for_is_on_top(self):
+        self.titled.return_value = self.well_known('University of Connecticut')
+        self.assertEqual(self.names('uconn'), ['University of Connecticut', 'UConn Forest'])
+        self.assertEqual(self.titled.call_args.args, (['uconn', 'UCONN'], 'en'))
+        self.guessed.assert_not_called()
+        # While typing it is only promised.
         typed = engine.search('uconn', typing=True)
         self.assertEqual(([p.name for p in typed.places], typed.more), (['UConn Forest'], True))
-        # What it leads to is another place, a list of meanings, or nothing.
-        named['university of connecticut'] = 'Connecticut Avenue'
-        for page in (
-            {'title': 'University of Connecticut'}, {'title': 'Uconn', 'missing': ''},
-            {'title': 'Connecticut Avenue', 'pageprops': {'disambiguation': ''}},
+        # Nor is what only happens to be where a large place has its middle.
+        cache.clear()
+        texas = [feature(name='Texas Street', osm_type='W', osm_id=1), feature(name='Texas', lat=HERE[0] + 1, osm_type='R', osm_id=2)]
+        self.get.side_effect = self.answer
+        self.found(texas[1], texas[0])
+        self.titled.return_value = [{'title': 'Texas', 'lat': HERE[0], 'lon': HERE[1], 'wikidata': 'Q2'}]
+        self.assertEqual(self.names('texas'), ['Texas', 'Texas Street'])
+        # The one of that name is somewhere else.
+        cache.clear()
+        self.titled.return_value = self.well_known('University of Connecticut', lat=20.0)
+        self.assertEqual(self.names('uconn'), ['UConn Forest'])
+
+    def test_the_bus_stop_at_a_sight_comes_after_it(self):
+        stop = feature(name='Pena Palace', osm_type='N', osm_id=1, osm_key='highway', osm_value='bus_stop')
+        palace = feature(name='The Pena Palace', osm_type='W', osm_id=2, osm_key='historic', osm_value='castle')
+        self.found(stop, palace)
+        self.titled.return_value = [{'title': 'Pena Palace', 'lat': HERE[0], 'lon': HERE[1], 'wikidata': 'Q1'}]
+        for options in ({}, {'typing': True}, {'near': HERE}):
+            self.assertEqual(self.names('pena palace', **options), ['The Pena Palace', 'Pena Palace'])
+
+    def test_a_place_the_map_has_in_its_own_language_only(self):
+        self.titled.return_value = [{'title': 'Slovenian Alpine Museum', 'lat': 46.46, 'lon': 13.94, 'wikidata': 'Q1'}]
+        self.linked.return_value = Place(name='Slovenski planinski muzej', lat=46.46, lon=13.94, osm_id='way/1', sources=['osm'])
+        self.assertEqual(self.names('slovenian alpine museum'), ['Slovenian Alpine Museum', 'Eiffel Tower'])
+        self.assertEqual(self.linked.call_args.args, ('Q1', 46.46, 13.94, 10000))
+        # Its address comes from a search for that name.
+        museum = feature(name='Slovenski planinski muzej', city='Kranjska Gora', osm_type='W', osm_id=1)
+        self.get.side_effect = lambda url, params, **kwargs: (
+            self.found(museum if params['q'] == 'Slovenski planinski muzej' else feature(**EIFFEL_TOWER)) or self.reply
+        )
+        cache.clear()
+        top = engine.search('slovenian alpine museum').places[0]
+        self.assertEqual((top.name, top.address), ('Slovenian Alpine Museum', 'Slovenski planinski muzej, Kranjska Gora'))
+        self.get.side_effect = self.answer
+        cache.clear()
+        # Typed in that language, it is found as it is.
+        self.found(feature(name='Alpski dom'), feature(name='Slovenski planinski muzej', osm_type='W', osm_id=1))
+        self.assertEqual(self.names('slovenski planinski muzej'), ['Slovenski planinski muzej', 'Alpski dom'])
+
+    def test_a_road_named_after_the_article_does_not_beat_what_was_typed(self):
+        peak = feature(name='Spruce Knob', osm_type='N', osm_id=1, osm_key='natural', osm_value='peak')
+        road = feature(name='Spruce Mountain Road', osm_type='W', osm_id=2, osm_key='highway', osm_value='residential')
+
+        def answer(url, params, **kwargs):
+            self.found(*((peak,) if params['q'] == 'spruce knob' else (road,)))
+            return self.reply
+
+        self.get.side_effect = answer
+        self.titled.return_value = [{'title': 'Spruce Mountain (West Virginia)', 'lat': HERE[0], 'lon': HERE[1], 'wikidata': 'Q1'}]
+        self.assertEqual(self.names('spruce knob'), ['Spruce Knob'])
+
+    def test_a_typing_error_is_understood_and_a_guess_is_not_taken(self):
+        for query, title, taken in (
+            ('colloseum rome', 'Colosseum', True), ('eifel tower', 'Eiffel Tower', True),
+            ('mansfeld conecticut', 'Mansfield, Connecticut', True),
+            ('green tea house', 'Green Tree House', False), ('main street', 'Main Street Station', False),
+            ('joes pizza new york', 'New York', False), ('uconn forest', 'Uconn Forest', False),
+            ('uconn forest hall', 'Uconn Forests', True), ('forest uconn', 'Uconns', False),
         ):
-            cache.clear()
-            self.article.return_value = page
-            self.assertEqual([p.name for p in engine.search('uconn').places], ['UConn Forest'])
-        self.article.reset_mock()
-        engine.search('eiffel tower')
-        self.assertFalse(engine.search('eiffel tower', typing=True).more)
-        self.article.assert_not_called()
+            with self.subTest(query):
+                cache.clear()
+                self.guessed.return_value = self.well_known(title)
+                self.assertEqual(title in self.names(query), taken)
+
+    def test_the_place_of_that_name_where_someone_looks_comes_before_a_famous_one(self):
+        self.titled.return_value = self.well_known('University of Connecticut')
+        self.assertEqual(self.names('uconn forest', near=HERE), ['UConn Forest', 'University of Connecticut'])
+        self.assertEqual(self.names('uconn forest', near=(20.0, 0.0)), ['University of Connecticut', 'UConn Forest'])
+
+    def test_wikipedia_failing_changes_nothing_else(self):
+        self.titled.side_effect = requests.Timeout('down')
+        with self.assertLogs('adventures', 'ERROR'):
+            found = engine.search('Paris')
+        self.assertEqual((len(found.places), found.failed, found.more), (1, False, False))
 
     @override_settings(NOMINATIM_BASE_URL='http://nominatim')
     def test_nominatim_beside_it_is_asked_on_enter_only(self):
@@ -112,7 +195,6 @@ class PhotonTests(TestCase):
             nominatim.assert_not_called()
             found = engine.search('uconn')
         self.assertEqual([p.name for p in found.places], ['University of Connecticut', 'Eiffel Tower'])
-        self.article.assert_not_called()
 
     def test_searching_for_coordinates_looks_at_the_point(self):
         [place] = engine.search('48.8584, 2.2945').places

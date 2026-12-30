@@ -14,7 +14,9 @@ from adventures.services.geocoding.matching import extract_iso_code
 from adventures.services.places import descriptions
 from adventures.services.places.categories import get_category
 from adventures.services.places.enrich import enrich
-from adventures.services.places.matching import coordinates, merge, namesake, normalize_name, without_repeats
+from adventures.services.places.matching import (
+    coordinates, distance_from, is_named, merge, namesake, normalize_name, without_repeats,
+)
 from adventures.services.places.model import Place, Result
 from adventures.services.places.ranking import best_first, best_known, relevance
 from adventures.services.places.sources import active_sources, geocoders
@@ -32,24 +34,39 @@ ENOUGH_FOUND = 3
 RELEVANT = 1.5
 # Sources whose answers fit a search this nearly as well as the best are shown together.
 ALIKE = 0.15
+# This near to where someone is looking, a place of just the name they typed is the one they mean.
+HERE_KM = 25
+# The middle of something large, such as a park, differs from map to map.
+AT_THE_ARTICLE_KM = 10
+# Stops, signs and car parks, which are often named after the sight they are at.
+NAMED_AFTER = {
+    'bus_stop', 'platform', 'stop', 'stop_position', 'tram_stop', 'guidepost', 'information', 'parking', 'parking_entrance',
+}
 
 
-def search(query: str, language: Optional[str] = None, typing: bool = False) -> Result:
+def search(
+    query: str, language: Optional[str] = None, typing: bool = False, near: Optional[Tuple[float, float]] = None
+) -> Result:
     """
-    Places by name or address.
+    Places by name or address. ``near`` (lat, lon) is where the person is looking: what is there comes first.
 
     While ``typing`` only the preferred source is asked, which is quick. Otherwise the next ones are
-    too when it failed, found little, or is not ``THOROUGH``.
+    too when it failed, found little, or is not ``THOROUGH``, and so is Wikipedia, for what the text
+    means: "uconn", or "eifel tower".
     """
     first, *others = geocoders()
-    found, errors, enough = {}, [], False
+    # Rounded to about a kilometre: people near each other share an answer, and nobody learns the exact spot.
+    near = near and (round(near[0], 2), round(near[1], 2))
+    found, errors, enough, working = {}, [], False, None
     for source in [first] if typing else [first, *others]:
-        answer = source.search(query, SEARCH_LIMIT, language)
+        answer = source.search(query, SEARCH_LIMIT, language, near)
         if answer is None:
             continue
-        places = found[source.NAME] = answer.data or []
+        places = found[source.NAME] = _named_after_last(answer.data or [])
         if answer.error:
             errors.append(answer.error)
+            continue
+        working = working or source
         if (
             source.THOROUGH
             and len(places) >= ENOUGH_FOUND
@@ -62,16 +79,22 @@ def search(query: str, language: Optional[str] = None, typing: bool = False) -> 
     if first.THOROUGH:
         places, used = _best_fitting(found, query)
     else:
-        quick = found.pop(first.NAME, [])
-        other = [place for places in found.values() for place in places]
-        if not (typing or others or errors):
-            other = _by_full_name(first, query, language)
-        # What a thorough search finds best is on top, even if its name is unlike the text: "uconn".
-        places = other[:1] + quick + other[1:]
-        found = {first.NAME: quick, **found}
+        quick = found.get(first.NAME, [])
+        other = [place for name, given in found.items() if name != first.NAME for place in given]
+        here = [place for place in quick if near and _is_here(place, query, near)]
+        # What a thorough search finds best is on top, even if its name is unlike the text.
+        places = here + other[:1] + quick + other[1:]
         used = next((name for name, given in found.items() if given), first.NAME)
+    if working and not (typing or coordinates(query) or first.THOROUGH and places):
+        # Where a place has every word of the text, none of them is taken for a mere addition to a famous name.
+        spelled = any(set(normalize_name(query).split()) <= set(normalize_name(place.name).split()) for place in places)
+        known = _well_known(working, query, language, extra_word=not spelled)
+        # One that was found anyway has its address, and its name in the language that was typed.
+        known = [next((place for place in places if place.osm_id and place.osm_id == one.osm_id), one) for one in known]
+        places = here + known + places if not first.THOROUGH else known
+        used = used or working.NAME
     if typing:
-        more = not enough and bool(others or not first.THOROUGH and descriptions.may_be_short(query))
+        more = not enough and bool(others or not (first.THOROUGH or coordinates(query)))
     else:
         # The preferred source's places are shown, but the one asked after it failed.
         more = bool(errors and found.get(first.NAME))
@@ -85,6 +108,37 @@ def search(query: str, language: Optional[str] = None, typing: bool = False) -> 
     )
 
 
+def _named_after_last(places: List[Place]) -> List[Place]:
+    return sorted(places, key=lambda place: place.type in NAMED_AFTER)
+
+
+def _is_here(place: Place, query: str, near: Tuple[float, float]) -> bool:
+    """Whether a place has just the name that was typed, where the person is looking."""
+    return place.type not in NAMED_AFTER and normalize_name(place.name) == normalize_name(query) and distance_from(*near, place) <= HERE_KM
+
+
+def _well_known(source, query: str, language: Optional[str], extra_word: bool) -> List[Place]:
+    """What Wikipedia says a text means, as the map has it: by its name where the article is, or else by its Wikidata item."""
+    article = descriptions.known_place(query, language, extra_word)
+    if not article:
+        return []
+    spot, name = (article['lat'], article['lon']), article['title'].split(' (')[0]
+    for place in source.search(name, SEARCH_LIMIT, language, spot).data or []:
+        if (
+            is_named(name, place.name or '') and place.type not in NAMED_AFTER
+            and distance_from(*spot, place) <= AT_THE_ARTICLE_KM
+        ):
+            return [place]
+    [osm] = active_sources('osm')
+    place = article['wikidata'] and osm.by_wikidata(article['wikidata'], *spot, AT_THE_ARTICLE_KM * 1000)
+    if not place or place.lat is None:
+        return []
+    # The map has it under its local name only. Searched by that, it comes with its address like any other.
+    named = source.search(place.name or name, SEARCH_LIMIT, language, spot).data or []
+    place = next((other for other in named if other.osm_id == place.osm_id), place)
+    return [replace(place, name=name)]
+
+
 def _best_fitting(found: Dict[str, List[Place]], query: str) -> Tuple[List[Place], Optional[str]]:
     """The places of the source whose answers fit a search best, or of several that fit alike."""
     fit = {name: relevance(places, query) for name, places in found.items() if places}
@@ -93,13 +147,6 @@ def _best_fitting(found: Dict[str, List[Place]], query: str) -> Tuple[List[Place
     best = max(fit.values())
     shown = [name for name in fit if best - fit[name] <= ALIKE * max(best, 0.1)]
     return [place for name in shown for place in found[name]], shown[0] if len(shown) == 1 else 'mixed'
-
-
-def _by_full_name(source, query: str, language: Optional[str]) -> List[Place]:
-    """The place an abbreviation stands for, if there is one of exactly that name."""
-    name = descriptions.full_name(query, language)
-    places = source.search(name, 1, language).data if name else None
-    return [place for place in places or [] if normalize_name(place.name) == normalize_name(name)]
 
 
 def nearby(
@@ -245,6 +292,7 @@ def details(
         [source] = active_sources('osm')
         place = source.by_osm_id(osm_id)
         if place:
+            descriptions.link_article(place)
             enrich([place])
             descriptions.add_article(place, language)
         return place

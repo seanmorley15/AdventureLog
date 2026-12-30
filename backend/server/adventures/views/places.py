@@ -60,7 +60,10 @@ class PlacesViewSet(viewsets.ViewSet):
         fails the answer is still 200, with no results, a `warning`, and `failed` set.
         """
         params = validated(PlaceSearchQuerySerializer, request.query_params)
-        found = engine.search(params['q'], language=resolve_request_language(request), typing=params['typing'])
+        near = (params['lat'], params['lon']) if 'lat' in params and 'lon' in params else None
+        found = engine.search(
+            params['q'], language=resolve_request_language(request), typing=params['typing'], near=near
+        )
         body = {
             'count': len(found.places),
             'results': PlaceSearchResultSerializer(found.places, many=True).data,

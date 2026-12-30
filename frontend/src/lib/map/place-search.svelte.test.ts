@@ -52,6 +52,21 @@ describe('PlaceSearch', () => {
 		expect([search.results.length, search.searched]).toEqual([0, false]);
 	});
 
+	it('looks first where the person is at the time of the search', async () => {
+		let at: { lat: number; lng: number } | null = { lat: 39.73921, lng: -104.99029 };
+		const urls: string[] = [];
+		answer = (url) => {
+			urls.push(url);
+			return found('City Hall');
+		};
+		const search = new PlaceSearch(() => at);
+		await search.run('city hall');
+		at = null;
+		await search.run('city hall');
+		expect(urls[0]).toContain('lat=39.74&lon=-104.99');
+		expect(urls[1]).not.toContain('lat=');
+	});
+
 	it('is quick while typing, and offers the thorough search of Enter', async () => {
 		typing.searches = true;
 		const urls: string[] = [];

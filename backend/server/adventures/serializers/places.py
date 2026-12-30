@@ -37,6 +37,11 @@ class PlaceSearchQuerySerializer(LanguageQuerySerializer):
         required=False, default=False,
         help_text='Set it for a search made while someone types: quick, from the preferred provider alone.',
     )
+    lat = serializers.FloatField(
+        required=False, min_value=-90, max_value=90,
+        help_text='With `lon`: where the person is looking, such as the middle of their map. Places there come first.',
+    )
+    lon = serializers.FloatField(required=False, min_value=-180, max_value=180)
 
 
 class PlaceSearchResultSerializer(serializers.Serializer):

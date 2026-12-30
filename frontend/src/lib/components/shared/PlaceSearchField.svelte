@@ -3,7 +3,7 @@
 	import { onDestroy, type Component, type Snippet } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { MIN_PLACE_QUERY, PlaceSearch } from '#lib/map/place-search.svelte.js';
-	import { providerLabel } from '#lib/map/places.js';
+	import { providerLabel, searchArea, viewAround } from '#lib/map/places.js';
 	import SearchPlacesButton from './SearchPlacesButton.svelte';
 	import type { PlaceSearchResult } from '#lib/types.js';
 	import SearchIcon from '~icons/mdi/magnify';
@@ -20,12 +20,16 @@
 		prefix?: string;
 		placeholder?: string;
 		icon?: Component<any>;
+		/** Where to look first: the points of the trip. */
+		near?: [lng: number, lat: number][];
 		/** Work is under way on what was picked. */
 		busy?: boolean;
 		/** What to search for, given the text. */
 		query?: (text: string) => string;
 		onpick: (place: PlaceSearchResult, typed: string) => void;
 		onclear: () => void;
+		/** The places in the results, to show them on a map beside the box. */
+		onfound?: (places: PlaceSearchResult[]) => void;
 		/** Offers the current location while the box is empty. */
 		onlocate?: () => void;
 		/** Below the box as long as nothing is found. */
@@ -38,29 +42,42 @@
 		label,
 		prefix,
 		placeholder,
+		near = [],
 		icon: Icon = SearchIcon,
 		busy = false,
 		query = (text) => text,
 		onpick,
 		onclear,
+		onfound,
 		onlocate,
 		empty
 	}: Props = $props();
 
-	const search = new PlaceSearch();
+	const search = new PlaceSearch(() => searchArea(viewAround(near)));
 	// What was typed is long enough, not what is made of it ("J Airport").
 	const wanted = $derived(value.trim().length < MIN_PLACE_QUERY ? '' : query(value.trim()));
 	const provider = $derived(providerLabel(search.provider));
 
-	function pick(place: PlaceSearchResult) {
+	$effect(() => {
+		onfound?.(search.results);
+		// The box may go away once something is picked.
+		return () => onfound?.([]);
+	});
+
+	export function pick(place: PlaceSearchResult) {
 		search.reset();
 		onpick(place, value);
 	}
 
-	// Moving on to another field keeps the text as typed.
+	export function close() {
+		search.reset();
+	}
+
+	// Moving on to another field keeps the text as typed. On the map are the results themselves.
 	function handleFocusOut(event: FocusEvent) {
-		const next = event.relatedTarget as Node | null;
-		if (next && !(event.currentTarget as HTMLElement).contains(next)) search.reset();
+		const next = event.relatedTarget as Element | null;
+		if (!next || next.closest('.maplibregl-map')) return;
+		if (!(event.currentTarget as HTMLElement).contains(next)) close();
 	}
 
 	onDestroy(() => search.reset());

@@ -18,9 +18,11 @@
 
 	interface Props {
 		route: Route;
+		/** The points of the trip, to look there first. */
+		near?: [lng: number, lat: number][];
 	}
 
-	let { route = $bindable() }: Props = $props();
+	let { route = $bindable(), near = [] }: Props = $props();
 	let locating: 'from' | 'to' | null = $state(null);
 
 	async function place(
@@ -48,6 +50,7 @@
 		placeholder={$t(endHint(route.type))}
 		icon={side === 'from' ? CircleIcon : PinIcon}
 		busy={locating === side}
+		{near}
 		query={(text) => endQuery(route.type, text)}
 		onpick={(found, typed) => (route[side] = pickedEnd(route.type, typed, found))}
 		onclear={() => (route[side] = emptyEnd())}

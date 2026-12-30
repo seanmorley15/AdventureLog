@@ -207,6 +207,7 @@
      "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
+     "namedetails": 1,
      "q": "louvre"
     },
     "language": "en-us",
@@ -353,6 +354,7 @@
      "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
+     "namedetails": 1,
      "q": "louvre"
     },
     "language": "en-us",
@@ -524,6 +526,7 @@
      "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
+     "namedetails": 1,
      "q": "louvre"
     },
     "language": "en-us",
@@ -668,6 +671,7 @@
      "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
+     "namedetails": 1,
      "q": "louvre"
     },
     "language": "en-us",
@@ -812,6 +816,7 @@
      "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
+     "namedetails": 1,
      "q": "louvre"
     },
     "language": "en-us",
@@ -976,6 +981,7 @@
      "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
+     "namedetails": 1,
      "q": "48.8606, 2.3376"
     },
     "language": "en-us",
@@ -1107,6 +1113,7 @@
      "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
+     "namedetails": 1,
      "q": "louvre"
     },
     "language": "de",
@@ -1251,6 +1258,7 @@
      "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
+     "namedetails": 1,
      "q": "louvre"
     },
     "language": "en-us",
@@ -1395,6 +1403,7 @@
      "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
+     "namedetails": 1,
      "q": "louvre"
     },
     "language": "en-us",
@@ -1439,6 +1448,7 @@
      "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
+     "namedetails": 1,
      "q": "louvre"
     },
     "language": "en-us",
@@ -6816,6 +6826,7 @@
      "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
+     "namedetails": 1,
      "q": "louvre"
     },
     "language": "en-us",
@@ -7096,6 +7107,7 @@
      "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
+     "namedetails": 1,
      "q": "louvre"
     },
     "language": "en-us",
@@ -7240,6 +7252,7 @@
      "extratags": 1,
      "format": "jsonv2",
      "limit": 20,
+     "namedetails": 1,
      "q": "louvre"
     },
     "language": "en-us",

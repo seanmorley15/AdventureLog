@@ -20,6 +20,10 @@
 		randomDisabled?: boolean;
 		/** What to look for and how far, in place of the search field. */
 		nearby: Snippet;
+		/** Where the map is, to look for places there first. */
+		area?: () => { lat: number; lng: number } | null;
+		/** The places in the open results, to show them on the map. */
+		onfound?: (places: PlaceSearchResult[]) => void;
 	}
 
 	let {
@@ -27,7 +31,9 @@
 		query = $bindable(''),
 		filteredPins = [],
 		randomDisabled = false,
-		nearby
+		nearby,
+		area = () => null,
+		onfound
 	}: Props = $props();
 
 	const dispatch = createEventDispatcher<{
@@ -38,7 +44,7 @@
 		random: void;
 	}>();
 
-	const search = new PlaceSearch();
+	const search = new PlaceSearch(() => area());
 	let showDropdown = $state(false);
 
 	const modes: {
@@ -73,6 +79,8 @@
 		);
 	});
 
+	$effect(() => onfound?.(showDropdown && mode === 'places' ? search.results : []));
+
 	function handleModeChange(newMode: MapSearchMode) {
 		if (newMode === mode) return;
 		search.reset();
@@ -96,7 +104,8 @@
 		dispatch('selectPin', { pinId: pin.id });
 	}
 
-	function selectPlace(place: PlaceSearchResult) {
+	export function selectPlace(place: PlaceSearchResult) {
+		search.reset();
 		showDropdown = false;
 		query = place.name;
 		dispatch('selectPlace', { place });
@@ -172,6 +181,7 @@
 					<ul
 						class="absolute top-full start-0 end-0 z-50 mt-1 menu w-full flex-nowrap bg-base-100 rounded-box shadow-xl border border-base-300 scrollbar-slim max-h-64 overflow-y-auto p-1 [&>li]:w-full"
 						role="listbox"
+						data-covers-map
 					>
 						{#if mode === 'my'}
 							{#each myResults as pin (pin.id)}

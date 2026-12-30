@@ -17,6 +17,9 @@
 		placeToQuickAddPayload,
 		quickAddLocation,
 		resolveQuickAddPayload,
+		searchArea,
+		tripPoints,
+		viewAround,
 		placePhotoThumbnail
 	} from '#lib/map/places.js';
 	import { PlaceSearch } from '#lib/map/place-search.svelte.js';
@@ -45,6 +48,8 @@
 		user?: User | null;
 		/** A place was picked (or the pick was cleared with `null`), so the parent can show it on its map. */
 		onSelect?: (place: PlaceSearchResult | null) => void;
+		/** The places found, until one is picked, so the parent can show them on its map. */
+		onFound?: (places: PlaceSearchResult[]) => void;
 		/** The place was quick-added to the collection. */
 		onAdded?: (location: Location, item?: CollectionItineraryItem) => void;
 		/** Offer a day picker so the place lands on a day of the plan. */
@@ -62,6 +67,7 @@
 		collection,
 		user = null,
 		onSelect,
+		onFound,
 		onAdded,
 		dayPicker = false,
 		initialDay,
@@ -72,7 +78,7 @@
 
 	let root: HTMLElement | undefined = $state();
 	let query = $state('');
-	const search = new PlaceSearch();
+	const search = new PlaceSearch(() => searchArea(viewAround(tripPoints(collection))));
 	let open = $state(false);
 	let picked = $state<PlaceSearchResult | null>(null);
 	let adding = $state(false);
@@ -95,17 +101,21 @@
 	);
 	const showDropdown = $derived(open && (search.waiting || search.searching || search.searched));
 
+	// Unlike the list, the pins stay when the person goes to the map.
+	let choosing = $state(false);
+	$effect(() => onFound?.(choosing ? search.results : []));
+
 	function onInput() {
 		search.type(query);
-		open = true;
+		open = choosing = true;
 	}
 
-	async function pick(place: PlaceSearchResult) {
+	export async function pick(place: PlaceSearchResult) {
 		picked = place;
 		duplicateMatches = [];
 		descExpanded = false;
 		query = place.name;
-		open = false;
+		open = choosing = false;
 		onSelect?.(place);
 		// Details (photos, website, rating) arrive after the card is already usable.
 		const enriched = await enrichPlace(place);
@@ -117,7 +127,7 @@
 		duplicateMatches = [];
 		search.reset();
 		query = '';
-		open = false;
+		open = choosing = false;
 		picked = null;
 		onSelect?.(null);
 	}
@@ -241,12 +251,12 @@
 			bind:value={query}
 			oninput={onInput}
 			onkeydown={(event) => {
-				if (event.key === 'Enter') open = true;
+				if (event.key === 'Enter') open = choosing = true;
 				search.enter(event, query);
 			}}
 			enterkeyhint="search"
 			onfocus={() => {
-				open = true;
+				open = choosing = true;
 			}}
 		/>
 		{#if search.searching}
@@ -266,6 +276,7 @@
 
 	{#if showDropdown}
 		<ul
+			data-covers-map
 			class="menu absolute start-0 end-0 top-full z-[1100] mt-1 max-h-72 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-xl"
 		>
 			{#if search.waiting}
@@ -298,7 +309,7 @@
 		</ul>
 	{/if}
 
-	{#if picked}
+	{#if picked && !showDropdown}
 		<div
 			class="card mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain border border-base-300 bg-base-100 shadow-xl"
 		>

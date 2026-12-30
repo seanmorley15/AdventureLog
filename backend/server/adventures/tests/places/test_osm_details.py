@@ -31,13 +31,15 @@ class OsmDetailsTests(APITestCase):
         self.enterContext(patch('adventures.providers.wikimedia.fetch_photos', side_effect=lambda names: {
             name: {'url': PHOTO, 'credit': CREDIT} for name in names
         }))
+        self.near = self.enterContext(patch('adventures.providers.wikipedia.fetch_located_near', return_value=[]))
+        self.item = self.enterContext(patch('adventures.providers.wikipedia.fetch_item', return_value=None))
         self.summary = self.enterContext(patch(
             'adventures.providers.wikipedia.fetch_summary',
             side_effect=lambda title, site, exact: ProviderResult(data=f'{site}: {title}'),
         ))
 
     def found(self, tags):
-        self.overpass.return_value = ProviderResult(data={'elements': [{'type': 'way', 'id': 1, 'tags': tags}]})
+        self.overpass.return_value = ProviderResult(data={'elements': [{'type': 'way', 'id': 1, 'lat': 48.86, 'lon': 2.33, 'tags': tags}]})
 
     def details(self, **params):
         return self.client.get('/api/places/details/', params or {'osm_id': 'way/1'})
@@ -65,6 +67,50 @@ class OsmDetailsTests(APITestCase):
         self.assertEqual(body['description'], 'A museum.\n\n### Background\n\nen: Louvre')
         self.assertEqual(body['source'], 'osm+wikipedia')
 
+    def test_a_sight_that_is_not_linked_gets_the_article_of_its_name_on_the_spot(self):
+        self.near.return_value = [
+            {'title': title, 'lat': 48.86, 'lon': 2.33, 'wikidata': item}
+            for title, item in (('Louvre Pyramid', 'Q2'), ('Louvre, Paris', 'Q1'))
+        ]
+        for tags, photos in (
+            ({'name': 'Louvre', 'tourism': 'museum'}, [PHOTO]), ({'name': 'Musée', 'name:en': 'The Louvre'}, [PHOTO]),
+            ({'name': 'Café du Louvre', 'tourism': 'museum'}, []), ({'name': 'Louvre', 'tourism': 'hotel'}, []),
+            ({'name': 'Louvre', 'public_transport': 'platform'}, []),
+        ):
+            with self.subTest(tags):
+                cache.clear()
+                way = {'type': 'way', 'id': 1, 'center': {'lat': 48.8607, 'lon': 2.3377}, 'tags': tags}
+                self.overpass.return_value = ProviderResult(data={'elements': [way]})
+                body = self.details().json()
+                self.assertEqual((body['photos'], body['description']), (photos, 'en: Louvre, Paris' if photos else None))
+        self.assertEqual(self.near.call_args.args, (48.8607, 2.3377, 1000, 'en'))
+
+    def test_only_the_very_name_counts_further_away(self):
+        for title, lat, photos in (
+            ('Hamilton Pool Preserve', 30.348, [PHOTO]),
+            ('Hamilton Pool Nature Preserve', 30.343, [PHOTO]), ('Hamilton Pool Nature Preserve', 30.348, []),
+        ):
+            with self.subTest(title, lat=lat):
+                cache.clear()
+                self.near.return_value = [{'title': title, 'lat': lat, 'lon': -98.13, 'wikidata': 'Q1'}]
+                way = {'type': 'way', 'id': 1, 'lat': 30.343, 'lon': -98.13, 'tags': {'name': 'Hamilton Pool Preserve'}}
+                self.overpass.return_value = ProviderResult(data={'elements': [way]})
+                self.assertEqual(self.details().json()['photos'], photos)
+
+    def test_a_place_that_only_names_its_article_gets_the_photo_of_its_item(self):
+        self.item.return_value = 'Q1'
+        # A bridge is a road as well.
+        self.found({'name': 'Louvre', 'highway': 'trunk', 'wikipedia': 'fr:Musée du Louvre'})
+        self.assertEqual(self.details().json()['photos'], [PHOTO])
+        self.item.assert_called_once_with('Musée du Louvre', 'fr')
+
+    def test_wikipedia_failing_leaves_the_rest(self):
+        self.near.side_effect = OSError('down')
+        way = {'type': 'way', 'id': 1, 'lat': 48.86, 'lon': 2.33, 'tags': {'name': 'Louvre', 'phone': '1'}}
+        self.overpass.return_value = ProviderResult(data={'elements': [way]})
+        with self.assertLogs('adventures', 'ERROR'):
+            self.assertEqual(self.details().json()['phone_number'], '1')
+
     def test_an_article_is_not_taken_when_the_item_is_not_about_the_place(self):
         self.articles = {}
         self.found({**TAGS, 'wikipedia': 'en:Allen Ginsberg'})
@@ -90,6 +136,23 @@ class OsmDetailsTests(APITestCase):
         body = self.details().json()
         self.assertEqual((body['photos'], body['types'], body['website']), ([PHOTO], ['museum'], 'https://louvre.example'))
         self.overpass.assert_not_called()
+
+    def test_a_place_from_a_search_keeps_its_own_names(self):
+        raw = {
+            'osm_type': 'way', 'osm_id': 1, 'name': 'Der Louvre', 'category': 'tourism', 'type': 'museum',
+            'namedetails': {'name': 'Louvre', 'name:en': 'The Louvre'},
+        }
+        with patch('adventures.providers.nominatim.search_places', return_value=ProviderResult(data=[raw])):
+            engine.search('louvre', language='de')
+        place = osm.by_osm_id('way/1')
+        self.assertEqual((place.name, place.other_names), ('Louvre', ['The Louvre']))
+
+    def test_the_object_of_an_item_has_its_position_whatever_it_is(self):
+        self.found({'name': 'Gare', 'railway': 'station', 'wikidata': 'Q1'})
+        place = osm.by_wikidata('Q1', 48.86, 2.33, 2000)
+        self.assertEqual((place.osm_id, place.name, place.lat, place.lon), ('way/1', 'Gare', 48.86, 2.33))
+        self.overpass.return_value = ProviderResult(data={'elements': []})
+        self.assertIsNone(osm.by_wikidata('Q2', 48.86, 2.33, 2000))
 
     def test_a_quick_add_gets_the_description(self):
         place = {'name': 'Louvre', 'latitude': 48.86, 'longitude': 2.33, 'osm_id': 'way/1'}

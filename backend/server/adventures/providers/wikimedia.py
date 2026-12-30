@@ -8,7 +8,7 @@ many up in one request, remember each one, and answer with what is known when a 
 import logging
 import re
 from html import unescape
-from typing import Callable, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional
 from urllib.parse import unquote
 
 import requests
@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 WIKIDATA = 'www.wikidata.org'
 COMMONS = 'commons.wikimedia.org'
+WIKIPEDIA = 'en.wikipedia.org'
 CACHE_TIMEOUT = 60 * 60 * 24 * 30
 # The most a request may ask about.
 BATCH = 50
@@ -85,18 +86,29 @@ def article_title(code: str, name: str, language: str) -> Optional[str]:
 
 def fetch_entities(ids: Iterable[str]) -> Dict[str, Dict]:
     """
-    What Wikidata knows about places, by id: the file name of an ``image``, a ``website``, and in which
+    What Wikidata knows about places, by id: the file name of an ``image`` (or that of the article), a ``website``, and in which
     Wikipedias they have an article (``articles``: the title by language).
     """
     def fetch(batch):
         items = _ask(WIKIDATA, action='wbgetentities', ids='|'.join(batch), props='claims|sitelinks')['entities']
-        return {
-            # An item that was merged into another answers under the id that was asked for.
-            id: _facts(items[id]) for id in batch if id in items
-        }
+        # An item that was merged into another answers under the id that was asked for.
+        return {id: _facts(items[id]) for id in batch if id in items}
 
     # One id that is written wrong makes Wikidata refuse the whole request.
-    return _fetch_many('wikidata_entity_v2', [id for id in ids if re.fullmatch(r'Q[1-9][0-9]{0,8}', id)], fetch)
+    known = _fetch_many('wikidata_entity_v3', [id for id in ids if re.fullmatch(r'Q[1-9][0-9]{0,8}', id)], fetch)
+    titles = [fact['articles']['en'] for fact in known.values() if not fact['image'] and 'en' in fact['articles']]
+    lead = _fetch_many('wikipedia_lead_photo_v1', titles, _lead_photos)
+    return {id: {**fact, 'image': fact['image'] or lead.get(fact['articles'].get('en')) or None} for id, fact in known.items()}
+
+
+def _lead_photos(titles: List[str]) -> Dict[str, str]:
+    """The file names of the photos English articles open with, by title, or ''. Those free to use, and no maps or logos."""
+    answer = _ask(
+        WIKIPEDIA, action='query', formatversion=2, titles='|'.join(titles), prop='pageimages', piprop='name|original',
+        pilimit=BATCH, pilicense='free',
+    )
+    photos = {page['title']: commons_file_name(page.get('original', {}).get('source')) for page in answer['query']['pages']}
+    return {title: name if name and name.lower().endswith(('.jpg', '.jpeg')) else '' for title, name in photos.items()}
 
 
 def _facts(item: Dict) -> Dict:
@@ -185,7 +197,7 @@ def commons_file_name(url: Optional[str]) -> Optional[str]:
     return unquote(found[1] or found[2]).replace('_', ' ') if found else None
 
 
-def _fetch_many(prefix: str, names: Iterable[str], fetch: Callable[[List[str]], Dict[str, Dict]]) -> Dict[str, Dict]:
+def _fetch_many(prefix: str, names: Iterable[str], fetch: Callable[[List[str]], Dict[str, Any]]) -> Dict[str, Any]:
     """
     What is remembered, and the rest from ``fetch``. When that fails the rest is missing, and Wikimedia
     is left alone for a while: whoever is waiting for the places does not wait for it again.

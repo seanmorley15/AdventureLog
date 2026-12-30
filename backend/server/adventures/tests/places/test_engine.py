@@ -26,6 +26,7 @@ class EngineTestCase(SimpleTestCase):
             )
             for name in ('first', 'second')
         )
+        self.enterContext(patch.object(engine.descriptions, 'known_place', return_value=None))
         for chosen in ('active_sources', 'geocoders'):
             self.enterContext(patch.object(engine, chosen, return_value=[self.first, self.second]))
 

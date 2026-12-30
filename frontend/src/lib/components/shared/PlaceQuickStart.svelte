@@ -2,6 +2,7 @@
 	import { apiErrorMessage } from '#lib/api/index.js';
 	import { createEventDispatcher, onDestroy, onMount, untrack } from 'svelte';
 	import FullMap from '#lib/components/map/FullMap.svelte';
+	import type { Map as MapLibreMap } from 'maplibre-gl';
 	import { Marker } from 'svelte-maplibre';
 	import { t } from 'svelte-i18n';
 	import { addToast } from '#lib/toasts.js';
@@ -20,6 +21,7 @@
 	import MapStep from './MapStep.svelte';
 	import NoPhoto from './NoPhoto.svelte';
 	import PhotoCredits from './PhotoCredits.svelte';
+	import FoundPlaceMarkers from '../map/FoundPlaceMarkers.svelte';
 	import PlaceSearchField from './PlaceSearchField.svelte';
 	import { LocationDuplicateChecker } from '#lib/location-duplicate-checker.svelte.js';
 	import DuplicateLocationPrompt from '#lib/components/locations/DuplicateLocationPrompt.svelte';
@@ -116,6 +118,8 @@
 
 	// Only the latest pick may fill the card.
 	let latest = 0;
+	let searchField: PlaceSearchField | undefined = $state();
+	let foundPlaces: PlaceSearchResult[] = $state.raw([]);
 
 	async function selectSearchResult(place: SelectedPlace) {
 		selectedLocation = place;
@@ -128,13 +132,20 @@
 		await lookUpArea(place.lat, place.lng);
 	}
 
-	async function handleMapClick(e: { detail: { lngLat: { lng: number; lat: number } } }) {
+	async function handleMapClick(e: {
+		detail: { lngLat: { lng: number; lat: number }; target: MapLibreMap };
+	}) {
+		// The results close, and the map stays where they had moved it.
+		const { lng, lat } = e.detail.target.getCenter();
+		mapCenter = [lng, lat];
+		mapZoom = e.detail.target.getZoom();
 		await selectPoint(e.detail.lngLat.lat, e.detail.lngLat.lng);
 	}
 
 	/** A point on the map: the place there, with its photos when they are known. */
 	async function selectPoint(lat: number, lng: number) {
 		const mine = ++latest;
+		searchField?.close();
 		selectedMarker = { lng, lat };
 		isReverseGeocoding = true;
 		const here = await fetchFormattedLocation(lat, lng);
@@ -482,6 +493,8 @@
 		</div>
 
 		<PlaceSearchField
+			bind:this={searchField}
+			onfound={(places) => (foundPlaces = places)}
 			id="quickstart-search-location"
 			bind:value={searchQuery}
 			label={$t('adventures.search_location')}
@@ -491,6 +504,7 @@
 			busy={isReverseGeocoding}
 			onpick={selectSearchResult}
 			onclear={clearSelection}
+			{near}
 		>
 			{#snippet empty()}
 				<button
@@ -509,10 +523,11 @@
 		<FullMap
 			{basemapType}
 			mapClass="h-full w-full min-h-72"
-			center={mapCenter}
-			zoom={mapZoom}
+			center={foundPlaces.length ? undefined : mapCenter}
+			zoom={foundPlaces.length ? undefined : mapZoom}
 			on:mapClick={handleMapClick}
 		>
+			<FoundPlaceMarkers places={foundPlaces} onpick={(place) => searchField?.pick(place)} />
 			{#if selectedMarker}
 				<Marker
 					lngLat={[selectedMarker.lng, selectedMarker.lat]}

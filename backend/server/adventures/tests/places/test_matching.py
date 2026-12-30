@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from adventures.services.places.matching import merge, names_match, namesake, normalize_name
+from adventures.services.places.matching import is_named, is_nearly_named, merge, names_match, namesake, normalize_name
 from adventures.services.places.model import Place
 
 
@@ -51,6 +51,28 @@ class MergeTests(SimpleTestCase):
         google = place('Louvre', 48.0, 2.0, place_id='g')
         around = [place(name, 48.0, 2.0, source='osm', wikidata=id) for name, id in (('Louvre Pyramid', 'Q2'), ('Louvre', 'Q3'))]
         self.assertEqual(len(merge([google, *around])), 1)
+
+
+class ArticleNameTests(SimpleTestCase):
+    def test_an_article_titled_like_a_place(self):
+        for title, name, same in (
+            ('Portland Head Light', 'Portland Head Lighthouse', True),
+            ('Union Station (Denver)', 'The Union Station', True), ('Harbour Theatre, Hull', 'Harbor Theater', True),
+            ('South Station Tower', 'South Station', False), ('Statue of Abraham Lincoln', 'Abraham Lincoln', False),
+            ('Denver Art Museum', 'Denver Museum', False), ('Louvre Pyramid', 'Louvre', False), ('(x)', '***', False),
+        ):
+            with self.subTest(title):
+                self.assertIs(is_named(title, name), same)
+
+    def test_a_title_with_one_word_more_in_the_middle(self):
+        for title, name, nearly in (
+            ('Rockland Harbor Breakwater Light', 'Rockland Breakwater Lighthouse', True),
+            ('Rose Fitzgerald Kennedy Greenway', 'Rose Kennedy Greenway', True),
+            ('South Station Main Tower', 'South Station', False), ('Old North Church Tower', 'Old North Church', False),
+            ('Denver Art Museum', 'Denver Museum', False),
+        ):
+            with self.subTest(title):
+                self.assertIs(is_nearly_named(title, name), nearly)
 
 
 class NamesakeTests(SimpleTestCase):

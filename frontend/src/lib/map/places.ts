@@ -65,9 +65,18 @@ export function providerLabel(provider?: string | null): string | null {
 	return known[(provider || '').trim().toLowerCase()] ?? (provider || null);
 }
 
-/** `typing`: a quick search, made while someone types. */
-export async function searchPlaces(query: string, typing = false): Promise<PlacesSearchMeta> {
-	const params = new URLSearchParams({ q: query, ...(typing ? { typing: 'true' } : {}) });
+/** `typing`: a quick search, made while someone types. `near`: what is there comes first. */
+export async function searchPlaces(
+	query: string,
+	typing = false,
+	near: { lat: number; lng: number } | null = null
+): Promise<PlacesSearchMeta> {
+	const params = new URLSearchParams({
+		q: query,
+		...(typing ? { typing: 'true' } : {}),
+		// About a kilometre is enough to find what is nearby.
+		...(near ? { lat: near.lat.toFixed(2), lon: near.lng.toFixed(2) } : {})
+	});
 	const response = await fetch(`/api/places/search/?${params}`);
 	const payload = await response.json();
 	if (!response.ok) {
@@ -103,8 +112,14 @@ function placeDetails(place: PlaceSearchResult): Promise<Record<string, unknown>
 	if (known) return known;
 	const asked = fetchPlaceDetails(place);
 	knownDetails.set(id, asked);
-	// A failed one may be tried again.
-	asked.catch(() => knownDetails.delete(id));
+	// A failed one may be tried again, and one without a photo: the service for those may have been down.
+	asked.then(
+		(details) => {
+			if (!place.place_id && !(details.photos as string[] | undefined)?.length)
+				knownDetails.delete(id);
+		},
+		() => knownDetails.delete(id)
+	);
 	return asked;
 }
 
@@ -203,6 +218,42 @@ export function viewAround(
 		center: [(west + east) / 2, (south + north) / 2],
 		zoom: Math.min(12, Math.max(1.5, Math.log2(360 / span)))
 	};
+}
+
+/** From this zoom on, a map shows one area, such as a city and what is around it. */
+const AREA_ZOOM = 8;
+
+/** Where to look for places first: the middle of a map view, unless it shows half the world. */
+export function searchArea(
+	view: { center: [lng: number, lat: number]; zoom: number } | null
+): { lat: number; lng: number } | null {
+	if (!view || view.zoom < AREA_ZOOM) return null;
+	// Past the date line a map counts on.
+	const lng = view.center[0];
+	return { lat: view.center[1], lng: Math.abs(lng) > 180 ? lng - 360 * Math.sign(lng) : lng };
+}
+
+const NEARBY_DEGREES = 1;
+
+/** The corners of a view of the area with the most results: not of namesakes all over the world. */
+export function resultBounds(
+	places: { lat: number; lng: number }[]
+): [[west: number, south: number], [east: number, north: number]] | null {
+	if (!places.length) return null;
+	const around = ({ lat, lng }: { lat: number; lng: number }) =>
+		places.filter(
+			(other) =>
+				Math.abs(other.lat - lat) <= NEARBY_DEGREES && Math.abs(other.lng - lng) <= NEARBY_DEGREES
+		);
+	// With as many in several areas, that of the best result.
+	const shown = places
+		.map(around)
+		.reduce((most, group) => (group.length > most.length ? group : most));
+	const [lats, lngs] = [shown.map(({ lat }) => lat), shown.map(({ lng }) => lng)];
+	return [
+		[Math.min(...lngs), Math.min(...lats)],
+		[Math.max(...lngs), Math.max(...lats)]
+	];
 }
 
 export async function fetchFormattedLocation(

@@ -13,6 +13,7 @@ SAME_PLACE_KM = 0.075
 NAME_RATIO = 0.82
 # How far the middle of a large place (a park) can be from the spot in it that was clicked.
 LARGE_PLACE_KM = 1
+SPELLINGS = {'lighthouse': 'light', 'theatre': 'theater', 'harbour': 'harbor', 'centre': 'center'}
 
 _COORDINATES = re.compile(r'\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*')
 
@@ -34,6 +35,30 @@ def names_match(a: Optional[str], b: Optional[str]) -> bool:
     if not na or not nb:
         return False
     return na in nb or nb in na or SequenceMatcher(None, na, nb).ratio() > NAME_RATIO
+
+
+def is_named(title: str, name: str) -> bool:
+    """Whether an article is titled like a place: "Portland Head Light" for the "Portland Head Lighthouse"."""
+    return _plain_words(title) == _plain_words(name) != []
+
+
+def is_nearly_named(title: str, name: str) -> bool:
+    """
+    Whether an article's title has one word more than the name of a place: "Rockland Harbor Breakwater
+    Light" for the "Rockland Breakwater Lighthouse".
+
+    Only in the middle: "South Station Tower" is not South Station.
+    """
+    title, name = _plain_words(title), _plain_words(name)
+    return len(name) > 2 and len(title) == len(name) + 1 and any(
+        title[:i] + title[i + 1:] == name for i in range(1, len(title) - 1)
+    )
+
+
+def _plain_words(name: str) -> List[str]:
+    # What follows a comma or is in brackets only tells it from its namesakes.
+    words = [SPELLINGS.get(word, word) for word in normalize_name(re.split(r',| \(', name)[0]).split()]
+    return words[1:] if words[:1] == ['the'] else words
 
 
 def same_place(a: Place, b: Place) -> bool:

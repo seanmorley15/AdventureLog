@@ -56,7 +56,7 @@
 		</div>
 	</div>
 	<TypePicker bind:this={types} bind:value={route.type} {showMissing} />
-	<RouteFields bind:this={fields} bind:route />
+	<RouteFields bind:this={fields} bind:route {near} />
 
 	{#snippet map()}
 		<RouteMap

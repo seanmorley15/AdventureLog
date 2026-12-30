@@ -1,5 +1,5 @@
 """Photon, a search engine for OpenStreetMap, over HTTP: place search and reverse geocoding."""
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import requests
 
@@ -11,6 +11,8 @@ from core.results import ProviderResult
 # How far from a point its nearest address may be. Photon looks 1 km away by itself, which finds
 # nothing in empty country.
 REVERSE_RADIUS_KM = 20
+# From 0 to 1: how much being well known counts against being near.
+KNOWN_FAR_AWAY = 0.4
 
 
 def _features(operation: str, params: Dict, language: Optional[str]) -> ProviderResult[List[Dict]]:
@@ -45,11 +47,19 @@ def _features(operation: str, params: Dict, language: Optional[str]) -> Provider
 
 @cached_provider(
     'photon_search',
-    lambda query, limit, language: (endpoint_cache_key(settings.PHOTON_URL), query, limit, language or ''),
+    lambda query, limit, language, near=None: (
+        endpoint_cache_key(settings.PHOTON_URL), query, limit, language or '', near or '',
+    ),
     settings.OSM_CACHE_TIMEOUT,
 )
-def search_places(query: str, limit: int, language: Optional[str]) -> ProviderResult[List[Dict]]:
-    return _features('api', {'q': query, 'limit': limit}, language)
+def search_places(
+    query: str, limit: int, language: Optional[str], near: Optional[Tuple[float, float]] = None
+) -> ProviderResult[List[Dict]]:
+    """``near`` (lat, lon) prefers what is around a point, unless something far away is much better known."""
+    params = {'q': query, 'limit': limit}
+    if near:
+        params.update(lat=near[0], lon=near[1], location_bias_scale=KNOWN_FAR_AWAY)
+    return _features('api', params, language)
 
 
 @cached_provider(

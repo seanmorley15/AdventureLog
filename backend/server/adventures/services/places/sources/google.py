@@ -1,6 +1,6 @@
 """Google Places as a place source."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from django.conf import settings
 
@@ -67,8 +67,10 @@ MIN_RATING = 3.0
 MIN_REVIEWS_FOR_RATING_FILTER = 10
 
 
-def search(query: str, limit: int, language: Optional[str]) -> ProviderResult[List[Place]]:
-    """The names come in Google's default language, whatever the reader's."""
+def search(
+    query: str, limit: int, language: Optional[str], near: Optional[Tuple[float, float]] = None
+) -> ProviderResult[List[Place]]:
+    """The names come in Google's default language, whatever the reader's. ``near`` is not used."""
     return _by_importance(google.search_places(query, settings.GOOGLE_MAPS_API_KEY, max_results=limit))
 
 

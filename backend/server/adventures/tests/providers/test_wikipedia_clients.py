@@ -5,7 +5,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.test import SimpleTestCase
 
-from adventures.providers.wikipedia import fetch_page, fetch_summary, find_pages, is_valid_image_url
+from adventures.providers.wikipedia import fetch_item, fetch_page, fetch_summary, find_pages, is_valid_image_url
 
 LONG_EXTRACT = 'Paris is the capital and most populous city of France. ' * 3
 
@@ -91,6 +91,17 @@ class ActionApiTests(SimpleTestCase):
             self.assertEqual(get.call_args.kwargs['headers'], {
                 'Accept-Language': language, 'Accept': 'application/json', 'User-Agent': settings.EXTERNAL_USER_AGENT,
             })
+
+    def test_the_item_of_an_article_but_not_of_a_section(self):
+        pages = {'1': {'pageprops': {'wikibase_item': 'Q1'}}}
+        for title, redirects, expected in (
+            ('Louvre', [], 'Q1'),
+            ('The Louvre', [{'from': 'The Louvre', 'to': 'Louvre'}], 'Q1'),
+            ('Old Pier', [{'from': 'Old Pier', 'to': 'List of piers', 'tofragment': 'Old'}], None),
+            ('List of piers#Old', [], None),
+        ):
+            with patch('requests.get', return_value=_response(payload={'query': {'redirects': redirects, 'pages': pages}})):
+                self.assertEqual(fetch_item(title, 'en'), expected, title)
 
     def test_no_term_means_no_candidates_and_no_request(self):
         with patch('requests.get') as get:

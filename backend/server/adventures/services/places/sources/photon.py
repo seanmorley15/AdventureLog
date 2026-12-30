@@ -1,7 +1,7 @@
 """OpenStreetMap through a Photon server, in place of Nominatim: places by name, and what is at a point."""
 
 from dataclasses import replace
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from adventures.providers import photon
 from adventures.services.places.matching import coordinates
@@ -30,9 +30,11 @@ HERE_KM = 0.05
 LINES = {'highway', 'waterway', 'railway', 'aerialway', 'route'}
 
 
-def search(query: str, limit: int, language: Optional[str]) -> ProviderResult[List[Place]]:
+def search(
+    query: str, limit: int, language: Optional[str], near: Optional[Tuple[float, float]] = None
+) -> ProviderResult[List[Place]]:
     point = coordinates(query)
-    answer = photon.reverse_geocode(*point, language) if point else photon.search_places(query, limit, language)
+    answer = photon.reverse_geocode(*point, language) if point else photon.search_places(query, limit, language, near)
     return ProviderResult(data=[_place(feature) for feature in answer.data or []], error=answer.error)
 
 

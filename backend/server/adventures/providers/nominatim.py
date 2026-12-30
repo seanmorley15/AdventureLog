@@ -1,5 +1,5 @@
 """Nominatim, OpenStreetMap's geocoder, over HTTP: place search and reverse geocoding."""
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 import requests
@@ -10,6 +10,8 @@ from core.cache import cached_provider, coordinate_key, endpoint_cache_key
 from core.net import is_resolvable
 from core.results import ProviderResult
 
+# How far around a point a search prefers what it finds.
+NEAR_DEGREES = 0.5
 # OpenStreetMap's usage policies ask clients to cache. One setting covers every OSM lookup.
 OSM_CACHE_TIMEOUT = getattr(settings, 'OSM_CACHE_TIMEOUT', 60 * 60 * 24)
 
@@ -29,8 +31,8 @@ def nominatim_url(operation: str) -> str:
 # Names come back in the requested language, so the language is part of the key.
 @cached_provider(
     'osm_search',
-    lambda query, limit=20, language=None, **k: (
-        endpoint_cache_key(nominatim_url('search')), query, limit, language or '',
+    lambda query, limit=20, language=None, near=None: (
+        endpoint_cache_key(nominatim_url('search')), query, limit, language or '', near or '',
     ),
     OSM_CACHE_TIMEOUT,
 )
@@ -38,14 +40,20 @@ def search_places(
     query: str,
     limit: int = 20,
     language: Optional[str] = None,
+    near: Optional[Tuple[float, float]] = None,
 ) -> ProviderResult[List[Dict]]:
+    """``near`` (lat, lon) prefers what is around a point."""
     headers = _headers(language)
     params = {
         "q": query,
         "format": "jsonv2",
+        "namedetails": 1,
         "extratags": 1,
         "limit": limit,
     }
+    if near:
+        lat, lon = near
+        params["viewbox"] = f'{lon - NEAR_DEGREES},{lat - NEAR_DEGREES},{lon + NEAR_DEGREES},{lat + NEAR_DEGREES}'
 
     try:
         response = requests.get(nominatim_url('search'), headers=headers, params=params, timeout=(2, 5))

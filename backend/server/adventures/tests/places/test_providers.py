@@ -50,7 +50,7 @@ class ProviderTableTests(SimpleTestCase):
             for lookup in ('search', 'nearby', 'address'):
                 if hasattr(source, lookup):
                     self.enterContext(patch.object(source, lookup, self.stand_in(source.NAME, lookup)))
-        self.enterContext(patch.object(descriptions, 'full_name', return_value=None))
+        self.enterContext(patch.object(descriptions, 'known_place', return_value=None))
         self.enterContext(patch.object(engine, 'enrich'))
         self.enterContext(patch.object(
             engine, 'extract_iso_code', lambda *args, **options: {'whole_city': self.state == 'works', 'country_id': 'FR'}

@@ -80,6 +80,27 @@ class EntityTests(ManyTests):
             'Q2': {'image': None, 'website': None, 'articles': {}},
         })
 
+    def test_an_item_without_a_photo_gets_the_one_its_article_opens_with(self):
+        def original(name):
+            return {'source': f'https://upload.wikimedia.org/wikipedia/commons/1/11/{name}?utm_source=x'}
+
+        items = {f'Q{n}': {'sitelinks': {'enwiki': {'title': title}}} for n, title in enumerate(('Preserve', 'Park', 'Bare'), 1)}
+        pages = [
+            {'title': 'Preserve', 'original': original('A_view.jpg')}, {'title': 'Park', 'original': original('Map.png')},
+            {'title': 'Bare'},
+        ]
+        self.get.return_value.json.side_effect = [{'entities': items}, {'query': {'pages': pages}}]
+        found = fetch_entities(items)
+        self.assertEqual([found[id]['image'] for id in items], ['A view.jpg', None, None])
+        # Both answers are remembered, also that there is no photo.
+        self.assertEqual(fetch_entities(items), found)
+        self.assertEqual(self.get.call_count, 2)
+
+    def test_the_facts_stay_when_the_articles_cannot_be_asked(self):
+        items = {'Q1': {'sitelinks': {'enwiki': {'title': 'A'}}}}
+        self.get.return_value.json.side_effect = [{'entities': items}, ValueError()]
+        self.assertEqual(fetch_entities(items), {'Q1': {'image': None, 'website': None, 'articles': {'en': 'A'}}})
+
     def test_a_person_says_nothing_about_the_place_named_after_them(self):
         human = {'mainsnak': {'datavalue': {'value': {'entity-type': 'item', 'numeric-id': 5, 'id': 'Q5'}}}}
         portrait = {'mainsnak': {'datavalue': {'value': 'Portrait.jpg'}}}

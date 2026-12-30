@@ -78,6 +78,10 @@ def execute_overpass_query(query: str, timeout: int = 12, max_mirrors: int = len
             except ValueError:
                 logger.warning("Invalid JSON from Overpass server %s", host)
                 return ProviderResult(error="Invalid OpenStreetMap response")
+            if data.get('remark') and not data.get('elements'):
+                # It gave up on the query, such as for lack of time. That is not finding nothing.
+                last_error = f"unfinished query from {host}"
+                continue
             _mirror_unavailable_until.pop(url, None)
             return ProviderResult(data=data)
 

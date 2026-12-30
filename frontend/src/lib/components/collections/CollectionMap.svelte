@@ -11,6 +11,7 @@
 	import PinIcon from '~icons/mdi/map-marker';
 	import Clear from '~icons/mdi/close';
 	import NewLocationModal from '#lib/components/locations/LocationModal.svelte';
+	import FoundPlaceMarkers from '#lib/components/map/FoundPlaceMarkers.svelte';
 	import PlaceSearchAdd from '#lib/components/collections/PlaceSearchAdd.svelte';
 	import MapImagePinLayer from '#lib/components/map/MapImagePinLayer.svelte';
 	import ImageMapPinPopup from '#lib/components/map/ImageMapPinPopup.svelte';
@@ -157,6 +158,7 @@
 	let newMarker: { lngLat: { lng: number; lat: number } } | null = $state(null);
 	// A place picked in the search box, and the prefilled form when the user wants to edit it first.
 	let searchedPlace: PlaceSearchResult | null = $state(null);
+	let foundPlaces: PlaceSearchResult[] = $state.raw([]);
 	let detailsPrefill: Location | null = $state(null);
 	let placeSearch: ReturnType<typeof PlaceSearchAdd> | undefined = $state();
 	let newLatitude: number | null = $state(null);
@@ -1104,8 +1106,8 @@
 	<FullMap
 		bind:map
 		geoJson={markerGeoJson}
-		center={mapCenter}
-		zoom={mapZoom}
+		center={foundPlaces.length ? undefined : mapCenter}
+		zoom={foundPlaces.length ? undefined : mapZoom}
 		{mapClass}
 		bind:basemapType
 		{clusterEnabled}
@@ -1384,6 +1386,8 @@
 				</Marker>
 			{/if}
 
+			<FoundPlaceMarkers places={foundPlaces} onpick={(place) => placeSearch?.pick(place)} />
+
 			{#if canModify && searchedPlace}
 				<Marker lngLat={[searchedPlace.lng, searchedPlace.lat]} class="map-pin">
 					<div
@@ -1409,6 +1413,7 @@
 				{collection}
 				{user}
 				onSelect={handlePlaceSelect}
+				onFound={(places) => (foundPlaces = places)}
 				onAdded={handlePlaceAdded}
 				{dayPicker}
 				onDetails={(prefill) => {

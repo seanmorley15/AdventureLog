@@ -42,6 +42,14 @@ class OverpassMirrorTests(SimpleTestCase):
             connect, read = call.kwargs['timeout']
             self.assertLessEqual(read, 5)
 
+    def test_a_query_that_was_not_finished_is_not_remembered_as_nothing_found(self):
+        unfinished = MagicMock(status_code=200, json=lambda: {'elements': [], 'remark': 'runtime error: timed out'})
+        with patch.object(overpass.requests, 'post', return_value=unfinished):
+            self.assertTrue(overpass.execute_overpass_query('q7', timeout=5).error)
+        with patch.object(overpass.requests, 'post', side_effect=[unfinished, ok()]) as post:
+            self.assertIsNone(overpass.execute_overpass_query('q7', timeout=5).error)
+        self.assertEqual(post.call_count, 2)
+
     def test_all_mirrors_cooling_down_fails_fast(self):
         with patch.object(overpass.requests, 'post', side_effect=requests.exceptions.ConnectTimeout('x')):
             overpass.execute_overpass_query('q4', timeout=5)

@@ -20,7 +20,7 @@
 	import { createEventDispatcher, onDestroy, onMount, untrack } from 'svelte';
 	import { CircleLayer, GeoJSON, MapEvents, MapLibre, MarkerLayer } from 'svelte-maplibre';
 	import type { ClusterOptions, LayerClickInfo } from 'svelte-maplibre';
-	import type { MapMouseEvent } from 'maplibre-gl';
+	import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 	import { getBasemapUrl, getIsDarkMode } from '#lib';
 	import { getMapViewportCenter } from '#lib/map/viewportCenter.js';
 	import { guardMapRenderQueue } from '#lib/map/renderGuard.js';
@@ -149,7 +149,7 @@
 	const dispatch = createEventDispatcher<{
 		load: unknown;
 		error: unknown;
-		mapClick: { lngLat: { lng: number; lat: number } };
+		mapClick: { lngLat: { lng: number; lat: number }; target: MapLibreMap };
 		markerClick: { feature: unknown; markerProps: Record<string, unknown> | null };
 		clusterClick: LayerClickInfo;
 		mapMove: { center: { lng: number; lat: number }; zoom: number };

@@ -18,6 +18,7 @@
 	import ClearIcon from '~icons/mdi/close';
 	import MapIcon from '~icons/mdi/map-search-outline';
 	import PinIcon from '~icons/mdi/map-marker';
+	import FoundPlaceMarkers from '../map/FoundPlaceMarkers.svelte';
 	import PlaceSearchField from './PlaceSearchField.svelte';
 
 	interface Props {
@@ -80,9 +81,12 @@
 	let foundName = untrack(() => (nameWasFound ? name : ''));
 	// Only the latest pick may fill the fields.
 	let latest = 0;
+	let searchField: PlaceSearchField | undefined = $state();
+	let foundPlaces: PlaceSearchResult[] = $state.raw([]);
 
 	async function choose(lat: number, lng: number, found?: PlaceSearchResult, onOpen = false) {
 		const mine = ++latest;
+		searchField?.close();
 		locating = true;
 		[latitude, longitude] = [lat, lng];
 		const here = await fetchFormattedLocation(lat, lng);
@@ -158,6 +162,8 @@
 		<div class="mt-4 grid gap-4 border-t border-base-300 pt-4 lg:grid-cols-[20rem_1fr]">
 			<div>
 				<PlaceSearchField
+					bind:this={searchField}
+					onfound={(places) => (foundPlaces = places)}
 					id="{uid}-search"
 					bind:value={query}
 					label={$t('adventures.search_location')}
@@ -165,16 +171,18 @@
 					onpick={(place) => choose(place.lat, place.lng, place)}
 					onclear={() => (query = '')}
 					onlocate={locate}
+					{near}
 				/>
 				<p class="mt-2 text-sm text-base-content/70">{$t('place_search.hint')}</p>
 			</div>
 			<FullMap
 				{basemapType}
 				mapClass="h-80 w-full rounded-field"
-				center={view.center}
-				zoom={view.zoom}
+				center={foundPlaces.length ? undefined : view.center}
+				zoom={foundPlaces.length ? undefined : view.zoom}
 				on:mapClick={(event) => choose(event.detail.lngLat.lat, event.detail.lngLat.lng)}
 			>
+				<FoundPlaceMarkers places={foundPlaces} onpick={(place) => searchField?.pick(place)} />
 				{#if pin}
 					<Marker
 						lngLat={[pin.lng, pin.lat]}

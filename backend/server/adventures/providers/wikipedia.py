@@ -81,7 +81,7 @@ def _fetch_summary_uncached(query: str, language: str, exact: bool) -> Optional[
 
 
 def _action_api(language: str, **params) -> Dict:
-    """What the MediaWiki action API answers a query with. Raises when it cannot be reached."""
+    """What the MediaWiki action API answers a query with. Raises when it cannot be reached, or refuses."""
     response = requests.get(
         f"https://{language.split('-', 1)[0]}.wikipedia.org/w/api.php",
         headers={
@@ -91,7 +91,11 @@ def _action_api(language: str, **params) -> Dict:
         timeout=(2, 5),
     )
     response.raise_for_status()
-    return response.json().get('query', {})
+    answer = response.json()
+    # Such as when too much was asked. Taken for an empty answer, it would be remembered.
+    if 'error' in answer:
+        raise ValueError(answer['error'])
+    return answer.get('query', {})
 
 
 def find_pages(term: str, language: str, props: Optional[str] = None, **options) -> List[Dict]:
@@ -136,6 +140,48 @@ def fetch_page(language: str, page: Dict, props: str, **options) -> Optional[Dic
     pages = _action_api(language, prop=props, **which, **options).get('pages') or {}
     found = pages.get(str(page['pageid'])) or next(iter(pages.values()), None)
     return found and {'title': page['title'], **found}
+
+
+def fetch_located(titles: List[str], language: str) -> List[Dict]:
+    """The articles with these titles, or that they lead to, which are at a place."""
+    return _located(_action_api(language, titles='|'.join(titles), redirects=1, **_LOCATED))
+
+
+def fetch_item(title: str, language: str) -> Optional[str]:
+    """The id of the Wikidata item an article is about. One section of an article is about something else."""
+    if '#' in title:
+        return None
+    answer = _action_api(language, titles=title, redirects=1, prop='pageprops', ppprop='wikibase_item')
+    if any('tofragment' in redirect for redirect in answer.get('redirects', [])):
+        return None
+    pages = answer.get('pages') or {}
+    return next((page.get('pageprops', {}).get('wikibase_item') for page in pages.values()), None)
+
+
+def search_located(term: str, language: str) -> List[Dict]:
+    """The best three articles a search finds, those of them that are at a place."""
+    return _located(_action_api(language, generator='search', gsrsearch=term, gsrlimit=3, **_LOCATED))
+
+
+def fetch_located_near(lat: float, lon: float, radius_m: int, language: str) -> List[Dict]:
+    """The articles about something around a point."""
+    return _located(_action_api(
+        language, generator='geosearch', ggscoord=f'{lat}|{lon}', ggsradius=radius_m, ggslimit=500, **_LOCATED,
+    ))
+
+
+_LOCATED = {'prop': 'coordinates|pageprops', 'ppprop': 'wikibase_item|disambiguation', 'colimit': 'max'}
+
+
+def _located(answer: Dict) -> List[Dict]:
+    pages = sorted((answer.get('pages') or {}).values(), key=lambda page: page.get('index', 0))
+    return [
+        {
+            'title': page['title'], 'lat': page['coordinates'][0]['lat'], 'lon': page['coordinates'][0]['lon'],
+            'wikidata': page.get('pageprops', {}).get('wikibase_item'),
+        }
+        for page in pages if page.get('coordinates') and 'disambiguation' not in page.get('pageprops', {})
+    ]
 
 
 def is_valid_image_url(url: Optional[str]) -> bool:

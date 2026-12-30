@@ -2,15 +2,17 @@
 
 import logging
 import re
+from difflib import get_close_matches
 from itertools import islice
 from typing import Any, Dict, List, Optional, Set
 
 from django.conf import settings
 
 from adventures.providers import wikimedia, wikipedia
-from adventures.services.places.matching import normalize_name
+from adventures.services.places.categories import CATEGORIES
+from adventures.services.places.matching import distance_from, is_named, is_nearly_named, normalize_name
 from adventures.services.places.model import Place
-from core.cache import get_or_fetch_cached
+from core.cache import endpoint_cache_key, get_or_fetch_cached
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +23,15 @@ LISTS = ('list of', 'index of', 'timeline of', 'glossary of', 'outline of')
 ABBREVIATION = re.compile(r'[^\W\d_]{3,6}')
 MIN_ARTICLE_LENGTH = 50
 MAX_PICTURES = 8
+# An article this near a place is about it if it has the same name, or nearly.
+NAMED_WITHIN_M = 1000
+ON_THE_SPOT_M = 150
+# Except about these: a hotel named like the square it is on would get the photo of the square.
+NO_SIGHTS = {
+    *(kind for key in ('food', 'nightlife', 'lodging') for _, kinds in CATEGORIES[key].osm_selectors for kind in kinds.split('|')),
+    'chalet', 'apartment', 'alpine_hut', 'wilderness_hut', 'caravan_site', 'biergarten', 'food_court', 'ice_cream',
+    'parking', 'fuel', 'charging_station', 'bank', 'pharmacy', 'taxi', 'bus_station', 'bicycle_rental', 'toilets',
+}
 # A description at least this long says enough by itself.
 LONG_ENOUGH = 220
 
@@ -119,26 +130,82 @@ def pictures(name: str, language: Optional[str]) -> List[Dict[str, Any]]:
     return list(islice(filter(None, (_picture(page) for page in pages if not _is_list(page))), MAX_PICTURES))
 
 
-def may_be_short(text: str) -> bool:
-    """Whether a text is one word that may be short for a longer name."""
-    return bool(ABBREVIATION.fullmatch(text.strip()))
+def known_place(text: str, language: Optional[str], extra_word: bool = True) -> Optional[Dict[str, Any]]:
+    """
+    The well-known place a searched text means, by ``title``, ``lat`` and ``lon``, or None.
 
-
-def full_name(word: str, language: Optional[str]) -> Optional[str]:
-    """What a short word stands for, such as "uconn", or None: the title of the article it leads to."""
-    word, language = word.strip(), _site_language(language)
-    if not may_be_short(word):
-        return None
+    The article with that title or that it leads to: "uconn" is the University of Connecticut. Without
+    one the text may have a typing error, and with ``extra_word`` also say where it is: "colloseum rome".
+    """
+    text, language = text.replace('|', ' ').strip(), _site_language(language)
+    # Titles tell "lax" and "LAX" apart.
+    titles = [text, text.upper()] if ABBREVIATION.fullmatch(text) else [text]
 
     def find():
-        page = _page({'title': word, 'pageid': None}, language, 'info', redirects=1)
-        if page is None:
-            return None
-        title = '' if 'missing' in page else page.get('title', '').split(' (')[0]
-        # Standing for nothing is remembered too.
-        return title if title.lower() != word.lower() else ''
+        found = wikipedia.fetch_located(titles, language)
+        if not found:
+            found = [
+                page for page in wikipedia.search_located(text, language) if _is_misspelt(text, page['title'], extra_word)
+            ]
+        # Finding none is remembered too.
+        return found[0] if found else {}
 
-    return get_or_fetch_cached('wikipedia_full_name_v1', language, word, fetch_fn=find, timeout=settings.WIKIPEDIA_DESC_CACHE_TIMEOUT) or None
+    try:
+        return get_or_fetch_cached(
+            # Letter case matters in a title.
+            'wikipedia_known_place_v1', language, endpoint_cache_key(text), str(extra_word), fetch_fn=find,
+            timeout=settings.WIKIPEDIA_DESC_CACHE_TIMEOUT,
+        ) or None
+    except Exception:
+        logger.exception('Error looking a place up in Wikipedia')
+        return None
+
+
+def _is_misspelt(text: str, title: str, extra_word: bool) -> bool:
+    """Whether a text is a title with typing errors, and at most one word more if that may be: a city, say."""
+    words, wanted = normalize_name(text).split(), normalize_name(title.split(' (')[0]).split()
+    typed = [next(iter(get_close_matches(word, words, 1, 0.8)), None) for word in wanted]
+    return None not in typed and typed != wanted and len(set(words) - set(typed)) <= extra_word
+
+
+def link_article(place: Place) -> None:
+    """Tell a place which Wikidata item it is, when the map does not: that of its article, or of the one of its name there."""
+    if place.wikidata:
+        return
+    try:
+        if place.wikipedia:
+            site, _, title = place.wikipedia.partition(':')
+            place.wikidata = _item(title, _site_language(site)) if title else None
+        elif place.name and place.lat is not None and not NO_SIGHTS & set(place.types):
+            place.wikidata = _item_here(place)
+    except Exception:
+        logger.exception('Error looking for the article of a place')
+
+
+def _item(title: str, site: str) -> Optional[str]:
+    return get_or_fetch_cached(
+        'wikipedia_item_v1', site, endpoint_cache_key(title), timeout=settings.WIKIPEDIA_DESC_CACHE_TIMEOUT,
+        fetch_fn=lambda: wikipedia.fetch_item(title, site) or '',
+    ) or None
+
+
+def _item_here(place: Place) -> Optional[str]:
+    articles = get_or_fetch_cached(
+        'wikipedia_here_v1', str(place.lat), str(place.lon), timeout=settings.WIKIPEDIA_DESC_CACHE_TIMEOUT,
+        fetch_fn=lambda: wikipedia.fetch_located_near(place.lat, place.lon, NAMED_WITHIN_M, 'en'),
+    )
+    names = [name for name in (place.name, *place.other_names) if name]
+
+    def away_m(article):
+        return distance_from(article['lat'], article['lon'], place) * 1000
+
+    def nearest(called):
+        fitting = [article for article in articles if any(called(article, name) for name in names)]
+        return min(fitting, key=away_m)['wikidata'] if fitting else None
+
+    return nearest(lambda article, name: is_named(article['title'], name)) or nearest(
+        lambda article, name: is_nearly_named(article['title'], name) and away_m(article) <= ON_THE_SPOT_M
+    )
 
 
 def _words_after(title: str, name: str) -> Optional[Set[str]]:

@@ -20570,6 +20570,9 @@ export interface operations {
             query: {
                 /** @description Language for names and text, e.g. `de`. Defaults to the signed-in user's interface language (`X-AdventureLog-Locale`, then `Accept-Language`). */
                 lang?: string;
+                /** @description With `lon`: where the person is looking, such as the middle of their map. Places there come first. */
+                lat?: number;
+                lon?: number;
                 /** @description What to look for: a name or address, or `lat,lon` to find what is at a point. */
                 q: string;
                 /** @description Set it for a search made while someone types: quick, from the preferred provider alone. */

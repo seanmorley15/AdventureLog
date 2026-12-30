@@ -1,7 +1,8 @@
 """OpenStreetMap as a place source: Nominatim for names, Overpass for what is around a point."""
 
 import re
-from typing import Any, Dict, List, Optional
+from dataclasses import replace
+from typing import Any, Dict, List, Optional, Tuple
 
 from django.core.cache import cache
 
@@ -16,7 +17,7 @@ NAME = 'osm'
 LABEL = 'OpenStreetMap'
 MAX_RADIUS_M = 10000
 THOROUGH = True
-TAGS_KEY = 'osm_tags_v1'
+OBJECT_KEY = 'osm_object_v1'
 
 TYPE_TAGS = ('tourism', 'leisure', 'amenity', 'natural', 'historic', 'attraction', 'shop', 'sport')
 # Enough for every one that is in Wikidata in the middle of a large city.
@@ -24,6 +25,7 @@ MOST_KNOWN = 1000
 NAME_IN_A_LANGUAGE = re.compile(r'name:[a-z]{2,3}(-\w+)?')
 # Objects whose name is not that of a place to visit.
 NOT_A_PLACE = {'highway', 'boundary', 'place', 'landuse'}
+NAMED_AFTER = {'shop', 'office', 'highway', 'public_transport', 'railway'}
 # Where the parts of an address name the place itself.
 PLACE_PARTS = (
     'amenity', 'tourism', 'attraction', 'building', 'shop', 'leisure', 'historic', 'man_made', 'office', 'aeroway',
@@ -31,8 +33,10 @@ PLACE_PARTS = (
 )
 
 
-def search(query: str, limit: int, language: Optional[str]) -> ProviderResult[List[Place]]:
-    answer = nominatim.search_places(query, limit=limit, language=language)
+def search(
+    query: str, limit: int, language: Optional[str], near: Optional[Tuple[float, float]] = None
+) -> ProviderResult[List[Place]]:
+    answer = nominatim.search_places(query, limit=limit, language=language, near=near)
     _remember(answer.data or [])
     places = [
         _named_place(raw, name=raw.get('name'), lat=_number(raw.get('lat')), lon=_number(raw.get('lon')),
@@ -65,24 +69,54 @@ def by_osm_id(osm_id: str) -> Optional[Place]:
     """What the map tells about one of its objects, such as ``way/5013364``, or None."""
     if not OSM_ID.fullmatch(osm_id):
         return None
-    tags = cache.get(f'{TAGS_KEY}:{osm_id}')
-    if tags is None:
+    known = cache.get(f'{OBJECT_KEY}:{osm_id}')
+    if known is None:
         kind, number = osm_id.split('/')
         answer = overpass.execute_overpass_query(
-            f'[out:json][timeout:5];{kind}({number});out tags;', timeout=5, max_mirrors=2
+            f'[out:json][timeout:5];{kind}({number});out center tags;', timeout=5, max_mirrors=2
         )
         found = (answer.data or {}).get('elements')
         if not found:
             return None
-        tags = found[0].get('tags') or {}
-    return Place(name=tags.get('name'), sources=[NAME], osm_id=osm_id, types=_types(tags), **_facts(tags))
+        known = found[0]
+    return _known_object(osm_id, known)
+
+
+def by_wikidata(item: str, lat: float, lon: float, radius_m: int) -> Optional[Place]:
+    """The object near a point that the map links to a Wikidata item, whatever language its name is in, or None."""
+    answer = overpass.execute_overpass_query(
+        f'[out:json][timeout:5];nwr["wikidata"="{item}"](around:{radius_m},{lat},{lon});out center tags 1;',
+        timeout=5, max_mirrors=2,
+    )
+    for known in (answer.data or {}).get('elements', []):
+        osm_id = f"{known['type']}/{known['id']}"
+        # Opening it then asks nobody again.
+        cache.set(f'{OBJECT_KEY}:{osm_id}', known, nominatim.OSM_CACHE_TIMEOUT)
+        # The item tells that it is the place itself, even when it is a station or a shop.
+        return replace(_known_object(osm_id, known), **_position(known))
+    return None
+
+
+def _known_object(osm_id: str, known: Dict[str, Any]) -> Place:
+    tags = known.get('tags') or {}
+    # A shop or a stop named after a sight is not that sight, so nothing of its name is looked for around it.
+    position = {} if NAMED_AFTER & set(tags) else _position(known)
+    return Place(
+        name=tags.get('name'), **position, sources=[NAME], osm_id=osm_id, types=_types(tags),
+        other_names=_english_name(tags), **_facts(tags),
+    )
 
 
 def _remember(raws: List[Dict[str, Any]]) -> None:
-    """Keep the tags Nominatim sent along, so that opening one of these places asks nobody for them again."""
+    """Keep what Nominatim sent along, so that opening one of these places asks nobody for them again."""
     cache.set_many({
-        f'{TAGS_KEY}:{_osm_id(raw)}': {
-            'name': raw.get('name'), raw.get('category'): raw.get('type'), **(raw.get('extratags') or {}),
+        f'{OBJECT_KEY}:{_osm_id(raw)}': {
+            'lat': _number(raw.get('lat')), 'lon': _number(raw.get('lon')),
+            'tags': {
+                'name': raw.get('name'), raw.get('category'): raw.get('type'), **(raw.get('extratags') or {}),
+                # Its own names: the one above is in the language of whoever searched.
+                **(raw.get('namedetails') or {}),
+            },
         }
         for raw in raws if _osm_id(raw)
     }, nominatim.OSM_CACHE_TIMEOUT)
@@ -195,6 +229,10 @@ def _types(tags: Dict[str, str]) -> List[str]:
     return [tags[tag] for tag in TYPE_TAGS if tags.get(tag)]
 
 
+def _english_name(tags: Dict[str, str]) -> List[str]:
+    return [tags['name:en']] if tags.get('name:en') else []
+
+
 def _facts(tags: Dict[str, str]) -> Dict[str, Any]:
     """What the tags of a place tell about it."""
     photo = tags.get('wikimedia_commons', '')
@@ -225,15 +263,19 @@ def _named_place(raw: Dict[str, Any], **known) -> Place:
     )
 
 
+def _position(element: Dict[str, Any]) -> Dict[str, Optional[float]]:
+    """Areas have a center instead of a position of their own."""
+    position = element if element.get('lat') is not None else element.get('center') or {}
+    return {'lat': position.get('lat'), 'lon': position.get('lon')}
+
+
 def _tagged_place(element: Dict[str, Any]) -> Optional[Place]:
     """A place from Overpass, or None when it has no name, position or type, or is no longer there."""
     tags = element.get('tags') or {}
-    # Areas have a center instead of a position of their own.
-    position = element if element.get('lat') is not None else element.get('center') or {}
-    lat, lon = position.get('lat'), position.get('lon')
+    position = _position(element)
     name = tags.get('name') or tags.get('official_name') or tags.get('alt_name')
     types = _types(tags)
-    if not name or lat is None or lon is None or not types:
+    if not name or None in position.values() or not types:
         return None
     if tags.get('disused') or tags.get('construction') or tags.get('abandoned'):
         return None
@@ -243,8 +285,7 @@ def _tagged_place(element: Dict[str, Any]) -> Optional[Place]:
     address = (street, area, *(tags.get(f'addr:{part}') for part in ('city', 'state', 'postcode', 'country')))
     return Place(
         name=name,
-        lat=lat,
-        lon=lon,
+        **position,
         sources=[NAME],
         id=f"osm:{element['type']}:{element.get('id')}",
         external_id=str(element.get('id')),
@@ -256,5 +297,6 @@ def _tagged_place(element: Dict[str, Any]) -> Optional[Place]:
         osm_id=f"{element['type']}/{element.get('id')}",
         stars=tags.get('stars'),
         cuisine=tags.get('cuisine'),
+        other_names=_english_name(tags),
         **_facts(tags),
     )

@@ -104,7 +104,7 @@ class ServiceLanguageTests(SimpleTestCase):
     def test_search_passes_language_to_osm(self, mock_osm):
         mock_osm.return_value = ProviderResult(data=[])
         engine.search('Tokyo', language='ja')
-        mock_osm.assert_called_once_with('Tokyo', limit=20, language='ja')
+        mock_osm.assert_called_once_with('Tokyo', limit=20, language='ja', near=None)
 
 
 class PlacesViewLanguageTests(TestCase):
@@ -117,7 +117,7 @@ class PlacesViewLanguageTests(TestCase):
         mock_search.return_value = Result([], {'osm': 0}, ['Nothing found'])
         response = self.client.get('/api/places/search/', {'q': 'Tokyo'}, HTTP_X_ADVENTURELOG_LOCALE='ja')
         self.assertEqual(response.status_code, 200)
-        mock_search.assert_called_once_with('Tokyo', language='ja', typing=False)
+        mock_search.assert_called_once_with('Tokyo', language='ja', typing=False, near=None)
 
     @patch('adventures.services.places.engine.details')
     def test_details_forwards_ui_locale(self, mock_details):

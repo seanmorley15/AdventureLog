@@ -53,6 +53,7 @@
 		recommendationToLodgingPrefill,
 		recommendationToLocationPrefill,
 		recommendationToQuickAddPayload,
+		searchArea,
 		resolveQuickAddPayload
 	} from '#lib/map/places.js';
 
@@ -68,6 +69,7 @@
 	import NewLocationModal from '#lib/components/locations/LocationModal.svelte';
 	import LodgingModal from '#lib/components/lodging/LodgingModal.svelte';
 	import FullMap from '#lib/components/map/FullMap.svelte';
+	import FoundPlaceMarkers from '#lib/components/map/FoundPlaceMarkers.svelte';
 	import MapSearchBar from '#lib/components/map/MapSearchBar.svelte';
 	import {
 		RECOMMENDATION_CATEGORIES,
@@ -218,6 +220,8 @@
 	let searchQuery = $state('');
 	let selected = $state<MapSelection | null>(null);
 	let selectedPlace: PlaceSearchResult | null = $state(null);
+	let foundPlaces: PlaceSearchResult[] = $state.raw([]);
+	let searchBar: MapSearchBar | undefined = $state();
 	let recommendations: Recommendation[] = $state([]);
 	// Nearby results saved this session; the list stays so the next one is a click away.
 	let addedRecIds = $state(new Set<string>());
@@ -824,6 +828,24 @@
 		clearSelection();
 	}
 
+	// The map moves to the results. Typing on still looks where the person was, until it moves elsewhere.
+	let searchedArea: { at: ReturnType<typeof searchArea> } | null = null;
+	$effect(() => {
+		const map = mapInstance;
+		const moved = (event: object) => {
+			if (!('showsResults' in event)) searchedArea = null;
+		};
+		map?.on('movestart', moved);
+		return () => map?.off('movestart', moved);
+	});
+
+	function shownArea() {
+		if (!mapInstance) return null;
+		const { lat, lng } = getMapViewportCenter(mapInstance, freeAreaEl);
+		searchedArea ??= { at: searchArea({ center: [lng, lat], zoom: mapInstance.getZoom() }) };
+		return searchedArea.at;
+	}
+
 	async function searchThisArea() {
 		if (!mapInstance) return;
 		const { lat, lng } = getMapViewportCenter(mapInstance, freeAreaEl);
@@ -1349,6 +1371,7 @@
 				aria-hidden={!sidebarOpen}
 			></label>
 			<div
+				data-covers-map
 				class="map-controls-panel w-80 h-full bg-base-100/95 backdrop-blur-xl flex flex-col overflow-hidden lg:overflow-visible border-base-300 lg:border"
 			>
 				<button
@@ -1555,13 +1578,19 @@
 						class="flex-1 min-w-0 pointer-events-auto bg-base-100/90 backdrop-blur-lg rounded-xl shadow-md border border-base-300 p-2 sm:p-2.5"
 					>
 						<MapSearchBar
+							bind:this={searchBar}
+							onfound={(places) => (foundPlaces = places)}
 							mode={searchMode}
 							bind:query={searchQuery}
 							{filteredPins}
+							area={shownArea}
 							randomDisabled={randomEligiblePins.length === 0}
 							on:random={selectRandomLocation}
 							on:modeChange={(e) => handleSearchModeChange(e.detail)}
-							on:queryChange={(e) => (searchQuery = e.detail)}
+							on:queryChange={(e) => {
+								searchQuery = e.detail;
+								if (!searchQuery) searchedArea = null;
+							}}
 							on:selectPin={handleSelectPin}
 							on:selectPlace={handleSelectPlace}
 						>
@@ -1790,6 +1819,11 @@
 						{#if newMarker}
 							<DefaultMarker lngLat={newMarker.lngLat} />
 						{/if}
+
+						<FoundPlaceMarkers
+							places={foundPlaces}
+							onpick={(place) => searchBar?.selectPlace(place)}
+						/>
 
 						{#if selectedPlace}
 							<DefaultMarker lngLat={[selectedPlace.lng, selectedPlace.lat]} />

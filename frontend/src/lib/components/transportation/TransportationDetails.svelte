@@ -346,7 +346,7 @@
 	<div class="space-y-4">
 		<EditorSection title={$t('transportation.route')} icon={getTransportationTypeIcon(route.type)}>
 			<TypePicker bind:this={types} bind:value={route.type} {showMissing} />
-			<RouteFields bind:this={fields} bind:route />
+			<RouteFields bind:this={fields} bind:route {near} />
 			{#if showCodes}
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div>

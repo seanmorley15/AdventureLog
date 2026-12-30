@@ -12,6 +12,8 @@ import {
 	quickAddLocation,
 	quickAddLodging,
 	recommendationToQuickAddPayload,
+	resultBounds,
+	searchArea,
 	viewAround
 } from './places';
 
@@ -144,6 +146,28 @@ describe('view around a trip', () => {
 		]);
 		expect(view?.center).toEqual([-36, 44]);
 		expect(view?.zoom).toBeLessThan(3);
+	});
+});
+
+describe('search area', () => {
+	it('is the middle of a map or trip that shows one area', () => {
+		expect(searchArea({ center: [2.35, 48.85], zoom: 11 })).toEqual({ lat: 48.85, lng: 2.35 });
+		expect(searchArea({ center: [2.35, 48.85], zoom: 4 })).toBeNull();
+		expect(searchArea(viewAround([]))).toBeNull();
+		expect(searchArea({ center: [181, -17], zoom: 9 })?.lng).toBe(-179);
+	});
+});
+
+describe('view of search results', () => {
+	it('shows the area with the most, or else that of the best', () => {
+		const at = (lat: number, lng: number) => ({ lat, lng });
+		expect(resultBounds([at(48.8, 2.3), at(33.6, -95.5), at(48.9, 2.2)])).toEqual([
+			[2.2, 48.8],
+			[2.3, 48.9]
+		]);
+		expect(resultBounds([at(50, 14), at(39.7, -105), at(39.8, -104.9)])?.[0]).toEqual([-105, 39.7]);
+		expect(resultBounds([at(50, 14), at(39.7, -105)])?.[0]).toEqual([14, 50]);
+		expect(resultBounds([])).toBeNull();
 	});
 });
 

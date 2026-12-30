@@ -44,7 +44,8 @@ export class PlaceSearch {
 	// The search the results are for.
 	#found = '';
 
-	constructor() {
+	/** `near` tells where to look first, at the time of each search. */
+	constructor(private near: () => { lat: number; lng: number } | null = () => null) {
 		if (!browser) return;
 		void askAboutTyping().then(() => {
 			// Typed before the server said that it may be searched for.
@@ -76,7 +77,7 @@ export class PlaceSearch {
 		const mine = this.#supersede();
 		this.searching = true;
 		try {
-			const found = await searchPlaces(query, typed);
+			const found = await searchPlaces(query, typed, this.near());
 			if (mine !== this.#latest) return;
 			this.results = found.results;
 			this.provider = found.provider_used ?? null;
