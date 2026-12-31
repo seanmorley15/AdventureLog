@@ -79,7 +79,7 @@
 		"checklists": "Checklistor",
 		"days": "dagar",
 		"links": "Länkar",
-		"note": "Notera",
+		"note": "Anteckning",
 		"notes": "Anteckningar",
 		"transportation": "Transport",
 		"day": "Dag",
@@ -110,7 +110,7 @@
 		"images": "Bilder",
 		"upload": "Ladda upp",
 		"delete_lodging": "Ta bort boende",
-		"lodging": "Logi",
+		"lodging": "Boende",
 		"lodging_delete_confirm": "Är du säker på att du vill ta bort det här boendet? Denna åtgärd kan inte ångras.",
 		"price": "Pris",
 		"region": "Område",
@@ -450,7 +450,8 @@
 		"no_timezones_found": "Inga tidszoner hittades",
 		"google_photos_save_first": "Spara föremålet först för att importera från Google foto.",
 		"image_save_first": "Spara först och lägg sedan till bilder.",
-		"pick_place_first": "Välj en plats eller placera en nål först."
+		"pick_place_first": "Välj en plats eller placera en nål först.",
+		"google_place_alt": "Google-plats"
 	},
 	"home": {
 		"where_next_1": "Vart ska du",
@@ -553,7 +554,8 @@
 		"search_cities": "Sök bland städer",
 		"about_name": "Om {name}",
 		"mark_as_visited": "Markera {name} som besökt",
-		"mark_as_not_visited": "{name} är besökt. Ta bort markering"
+		"mark_as_not_visited": "{name} är besökt. Ta bort markering",
+		"elsewhere": "Någon annanstans"
 	},
 	"auth": {
 		"confirm_password": "Bekräfta lösenord",
@@ -822,7 +824,35 @@
 		"csrf_failed": "Säkerhetskontrollen misslyckades. Ladda om sidan och försök igen.",
 		"duplicate_email": "E-postadressen finns redan på ditt konto.",
 		"privacy_make_private": "Gör privat",
-		"collections_shared_with_you": "Samlingar delade med dig"
+		"collections_shared_with_you": "Samlingar delade med dig",
+		"section_profile_hint": "Namn, bild och vem som kan se dig",
+		"section_security_hint": "E-post, lösenord, enheter och API-nycklar",
+		"section_preferences_hint": "Enheter, datum, valuta, karta, tema och språk",
+		"section_data_hint": "Säkerhetskopiera, återställa och lagra",
+		"account_and_security": "Konto och säkerhet",
+		"section_integrations_hint": "Foton, aktiviteter och spår från andra appar",
+		"section_admin_hint": "Användare, inloggningsleverantörer och data bakom appen",
+		"your_data": "Dina data",
+		"about_app": "Om AdventureLog",
+		"units_and_formats": "Enheter och format",
+		"appearance": "Utseende",
+		"choose_photo": "Välj foto",
+		"unsaved_changes": "Du har osparade ändringar",
+		"save_changes": "Spara ändringar",
+		"saved": "Sparad",
+		"email_addresses": "E-postadresser",
+		"email_addresses_desc": "Används för att logga in, återställa ditt lösenord och nå dig",
+		"open_admin_panel": "Öppna adminpanelen",
+		"not_connected": "Ej ansluten",
+		"not_included": "Ingår ej",
+		"restore_confirm_title": "Ersätta dina data med denna säkerhetskopia?",
+		"restore_confirm": "Byt ut min data",
+		"restore_confirm_shared": "Det du har lagt till i samlingar som andra delat med dig stannar och de behåller en kopia av dina platser.",
+		"restore_done": "Din säkerhetskopia har återställts.",
+		"delete_account_enter_password": "Ange ditt lösenord för att radera ditt konto.",
+		"password_disable": "Stäng av lösenordsinloggning",
+		"restore_replaces_hint": "Ladda upp en säkerhetskopia. Den ersätter det som finns på ditt konto nu.",
+		"background_preview": "Förhandsgranskning i bakgrunden"
 	},
 	"checklist": {
 		"checklist_delete_error": "Ett fel uppstod vid borttagning av checklista",
@@ -838,7 +868,9 @@
 		"editing_checklist": "Redigera checklista",
 		"enter_checklist_title": "Ange checklistans titel",
 		"no_items_yet": "Inga föremål än",
-		"more_items": "Fler föremål"
+		"more_items": "Fler föremål",
+		"failed_to_save": "Det gick inte att spara checklistan. Försök igen.",
+		"item_update_failed": "Det gick inte att uppdatera checklistan. Försök igen."
 	},
 	"collection": {
 		"collection_created": "Samlingen har skapats!",
@@ -929,7 +961,32 @@
 		"review_skipped_no_day": "Hoppade över {count, plural, one {# plats} other {# platser}} utan dag i planen.",
 		"review_who_went": "Alla du väljer deltar i besöket på var och en av de {count, plural, one {# plats} other {# platser}} du markerar.",
 		"trip_timezone_unset": "Resan har ännu ingen tidszon, så planerade tider visas med samma klockslag för alla. Välj en tidszon för att ställa in den.",
-		"wrapup_done": "Resan är avslutad. {visited} av {total} {total, plural, one {plats} other {platser}} besökta"
+		"wrapup_done": "Resan är avslutad. {visited} av {total} {total, plural, one {plats} other {platser}} besökta",
+		"select_all": "Välj alla",
+		"existing_place_added": "Har lagt till ditt befintliga {name} i den här samlingen",
+		"review_mark_failed": "Kunde inte markera {name} som besökt: {error}",
+		"visited_of": "{visited} av {total} besökta",
+		"select_page": "Markera den här sidan",
+		"new_collection_name": "Namn på den nya samlingen",
+		"plan_mode": "Planvy",
+		"editing": "Redigering",
+		"viewing": "Visning",
+		"costs": "Kostnader",
+		"view_photos": "Visa foton",
+		"show_more": "Visa mer",
+		"mine": "Mina",
+		"now_and_next": "Nu och nästa",
+		"other_collections": "Andra samlingar",
+		"first_collection_text": "Planera en resa dag för dag eller samla platser du tycker om.",
+		"see_shared": "Se {count} som delas med dig",
+		"invites_need_profile": "Din profil är privat, så andra kan inte hitta dig att bjuda in dig.",
+		"profile_settings": "Profilinställningar",
+		"more_options": "Fler alternativ",
+		"end_date_missing": "Välj ett slutdatum.",
+		"start_date_missing": "Välj ett startdatum.",
+		"end_before_start": "Slutdatumet är före startdatumet.",
+		"locations_not_loaded": "Endast {loaded} av {total} platser kunde laddas.",
+		"loading_locations": "Laddar platser: {loaded} av {total}"
 	},
 	"notes": {
 		"content": "Innehåll",
@@ -975,7 +1032,24 @@
 		"departure_code": "Avgångskod",
 		"departure_date": "Avresedatum",
 		"departure_timezone": "Tidszon för avgång",
-		"codes": "Koder"
+		"codes": "Koder",
+		"save_failed": "Det gick inte att spara transporten. Försök igen.",
+		"plan_route": "Planera rutten",
+		"route": "Rutt",
+		"from": "Från",
+		"to": "Till",
+		"swap": "Byt från och till",
+		"journey": "Resa",
+		"show_map": "Visa kartan",
+		"find_airport": "Flygplats eller kod",
+		"find_station": "Station eller stad",
+		"find_stop": "Stopp eller stad",
+		"find_port": "Hamn eller stad",
+		"find_place": "Namn eller adress",
+		"train_number": "Tågnummer",
+		"bus_number": "Bussnummer",
+		"boat_number": "Färje- eller kryssningsnummer",
+		"route_preview": "Förhandsvisning av rutt"
 	},
 	"search": {
 		"tab_adventures": "Min logg",
@@ -999,12 +1073,13 @@
 			"world": "Värld",
 			"locations": "Platser",
 			"people": "Användare",
-			"activities": "Aktiviteter"
+			"activities": "Aktiviteter",
+			"lodging": "Boende"
 		},
 		"types": {
 			"location": "Plats",
 			"collection": "Samling",
-			"lodging": "Logi",
+			"lodging": "Boende",
 			"transportation": "Transport",
 			"note": "Anteckning",
 			"checklist": "Checklista",
@@ -1028,9 +1103,20 @@
 			"users": "Gå till Hitta personer",
 			"users_desc": "Bläddra bland offentliga profiler",
 			"settings": "Gå till inställningar",
-			"settings_desc": "Hantera konto och preferenser"
+			"settings_desc": "Hantera konto och preferenser",
+			"dashboard_desc": "Se dina resor och statistik med ett ögonkast",
+			"dashboard": "Gå till översikten"
 		},
-		"result_count": "Visa {count, plural, one {# resultat} other {# resultat}}"
+		"result_count": "Visa {count, plural, one {# resultat} other {# resultat}}",
+		"go_to": "Gå till",
+		"failed": "Sökningen fungerade inte. Försök igen.",
+		"no_places": "Inga platser matchar \"{query}\".",
+		"search_places_for": "Sök platser efter \"{query}\"",
+		"shared": "Delad",
+		"field_placeholder": "Sök i din logg",
+		"only_filter": "Filtret är inställt på {filter}.",
+		"search_everything": "Sök på allt",
+		"nothing_in_log": "Ingenting i din logg matchar \"{query}\"."
 	},
 	"map": {
 		"clear_marker": "Rensa markör",
@@ -1093,7 +1179,14 @@
 		"show_controls": "Visa kartreglage",
 		"hide_image_pins": "Dölj bildnålar",
 		"show_image_pins": "Visa bildnålar",
-		"new_location_here": "Ny plats här"
+		"new_location_here": "Ny plats här",
+		"activity_tracks": "Aktivitetsspår",
+		"list": "Lista",
+		"location_blocked": "Platsåtkomst är blockerad. Tillåt det i webbläsarens inställningar eller sök i stället.",
+		"location_unavailable": "Din plats kunde inte hittas. Försök igen eller sök i stället.",
+		"location_added": "Plats har lagts till",
+		"empty": "Dina platser visas här.",
+		"reset_north": "Peka kartan norrut"
 	},
 	"share": {
 		"shared": "Delad",
@@ -1234,7 +1327,27 @@
 		"already_on_visit": "{name} är redan med på besöket",
 		"add_to_n_visits": "{count, plural, =0 {Lägg till på besök} one {Lägg till på # besök} other {Lägg till på # besök}}",
 		"guest_links_view_only": "Alla med en gästlänk kan visa den privata planen utan konto. Bjud i stället in personen för att låta den redigera planen.",
-		"invite_instructions": "Jag skulle vilja bjuda in dig till ”{name}” på AdventureLog. För att jag ska hitta dig, öppna {url} och ställ in ”Profilens synlighet” på ”Inloggade användare”. Berätta sedan ditt användarnamn."
+		"invite_instructions": "Jag skulle vilja bjuda in dig till ”{name}” på AdventureLog. För att jag ska hitta dig, öppna {url} och ställ in ”Profilens synlighet” på ”Inloggade användare”. Berätta sedan ditt användarnamn.",
+		"group_visit_notes_hint": "Anteckningar från den här resans besök som du var på. Läsare ser dem bara om de kan se din profil.",
+		"role_chip_editor": "Redigerare",
+		"role_chip_viewer": "Visare · kan läsa och delta i besök",
+		"reset_link": "Återställ länk",
+		"reset_link_title": "Återställ den olistade länken?",
+		"reset_link_warning": "Personer med den aktuella länken kommer att förlora åtkomst.",
+		"link_reset_done": "Ny länk klar. Den gamla länken fungerar inte längre.",
+		"group_visit_notes": "Besöksanteckningar",
+		"story_always_included": "Alltid med: foton, vistelse- och transportnamn och datum, daganteckningar.",
+		"link_off_text": "Den har upphört att gälla eller har stängts av. Fråga personen som skickade den efter en ny.",
+		"link_off": "Denna länk fungerar inte längre",
+		"guest_bar": "Delas med dig av {name}. Endast visning.",
+		"role_changed_editor": "{name} kan nu redigera innehållet.",
+		"role_changed_viewer": "{name} kan nu visa innehållet.",
+		"turn_off": "Stäng av",
+		"turn_off_link": "Vill du stänga av den här länken?",
+		"turn_off_link_warning": "Den som har det förlorar tillgången.",
+		"link_turned_off": "Länken avstängd.",
+		"copy_instructions": "Kopiera instruktioner för att skicka",
+		"instructions_copied": "Instruktioner kopierade. Skicka dem till personen du vill bjuda in."
 	},
 	"profile": {
 		"member_since": "Medlem sedan",
@@ -1317,7 +1430,9 @@
 		"locations_label": "{count, plural, one {Plats} other {Platser}}",
 		"collections_label": "{count, plural, one {Samling} other {Samlingar}}",
 		"countries_label": "{count, plural, one {Land} other {Länder}}",
-		"cities_label": "{count, plural, one {Stad} other {Städer}}"
+		"cities_label": "{count, plural, one {Stad} other {Städer}}",
+		"on_your_profile": "{count} på din profil",
+		"embed_map": "Bädda in karta"
 	},
 	"categories": {
 		"category_name": "Kategorinamn",
@@ -1329,7 +1444,8 @@
 		"name_required": "Kategorinamn krävs",
 		"location_update_after_refresh": "Platskorten kommer att uppdateras när du uppdaterar sidan.",
 		"no_categories_yet": "Inga kategorier än.",
-		"not_your_category": "Från platser som delats med dig och som du har besökt, utanför dina egna kategorier"
+		"not_your_category": "Från platser som delats med dig och som du har besökt, utanför dina egna kategorier",
+		"new_category": "Ny kategori"
 	},
 	"dashboard": {
 		"welcome_back": "Välkommen tillbaka",
@@ -1344,7 +1460,23 @@
 		"page_title": "Instrumentpanel",
 		"recently_updated": "Nyligen uppdaterad",
 		"stats_error": "Det gick inte att läsa in data till instrumentpanelen. Försök igen.",
-		"countries_explored": "{count, plural, one {# land} other {# länder}} utforskade"
+		"countries_explored": "{count, plural, one {# land} other {# länder}} utforskade",
+		"today": "I dag",
+		"open_today": "Öppet idag",
+		"nothing_today": "Inget planerat för idag.",
+		"open_collection": "Öppna samling",
+		"where_next": "Vart ska du härnäst?",
+		"where_next_text": "Starta en samling med de datum och platser du har i åtanke.",
+		"first_steps": "Starta din reselogg",
+		"step_location": "Lägg till en plats",
+		"review_visits": "Granska besök",
+		"step_collection": "Planera en resa",
+		"step_collection_text": "En samling håller samman dagarna, platserna och bokningarna.",
+		"step_world": "Markera var du har varit",
+		"step_world_text": "Bocka av länder, regioner och städer.",
+		"new_location": "Ny plats",
+		"coming_up": "Kommer också upp",
+		"step_location_text": "Någonstans du har varit, eller vill åka."
 	},
 	"immich": {
 		"api_key": "Immich API-nyckel",
@@ -1376,7 +1508,8 @@
 		"loading_albums": "Laddar album",
 		"select_album": "Välj album",
 		"immich_updated": "Immich-integrationen har uppdaterats",
-		"api_key_keep": "Lämna tomt för att behålla den nuvarande nyckeln"
+		"api_key_keep": "Lämna tomt för att behålla den nuvarande nyckeln",
+		"immich_enabled": "Immich-integrationen har aktiverats framgångsrikt!"
 	},
 	"recomendations": {
 		"recommendations": "Rekommendationer",
@@ -1423,7 +1556,15 @@
 		"edit_lodging": "Redigera boende",
 		"enter_lodging_name": "Ange boendets namn",
 		"enter_reservation_number": "Ange bokningsnummer",
-		"save_failed": "Det gick inte att spara boende. Försök igen."
+		"save_failed": "Det gick inte att spara boende. Försök igen.",
+		"stay": "Boende",
+		"booking": "Bokning",
+		"address": "Adress",
+		"enter_address": "Gata, stad, land",
+		"find_on_map": "Hitta på kartan",
+		"hide_map": "Dölj kartan",
+		"name_required": "Ange ett namn",
+		"type_required": "Välj en typ"
 	},
 	"google_maps": {
 		"google_maps_integration_desc": "Anslut ditt Google Maps-konto för att få bättre sökresultat och rekommendationer.",
@@ -1446,7 +1587,7 @@
 		"timezone_display": "Tidsvisning",
 		"type_checklist": "Checklistor",
 		"type_collection": "Samlingar",
-		"type_lodging": "Logi",
+		"type_lodging": "Boende",
 		"type_note": "Anteckningar",
 		"type_transportation": "Transport",
 		"type_visit": "Besök",
@@ -1455,14 +1596,34 @@
 		"type_stop": "Resans stopp",
 		"type_activity": "Resans aktiviteter",
 		"one_activity": "Reseaktivitet",
-		"count_upcoming": "{count, plural, =0 {Inget kommande} one {# kommande händelse} other {# kommande händelser}}"
+		"count_upcoming": "{count, plural, =0 {Inget kommande} one {# kommande händelse} other {# kommande händelser}}",
+		"download_trip_ics": "Ladda ner kalender (.ics)",
+		"trip_timezone": "Resans tidszon",
+		"trip_timezone_desc": "Varje händelse visas i resans tidszon ({timezone}).",
+		"one_visit": "Besök",
+		"one_transportation": "Transport",
+		"one_lodging": "Boende",
+		"one_collection": "Samling",
+		"one_note": "Anteckning",
+		"one_checklist": "Checklista",
+		"one_stop": "Resestopp",
+		"all_day": "Hela dagen",
+		"nothing_in": "Inget i {period}.",
+		"next_event": "Nästa: {name}, {date}",
+		"last_event": "Senaste: {name}, {date}",
+		"nothing_upcoming": "Ingenting kommer upp. Datum som du lägger till på platser och samlingar visas här."
 	},
 	"locations": {
 		"location": "Plats",
 		"locations": "Plats",
 		"my_locations": "Mina platser",
 		"owned_by_collection_owner": "{owner} kommer att äga platsen",
-		"count": "{count, plural, one {# plats} other {# platser}}"
+		"count": "{count, plural, one {# plats} other {# platser}}",
+		"save_failed": "Det gick inte att spara platsen",
+		"add_to_collection_optional": "Lägg till i en samling (valfritt)",
+		"no_collection": "Inte i en samling",
+		"public_owner_only": "Endast {owner} kan ändra om den här platsen är offentlig.",
+		"price_link_rating": "Pris, länk och betyg"
 	},
 	"invites": {
 		"accept": "Acceptera",
@@ -1471,7 +1632,11 @@
 		"decline_failed": "Det gick inte att avslå inbjudan",
 		"no_invites": "Inga inbjudningar",
 		"pending_invites": "Väntande inbjudningar",
-		"title": "Inbjudning"
+		"title": "Inbjudning",
+		"invited_you": "{name} bjöd in dig till \"{collection}\"",
+		"joined": "Du gick med i \"{name}\".",
+		"opens_after": "Samlingen öppnar när du accepterar.",
+		"declined_name": "Inbjudan till \"{name}\" avvisades."
 	},
 	"strava": {
 		"authorization_error": "Fel vid omdirigering till Stravas auktoriserings-URL",
@@ -1489,7 +1654,8 @@
 		"server_url": "Serveradress",
 		"api_key": "API-nyckel",
 		"api_key_placeholder": "wanderer_nyckel_…",
-		"localhost_note": "Wanderer-servern måste kunna nås från AdventureLog-servern (localhost kanske inte fungerar i Docker)."
+		"localhost_note": "Wanderer-servern måste kunna nås från AdventureLog-servern (localhost kanske inte fungerar i Docker).",
+		"link_trail": "Länka spår till aktivitet"
 	},
 	"collections": {
 		"all_items": "Alla föremål",
@@ -1502,7 +1668,9 @@
 		"statistics": "Statistik",
 		"no_items": "Inga objekt i den här samlingen än",
 		"search_items": "Sök efter platser, boenden och anteckningar…",
-		"day_numbers": "Dagnummer"
+		"day_numbers": "Dagnummer",
+		"cost_actual": "Utgivet",
+		"cost_expected": "Förväntat"
 	},
 	"currencies": {
 		"no_matches": "Inga matchningar",
@@ -1618,7 +1786,70 @@
 		"n_nights": "{count, plural, one {# natt} other {# nätter}}",
 		"check_in": "Checka in",
 		"check_out": "Checka ut",
-		"delete_day_move": "{count, plural, one {Flytta dess # objekt till} other {Flytta dess # objekt till}}"
+		"delete_day_move": "{count, plural, one {Flytta dess # objekt till} other {Flytta dess # objekt till}}",
+		"night_of": "Natt {n} av {total}",
+		"visited_by_others": "Besökt av andra",
+		"visited_by": "Besökt av {names}",
+		"visit_planned": "Planerad",
+		"ask_editor_to_mark": "Be en redaktör att markera den som besökt",
+		"remove_stop_title": "Vill du ta bort {name} från planen?",
+		"remove_stop_keeps_visit_with": "Besöket den {date} ({who}) finns kvar i denna resas historia.",
+		"remove_stop_keeps_visit": "Besöket den {date} finns kvar i denna resas historia.",
+		"remove_stop_keeps_visit_undated": "Dess besök stannar kvar i denna resas historia.",
+		"remove_stop_delete_visit": "Radera även besöket och dess bilder, anteckningar och aktiviteter",
+		"remove_stop_and_visit": "Ta bort och ta bort besök",
+		"visit_undo_too_late": "Det är för sent att ångra detta. Endast platsägaren kan ta bort besöket nu.",
+		"booked_not_on_day": "Bokad {when} · ingen dag vald",
+		"position_in_day": "Position på dagen",
+		"moved_records": "Flyttade: {names}",
+		"position_last": "Sist på dagen",
+		"directions": "Vägbeskrivning",
+		"added_outside_trip": "Sparad i Idéer, inte till en dag: den börjar utanför resedatumen.",
+		"added_not_placed": "Lades till i Idéer, men kunde inte placera den på dag {n}. Du kan flytta det från Idéer.",
+		"position_first": "Först på dagen",
+		"moved_records_more": "Flyttade: {names} +{count} till",
+		"day_n_after_trip": "Dag {n} · efter resan",
+		"all_day": "Hela dagen",
+		"move_to_today": "Flytta till idag",
+		"trip_wide_empty": "Anteckningar och checklistor för hela resan finns här.",
+		"check_in_time": "Incheckningstid",
+		"check_out_time": "Utcheckningstid",
+		"change_arrival": "Ändra ankomst",
+		"check_in_at": "Incheckning {time}",
+		"check_out_at": "Utcheckning senast {time}",
+		"departs": "Avgår",
+		"departs_at": "Avgår {time}",
+		"arrives": "Ankommer",
+		"arrives_at": "Anländer {time}",
+		"sort_by_time": "Sortera efter tid",
+		"sorted_by_time": "Dag {n} är i tidsordning",
+		"move_to_ideas": "Flytta till Idéer",
+		"moved_to_ideas": "Flyttade till Idéer",
+		"remove_title": "Vill du ta bort {name}?",
+		"mark_not_visited": "Markera som ej besökt",
+		"remove_off_day": "Ta bort det från dag {n}",
+		"remove_off_day_ideas": "Det går tillbaka till Idéer.",
+		"remove_from_collection_hint": "Det lämnar hela planen. Själva platsen behålls.",
+		"remove_off_day_stays": "Den stannar de andra dagarna den är planerad för.",
+		"remove_delete": "Ta bort det för gott",
+		"remove_delete_hint": "Detta kan inte ångras.",
+		"removed_from_day": "Borttaget från dag {n}",
+		"name_day": "Namnge dagen",
+		"rename_day": "Byt namn",
+		"edit_description": "Redigera beskrivning",
+		"day_added": "Dag tillagd",
+		"day_added_until": "Dag tillagd. Resan slutar nu {date}.",
+		"day_deleted": "Dag {n} raderad",
+		"delete_day_title": "Ta bort dag {n}?",
+		"delete_day_text_lost": "Dess namn och beskrivning tas också bort.",
+		"delete_day_copies": "Stopp som också är planerade en annan dag stannar där.",
+		"first_stop_title": "Vart ska du först?",
+		"first_stop_desc": "Sök efter en plats och välj dess dag. Du kan alltid flytta den senare.",
+		"remove_delete_location_hint": "Det tas också bort från alla andra samlingar där det ingår.",
+		"first_stop_or": "Eller börja med",
+		"show_day_on_map": "Visa dag {n} på kartan",
+		"ideas_desc_read": "Platser och planer som inte är på en dag ännu.",
+		"trip_wide_empty_read": "Inget här ännu."
 	},
 	"api_keys": {
 		"copied": "Kopierade!",
@@ -1633,7 +1864,9 @@
 		"revoke": "Återkalla",
 		"revoke_error": "Det gick inte att återkalla API-nyckeln.",
 		"title": "API-nycklar",
-		"copy_error": "Fel vid kopiering av nyckel."
+		"copy_error": "Fel vid kopiering av nyckel.",
+		"revoke_title": "Återkalla \"{name}\"?",
+		"revoke_confirm": "Appar som använder den här nyckeln slutar fungera."
 	},
 	"social_share": {
 		"aspect_square": "Fyrkant",
@@ -1649,7 +1882,9 @@
 		"share_image_failed": "Misslyckades med att generera delningsbilden",
 		"download_success": "Dela bilden har laddats ned",
 		"private_notice_collection": "Den här samlingen är inte offentlig. QR-koden och länken fungerar bara för dig och personer du har delat samlingen med.",
-		"private_notice_location": "Den här platsen är inte offentlig, så QR-koden fungerar bara för dig och användare med åtkomst. För att vem som helst ska kunna öppna den, redigera platsen och slå på Publik."
+		"private_notice_location": "Den här platsen är inte offentlig, så QR-koden fungerar bara för dig och användare med åtkomst. För att vem som helst ska kunna öppna den, redigera platsen och slå på Publik.",
+		"unlisted_notice_collection": "Den här samlingen är olistad. Alla med denna länk eller QR-kod kan läsa dess historia.",
+		"create_image": "Skapa delningsbild"
 	},
 	"endurain": {
 		"connected": "Ansluten till Endurain framgångsrikt",
@@ -1659,7 +1894,9 @@
 		"endurain_integration_desc": "Anslut din egen värd Endurain-instans för att bläddra bland aktiviteter och importera dem till besök",
 		"localhost_note": "Endurain-servern måste vara tillgänglig från AdventureLog-servern (localhost kanske inte fungerar i Docker).",
 		"server_url": "Serveradress",
-		"api_key_hint": "Gå till Inställningar → Säkerhet → Sessioner och åtkomst → API-nycklar i Endurain och skapa en nyckel med behörigheten activities:read. Kräver Endurain 0.22 eller senare."
+		"api_key_hint": "Gå till Inställningar → Säkerhet → Sessioner och åtkomst → API-nycklar i Endurain och skapa en nyckel med behörigheten activities:read. Kräver Endurain 0.22 eller senare.",
+		"api_key": "API-nyckel",
+		"api_key_placeholder": "endurain_…"
 	},
 	"images": {
 		"map_pin_title": "Foto plats",
@@ -1668,7 +1905,10 @@
 			"immich": "Foto från Immich",
 			"url": "Foto från extern URL",
 			"wikipedia": "Foto från Wikipedia"
-		}
+		},
+		"position": "{n} av {total}",
+		"previous": "Föregående foto",
+		"next": "Nästa foto"
 	},
 	"billing": {
 		"page_title": "Fakturering & prenumeration",
@@ -1820,7 +2060,8 @@
 		"tab_private_title": "Förhandsvisning av berättelsen",
 		"tab_private_owner": "Den är privat. Publicera den för att skapa en länk som alla kan öppna. Platserna förblir privata; bara det du aktiverar visas.",
 		"tab_private_member": "Den är privat. Ägaren kan publicera den som en sida som går att dela.",
-		"load_failed": "Det gick inte att läsa in berättelsen."
+		"load_failed": "Det gick inte att läsa in berättelsen.",
+		"visit_on": "Besök den {date}"
 	},
 	"comments": {
 		"tab": "Diskussion",
@@ -1861,7 +2102,11 @@
 		"unread": "Olästa",
 		"on_story": "i berättelsen",
 		"on_plan": "i resplanen",
-		"inbox_load_failed": "Det gick inte att läsa in kommentarerna."
+		"inbox_load_failed": "Det gick inte att läsa in kommentarerna.",
+		"removed_suffix": "(borttaget)",
+		"load_more": "Ladda mer",
+		"anchor_removed": "{name} (borttaget)",
+		"inbox_unread": "Inkorg, {count} olästa"
 	},
 	"activity": {
 		"title": "Aktivitet",
@@ -1961,7 +2206,9 @@
 		"admin_help_link": "Öppna dokumentationen",
 		"login_hint": "Om du är administratör kontrollerar du att PUBLIC_SERVER_URL i frontendens konfiguration når serverdelen.",
 		"map_unavailable_title": "Kartan är inte tillgänglig",
-		"map_unavailable_description": "Profilen kan vara privat eller så är inbäddning avstängd för den."
+		"map_unavailable_description": "Profilen kan vara privat eller så är inbäddning avstängd för den.",
+		"go_dashboard": "Gå till översikten",
+		"item_not_found_description": "Det kan ha flyttats eller tagits bort, eller så kan det vara privat."
 	},
 	"activities": {
 		"default_name": "{period} {sport}",
@@ -1998,7 +2245,9 @@
 		"save_changes": "Spara ändringar",
 		"started": "Startade",
 		"edit_activity": "Redigera aktivitet",
-		"delete_activity": "Ta bort aktivitet"
+		"delete_activity": "Ta bort aktivitet",
+		"reconnect_strava": "Återanslut Strava",
+		"load_more": "Ladda mer"
 	},
 	"traveler_impact": {
 		"checking": "Kontrollerar vilka som påverkas…",
@@ -2060,7 +2309,11 @@
 		"only_traveler_warning": "Om du tar bort dig själv raderas besöket",
 		"left_visits": "{count, plural, one {Du har tagits bort från # besök.} other {Du har tagits bort från # besök.}}",
 		"deleted_visits": "{count, plural, one {# besök där du var ensam raderades.} other {# besök där du var ensam raderades.}}",
-		"skipped_visits": "{count, plural, one {# besök hade redan ändrats och hoppades därför över.} other {# besök hade redan ändrats och hoppades därför över.}}"
+		"skipped_visits": "{count, plural, one {# besök hade redan ändrats och hoppades därför över.} other {# besök hade redan ändrats och hoppades därför över.}}",
+		"deleted_trip": "{name} raderade {trip}",
+		"accepted_invite": "{name} accepterade din inbjudan till {trip}",
+		"declined_invite": "{name} tackade nej till din inbjudan till {trip}",
+		"left_trip": "{name} lämnade {trip}"
 	},
 	"api_errors": {
 		"visit_has_travelers": "Andra personer deltog i besöket. Radera det för alla om du vill ta bort det.",
@@ -2072,7 +2325,8 @@
 		"media_quota_exceeded": "Det skulle överskrida lagringsgränsen.",
 		"traveler_removal_not_allowed": "Bara platsens ägare eller den som markerade besöket kan ta bort andra från det. Du kan ta bort dig själv.",
 		"visit_not_editable": "Du kan inte ändra besöket eftersom du inte kan se någon som deltog i det.",
-		"visit_not_in_trip": "Ett av de valda besöken ingår inte i resan."
+		"visit_not_in_trip": "Ett av de valda besöken ingår inte i resan.",
+		"owner_not_in_collection": "Den här platsen tillhör någon som inte finns i den här samlingen, så den kan inte läggas till."
 	},
 	"visits": {
 		"who_was_there": "Vem åkte",
@@ -2096,7 +2350,26 @@
 		"companions_hint": "Reser du med någon som saknar konto? Nämn personen i besöksanteckningarna.",
 		"selected_count": "{count} av {total} valda",
 		"rated_visits": "{count, plural, one {# besök} other {# besök}}",
-		"rate_stars": "{count, plural, one {# stjärna} other {# stjärnor}}"
+		"rate_stars": "{count, plural, one {# stjärna} other {# stjärnor}}",
+		"marked_from_plan": "Besök på denna resa är markerade från resans plan.",
+		"from_trip": "Från {trip}",
+		"visit_rating": "Ditt betyg av detta besök",
+		"visit_cost": "Vad det kostade",
+		"add_visit_details": "Lägg till besöksinformation",
+		"add_photos": "Lägg till foton",
+		"visit_photo": "Besöksfoto {number}",
+		"photo_from_visit": "Från besöket den {date}",
+		"been_here": "Jag har varit här",
+		"been_here_new": "Lägg till en ny plats",
+		"been_here_no_match": "Ingen av dina platser matchar.",
+		"been_here_none_planned": "Inget på din lista väntar på ett besök. Sök efter en plats du har varit på tidigare eller lägg till en ny.",
+		"been_here_failed": "Det gick inte att läsa in dina platser.",
+		"none_yet": "Inga besök än",
+		"none_yet_hint": "Lägg till en för att komma ihåg när du gick, med ett betyg och en anteckning.",
+		"last_day_optional": "Sista dagen (valfritt)",
+		"last_day_before_first": "Detta är innan den första dagen",
+		"save_and_add_photos": "Spara och lägg till foton",
+		"been_here_pick": "Välj en plats eller lägg till en ny"
 	},
 	"merge_copies": {
 		"banner": "{count, plural, one {Du har redan # kopia av en plats på den här resan.} other {Du har redan # kopior av platser på den här resan.}}",
@@ -2118,6 +2391,33 @@
 		"reason_other_travelers": "Någon annan deltar i ett av besöken.",
 		"reason_changed_notes": "Du ändrade anteckningarna på ett av besöken.",
 		"reason_own_files": "Det har egna foton, filer eller spår.",
-		"reason_in_collections": "Det finns i en av dina samlingar."
+		"reason_in_collections": "Det finns i en av dina samlingar.",
+		"reason_changed_rating": "Du betygsatte ett av dess besök annorlunda.",
+		"reason_changed_cost": "Du registrerade en annan kostnad för ett av besöken."
+	},
+	"place_search": {
+		"step": "Hitta",
+		"lodging_title": "Hitta boende",
+		"location_title": "Hitta en plats",
+		"hint": "Sök eller tryck på kartan.",
+		"location_placeholder": "Namn, adress eller ort",
+		"choose_another": "Välj en annan",
+		"lodging_placeholder": "Namn eller adress",
+		"add_manually": "Lägg till manuellt",
+		"goes_on": "Läggs på {day}"
+	},
+	"date_input": {
+		"open_calendar": "Öppna kalendern",
+		"clear_date": "Rensa datum",
+		"time": "Tid",
+		"clear_time": "Rensa tid",
+		"pick_time": "Välj en tid",
+		"previous_year": "Föregående år",
+		"next_year": "Nästa år",
+		"month": "Månad",
+		"year": "År",
+		"previous_month": "Föregående månad",
+		"next_month": "Nästa månad",
+		"today": "I dag"
 	}
 }
