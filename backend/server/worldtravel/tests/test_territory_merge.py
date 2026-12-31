@@ -437,6 +437,16 @@ class WorldDataUpdateTests(TempStorageMixin, TestCase):
         self.assertEqual(VisitedRegion.objects.get().region_id, 'IT-FC')
         self.assertIn('already imported', self._import())
 
+    def test_a_damaged_file_is_downloaded_again_on_the_next_start(self):
+        path = 'countries+regions+states-v2.json'
+        self.storage.save(path, ContentFile(b'[{"name": "Ital'))
+        Country.objects.update(native_name=None)
+
+        self.assertIn('damaged', self._import())
+
+        self.assertFalse(self.storage.exists(path))
+        self.assertIn('imported successfully', self._import())
+
     def test_only_what_nobody_uses_is_deleted_when_the_dataset_drops_it(self):
         atlantis = Country.objects.create(name='Atlantis', country_code='XA')
         ids = {}

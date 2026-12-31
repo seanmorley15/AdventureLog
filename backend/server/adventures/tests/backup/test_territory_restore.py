@@ -80,6 +80,11 @@ class RestoreTerritoryTests(APITestCase):
 
         self.assertEqual(Location.objects.get().region, central)
 
+    def test_a_location_in_a_region_nothing_is_known_about_is_restored_where_its_city_is(self):
+        self._restore(locations=[self._place(region='US-OLD', city='US-OLD-1')])
+
+        self.assertEqual(Location.objects.get().region, self.alabama)
+
     def test_a_visit_to_a_city_that_was_moved_keeps_its_id(self):
         self._restore(visited_cities=[{'city': 'US-PR-3'}])
 

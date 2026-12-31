@@ -2,12 +2,13 @@
 Regions the world dataset replaced: ``{old id: id of the region that is there now}``.
 
 An import works most of them out by itself, by the name or by where the cities went. This list goes
-first, for the ones it cannot (a merged or split region with no cities, or a mistake in the data), and tells what a region in an
-older backup is called now.
+first, for the ones it cannot (a merged or split region with no cities, or a mistake in the data), and
+tells what a region in an older backup is called now.
 
 After changing ``COUNTRY_REGION_JSON_VERSION``, add the regions the new version dropped. For one that was
 split, name the part with its capital or most of its cities: a location that has a city goes where the
 city went. A dropped region with no replacement stays for the people who use it, and the import names it.
+Check regions that kept their code but got a new name: the import takes the name for the place.
 """
 
 REPLACED_REGIONS = {

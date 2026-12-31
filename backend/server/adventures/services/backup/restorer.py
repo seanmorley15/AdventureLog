@@ -347,8 +347,8 @@ class BackupRestorer(FileRestore, DayPlanRestore):
 
             city = resolve_city(adv_data.get('city'))
             region = resolve_region(adv_data.get('region'))
-            if region and city and region.id != adv_data['region']:
-                # Of a region that was split, the city knows the right part.
+            if city and adv_data.get('region') and (region is None or region.id != adv_data['region']):
+                # The data replaced the region: the city knows which one, or which part, it is in now.
                 region = city.region
             region, city, territory = ser.resolve_territory_geography(
                 region, city, adv_data.get('latitude'), adv_data.get('longitude')
