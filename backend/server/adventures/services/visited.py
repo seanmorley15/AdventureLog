@@ -284,17 +284,16 @@ def explained_places(user):
     """``(region_ids, city_ids)`` the user's visits explain (``explaining_visits_q``)."""
     from adventures.models import Visit
 
-    pairs = (
+    places = (
         Visit.objects.filter(explaining_visits_q(user))
-        .values_list('location__region_id', 'location__city_id').distinct()
+        .values_list('location__region_id', 'location__city__region_id', 'location__city_id').distinct()
     )
     region_ids, city_ids = set(), set()
-    for region_id, city_id in pairs:
-        if region_id:
-            region_ids.add(region_id)
-        if city_id:
-            city_ids.add(city_id)
-    return region_ids, city_ids
+    for region_id, city_region_id, city_id in places:
+        # The city's region is another one when a data update moved the city: both were visited.
+        region_ids.update((region_id, city_region_id))
+        city_ids.add(city_id)
+    return region_ids - {None}, city_ids - {None}
 
 
 def visits_explaining(user, region_id=None, city_id=None):
@@ -308,9 +307,12 @@ def visits_explaining(user, region_id=None, city_id=None):
 
     if not (region_id or city_id):
         return []
-    place = {'location__region_id': region_id} if region_id else {'location__city_id': city_id}
+    place = (
+        Q(location__region_id=region_id) | Q(location__city__region_id=region_id) if region_id
+        else Q(location__city_id=city_id)
+    )
     visits = (
-        Visit.objects.filter(explaining_visits_q(user), **place).select_related('location')
+        Visit.objects.filter(explaining_visits_q(user), place).select_related('location')
         .order_by('start_date', 'created_at')
     )
     found = []

@@ -52,6 +52,11 @@ class RestoreTerritoryTests(APITestCase):
         self.assertEqual(summary['visited_cities'], 1)
         self.assertEqual(list(VisitedCity.objects.filter(user=self.user).values_list('city_id', flat=True)), ['PR-SJ-1'])
 
+    def test_the_region_a_visited_city_moved_to_is_marked(self):
+        self._restore(visited_cities=[{'city': 'US-PR-1'}, {'city': 'US-AL-1'}])
+
+        self.assertEqual(list(VisitedRegion.objects.values_list('region_id', flat=True)), ['PR-SJ'])
+
     def test_a_visit_to_a_city_that_was_moved_keeps_its_id(self):
         self._restore(visited_cities=[{'city': 'US-PR-3'}])
 

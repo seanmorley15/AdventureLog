@@ -2,6 +2,7 @@ import os
 from django.core.management.base import BaseCommand
 import requests
 from worldtravel.models import Country, Region, City, CityAlias, VisitedCity
+from worldtravel.services import mark_regions_visited
 from django.db import transaction
 import ijson
 import gc
@@ -536,6 +537,15 @@ class Command(BaseCommand):
         self.stdout.write(f'✓ Territory cities merged: {merged} duplicates dropped, {moved} moved')
 
     @staticmethod
+    def _ids_in_use(model):
+        """The ids of a ``Country``, ``Region`` or ``City`` that people's data points at: marks and locations."""
+        ids = set()
+        for relation in model._meta.related_objects:
+            if relation.one_to_many and relation.related_model not in (Region, City, CityAlias):
+                ids.update(relation.related_model.objects.values_list(relation.field.attname, flat=True).distinct())
+        return ids - {None}
+
+    @staticmethod
     def _moved_cities(temp_conn, used_ids):
         """
         ``{old_id: new_id}`` for the cities in use that the dataset now files under another region.
@@ -563,14 +573,14 @@ class Command(BaseCommand):
             relation for relation in City._meta.related_objects
             if relation.one_to_many and relation.related_model is not VisitedCity
         ]
-        used_ids = set(VisitedCity.objects.values_list('city_id', flat=True))
-        for relation in other_relations:
-            used_ids.update(relation.related_model.objects.values_list(relation.field.attname, flat=True).distinct())
-        moved = self._moved_cities(temp_conn, used_ids - {None})
+        moved = self._moved_cities(temp_conn, self._ids_in_use(City))
         new_ids = {**moved, **aliases}
         present = set(City.objects.filter(id__in=set(new_ids.values())).values_list('id', flat=True))
 
         with transaction.atomic():
+            visited = list(
+                VisitedCity.objects.filter(city_id__in=list(new_ids)).values_list('user_id', 'city_id', 'source')
+            )
             for old_id, new_id in new_ids.items():
                 if new_id not in present:
                     continue
@@ -583,6 +593,15 @@ class Command(BaseCommand):
                     relation.related_model.objects.filter(**{attname: old_id}).update(**{attname: new_id})
                 if old_id in aliases:
                     CityAlias.objects.update_or_create(old_id=old_id, defaults={'city_id': new_id})
+
+            # Whoever visited such a city has visited the region it is in now.
+            region_of = dict(City.objects.filter(id__in=present).values_list('id', 'region_id'))
+            regions = {
+                (user_id, source, region_of[new_ids[city_id]])
+                for user_id, city_id, source in visited if new_ids[city_id] in region_of
+            }
+            for user_id, source, region_id in regions:
+                mark_regions_visited(user_id, [region_id], source=source)
 
             # An alias the data no longer has is dropped, like any other record it stopped listing.
             CityAlias.objects.exclude(old_id__in=list(aliases)).delete()
@@ -678,14 +697,25 @@ class Command(BaseCommand):
         temp_city_ids = {row[0] for row in temp_conn.execute('SELECT id FROM temp_cities')}
         
         with transaction.atomic():
-            countries_deleted = Country.objects.exclude(country_code__in=temp_country_codes).count()
-            regions_deleted = Region.objects.exclude(id__in=temp_region_ids).count()
-            cities_deleted = City.objects.exclude(id__in=temp_city_ids).count()
-            
-            Country.objects.exclude(country_code__in=temp_country_codes).delete()
-            Region.objects.exclude(id__in=temp_region_ids).delete()
-            City.objects.exclude(id__in=temp_city_ids).delete()
-            
+            # A place the dataset dropped stays while someone marked it visited or has a location there.
+            cities = City.objects.exclude(id__in=temp_city_ids | self._ids_in_use(City))
+            cities_deleted = cities.count()
+            cities.delete()
+
+            with_cities = set(City.objects.values_list('region_id', flat=True).distinct())
+            regions = Region.objects.exclude(id__in=temp_region_ids | self._ids_in_use(Region) | with_cities)
+            regions_deleted = regions.count()
+            regions.delete()
+
+            with_regions = set(Region.objects.values_list('country_id', flat=True).distinct())
+            countries = Country.objects.exclude(country_code__in=temp_country_codes).exclude(
+                id__in=self._ids_in_use(Country) | with_regions
+            )
+            countries_deleted = countries.count()
+            countries.delete()
+            # The dataset no longer has a native name for a kept one, and none stored means "import again".
+            Country.objects.filter(native_name=None).update(native_name='')
+
             if countries_deleted > 0 or regions_deleted > 0 or cities_deleted > 0:
                 self.stdout.write(f'✓ Deleted {countries_deleted} obsolete countries, {regions_deleted} regions, {cities_deleted} cities')
             else:

@@ -143,8 +143,12 @@ class BackupRestorer(FileRestore, DayPlanRestore):
             city = resolve_city(city_data['city'])
             if city is None:
                 continue
-            if mark_cities_visited(self.user.id, [city.id], source=source_or_manual(city_data.get('source'))):
+            source = source_or_manual(city_data.get('source'))
+            if mark_cities_visited(self.user.id, [city.id], source=source):
                 self.summary['visited_cities'] += 1
+            # The city is in another region than when the backup was made: that one was visited too.
+            if city.id != city_data['city'] and mark_regions_visited(self.user.id, [city.region_id], source=source):
+                self.summary['visited_regions'] += 1
 
         for region_data in self.data.get('visited_regions', []):
             try:
