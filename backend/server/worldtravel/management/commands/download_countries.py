@@ -1,9 +1,11 @@
 import os
 from django.core.management.base import BaseCommand
 import requests
-from worldtravel.models import Country, Region, City, CityAlias, VisitedCity
+from worldtravel.models import Country, Region, City, CityAlias, VisitedCity, VisitedRegion
+from worldtravel.replaced_regions import REPLACED_REGIONS
 from worldtravel.services import mark_regions_visited
 from django.db import transaction
+from django.db.models import OuterRef, Subquery
 import ijson
 import gc
 import tempfile
@@ -191,6 +193,9 @@ class Command(BaseCommand):
             
             self.stdout.write('Step 4b: Pointing places at the cities they were merged into...')
             self._remap_merged_cities(temp_conn)
+
+            self.stdout.write('Step 4c: Moving marks and locations to the regions that replaced theirs...')
+            self._move_to_replaced_regions(temp_conn)
 
             self.stdout.write('Step 5: Cleaning up obsolete records...')
             self._cleanup_obsolete_records(temp_conn)
@@ -608,6 +613,29 @@ class Command(BaseCommand):
 
         self.stdout.write(f'✓ {len(aliases)} merged cities remapped, {len(moved)} visited or used cities moved')
 
+    def _move_to_replaced_regions(self, temp_conn):
+        """Move marks and locations from a region the dataset dropped to the one that replaced it."""
+        listed = {row[0] for row in temp_conn.execute('SELECT id FROM temp_regions')}
+        others = [
+            relation.related_model for relation in Region._meta.related_objects
+            if relation.one_to_many and relation.related_model is not VisitedRegion
+        ]
+        with transaction.atomic():
+            for old_id, new_id in REPLACED_REGIONS.items():
+                if old_id in listed or new_id not in listed:
+                    continue
+                marks = VisitedRegion.objects.filter(region_id=old_id)
+                for user_id, source in marks.values_list('user_id', 'source'):
+                    mark_regions_visited(user_id, [new_id], source=source)
+                marks.delete()
+                for model in others:
+                    rows = model.objects.filter(region_id=old_id)
+                    if model is not City:
+                        # Of a region that was split, the city knows the right part.
+                        city_region = City.objects.filter(id=OuterRef('city_id')).values('region_id')
+                        rows.exclude(city=None).update(region_id=Subquery(city_region))
+                    rows.update(region_id=new_id)
+
     def _process_cities_from_temp(self, temp_conn, batch_size):
         """Process cities from temporary database with optimized existence checking"""
         # Get region mapping once
@@ -706,6 +734,9 @@ class Command(BaseCommand):
             regions = Region.objects.exclude(id__in=temp_region_ids | self._ids_in_use(Region) | with_cities)
             regions_deleted = regions.count()
             regions.delete()
+            kept = sorted(Region.objects.exclude(id__in=temp_region_ids).values_list('id', flat=True))
+            if kept:
+                self.stdout.write(f'Regions in use that the data dropped, missing in replaced_regions.py: {kept}')
 
             with_regions = set(Region.objects.values_list('country_id', flat=True).distinct())
             countries = Country.objects.exclude(country_code__in=temp_country_codes).exclude(

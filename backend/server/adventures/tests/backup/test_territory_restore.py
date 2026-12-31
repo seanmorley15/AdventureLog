@@ -57,6 +57,29 @@ class RestoreTerritoryTests(APITestCase):
 
         self.assertEqual(list(VisitedRegion.objects.values_list('region_id', flat=True)), ['PR-SJ'])
 
+    def test_a_region_that_was_replaced_is_restored_as_the_new_one(self):
+        merged = Region.objects.create(
+            id='KR-12', name='Jeonnam-Gwangju', country=Country.objects.create(name='South Korea', country_code='KR')
+        )
+
+        self._restore(
+            visited_regions=[{'region': 'KR-29'}, {'region': 'KR-46'}, {'region': 'ET-SN'}],
+            locations=[self._place(region='KR-29', country_code='KR')],
+        )
+
+        self.assertEqual(list(VisitedRegion.objects.values_list('region_id', flat=True)), ['KR-12'])
+        self.assertEqual(Location.objects.get().region, merged)
+
+    def test_a_location_in_a_region_that_was_split_is_restored_where_its_city_is(self):
+        ethiopia = Country.objects.create(name='Ethiopia', country_code='ET')
+        Region.objects.create(id='ET-56', name='South Ethiopia', country=ethiopia)
+        central = Region.objects.create(id='ET-55', name='Central Ethiopia', country=ethiopia)
+        City.objects.create(id='ET-55-9', name='Hosaena', region=central)
+
+        self._restore(locations=[self._place(region='ET-SN', city='ET-SN-9', country_code='ET')])
+
+        self.assertEqual(Location.objects.get().region, central)
+
     def test_a_visit_to_a_city_that_was_moved_keeps_its_id(self):
         self._restore(visited_cities=[{'city': 'US-PR-3'}])
 

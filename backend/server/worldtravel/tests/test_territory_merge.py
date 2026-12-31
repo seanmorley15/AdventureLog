@@ -1,4 +1,5 @@
 from io import StringIO
+from unittest.mock import patch
 
 from django.test import SimpleTestCase, TestCase
 
@@ -8,6 +9,7 @@ from core.geo import make_point
 from users.models import CustomUser
 from worldtravel.management.commands.download_countries import Command
 from worldtravel.models import City, CityAlias, Country, Region, VisitedCity, VisitedRegion
+from worldtravel.replaced_regions import REPLACED_REGIONS
 from worldtravel.services import resolve_city
 from worldtravel.territories import pair_cities
 
@@ -251,6 +253,8 @@ class MovedCityTests(TestCase):
         self.user = CustomUser.objects.create_user(username='mover', email='mover@example.com', password='testpassword123')
         self.other = CustomUser.objects.create_user(username='both', email='both@example.com', password='testpassword123')
 
+    _replaced = {}
+
     def _import(self):
         command = Command()
         command.stdout = StringIO()
@@ -261,6 +265,8 @@ class MovedCityTests(TestCase):
             ])
             conn.execute("INSERT INTO temp_cities (id, name, region_id) VALUES ('IT-FC-137611', 'Cesena', 'IT-FC')")
             command._remap_merged_cities(conn)
+            with patch.dict(REPLACED_REGIONS, self._replaced, clear=True):
+                command._move_to_replaced_regions(conn)
             command._cleanup_obsolete_records(conn)
 
     def test_visited_marks_and_locations_move_with_the_city(self):
@@ -303,6 +309,50 @@ class MovedCityTests(TestCase):
         )
         for region_id in ('IT-45', 'IT-FC'):
             self.assertEqual([found['location'] for found in visits_explaining(self.user, region_id=region_id)], ['Duomo'])
+
+    def test_marks_and_locations_move_to_the_region_that_replaced_theirs(self):
+        self._replaced = {'IT-OLD': 'IT-FC', 'IT-45': 'IT-FC', 'IT-GONE': 'IT-NONE'}
+        old = Region.objects.create(id='IT-OLD', name='Forlì', country=self.country)
+        gone = Region.objects.create(id='IT-GONE', name='Nowhere', country=self.country)
+        VisitedRegion.objects.create(user=self.user, region=old, source='manual')
+        VisitedRegion.objects.create(user=self.user, region=self.new_region, source='auto')
+        VisitedRegion.objects.create(user=self.other, region=old, source='auto')
+        VisitedRegion.objects.create(user=self.other, region=self.old_region)
+        VisitedRegion.objects.create(user=self.other, region=gone)
+        location = Location.objects.create(user=self.user, name='Rocca', region=old)
+
+        self._import()
+
+        self.assertEqual(
+            set(VisitedRegion.objects.values_list('user__username', 'region_id', 'source')),
+            {
+                ('mover', 'IT-FC', 'manual'), ('both', 'IT-FC', 'auto'),
+                # Still in the data, and one whose replacement is not: both stay.
+                ('both', 'IT-45', 'manual'), ('both', 'IT-GONE', 'manual'),
+            },
+        )
+        location.refresh_from_db()
+        self.assertEqual(location.region_id, 'IT-FC')
+        self.assertFalse(Region.objects.filter(id='IT-OLD').exists())
+
+    def test_a_location_in_a_region_that_was_split_goes_where_its_city_went(self):
+        self._replaced = {'IT-OLD': 'IT-45'}
+        old = Region.objects.create(id='IT-OLD', name='Romagna', country=self.country)
+        dropped = City.objects.create(id='IT-OLD-5', name='Dropped', region=old)
+        self.old.region = old
+        self.old.save()
+        for name, city in (('moved', self.old), ('dropped', dropped), ('none', None)):
+            Location.objects.create(user=self.user, name=name, region=old, city=city)
+
+        self._import()
+
+        self.assertEqual(
+            dict(Location.objects.values_list('name', 'region_id')),
+            {'moved': 'IT-FC', 'dropped': 'IT-45', 'none': 'IT-45'},
+        )
+        dropped.refresh_from_db()
+        self.assertEqual(dropped.region_id, 'IT-45')
+        self.assertFalse(Region.objects.filter(id='IT-OLD').exists())
 
     def test_only_what_nobody_uses_is_deleted_when_the_dataset_drops_it(self):
         atlantis = Country.objects.create(name='Atlantis', country_code='XA')

@@ -43,8 +43,13 @@ from adventures.utils.collection_type import (
 from core.geo import make_point
 from core.parsing import as_uuid
 from core.timezones import timezone_or_none
-from worldtravel.models import Region
-from worldtravel.services import mark_cities_visited, mark_regions_visited, resolve_city, source_or_manual
+from worldtravel.services import (
+    mark_cities_visited,
+    mark_regions_visited,
+    resolve_city,
+    resolve_region,
+    source_or_manual,
+)
 
 from . import serialization as ser
 from .members import read_file
@@ -151,9 +156,8 @@ class BackupRestorer(FileRestore, DayPlanRestore):
                 self.summary['visited_regions'] += 1
 
         for region_data in self.data.get('visited_regions', []):
-            try:
-                region = Region.objects.get(id=region_data['region'])
-            except Region.DoesNotExist:
+            region = resolve_region(region_data['region'])
+            if region is None:
                 continue
             if mark_regions_visited(self.user.id, [region.id], source=source_or_manual(region_data.get('source'))):
                 self.summary['visited_regions'] += 1
@@ -342,7 +346,10 @@ class BackupRestorer(FileRestore, DayPlanRestore):
             price, price_currency = ser.parse_money(adv_data.get('price'), adv_data.get('price_currency'))
 
             city = resolve_city(adv_data.get('city'))
-            region = Region.objects.filter(id=adv_data['region']).first() if adv_data.get('region') else None
+            region = resolve_region(adv_data.get('region'))
+            if region and city and region.id != adv_data['region']:
+                # Of a region that was split, the city knows the right part.
+                region = city.region
             region, city, territory = ser.resolve_territory_geography(
                 region, city, adv_data.get('latitude'), adv_data.get('longitude')
             )

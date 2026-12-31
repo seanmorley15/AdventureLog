@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 
-from .models import City, CityAlias, VisitedCity, VisitedRegion, VisitSource
+from .models import City, CityAlias, Region, VisitedCity, VisitedRegion, VisitSource
+from .replaced_regions import REPLACED_REGIONS
 
 
 def resolve_city(city_id):
@@ -23,6 +24,12 @@ def resolve_city(city_id):
     if len(parts) < 3:
         return None
     return City.objects.filter(id__startswith=f'{parts[0]}-', id__endswith=f'-{parts[-1]}').first()
+
+
+def resolve_region(region_id):
+    """The region with this id, or the one that replaced it (``REPLACED_REGIONS``), for ids in an old backup."""
+    found = Region.objects.in_bulk([region_id, REPLACED_REGIONS.get(region_id)])
+    return found.get(region_id) or found.get(REPLACED_REGIONS.get(region_id))
 
 
 @dataclass(frozen=True)
