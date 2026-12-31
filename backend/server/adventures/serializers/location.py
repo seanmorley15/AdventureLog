@@ -623,7 +623,7 @@ class LocationSerializer(MediaFieldsMixin, CoordinateSerializerMixin, CustomMode
                 ensure_can_move_trip_visit(request, visit)
                 ensure_not_in_future(
                     visit_data.get('start_date', visit.start_date), visit_data.get('timezone', visit.timezone),
-                    end=visit_data.get('end_date', visit.end_date),
+                    end=visit_data.get('end_date', visit.end_date), visit=visit,
                 )
                 ensure_visit_in_trip_dates(
                     request, location, visit_data.get('start_date', visit.start_date),

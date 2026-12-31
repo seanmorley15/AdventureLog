@@ -402,7 +402,7 @@
 			tone: 'text-primary'
 		},
 		{
-			label: $t('adventures.planned'),
+			label: $t('adventures.not_visited'),
 			value: data?.props?.plannedCount ?? 0,
 			icon: Calendar,
 			tone: 'text-secondary'
@@ -582,7 +582,7 @@
 			options={[
 				{ value: 'all', label: $t('adventures.all') },
 				{ value: 'true', label: $t('adventures.visited') },
-				{ value: 'false', label: $t('adventures.status_planned') }
+				{ value: 'false', label: $t('adventures.not_visited') }
 			]}
 			value={isVisitedFilter}
 			onChange={updateVisitedFilter}

@@ -120,7 +120,16 @@
 			<div class="grid gap-3 sm:grid-cols-2">
 				<div>
 					<label class="field-label" for="{uid}-start">{$t('itinerary.visit_date')}</label>
-					<DateInput id="{uid}-start" bind:value={start} clearable={false} />
+					<DateInput
+						id="{uid}-start"
+						bind:value={start}
+						max={today}
+						clearable={false}
+						describedby="{uid}-start-hint"
+					/>
+					<p id="{uid}-start-hint" class="mt-1 text-xs text-base-content/70">
+						{$t('visits.start_hint')}
+					</p>
 				</div>
 				<div>
 					<label class="field-label" for="{uid}-end">{$t('visits.last_day_optional')}</label>

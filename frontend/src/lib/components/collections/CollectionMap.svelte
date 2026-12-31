@@ -38,6 +38,7 @@
 		keepTripVisit,
 		planRequest,
 		spanEndFromVisit,
+		locationVisitLabel,
 		tripVisitState,
 		type PlanPin
 	} from '#lib/collections/plan.js';
@@ -115,6 +116,8 @@
 		id: string;
 		name: string;
 		visitStatus?: VisitStatus;
+		/** Who visited it, in words (``locationVisitLabel``). */
+		visitLabel?: string;
 		categoryIcon?: string;
 		categoryName?: string | null;
 		type: MarkerType;
@@ -301,6 +304,7 @@
 				id: String(loc.id),
 				name: loc.name,
 				visitStatus: (trip?.anyone ?? loc.is_visited) ? 'visited' : 'planned',
+				visitLabel: locationVisitLabel(loc, $t),
 				categoryIcon: loc.category?.icon || '📍',
 				categoryName: loc.category?.display_name || null,
 				type: 'location',
@@ -700,7 +704,7 @@
 					? $t('adventures.transport_end')
 					: $t('adventures.transportation');
 		}
-		return props.visitStatus === 'visited' ? $t('adventures.visited') : $t('adventures.planned');
+		return props.visitLabel ?? '';
 	}
 
 	function canNavigate(props: MarkerProperties) {

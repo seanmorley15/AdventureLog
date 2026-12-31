@@ -113,7 +113,7 @@ Codes clients rely on (keep them stable):
 | `traveler_not_allowed`, `traveler_required`, `location_already_yours`, `no_visits_to_take`                                                  | Travelers (`TravelerError`, 400): someone who may not be named, nobody left, `take_my_visits` refused.     |
 | `not_a_traveler` (403), `visit_has_travelers` (409)                                                                                       | `DELETE /api/visits/{id}/` by someone not on the visit (see [Travelers](#travelers)).                     |
 | `traveler_removal_not_allowed` (403), `visit_not_editable` (403)                                                                         | Taking someone else off a visit when you are neither the location owner nor whoever marked it; changing a visit none of whose travelers you can see (see [Travelers](#travelers)). |
-| `visit_in_future` (400), `visit_outside_trip` (400), `visit_not_in_trip` (400)                                                          | A visit dated after today (see [Travelers](#travelers)); a trip visit dated outside its trip; an `add-travelers` `visit_ids` entry that is not one of the trip's visits. |
+| `visit_in_future` (400), `visit_outside_trip` (400), `visit_not_in_trip` (400)                                                          | A visit that starts after today (see [Travelers](#travelers)); a trip visit dated outside its trip; an `add-travelers` `visit_ids` entry that is not one of the trip's visits. |
 | `owner_not_in_collection` (400)                                                                                                         | `POST /api/locations/{id}/collections/{collection_id}/`: the location's owner neither owns the collection nor is a member of it. |
 
 ### Lists
@@ -365,7 +365,7 @@ Visits say who was there. A visit has `travelers` (people: `uuid`, `username`, n
   `POST /api/visits/` also with `placed_item`, the stop `place_on_day` placed (or null), so the trip page shows the
   mark without reading the trip again. _(Added 2026-12-21.)_
 - **Visited is per person.** A location is visited for you when a visit that has started lists you as a traveler;
-  otherwise it is planned. A visit has started when its start date, in the visit's own `timezone` (UTC when it has
+  otherwise it is not visited. A visit has started when its start date, in the visit's own `timezone` (UTC when it has
   none; an all-day visit is its calendar date), is on or before today in that time zone, so a visit logged for
   today in Auckland counts as soon as it is today there. _(Changed 2026-11-29: by the UTC date.)_ A visit is
   all-day when its `start_date` is UTC midnight and its `end_date` is missing, UTC midnight or 23:59:59 UTC,
@@ -377,7 +377,7 @@ Visits say who was there. A visit has `travelers` (people: `uuid`, `username`, n
   confirm they went.)_ Lists, the map, the dashboard, the calendar and regions show locations
   you travelled to as well as your own, but only while you are the owner or a member of a collection holding them.
 - **Counts.** One definition everywhere: a count of places is over a set of places, and `visited` is how many of
-  them are visited for you; the rest are planned. The locations list's `visited_count` + `planned_count` is its
+  them are visited for you; the rest are not visited. The locations list's `visited_count` + `planned_count` is its
   `count`, over the same filters. Stats (`GET /api/users/{username}/stats/` and the dashboard's `stats`) count your
   history, which survives losing a place: `location_count` is the places you own plus every place you are a
   traveler on, and `visited_location_count` the visited ones among them, so it is never more than
@@ -393,15 +393,17 @@ Visits say who was there. A visit has `travelers` (people: `uuid`, `username`, n
   your own (a duplicate's `is_visited` is yours), and the locations list's `ordering=date` sorts by the latest visit
   you travelled on. _(Changed 2026-11-29: these used every collection holding the place, only your own places, the
   owner's visits, and everyone's visits.)_
-- **A visit records a day that has happened.** A visit starts today or earlier, by its own `timezone` (an all-day
+- **A visit can't start in the future.** A visit starts today or earlier, by its own `timezone` (an all-day
   visit with none counts as today once that date has begun anywhere). Creating one later, or moving one there, is a
-  `400` `visit_in_future`; future days belong in the plan. _(Added 2026-12-10.)_
+  `400` `visit_in_future`; future days belong in the plan. Its end may be after today, for a stay under way. A visit
+  already in the future (saved before this rule) can be edited and moved to any date. _(Added 2026-12-10; changed
+  2026-12-31: a visit already in the future could not be moved to another future date.)_
 - **A trip's visit stays with its trip, and on its stop's day.** A visit has `collection`, the trip it was marked
   visited from: Log visit sets it, and `POST /api/visits/` takes it from someone who can edit that trip (which must
   hold the location; otherwise `403`). It cannot be changed afterwards. Removing the stop keeps the visit in the
   trip. Moving a marked stop to another day (moving it, reordering days, shifting the trip's dates) moves its visit
-  by the same days, keeping its clock time, when the visit sat on the stop's old day; a move that would put it after
-  today is a `400` `visit_in_future` and changes nothing. Changing the visit's dates moves its stop to that day. A
+  by the same days, keeping its clock time, when the visit sat on the stop's old day; a move that would start it
+  after today is a `400` `visit_in_future` and changes nothing. Changing the visit's dates moves its stop to that day. A
   dated trip's visit stays within the trip's dates, for everyone: `400` `visit_outside_trip`. Log visit links a stop
   to an existing visit on the same dates only when that visit is this trip's or has no trip, so the same place on
   two overlapping trips makes two visits. _(Changed 2026-12-10: a visit belonged to a trip only through the
@@ -880,7 +882,7 @@ kept their paths, because they are configured outside AdventureLog.
 
 Visits say who was there, and people are told when someone adds them. See [Travelers](#travelers).
 
-- A visit records a day that has happened (`visit_in_future`), has `collection` (the trip it was marked visited
+- A visit can't start in the future (`visit_in_future`), has `collection` (the trip it was marked visited
   from) and `you_went`. "Did you go?" is gone: `POST /api/visits/{id}/confirm/`, `needs_confirmation`, the
   traveler's `pending` and the `visit_confirm` notification were removed.
 - A marked stop and its visit stay on the same day; removing the stop keeps the visit, and

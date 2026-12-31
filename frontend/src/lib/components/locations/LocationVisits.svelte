@@ -13,7 +13,7 @@
 	} from '#lib/types.js';
 	import { travelerName } from '#lib/travelers.js';
 	import { visitFormZone } from '#lib/collections/plan.js';
-	import { visitCoversDay } from '#lib/visit-dates.js';
+	import { visitCoversDay, visitLocalDates } from '#lib/visit-dates.js';
 	import TravelerPicker from './TravelerPicker.svelte';
 	import DeleteWarning from '#lib/components/DeleteWarning.svelte';
 	import VisitTravelers from './VisitTravelers.svelte';
@@ -253,13 +253,17 @@
 				: ''
 			: fullEndDate || ''
 	);
-	// A visit records a day that has happened: today at the latest, as the server counts it for the
-	// zone this visit sends (or the one it will pick).
+	// A visit starts today at the latest, as the server counts it for the zone this visit sends (or the
+	// one it will pick). It may end later. One already in the future can move to any date.
 	let formLastDay = $derived(zoneFor(allDay).lastDay);
 	let todayMax = $derived(allDay ? formLastDay : `${formLastDay}T23:59`);
-	let maxDate = $derived(
-		limitDates && constraintEndDate && constraintEndDate < todayMax ? constraintEndDate : todayMax
-	);
+	let editedVisitStart = $derived.by(() => {
+		const visit = visits?.find((visit) => visit.id === visitIdEditing);
+		return visit ? visitLocalDates(visit).start : null;
+	});
+	let startsInFuture = $derived(Boolean(editedVisitStart && editedVisitStart > formLastDay));
+	let maxEnd = $derived((limitDates && constraintEndDate) || undefined);
+	let maxStart = $derived(startsInFuture || (maxEnd && maxEnd < todayMax) ? maxEnd : todayMax);
 
 	// Set the full date range for constraining purposes
 	run(() => {
@@ -822,8 +826,12 @@
 							onchange={handleStartDateChange}
 							showTime={!allDay}
 							min={limitDates ? constraintStartDate : undefined}
-							max={maxDate}
+							max={maxStart}
+							describedby="visit-start-hint"
 						/>
+						<p id="visit-start-hint" class="mt-1 text-xs text-base-content/70">
+							{$t('visits.start_hint')}
+						</p>
 					</div>
 
 					{#if localStartDate}
@@ -836,7 +844,7 @@
 								onchange={handleLocalDateChange}
 								showTime={!allDay}
 								min={limitDates ? localStartDate : undefined}
-								max={maxDate}
+								max={maxEnd}
 							/>
 						</div>
 					{/if}

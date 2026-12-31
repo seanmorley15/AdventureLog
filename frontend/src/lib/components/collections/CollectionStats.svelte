@@ -606,7 +606,7 @@
 				<div class="rounded-xl bg-base-100 p-3">
 					<div class="flex items-center gap-2 text-xs font-medium text-base-content/70">
 						<MapMarkerCheck class="h-4 w-4 text-primary" />
-						{$t('adventures.planned')}
+						{$t('adventures.not_visited')}
 					</div>
 					<p class="mt-2 text-2xl font-bold tabular-nums">{plannedLocations.length}</p>
 					<p class="mt-1 text-xs text-base-content/70">{$t('locations.locations')}</p>

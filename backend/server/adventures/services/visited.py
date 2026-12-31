@@ -50,23 +50,29 @@ def today_in(tz_name, now=None):
 _FURTHEST_AHEAD = 'Pacific/Kiritimati'
 
 
-def ensure_not_in_future(start, timezone_name=None, now=None, *, end):
+def starts_in_future(start, end, timezone_name=None, now=None):
     """
-    Refuse a visit that starts after today: a visit records a day that has happened. Today is the
-    visit's own time zone's, or, without one, the latest date anywhere. A 400 ``visit_in_future``.
-    ``end`` is the visit's end (or None): whether it is all-day depends on both bounds.
+    Whether a visit with these dates starts after today: today in its own time zone, or, without
+    one, the latest date anywhere. ``end`` only tells whether it is all-day, which depends on both.
     """
     from adventures.services.day_plan.dates import visit_local_dates
-    from adventures.services.travelers import TravelerError
 
     day, _ = visit_local_dates(start, end, timezone_name)
-    if day is None:
+    return day is not None and day > today_in(timezone_name or _FURTHEST_AHEAD, now)
+
+
+def ensure_not_in_future(start, timezone_name=None, now=None, *, end, visit=None):
+    """
+    Refuse dates that start in the future (``starts_in_future``) with a 400 ``visit_in_future``. The
+    end may be later: a stay under way can have its last day set. ``visit`` is the saved visit being
+    changed: one already in the future (saved before this rule) can move to any date.
+    """
+    from adventures.services.travelers import TravelerError
+
+    if visit is not None and starts_in_future(visit.start_date, visit.end_date, visit.timezone, now):
         return
-    if day > today_in(timezone_name or _FURTHEST_AHEAD, now):
-        raise TravelerError(
-            'A visit records a day that has happened.',
-            code='visit_in_future', status=400,
-        )
+    if starts_in_future(start, end, timezone_name, now):
+        raise TravelerError("A visit can't start in the future.", code='visit_in_future', status=400)
 
 
 def _known_zone(name):

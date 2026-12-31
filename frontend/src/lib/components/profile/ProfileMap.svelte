@@ -170,7 +170,7 @@
 											>
 												{markerProps.visitStatus === 'visited'
 													? $t('adventures.visited')
-													: $t('adventures.planned')}
+													: $t('adventures.not_visited')}
 											</span>
 											{#if markerProps.categoryName}
 												<span class="badge badge-ghost badge-sm">{markerProps.categoryName}</span>

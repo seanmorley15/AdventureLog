@@ -27,6 +27,7 @@ import {
 	reviewMarks,
 	reviewTravelers,
 	tripVisitState,
+	locationVisitLabel,
 	tripVisitStatus,
 	visitBadgeDate,
 	withMarkedVisits,
@@ -558,6 +559,28 @@ describe('isTripVisit', () => {
 			timezone: 'America/New_York'
 		} as any;
 		expect(isTripVisit(trip, evening)).toBe(true);
+	});
+});
+
+describe('locationVisitLabel', () => {
+	const t = (key: string, options?: { values: Record<string, string> }) =>
+		options ? `${key}:${options.values.names}` : key;
+	const label = (you: boolean, others: string[], dates: string[], is_visited = false) =>
+		locationVisitLabel(
+			{ is_visited, trip_visit: { you, others: others.map((name) => ({ name })), dates } } as any,
+			t
+		);
+
+	it('says who went on the trip, whatever you did outside it', () => {
+		expect(label(true, ['Jo'], ['2026-06-01'])).toBe('adventures.visited');
+		expect(label(false, ['Jo', 'Sam'], ['2026-06-01'], true)).toBe('itinerary.visited_by:Jo, Sam');
+		expect(label(false, [], ['2026-06-01'])).toBe('itinerary.visited_by_others');
+		expect(label(false, [], [], true)).toBe('adventures.not_visited');
+	});
+
+	it('is about you off a trip', () => {
+		expect(locationVisitLabel({ is_visited: true } as any, t)).toBe('adventures.visited');
+		expect(locationVisitLabel({ is_visited: false } as any, t)).toBe('adventures.not_visited');
 	});
 });
 

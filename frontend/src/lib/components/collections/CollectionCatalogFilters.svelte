@@ -208,7 +208,7 @@
 		{@render chip(
 			filters.showPlanned,
 			() => (filters.showPlanned = !filters.showPlanned),
-			$t('adventures.planned'),
+			$t('adventures.not_visited'),
 			'info'
 		)}
 		<span class="ms-auto flex items-center gap-2 text-xs text-base-content/70">

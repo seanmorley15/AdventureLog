@@ -61,7 +61,7 @@
 	import LinkVariant from '~icons/mdi/link-variant';
 	import InformationOutline from '~icons/mdi/information-outline';
 	import CheckCircle from '~icons/mdi/check-circle';
-	import ClockOutline from '~icons/mdi/clock-outline';
+	import CircleOutline from '~icons/mdi/circle-outline';
 	import CityVariant from '~icons/mdi/city-variant-outline';
 	import Folder from '~icons/mdi/folder-outline';
 	import Speedometer from '~icons/mdi/map-marker-distance';
@@ -607,9 +607,9 @@
 						{$t('adventures.visited')}
 					</span>
 				{:else}
-					<span class="badge badge-warning gap-1">
-						<ClockOutline class="h-3.5 w-3.5" />
-						{$t('adventures.status_planned')}
+					<span class="badge badge-ghost gap-1">
+						<CircleOutline class="h-3.5 w-3.5" />
+						{$t('adventures.not_visited')}
 					</span>
 				{/if}
 				{#if adventure?.category}

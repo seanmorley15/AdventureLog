@@ -8,10 +8,10 @@ The Map page shows every location you've saved on one interactive map, whether y
 
 The **Map Controls** panel filters the map:
 
-- **Stats** counts your locations, and how many are visited and planned.
+- **Stats** counts your locations, and how many are visited and not visited.
 - **Categories** shows only the groups you tick.
 - **Display Options** switches layers on and off:
-  - **Visited** and **Planned** locations
+  - **Visited** and **Not visited** locations
   - **Visited Regions** and **Visited Cities** from [World Travel](world_travel.md)
   - **Photos**, which shows pins where your photos were taken
   - **Activities**, which draws the GPX tracks of your activities

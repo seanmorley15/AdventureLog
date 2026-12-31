@@ -4,9 +4,9 @@ A visited stop always sits on the day of its visit.
 When a stop that was marked visited moves to another day (it is moved, its day is reordered, or the
 trip's dates shift), its visit moves by the same number of days, keeping its clock time. Only a
 visit that sat on the stop's old day follows: a visit whose date was picked separately stays put. A
-move that would put a visit after today is refused (``visit_in_future``) and the caller's
-transaction undoes the whole change, unless the visit was already after today (saved before visits
-had to be in the past): that one just moves with its stop.
+move that would start a visit after today is refused (``visit_in_future``) and the caller's
+transaction undoes the whole change, unless the visit already started after today (saved before
+visits had to start by today): that one just moves with its stop.
 
 The other way round, changing a trip visit's dates moves its stop to the matching day
 (``move_stop_to_visit``).
@@ -77,10 +77,13 @@ def follow_stop_times(item, old_times=None, old_days=None):
     its span from ``old_days`` (its first and last dates, ``stop_days``), its visit takes the new
     ones (``stop_visit_dates``), when it still had what the old ones gave (timed, or all-day on
     exactly the old days). Cleared times make it all-day. A start-day move is ``follow_stop``'s (it
-    runs first), so only the change in length counts here. A visit whose new times have not come,
-    or whose new last day has not begun, stays as it is. Returns the changed visit, or None.
+    runs first), so only the change in length counts here. The new end may be ahead (a stay under
+    way), but a visit whose new start has not come stays as it is, unless it was already in the
+    future. Returns the changed visit, or None.
     """
     from django.utils import timezone
+
+    from adventures.services.visited import starts_in_future
 
     if not item.logged_visit_id or not item.day_id or item_kind(item) != 'location':
         return None
@@ -98,7 +101,8 @@ def follow_stop_times(item, old_times=None, old_days=None):
     if (visit.start_date, visit.end_date) not in ((old_start, old_end), tuple(map(all_day, old_days))):
         return None
     start, end, zone = stop_visit_dates(item, start_day, end_day)
-    if (zone and start > timezone.now()) or _in_future(all_day(end_day), all_day(end_day), zone or visit.timezone):
+    not_begun = (zone and start > timezone.now()) or starts_in_future(start, end, zone or visit.timezone)
+    if not_begun and not _already_in_future(visit):
         return None
     visit.start_date, visit.end_date = start, end
     visit.timezone = zone or visit.timezone
@@ -106,16 +110,11 @@ def follow_stop_times(item, old_times=None, old_days=None):
     return visit
 
 
-def _in_future(start, end, zone):
-    """Whether a visit with these dates would start on a day that has not begun in ``zone`` (``ensure_not_in_future``)."""
-    from adventures.services.travelers import TravelerError
-    from adventures.services.visited import ensure_not_in_future
+def _already_in_future(visit):
+    """Whether the saved visit starts in the future (saved before visits had to start by today)."""
+    from adventures.services.visited import starts_in_future
 
-    try:
-        ensure_not_in_future(start, zone, end=end)
-    except TravelerError:
-        return True
-    return False
+    return starts_in_future(visit.start_date, visit.end_date, visit.timezone)
 
 
 def _start_day(visit):
@@ -124,9 +123,9 @@ def _start_day(visit):
 
 
 def _refuse_future(visit, start, end, old_date):
-    if _in_future(visit.start_date, visit.end_date, visit.timezone):
-        return
-    if _in_future(start, end, visit.timezone):
+    from adventures.services.visited import starts_in_future
+
+    if starts_in_future(start, end, visit.timezone) and not _already_in_future(visit):
         raise DayPlanError(
             f"{visit.location.name} was already visited on {old_date.strftime('%b %-d')}. "
             "It can't move to a day that hasn't happened yet.",

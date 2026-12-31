@@ -269,8 +269,6 @@
 		"delete_location": "Delete location",
 		"location_delete_success": "Location deleted successfully!",
 		"visited": "Visited",
-		"planned": "Planned",
-		"status_planned": "Planned",
 		"type_filter": "Type",
 		"trips": "Trips",
 		"folders": "Folders",
@@ -1818,7 +1816,7 @@
 		"nothing_in": "Nothing in {period}.",
 		"next_event": "Next: {name}, {date}",
 		"last_event": "Last: {name}, {date}",
-		"nothing_upcoming": "Nothing coming up. Dates you add to locations and collections show here."
+		"nothing_upcoming": "Nothing coming up. Your trips and their plans show here."
 	},
 	"traveler_impact": {
 		"checking": "Checking who this affects…",
@@ -1930,6 +1928,7 @@
 		"been_here_failed": "Couldn't load your locations.",
 		"none_yet": "No visits yet",
 		"none_yet_hint": "Add one to remember when you went, with a rating and a note.",
+		"start_hint": "A visit can't start in the future. Plan future days in a trip.",
 		"last_day_optional": "Last day (optional)",
 		"last_day_before_first": "This is before the first day",
 		"rated_visits": "{count, plural, one {# visit} other {# visits}}",

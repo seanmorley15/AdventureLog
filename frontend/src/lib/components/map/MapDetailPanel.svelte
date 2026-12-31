@@ -349,7 +349,9 @@
 						<div
 							class="badge badge-sm {pinVisitStatus === 'visited' ? 'badge-success' : 'badge-info'}"
 						>
-							{pinVisitStatus === 'visited' ? $t('adventures.visited') : $t('adventures.planned')}
+							{pinVisitStatus === 'visited'
+								? $t('adventures.visited')
+								: $t('adventures.not_visited')}
 						</div>
 					{/if}
 					{#if pinCategoryIcon}

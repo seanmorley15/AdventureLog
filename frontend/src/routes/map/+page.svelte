@@ -500,7 +500,7 @@
 	}
 
 	function getVisitStatusLabel(status: unknown): string {
-		return status === 'visited' ? $t('adventures.visited') : $t('adventures.planned');
+		return status === 'visited' ? $t('adventures.visited') : $t('adventures.not_visited');
 	}
 
 	async function ensureImageMapPinsLoaded() {
@@ -1430,7 +1430,7 @@
 									</div>
 									<div class="text-center min-w-0">
 										<div class="text-xs text-base-content/70 truncate">
-											{$t('adventures.planned')}
+											{$t('adventures.not_visited')}
 										</div>
 										<div class="text-lg font-bold leading-tight text-info">{plannedAdventures}</div>
 									</div>
@@ -1467,7 +1467,7 @@
 											class="checkbox checkbox-info"
 										/>
 										<span class="text-sm leading-snug min-w-0"
-											>{$t('adventures.planned')} ({plannedAdventures})</span
+											>{$t('adventures.not_visited')} ({plannedAdventures})</span
 										>
 									</label>
 									<label class="filter-option">

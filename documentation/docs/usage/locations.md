@@ -34,18 +34,18 @@ You can edit a saved activity later, including replacing its file.
 
 An activity you add to a visit is yours, even at someone else's place: it counts in your stats, and if you leave the trip it goes with your copy of the place.
 
-## Visited or planned
+## Visited or not visited
 
 AdventureLog works this out from a location's visits:
 
-- A location with at least one visit in the past that you were on is **visited** for you.
-- A location with no such visit (none, or only other people's) is **planned**.
+- A location with at least one visit that has started and that you were on is **visited** for you.
+- A location with no such visit (none, or only other people's) is **not visited**.
 
-"In the past" goes by the visit's own time zone: a visit for today in Auckland counts as soon as it is today in Auckland, wherever the server is.
+"Has started" goes by the visit's own time zone: a visit for today in Auckland counts as soon as it is today in Auckland, wherever the server is.
 
-Each person has their own: a place a friend visited without you is still planned for you. Your stats count the places you own plus every place you were a traveler on, so the visited share is never more than all of them.
+Each person has their own: a place a friend visited without you is still not visited for you. Inside a trip, the location says who went: **Visited** when you did, **Visited by Sam** when only Sam did. Your stats count the places you own plus every place you were a traveler on, so the visited share is never more than all of them.
 
-A visit records a day that has happened, so it can't start in the future. To plan ahead, add the location to a [trip](trips.md) and mark it visited once you've been. If someone puts you on a visit you weren't on, take yourself off it from your **Inbox**.
+A visit can't start in the future, but it can end later: on the first day of a three-day hike, you can log all three days. To plan ahead, add the location to a [trip](trips.md) and mark it visited once you've been. If someone puts you on a visit you weren't on, take yourself off it from your **Inbox**.
 
 ## Who sees which visits
 

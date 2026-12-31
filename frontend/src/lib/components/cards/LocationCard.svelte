@@ -25,7 +25,12 @@
 	import { copyToClipboard } from '#lib/index.js';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import CollectionPicker from '../collections/CollectionPicker.svelte';
-	import { initialTravelers, markableToday, tripVisitState } from '#lib/collections/plan.js';
+	import {
+		initialTravelers,
+		locationVisitLabel,
+		markableToday,
+		tripVisitState
+	} from '#lib/collections/plan.js';
 	import { locationActions } from '#lib/locations/actions.js';
 	import { rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
 	import { localTimeZone } from '#lib/dateUtils.js';
@@ -96,6 +101,8 @@
 	);
 
 	const dateFormat = $derived(dateFormatFromUser(user));
+
+	const tripState = $derived(tripVisitState(adventure));
 
 	// Visits only come with the full location record, not the slim list used on /locations.
 	let visitCount = $derived(adventure.visits?.length ?? 0);
@@ -726,16 +733,21 @@
 
 		<!-- Status first, then the facts that vary place to place. -->
 		<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
-			<!-- On a trip, visited on it by anyone on it (``tripVisitState``); elsewhere, by you. -->
-			{#if tripVisitState(adventure)?.anyone ?? adventure.is_visited}
-				<span class="inline-flex items-center gap-1.5 font-medium text-success">
-					<CheckCircle class="h-4 w-4" />
-					{$t('adventures.visited')}
+			<!-- On a trip, who visited on it (``tripVisitState``), green when you did; elsewhere, you. -->
+			{#if tripState?.anyone ?? adventure.is_visited}
+				<span
+					class={[
+						'inline-flex min-w-0 items-center gap-1.5',
+						(tripState?.you ?? true) ? 'font-medium text-success' : 'text-base-content/70'
+					]}
+				>
+					<CheckCircle class="h-4 w-4 shrink-0" />
+					<span class="min-w-0 break-words">{locationVisitLabel(adventure, $t)}</span>
 				</span>
 			{:else}
 				<span class="inline-flex items-center gap-1.5 text-base-content/70">
 					<CircleOutline class="h-4 w-4" />
-					{$t('adventures.status_planned')}
+					{locationVisitLabel(adventure, $t)}
 				</span>
 			{/if}
 			{#if visitCount > 0}

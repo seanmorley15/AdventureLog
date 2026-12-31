@@ -36,7 +36,7 @@ A few things that make planning easier:
 
 ## When you're on the trip
 
-Open a running trip and it jumps to **today**. Use **Log visit** on a stop, or **Log day** for the whole day, to record that you were there. That is what turns a planned location into a visited one. See [Locations and Visits](locations.md#visited-or-planned).
+Open a running trip and it jumps to **today**. Use **Log visit** on a stop, or **Log day** for the whole day, to record that you were there. That is what turns a stop on your plan into a visited location. See [Locations and Visits](locations.md#visited-or-not-visited).
 
 ## Recommendations
 

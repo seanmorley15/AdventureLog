@@ -143,13 +143,11 @@ class StopTimesVisitTests(TravelerTestBase):
         self.edit(span_end_index=3)
         self.assertEqual(self.dates(visit), (utc(1), utc(2)))
 
-    def test_extend_stop_end_to_a_day_ahead_leaves_the_visit(self, _now):
-        # June 3 has not begun at 05:00Z on June 2: the stop's span saves, the visit stays June 1.
+    def test_extend_stop_end_to_a_day_ahead_extends_the_visit(self, _now):
+        # June 3 has not begun at 05:00Z on June 2, but the stay has: its visit ends with the stop.
         visit = self.mark()
         self.edit(span_end_index=3)
-        self.stop.refresh_from_db()
-        self.assertEqual(self.stop.span_end_index, 3)
-        self.assertEqual(self.dates(visit), (utc(1), utc(1)))
+        self.assertEqual(self.dates(visit), (utc(1), utc(3)))
 
     def test_moving_a_stop_keeps_its_visit_length(self, now):
         now.return_value = utc(4, 5)

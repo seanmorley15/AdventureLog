@@ -391,6 +391,23 @@ export function tripVisitState(
 }
 
 /**
+ * A location's status in words: "Visited" when you went (on a trip, on one of its visits), "Visited
+ * by {names}" when only others on the trip did, else "Not visited". ``t`` is svelte-i18n's ``$t``.
+ */
+export function locationVisitLabel(
+	location: Pick<Location, 'trip_visit' | 'is_visited'>,
+	t: (key: string, options?: { values: Record<string, string> }) => string
+): string {
+	const trip = tripVisitState(location);
+	if (trip ? trip.you : location.is_visited) return t('adventures.visited');
+	if (!trip?.anyone) return t('adventures.not_visited');
+	const names = trip.others.map((person) => person.name).join(', ');
+	return names
+		? t('itinerary.visited_by', { values: { names } })
+		: t('itinerary.visited_by_others');
+}
+
+/**
  * A stop's badge: ``visited`` when the trip's visits here include you, else ``visited_by_others``.
  * Without a ``trip_visit`` it reads the stop's own visit (``visitStatus``).
  */

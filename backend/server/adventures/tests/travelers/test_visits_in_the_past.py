@@ -1,4 +1,4 @@
-"""A visit records a day that has happened: today or earlier, by the visit's own time zone."""
+"""A visit starts today or earlier, by its own time zone; it may end later."""
 from datetime import datetime, timedelta, timezone as dt_timezone
 from unittest import mock
 
@@ -44,6 +44,43 @@ class VisitsInThePastTests(TravelerTestBase):
 
         self.assertEqual((moved.status_code, moved.data.get('code')), (400, 'visit_in_future'))
         self.assertEqual(noted.status_code, 200, noted.data)
+
+    def test_a_stay_under_way_can_end_later_but_not_start_later(self, _now):
+        response = self.add('2026-12-10T00:00:00Z', end='2026-12-12T00:00:00Z')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertTrue(response.data['you_went'])
+
+        moved = self.client.patch(f"/api/visits/{response.data['id']}/", {
+            'start_date': '2026-12-12T00:00:00Z',
+        }, format='json')
+        self.assertEqual((moved.status_code, moved.data.get('code')), (400, 'visit_in_future'))
+
+    def test_a_visit_already_in_the_future_can_move_to_another_future_date(self, _now):
+        # Saved before visits had to start by today.
+        later = datetime(2026, 12, 20, tzinfo=dt_timezone.utc)
+        visit = self.visit([self.owner], start=later, end_date=later)
+        self.as_user(self.owner)
+        moves = (
+            (f'/api/visits/{visit.id}/', lambda dates: dates, 22),
+            (f'/api/locations/{self.hut.id}/', lambda dates: {'visits': [{'id': str(visit.id), **dates}]}, 24),
+        )
+        for url, body, day in moves:
+            with self.subTest(url=url):
+                date = f'2026-12-{day}T00:00:00Z'
+                response = self.client.patch(url, body({'start_date': date, 'end_date': date}), format='json')
+                self.assertEqual(response.status_code, 200, response.data)
+                visit.refresh_from_db()
+                self.assertEqual(visit.start_date.day, day)
+
+    def test_a_note_on_a_future_visit_with_no_zone_saves_with_the_forms_zone(self, _now):
+        later = datetime(2026, 12, 20, tzinfo=dt_timezone.utc)
+        visit = self.visit([self.owner], start=later, end_date=later)
+        self.as_user(self.owner)
+        response = self.client.patch(f'/api/visits/{visit.id}/', {
+            'start_date': '2026-12-20T00:00:00Z', 'end_date': '2026-12-20T00:00:00Z',
+            'timezone': 'Europe/Paris', 'notes': 'Book the hut',
+        }, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
 
     def test_mark_visited_on_a_future_day_is_refused(self, _now):
         self.trip.start_date = (NOW + timedelta(days=5)).date()
