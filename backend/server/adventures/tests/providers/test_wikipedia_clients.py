@@ -25,7 +25,7 @@ class FetchSummaryTests(SimpleTestCase):
         with patch('core.http.get') as get:
             result = fetch_summary('   ')
 
-        self.assertEqual(result.error, 'Missing query')
+        self.assertEqual(result.error, 'Missing title')
         get.assert_not_called()
 
     def test_returns_the_extract_and_encodes_the_title_and_language(self):
@@ -48,21 +48,15 @@ class FetchSummaryTests(SimpleTestCase):
                 self.assertEqual(result.data, LONG_EXTRACT.strip())
                 self.assertTrue(get.call_args.args[0].startswith(f'https://{host}.wikipedia.org/'))
 
-    def test_falls_back_to_the_part_before_the_first_comma(self):
-        responses = [_response(status=404), _response(payload={'extract': LONG_EXTRACT})]
-        with patch('core.http.get', side_effect=responses) as get:
-            result = fetch_summary('Paris, France')
+    def test_only_the_article_of_that_very_title(self):
+        with patch('core.http.get', return_value=_response(status=404)) as get:
+            self.assertIsNone(fetch_summary('Paris, France').data)
+        get.assert_called_once()
 
-        self.assertEqual(result.data, LONG_EXTRACT.strip())
-        self.assertTrue(get.call_args.args[0].endswith('/Paris'))
-
-    def test_disambiguation_and_short_extracts_are_skipped(self):
-        responses = [
-            _response(payload={'type': 'disambiguation', 'extract': LONG_EXTRACT}),
-            _response(payload={'extract': 'Too short.'}),
-        ]
-        with patch('core.http.get', side_effect=responses):
-            result = fetch_summary('Paris, France')
+    def test_a_page_that_lists_meanings_is_skipped(self):
+        page = {'type': 'disambiguation', 'extract': LONG_EXTRACT}
+        with patch('core.http.get', return_value=_response(payload=page)):
+            result = fetch_summary('Paris')
 
         self.assertIsNone(result.data)
         self.assertIsNone(result.error)

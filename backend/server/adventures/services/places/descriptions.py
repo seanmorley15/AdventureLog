@@ -29,6 +29,9 @@ ON_THE_SPOT_M = 150
 # Except about these: a hotel named like the square it is on would get the photo of the square.
 NO_SIGHTS = {
     *(kind for key in ('food', 'nightlife', 'lodging') for _, kinds in CATEGORIES[key].osm_selectors for kind in kinds.split('|')),
+    *(kind for key in ('food', 'nightlife', 'lodging') for kind in CATEGORIES[key].google_types), 'food',
+    # What Google calls shops and stops, which are named after what they are at.
+    'store', 'transit_station', 'train_station', 'subway_station', 'light_rail_station', 'bus_stop',
     'chalet', 'apartment', 'alpine_hut', 'wilderness_hut', 'caravan_site', 'biergarten', 'food_court', 'ice_cream',
     'parking', 'fuel', 'charging_station', 'bank', 'pharmacy', 'taxi', 'bus_station', 'bicycle_rental', 'toilets',
 }
@@ -42,22 +45,13 @@ def add_section(text: Optional[str], heading: str, more: Optional[str]) -> Optio
     return '\n\n'.join(filter(None, (text, more and f'### {heading}\n\n{more}'))) or None
 
 
-def add_background(place: Place, name: str, language: Optional[str]) -> None:
-    """
-    Add Wikipedia's summary to a place whose description is short or missing.
-
-    Only an article of that very name counts: nobody asked for this text, or sees it before it is shown.
-    """
-    if len(place.description or '') >= LONG_ENOUGH:
-        return
-    summary = wikipedia.fetch_summary(name or place.name or '', language=language).data
-    if summary:
-        place.description = add_section(place.description, 'Background', summary)
-        place.description_source = '+'.join(filter(None, (place.description_source, 'wikipedia')))
-
-
 def add_article(place: Place, language: Optional[str]) -> None:
-    """Add the summary of the place's own Wikipedia article, in the reader's language or else in English."""
+    """
+    Add the summary of the place's own Wikipedia article, in the reader's language or else in English.
+
+    ``link_article`` and ``enrich.add_facts`` tell which article that is.
+    """
+    place.description_source = place.source if place.description else None
     articles = place.articles
     # With an item, the article must be the item's: the map may name that of the person it is named after.
     if not place.wikidata and place.wikipedia:
@@ -66,12 +60,10 @@ def add_article(place: Place, language: Optional[str]) -> None:
     site = _site_language(language).split('-')[0]
     if site not in articles:
         site = 'en'
-    summary = site in articles and wikipedia.fetch_summary(articles[site], site, exact=True).data
+    summary = site in articles and wikipedia.fetch_summary(articles[site], site).data
     if summary:
-        place.description_source = 'osm+wikipedia' if place.description else 'wikipedia'
+        place.description_source = f'{place.source}+wikipedia' if place.description else 'wikipedia'
         place.description = add_section(place.description, 'Background', summary) if place.description else summary
-    else:
-        place.description_source = 'osm' if place.description else None
 
 
 def article(name: str, language: Optional[str]) -> Optional[Dict[str, Any]]:

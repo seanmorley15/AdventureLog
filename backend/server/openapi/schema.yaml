@@ -10997,13 +10997,6 @@ paths:
         description: Language for names and text, e.g. `de`. Defaults to the signed-in
           user's interface language (`X-AdventureLog-Locale`, then `Accept-Language`).
       - in: query
-        name: name
-        schema:
-          type: string
-          minLength: 1
-          default: ''
-        description: 'With `place_id`: finds a description when the provider has none.'
-      - in: query
         name: osm_id
         schema:
           type: string

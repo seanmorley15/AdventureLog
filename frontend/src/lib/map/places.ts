@@ -94,7 +94,7 @@ export async function searchPlaces(
 
 async function fetchPlaceDetails(place: PlaceSearchResult): Promise<Record<string, unknown>> {
 	const params = new URLSearchParams(
-		place.place_id ? { place_id: place.place_id, name: place.name } : { osm_id: place.osm_id ?? '' }
+		place.place_id ? { place_id: place.place_id } : { osm_id: place.osm_id ?? '' }
 	);
 	const response = await fetch(`/api/places/details/?${params}`);
 	const details = await response.json();

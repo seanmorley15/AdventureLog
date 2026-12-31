@@ -123,10 +123,10 @@ class PlacesViewLanguageTests(TestCase):
     def test_details_forwards_ui_locale(self, mock_details):
         mock_details.return_value = Place(description='A place')
         response = self.client.get(
-            '/api/places/details/', {'place_id': 'abc', 'name': 'Tokyo'}, HTTP_X_ADVENTURELOG_LOCALE='ja'
+            '/api/places/details/', {'place_id': 'abc'}, HTTP_X_ADVENTURELOG_LOCALE='ja'
         )
         self.assertEqual(response.status_code, 200)
-        mock_details.assert_called_once_with('abc', 'Tokyo', 'ja', osm_id=None)
+        mock_details.assert_called_once_with('abc', language='ja', osm_id=None)
 
     @patch('adventures.services.places.engine.details')
     def test_details_explicit_lang_wins(self, mock_details):
@@ -134,7 +134,7 @@ class PlacesViewLanguageTests(TestCase):
         self.client.get(
             '/api/places/details/', {'place_id': 'abc', 'lang': 'de'}, HTTP_X_ADVENTURELOG_LOCALE='ja'
         )
-        mock_details.assert_called_once_with('abc', '', 'de', osm_id=None)
+        mock_details.assert_called_once_with('abc', language='de', osm_id=None)
 
     @patch('adventures.services.places.engine.locate')
     def test_reverse_forwards_ui_locale(self, mock_reverse):
@@ -166,5 +166,5 @@ class QuickAddLanguageTests(SimpleTestCase):
     def test_details_are_looked_up_in_the_language(self, mock_details):
         mock_details.return_value = Place(description='A place')
 
-        self.assertEqual(lookup_details({'place_id': 'abc'}, 'Tokyo', 'ja').description, 'A place')
-        mock_details.assert_called_once_with('abc', 'Tokyo', 'ja')
+        self.assertEqual(lookup_details({'place_id': 'abc'}, 'ja').description, 'A place')
+        mock_details.assert_called_once_with('abc', 'ja')

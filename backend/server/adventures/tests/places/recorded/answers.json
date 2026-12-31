@@ -1484,7 +1484,7 @@
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
@@ -1500,11 +1500,11 @@
    "description": "### About\n\nFormer royal palace.\n\n### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
    "formatted_address": null,
    "types": [
-    "hotel"
+    "museum"
    ],
    "rating": null,
    "review_count": null,
-   "website": null,
+   "website": "https://www.louvre.fr/",
    "phone_number": null,
    "google_maps_url": null,
    "opening_hours": null,
@@ -1515,10 +1515,45 @@
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
+    ]
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "colimit": "max",
+     "format": "json",
+     "generator": "geosearch",
+     "ggscoord": "48.8606|2.3376",
+     "ggslimit": 500,
+     "ggsradius": 1000,
+     "origin": "*",
+     "ppprop": "wikibase_item|disambiguation",
+     "prop": "coordinates|pageprops"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     5
+    ]
+   },
+   {
+    "request": "POST https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "wbgetentities",
+     "format": "json",
+     "ids": "Q19675",
+     "props": "claims|sitelinks"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
     ]
    },
    {
@@ -1532,6 +1567,80 @@
   ]
  },
  "details_google_without_wikipedia": {
+  "status": 200,
+  "body": {
+   "photo_credits": {},
+   "name": "Louvre Museum",
+   "description": "### About\n\nFormer royal palace.",
+   "formatted_address": null,
+   "types": [
+    "museum"
+   ],
+   "rating": null,
+   "review_count": null,
+   "website": "https://www.louvre.fr/",
+   "phone_number": null,
+   "google_maps_url": null,
+   "opening_hours": null,
+   "photos": [],
+   "source": "google",
+   "provider_used": "google"
+  },
+  "requests": [
+   {
+    "request": "GET https://places.googleapis.com/v1/places/gLouvre",
+    "fields": "009f1907",
+    "timeout": [
+     2,
+     6
+    ]
+   },
+   {
+    "request": "GET https://en.wikipedia.org/w/api.php",
+    "sent": {
+     "action": "query",
+     "colimit": "max",
+     "format": "json",
+     "generator": "geosearch",
+     "ggscoord": "48.8606|2.3376",
+     "ggslimit": 500,
+     "ggsradius": 1000,
+     "origin": "*",
+     "ppprop": "wikibase_item|disambiguation",
+     "prop": "coordinates|pageprops"
+    },
+    "language": "en",
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     5
+    ]
+   },
+   {
+    "request": "POST https://www.wikidata.org/w/api.php",
+    "sent": {
+     "action": "wbgetentities",
+     "format": "json",
+     "ids": "Q19675",
+     "props": "claims|sitelinks"
+    },
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     4
+    ]
+   },
+   {
+    "request": "GET https://en.wikipedia.org/api/rest_v1/page/summary/Louvre%20Museum",
+    "our_user_agent": true,
+    "timeout": [
+     2,
+     5
+    ]
+   }
+  ]
+ },
+ "details_google_hotel": {
   "status": 200,
   "body": {
    "photo_credits": {},
@@ -1554,84 +1663,67 @@
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
     ]
-   },
+   }
+  ]
+ },
+ "details_google_station": {
+  "status": 200,
+  "body": {
+   "photo_credits": {},
+   "name": "Louvre Museum",
+   "description": "### About\n\nFormer royal palace.",
+   "formatted_address": null,
+   "types": [
+    "subway_station",
+    "transit_station"
+   ],
+   "rating": null,
+   "review_count": null,
+   "website": null,
+   "phone_number": null,
+   "google_maps_url": null,
+   "opening_hours": null,
+   "photos": [],
+   "source": "google",
+   "provider_used": "google"
+  },
+  "requests": [
    {
-    "request": "GET https://en.wikipedia.org/api/rest_v1/page/summary/Louvre%20Museum",
-    "our_user_agent": true,
+    "request": "GET https://places.googleapis.com/v1/places/gLouvre",
+    "fields": "009f1907",
     "timeout": [
      2,
-     5
+     6
     ]
    }
   ]
  },
  "details_no_google": {
-  "status": 200,
+  "status": 502,
   "body": {
-   "photo_credits": {},
-   "name": null,
-   "description": "### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
-   "formatted_address": null,
-   "types": [],
-   "rating": null,
-   "review_count": null,
-   "website": null,
-   "phone_number": null,
-   "google_maps_url": null,
-   "opening_hours": null,
-   "photos": [],
-   "source": "wikipedia",
-   "provider_used": "wikipedia"
+   "detail": "Unable to enrich place description",
+   "code": "upstream_error"
   },
-  "requests": [
-   {
-    "request": "GET https://en.wikipedia.org/api/rest_v1/page/summary/Louvre%20Museum",
-    "our_user_agent": true,
-    "timeout": [
-     2,
-     5
-    ]
-   }
-  ]
+  "requests": []
  },
  "details_google_down": {
-  "status": 200,
+  "status": 502,
   "body": {
-   "photo_credits": {},
-   "name": null,
-   "description": "### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
-   "formatted_address": null,
-   "types": [],
-   "rating": null,
-   "review_count": null,
-   "website": null,
-   "phone_number": null,
-   "google_maps_url": null,
-   "opening_hours": null,
-   "photos": [],
-   "source": "wikipedia",
-   "provider_used": "wikipedia"
+   "detail": "Unable to enrich place description",
+   "code": "upstream_error"
   },
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
-    ]
-   },
-   {
-    "request": "GET https://en.wikipedia.org/api/rest_v1/page/summary/Louvre%20Museum",
-    "our_user_agent": true,
-    "timeout": [
-     2,
-     5
     ]
    }
   ]
@@ -1645,18 +1737,10 @@
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
-    ]
-   },
-   {
-    "request": "GET https://en.wikipedia.org/api/rest_v1/page/summary/Louvre%20Museum",
-    "our_user_agent": true,
-    "timeout": [
-     2,
-     5
     ]
    }
   ]
@@ -7962,7 +8046,7 @@
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
@@ -8014,7 +8098,7 @@
    },
    {
     "request": "GET https://places.googleapis.com/v1/places/gWeak",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
@@ -8052,7 +8136,7 @@
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
@@ -8342,7 +8426,7 @@
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
@@ -8489,7 +8573,7 @@
   "body": {
    "id": "<uuid>",
    "name": "Louvre Museum",
-   "description": "### About\n\nFormer royal palace.\n\n### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+   "description": "### About\n\nFormer royal palace.",
    "rating": null,
    "rating_summary": {
     "average": null,
@@ -8588,18 +8672,10 @@
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
-    ]
-   },
-   {
-    "request": "GET https://en.wikipedia.org/api/rest_v1/page/summary/Louvre%20Museum",
-    "our_user_agent": true,
-    "timeout": [
-     2,
-     5
     ]
    },
    {
@@ -8621,7 +8697,7 @@
   "body": {
    "id": "<uuid>",
    "name": "Louvre Museum",
-   "description": "### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+   "description": null,
    "rating": null,
    "rating_summary": {
     "average": null,
@@ -8720,18 +8796,10 @@
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
-    ]
-   },
-   {
-    "request": "GET https://en.wikipedia.org/api/rest_v1/page/summary/Louvre%20Museum",
-    "our_user_agent": true,
-    "timeout": [
-     2,
-     5
     ]
    },
    {
@@ -8839,18 +8907,10 @@
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
-    ]
-   },
-   {
-    "request": "GET https://en.wikipedia.org/api/rest_v1/page/summary/Louvre%20Museum",
-    "our_user_agent": true,
-    "timeout": [
-     2,
-     5
     ]
    },
    {
@@ -9003,7 +9063,7 @@
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
@@ -9150,7 +9210,7 @@
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
@@ -9185,7 +9245,7 @@
    "id": "<uuid>",
    "user": "<uuid>",
    "name": "Louvre Museum",
-   "description": "### About\n\nFormer royal palace.\n\n### Background\n\nThe Louvre is a national art museum in Paris, France, and one of the most famous museums in the world. It is located on the Right Bank of the Seine and holds the Mona Lisa and the Venus de Milo.",
+   "description": "### About\n\nFormer royal palace.",
    "rating": null,
    "link": null,
    "check_in": null,
@@ -9221,18 +9281,10 @@
    },
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
-    ]
-   },
-   {
-    "request": "GET https://en.wikipedia.org/api/rest_v1/page/summary/Louvre%20Museum",
-    "our_user_agent": true,
-    "timeout": [
-     2,
-     5
     ]
    }
   ]
@@ -10243,7 +10295,7 @@
   "requests": [
    {
     "request": "GET https://places.googleapis.com/v1/places/gLouvre",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6
@@ -10273,7 +10325,7 @@
    },
    {
     "request": "GET https://places.googleapis.com/v1/places/gWeak",
-    "fields": "d1abcbd2",
+    "fields": "009f1907",
     "timeout": [
      2,
      6

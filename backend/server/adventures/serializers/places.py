@@ -91,9 +91,6 @@ class PlaceDetailsQuerySerializer(LanguageQuerySerializer):
         OSM_ID, required=False,
         help_text='An `osm_id` from a search result, e.g. `way/5013364`.',
     )
-    name = serializers.CharField(
-        required=False, default='', help_text='With `place_id`: finds a description when the provider has none.',
-    )
 
     def validate(self, attrs):
         if bool(attrs.get('place_id')) == bool(attrs.get('osm_id')):

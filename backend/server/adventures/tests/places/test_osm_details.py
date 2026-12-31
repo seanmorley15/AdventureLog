@@ -35,7 +35,7 @@ class OsmDetailsTests(APITestCase):
         self.item = self.enterContext(patch('adventures.providers.wikipedia.fetch_item', return_value=None))
         self.summary = self.enterContext(patch(
             'adventures.providers.wikipedia.fetch_summary',
-            side_effect=lambda title, site, exact: ProviderResult(data=f'{site}: {title}'),
+            side_effect=lambda title, site: ProviderResult(data=f'{site}: {title}'),
         ))
 
     def found(self, tags):

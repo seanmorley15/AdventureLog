@@ -8,7 +8,7 @@ import re
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
-from typing import Optional, Tuple, Union
+from typing import Dict, Optional, Tuple, Union
 
 import qrcode
 from django.db.models import Prefetch
@@ -126,26 +126,25 @@ def _open_image_field(image_field) -> Optional[PILImage.Image]:
         return None
 
 
-def _location_hero_image(location: Location) -> Optional[PILImage.Image]:
+def _location_hero_image(location: Location) -> Tuple[Optional[PILImage.Image], Optional[Dict[str, str]]]:
+    """The photo to show, and whom to name with it if its license asks for that."""
     images = sorted(location.images.all(), key=lambda img: (not img.is_primary,))
-    if not images:
-        return None
     for img in images:
         if img.image:
             opened = _open_image_field(img.image)
             if opened:
-                return opened
-    return None
+                return opened, img.credit
+    return None, None
 
 
-def _collection_hero_image(collection: Collection) -> Optional[PILImage.Image]:
+def _collection_hero_image(collection: Collection) -> Tuple[Optional[PILImage.Image], Optional[Dict[str, str]]]:
     if collection.primary_image and collection.primary_image.image:
-        return _open_image_field(collection.primary_image.image)
+        return _open_image_field(collection.primary_image.image), collection.primary_image.credit
     for loc in collection.locations.all():
-        hero = _location_hero_image(loc)
+        hero, credit = _location_hero_image(loc)
         if hero:
-            return hero
-    return None
+            return hero, credit
+    return None, None
 
 
 def _cover_crop(img: PILImage.Image, width: int, height: int) -> PILImage.Image:
@@ -218,6 +217,7 @@ def _draw_footer(
     public_url: str,
     padding: int,
     qr_size: int,
+    credit: Optional[Dict[str, str]] = None,
 ) -> None:
     draw = ImageDraw.Draw(canvas)
     brand_font = _load_font(28, bold=True)
@@ -228,6 +228,13 @@ def _draw_footer(
     draw.text((padding, footer_y + 8), 'AdventureLog', font=brand_font, fill=COLOR_WHITE)
     if username:
         draw.text((padding, footer_y + 40), f'@{username}', font=user_font, fill=COLOR_WHITE)
+
+    if credit:
+        credit_font = _load_font(16)
+        license = f", {credit['license']}, cropped"
+        room = width - 2 * padding - qr_size - 24 - _text_width(draw, license, credit_font)
+        text = _truncate_to_width(draw, f"Photo: {credit['author'] or 'Wikimedia Commons'}", credit_font, room) + license
+        draw.text((padding, footer_y + qr_size - 22), text, font=credit_font, fill=COLOR_WHITE)
 
     qr = _make_qr(public_url, qr_size)
     canvas.paste(qr, (width - padding - qr_size, footer_y))
@@ -244,6 +251,7 @@ def _compose_card(
     username: str,
     public_url: str,
     highlights: Optional[list[str]] = None,
+    credit: Optional[Dict[str, str]] = None,
 ) -> bytes:
     padding = max(48, width // 22)
     if hero:
@@ -289,7 +297,7 @@ def _compose_card(
         y -= line_h + 12
         draw.text((padding, y), text, font=font, fill=color)
 
-    _draw_footer(canvas, width, height, username, public_url, padding, qr_size)
+    _draw_footer(canvas, width, height, username, public_url, padding, qr_size, credit)
 
     buf = io.BytesIO()
     canvas.save(buf, format='PNG', optimize=True)
@@ -335,7 +343,7 @@ def _location_visit_range(location: Location) -> str:
 
 def build_location_share_image(location: Location, aspect: str, public_url: str, requester=None) -> bytes:
     width, height = aspect_dimensions(aspect)
-    hero = _location_hero_image(location)
+    hero, credit = _location_hero_image(location)
     place = _location_place_name(location)
     visit_range = _location_visit_range(location)
 
@@ -357,6 +365,7 @@ def build_location_share_image(location: Location, aspect: str, public_url: str,
         width=width,
         height=height,
         hero=hero,
+        credit=credit,
         title=location.name,
         subtitle=subtitle,
         stats=stats,
@@ -367,7 +376,7 @@ def build_location_share_image(location: Location, aspect: str, public_url: str,
 
 def build_collection_share_image(collection: Collection, aspect: str, public_url: str) -> bytes:
     width, height = aspect_dimensions(aspect)
-    hero = _collection_hero_image(collection)
+    hero, credit = _collection_hero_image(collection)
     date_range = _format_date_range(collection.start_date, collection.end_date)
     loc_count = collection.locations.count()
     loc_label = 'location' if loc_count == 1 else 'locations'
@@ -384,6 +393,7 @@ def build_collection_share_image(collection: Collection, aspect: str, public_url
         width=width,
         height=height,
         hero=hero,
+        credit=credit,
         title=collection.name,
         subtitle=subtitle,
         stats=stats,

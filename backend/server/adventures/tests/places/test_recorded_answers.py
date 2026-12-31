@@ -86,7 +86,7 @@ def search(q, **params):
 
 
 def details(**params):
-    return ('get', '/api/places/details/', {'place_id': 'gLouvre', 'name': 'Louvre Museum', **params})
+    return ('get', '/api/places/details/', {'place_id': 'gLouvre', **params})
 
 
 def reverse(**params):
@@ -128,10 +128,13 @@ CASES = {
     'search_google_timeout': (search('louvre'), True, {'google_search': 'timeout'}),
     'search_all_down': (search('louvre'), True, ALL_DOWN),
     'details_google_enough': (details(), True, {}),
-    'details_google_and_wikipedia': (details(lang='de'), True, {'google_details': 'google_details_short'}),
+    'details_google_and_wikipedia': (details(lang='de'), True, {'google_details': 'google_details_brief'}),
     'details_google_without_wikipedia': (
-        details(), True, {'google_details': 'google_details_short', 'wikipedia': 404}
+        details(), True, {'google_details': 'google_details_brief', 'wikipedia': 404}
     ),
+    # A hotel or a station may be called like the sight next to it.
+    'details_google_hotel': (details(), True, {'google_details': 'google_details_short'}),
+    'details_google_station': (details(), True, {'google_details': 'google_details_station'}),
     'details_no_google': (details(), False, {}),
     'details_google_down': (details(), True, {'google_details': 500}),
     'details_all_down': (details(), True, ALL_DOWN),
@@ -304,7 +307,7 @@ class Network:
             service = 'google_at'
         # Wikipedia has one address for searching, reading a page and finding its picture.
         elif service == 'wiki':
-            kind = 'search' if 'list' in sent else 'images' if 'pageimages' in sent['prop'] else 'page'
+            kind = 'near' if sent.get('generator') == 'geosearch' else 'search' if 'list' in sent else 'images' if 'pageimages' in sent['prop'] else 'page'
             service = f'wiki_{kind}'
         elif service == 'wikidata':
             # One country or region is looked up in one Wikipedia, and many places in all.

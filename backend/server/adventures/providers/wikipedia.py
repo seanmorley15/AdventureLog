@@ -22,11 +22,11 @@ WIKIPEDIA_SUMMARY_CACHE_PREFIX = 'wikipedia_summary_v1'
 WIKIPEDIA_SUMMARY_CACHE_TIMEOUT = getattr(settings, 'WIKIPEDIA_SUMMARY_CACHE_TIMEOUT', 60 * 60 * 24 * 7)
 
 
-def fetch_summary(query: str, language: str = "en", exact: bool = False) -> ProviderResult[Optional[str]]:
-    """The first paragraph of an article. ``exact`` never takes "Springfield" for "Springfield, Illinois"."""
-    normalized_query = (query or "").strip()
-    if not normalized_query:
-        return ProviderResult(error="Missing query")
+def fetch_summary(title: str, language: str = "en") -> ProviderResult[Optional[str]]:
+    """The first paragraph of the article with exactly this title."""
+    title = (title or "").strip()
+    if not title:
+        return ProviderResult(error="Missing title")
 
     # Wikipedia hosts only accept a primary subtag ("en", not "en-US" or "pt_BR").
     normalized_language = (
@@ -34,13 +34,13 @@ def fetch_summary(query: str, language: str = "en", exact: bool = False) -> Prov
     )
 
     def fetch() -> Optional[str]:
-        return _fetch_summary_uncached(normalized_query, normalized_language, exact)
+        return _fetch_summary_uncached(title, normalized_language)
 
     cached = get_or_fetch_cached(
         WIKIPEDIA_SUMMARY_CACHE_PREFIX,
         normalized_language,
         # Two articles may differ only in letter case, which other keys ignore.
-        endpoint_cache_key(normalized_query) if exact else normalized_query,
+        endpoint_cache_key(title),
         fetch_fn=fetch,
         timeout=WIKIPEDIA_SUMMARY_CACHE_TIMEOUT,
     )
@@ -49,36 +49,21 @@ def fetch_summary(query: str, language: str = "en", exact: bool = False) -> Prov
     return ProviderResult(data=None)
 
 
-def _fetch_summary_uncached(query: str, language: str, exact: bool) -> Optional[str]:
-    candidates = [query]
-    if "," in query and not exact:
-        head = query.split(",")[0].strip()
-        if head and head not in candidates:
-            candidates.append(head)
-
-    for candidate in candidates:
-        try:
-            encoded_query = quote(candidate, safe="")
-            url = f"https://{language}.wikipedia.org/api/rest_v1/page/summary/{encoded_query}"
-            response = http.get(
-                url,
-                headers={"User-Agent": settings.EXTERNAL_USER_AGENT},
-                timeout=(2, 5),
-            )
-            if response.status_code != 200:
-                continue
-
-            data = response.json() or {}
-            if data.get("type") == "disambiguation":
-                continue
-
-            extract = (data.get("extract") or "").strip()
-            if extract and (exact or len(extract) >= 120):
-                return extract
-        except requests.exceptions.RequestException:
-            continue
-
-    return None
+def _fetch_summary_uncached(title: str, language: str) -> Optional[str]:
+    try:
+        response = http.get(
+            f"https://{language}.wikipedia.org/api/rest_v1/page/summary/{quote(title, safe='')}",
+            headers={"User-Agent": settings.EXTERNAL_USER_AGENT},
+            timeout=(2, 5),
+        )
+        data = response.json() or {}
+    except requests.exceptions.RequestException:
+        return None
+    if response.status_code != 200:
+        return None
+    if data.get("type") == "disambiguation":
+        return None
+    return (data.get("extract") or "").strip() or None
 
 
 def _action_api(language: str, **params) -> Dict:

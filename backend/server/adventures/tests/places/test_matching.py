@@ -33,6 +33,14 @@ class MergeTests(SimpleTestCase):
         other = place('Bakery', 48.0, 2.0, source='osm')
         self.assertEqual(len(merge([g, far, other])), 3)
 
+    def test_two_places_of_one_source_are_not_filled_from_each_other(self):
+        church = place('Trinity Church', 48.0, 2.0, source='osm', wikidata='Q1')
+        cemetery = place('Trinity Church Cemetery', 48.0, 2.0, source='osm', commons_file='Graves.jpg')
+        again = place('Trinity church', 48.0, 2.0, source='osm', phone_number='1')
+        merged = merge([church, cemetery, again])
+        self.assertEqual([(p.name, p.commons_file, p.phone_number) for p in merged],
+                         [('Trinity Church', None, '1'), ('Trinity Church Cemetery', 'Graves.jpg', None)])
+
     def test_two_ids_are_two_places_however_alike(self):
         hotel = place('Hotel Lux', 48.0, 2.0, place_id='a')
         restaurant = place('Hotel Lux Restaurant', 48.0, 2.0, place_id='b')

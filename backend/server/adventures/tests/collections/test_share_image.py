@@ -1,11 +1,13 @@
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.test import TestCase
-from PIL import Image as PILImage
+from PIL import Image as PILImage, ImageDraw
 import io
 
-from adventures.models import Collection, Location
+from adventures.models import Collection, ContentImage, Location
 from adventures.services.exports.share_image import (
     ASPECTS,
     build_collection_share_image,
@@ -32,6 +34,28 @@ class ShareImageServiceTests(TestCase):
     def _png_size(self, png_bytes: bytes) -> tuple[int, int]:
         img = PILImage.open(io.BytesIO(png_bytes))
         return img.size
+
+    def test_a_photo_that_needs_a_credit_is_shown_with_it(self):
+        location = Location.objects.create(user=self.user, name='Louvre')
+        photo = PILImage.new('RGB', (40, 40), 'navy')
+        file = io.BytesIO()
+        photo.save(file, 'PNG')
+        image = ContentImage.objects.create(
+            user=self.user, content_object=location, image=ContentFile(file.getvalue(), 'louvre.png'),
+        )
+        self.addCleanup(image.image.delete, save=False)
+        written = []
+        draw = ImageDraw.ImageDraw.text
+        with patch.object(ImageDraw.ImageDraw, 'text', autospec=True, side_effect=lambda self, at, text, **k: (
+            written.append(text), draw(self, at, text, **k),
+        )):
+            build_location_share_image(location, 'square', 'https://example.com')
+            self.assertFalse([text for text in written if 'Photo' in text])
+            image.credit = {'author': 'Ana ' * 60, 'license': 'CC BY-SA 4.0', 'license_url': '', 'page_url': ''}
+            image.save()
+            build_location_share_image(Location.objects.get(pk=location.pk), 'square', 'https://example.com')
+        [credit] = [text for text in written if 'Photo' in text]
+        self.assertRegex(credit, r'^Photo: Ana .*\.\.\., CC BY-SA 4\.0, cropped$')
 
     def test_valid_aspect(self):
         self.assertTrue(valid_aspect('square'))

@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from adventures.services.geocoding.matching import extract_iso_code
 from adventures.services.places import descriptions
 from adventures.services.places.categories import get_category
-from adventures.services.places.enrich import enrich
+from adventures.services.places.enrich import add_facts, enrich
 from adventures.services.places.matching import (
     coordinates, distance_from, is_named, merge, namesake, normalize_name, without_repeats,
 )
@@ -280,13 +280,12 @@ def locate(
 
 
 def details(
-    place_id: Optional[str] = None, name: str = '', language: Optional[str] = None, osm_id: Optional[str] = None
+    place_id: Optional[str] = None, language: Optional[str] = None, osm_id: Optional[str] = None
 ) -> Optional[Place]:
     """
     What is known about one place, or None, given one of its ids.
 
-    With an ``osm_id`` its own Wikipedia article describes it, if it has one. A ``place_id`` does not
-    tell which article that is: ``name`` finds it.
+    Its own Wikipedia article describes it, if it has one and its source says little.
     """
     if osm_id:
         [source] = active_sources('osm')
@@ -296,10 +295,12 @@ def details(
             enrich([place])
             descriptions.add_article(place, language)
         return place
-    known = next(filter(None, (source.details(place_id) for source in active_sources())), None)
-    place = known or Place()
-    descriptions.add_background(place, name, language)
-    return place if known or place.description else None
+    place = next(filter(None, (source.details(place_id) for source in active_sources())), None)
+    if place and len(place.description or '') < descriptions.LONG_ENOUGH:
+        descriptions.link_article(place)
+        add_facts([place])
+        descriptions.add_article(place, language)
+    return place
 
 
 def describe(

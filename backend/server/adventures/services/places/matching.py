@@ -68,7 +68,12 @@ def same_place(a: Place, b: Place) -> bool:
     if a.wikidata and b.wikidata and not (a.place_id or b.place_id):
         # The map can have one place in parts: every stretch of a street, a market and its halls.
         return a.wikidata == b.wikidata and away < LARGE_PLACE_KM
-    return away < SAME_PLACE_KM and names_match(a.name, b.name)
+    if away >= SAME_PLACE_KM:
+        return False
+    if set(a.sources) & set(b.sources):
+        # One source lists a church and its cemetery as two places, and they are.
+        return normalize_name(a.name) == normalize_name(b.name) != ''
+    return names_match(a.name, b.name)
 
 
 def merge(places: List[Place]) -> List[Place]:

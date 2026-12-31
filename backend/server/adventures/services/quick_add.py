@@ -86,14 +86,14 @@ def resolve_quick_add_collection(collection_id, can_add: Callable[[Collection], 
     return collection
 
 
-def lookup_details(payload, name, language) -> Place:
+def lookup_details(payload, language) -> Place:
     """What the place sources know about the place picked, empty when it came without an id or nothing is known."""
     place_id = str(payload.get("place_id") or "").strip()
     osm_id = str(payload.get("osm_id") or "").strip()
     found = None
     try:
         if place_id:
-            found = engine.details(place_id, name, language)
+            found = engine.details(place_id, language)
         elif osm_id and not payload.get("description"):  # the apps send one when they looked it up
             found = engine.details(osm_id=osm_id, language=language)
     except Exception:
@@ -346,7 +346,7 @@ def prepare_location_quick_add(user, payload, can_add_to_collection, language=No
         'You do not have permission to add this location to the selected collection.',
     )
 
-    details = lookup_details(payload, name, language)
+    details = lookup_details(payload, language)
     reverse_data = lookup_reverse_geocode(user, latitude, longitude, language=language)
 
     location_label = resolve_quick_add_location_label(payload, reverse_data, details)
@@ -389,7 +389,7 @@ def prepare_lodging_quick_add(user, payload, can_add_to_collection, language=Non
     )
 
     reverse_data = lookup_reverse_geocode(user, latitude, longitude, language=language)
-    details = lookup_details(payload, name, language)
+    details = lookup_details(payload, language)
 
     location_label = resolve_quick_add_location_label(payload, reverse_data, details, exact=True)
 

@@ -123,3 +123,21 @@ class OsmCacheTests(SimpleTestCase):
             'http://overpass:8080/custom/api/interpreter',
             'http://overpass:8080/Custom/api/interpreter',
         ])
+
+
+@override_settings(CACHES=LOCMEM)
+class NominatimTurnTests(SimpleTestCase):
+    """OpenStreetMap allows one request a second from everyone on this server together."""
+
+    def waits(self, address):
+        cache.clear()
+        with patch.object(nominatim.http, 'get', return_value=ok([])), patch.object(nominatim, 'time') as clock, \
+                self.settings(NOMINATIM_BASE_URL=address):
+            clock.time.side_effect = [100.2, 100.7, 101.0]
+            nominatim.search_places('Prague')
+            nominatim.search_places('Brno')
+        return [round(call.args[0], 1) for call in clock.sleep.call_args_list]
+
+    def test_only_the_public_server_is_asked_once_a_second(self):
+        self.assertEqual(self.waits(''), [0.3])
+        self.assertEqual(self.waits('http://nominatim:8080'), [])

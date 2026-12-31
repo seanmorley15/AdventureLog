@@ -265,7 +265,11 @@
      "text": "A third long review that must not appear in the description."
     }
    }
-  ]
+  ],
+  "location": {
+   "latitude": 48.8606,
+   "longitude": 2.3376
+  }
  },
  "google_details_short": {
   "id": "gLouvre",
@@ -277,6 +281,43 @@
   ],
   "editorialSummary": {
    "text": "Former royal palace."
+  },
+  "location": {
+   "latitude": 48.8606,
+   "longitude": 2.3376
+  }
+ },
+ "google_details_brief": {
+  "id": "gLouvre",
+  "displayName": {
+   "text": "Louvre Museum"
+  },
+  "types": [
+   "museum"
+  ],
+  "editorialSummary": {
+   "text": "Former royal palace."
+  },
+  "location": {
+   "latitude": 48.8606,
+   "longitude": 2.3376
+  }
+ },
+ "google_details_station": {
+  "id": "gLouvre",
+  "displayName": {
+   "text": "Louvre Museum"
+  },
+  "types": [
+   "subway_station",
+   "transit_station"
+  ],
+  "editorialSummary": {
+   "text": "Former royal palace."
+  },
+  "location": {
+   "latitude": 48.8606,
+   "longitude": 2.3376
   }
  },
  "google_geocode": {
@@ -1975,7 +2016,11 @@
      "text": "Too short."
     }
    }
-  ]
+  ],
+  "location": {
+   "latitude": 48.8606,
+   "longitude": 2.3376
+  }
  },
  "google_search_several": {
   "places": [
@@ -2396,6 +2441,36 @@
      ]
     }
    ]
+  }
+ },
+ "wiki_near": {
+  "query": {
+   "pages": {
+    "1": {
+     "title": "Louvre Museum",
+     "coordinates": [
+      {
+       "lat": 48.8611,
+       "lon": 2.3364
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q19675"
+     }
+    },
+    "2": {
+     "title": "Louvre Pyramid",
+     "coordinates": [
+      {
+       "lat": 48.861,
+       "lon": 2.3358
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q1136486"
+     }
+    }
+   }
   }
  }
 }

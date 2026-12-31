@@ -49,6 +49,7 @@ Both use the stored world data only and make no geocoding requests. Without `--a
 | Command | What it does |
 | ------- | ------------ |
 | `backfill_image_coordinates` | Stores GPS coordinates for photos uploaded before AdventureLog read them, so they appear on maps with **Photo locations** turned on |
+| `backfill_image_credits` | Adds the photographer and license to photos from Wikimedia Commons saved before AdventureLog kept them. `--dry-run` only looks them up. |
 | `draw_map_pictures` | Draws the [map pictures](environment_variables.md#map-pictures) of everything without a photo. Needs a `MAP_PICTURE_SOURCE_URL` of your own. |
 | `image_cleanup` | Lists stored files that no location or collection uses, and asks before deleting them. `--dry-run` only lists them. |
 

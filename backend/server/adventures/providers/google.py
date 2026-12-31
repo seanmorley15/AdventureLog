@@ -25,7 +25,7 @@ SEARCH_FIELD_MASK = (
 )
 
 DETAILS_FIELD_MASK = (
-    "id,displayName.text,formattedAddress,editorialSummary.text,types,"
+    "id,displayName.text,formattedAddress,location,editorialSummary.text,types,"
     "rating,userRatingCount,websiteUri,nationalPhoneNumber,"
     "internationalPhoneNumber,googleMapsUri,reviews.text.text"
 )

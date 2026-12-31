@@ -43,7 +43,7 @@ test.describe('trip time zone', () => {
 		await menuEntry(day1, 'Lodging').click();
 		const stay = page.getByRole('dialog').filter({ hasText: 'New lodging' });
 		await pickPointOnMap(page, stay);
-		await stay.getByRole('button', { name: 'Continue' }).click();
+		await stay.getByRole('button', { name: 'Add details' }).click();
 		// The zone picker shows for timed stays.
 		await stay.getByText('All day', { exact: true }).click();
 		await expect(stay.getByRole('button', { name: 'Timezone' })).toContainText('Asia/Tokyo');

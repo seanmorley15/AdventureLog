@@ -20513,8 +20513,6 @@ export interface operations {
             query?: {
                 /** @description Language for names and text, e.g. `de`. Defaults to the signed-in user's interface language (`X-AdventureLog-Locale`, then `Accept-Language`). */
                 lang?: string;
-                /** @description With `place_id`: finds a description when the provider has none. */
-                name?: string;
                 /** @description An `osm_id` from a search result, e.g. `way/5013364`. */
                 osm_id?: string;
                 /** @description A `place_id` from a search result. Give this or `osm_id`. */

@@ -92,7 +92,7 @@ class PlacesViewSet(viewsets.ViewSet):
         """
         params = validated(PlaceDetailsQuerySerializer, request.query_params)
         place = engine.details(
-            params.get('place_id'), params['name'], resolve_request_language(request), osm_id=params.get('osm_id')
+            params.get('place_id'), language=resolve_request_language(request), osm_id=params.get('osm_id')
         )
         if not place:
             raise APIError(

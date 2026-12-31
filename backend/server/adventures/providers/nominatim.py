@@ -1,10 +1,12 @@
 """Nominatim, OpenStreetMap's geocoder, over HTTP: place search and reverse geocoding."""
+import time
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 import requests
 
 from django.conf import settings
+from django.core.cache import cache
 
 from core import http
 from core.cache import cached_provider, coordinate_key, endpoint_cache_key
@@ -13,6 +15,8 @@ from core.results import ProviderResult
 
 # How far around a point a search prefers what it finds.
 NEAR_DEGREES = 0.5
+PUBLIC_SERVER = 'https://nominatim.openstreetmap.org'
+MOST_WAITS = 3
 # OpenStreetMap's usage policies ask clients to cache. One setting covers every OSM lookup.
 OSM_CACHE_TIMEOUT = getattr(settings, 'OSM_CACHE_TIMEOUT', 60 * 60 * 24)
 
@@ -25,8 +29,19 @@ def _headers(language: Optional[str]) -> Dict[str, str]:
 
 
 def nominatim_url(operation: str) -> str:
-    base_url = settings.NOMINATIM_BASE_URL or 'https://nominatim.openstreetmap.org'
+    base_url = settings.NOMINATIM_BASE_URL or PUBLIC_SERVER
     return f"{base_url.rstrip('/')}/{operation}"
+
+
+def _wait_for_turn(url: str) -> None:
+    """The public server takes one request a second from everyone here together. Others are not held back."""
+    if not url.startswith(PUBLIC_SERVER):
+        return
+    for _ in range(MOST_WAITS):
+        now = time.time()
+        if cache.add(f'nominatim_turn:{int(now)}', True, 10):
+            return
+        time.sleep(1 - now % 1)
 
 
 # Names come back in the requested language, so the language is part of the key.
@@ -56,8 +71,10 @@ def search_places(
         lat, lon = near
         params["viewbox"] = f'{lon - NEAR_DEGREES},{lat - NEAR_DEGREES},{lon + NEAR_DEGREES},{lat + NEAR_DEGREES}'
 
+    url = nominatim_url('search')
+    _wait_for_turn(url)
     try:
-        response = http.get(nominatim_url('search'), headers=headers, params=params, timeout=(2, 5))
+        response = http.get(url, headers=headers, params=params, timeout=(2, 5))
         response.raise_for_status()
     except requests.exceptions.Timeout:
         return ProviderResult(error="Request timed out while contacting OpenStreetMap")
@@ -107,6 +124,7 @@ def reverse_geocode(
     }
     headers = _headers(language)
 
+    _wait_for_turn(url)
     try:
         response = http.get(url, headers=headers, params=params, timeout=(1, 5))
         response.raise_for_status()

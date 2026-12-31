@@ -125,6 +125,8 @@ async function stubGeocoding(context: BrowserContext, appHost: string) {
 						}
 					});
 				}
+				case 'nearby-photos':
+					return route.fulfill({ json: { photos: [] } });
 				case 'reverse':
 					return route.fulfill({
 						json: {
