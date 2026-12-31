@@ -1,12 +1,13 @@
 """
 Regions the world dataset replaced: ``{old id: id of the region that is there now}``.
 
-An import moves marks and locations to the new region, and restoring an older backup finds it too.
+An import works most of them out by itself, by the name or by where the cities went. This list goes
+first, for the ones it cannot (a merged or split region with no cities, or a mistake in the data), and tells what a region in an
+older backup is called now.
 
-When ``COUNTRY_REGION_JSON_VERSION`` changes, add every region the new version dropped. For one that
-was split, name the part with its capital or most of its cities: a location that has a city goes
-where the city went. A dropped region that is missing here stays for the people who use it, and the
-import names it.
+After changing ``COUNTRY_REGION_JSON_VERSION``, add the regions the new version dropped. For one that was
+split, name the part with its capital or most of its cities: a location that has a city goes where the
+city went. A dropped region with no replacement stays for the people who use it, and the import names it.
 """
 
 REPLACED_REGIONS = {
@@ -17,6 +18,9 @@ REPLACED_REGIONS = {
     'ET-SN': 'ET-56',  # Southern Nations, split into South and Central Ethiopia
     'GF-00': 'GF-01',  # French Guiana
     'GR-13': 'GR-G',  # Achaea, part of West Greece
+    'GR-22': 'GR-F',  # Corfu; the data files the towns of these three islands under Thessaly
+    'GR-23': 'GR-F',  # Kefalonia
+    'GR-24': 'GR-F',  # Lefkada
     'IT-SU': 'IT-CI',  # South Sardinia, split into Sulcis Iglesiente, Medio Campidano and Cagliari
     'KR-29': 'KR-12',  # Gwangju, merged with South Jeolla
     'KR-46': 'KR-12',  # South Jeolla, merged with Gwangju
