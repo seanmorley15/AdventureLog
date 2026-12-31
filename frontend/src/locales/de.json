@@ -1816,7 +1816,7 @@
 		"nothing_in": "Nichts in {period}.",
 		"next_event": "Als Nächstes: {name}, {date}",
 		"last_event": "Zuletzt: {name}, {date}",
-		"nothing_upcoming": "Nichts steht an. Daten, die du bei Orten und Sammlungen hinzufügst, werden hier angezeigt."
+		"nothing_upcoming": "Nichts steht an. Deine Reisen und ihre Pläne werden hier angezeigt."
 	},
 	"traveler_impact": {
 		"checking": "Überprüfen, wen das betrifft…",
@@ -1928,6 +1928,7 @@
 		"been_here_failed": "Deine Orte konnten nicht geladen werden.",
 		"none_yet": "Noch keine Besuche",
 		"none_yet_hint": "Füge einen hinzu, um dir zu merken, wann du dort warst, mit Bewertung und Notiz.",
+		"start_hint": "Ein Besuch kann nicht in der Zukunft beginnen. Plane künftige Tage in einer Reise.",
 		"last_day_optional": "Letzter Tag (optional)",
 		"last_day_before_first": "Das liegt vor dem ersten Tag",
 		"rated_visits": "{count, plural, one {# Besuch} other {# Besuche}}",

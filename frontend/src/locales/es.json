@@ -1816,7 +1816,7 @@
 		"nothing_in": "Nada en {period}.",
 		"next_event": "Siguiente: {name}, {date}",
 		"last_event": "Último: {name}, {date}",
-		"nothing_upcoming": "No hay nada próximo. Aquí aparecen las fechas que añadas a ubicaciones y colecciones."
+		"nothing_upcoming": "No hay nada próximo. Aquí aparecen tus viajes y sus planes."
 	},
 	"traveler_impact": {
 		"checking": "Comprobando a quién afecta…",
@@ -1928,6 +1928,7 @@
 		"been_here_failed": "No se pudieron cargar tus ubicaciones.",
 		"none_yet": "Todavía no hay visitas",
 		"none_yet_hint": "Añade una para recordar cuándo fuiste, con una valoración y una nota.",
+		"start_hint": "Una visita no puede empezar en el futuro. Planifica los días futuros en un viaje.",
 		"last_day_optional": "Último día (opcional)",
 		"last_day_before_first": "Es anterior al primer día",
 		"rated_visits": "{count, plural, one {# visita} other {# visitas}}",

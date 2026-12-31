@@ -1816,7 +1816,7 @@
 		"nothing_in": "Rien en {period}.",
 		"next_event": "Prochain : {name}, {date}",
 		"last_event": "Dernier : {name}, {date}",
-		"nothing_upcoming": "Rien à venir. Les dates que vous ajoutez aux lieux et aux collections apparaissent ici."
+		"nothing_upcoming": "Rien à venir. Vos voyages et leurs programmes apparaissent ici."
 	},
 	"traveler_impact": {
 		"checking": "Vérification des personnes concernées…",
@@ -1928,6 +1928,7 @@
 		"been_here_failed": "Impossible de charger vos lieux.",
 		"none_yet": "Aucune visite pour l’instant",
 		"none_yet_hint": "Ajoutez-en une pour garder en mémoire quand vous y êtes allé, avec une évaluation et un commentaire.",
+		"start_hint": "Une visite ne peut pas commencer dans le futur. Planifiez les jours à venir dans un voyage.",
 		"last_day_optional": "Dernier jour (facultatif)",
 		"last_day_before_first": "Cette date est antérieure au premier jour",
 		"rated_visits": "{count, plural, one {# visite} other {# visites}}",
