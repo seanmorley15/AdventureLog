@@ -1611,7 +1611,7 @@
 		"nothing_in": "Nič v {period}.",
 		"next_event": "Nasleduje: {name}, {date}",
 		"last_event": "Naposledy: {name}, {date}",
-		"nothing_upcoming": "Nič sa nechystá. Tu sa zobrazujú termíny, ktoré pridáte k miestam a zbierkam."
+		"nothing_upcoming": "Nič sa nechystá. Tu sa zobrazujú vaše cesty a ich plány."
 	},
 	"locations": {
 		"location": "Miesto",
@@ -2369,7 +2369,8 @@
 		"none_yet_hint": "Pridajte záznam, aby ste si pripomenuli, kedy ste tam boli – vrátane hodnotenia a poznámky.",
 		"last_day_optional": "Posledný deň (voliteľné)",
 		"last_day_before_first": "Toto je pred prvým dňom",
-		"save_and_add_photos": "Uložiť a pridať fotografie"
+		"save_and_add_photos": "Uložiť a pridať fotografie",
+		"start_hint": "Návšteva sa nemôže začať v budúcnosti. Naplánujte si budúce dni v rámci cesty."
 	},
 	"merge_copies": {
 		"banner": "{count, plural, one {V tejto ceste už máte # kópiu miesta.} few {V tejto ceste už máte # kópie miest.} other {V tejto ceste už máte # kópií miest.}}",
