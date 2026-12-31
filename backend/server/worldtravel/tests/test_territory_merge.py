@@ -236,3 +236,55 @@ class ResolveCityTests(TestCase):
         self.assertIsNone(resolve_city('US-PR-999'))
         self.assertIsNone(resolve_city(''))
         self.assertIsNone(resolve_city(None))
+
+
+class MovedCityTests(TestCase):
+    """A city the dataset files under another region gets a new id that ends in the same number."""
+
+    def setUp(self):
+        self.country = Country.objects.create(name='Italy', country_code='IT')
+        self.old_region = Region.objects.create(id='IT-45', name='Emilia-Romagna', country=self.country)
+        self.new_region = Region.objects.create(id='IT-FC', name='Forlì-Cesena', country=self.country)
+        self.old = City.objects.create(id='IT-45-137611', name='Cesena', region=self.old_region)
+        self.new = City.objects.create(id='IT-FC-137611', name='Cesena', region=self.new_region)
+        self.gone = City.objects.create(id='IT-45-7611', name='Gone', region=self.old_region)
+        self.user = CustomUser.objects.create_user(username='mover', email='mover@example.com', password='testpassword123')
+        self.other = CustomUser.objects.create_user(username='both', email='both@example.com', password='testpassword123')
+
+    def _import(self):
+        command = Command()
+        command.stdout = StringIO()
+        with command._temp_db() as conn:
+            conn.execute("INSERT INTO temp_countries (country_code, name) VALUES ('IT', 'Italy')")
+            conn.executemany('INSERT INTO temp_regions (id, name, country_code) VALUES (?, ?, ?)', [
+                ('IT-45', 'Emilia-Romagna', 'IT'), ('IT-FC', 'Forlì-Cesena', 'IT'),
+            ])
+            conn.execute("INSERT INTO temp_cities (id, name, region_id) VALUES ('IT-FC-137611', 'Cesena', 'IT-FC')")
+            command._remap_merged_cities(conn)
+            command._cleanup_obsolete_records(conn)
+
+    def test_visited_marks_and_locations_move_with_the_city(self):
+        VisitedCity.objects.create(user=self.user, city=self.old)
+        VisitedCity.objects.create(user=self.user, city=self.gone)
+        VisitedCity.objects.create(user=self.other, city=self.old)
+        VisitedCity.objects.create(user=self.other, city=self.new)
+        location = Location.objects.create(user=self.user, name='Rocca', city=self.old, region=self.old_region)
+
+        self._import()
+
+        self.assertEqual(
+            sorted(VisitedCity.objects.values_list('user__username', 'city_id')),
+            [('both', 'IT-FC-137611'), ('mover', 'IT-FC-137611')],
+        )
+        location.refresh_from_db()
+        self.assertEqual((location.city_id, location.region_id), ('IT-FC-137611', 'IT-45'))
+        self.assertFalse(City.objects.filter(id__in=['IT-45-137611', 'IT-45-7611']).exists())
+
+    def test_an_old_backup_finds_the_moved_city(self):
+        self.old.delete()
+
+        self.assertEqual(resolve_city('IT-45-137611'), self.new)
+        # Only the whole number counts, and only in the same country.
+        self.assertIsNone(resolve_city('IT-45-37611'))
+        self.assertIsNone(resolve_city('FR-45-137611'))
+        self.assertIsNone(resolve_city('137611'))

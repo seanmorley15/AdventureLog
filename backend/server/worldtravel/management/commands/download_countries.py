@@ -535,20 +535,43 @@ class Command(BaseCommand):
         temp_conn.commit()
         self.stdout.write(f'✓ Territory cities merged: {merged} duplicates dropped, {moved} moved')
 
+    @staticmethod
+    def _moved_cities(temp_conn, used_ids):
+        """
+        ``{old_id: new_id}`` for the cities in use that the dataset now files under another region.
+
+        An id is the region's id and the city's number (``IT-45-137611``). The number stays the same
+        when the city moves (``IT-FC-137611``).
+        """
+        listed = {
+            (city_id.split('-', 1)[0], city_id.rsplit('-', 1)[-1]): city_id
+            for (city_id,) in temp_conn.execute('SELECT id FROM temp_cities')
+        }
+        found = {
+            old_id: listed.get((old_id.split('-', 1)[0], old_id.rsplit('-', 1)[-1])) for old_id in used_ids
+        }
+        return {old_id: new_id for old_id, new_id in found.items() if new_id and new_id != old_id}
+
     def _remap_merged_cities(self, temp_conn):
         """
-        Point visits and places at the city a dropped duplicate was merged into, before it is deleted,
-        and remember the dropped id so a backup that still uses it finds the city.
+        Point visits and places at the city a dropped duplicate was merged into, or at the new id of
+        one that moved to another region, before the old one is deleted. A merged id is remembered so
+        a backup that still uses it finds the city; ``resolve_city`` finds a moved one by its number.
         """
         aliases = dict(temp_conn.execute('SELECT old_id, new_id FROM temp_city_aliases'))
-        present = set(City.objects.filter(id__in=set(aliases.values())).values_list('id', flat=True))
         other_relations = [
             relation for relation in City._meta.related_objects
             if relation.one_to_many and relation.related_model is not VisitedCity
         ]
+        used_ids = set(VisitedCity.objects.values_list('city_id', flat=True))
+        for relation in other_relations:
+            used_ids.update(relation.related_model.objects.values_list(relation.field.attname, flat=True).distinct())
+        moved = self._moved_cities(temp_conn, used_ids - {None})
+        new_ids = {**moved, **aliases}
+        present = set(City.objects.filter(id__in=set(new_ids.values())).values_list('id', flat=True))
 
         with transaction.atomic():
-            for old_id, new_id in aliases.items():
+            for old_id, new_id in new_ids.items():
                 if new_id not in present:
                     continue
                 # A user who visited both keeps one visit.
@@ -558,12 +581,13 @@ class Command(BaseCommand):
                 for relation in other_relations:
                     attname = relation.field.attname
                     relation.related_model.objects.filter(**{attname: old_id}).update(**{attname: new_id})
-                CityAlias.objects.update_or_create(old_id=old_id, defaults={'city_id': new_id})
+                if old_id in aliases:
+                    CityAlias.objects.update_or_create(old_id=old_id, defaults={'city_id': new_id})
 
             # An alias the data no longer has is dropped, like any other record it stopped listing.
             CityAlias.objects.exclude(old_id__in=list(aliases)).delete()
 
-        self.stdout.write(f'✓ {len(aliases)} merged cities remapped')
+        self.stdout.write(f'✓ {len(aliases)} merged cities remapped, {len(moved)} visited or used cities moved')
 
     def _process_cities_from_temp(self, temp_conn, batch_size):
         """Process cities from temporary database with optimized existence checking"""

@@ -5,9 +5,11 @@ from .models import City, CityAlias, VisitedCity, VisitedRegion, VisitSource
 
 def resolve_city(city_id):
     """
-    The city with this id, or the one it was merged into when the dataset listed the same town twice.
+    The city with this id, the one it was merged into when the dataset listed the same town twice, or
+    the same city filed under another region: its id keeps its country and number (``IT-45-137611``
+    became ``IT-FC-137611``).
 
-    For ids that were saved before the merge, such as the ones in an old backup.
+    For ids that were saved before the change, such as the ones in an old backup.
     """
     if not city_id:
         return None
@@ -15,7 +17,12 @@ def resolve_city(city_id):
     if city is not None:
         return city
     alias = CityAlias.objects.filter(old_id=city_id).select_related('city').first()
-    return alias.city if alias else None
+    if alias:
+        return alias.city
+    parts = str(city_id).split('-')
+    if len(parts) < 3:
+        return None
+    return City.objects.filter(id__startswith=f'{parts[0]}-', id__endswith=f'-{parts[-1]}').first()
 
 
 @dataclass(frozen=True)
