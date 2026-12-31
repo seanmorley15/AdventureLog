@@ -13,7 +13,7 @@ describe('safeNextPath', () => {
 		['//evil.com'],
 		['/\\evil.com'],
 		['/\tevil.com'],
-		['/%09/evil.com'.replace('%09', '\t')],
+		['/\t/evil.com'],
 		['/.//evil.com'],
 		['/a/..//evil.com'],
 		['/%2e//evil.com'],
