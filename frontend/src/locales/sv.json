@@ -1611,7 +1611,7 @@
 		"nothing_in": "Inget i {period}.",
 		"next_event": "Nästa: {name}, {date}",
 		"last_event": "Senaste: {name}, {date}",
-		"nothing_upcoming": "Ingenting kommer upp. Datum som du lägger till på platser och samlingar visas här."
+		"nothing_upcoming": "Inget på gång. Dina resor och deras planer visas här."
 	},
 	"locations": {
 		"location": "Plats",
@@ -2369,7 +2369,8 @@
 		"last_day_optional": "Sista dagen (valfritt)",
 		"last_day_before_first": "Detta är innan den första dagen",
 		"save_and_add_photos": "Spara och lägg till foton",
-		"been_here_pick": "Välj en plats eller lägg till en ny"
+		"been_here_pick": "Välj en plats eller lägg till en ny",
+		"start_hint": "Ett besök kan inte börja i framtiden. Planera framtida dagar inom en resa."
 	},
 	"merge_copies": {
 		"banner": "{count, plural, one {Du har redan # kopia av en plats på den här resan.} other {Du har redan # kopior av platser på den här resan.}}",
