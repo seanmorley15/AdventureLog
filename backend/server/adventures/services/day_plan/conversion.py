@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 
-from .errors import DayPlanError
+from .errors import DayPlanError, check_day_count
 from .constants import TEMP_ORDER_OFFSET, TYPE_PRIORITY
 from .dates import contiguous_runs, inclusive_span, local_date, projected_date, visit_local_dates
 from .registry import Registry, is_day_based
@@ -38,6 +38,8 @@ def convert_collection(collection, apps=None) -> bool:
     span = inclusive_span(collection.start_date, collection.end_date)
     if span is None or span < 1:
         return False
+    if apps is None:  # A migration keeps the trips it finds.
+        check_day_count(span)
     with transaction.atomic():
         _build_day_plan(collection, span, reg)
     return True
@@ -53,6 +55,7 @@ def plan_by_days(collection, count=None):
         count = inclusive_span(collection.start_date, collection.end_date)
     if not isinstance(count, int) or count < 1:
         raise DayPlanError('Day count must be at least 1.')
+    check_day_count(count)
     with transaction.atomic():
         _build_day_plan(collection, count, reg)
         if collection.start_date:
@@ -112,6 +115,7 @@ def build_days(collection, count):
     reg = Registry()
     if not isinstance(count, int) or count < 1:
         raise DayPlanError('Day count must be at least 1.')
+    check_day_count(count)
     if is_day_based(collection, reg):
         raise DayPlanError('This trip is already planned by days.', code='conflict')
     with transaction.atomic():

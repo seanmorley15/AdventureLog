@@ -18,7 +18,8 @@ from adventures.models import (
 )
 from adventures.access.audience import can_edit
 
-from .dates import local_date, visit_local_dates
+from .dates import inclusive_span, local_date, visit_local_dates
+from .errors import check_day_count
 
 
 @transaction.atomic
@@ -173,6 +174,7 @@ def auto_generate_itinerary(collection: Collection) -> List[CollectionItineraryI
     
     start_date = collection.start_date
     end_date = collection.end_date
+    check_day_count(inclusive_span(start_date, end_date))
     
     # Collect all items to be added, grouped by date
     items_by_date = {}  # date -> [(content_type, object_id, priority)]

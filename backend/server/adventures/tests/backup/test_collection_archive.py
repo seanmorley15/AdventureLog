@@ -426,6 +426,18 @@ class LegacyCollectionFileTests(APITestCase):
 
         self.assertEqual(CollectionItineraryDay.objects.filter(collection=imported).count(), 3)
 
+    def test_an_old_trip_that_is_too_long_keeps_its_first_days_and_everything_in_it(self):
+        from adventures.services.day_plan import MAX_DAYS
+
+        trip = {'id': 'x', 'name': 'Old trip', 'type': 'trip', 'start_date': '0001-01-01', 'end_date': '9999-12-31'}
+        for recorded in ({}, {'day_count': 100_000_000}):
+            with self.subTest(recorded):
+                response = self.upload(self.legacy_zip(collection={**trip, **recorded}))
+                self.assertEqual(response.status_code, 201, response.content)
+                imported = Collection.objects.get(id=response.json()['id'])
+                self.assertEqual(CollectionItineraryDay.objects.filter(collection=imported).count(), MAX_DAYS)
+                self.assertEqual(imported.locations.count(), 1)
+
     def test_an_old_file_can_link_or_create_places_like_a_new_one(self):
         Location.objects.create(user=self.user, name='Old place', location='Somewhere')
         from core.geo import make_point

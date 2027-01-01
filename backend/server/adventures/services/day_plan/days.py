@@ -6,7 +6,7 @@ import datetime
 
 from django.db import transaction
 
-from .errors import DayPlanError
+from .errors import DayPlanError, check_day_count
 from .constants import SPAN_TYPES, TEMP_ORDER_OFFSET
 from .registry import get_day, has_legacy_dated_items, indexed_days, is_day_based, item_kind, require_day_based
 from .ordering import day_blocking_items, lock, next_order, place_after_existing, renumber, save_spans, spanning_items
@@ -39,6 +39,7 @@ def insert_day(collection, position=None, name=None, description=None):
                 return new_day
         days = indexed_days(collection)
         count = len(days)
+        check_day_count(count + 1)
         position = count + 1 if position is None else int(position)
         if position < 1 or position > count + 1:
             raise DayPlanError('Position is outside the trip.')
@@ -316,6 +317,7 @@ def set_duration(collection, count, anchor=..., destination=None, target_day_id=
             for day in reversed(trailing):
                 delete_day(collection, day.pk, destination=destination, target_day_id=target_day_id)
         elif count > current:
+            check_day_count(count)
             append_days(collection, days, count)
 
         collection.refresh_from_db()

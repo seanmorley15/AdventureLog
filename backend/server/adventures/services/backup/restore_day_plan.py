@@ -209,7 +209,13 @@ class DayPlanRestore:
                 continue
             collection.refresh_from_db()
             day_count = col_datas.get(export_id, {}).get('day_count')
-            if isinstance(day_count, int) and day_count >= 1:
+            if not isinstance(day_count, int) or day_count < 1:
+                day_count = None
+            length = day_count or day_plan.inclusive_span(collection.start_date, collection.end_date) or 0
+            if length > day_plan.MAX_DAYS:
+                # Keep the rest of the backup: the trip gets its first days, and what is planned later goes to Ideas.
+                day_plan.build_days(collection, day_plan.MAX_DAYS)
+            elif day_count:
                 day_plan.build_days(collection, day_count)
             else:
                 day_plan.convert_collection(collection)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 from typing import Iterable
 
+from .errors import DayPlanError
 
 
 def _tzinfo(name):
@@ -126,7 +127,10 @@ def shift_visit_dates(start, end, days, tz_name=None):
 def projected_date(anchor, index):
     if anchor is None or index is None:
         return None
-    return anchor + datetime.timedelta(days=index - 1)
+    try:
+        return anchor + datetime.timedelta(days=index - 1)
+    except OverflowError:
+        raise DayPlanError('The trip would end after the year 9999.')
 
 def inclusive_span(start, end):
     if not start or not end:

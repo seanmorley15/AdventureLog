@@ -20,6 +20,7 @@ path rather than from here: the data migrations import this package against hist
 models.
 """
 
+from .constants import MAX_DAYS
 from .conversion import apply_type_change, build_days, convert_collection, plan_by_days
 from .dates import (
     inclusive_span, is_visit_all_day, local_date, move_to_date, projected_date, shift_datetime, shift_visit_dates,
@@ -43,7 +44,7 @@ from .visit_sync import follow_stop_times
 from .visits import log_day, log_visited, mark_stops
 
 __all__ = [
-    'DayPlanError', 'apply_type_change', 'build_days', 'compact_bucket',
+    'DayPlanError', 'MAX_DAYS', 'apply_type_change', 'build_days', 'compact_bucket',
     'convert_collection', 'day_count', 'delete_day', 'duplicate_day', 'follow_stop_times', 'get_day', 'get_day_by_index',
     'inclusive_span', 'indexed_days', 'insert_day', 'is_day_based', 'is_visit_all_day', 'local_date', 'log_day',
     'log_visited', 'mark_stops', 'move_day', 'move_placement', 'move_to_date', 'place_object', 'plan_by_days',

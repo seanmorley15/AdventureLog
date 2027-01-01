@@ -483,19 +483,17 @@ def _plan_clock(day, clock, tz_name):
     return datetime.combine(day, clock, tzinfo=_tzinfo(tz_name))
 
 
-def _owner_visit_days(user, location_ids) -> set[tuple[str, date]]:
-    """(location, date) pairs already on this user's calendar through a visit they travelled on."""
-    covered = set()
+def _owner_visit_spans(user, location_ids) -> dict[str, list[tuple[date, date]]]:
+    """By location, the first and last dates of the visits already on this user's calendar: those they travelled on."""
+    spans: dict[str, list[tuple[date, date]]] = {}
     visits = Visit.objects.filter(
         travelers=user, location_id__in=location_ids, start_date__isnull=False
     )
     for visit in visits:
-        start, end = visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
-        current = start
-        while current <= end:
-            covered.add((str(visit.location_id), current))
-            current += timedelta(days=1)
-    return covered
+        spans.setdefault(str(visit.location_id), []).append(
+            visit_local_dates(visit.start_date, visit.end_date, visit.timezone)
+        )
+    return spans
 
 
 def _plan_events(user, range_start: date | None, range_end: date | None, collection=None) -> list[dict]:
@@ -548,7 +546,7 @@ def _plan_events(user, range_start: date | None, range_end: date | None, collect
         'category',
     )
     location_ids = [i.object_id for i in items if i.content_type.model == 'location']
-    visit_days = _owner_visit_days(user, location_ids) if location_ids else set()
+    visit_spans = _owner_visit_spans(user, location_ids) if location_ids else {}
 
     for item in items:
         trip = by_id[item.collection_id]
@@ -601,7 +599,9 @@ def _plan_events(user, range_start: date | None, range_end: date | None, collect
             ))
             continue
 
-        if model == 'location' and (str(obj.id), first_day) in visit_days:
+        if model == 'location' and any(
+            start <= first_day <= end for start, end in visit_spans.get(str(obj.id), ())
+        ):
             # The owner's visit on this place and date is already an event.
             continue
 

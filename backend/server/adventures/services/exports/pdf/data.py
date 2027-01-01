@@ -94,6 +94,10 @@ def _overnight_lodging_for_date(collection: Collection, day: date, scheduled_lod
 
 
 def _iter_trip_dates(start: date, end: date):
+    from adventures.services.day_plan.dates import inclusive_span
+    from adventures.services.day_plan.errors import check_day_count
+
+    check_day_count(inclusive_span(start, end))
     current = start
     while current <= end:
         yield current
