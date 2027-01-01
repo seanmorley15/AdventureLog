@@ -628,7 +628,7 @@
 		"nothing_in": "Nada em {period}.",
 		"next_event": "Próximo: {name}, {date}",
 		"last_event": "Último: {name}, {date}",
-		"nothing_upcoming": "Nada para breve. As datas que adiciona a localizações e coleções aparecem aqui."
+		"nothing_upcoming": "Nada para breve. As suas viagens e os seus planos aparecem aqui."
 	},
 	"categories": {
 		"category_name": "Nome da categoria",
@@ -2369,7 +2369,8 @@
 		"last_day_before_first": "Isto fica antes do primeiro dia",
 		"save_and_add_photos": "Salvar e adicionar fotos",
 		"been_here_none_planned": "Nada na sua lista está a esperar por visita. Procure uma localização onde já esteve antes, ou adicione uma nova.",
-		"none_yet_hint": "Adicione uma para se lembrar de quando foi, com uma classificação e uma nota."
+		"none_yet_hint": "Adicione uma para se lembrar de quando foi, com uma classificação e uma nota.",
+		"start_hint": "Uma visita não pode começar no futuro. Planeie os dias futuros numa viagem."
 	},
 	"merge_copies": {
 		"review": "Revisão",
