@@ -1,0 +1,263 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import { flushSync } from 'svelte';
+import { addMessages, init } from 'svelte-i18n';
+import en from '../../../locales/en.json';
+import UnlinkPlaceDialog from './UnlinkPlaceDialog.svelte';
+import { addToast } from '#lib/toasts.js';
+
+vi.mock('#lib/toasts.js', () => ({ addToast: vi.fn() }));
+
+addMessages('en', en);
+init({ fallbackLocale: 'en', initialLocale: 'en' });
+
+const sam = { uuid: 's', username: 'sam', first_name: 'Sam', last_name: null, profile_pic: null };
+const quietPreview = {
+	people_released: [],
+	includes_you: false,
+	visits_deleted: 0,
+	others_uploads: 0,
+	removed_placements: 0
+};
+
+function mockFetch(preview: object = quietPreview, removed = 2) {
+	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (String(url).includes('-preview/'))
+			return new Response(JSON.stringify(preview), { status: 200 });
+		return new Response(JSON.stringify({ linked: false, removed_placements: removed }), {
+			status: 200,
+			headers: { 'Content-Type': 'application/json' }
+		});
+	});
+	vi.stubGlobal('fetch', fetchMock);
+	return fetchMock;
+}
+
+const real = (fetchMock: ReturnType<typeof vi.fn>) =>
+	fetchMock.mock.calls.filter(
+		([u, i]) =>
+			!String(u).includes('-preview/') && (i as RequestInit | undefined)?.method === 'DELETE'
+	);
+
+const props = () => ({
+	locationId: 'L1',
+	collectionId: 'C1',
+	collectionName: 'Lofoten',
+	onunlinked: vi.fn(),
+	onclose: vi.fn()
+});
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.mocked(addToast).mockClear();
+});
+
+const undoOf = (p: { onunlinked: ReturnType<typeof vi.fn> }) =>
+	p.onunlinked.mock.calls[0]?.[1] as { label: string; run: () => Promise<void> } | undefined;
+
+describe('UnlinkPlaceDialog', () => {
+	it('fetches the preview first and sends the real DELETE only after Remove', async () => {
+		const fetchMock = mockFetch({
+			...quietPreview,
+			people_released: [sam],
+			visits_deleted: 1,
+			others_uploads: 2,
+			removed_placements: 2
+		});
+		const p = props();
+		render(UnlinkPlaceDialog, p);
+
+		await expect
+			.element(
+				page.getByText('1 person who traveled there will get their own copy, with their visits.')
+			)
+			.toBeVisible();
+		await expect.element(page.getByText('Sam')).toBeVisible();
+		await expect
+			.element(page.getByText('It also leaves 2 stops on the plan of Lofoten.'))
+			.toBeVisible();
+		expect(String(fetchMock.mock.calls[0][0])).toBe(
+			'/api/locations/L1/collections/C1/unlink-preview/'
+		);
+		expect((fetchMock.mock.calls[0][1] as RequestInit | undefined)?.method ?? 'GET').toBe('GET');
+		expect(real(fetchMock)).toHaveLength(0);
+
+		await page.getByRole('button', { name: 'Remove', exact: true }).click();
+		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalledWith(2, undefined));
+		expect(real(fetchMock)).toHaveLength(1);
+		expect(String(real(fetchMock)[0][0])).toBe('/api/locations/L1/collections/C1/');
+	});
+
+	it('sends nothing when cancelled', async () => {
+		const fetchMock = mockFetch({ ...quietPreview, people_released: [sam] });
+		const p = props();
+		render(UnlinkPlaceDialog, p);
+		await expect.element(page.getByText(/will get their own copy/)).toBeVisible();
+		await page.getByRole('button', { name: 'Cancel' }).click();
+		await vi.waitFor(() => expect(p.onclose).toHaveBeenCalled());
+		expect(real(fetchMock)).toHaveLength(0);
+		expect(p.onunlinked).not.toHaveBeenCalled();
+	});
+
+	it('sends one DELETE on a double click', async () => {
+		const fetchMock = mockFetch({ ...quietPreview, people_released: [sam] });
+		render(UnlinkPlaceDialog, props());
+		const remove = page.getByRole('button', { name: 'Remove', exact: true });
+		await expect.element(remove).toBeEnabled();
+		const el = (await remove.element()) as HTMLButtonElement;
+		el.click();
+		el.click();
+		await vi.waitFor(() => expect(real(fetchMock)).toHaveLength(1));
+	});
+
+	it('blocks Remove when the preview fails, and retry loads it', async () => {
+		let calls = 0;
+		const fetchMock = vi.fn(async (url: string) => {
+			if (!String(url).includes('-preview/')) return new Response('{}', { status: 200 });
+			calls += 1;
+			return calls === 1
+				? new Response('{}', { status: 500 })
+				: new Response(JSON.stringify({ ...quietPreview, people_released: [sam] }), {
+						status: 200
+					});
+		});
+		vi.stubGlobal('fetch', fetchMock);
+		render(UnlinkPlaceDialog, props());
+		await expect.element(page.getByRole('alert')).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Remove', exact: true })).toBeDisabled();
+		await page.getByRole('button', { name: 'Try again' }).click();
+		await expect.element(page.getByText(/will get their own copy/)).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Remove', exact: true })).toBeEnabled();
+		expect(real(fetchMock)).toHaveLength(0);
+	});
+
+	it('still asks when only the plan is affected beyond the quiet limit', async () => {
+		mockFetch({ ...quietPreview, removed_placements: 3 });
+		const p = { ...props(), quietPlacements: 1 };
+		render(UnlinkPlaceDialog, p);
+		await expect
+			.element(page.getByText('It also leaves 3 stops on the plan of Lofoten.'))
+			.toBeVisible();
+		expect(p.onunlinked).not.toHaveBeenCalled();
+	});
+
+	it('unlinks the row it previewed even when the host switches rows while it loads', async () => {
+		let release: () => void = () => {};
+		const gate = new Promise<void>((resolve) => (release = resolve));
+		const fetchMock = vi.fn(async (url: string) => {
+			if (String(url).includes('-preview/')) {
+				await gate;
+				return new Response(JSON.stringify(quietPreview), { status: 200 });
+			}
+			return new Response(JSON.stringify({ linked: false, removed_placements: 0 }), {
+				status: 200,
+				headers: { 'Content-Type': 'application/json' }
+			});
+		});
+		vi.stubGlobal('fetch', fetchMock);
+		const p = $state(props());
+		render(UnlinkPlaceDialog, p);
+		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+		// A second remove click on another row while the quiet dialog is still shut.
+		p.collectionId = 'C2';
+		p.collectionName = 'Senja';
+		flushSync();
+		release();
+		await vi.waitFor(() => expect(real(fetchMock)).toHaveLength(1));
+		expect(String(real(fetchMock)[0][0])).toBe('/api/locations/L1/collections/C1/');
+	});
+});
+
+describe('UnlinkPlaceDialog for a collaborator who added the location', () => {
+	it("always asks when it would land on the trip owner's account, even with nobody affected", async () => {
+		const fetchMock = mockFetch();
+		const p = { ...props(), addedByCollaborator: true, ownerUuid: 'owner', meUuid: 'me' };
+		render(UnlinkPlaceDialog, p);
+		await expect.element(page.getByText(/A collaborator added it/)).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Remove', exact: true })).toBeEnabled();
+		expect(p.onunlinked).not.toHaveBeenCalled();
+		expect(real(fetchMock)).toHaveLength(0);
+	});
+});
+
+describe('UnlinkPlaceDialog undo', () => {
+	it('hands the host an Undo after a quiet unlink; it re-links once, even pressed twice', async () => {
+		const fetchMock = mockFetch(quietPreview, 0);
+		const p = props();
+		render(UnlinkPlaceDialog, p);
+		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalled());
+		const action = undoOf(p);
+		expect(action?.label).toBe(en.collection.undo);
+		// The dialog leaves the toast to the host: one toast, not two.
+		expect(addToast).not.toHaveBeenCalled();
+		const posts = () =>
+			fetchMock.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === 'POST');
+		expect(posts()).toHaveLength(0);
+		await action!.run();
+		await action!.run();
+		expect(posts()).toHaveLength(1);
+		expect(String(posts()[0][0])).toBe('/api/locations/L1/collections/C1/');
+	});
+
+	it('offers no Undo when the server removed stops the preview did not show', async () => {
+		mockFetch(quietPreview, 2);
+		const p = props();
+		render(UnlinkPlaceDialog, p);
+		await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalledWith(2, undefined));
+	});
+
+	describe('several locations at once', () => {
+		const bulkProps = () => ({
+			locationIds: ['L1', 'L2', 'L3'],
+			collectionId: 'C1',
+			collectionName: 'Lofoten',
+			onunlinked: vi.fn(),
+			onclose: vi.fn()
+		});
+		const bulkFetch = (preview: object, removed = 0) => {
+			const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+				const body = init?.body ? JSON.parse(String(init.body)) : null;
+				if (String(url).endsWith('/locations/unlink/'))
+					return Response.json(
+						body.preview
+							? preview
+							: { unlinked: body.location_ids.length, removed_placements: removed }
+					);
+				return Response.json({ linked: true });
+			});
+			vi.stubGlobal('fetch', fetchMock);
+			return fetchMock;
+		};
+		const unlinkCalls = (m: ReturnType<typeof vi.fn>) =>
+			m.mock.calls
+				.filter(([u]) => String(u).endsWith('/locations/unlink/'))
+				.map(([, i]) => JSON.parse(String((i as RequestInit).body)));
+
+		it('previews the whole selection, then removes it with one request', async () => {
+			const fetchMock = bulkFetch(
+				{
+					...quietPreview,
+					travelers_losing_access: [sam],
+					people_released: [sam],
+					places: 2,
+					removed_placements: 3
+				},
+				3
+			);
+			const p = bulkProps();
+			render(UnlinkPlaceDialog, p);
+			await expect
+				.element(page.getByText('It also leaves 3 stops on the plan of Lofoten.'))
+				.toBeVisible();
+			expect(unlinkCalls(fetchMock)).toEqual([{ location_ids: ['L1', 'L2', 'L3'], preview: true }]);
+			await page.getByRole('button', { name: 'Remove', exact: true }).click();
+			await vi.waitFor(() => expect(p.onunlinked).toHaveBeenCalledWith(3, undefined));
+			expect(unlinkCalls(fetchMock)).toHaveLength(2);
+			expect(unlinkCalls(fetchMock)[1]).toEqual({
+				location_ids: ['L1', 'L2', 'L3'],
+				preview: false
+			});
+		});
+	});
+});

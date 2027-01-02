@@ -6,7 +6,7 @@ from adventures.models import Location
 from adventures.services.geocoding.reverse import UNAVAILABLE_MESSAGE, reverse_geocode as reverse_geocode_service
 from core.geo import has_coordinates, point_to_lat_lon
 from worldtravel.models import City, Country, Region
-from worldtravel.services import mark_cities_visited, mark_regions_visited
+from adventures.services import travelers
 
 logger = logging.getLogger(__name__)
 
@@ -29,30 +29,20 @@ def geocode_and_assign_location(location_id: str, raise_if_unavailable: bool = F
             return
 
         latitude, longitude = point_to_lat_lon(location.coordinates)
-        is_visited = location.is_visited_status()
-        selection = reverse_geocode_service(latitude, longitude, location.user)
+        selection = reverse_geocode_service(latitude, longitude, location.user, with_place=False)
         result = selection.data
         if raise_if_unavailable and result.get('error') == UNAVAILABLE_MESSAGE:
             raise GeocodeUnavailable(f'No provider answered for location {location_id}')
 
-        if 'region_id' in result:
-            region = Region.objects.filter(id=result['region_id']).first()
-            if region:
-                location.region = region
-                if is_visited:
-                    mark_regions_visited(location.user_id, [region.id])
-
-        if 'city_id' in result:
-            city = City.objects.filter(id=result['city_id']).first()
-            if city:
-                location.city = city
-                if is_visited:
-                    mark_cities_visited(location.user_id, [city.id])
-
-        if 'country_id' in result:
-            country = Country.objects.filter(country_code=result['country_id']).first()
-            if country:
-                location.country = country
+        # A provider answered: the place takes what it says, and what it left out is cleared, so a
+        # moved pin keeps no region, city or country from where it was. Without an answer (no
+        # provider, or nothing found) the place keeps what it had. A region or city that changes
+        # re-syncs its travelers' visited regions (``signals.resync_when_a_location_moves``).
+        if not result.get('error'):
+            region_id, city_id, country_code = result.get('region_id'), result.get('city_id'), result.get('country_id')
+            location.region = Region.objects.filter(id=region_id).first() if region_id else None
+            location.city = City.objects.filter(id=city_id).first() if city_id else None
+            location.country = Country.objects.filter(country_code=country_code).first() if country_code else None
 
         # A place made without an address (the API, imports) gets the same "City, Region, US" label the
         # map picker fills in. An address someone typed is never replaced.
@@ -64,6 +54,7 @@ def geocode_and_assign_location(location_id: str, raise_if_unavailable: bool = F
 
         # Save updated location info, without queueing another geocode
         location.save(update_fields=fields, _skip_geocode=True)
+        travelers.mark_regions_for_travelers(location)
 
     except GeocodeUnavailable:
         raise

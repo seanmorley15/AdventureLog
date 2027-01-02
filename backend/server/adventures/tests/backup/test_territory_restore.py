@@ -9,7 +9,7 @@ from adventures.models import Location
 from adventures.utils.collection_type import BACKUP_SCHEMA
 from core.geo import make_point
 from users.models import CustomUser
-from worldtravel.models import City, CityAlias, Country, Region, VisitedCity
+from worldtravel.models import City, CityAlias, Country, Region, VisitedCity, VisitedRegion
 
 
 class RestoreTerritoryTests(APITestCase):
@@ -52,10 +52,58 @@ class RestoreTerritoryTests(APITestCase):
         self.assertEqual(summary['visited_cities'], 1)
         self.assertEqual(list(VisitedCity.objects.filter(user=self.user).values_list('city_id', flat=True)), ['PR-SJ-1'])
 
+    def test_the_region_a_visited_city_moved_to_is_marked(self):
+        self._restore(visited_cities=[{'city': 'US-PR-1'}, {'city': 'US-AL-1'}])
+
+        self.assertEqual(list(VisitedRegion.objects.values_list('region_id', flat=True)), ['PR-SJ'])
+
+    def test_a_region_that_was_replaced_is_restored_as_the_new_one(self):
+        merged = Region.objects.create(
+            id='KR-12', name='Jeonnam-Gwangju', country=Country.objects.create(name='South Korea', country_code='KR')
+        )
+
+        self._restore(
+            visited_regions=[{'region': 'KR-29'}, {'region': 'KR-46'}, {'region': 'ET-SN'}],
+            locations=[self._place(region='KR-29', country_code='KR')],
+        )
+
+        self.assertEqual(list(VisitedRegion.objects.values_list('region_id', flat=True)), ['KR-12'])
+        self.assertEqual(Location.objects.get().region, merged)
+
+    def test_a_location_in_a_region_that_was_split_is_restored_where_its_city_is(self):
+        ethiopia = Country.objects.create(name='Ethiopia', country_code='ET')
+        Region.objects.create(id='ET-56', name='South Ethiopia', country=ethiopia)
+        central = Region.objects.create(id='ET-55', name='Central Ethiopia', country=ethiopia)
+        City.objects.create(id='ET-55-9', name='Hosaena', region=central)
+
+        self._restore(locations=[self._place(region='ET-SN', city='ET-SN-9', country_code='ET')])
+
+        self.assertEqual(Location.objects.get().region, central)
+
+    def test_a_location_in_a_region_nothing_is_known_about_is_restored_where_its_city_is(self):
+        self._restore(locations=[self._place(region='US-OLD', city='US-OLD-1')])
+
+        self.assertEqual(Location.objects.get().region, self.alabama)
+
     def test_a_visit_to_a_city_that_was_moved_keeps_its_id(self):
         self._restore(visited_cities=[{'city': 'US-PR-3'}])
 
         self.assertEqual(list(VisitedCity.objects.filter(user=self.user).values_list('city_id', flat=True)), ['US-PR-3'])
+
+    def test_visited_sources_are_restored_and_older_backups_are_manual(self):
+        self._restore(
+            visited_cities=[{'city': 'PR-SJ-1', 'source': 'auto'}, {'city': 'US-AL-1'}],
+            visited_regions=[{'region': 'PR-SJ', 'source': 'auto'}, {'region': 'US-AL', 'source': 'bogus'}],
+        )
+
+        self.assertEqual(
+            dict(VisitedCity.objects.filter(user=self.user).values_list('city_id', 'source')),
+            {'PR-SJ-1': 'auto', 'US-AL-1': 'manual'},
+        )
+        self.assertEqual(
+            dict(VisitedRegion.objects.filter(user=self.user).values_list('region_id', 'source')),
+            {'PR-SJ': 'auto', 'US-AL': 'manual'},
+        )
 
     def test_a_visit_to_a_city_that_never_existed_is_skipped(self):
         summary = self._restore(visited_cities=[{'city': 'US-PR-999'}])

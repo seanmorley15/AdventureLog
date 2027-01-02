@@ -75,7 +75,7 @@
 {#if displayName || hasCoords}
 	<div class="flex flex-wrap items-center gap-2 {className}">
 		{#if showLabel}
-			<span class="text-sm text-base-content/60">{$t('detail.open_in')}</span>
+			<span class="text-sm text-base-content/70">{$t('detail.open_in')}</span>
 		{/if}
 		<div class="join">
 			{#each LINKS as link (link.name)}

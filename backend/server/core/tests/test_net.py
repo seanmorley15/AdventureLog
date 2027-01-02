@@ -412,3 +412,39 @@ class SelfHostedSessionTests(SimpleTestCase):
             with public_session() as session, self.assertRaises(requests.exceptions.ConnectionError):
                 session.get('http://immich.lan/api', timeout=2)
         connect.assert_not_called()
+
+
+class ResponseSizeLimitTests(SimpleTestCase):
+    """GHSA-82gw-wvxh-722h: a body is cut off by what arrives, not by what Content-Length says."""
+
+    def get(self, size):
+        import http.server
+        import threading
+
+        from core.net import self_hosted_session
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()  # no Content-Length: the body ends when the connection does
+                try:
+                    self.wfile.write(b'x' * size)
+                except OSError:
+                    pass
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.HTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with patch('core.net.SELF_HOSTED_MAX_BYTES', 200_000), self_hosted_session() as session:
+            return session.get(f'http://127.0.0.1:{server.server_port}/', timeout=5)
+
+    def test_a_body_within_the_limit_is_read_whole(self):
+        self.assertEqual(len(self.get(200_000).content), 200_000)
+
+    def test_a_larger_body_without_a_length_is_refused(self):
+        with self.assertRaises(requests.exceptions.ConnectionError):
+            self.get(5_000_000)

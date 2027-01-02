@@ -1,5 +1,6 @@
 """Starting a job, running it, and what is recorded when it succeeds or fails."""
 
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.test import TestCase, override_settings
@@ -66,6 +67,29 @@ class StartJobTests(TestCase):
 
         self.assertEqual(BackgroundJob.objects.count(), 0)
         self.assertEqual(ProcrastinateJob.objects.count(), 0)
+
+    def _upload(self):
+        return SimpleUploadedFile('a.zip', b'zip')
+
+    def test_one_upload_waits_at_a_time(self):
+        first = start_job(self.user, 'test_needs_file', upload=self._upload())
+        with self.assertRaises(ServiceError) as refused:
+            start_job(self.user, 'test_needs_file', upload=self._upload())
+        self.assertEqual(refused.exception.code, 'import_running')
+
+        BackgroundJob.objects.filter(pk=first.pk).update(status=BackgroundJob.Status.FAILED)
+        start_job(self.user, 'test_needs_file', upload=self._upload())
+        self.assertFalse(default_storage.exists(first.input_file))
+
+    def test_a_repeated_export_replaces_the_older_result(self):
+        older, other, newer = (start_job(self.user, 'test_ok', params=params) for params in ({'a': 1}, {'a': 2}, {'a': 1}))
+        for job in (older, other, newer):
+            execute_job(job.id)
+            job.refresh_from_db()
+
+        older.refresh_from_db()
+        self.assertEqual(older.result_file, '')
+        self.assertTrue(other.result_file and newer.result_file)
 
     def test_an_unknown_kind_is_refused(self):
         with self.assertRaises(ValueError):

@@ -32,7 +32,7 @@ AdventureLog keeps a record of the places you've been and helps you plan the one
 | Term | Meaning |
 | ---- | ------- |
 | **Location** | A place you've been or want to go. Older versions called it an *adventure*. |
-| **Visit** | A date you were at a location, with notes. A location with a past visit is *visited*; one with no visits, or only future ones, is *planned*. |
+| **Visit** | A date you were at a location, with notes. A location with a visit that has started is *visited*; one without is *not visited*. |
 | **Category** | One group per location, such as parks or museums. |
 | **Tag** | A free-form label. A location can have many. |
 | **Trail** | A route linked to a location, such as a hike. |

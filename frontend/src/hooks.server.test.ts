@@ -3,6 +3,7 @@ import {
 	authHook,
 	embedHook,
 	handleError,
+	handleFetch,
 	isBackendProxyPath,
 	isEmbedPath,
 	themeHook,
@@ -69,7 +70,8 @@ describe('authHook', () => {
 				has_access: false,
 				cloud_mode: true,
 				pending_invite_count: 2,
-				unread_comment_count: 5
+				unread_comment_count: 5,
+				unread_notification_count: 3
 			})
 		);
 		const { event } = mockRequestEvent({
@@ -90,7 +92,8 @@ describe('authHook', () => {
 			hasAccess: false,
 			cloudMode: true,
 			pendingInviteCount: 2,
-			unreadCommentCount: 5
+			unreadCommentCount: 5,
+			unreadNotificationCount: 3
 		});
 	});
 
@@ -181,13 +184,13 @@ describe('themeHook', () => {
 	it('ignores unknown or malicious theme names', async () => {
 		for (const bad of ['nope', '"><script>alert(1)</script>', '']) {
 			const html = await themed({ colortheme: bad });
-			expect(html).toContain('data-theme=""');
+			expect(html).not.toContain('data-theme');
 			expect(html).not.toContain('<script>');
 		}
 	});
 
-	it('leaves the page untouched with no theme', async () => {
-		expect(await themed({})).toContain('data-theme=""');
+	it('follows the system with no theme', async () => {
+		expect(await themed({})).not.toContain('data-theme');
 	});
 });
 
@@ -196,6 +199,14 @@ describe('i18nHook', () => {
 		const { event } = mockRequestEvent({ cookies: { locale: 'fr' } });
 		await run(i18nHook, event, mockResolve());
 		expect(event.locals.locale).toBe('fr');
+	});
+
+	it('ignores a locale cookie the app has no language for', async () => {
+		for (const value of ['xx', 'en_US!!', '../../etc', '%E0%A4%A']) {
+			const { event } = mockRequestEvent({ cookies: { locale: value } });
+			await run(i18nHook, event, mockResolve());
+			expect(event.locals.locale, value).toBeUndefined();
+		}
 	});
 
 	it('leaves locals.locale unset with no cookie', async () => {
@@ -270,5 +281,27 @@ describe('handleError', () => {
 		).toBeUndefined();
 		expect(handleError({ kind: 'app', error: { message: 'No' }, event } as never)).toBeUndefined();
 		expect(console.error).not.toHaveBeenCalled();
+	});
+});
+
+describe('handleFetch', () => {
+	async function sent(timezone: string | undefined, url: string) {
+		const { event } = mockRequestEvent({ cookies: timezone ? { timezone } : {} });
+		const fetchSpy = vi.fn(async (_request: Request) => jsonResponse({}));
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		await (handleFetch as any)({ event, request: new Request(url), fetch: fetchSpy });
+		return fetchSpy.mock.calls[0][0].headers.get('x-adventurelog-timezone');
+	}
+
+	it("tells Django the device's time zone, and nobody else", async () => {
+		expect(await sent('America/New_York', 'http://backend.test/api/dashboard/')).toBe(
+			'America/New_York'
+		);
+		expect(await sent('America/New_York', 'http://elsewhere.test/api/')).toBeNull();
+	});
+
+	it('leaves out a missing or malformed zone', async () => {
+		expect(await sent(undefined, 'http://backend.test/api/dashboard/')).toBeNull();
+		expect(await sent('a b\r\nX: 1', 'http://backend.test/api/dashboard/')).toBeNull();
 	});
 });

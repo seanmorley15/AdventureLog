@@ -15,6 +15,25 @@ from core.serializers import validated
 from core.visibility import can_read_published
 
 
+def refuse_anonymous_preview(request):
+    """
+    Refuse a signed-out caller of a ``GET …-preview/`` exactly as its action refuses them: ``401``.
+    A preview is a GET, so the viewset's read permissions alone would let more through.
+    """
+    if not request.user.is_authenticated:
+        raise NotAuthenticated()
+
+
+def preview_response(data):
+    """
+    The answer of a ``GET …-preview/``: it names travelers and counts what would go, so no shared
+    cache or browser may keep it (``Cache-Control: private, no-store``).
+    """
+    response = Response(data)
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
 class CollectionFilterSerializer(serializers.Serializer):
     collection = serializers.UUIDField(
         required=False, help_text='Only records in this collection (yours or one shared with you).'
@@ -175,5 +194,9 @@ class ContentObjectMixin:
 
         if not IsOwnerOrSharedWithFullAccess().has_object_permission(self.request, self, content_object):
             raise PermissionDenied('You do not have permission to change this record.')
+        if content_object.__class__.__name__ == 'Visit':
+            from adventures.services.visit_access import ensure_can_change_visit
+
+            ensure_can_change_visit(self.request, content_object)
 
         return content_object

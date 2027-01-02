@@ -1,11 +1,15 @@
+import { pushState, replaceState } from '$app/navigation';
+import { page } from '$app/state';
+
 export type LocationDrawerTarget = {
 	id: string;
 	hash: string;
 };
 
-export const locationDrawer = $state({
-	target: null as LocationDrawerTarget | null
-});
+/** The drawer is open exactly when the current history entry carries a target in `page.state`. */
+export function currentDrawerTarget(): LocationDrawerTarget | null {
+	return page.state.locationDrawer ?? null;
+}
 
 const LOCATION_PATH = /^\/locations\/([^/]+)\/?$/;
 
@@ -28,15 +32,27 @@ export function parseLocationHref(href: string): LocationDrawerTarget | null {
 	return { id, hash: url.hash };
 }
 
-export function openLocationDrawer(id: string, hash = '') {
-	locationDrawer.target = {
-		id,
-		hash: hash.startsWith('#') || hash === '' ? hash : `#${hash}`
-	};
+// Opening pushes a same-URL history entry whose state holds the target, so Back (which
+// SvelteKit handles as a shallow pop that restores the previous state) closes the drawer.
+function showTarget(target: LocationDrawerTarget) {
+	if (typeof window === 'undefined') return;
+	if (currentDrawerTarget()) {
+		replaceState('', { locationDrawer: target });
+	} else {
+		pushState('', { locationDrawer: target });
+	}
 }
 
+export function openLocationDrawer(id: string, hash = '') {
+	showTarget({
+		id,
+		hash: hash.startsWith('#') || hash === '' ? hash : `#${hash}`
+	});
+}
+
+/** Closes the drawer from its own controls by stepping back off the entry opening it pushed. */
 export function closeLocationDrawer() {
-	locationDrawer.target = null;
+	if (currentDrawerTarget()) history.back();
 }
 
 /** Opens the drawer for a location URL. Returns false when the URL is not a location. */
@@ -49,6 +65,6 @@ export function openLocationHref(href: string): boolean {
 		return false;
 	}
 
-	locationDrawer.target = target;
+	showTarget(target);
 	return true;
 }

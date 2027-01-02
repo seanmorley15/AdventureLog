@@ -31,8 +31,9 @@ backend/server/media/
 backend/server/staticfiles/
 backend/server/scheduler.log
 backend/server/**/*.log
-backend/server/.venv/
-**/.venv/
+**/.venv*/
+**/.coverage
+**/.import_linter_cache/
 **/__pycache__/
 **/*.py[cod]
 **/.pytest_cache/

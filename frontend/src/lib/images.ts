@@ -1,4 +1,5 @@
 import type { ContentImage, ImageSource } from '#lib/types.js';
+import { visitLocalDates } from '#lib/visit-dates.js';
 
 export function normalizeContentImage(
 	partial: Partial<ContentImage> & Pick<ContentImage, 'id' | 'image'>
@@ -21,4 +22,9 @@ export function googleContentImage(id: string, image: string, isPrimary = false)
 
 export function defaultImageSource(source?: ImageSource | null): ImageSource {
 	return source ?? 'upload';
+}
+
+/** The day a gallery photo's visit started (`visitLocalDates`). Null for the location's own photos. */
+export function visitPhotoDay(image: ContentImage): string | null {
+	return image.visit ? visitLocalDates(image.visit).start : null;
 }

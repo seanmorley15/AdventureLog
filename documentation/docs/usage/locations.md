@@ -8,7 +8,7 @@ A **location** is a place: somewhere you've been, or somewhere you want to go. L
 
 Open a location to see its own page, with tabs for an overview, its visits, a map, and its photos and files.
 
-<AppShot name="location" />
+<AppShot name="place" />
 
 | On a location | What it is |
 | ---------- | ---------- |
@@ -32,14 +32,26 @@ Choose **Add activity** on a visit, or on a day of a trip, and drop in a recordi
 
 You can edit a saved activity later, including replacing its file.
 
-## Visited or planned
+An activity you add to a visit is yours, even at someone else's place: it counts in your stats, and if you leave the trip it goes with your copy of the place.
+
+## Visited or not visited
 
 AdventureLog works this out from a location's visits:
 
-- A location with at least one visit in the past is **visited**.
-- A location with no visits, or only visits in the future, is **planned**.
+- A location with at least one visit that has started and that you were on is **visited** for you.
+- A location with no such visit (none, or only other people's) is **not visited**.
 
-So to plan ahead, add a visit with a future date. When the day comes, the location becomes visited by itself.
+"Has started" goes by the visit's own time zone: a visit for today in Auckland counts as soon as it is today in Auckland, wherever the server is.
+
+Each person has their own: a place a friend visited without you is still not visited for you. Inside a trip, the location says who went: **Visited** when you did, **Visited by Sam** when only Sam did. Your stats count the places you own plus every place you were a traveler on, so the visited share is never more than all of them.
+
+A visit can't start in the future, but it can end later: on the first day of a three-day hike, you can log all three days. To plan ahead, add the location to a [trip](trips.md) and mark it visited once you've been. If someone puts you on a visit you weren't on, take yourself off it from your **Inbox**.
+
+## Who sees which visits
+
+At a place shared through trips, you see the visits you were on, the visits of the trips you are on, and, at your own places, every visit. A coworker on a work trip to your cabin sees the work trip's visit, not your anniversary there, nor its notes, photos, or activities. If the cabin is public, anyone who opens it also sees the visits you went on, and a signed-in reader also sees the visits they went on themselves. Making it public reveals nobody else's visits: the coworker sees the work trip's visit and yours, never a visit someone else made on another trip. A published trip story shows the photos and ratings of that trip's visits, and their notes when the owner turns **Visit notes** on.
+
+Only the place's owner can take someone else off a visit; anyone can take themselves off. Someone the owner takes off is told in their **Inbox**.
 
 **Add Today** in the visits menu records a visit for the current day in one click.
 

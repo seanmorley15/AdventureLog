@@ -233,7 +233,7 @@ export const pageSeo: Record<string, PageSeo> = {
   },
   "docs/configuration/endurain_integration.md": {
     description:
-      "Connect a self-hosted Endurain instance to AdventureLog for JWT-authenticated activity browsing and GPX import into visits.",
+      "Connect a self-hosted Endurain instance to AdventureLog with an API key to browse activities and import their GPX tracks into visits.",
     keywords: ["AdventureLog Endurain", "fitness integration", "GPX import"],
   },
   "docs/configuration/social_auth.md": {
@@ -408,6 +408,11 @@ export const pageSeo: Record<string, PageSeo> = {
       "private instance",
       "ALLOW_PUBLIC_ACCESS",
     ],
+  },
+  "docs/changelogs/v0-14-1.md": {
+    description:
+      "AdventureLog v0.14.1 Torneträsk release: visits with travelers, photos, ratings and costs, a redesign that works better on phones, bug fixes, and security updates.",
+    keywords: ["AdventureLog v0.14.1 changelog", "Torneträsk release"],
   },
   "docs/changelogs/v0-14-0.md": {
     description:

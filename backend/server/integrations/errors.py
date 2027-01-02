@@ -17,9 +17,3 @@ class IntegrationError(ServiceError):
         super().__init__(user_message, code=code or 'integration_error', status=status)
         self.user_message = user_message
         self.status_code = status_code
-
-
-class MfaRequired(IntegrationError):
-    def __init__(self, username: str):
-        super().__init__('MFA verification required.', code='endurain.mfa_required')
-        self.username = username

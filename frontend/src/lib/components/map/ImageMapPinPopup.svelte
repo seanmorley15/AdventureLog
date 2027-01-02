@@ -12,7 +12,7 @@
 </script>
 
 <div
-	class="absolute bottom-full left-1/2 z-[9999] mb-2 w-max max-w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 pointer-events-none opacity-0 transition-all duration-200 group-hover:opacity-100 group-focus-within:opacity-100"
+	class="map-pin-popup absolute bottom-full left-1/2 z-[9999] mb-2 w-max max-w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 pointer-events-none opacity-0 transition-all duration-200 group-hover:opacity-100 group-focus-within:opacity-100"
 	class:opacity-100={visible}
 	role="tooltip"
 	aria-label={title}
@@ -25,7 +25,7 @@
 			<div
 				class="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/45 to-transparent"
 			></div>
-			<div class="absolute bottom-2 left-2">
+			<div class="absolute bottom-2 start-2">
 				<span class="badge badge-sm border-0 bg-black/55 text-white gap-1">
 					<CameraIcon class="h-3.5 w-3.5" aria-hidden="true" />
 					{$t('map.photos')}

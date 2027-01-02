@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import type { User } from '#lib/types.js';
 	import { createEventDispatcher } from 'svelte';
 	import { t } from 'svelte-i18n';
@@ -39,10 +38,6 @@
 		user.date_joined ? formatDisplayDate(user.date_joined, dateFormat, { timeZone: 'UTC' }) : ''
 	);
 
-	function openProfile() {
-		goto(`/profile/${user.username}`);
-	}
-
 	function handleShare() {
 		dispatch('share', user);
 	}
@@ -57,9 +52,7 @@
 </script>
 
 {#if sharing}
-	<div
-		class="card w-full max-w-xs bg-base-100 text-base-content shadow-lg border border-base-300/60 hover:shadow-xl transition-all"
-	>
+	<div class="card w-full max-w-xs bg-base-100 text-base-content border border-base-300">
 		<div class="card-body items-center text-center gap-4 p-5">
 			<div class="avatar">
 				<div class="w-20 rounded-full ring-2 ring-primary/30 ring-offset-2 ring-offset-base-100">
@@ -74,7 +67,7 @@
 
 			<div class="min-w-0 w-full">
 				<h3 class="font-bold truncate">{displayName}</h3>
-				<p class="text-sm text-base-content/60 truncate">@{user.username}</p>
+				<p class="text-sm text-base-content/70 truncate">@{user.username}</p>
 				{#if isPending}
 					<div class="badge badge-warning badge-sm mt-2">{$t('share.pending')}</div>
 				{:else if isShared}
@@ -90,11 +83,7 @@
 						{$t('adventures.remove')}
 					</button>
 				{:else if isPending}
-					<button
-						type="button"
-						class="btn btn-sm btn-warning btn-outline w-full"
-						onclick={handleRevoke}
-					>
+					<button type="button" class="btn btn-sm btn-outline w-full" onclick={handleRevoke}>
 						{$t('share.revoke_invite')}
 					</button>
 				{:else if isAvailable}
@@ -106,14 +95,17 @@
 		</div>
 	</div>
 {:else}
-	<button
-		type="button"
-		class="group card w-full bg-base-100 border border-base-300/60 shadow-md hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 text-left overflow-hidden"
-		onclick={openProfile}
+	<a
+		href="/profile/{user.username}"
+		class="group card w-full overflow-hidden rounded-box border border-base-300 bg-base-100 text-start shadow-sm transition-shadow duration-300 hover:shadow-xl"
 	>
-		<div class="h-16 bg-gradient-to-r from-primary/15 via-secondary/10 to-accent/10"></div>
+		<div
+			class="relative h-16 bg-gradient-to-r rtl:bg-gradient-to-l from-primary/15 via-secondary/10 to-accent/10"
+		>
+			<div class="contours absolute inset-0"></div>
+		</div>
 
-		<div class="px-5 pb-5 -mt-10">
+		<div class="relative -mt-10 px-5 pb-5">
 			<div class="flex items-end justify-between gap-3">
 				<div class="avatar">
 					<div class="w-20 rounded-2xl ring-4 ring-base-100 shadow-lg overflow-hidden bg-base-200">
@@ -134,19 +126,19 @@
 			</div>
 
 			<div class="mt-3 min-w-0">
-				<h3
+				<h2
 					class="text-lg font-bold leading-tight truncate group-hover:text-primary transition-colors"
 				>
 					{displayName}
-				</h3>
-				<p class="text-sm text-base-content/60 truncate">@{user.username}</p>
+				</h2>
+				<p class="text-sm text-base-content/70 truncate">@{user.username}</p>
 			</div>
 
-			<div class="mt-4 flex items-center justify-between gap-2 text-sm text-base-content/60">
+			<div class="mt-4 flex items-center justify-between gap-2 text-sm text-base-content/70">
 				{#if joinedLabel}
 					<span class="inline-flex items-center gap-1.5 min-w-0">
 						<Calendar class="w-4 h-4 shrink-0 text-primary/70" />
-						<span class="truncate">{$t('adventures.joined')} {joinedLabel}</span>
+						<span>{$t('adventures.joined')} {joinedLabel}</span>
 					</span>
 				{:else}
 					<span class="inline-flex items-center gap-1.5">
@@ -154,10 +146,8 @@
 						{$t('users.public_profile')}
 					</span>
 				{/if}
-				<ChevronRight
-					class="w-5 h-5 shrink-0 text-base-content/30 group-hover:text-primary group-hover:translate-x-0.5 transition-all"
-				/>
+				<ChevronRight class="w-5 h-5 shrink-0 text-base-content/30" />
 			</div>
 		</div>
-	</button>
+	</a>
 {/if}

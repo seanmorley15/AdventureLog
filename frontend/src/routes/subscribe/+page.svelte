@@ -37,9 +37,11 @@
 				limit_bytes: null,
 				images_bytes: 0,
 				attachments_bytes: 0,
+				activities_bytes: 0,
 				profile_pics_bytes: 0,
 				images_files: 0,
 				attachments_files: 0,
+				activities_files: 0,
 				profile_pics_files: 0
 			} as MediaUsage)
 	);
@@ -67,7 +69,7 @@
 			canceled: {
 				labelKey: 'billing.status_canceled',
 				badgeClass: 'badge-ghost',
-				iconClass: 'text-base-content/60'
+				iconClass: 'text-base-content/70'
 			},
 			past_due: {
 				labelKey: 'billing.status_past_due',
@@ -159,7 +161,7 @@
 		statusConfig[statusKey] ?? {
 			labelKey: 'billing.status_unknown',
 			badgeClass: 'badge-ghost',
-			iconClass: 'text-base-content/60'
+			iconClass: 'text-base-content/70'
 		}
 	);
 
@@ -240,7 +242,7 @@
 							{$t(statusMeta.labelKey)}
 						</span>
 						{#if user}
-							<p class="text-sm text-base-content/60">@{user.username}</p>
+							<p class="text-sm text-base-content/70">@{user.username}</p>
 						{/if}
 					</div>
 				{/if}
@@ -326,7 +328,7 @@
 						>
 							<div class="flex flex-wrap items-end gap-3 mb-4">
 								<div>
-									<p class="text-sm text-base-content/60 uppercase tracking-wide font-medium">
+									<p class="text-sm text-base-content/70 font-medium">
 										{$t('billing.monthly_price')}
 									</p>
 									<p class="text-4xl font-bold text-primary">
@@ -346,7 +348,7 @@
 										<div class="p-1.5 bg-base-100 rounded-lg shadow-xs">
 											<feature.icon class="w-4 h-4 text-primary" />
 										</div>
-										<span class="text-sm text-base-content/80 pt-0.5">{$t(feature.key)}</span>
+										<span class="text-sm text-base-content/70 pt-0.5">{$t(feature.key)}</span>
 									</li>
 								{/each}
 							</ul>
@@ -410,7 +412,7 @@
 							{/if}
 						</div>
 
-						<p class="text-xs text-base-content/50 mt-4">
+						<p class="text-xs text-base-content/70 mt-4">
 							{$t('billing.stripe_notice')}
 						</p>
 					</div>
@@ -481,7 +483,7 @@
 								</div>
 								<div class="stat py-4">
 									<div class="stat-title">{$t('adventures.attachments')}</div>
-									<div class="stat-value text-accent text-2xl">
+									<div class="stat-value text-2xl">
 										{formatBytes(mediaUsage.attachments_bytes)}
 									</div>
 									<div class="stat-desc">
@@ -529,7 +531,7 @@
 									<progress class="progress progress-info w-full" value={trialProgress} max="100"
 									></progress>
 									{#if trialEndsAt}
-										<p class="text-xs text-base-content/60 mt-2">
+										<p class="text-xs text-base-content/70 mt-2">
 											{$t('billing.trial_ends', { values: { date: formatDate(trialEndsAt) } })}
 										</p>
 									{/if}
@@ -565,7 +567,7 @@
 									class="flex items-start gap-2 p-4 bg-success/10 rounded-xl border border-success/20"
 								>
 									<CheckCircle class="w-5 h-5 text-success shrink-0 mt-0.5" />
-									<p class="text-sm text-base-content/80">{$t('billing.active_description')}</p>
+									<p class="text-sm text-base-content/70">{$t('billing.active_description')}</p>
 								</div>
 							{/if}
 						</div>
@@ -623,6 +625,6 @@
 </div>
 
 <svelte:head>
-	<title>{$t('billing.page_title')} | AdventureLog</title>
+	<title>{$t('billing.page_title')} · AdventureLog</title>
 	<meta name="description" content={$t('billing.page_description')} />
 </svelte:head>

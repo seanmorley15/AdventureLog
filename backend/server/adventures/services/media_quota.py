@@ -1,6 +1,10 @@
+from contextlib import contextmanager
+
 from django.conf import settings
 from django.core.files.storage import default_storage
-from adventures.models import ContentAttachment, ContentImage
+from django.db import connection, transaction
+
+from adventures.models import Activity, ContentAttachment, ContentImage
 from core.errors import ServiceError
 
 
@@ -40,42 +44,27 @@ def _sum_storage_sizes(names):
     return total
 
 
+def _names(model, field, user):
+    """Storage names in ``field`` on the user's rows. Rows sharing one file give it once."""
+    return set(model.objects.filter(user=user).exclude(**{field: ''}).values_list(field, flat=True)) - {None}
+
+
 def get_user_media_usage(user, exclude_names=None):
     exclude_names = set(filter(None, exclude_names or []))
-
-    image_names = set(
-        ContentImage.objects.filter(user=user)
-        .exclude(image__isnull=True)
-        .exclude(image='')
-        .values_list('image', flat=True)
-    )
-    attachment_names = set(
-        ContentAttachment.objects.filter(user=user)
-        .exclude(file__isnull=True)
-        .exclude(file='')
-        .values_list('file', flat=True)
-    )
-    profile_names = set()
-    if user.profile_pic and user.profile_pic.name:
-        profile_names.add(user.profile_pic.name)
-
-    image_names -= exclude_names
-    attachment_names -= exclude_names
-    profile_names -= exclude_names
-
-    images_bytes = _sum_storage_sizes(image_names)
-    attachments_bytes = _sum_storage_sizes(attachment_names)
-    profile_pics_bytes = _sum_storage_sizes(profile_names)
-
-    return {
-        "total_bytes": images_bytes + attachments_bytes + profile_pics_bytes,
-        "images_bytes": images_bytes,
-        "attachments_bytes": attachments_bytes,
-        "profile_pics_bytes": profile_pics_bytes,
-        "images_files": len(image_names),
-        "attachments_files": len(attachment_names),
-        "profile_pics_files": len(profile_names),
+    names = {
+        'images': _names(ContentImage, 'image', user),
+        'attachments': _names(ContentAttachment, 'file', user),
+        'activities': _names(Activity, 'gpx_file', user),
+        'profile_pics': {user.profile_pic.name} if user.profile_pic and user.profile_pic.name else set(),
     }
+
+    usage = {'total_bytes': 0}
+    for kind, stored in names.items():
+        stored -= exclude_names
+        usage[f'{kind}_bytes'] = _sum_storage_sizes(stored)
+        usage[f'{kind}_files'] = len(stored)
+        usage['total_bytes'] += usage[f'{kind}_bytes']
+    return usage
 
 
 def enforce_media_storage_limit(user, incoming_bytes, exclude_names=None):
@@ -97,19 +86,17 @@ def enforce_media_storage_limit(user, incoming_bytes, exclude_names=None):
 
 
 def zip_media_bytes(zip_file):
-    """Uncompressed size of the files a backup zip would restore: everything but the JSON metadata."""
+    """Uncompressed size of the files a backup zip can restore: everything but its own data file."""
     return sum(
         info.file_size
         for info in zip_file.infolist()
-        if not info.is_dir() and not info.filename.lower().endswith('.json')
+        if not info.is_dir() and info.filename not in ('data.json', 'metadata.json')
     )
 
 
 def user_content_media_names(user):
-    """Storage names of the user's photos and attachments, for usage that is about to be replaced."""
-    images = ContentImage.objects.filter(user=user).exclude(image__isnull=True).exclude(image='')
-    attachments = ContentAttachment.objects.filter(user=user).exclude(file__isnull=True).exclude(file='')
-    return set(images.values_list('image', flat=True)) | set(attachments.values_list('file', flat=True))
+    """Storage names of the user's photos, attachments and activity tracks."""
+    return _names(ContentImage, 'image', user) | _names(ContentAttachment, 'file', user) | _names(Activity, 'gpx_file', user)
 
 
 def ensure_media_storage_available(user, incoming_bytes, exclude_names=None):
@@ -118,3 +105,49 @@ def ensure_media_storage_available(user, incoming_bytes, exclude_names=None):
     if not allowed:
         raise MediaQuotaExceeded('Media storage limit exceeded.', extra=details)
 
+
+# First key of the advisory lock below, so it never meets a lock taken for something else.
+_STORAGE_LOCK = 5150
+
+
+def lock_media_storage(user):
+    """
+    Make anything else storing files for ``user`` wait until this transaction ends, so two uploads
+    at once cannot both be measured before either is saved. Not needed without a limit.
+    """
+    if get_media_storage_limit_bytes():
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT pg_advisory_xact_lock(%s, %s)', [_STORAGE_LOCK, user.pk])
+
+
+@contextmanager
+def media_storage_room(user, incoming_bytes, exclude_names=None):
+    """
+    Save a new file of ``user`` inside this block: it raises ``MediaQuotaExceeded`` when
+    ``incoming_bytes`` more would exceed their limit, and keeps their other uploads waiting until the
+    file is saved.
+    """
+    with transaction.atomic():
+        lock_media_storage(user)
+        ensure_media_storage_available(user, incoming_bytes, exclude_names=exclude_names)
+        yield
+
+
+def incoming_bytes_for_names(user, names):
+    """
+    What sharing the stored files ``names`` with ``user`` would add to their usage: the sizes of
+    the names their records don't use yet, each counted once. A missing file adds 0.
+    """
+    return _sum_storage_sizes(set(filter(None, names)) - user_content_media_names(user))
+
+
+def ensure_room_for_names(user, names):
+    """
+    Raise ``MediaQuotaExceeded`` when sharing the stored files ``names`` with ``user`` would take
+    them over their limit. Files they already hold add nothing, and a copy that adds nothing is never refused.
+    """
+    if not get_media_storage_limit_bytes():
+        return
+    incoming = incoming_bytes_for_names(user, names)
+    if incoming:
+        ensure_media_storage_available(user, incoming)

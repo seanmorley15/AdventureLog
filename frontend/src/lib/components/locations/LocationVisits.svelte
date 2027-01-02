@@ -1,9 +1,27 @@
 <script lang="ts">
+	import DeleteOutline from '~icons/mdi/delete-outline';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { run } from 'svelte/legacy';
 
-	import type { Collection, Trail, Activity, Visit, TransportationVisit } from '#lib/types.js';
+	import type {
+		Collection,
+		Trail,
+		Activity,
+		Visit,
+		TransportationVisit,
+		TravelerSummary
+	} from '#lib/types.js';
+	import { travelerName } from '#lib/travelers.js';
+	import { visitFormZone } from '#lib/collections/plan.js';
+	import { visitCoversDay, visitLocalDates } from '#lib/visit-dates.js';
+	import TravelerPicker from './TravelerPicker.svelte';
+	import DeleteWarning from '#lib/components/DeleteWarning.svelte';
+	import VisitTravelers from './VisitTravelers.svelte';
+	import VisitPhotos from './VisitPhotos.svelte';
+	import VisitMeta from './VisitMeta.svelte';
+	import VisitDetailsFields, { visitCostValue } from './VisitDetailsFields.svelte';
 	import TimezoneSelector from '../TimezoneSelector.svelte';
-	import { defaultTimezone } from '#lib/dateUtils.js';
+	import { defaultTimezone, localTimeZone } from '#lib/dateUtils.js';
 	import { t } from 'svelte-i18n';
 	import {
 		updateLocalDate,
@@ -11,12 +29,11 @@
 		validateDateRange,
 		toDateOnlyLocal,
 		toTimedLocalDefault,
-		formatDateInTimezone,
-		formatAllDayDate
+		formatVisitWhen
 	} from '#lib/dateUtils.js';
 	import { dateFormatFromUser } from '#lib/dateFormat.js';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { isVisitAllDay, allDayDatePart } from '#lib';
 	import { createEventDispatcher } from 'svelte';
 
@@ -29,15 +46,16 @@
 	import TrashIcon from '~icons/mdi/delete';
 	import AlertIcon from '~icons/mdi/alert';
 	import CheckIcon from '~icons/mdi/check';
-	import ArrowLeftIcon from '~icons/mdi/arrow-left';
 	import RunFastIcon from '~icons/mdi/run-fast';
-	import InfoIcon from '~icons/mdi/information';
 	import UploadIcon from '~icons/mdi/upload';
-	import CloseIcon from '~icons/mdi/close';
 	import ActivityComposer from '../activities/ActivityComposer.svelte';
 	import ActivityCard from '../cards/ActivityCard.svelte';
 	import DateInput from '../shared/DateInput.svelte';
+	import DialogBody from '../shared/DialogBody.svelte';
+	import EditorSection from '../shared/EditorSection.svelte';
 	import { addToast } from '#lib/toasts.js';
+	import { formSnapshot } from '#lib/form-draft.js';
+	import { apiErrorMessage } from '#lib/api/index.js';
 	import CalendarTodayIcon from '~icons/mdi/calendar-today';
 
 	interface Props {
@@ -51,7 +69,10 @@
 		objectId: string;
 		trails?: Trail[];
 		measurementSystem?: 'metric' | 'imperial';
-		initialVisitDate?: string | null; // Used to pre-fill visit date when adding from itinerary planner
+		/** The uuid of the location's owner; only they may delete a visit for everyone. */
+		ownerUuid?: string | null;
+		/** Off where tabs lead back. */
+		showBack?: boolean;
 	}
 
 	let {
@@ -64,7 +85,8 @@
 		objectId,
 		trails = $bindable([]),
 		measurementSystem = 'metric',
-		initialVisitDate = $bindable(null)
+		ownerUuid = null,
+		showBack = true
 	}: Props = $props();
 
 	const dateFormat = $derived(dateFormatFromUser(page.data?.user));
@@ -73,36 +95,145 @@
 
 	// Types
 
+	// Who was there. The signed-in user is on a new visit unless the picker says otherwise.
+	const currentUserUuid: string | null = page.data?.user?.uuid ?? null;
+	let travelerCandidates: TravelerSummary[] = $state([]);
+	let selectedTravelers: string[] = $state(currentUserUuid ? [currentUserUuid] : []);
+	// With only the current user to pick, there is nothing to choose.
+	let showTravelerPicker = $derived(
+		travelerCandidates.some((person) => person.uuid !== currentUserUuid)
+	);
+	// A visit needs someone on it: saving waits while the picker has nobody checked.
+	// (travelersMissing is defined below, after visitIdEditing.)
+	// A visit waiting on the delete confirmation because other people were on it.
+	let pendingDelete: Visit | null = $state(null);
+	let isDeletingVisit = $state(false);
+
+	async function loadTravelerCandidates() {
+		try {
+			// A visit added from a collection names that collection's people (the server holds it to them).
+			const scope = editableCollectionId
+				? `?collection=${encodeURIComponent(editableCollectionId)}`
+				: '';
+			const response = await fetch(`/api/locations/${objectId}/traveler-candidates/${scope}`);
+			if (response.ok) travelerCandidates = await response.json();
+		} catch (error) {
+			console.error('Error loading who can be on a visit:', error);
+		}
+	}
+
+	function resetTravelers() {
+		selectedTravelers = currentUserUuid ? [currentUserUuid] : [];
+	}
+
+	function othersOn(visit: Visit): TravelerSummary[] {
+		return (visit.travelers ?? []).filter((person) => person.uuid !== currentUserUuid);
+	}
+
+	const isLocationOwner = $derived(Boolean(currentUserUuid && ownerUuid === currentUserUuid));
+	// The folder or trip this is opened from, when you can edit it: a visit added here belongs to it.
+	const editableCollectionId = $derived(
+		collection?.audience?.can_edit ? String(collection.id) : null
+	);
+	// Without a known owner (a new place being created) the person editing is its owner. Editors of
+	// the collection this is opened from add visits too.
+	const canAdd = $derived(!ownerUuid || isLocationOwner || Boolean(editableCollectionId));
+	// Ties the "Today" buttons to the picker's message while it has nobody checked.
+	const uid = $props.id();
+	const pickerMessageId = `visit-travelers-${uid}`;
+
+	function onVisit(visit: Visit): boolean {
+		return (visit.travelers ?? []).some((person) => person.uuid === currentUserUuid);
+	}
+
+	/** The server lets the location owner or a traveler remove a visit; anyone else is refused. */
+	function canRemove(visit: Visit): boolean {
+		return isLocationOwner || onVisit(visit);
+	}
+
 	// Component state
 	let allDay: boolean = $state(true);
 	let localStartDate: string = $state('');
 	let localEndDate: string = $state('');
 	let fullStartDate: string = $state('');
 	let fullEndDate: string = $state('');
+	// In a trip with dates, a visit's date pickers start limited to them, for a new visit as for an
+	// existing one. The place owner may switch that off to log a visit from before or after the trip;
+	// anyone else reaches the place through the trip, so the server holds them to its dates
+	// (`visit_outside_trip`) and the switch is not offered.
+	const tripHasDates = $derived(Boolean(collection?.start_date && collection?.end_date));
+	const datesLocked = $derived(tripHasDates && Boolean(ownerUuid) && ownerUuid !== currentUserUuid);
 	let constrainDates: boolean = $state(false);
+	$effect.pre(() => {
+		constrainDates = tripHasDates;
+	});
+	const limitDates = $derived(datesLocked || constrainDates);
+	/**
+	 * The collection a new visit on these days belongs to: the one it is added from, unless the visit
+	 * falls outside that trip's dates (the owner logging another time), which is a separate visit.
+	 */
+	function visitCollectionFor(start: string, end: string): string | null {
+		if (!editableCollectionId) return null;
+		if (!collection?.start_date || !collection?.end_date) return editableCollectionId;
+		const first = start.split('T')[0];
+		const last = (end || start).split('T')[0];
+		const inTrip =
+			first >= collection.start_date.slice(0, 10) && last <= collection.end_date.slice(0, 10);
+		return inTrip ? editableCollectionId : null;
+	}
 	let isEditing = $state(false);
 	let visitIdEditing: string | null = $state(null);
+	// The visit's rating, 1–5; null when not rated.
+	let visitRating: number | null = $state(null);
+	// What the visit cost; its currency starts as the user's preferred one.
+	let visitCost = $state(visitCostValue());
+	// An existing visit none of whose travelers you can see (they are all on another trip) saves
+	// without any, and the server leaves its travelers alone; only a new visit needs one picked.
+	const editingUnseenTravelers = $derived(
+		Boolean(
+			visitIdEditing &&
+			(visits?.find((visit) => visit.id === visitIdEditing)?.travelers ?? []).length === 0
+		)
+	);
+	let travelersMissing = $derived(
+		showTravelerPicker && selectedTravelers.length === 0 && !editingUnseenTravelers
+	);
 
 	// The visit whose activity composer is open, and the saved activity it edits (none when adding).
 	let activityComposer: { visitId: string; activity: Activity | null } | null = $state(null);
 
-	function visitCoversDate(visit: Visit, targetDate: string): boolean {
-		if (!visit?.start_date) return false;
-		const visitStart = visit.start_date.split('T')[0];
-		const visitEnd = (visit.end_date || visit.start_date).split('T')[0];
-		return targetDate >= visitStart && targetDate <= visitEnd;
+	/**
+	 * The zone a new visit sends as its own (none when the server should pick it from this device's,
+	 * as Mark visited does) and the last day it may record (``visitFormZone``).
+	 */
+	function zoneFor(isAllDay: boolean) {
+		return visitFormZone({
+			pickedZone: selectedStartTimezone,
+			defaultZone: defaultTimezone(collection),
+			allDay: isAllDay,
+			tripZone: collection?.type === 'trip' ? collection.timezone : null
+		});
 	}
 
-	function getTodayDate(): string {
-		const now = new Date();
-		const y = now.getFullYear();
-		const m = String(now.getMonth() + 1).padStart(2, '0');
-		const d = String(now.getDate()).padStart(2, '0');
-		return `${y}-${m}-${d}`;
+	/**
+	 * The day "Add today" records: with the zone left on its default, today on this device or in the
+	 * trip's zone when that is later (the day Mark visited records); otherwise today in the zone picked.
+	 */
+	function visitToday(): string {
+		return zoneFor(true).lastDay;
 	}
 
+	// Someone who reaches the place only through this trip adds visits within its dates, so Add
+	// today waits for the trip (the server would refuse it, `visit_outside_trip`).
+	let todayOutsideTrip = $derived.by(() => {
+		if (!datesLocked || !collection?.start_date || !collection?.end_date) return false;
+		const today = visitToday();
+		return today < collection.start_date.slice(0, 10) || today > collection.end_date.slice(0, 10);
+	});
+
+	// You already went today: someone else's visit today leaves the button for yours.
 	let todayCovered = $derived(
-		Boolean(visits?.some((visit) => visitCoversDate(visit, getTodayDate())))
+		Boolean(visits?.some((visit) => visit.you_went && visitCoversDay(visit, visitToday())))
 	);
 
 	let isSavingVisit = $state(false);
@@ -122,6 +253,17 @@
 				: ''
 			: fullEndDate || ''
 	);
+	// A visit starts today at the latest, as the server counts it for the zone this visit sends (or the
+	// one it will pick). It may end later. One already in the future can move to any date.
+	let formLastDay = $derived(zoneFor(allDay).lastDay);
+	let todayMax = $derived(allDay ? formLastDay : `${formLastDay}T23:59`);
+	let editedVisitStart = $derived.by(() => {
+		const visit = visits?.find((visit) => visit.id === visitIdEditing);
+		return visit ? visitLocalDates(visit).start : null;
+	});
+	let startsInFuture = $derived(Boolean(editedVisitStart && editedVisitStart > formLastDay));
+	let maxEnd = $derived((limitDates && constraintEndDate) || undefined);
+	let maxStart = $derived(startsInFuture || (maxEnd && maxEnd < todayMax) ? maxEnd : todayMax);
 
 	// Set the full date range for constraining purposes
 	run(() => {
@@ -245,8 +387,12 @@
 		}
 	}
 
-	async function addVisit(isAuto: boolean = false): Promise<boolean> {
+	async function addVisit(): Promise<boolean> {
+		// Never send a visit nobody was on.
+		if (travelersMissing) return false;
 		isSavingVisit = true;
+		const visitCollectionId = visitCollectionFor(localStartDate, localEndDate);
+		const visitZone = zoneFor(allDay).timezone;
 		try {
 			// If editing an existing visit, patch instead of creating new
 			if (visitIdEditing) {
@@ -260,7 +406,14 @@
 						start_date: utcStartDate,
 						end_date: utcEndDate,
 						notes: note,
-						timezone: selectedStartTimezone
+						rating: visitRating,
+						cost: visitCost.amount,
+						cost_currency: visitCost.currency,
+						timezone: selectedStartTimezone,
+						// Only sent when the picker is shown and the visit already lists people.
+						...(showTravelerPicker && selectedTravelers.length
+							? { traveler_uuids: selectedTravelers }
+							: {})
 					})
 				});
 
@@ -277,8 +430,8 @@
 					addToast('success', $t('adventures.visit_updated'));
 					visitIdEditing = null;
 				} else {
-					const errorText = await response.text();
-					addToast('error', $t('adventures.visit_update_failed') || errorText);
+					const data = await response.json().catch(() => null);
+					addToast('error', apiErrorMessage(data, $t('adventures.visit_update_failed')));
 					return false;
 				}
 			} else {
@@ -293,8 +446,15 @@
 						start_date: utcStartDate,
 						end_date: utcEndDate,
 						notes: note,
-						timezone: selectedStartTimezone,
-						location: objectId
+						rating: visitRating,
+						cost: visitCost.amount,
+						cost_currency: visitCost.currency,
+						...(visitZone ? { timezone: visitZone } : {}),
+						device_timezone: localTimeZone(),
+						location: objectId,
+						...(visitCollectionId ? { collection: visitCollectionId } : {}),
+						// Always say who was there; without a picker that is you.
+						...(selectedTravelers.length ? { traveler_uuids: selectedTravelers } : {})
 					})
 				});
 
@@ -302,38 +462,38 @@
 					const newVisit: Visit = await response.json();
 					visits = visits ? [...visits, newVisit] : [newVisit];
 					dispatch('visitAdded', newVisit);
-					if (!isAuto) {
-						addToast('success', $t('adventures.visit_added'));
-					}
+					addToast('success', $t('adventures.visit_added'));
 				} else {
-					const errorText = await response.text();
-					addToast('error', $t('adventures.visit_add_failed') || errorText);
+					const data = await response.json().catch(() => null);
+					addToast('error', apiErrorMessage(data, $t('adventures.visit_add_failed')));
 					return false;
 				}
 			}
 
-			// Reset form fields. If this call was an auto-generated visit, allow clearing even if initialVisitDate is set
-			if (!initialVisitDate || isAuto) {
-				note = '';
-				localStartDate = '';
-				localEndDate = '';
-				utcStartDate = null;
-				utcEndDate = null;
-			}
+			note = '';
+			visitRating = null;
+			visitCost = visitCostValue();
+			localStartDate = '';
+			localEndDate = '';
+			utcStartDate = null;
+			utcEndDate = null;
+			resetTravelers();
 			return true;
+		} catch {
+			addToast('error', $t('adventures.save_offline'));
+			return false;
 		} finally {
 			isSavingVisit = false;
 		}
 	}
 
 	async function addTodayVisit() {
-		if (todayCovered || isSavingVisit || visitIdEditing) return;
+		if (todayCovered || todayOutsideTrip || isSavingVisit || visitIdEditing) return;
 
-		const today = getTodayDate();
+		const today = visitToday();
 		allDay = true;
 		localStartDate = today;
 		localEndDate = today;
-		note = '';
 
 		utcStartDate = updateUTCDate({
 			localDate: localStartDate,
@@ -347,7 +507,7 @@
 			allDay: true
 		}).utcDate;
 
-		await addVisit(false);
+		await addVisit();
 	}
 
 	/** A saved activity replaces its older version on the visit, or is added to it. */
@@ -366,9 +526,11 @@
 		activityComposer = null;
 	}
 
-	async function deleteActivity(visitId: string, activityId: string) {
-		if (!confirm($t('adventures.confirm_delete_activity'))) return;
+	let activityToDelete = $state<string | null>(null);
+	// DeleteWarning reports close before confirm, so the asked activity is also held apart.
+	let doomedActivity = '';
 
+	async function deleteActivity(activityId: string) {
 		try {
 			const response = await fetch(`/api/activities/${activityId}/`, {
 				method: 'DELETE'
@@ -425,26 +587,75 @@
 			}).localDate;
 		}
 
+		selectedTravelers = visit.travelers?.map((person) => person.uuid) ?? [];
 		note = visit.notes;
-		constrainDates = Boolean(collection?.start_date && collection?.end_date);
+		visitRating = visit.rating ?? null;
+		visitCost = visitCostValue(visit);
+		constrainDates = tripHasDates;
 		utcStartDate = visit.start_date;
 		utcEndDate = visit.end_date;
+		uneditedVisit = formSnapshot(draftFields());
 
 		setTimeout(() => {
 			isEditing = false;
 		}, 0);
 	}
 
+	// What the visit being edited held when its form opened.
+	let uneditedVisit = '';
+
+	function draftFields() {
+		return {
+			allDay,
+			start: localStartDate,
+			end: localEndDate,
+			zone: selectedStartTimezone,
+			note,
+			rating: visitRating,
+			cost: visitCost.amount,
+			currency: visitCost.amount === null ? null : visitCost.currency,
+			travelers: selectedTravelers
+		};
+	}
+
+	/** The form holds something that closing would lose. */
+	export function hasDraft(): boolean {
+		if (visitIdEditing) return formSnapshot(draftFields()) !== uneditedVisit;
+		return Boolean(localStartDate || note?.trim() || visitRating || visitCost.amount);
+	}
+
 	function cancelEditVisit() {
 		visitIdEditing = null;
+		resetTravelers();
 		note = '';
+		visitRating = null;
+		visitCost = visitCostValue();
 		localStartDate = '';
 		localEndDate = '';
 		utcStartDate = null;
 		utcEndDate = null;
 	}
 
-	function removeVisit(visitId: string) {
+	/** Delete asks first when other people were on the visit, since it is theirs too. */
+	async function requestRemoveVisit(visit: Visit) {
+		if (othersOn(visit).length > 0) {
+			pendingDelete = visit;
+		} else {
+			await removeVisit(visit.id);
+			await focusVisitsListIfGone(visit.id);
+		}
+	}
+
+	// The visits heading: where focus goes when the row whose button had it is removed.
+	let visitsSection: EditorSection | undefined = $state();
+
+	/** Once the row is gone, its delete button with it, move focus to the visits heading, not the page. */
+	async function focusVisitsListIfGone(visitId: string) {
+		await tick();
+		if (!(visits ?? []).some((v) => v.id === visitId)) visitsSection?.focus();
+	}
+
+	async function removeVisit(visitId: string, forEveryone = false) {
 		const previousVisits = visits ? [...visits] : [];
 		if (visits) {
 			visits = visits.filter((v) => v.id !== visitId);
@@ -456,18 +667,63 @@
 			cancelEditVisit();
 		}
 
-		// make the DELETE request
-		fetch(`/api/visits/${visitId}/`, {
-			method: 'DELETE'
-		}).then((response) => {
-			if (!response.ok) {
-				console.error('Error deleting visit:', response.statusText);
-				visits = previousVisits;
-				addToast('error', $t('adventures.visit_add_failed'));
-			} else {
-				dispatch('visitRemoved', visitId);
+		// Without for_everyone the server only takes the caller off a visit others were on.
+		let response: Response;
+		try {
+			response = await fetch(`/api/visits/${visitId}/${forEveryone ? '?for_everyone=1' : ''}`, {
+				method: 'DELETE'
+			});
+		} catch {
+			visits = previousVisits;
+			addToast('error', $t('visits.remove_failed'));
+			return;
+		}
+		if (!response.ok) {
+			visits = previousVisits;
+			// 403 not_a_traveler, 409 visit_has_travelers: the server says why.
+			const body = await response.json().catch(() => null);
+			addToast('error', apiErrorMessage(body, $t('visits.remove_failed')));
+			return;
+		}
+		// 200 {"result": "detached"}: you came off it and it stays for the others; 204: it is gone.
+		const body = response.status === 204 ? null : await response.json().catch(() => null);
+		if (body?.result === 'detached') {
+			const without = previousVisits.find((v) => v.id === visitId);
+			if (without) {
+				const updated = {
+					...without,
+					travelers: (without.travelers ?? []).filter((person) => person.uuid !== currentUserUuid)
+				};
+				visits = previousVisits.map((v) => (v.id === visitId ? updated : v));
+				dispatch('visitAdded', updated);
 			}
-		});
+			addToast('success', $t('visits.removed_you'));
+			return;
+		}
+		dispatch('visitRemoved', visitId);
+	}
+
+	async function confirmRemoveVisit(forEveryone: boolean) {
+		const visit = pendingDelete;
+		if (!visit) return;
+		isDeletingVisit = true;
+		try {
+			await removeVisit(visit.id, forEveryone);
+		} finally {
+			isDeletingVisit = false;
+			pendingDelete = null;
+		}
+		// Closing the confirm hands focus back to the button that opened it, which went with its row.
+		await focusVisitsListIfGone(visit.id);
+	}
+
+	/** A visit changed by joining or leaving it; null means leaving deleted it. */
+	function travelersChanged(visitId: string, updated: Visit | null) {
+		visits = updated
+			? (visits ?? []).map((v) => (v.id === visitId ? updated : v))
+			: (visits ?? []).filter((v) => v.id !== visitId);
+		if (!updated) dispatch('visitRemoved', visitId);
+		else dispatch('visitAdded', updated);
 	}
 
 	function handleBack() {
@@ -478,8 +734,16 @@
 		dispatch('close');
 	}
 
+	// With a dated visit in the form, the way out of the step is to save it.
+	const canSaveDraft = $derived(Boolean(localStartDate) && hasDraft());
+
+	async function saveAndClose() {
+		if (await addVisit()) handleClose();
+	}
+
 	// Lifecycle
 	onMount(async () => {
+		loadTravelerCandidates();
 		localStartDate = updateLocalDate({
 			utcDate: utcStartDate,
 			timezone: selectedStartTimezone
@@ -496,399 +760,430 @@
 		if (!selectedStartTimezone) {
 			selectedStartTimezone = defaultTimezone(collection);
 		}
-
-		// If initialVisitDate is provided and a visit on that date doesn't exist, create and upload a new all day visit on that date
-		if (initialVisitDate) {
-			const targetDate = initialVisitDate.split('T')[0]; // Ensure we have just YYYY-MM-DD
-
-			// Check if any visit already exists for this date
-			const visitExists = visits?.some((visit) => visitCoversDate(visit, targetDate));
-
-			if (!visitExists) {
-				// Set up an all-day visit for this date
-				allDay = true;
-				localStartDate = targetDate;
-				localEndDate = targetDate;
-
-				// Convert to UTC dates
-				utcStartDate = updateUTCDate({
-					localDate: localStartDate,
-					timezone: selectedStartTimezone,
-					allDay: true
-				}).utcDate;
-
-				utcEndDate = updateUTCDate({
-					localDate: localEndDate,
-					timezone: selectedStartTimezone,
-					allDay: true
-				}).utcDate;
-
-				// Automatically save the visit
-				await addVisit(true);
-				// Clear the initialVisitDate after successful creation
-				initialVisitDate = null;
-			}
-		}
 	});
 
-	let isDateValid = $derived(validateDateRange(utcStartDate ?? '', utcEndDate ?? '').valid);
+	const dateRange = $derived(validateDateRange(utcStartDate ?? '', utcEndDate ?? ''));
+	let isDateValid = $derived(dateRange.valid);
 </script>
 
-<div
-	class="h-full min-h-0 flex flex-col bg-gradient-to-br from-base-200/30 via-base-100 to-primary/5"
->
-	<div class="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 py-4 md:py-5">
-		<div class="max-w-full mx-auto space-y-6">
-			{#snippet visitEditor()}
-				<div class="space-y-4">
-					<div class="flex flex-wrap gap-4">
-						<label class="flex items-center gap-2 cursor-pointer" for="all-day-toggle">
+{#if activityToDelete}
+	<DeleteWarning
+		title={$t('activities.delete_activity')}
+		button_text={$t('activities.delete_activity')}
+		description={$t('adventures.confirm_delete_activity')}
+		is_delete={true}
+		on:close={() => (activityToDelete = null)}
+		on:confirm={() => deleteActivity(doomedActivity)}
+	/>
+{/if}
+
+<DialogBody>
+	<div class="space-y-4">
+		{#snippet visitEditor()}
+			<div class="space-y-4">
+				<div class="flex flex-wrap gap-4">
+					<label class="flex items-center gap-2 cursor-pointer" for="all-day-toggle">
+						<input
+							id="all-day-toggle"
+							type="checkbox"
+							class="toggle toggle-primary toggle-sm"
+							checked={allDay}
+							onchange={handleAllDayToggle}
+						/>
+						<span class="text-sm">{$t('adventures.all_day')}</span>
+					</label>
+
+					{#if datesLocked}
+						<span class="text-sm text-base-content/70" data-testid="visit-dates-locked">
+							{$t('adventures.date_constrain_locked')}
+						</span>
+					{:else if tripHasDates}
+						<label class="flex items-center gap-2 cursor-pointer" for="constrain-dates">
 							<input
-								id="all-day-toggle"
+								id="constrain-dates"
 								type="checkbox"
-								class="toggle toggle-primary"
-								checked={allDay}
-								onchange={handleAllDayToggle}
+								class="toggle toggle-primary toggle-sm"
+								bind:checked={constrainDates}
 							/>
-							<span class="font-semibold text-sm text-base-content">{$t('adventures.all_day')}</span
-							>
+							<span class="text-sm">{$t('adventures.date_constrain')}</span>
 						</label>
+					{/if}
+				</div>
 
-						{#if collection?.start_date && collection?.end_date}
-							<label class="flex items-center gap-2 cursor-pointer" for="constrain-dates">
-								<input
-									id="constrain-dates"
-									type="checkbox"
-									class="toggle toggle-secondary"
-									bind:checked={constrainDates}
-								/>
-								<span class="font-semibold text-sm text-base-content"
-									>{$t('adventures.date_constrain')}</span
-								>
-							</label>
-						{/if}
+				{#if !isDateValid}
+					<div class="alert alert-error bg-error/10 border border-error/30 text-error">
+						<AlertIcon class="w-4 h-4" />
+						<span class="text-sm">{$t(dateRange.error ?? 'adventures.invalid_date_range')}</span>
+					</div>
+				{/if}
+
+				<div class="grid grid-cols-1 items-start lg:grid-cols-3 gap-4">
+					<div class="flex flex-col">
+						<label class="field-label" for="start-date-input">{$t('adventures.start_date')}</label>
+						<DateInput
+							id="start-date-input"
+							bind:value={localStartDate}
+							onchange={handleStartDateChange}
+							showTime={!allDay}
+							min={limitDates ? constraintStartDate : undefined}
+							max={maxStart}
+							describedby="visit-start-hint"
+						/>
+						<p id="visit-start-hint" class="mt-1 text-xs text-base-content/70">
+							{$t('visits.start_hint')}
+						</p>
 					</div>
 
-					{#if !isDateValid}
-						<div class="alert alert-error bg-error/10 border border-error/30 text-error">
-							<AlertIcon class="w-4 h-4" />
-							<span class="text-sm">{$t('adventures.invalid_date_range')}</span>
-						</div>
-					{/if}
-
-					<div class="grid grid-cols-1 items-start lg:grid-cols-3 gap-4">
+					{#if localStartDate}
 						<div class="flex flex-col">
-							<label class="field-label" for="start-date-input">{$t('adventures.start_date')}</label
-							>
+							<label class="field-label" for="end-date-input">{$t('adventures.end_date')}</label>
 							<DateInput
-								id="start-date-input"
-								bind:value={localStartDate}
-								onchange={handleStartDateChange}
+								id="end-date-input"
+								bind:value={localEndDate}
+								defaultView={localStartDate}
+								onchange={handleLocalDateChange}
 								showTime={!allDay}
-								min={constrainDates ? constraintStartDate : undefined}
-								max={constrainDates ? constraintEndDate : undefined}
+								min={limitDates ? localStartDate : undefined}
+								max={maxEnd}
 							/>
 						</div>
-
-						{#if localStartDate}
-							<div class="flex flex-col">
-								<label class="field-label" for="end-date-input">{$t('adventures.end_date')}</label>
-								<DateInput
-									id="end-date-input"
-									bind:value={localEndDate}
-									onchange={handleLocalDateChange}
-									showTime={!allDay}
-									min={constrainDates ? localStartDate : undefined}
-									max={constrainDates ? constraintEndDate : undefined}
-								/>
-							</div>
-						{/if}
-
-						{#if !allDay}
-							<TimezoneSelector bind:selectedTimezone={selectedStartTimezone} />
-						{/if}
-					</div>
-
-					<div>
-						<label class="field-label" for="visit-notes">{$t('adventures.notes')}</label>
-						<textarea
-							id="visit-notes"
-							class="textarea textarea-bordered w-full mt-1 bg-base-100/80 focus:bg-base-100"
-							rows="3"
-							placeholder={$t('adventures.notes_placeholder') + '...'}
-							bind:value={note}
-						></textarea>
-					</div>
-
-					<div class="flex flex-wrap justify-end gap-2">
-						{#if visitIdEditing}
-							<button
-								class="btn btn-ghost btn-sm"
-								type="button"
-								onclick={cancelEditVisit}
-								disabled={isSavingVisit}
-							>
-								{$t('about.close')}
-							</button>
-						{/if}
-						<button
-							class="btn btn-primary btn-sm gap-2"
-							type="button"
-							disabled={!localStartDate || !isDateValid || isSavingVisit}
-							onclick={() => addVisit(false)}
-						>
-							{#if isSavingVisit}
-								<span class="loading loading-spinner loading-xs"></span>
-							{:else if visitIdEditing}
-								<CheckIcon class="w-4 h-4" />
-							{:else}
-								<PlusIcon class="w-4 h-4" />
-							{/if}
-							{visitIdEditing ? $t('adventures.update_visit') : $t('adventures.add_visit')}
-						</button>
-					</div>
-				</div>
-			{/snippet}
-
-			{#snippet visitActivityActions(visit: Visit)}
-				<button
-					class="btn btn-outline btn-success btn-xs gap-1"
-					title={$t('adventures.add_activity')}
-					onclick={() => (activityComposer = { visitId: visit.id, activity: null })}
-				>
-					<UploadIcon class="w-3 h-3" />
-					{$t('adventures.add_activity')}
-				</button>
-			{/snippet}
-
-			<!-- Add Visit Section -->
-			{#if !visitIdEditing}
-				<div class="card bg-base-100 border border-base-300 shadow-lg">
-					<div class="card-body p-6">
-						<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-							<div class="flex items-center gap-3">
-								<div class="p-2 bg-primary/10 rounded-lg">
-									<CalendarIcon class="w-5 h-5 text-primary" />
-								</div>
-								<h2 class="text-xl font-bold">
-									{$t('adventures.add_visit')}
-								</h2>
-							</div>
-							<button
-								type="button"
-								class="btn btn-primary btn-sm gap-2"
-								disabled={todayCovered || isSavingVisit}
-								title={todayCovered
-									? $t('adventures.visited_today')
-									: $t('adventures.add_today_visit')}
-								onclick={() => addTodayVisit()}
-							>
-								{#if isSavingVisit && localStartDate === getTodayDate()}
-									<span class="loading loading-spinner loading-xs"></span>
-								{:else}
-									<CalendarTodayIcon class="w-4 h-4" />
-								{/if}
-								{$t('adventures.add_today_visit')}
-							</button>
-						</div>
-
-						{@render visitEditor()}
-					</div>
-				</div>
-			{/if}
-
-			<!-- Visits List -->
-			<div class="card bg-base-100 border border-base-300 shadow-lg">
-				<div class="card-body p-6">
-					<div class="flex items-center gap-3 mb-6">
-						<div class="p-2 bg-info/10 rounded-lg">
-							<MapMarkerIcon class="w-5 h-5 text-info" />
-						</div>
-						<h2 class="text-xl font-bold">
-							{$t('adventures.visits')}
-							<span class="text-base font-normal text-base-content/60">({visits?.length || 0})</span
-							>
-						</h2>
-					</div>
-
-					{#if !visits || visits.length === 0}
-						<div class="text-center py-10 text-base-content/60">
-							<CalendarIcon class="w-10 h-10 mx-auto mb-3 opacity-40" />
-							<p class="text-sm font-medium">{$t('adventures.no_visits')}</p>
-							<p class="text-xs text-base-content/40 mt-1 mb-4">
-								{$t('adventures.no_visits_description')}
-							</p>
-							<button
-								type="button"
-								class="btn btn-primary btn-sm gap-2"
-								disabled={todayCovered || isSavingVisit}
-								onclick={() => addTodayVisit()}
-							>
-								<CalendarTodayIcon class="w-4 h-4" />
-								{$t('adventures.add_today_visit')}
-							</button>
-						</div>
-					{:else}
-						<div class="space-y-3">
-							{#each visits as visit (visit.id)}
-								<div
-									class="bg-base-200/50 p-4 rounded-xl border border-base-300 hover:border-primary/30 transition-colors"
-									class:ring-2={visitIdEditing === visit.id}
-									class:ring-primary={visitIdEditing === visit.id}
-								>
-									{#if visitIdEditing === visit.id}
-										{@render visitEditor()}
-										<div class="flex flex-wrap justify-end gap-1 mt-3">
-											{@render visitActivityActions(visit)}
-										</div>
-									{:else}
-										<div class="flex items-start justify-between gap-3">
-											<div class="flex-1 min-w-0">
-												<div class="flex flex-wrap items-center gap-2 mb-1">
-													{#if isVisitAllDay(visit.start_date, visit.end_date)}
-														<span class="badge badge-outline badge-sm"
-															>{$t('adventures.all_day')}</span
-														>
-													{:else}
-														<span class="badge badge-outline badge-sm gap-1">
-															<ClockIcon class="w-3 h-3" />
-															{$t('adventures.timed')}
-														</span>
-													{/if}
-													{#if visit.timezone && !isVisitAllDay(visit.start_date, visit.end_date)}
-														<span class="badge badge-ghost badge-sm">{visit.timezone}</span>
-													{/if}
-												</div>
-												<div class="text-base font-semibold truncate">
-													{#if isVisitAllDay(visit.start_date, visit.end_date)}
-														{formatAllDayDate(visit.start_date, dateFormat)}
-														– {formatAllDayDate(visit.end_date, dateFormat)}
-													{:else if visit.timezone}
-														{formatDateInTimezone(visit.start_date, visit.timezone, dateFormat)}
-														– {formatDateInTimezone(visit.end_date, visit.timezone, dateFormat)}
-													{:else}
-														{formatDateInTimezone(visit.start_date, null, dateFormat)}
-														– {formatDateInTimezone(visit.end_date, null, dateFormat)}
-													{/if}
-												</div>
-
-												{#if visit.notes}
-													<p
-														class="text-sm text-base-content/70 bg-base-100/80 p-2 rounded-lg mt-2 border border-base-300"
-													>
-														{visit.notes}
-													</p>
-												{/if}
-
-												{#if visit.activities && visit.activities.length > 0}
-													<div class="flex items-center gap-2 mt-2">
-														<RunFastIcon class="w-3.5 h-3.5 text-success" />
-														<span class="text-xs text-success font-medium">
-															{visit.activities.length}
-															{$t('adventures.saved_activities')}
-														</span>
-													</div>
-												{/if}
-											</div>
-
-											<div class="flex flex-col items-end gap-2 shrink-0">
-												<div class="flex gap-1">
-													<button
-														class="btn btn-ghost btn-sm btn-square"
-														title={$t('adventures.edit_visit')}
-														onclick={() => editVisit(visit)}
-													>
-														<EditIcon class="w-4 h-4" />
-													</button>
-													<button
-														class="btn btn-ghost btn-sm btn-square text-error"
-														title={$t('adventures.remove_visit')}
-														onclick={() => removeVisit(visit.id)}
-													>
-														<TrashIcon class="w-4 h-4" />
-													</button>
-												</div>
-												<div class="flex flex-wrap justify-end gap-1">
-													{@render visitActivityActions(visit)}
-												</div>
-											</div>
-										</div>
-									{/if}
-
-									{#if activityComposer?.visitId === visit.id}
-										<div class="mt-4 border-t border-base-300 pt-4">
-											{#key activityComposer.activity?.id}
-												<ActivityComposer
-													visitId={visit.id}
-													activity={activityComposer.activity}
-													dateStart={visit.start_date}
-													dateEnd={visit.end_date}
-													timezone={visit.timezone}
-													{trails}
-													{measurementSystem}
-													importedIds={(visit.activities ?? []).flatMap((item) =>
-														item.external_service_id ? [item.external_service_id] : []
-													)}
-													onSaved={saveActivity}
-													onCancel={() => (activityComposer = null)}
-												/>
-											{/key}
-										</div>
-									{/if}
-
-									<!-- Saved Activities Section -->
-									{#if visit.activities && visit.activities.length > 0}
-										<div class="mt-4 pt-4 border-t border-base-300">
-											<div class="flex items-center gap-2 mb-3">
-												<RunFastIcon class="w-4 h-4 text-success" />
-												<h4 class="font-medium text-sm">
-													{$t('adventures.saved_activities')} ({visit.activities.length})
-												</h4>
-											</div>
-
-											<div class="space-y-2">
-												{#each visit.activities as activity (activity.id)}
-													<ActivityCard
-														{activity}
-														{trails}
-														{measurementSystem}
-														onEdit={() => (activityComposer = { visitId: visit.id, activity })}
-														onDelete={() => deleteActivity(visit.id, activity.id)}
-													/>
-												{/each}
-											</div>
-										</div>
-									{/if}
-								</div>
-							{/each}
-						</div>
 					{/if}
+
+					{#if !allDay}
+						<TimezoneSelector bind:selectedTimezone={selectedStartTimezone} />
+					{/if}
+				</div>
+
+				{#if showTravelerPicker}
+					<TravelerPicker
+						candidates={travelerCandidates}
+						bind:selected={selectedTravelers}
+						{currentUserUuid}
+						messageId={pickerMessageId}
+						allowEmpty={editingUnseenTravelers}
+					/>
+				{/if}
+
+				<VisitDetailsFields bind:notes={note} bind:rating={visitRating} bind:cost={visitCost} />
+
+				<div class="flex flex-wrap justify-end gap-2">
+					{#if visitIdEditing}
+						<button
+							class="btn btn-ghost btn-sm"
+							type="button"
+							onclick={cancelEditVisit}
+							disabled={isSavingVisit}
+						>
+							{$t('about.close')}
+						</button>
+					{/if}
+					<button
+						class="btn btn-primary btn-sm gap-2"
+						type="button"
+						disabled={!localStartDate || !isDateValid || isSavingVisit || travelersMissing}
+						onclick={() => addVisit()}
+					>
+						{#if isSavingVisit}
+							<span class="loading loading-spinner loading-xs"></span>
+						{:else if visitIdEditing}
+							<CheckIcon class="w-4 h-4" />
+						{:else}
+							<PlusIcon class="w-4 h-4" />
+						{/if}
+						{visitIdEditing ? $t('adventures.update_visit') : $t('adventures.add_visit')}
+					</button>
 				</div>
 			</div>
+		{/snippet}
 
-			{#if (localStartDate || localEndDate) && !visitIdEditing}
-				<div class="alert alert-neutral shadow-sm">
-					<InfoIcon class="w-5 h-5" />
-					<div>
-						<div class="font-medium text-sm">{$t('adventures.dates_not_saved')}</div>
-						<div class="text-xs opacity-75">{$t('adventures.dates_not_saved_description')}</div>
-					</div>
+		{#snippet visitActivityActions(visit: Visit)}
+			<button
+				class="btn btn-outline btn-success btn-xs gap-1"
+				title={$t('adventures.add_activity')}
+				onclick={() => (activityComposer = { visitId: visit.id, activity: null })}
+			>
+				<UploadIcon class="w-3 h-3" />
+				{$t('adventures.add_activity')}
+			</button>
+		{/snippet}
+
+		<!-- Add Visit Section: the location's owner, and editors of the collection it is opened from. -->
+		{#if !visitIdEditing && canAdd}
+			<EditorSection title={$t('adventures.add_visit')} icon={CalendarIcon}>
+				{#snippet actions()}
+					<button
+						type="button"
+						class="btn btn-primary btn-sm gap-2"
+						disabled={todayCovered || todayOutsideTrip || isSavingVisit || travelersMissing}
+						title={todayCovered
+							? $t('adventures.visited_today')
+							: todayOutsideTrip
+								? $t('adventures.date_constrain_locked')
+								: travelersMissing
+									? $t('visits.pick_one_traveler')
+									: $t('adventures.add_today_visit')}
+						aria-describedby={travelersMissing ? pickerMessageId : undefined}
+						onclick={() => addTodayVisit()}
+					>
+						{#if isSavingVisit && localStartDate === visitToday()}
+							<span class="loading loading-spinner loading-xs"></span>
+						{:else}
+							<CalendarTodayIcon class="w-4 h-4" />
+						{/if}
+						{$t('adventures.add_today_visit')}
+					</button>
+				{/snippet}
+				{@render visitEditor()}
+			</EditorSection>
+		{/if}
+
+		<EditorSection
+			bind:this={visitsSection}
+			title={`${$t('adventures.visits')} (${visits?.length || 0})`}
+			icon={MapMarkerIcon}
+		>
+			{#if !canAdd && collection?.type === 'trip'}
+				<p class="text-sm text-base-content/70" data-testid="visits-from-plan">
+					{$t('visits.marked_from_plan')}
+				</p>
+			{/if}
+
+			{#if !visits || visits.length === 0}
+				<div class="text-center py-10 text-base-content/70">
+					<CalendarIcon class="w-10 h-10 mx-auto mb-3 opacity-40" />
+					<p class="text-sm font-medium">{$t('adventures.no_visits')}</p>
+					<p class="text-xs text-base-content/70 mt-1 mb-4">
+						{$t('adventures.no_visits_description')}
+					</p>
+					{#if canAdd}
+						<button
+							type="button"
+							class="btn btn-primary btn-sm gap-2"
+							disabled={todayCovered || todayOutsideTrip || isSavingVisit || travelersMissing}
+							title={todayOutsideTrip
+								? $t('adventures.date_constrain_locked')
+								: travelersMissing
+									? $t('visits.pick_one_traveler')
+									: undefined}
+							aria-describedby={travelersMissing ? pickerMessageId : undefined}
+							onclick={() => addTodayVisit()}
+						>
+							<CalendarTodayIcon class="w-4 h-4" />
+							{$t('adventures.add_today_visit')}
+						</button>
+					{/if}
+				</div>
+			{:else}
+				<div class="space-y-3">
+					{#each visits as visit (visit.id)}
+						<div
+							class="bg-base-200/50 p-4 rounded-xl border border-base-300 hover:border-primary/30 transition-colors"
+							class:ring-2={visitIdEditing === visit.id}
+							class:ring-primary={visitIdEditing === visit.id}
+						>
+							{#if visitIdEditing === visit.id}
+								{@render visitEditor()}
+								<div class="flex flex-wrap justify-end gap-1 mt-3">
+									{@render visitActivityActions(visit)}
+								</div>
+							{:else}
+								<div class="flex items-start justify-between gap-3">
+									<div class="flex-1 min-w-0">
+										<p class="font-semibold break-words">{formatVisitWhen(visit, dateFormat)}</p>
+										<div class="mb-1 flex flex-wrap items-center gap-2 empty:hidden">
+											{#if visit.timezone && !isVisitAllDay(visit.start_date, visit.end_date)}
+												<span class="text-xs text-base-content/70">{visit.timezone}</span>
+											{/if}
+											<!-- The trip it was marked visited from, unless that is the one open here. -->
+											{#if visit.collection && visit.collection_name && String(visit.collection) !== String(collection?.id ?? '')}
+												<a
+													href={`/collections/${visit.collection}`}
+													class="badge badge-primary badge-soft badge-sm hover:underline"
+													data-testid="visit-from-trip"
+												>
+													{$t('visits.from_trip', { values: { trip: visit.collection_name } })}
+												</a>
+											{/if}
+										</div>
+
+										<VisitMeta {visit} />
+
+										{#if visit.notes}
+											<p
+												class="text-sm whitespace-pre-line text-base-content/70 bg-base-100/80 p-2 rounded-lg mt-2 border border-base-300"
+											>
+												{visit.notes}
+											</p>
+										{/if}
+
+										<!-- The editor is open to whoever can edit the place, so its visits. -->
+										<VisitPhotos {visit} canAdd onchange={() => dispatch('photosChanged')} />
+
+										<VisitTravelers
+											{visit}
+											{currentUserUuid}
+											onchange={(updated) => travelersChanged(visit.id, updated)}
+										/>
+
+										{#if visit.activities && visit.activities.length > 0}
+											<div class="flex items-center gap-2 mt-2">
+												<RunFastIcon class="w-3.5 h-3.5 text-success" />
+												<span class="text-xs text-success font-medium">
+													{visit.activities.length}
+													{$t('adventures.saved_activities')}
+												</span>
+											</div>
+										{/if}
+									</div>
+
+									<div class="flex flex-col items-end gap-2 shrink-0">
+										<div class="flex gap-1">
+											<button
+												class="btn btn-ghost btn-sm btn-square"
+												title={$t('adventures.edit_visit')}
+												onclick={() => editVisit(visit)}
+											>
+												<EditIcon class="w-4 h-4" />
+											</button>
+											{#if canRemove(visit)}
+												<button
+													class="btn btn-ghost btn-sm btn-square text-error"
+													title={$t('adventures.remove_visit')}
+													onclick={() => requestRemoveVisit(visit)}
+												>
+													<TrashIcon class="w-4 h-4" />
+												</button>
+											{/if}
+										</div>
+										<div class="flex flex-wrap justify-end gap-1">
+											{@render visitActivityActions(visit)}
+										</div>
+									</div>
+								</div>
+							{/if}
+
+							{#if activityComposer?.visitId === visit.id}
+								<div class="mt-4 border-t border-base-300 pt-4">
+									{#key activityComposer.activity?.id}
+										<ActivityComposer
+											visitId={visit.id}
+											activity={activityComposer.activity}
+											dateStart={visit.start_date}
+											dateEnd={visit.end_date}
+											timezone={visit.timezone}
+											{trails}
+											{measurementSystem}
+											importedIds={(visit.activities ?? []).flatMap((item) =>
+												item.external_service_id ? [item.external_service_id] : []
+											)}
+											onSaved={saveActivity}
+											onCancel={() => (activityComposer = null)}
+										/>
+									{/key}
+								</div>
+							{/if}
+
+							<!-- Saved Activities Section -->
+							{#if visit.activities && visit.activities.length > 0}
+								<div class="mt-4 pt-4 border-t border-base-300">
+									<div class="flex items-center gap-2 mb-3">
+										<RunFastIcon class="w-4 h-4 text-success" />
+										<h4 class="font-medium text-sm">
+											{$t('adventures.saved_activities')} ({visit.activities.length})
+										</h4>
+									</div>
+
+									<div class="space-y-2">
+										{#each visit.activities as activity (activity.id)}
+											<ActivityCard
+												{activity}
+												{trails}
+												{measurementSystem}
+												onEdit={() => (activityComposer = { visitId: visit.id, activity })}
+												onDelete={() => (activityToDelete = doomedActivity = activity.id)}
+											/>
+										{/each}
+									</div>
+								</div>
+							{/if}
+						</div>
+					{/each}
 				</div>
 			{/if}
-		</div>
+		</EditorSection>
 	</div>
 
-	<div
-		class="shrink-0 border-t border-base-300 bg-base-100/90 backdrop-blur-lg px-4 md:px-6 py-3 md:py-4 flex gap-3 justify-end"
+	{#snippet footer()}
+		{#if showBack}
+			<button type="button" class="btn btn-outline" onclick={handleBack}>
+				{$t('adventures.back')}
+			</button>
+		{/if}
+		{#if canSaveDraft}
+			<button
+				type="button"
+				class="btn btn-primary"
+				disabled={!isDateValid || isSavingVisit || travelersMissing}
+				onclick={saveAndClose}
+			>
+				{#if isSavingVisit}<span class="loading loading-spinner loading-sm"></span>{/if}
+				{$t('adventures.save_visit')}
+			</button>
+		{:else}
+			<button type="button" class="btn btn-primary" onclick={handleClose}>
+				{$t('adventures.done')}
+			</button>
+		{/if}
+	{/snippet}
+</DialogBody>
+
+{#if pendingDelete}
+	{@const others = othersOn(pendingDelete)}
+	{@const names = others.map(travelerName).join(', ')}
+	{@const isOwner = isLocationOwner}
+	{@const mine = onVisit(pendingDelete)}
+	<AppDialog
+		size="sm"
+		tone="error"
+		icon={DeleteOutline}
+		title={$t('visits.delete_visit_title')}
+		busy={isDeletingVisit}
+		onClose={() => (pendingDelete = null)}
 	>
-		<button class="btn btn-ghost gap-2" onclick={handleBack}>
-			<ArrowLeftIcon class="w-5 h-5" />
-			{$t('adventures.back')}
-		</button>
-
-		<button class="btn btn-primary gap-2" onclick={handleClose}>
-			<CheckIcon class="w-5 h-5" />
-			{$t('adventures.done')}
-		</button>
-	</div>
-</div>
+		<p class="text-base-content/70">
+			{mine
+				? $t('visits.stays_for_others', { values: { names } })
+				: $t('visits.not_on_visit_owner', { values: { names } })}
+		</p>
+		{#if isOwner}
+			<p class="mt-2 text-sm text-base-content/70">
+				{$t('visits.delete_for_everyone')}: {$t('visits.others_lose_it', { values: { names } })}
+			</p>
+		{/if}
+		{#snippet footer({ close })}
+			<button type="button" class="btn btn-outline" disabled={isDeletingVisit} onclick={close}
+				>{$t('adventures.cancel')}</button
+			>
+			{#if isOwner}
+				<button
+					type="button"
+					class={['btn btn-error', mine && 'btn-outline']}
+					disabled={isDeletingVisit}
+					onclick={() => confirmRemoveVisit(true)}
+				>
+					{$t('visits.delete_for_everyone')}
+				</button>
+			{/if}
+			{#if mine}
+				<button
+					type="button"
+					class="btn btn-primary"
+					disabled={isDeletingVisit}
+					onclick={() => confirmRemoveVisit(false)}
+				>
+					{$t('visits.remove_me_from_visit')}
+				</button>
+			{/if}
+		{/snippet}
+	</AppDialog>
+{/if}

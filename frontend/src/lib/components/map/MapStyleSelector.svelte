@@ -53,6 +53,14 @@
 		dropdownOpen = !dropdownOpen;
 	}
 
+	// On a phone the map is short and the planner covers its lower part, so the menu opens in the
+	// top layer at the bottom of the screen, clear of its button.
+	function topLayerOnPhones(node: HTMLElement) {
+		if (!window.matchMedia('(max-width: 639px)').matches) return;
+		node.popover = 'manual';
+		node.showPopover();
+	}
+
 	function closeDropdown(event: MouseEvent) {
 		if (!dropdownOpen) return;
 		if (dropdownEl?.contains(event.target as Node)) return;
@@ -66,12 +74,13 @@
 	<button
 		type="button"
 		class="btn btn-sm btn-ghost gap-1.5 min-h-0 h-8 px-2 sm:px-3"
+		aria-label="{$t('map.map_style')}: {getBasemapLabel(basemapType)}"
 		aria-haspopup="menu"
 		aria-expanded={dropdownOpen}
 		onclick={toggleDropdown}
 	>
 		<MapIcon class="w-4 h-4 shrink-0" />
-		<span class="text-xs font-medium hidden sm:inline truncate max-w-[5.5rem] md:max-w-none">
+		<span class="text-xs font-medium hidden truncate sm:inline max-w-36 @max-2xl/map:hidden">
 			{getBasemapLabel(basemapType)}
 		</span>
 		<svg class="w-3 h-3 shrink-0 fill-none" stroke="currentColor" viewBox="0 0 24 24">
@@ -83,22 +92,23 @@
 		<div
 			class="absolute {openUpward
 				? 'bottom-full mb-1'
-				: 'top-full mt-1'} right-0 z-[100] shadow-xl bg-base-100 rounded-xl border border-base-300 w-56 sm:w-60 p-0"
+				: 'top-full mt-1'} end-0 z-[100] shadow-xl bg-base-100 text-base-content rounded-xl border border-base-300 w-56 sm:w-60 p-0 max-sm:fixed max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-[calc(1rem+var(--dock-h))] max-sm:mx-auto max-sm:my-0"
 			role="menu"
 			tabindex="-1"
+			{@attach topLayerOnPhones}
 		>
-			<div class="px-3 py-2 border-b border-base-300/80">
-				<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+			<div class="px-3 py-2 border-b border-base-300">
+				<p class="text-xs font-semibold text-base-content/70">
 					{$t('map.map_style')}
 				</p>
 			</div>
 
-			<div class="max-h-64 overflow-y-auto overscroll-contain py-1">
+			<div class="scrollbar-slim max-h-70 overflow-y-auto overscroll-contain py-1">
 				{#each categoryOrder as category (category)}
 					{#if groupedOptions[category]?.length}
 						<div class="px-2 pt-2 pb-0.5 first:pt-1">
 							<p
-								class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/45 sticky top-0 bg-base-100/95 backdrop-blur-xs z-[1]"
+								class="px-2 py-1 text-xs font-semibold text-base-content/70 sticky top-0 bg-base-100/95 backdrop-blur-xs z-[1]"
 							>
 								{category}
 							</p>
@@ -107,7 +117,7 @@
 									<li>
 										<button
 											type="button"
-											class="flex items-center gap-2 w-full px-2 py-1.5 text-left text-sm rounded-md transition-colors {basemapType ===
+											class="flex items-center gap-2 w-full px-2 py-1.5 text-start text-sm rounded-md transition-colors {basemapType ===
 											option.value
 												? 'bg-primary/15 text-primary font-medium'
 												: 'hover:bg-base-200/80'}"

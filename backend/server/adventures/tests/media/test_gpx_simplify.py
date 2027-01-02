@@ -95,3 +95,40 @@ class CollectionGpxPayloadTests(TestCase):
         [transport] = response.json()['transportations']
         [attachment] = transport['attachments']
         self.assertLessEqual(len(coordinates(attachment['geojson'])), MAX_TRACK_POINTS)
+
+    def test_a_transport_with_a_route_only_gpx_calculates_its_distance(self):
+        route_gpx = (
+            b'<?xml version="1.0"?><gpx version="1.1" creator="t" xmlns="http://www.topografix.com/GPX/1/1">'
+            b'<rte><name>Plan</name><rtept lat="41" lon="2"/><rtept lat="41.1" lon="2"/></rte></gpx>'
+        )
+        trip = Collection.objects.create(user=self.user, name='Planned drive')
+        drive = Transportation.objects.create(user=self.user, collection=trip, type='car', name='Drive')
+        ContentAttachment.objects.create(
+            user=self.user, content_object=drive, name='route',
+            file=ContentFile(route_gpx, name='route.gpx'),
+        )
+
+        response = self.client.get(f'/api/collections/{trip.id}/')
+
+        self.assertEqual(response.status_code, 200, response.content[:500])
+        [transport] = response.json()['transportations']
+        self.assertAlmostEqual(transport['distance'], 11.12, delta=0.1)
+
+    def test_a_gpx_with_both_track_and_route_does_not_double_count_distance(self):
+        both_gpx = (
+            b'<?xml version="1.0"?><gpx version="1.1" creator="t" xmlns="http://www.topografix.com/GPX/1/1">'
+            b'<trk><name>Ride</name><trkseg><trkpt lat="41" lon="2"/><trkpt lat="41.1" lon="2"/></trkseg></trk>'
+            b'<rte><name>Ride</name><rtept lat="41" lon="2"/><rtept lat="41.1" lon="2"/></rte></gpx>'
+        )
+        trip = Collection.objects.create(user=self.user, name='Motorcycle ride')
+        ride = Transportation.objects.create(user=self.user, collection=trip, type='car', name='Ride')
+        ContentAttachment.objects.create(
+            user=self.user, content_object=ride, name='ride',
+            file=ContentFile(both_gpx, name='ride.gpx'),
+        )
+
+        response = self.client.get(f'/api/collections/{trip.id}/')
+
+        self.assertEqual(response.status_code, 200, response.content[:500])
+        [transport] = response.json()['transportations']
+        self.assertAlmostEqual(transport['distance'], 11.12, delta=0.1)

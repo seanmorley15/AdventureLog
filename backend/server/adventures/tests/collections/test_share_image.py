@@ -1,11 +1,13 @@
 from datetime import date, timedelta
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from PIL import Image as PILImage
 import io
 
-from adventures.models import Collection, Location
+from adventures.models import Collection, CollectionGuestLink, Location
+from adventures.services.exports import share_image
 from adventures.services.exports.share_image import (
     ASPECTS,
     build_collection_share_image,
@@ -64,6 +66,29 @@ class ShareImageServiceTests(TestCase):
             self.assertTrue(png.startswith(b'\x89PNG'))
             self.assertEqual(self._png_size(png), (width, height))
 
+    def test_the_card_names_the_owner_only_to_readers_who_may_know(self):
+        trip = Collection.objects.create(user=self.user, name='Alps', visibility='public')
+        trip.shared_with.add(self.other)
+        stranger = User.objects.create_user(username='stranger', password='testpass123')
+        guest = CollectionGuestLink.objects.create(collection=trip, role='viewer')
+
+        def printed(user=None, **headers):
+            if user:
+                self.client.force_login(user)
+            else:
+                self.client.logout()
+            with mock.patch.object(share_image, '_compose_card', return_value=b'') as card:
+                response = self.client.get(f'/api/collections/{trip.id}/share-image/square/', **headers)
+            self.assertEqual(response.status_code, 200)
+            return card.call_args.kwargs['username']
+
+        self.assertEqual([printed(), printed(stranger)], ['', ''])
+        self.assertEqual([printed(self.user), printed(self.other)], ['shareuser', 'shareuser'])
+        self.assertEqual(printed(HTTP_X_GUEST_TOKEN=guest.token), 'shareuser')
+        self.user.profile_visibility = 'public'
+        self.user.save()
+        self.assertEqual(printed(), 'shareuser')
+
     def test_build_location_share_image_all_aspects(self):
         location = Location.objects.create(
             user=self.user,
@@ -94,127 +119,49 @@ class ShareImageServiceTests(TestCase):
         self.assertEqual(self._png_size(png), ASPECTS['square'])
 
 
-class ShareImageApiTests(TestCase):
+class ExportAccessTests(TestCase):
+    """Share images and the PDF are open to whoever may read the collection or location."""
+
     def setUp(self):
-        self.user = User.objects.create_user(
-            username='apiuser',
-            email='apiuser@example.com',
-            password='testpass123',
+        self.owner, self.member = (
+            User.objects.create_user(username=name, email=f'{name}@example.com', password='testpass123')
+            for name in ('exportowner', 'exportmember')
         )
-        self.other = User.objects.create_user(
-            username='apiother',
-            email='apiother@example.com',
-            password='testpass123',
+        self.collections = {
+            public: Collection.objects.create(user=self.owner, name='Trip', is_public=public) for public in (True, False)
+        }
+        self.locations = {
+            public: Location.objects.create(user=self.owner, name='Place', is_public=public) for public in (True, False)
+        }
+        self.collections[False].shared_with.add(self.member)
+
+    def get(self, url, user=None):
+        self.client.logout()
+        if user:
+            self.client.force_login(user)
+        return self.client.get(url)
+
+    def check(self, url_for, content_type, *, members=True):
+        private = url_for(False)
+        for url, user in [(url_for(True), None), (private, self.owner)] + ([(private, self.member)] if members else []):
+            with self.subTest(url=url, user=user):
+                response = self.get(url, user)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response['Content-Type'], content_type)
+        self.assertIn(self.get(private).status_code, (403, 404))
+
+    def test_collection_share_image(self):
+        self.check(lambda public: f'/api/collections/{self.collections[public].id}/share-image/square/', 'image/png')
+
+    def test_location_share_image(self):
+        self.check(
+            lambda public: f'/api/locations/{self.locations[public].id}/share-image/story/', 'image/png', members=False,
         )
-        self.client.login(username='apiuser', password='testpass123')
 
-        self.public_collection = Collection.objects.create(
-            user=self.user,
-            name='Public Trip',
-            is_public=True,
-        )
-        self.private_collection = Collection.objects.create(
-            user=self.user,
-            name='Private Trip',
-            is_public=False,
-        )
-        self.public_location = Location.objects.create(
-            user=self.user,
-            name='Public Place',
-            is_public=True,
-        )
-        self.private_location = Location.objects.create(
-            user=self.user,
-            name='Private Place',
-            is_public=False,
-        )
+    def test_collection_pdf(self):
+        self.check(lambda public: f'/api/collections/{self.collections[public].id}/pdf/', 'application/pdf')
 
-    def test_owner_can_fetch_private_collection_share_image(self):
-        url = f'/api/collections/{self.private_collection.id}/share-image/square/'
-        res = self.client.get(url)
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res['Content-Type'], 'image/png')
-        self.assertTrue(res.content.startswith(b'\x89PNG'))
-
-    def test_anonymous_can_fetch_public_collection_share_image(self):
-        self.client.logout()
-        url = f'/api/collections/{self.public_collection.id}/share-image/landscape/'
-        res = self.client.get(url)
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res['Content-Type'], 'image/png')
-
-    def test_anonymous_cannot_fetch_private_collection_share_image(self):
-        self.client.logout()
-        url = f'/api/collections/{self.private_collection.id}/share-image/square/'
-        res = self.client.get(url)
-        self.assertIn(res.status_code, (403, 404))
-
-    def test_owner_can_fetch_private_location_share_image(self):
-        url = f'/api/locations/{self.private_location.id}/share-image/story/'
-        res = self.client.get(url)
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res['Content-Type'], 'image/png')
-
-    def test_anonymous_can_fetch_public_location_share_image(self):
-        self.client.logout()
-        url = f'/api/locations/{self.public_location.id}/share-image/square/'
-        res = self.client.get(url)
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res['Content-Type'], 'image/png')
-
-    def test_anonymous_cannot_fetch_private_location_share_image(self):
-        self.client.logout()
-        url = f'/api/locations/{self.private_location.id}/share-image/square/'
-        res = self.client.get(url)
-        self.assertIn(res.status_code, (403, 404))
-
-    def test_invalid_aspect_returns_400(self):
-        url = f'/api/collections/{self.public_collection.id}/share-image/wide/'
-        res = self.client.get(url)
-        self.assertEqual(res.status_code, 404)
-
-    def test_download_disposition(self):
-        url = (
-            f'/api/collections/{self.public_collection.id}/share-image/square/?download=1'
-        )
-        res = self.client.get(url)
-        self.assertEqual(res.status_code, 200)
-        self.assertIn('attachment', res['Content-Disposition'])
-
-    def test_shared_user_can_fetch_private_collection_share_image(self):
-        self.private_collection.shared_with.add(self.other)
-        self.client.logout()
-        self.client.login(username='apiother', password='testpass123')
-        url = f'/api/collections/{self.private_collection.id}/share-image/square/'
-        res = self.client.get(url)
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res['Content-Type'], 'image/png')
-
-    def test_anonymous_can_export_public_collection_pdf(self):
-        self.client.logout()
-        url = f'/api/collections/{self.public_collection.id}/pdf/'
-        res = self.client.get(url)
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res['Content-Type'], 'application/pdf')
-        self.assertTrue(res.content.startswith(b'%PDF'))
-
-    def test_owner_can_export_private_collection_pdf(self):
-        url = f'/api/collections/{self.private_collection.id}/pdf/'
-        res = self.client.get(url)
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res['Content-Type'], 'application/pdf')
-
-    def test_anonymous_cannot_export_private_collection_pdf(self):
-        self.client.logout()
-        url = f'/api/collections/{self.private_collection.id}/pdf/'
-        res = self.client.get(url)
-        self.assertIn(res.status_code, (403, 404))
-
-    def test_shared_user_can_export_private_collection_pdf(self):
-        self.private_collection.shared_with.add(self.other)
-        self.client.logout()
-        self.client.login(username='apiother', password='testpass123')
-        url = f'/api/collections/{self.private_collection.id}/pdf/'
-        res = self.client.get(url)
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res['Content-Type'], 'application/pdf')
+    def test_an_unknown_aspect_is_404_and_download_sets_the_disposition(self):
+        base = f'/api/collections/{self.collections[True].id}/share-image'
+        self.assertEqual(self.get(f'{base}/wide/').status_code, 404)
+        self.assertIn('attachment', self.get(f'{base}/square/?download=1')['Content-Disposition'])

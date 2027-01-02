@@ -2,11 +2,15 @@
 	import { GeoJSON, LineLayer, Marker } from 'svelte-maplibre';
 	import FullMap, { type FullMapFeatureCollection } from '#lib/components/map/FullMap.svelte';
 	import type { Activity } from '#lib/types.js';
-	import { pinBounds, type StoryPin } from '#lib/collections/story.js';
+	import { pinBounds, storyPinLabel, trackLines, type StoryPin } from '#lib/collections/story.js';
 
 	interface Props {
 		pins: StoryPin[];
 		tracks?: Activity[];
+		/** Transport lines, from start to end. */
+		routes?: GeoJSON.Feature<GeoJSON.LineString>[];
+		/** Tracks of attached GPX files. */
+		attachedTracks?: GeoJSON.Feature[];
 		/** The chapter being read: its pins stay bright and the map fits to them. */
 		activeChapter?: string | null;
 		/** The stop being read: the map flies to it. */
@@ -20,6 +24,8 @@
 	let {
 		pins,
 		tracks = [],
+		routes = [],
+		attachedTracks = [],
 		activeChapter = null,
 		focusKey = null,
 		highlightKey = null,
@@ -28,6 +34,7 @@
 	}: Props = $props();
 
 	let map: any = $state(undefined);
+	let mapLoaded = $state(false);
 
 	// Pins are rendered as markers directly. A GeoJSON marker layer reads features back
 	// from MapLibre, which flattens nested properties and loses the pin's color and number.
@@ -53,19 +60,23 @@
 	});
 
 	let trackGeoJson = $derived.by(() => {
-		const features: GeoJSON.Feature[] = [];
-		for (const activity of tracks) {
-			const data = activity.geojson;
-			if (!data) continue;
-			const list =
-				data.type === 'FeatureCollection' ? data.features : data.type === 'Feature' ? [data] : [];
-			for (const feature of list) {
-				if (feature?.geometry?.type?.includes('LineString')) features.push(feature);
-			}
-		}
+		const features = tracks.flatMap((activity) => trackLines(activity.geojson));
 		return features.length
 			? ({ type: 'FeatureCollection', features } as GeoJSON.FeatureCollection)
 			: null;
+	});
+
+	// What a story without any pins shows: all of its tracks.
+	let trackBounds = $derived.by(() => {
+		if (pins.length) return null;
+		const lines = [...attachedTracks, ...(trackGeoJson?.features ?? [])].flatMap(({ geometry }) =>
+			geometry.type === 'LineString'
+				? [geometry.coordinates]
+				: geometry.type === 'MultiLineString'
+					? geometry.coordinates
+					: []
+		);
+		return pinBounds(lines.flatMap((line) => line.map(([lng, lat]) => ({ lng, lat }))));
 	});
 
 	function reducedMotion() {
@@ -78,23 +89,25 @@
 	// trip (also the first view once the map loads). A day with no pins leaves the map
 	// where it is.
 	//
+	// Wait for the first `load` only: `map.loaded()` is false again whenever a source or a
+	// tile is busy, but `load` never fires a second time.
+	//
 	// svelte-maplibre copies the view into its own `bounds` prop on every `moveend` and
 	// fits back to that prop whenever it differs from the map. Interrupting a flight fires
 	// `moveend` mid-way, so a new flight started in the same tick gets cancelled by a fit
 	// back to where the old one stopped. Stop first, let that settle for a frame, then move.
 	// No `bounds` prop is passed in, for the same reason.
 	const FOCUS_ZOOM = 13;
-	let moveId = 0;
 	$effect(() => {
-		if (!map) return;
+		if (!map || !mapLoaded) return;
 		const pin = focusPin;
-		const bounds = activeChapter ? pinBounds(chapterPins) : pinBounds(pins);
+		// Not the way there: a flight from home would zoom the trip out to two continents.
+		const shown = activeChapter ? chapterPins : pins;
+		const stops = shown.filter((stop) => stop.kind !== 'transportation');
+		const bounds = pinBounds(stops.length ? stops : shown) ?? trackBounds;
 		if (!pin && !bounds) return;
 		const duration = reducedMotion() ? 0 : 1000;
-		const id = ++moveId;
-		let frame = 0;
 		const fly = () => {
-			if (id !== moveId) return;
 			try {
 				if (pin) {
 					map.flyTo({ center: [pin.lng, pin.lat], zoom: FOCUS_ZOOM, duration, essential: true });
@@ -105,24 +118,14 @@
 				// Camera calls can fail mid style switch; the next change moves it again.
 			}
 		};
-		const move = () => {
-			try {
-				map.stop?.();
-			} catch {
-				// Nothing to stop.
-			}
-			frame = requestAnimationFrame(() => {
-				frame = requestAnimationFrame(fly);
-			});
-		};
-		if (map.loaded?.() === false) {
-			map.once('load', move);
-			return () => {
-				map.off?.('load', move);
-				cancelAnimationFrame(frame);
-			};
+		try {
+			map.stop?.();
+		} catch {
+			// Nothing to stop.
 		}
-		move();
+		let frame = requestAnimationFrame(() => {
+			frame = requestAnimationFrame(fly);
+		});
 		return () => cancelAnimationFrame(frame);
 	});
 </script>
@@ -135,6 +138,7 @@
 	mapClickEnabled={false}
 	showBasemapSelector={false}
 	sourceId="story-pins"
+	on:load={() => (mapLoaded = true)}
 >
 	{#snippet children()}
 		{#each pins as pin (pin.key)}
@@ -153,7 +157,7 @@
 					aria-label={pin.name}
 					onclick={() => onPinClick?.(pin)}
 				>
-					{pin.label}
+					{storyPinLabel(pin, activeChapter)}
 				</button>
 			</Marker>
 		{/each}
@@ -170,6 +174,27 @@
 						'line-opacity': 0.8,
 						'line-dasharray': [1.5, 1.5]
 					}}
+				/>
+			</GeoJSON>
+		{/if}
+		{#if routes.length}
+			<GeoJSON id="story-transports" data={{ type: 'FeatureCollection', features: routes }}>
+				<LineLayer
+					id="story-transports-line"
+					layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+					paint={{ 'line-color': '#f59e0b', 'line-width': 3, 'line-opacity': 0.9 }}
+				/>
+			</GeoJSON>
+		{/if}
+		{#if attachedTracks.length}
+			<GeoJSON
+				id="story-attached-tracks"
+				data={{ type: 'FeatureCollection', features: attachedTracks }}
+			>
+				<LineLayer
+					id="story-attached-tracks-line"
+					layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+					paint={{ 'line-color': '#60a5fa', 'line-width': 3 }}
 				/>
 			</GeoJSON>
 		{/if}

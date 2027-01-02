@@ -178,23 +178,31 @@ class CollectionPdfTests(TestCase):
 
 import io
 import logging
-from datetime import datetime
+from datetime import datetime, timezone as dt_timezone
 from decimal import Decimal
 from unittest import mock
 
+import requests
+
 from django.contrib.gis.geos import Point
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 from PIL import Image as PILImage
 from pypdf import PdfReader
 from rest_framework.test import APIClient
 
-from adventures.models import Category, Checklist, ChecklistItem, Lodging, Transportation, Visit
+from djmoney.money import Money
+
+from adventures.models import Activity, Category, Checklist, ChecklistItem, ContentImage, Lodging, Trail, Transportation, Visit
+from integrations.models import ImmichIntegration
 from adventures.services.exports.pdf import PdfOptions, get_collection_for_pdf
+from adventures.services.day_plan import convert_collection, place_object, set_duration
 from adventures.services.exports.pdf import maps
-from adventures.services.exports.pdf.data import cost_summary
+from adventures.services.exports.pdf.data import cost_summary, group_itinerary_days
 from adventures.services.exports.pdf.folder import group_places
+from adventures.services.exports.pdf.components import entry_time
 from adventures.services.exports.pdf.media import MediaCache
+from adventures.services.exports.pdf.text import format_datetime
 
 A4_SIZE = (595, 842)
 LETTER_SIZE = (612, 792)
@@ -277,6 +285,7 @@ class BookFixtureMixin:
         return build_collection_pdf(
             get_collection_for_pdf(collection.id), story=story,
             options=PdfOptions(**{'paper': 'a4', 'photos': True, 'journal': False, **options}),
+            viewer=None if story else self.user,
         )
 
 
@@ -289,7 +298,7 @@ class TripBookTests(BookFixtureMixin, TestCase):
         text = pdf_text(self.build(self.trip))
         for expected in ('Paris in June', 'TRIP BOOK', 'Overview', 'Essentials', 'Day 1', 'Day 2', 'Day 3', 'Arrival',
                          'Eiffel Tower', 'Louvre Museum', 'JFK', 'CDG', 'AF1234', 'HDM-48213', 'Hotel du Marais',
-                         '5:30 PM', 'OPTIONAL', 'Passport', 'Place index', 'Sam', 'Alex'):
+                         '5:30 PM', 'OPTIONAL', 'Passport', 'Place index', 'Shared with Alex'):
             self.assertIn(expected, text)
 
     def test_costs_are_totalled_by_currency(self):
@@ -339,6 +348,311 @@ class TripBookTests(BookFixtureMixin, TestCase):
             date=date(2026, 6, 14), order=5, is_global=False,
         )
         self.assertIn('Line 399', pdf_text(self.build(self.trip)))
+
+
+class TripBookSpanTests(BookFixtureMixin, TestCase):
+    def test_a_location_over_several_days_continues_on_each_later_day(self):
+        self.make_users()
+        start = date.today() + timedelta(days=30)
+        trip = Collection.objects.create(
+            user=self.user, name='Lapland', type=Collection.Type.TRIP, start_date=start, end_date=start + timedelta(days=3),
+        )
+        lake = Location.objects.create(user=self.user, name='Tornetrask')
+        trip.locations.add(lake)
+        set_duration(trip, 4)
+        place_object(
+            trip, ContentType.objects.get_for_model(Location), lake.id,
+            day=trip.itinerary_days.get(index=1), span_end_index=3, span_given=True,
+        )
+        groups = group_itinerary_days(get_collection_for_pdf(trip.id))[0]
+        self.assertEqual([[(e['n'], e['of']) for e in g['continuing']] for g in groups], [[], [(2, 3)], [(3, 3)], []])
+
+        text = pdf_text(self.build(trip))
+        self.assertEqual(text.count('Tornetrask (continues)'), 2)
+        for expected in ('continues, day 2 of 3', 'continues, day 3 of 3'):
+            self.assertIn(expected, text)
+        self.assertEqual(text.count('Nothing planned for this day.'), 1)
+
+
+class TripBookTravelersTests(BookFixtureMixin, TestCase):
+    """The cover names who travelled (from the logged visits), and a place lists the reader's own visits."""
+
+    def setUp(self):
+        self.make_users()
+        self.trip = self.make_trip()
+        self.third = User.objects.create_user(username='bookthird', password='testpass123', first_name='Robin')
+        self.trip.shared_with.add(self.third)
+
+    def _visit(self, location, day, who):
+        visit = Visit.objects.create(location=location, start_date=timezone.make_aware(datetime(2026, 6, day, 10)))
+        visit.travelers.set(who)
+        return visit
+
+    def _cover(self):
+        data = build_collection_pdf(
+            get_collection_for_pdf(self.trip.id), options=PdfOptions(paper='a4', photos=False, journal=False),
+            viewer=self.user,
+        )
+        return PdfReader(io.BytesIO(data)).pages[0].extract_text()
+
+    def test_before_anything_is_logged_the_cover_says_who_it_is_shared_with(self):
+        cover = self._cover()
+        self.assertIn('Shared with', cover)
+        self.assertNotIn('Travelers', cover)
+        self.assertIn('Alex', cover)
+
+    def test_the_cover_names_only_the_people_on_the_trips_visits(self):
+        self._visit(self.eiffel, 12, [self.user, self.friend])
+        cover = self._cover()
+        self.assertIn('Travelers', cover)
+        self.assertIn('Sam, Alex', cover)
+        self.assertNotIn('Robin', cover)
+
+    def test_a_place_lists_only_the_readers_visits(self):
+        self._visit(self.eiffel, 12, [self.user])
+        self._visit(self.eiffel, 13, [self.friend])
+        text = pdf_text(build_collection_pdf(
+            get_collection_for_pdf(self.trip.id), options=PdfOptions(paper='a4', photos=False, journal=False),
+            viewer=self.friend,
+        ))
+        self.assertIn('Visited Jun 13', text)
+        self.assertNotIn('Visited Jun 12', text)
+
+    def test_a_visit_prints_on_its_local_day(self):
+        # 8:30 PM in New York on 12 June is 00:30 UTC on the 13th.
+        evening = Visit.objects.create(
+            location=self.louvre, start_date=utc(2026, 6, 13, 0, 30), end_date=utc(2026, 6, 13, 1, 30),
+            timezone='America/New_York',
+        )
+        evening.travelers.set([self.user])
+        # An all-day visit is a date (UTC midnight), whatever its zone.
+        all_day = Visit.objects.create(
+            location=self.eiffel, start_date=utc(2026, 6, 14), end_date=utc(2026, 6, 14),
+            timezone='America/New_York',
+        )
+        all_day.travelers.set([self.user])
+        text = pdf_text(build_collection_pdf(
+            get_collection_for_pdf(self.trip.id), options=PdfOptions(paper='a4', photos=False, journal=False),
+            viewer=self.user,
+        ))
+        self.assertIn('Visited Jun 12', text)
+        self.assertNotIn('Visited Jun 13', text)
+        self.assertIn('Visited Jun 14', text)
+
+    def test_a_timed_visit_starting_at_utc_midnight_prints_its_local_day(self):
+        # 5-7 PM in Los Angeles on 12 June is 00:00-02:00 UTC on the 13th: timed, not a date.
+        evening = Visit.objects.create(
+            location=self.louvre, start_date=utc(2026, 6, 13), end_date=utc(2026, 6, 13, 2),
+            timezone='America/Los_Angeles',
+        )
+        evening.travelers.set([self.user])
+        text = pdf_text(build_collection_pdf(
+            get_collection_for_pdf(self.trip.id), options=PdfOptions(paper='a4', photos=False, journal=False),
+            viewer=self.user,
+        ))
+        self.assertIn('Visited Jun 12', text)
+        # Not "Visited Jun 13 – Jun 12": both bounds are read by the one rule.
+        self.assertNotIn('Visited Jun 13', text)
+
+
+class TripBookAfterTheTripTests(BookFixtureMixin, TestCase):
+    """Once a trip has ended, its days print what happened, and the bookings and costs follow them (Q10)."""
+
+    def setUp(self):
+        self.make_users()
+        self.trip = self.make_trip()
+        days = {day.date: day for day in self.trip.itinerary_days.all()}
+        visit = Visit.objects.create(
+            location=self.eiffel, start_date=utc(2026, 6, 12, 17, 30), end_date=utc(2026, 6, 12, 19),
+            timezone='Europe/Paris', rating=5, cost=Money(31, 'EUR'), notes='Sunset from the top.\n\nWindy but clear.',
+        )
+        visit.travelers.set([self.user])
+        Activity.objects.create(
+            user=self.user, day=days[date(2026, 6, 13)], name='Seine walk', sport_type='Walk',
+            distance=5200, moving_time=timedelta(hours=1, minutes=5),
+        )
+        Trail.objects.create(
+            user=self.user, day=days[date(2026, 6, 13)], name='Canal Saint-Martin loop', link='https://trails.example/canal',
+        )
+
+    def _pages(self):
+        data = build_collection_pdf(
+            get_collection_for_pdf(self.trip.id), options=PdfOptions(paper='a4', photos=False, journal=False),
+            viewer=self.user,
+        )
+        logging.getLogger('pypdf').setLevel(logging.CRITICAL)
+        return [page.extract_text() for page in PdfReader(io.BytesIO(data)).pages]
+
+    @staticmethod
+    def _page_of(pages, text):
+        return next(index for index, page in enumerate(pages) if text in page)
+
+    def test_completed_trip_book_day_page_lists_visit_notes_and_activities(self):
+        pages = self._pages()
+        day_one, day_two, day_three = (self._page_of(pages, d) for d in ('FRIDAY, JUN 12', 'SATURDAY, JUN 13', 'Sunday, June 14'))
+        for expected in ('What happened', 'Eiffel Tower', 'Visited Jun 12', '7:30 PM', 'Rating 5/5', '31.00 EUR',
+                         'Sunset from the top.', 'Windy but clear.'):
+            self.assertIn(expected, pages[day_one])
+        for expected in ('What happened', 'Seine walk', '5.2 km', '1h 05m', 'Trail: Canal Saint-Martin loop', 'The plan'):
+            self.assertIn(expected, pages[day_two])
+        # A day with nothing logged keeps its plan (P9-b).
+        self.assertNotIn('What happened', pages[day_three])
+        # Everything planned is still there, and the bookings and costs come after the days.
+        text = '\n'.join(pages)
+        for expected in ('Hotel du Marais', 'AF1234', 'Reminders', 'Louvre Museum'):
+            self.assertIn(expected, text)
+        self.assertGreater(self._page_of(pages, 'Bookings and costs in one place.'), day_three)
+        # ...but a finished trip prints its bookings only there, never on a day page (P9-i).
+        appendix = self._page_of(pages, 'Bookings and costs in one place.')
+        for booking in ('AF1234', 'HDM-48213'):
+            self.assertFalse(any(booking in page for page in pages[day_one:appendix]), booking)
+            self.assertIn(booking, pages[appendix] + pages[appendix + 1])
+
+    def test_a_visit_of_several_days_continues_on_its_later_days(self):
+        visit = Visit.objects.create(
+            location=self.louvre, start_date=utc(2026, 6, 13), end_date=utc(2026, 6, 14), timezone='Europe/Paris',
+        )
+        visit.travelers.set([self.user])
+        convert_collection(self.trip)
+        self.trip.itinerary_items.filter(object_id=self.louvre.id).update(span_end_index=3)
+        pages = self._pages()
+        day_three = pages[self._page_of(pages, 'Sunday, June 14')]
+        for expected in ('What happened', 'Louvre Museum', 'continues, day 2 of 2'):
+            self.assertIn(expected, day_three)
+        self.assertNotIn('Nothing planned', day_three)
+        # The stop spans the same days, and is not listed a second time as the plan.
+        self.assertEqual(day_three.count('continues'), 1)
+        self.assertNotIn('The plan', day_three)
+
+    def test_upcoming_trip_book_layout_unchanged(self):
+        with mock.patch('django.utils.timezone.now', return_value=utc(2026, 6, 1, 12)):
+            pages = self._pages()
+        text = '\n'.join(pages)
+        for missing in ('What happened', 'The plan', 'Sunset from the top.', 'Seine walk', 'Canal Saint-Martin loop'):
+            self.assertNotIn(missing, text)
+        self.assertLess(self._page_of(pages, 'Bookings and costs in one place.'), self._page_of(pages, 'FRIDAY, JUN 12'))
+
+    def test_a_linked_immich_photo_prints_and_one_that_cannot_be_fetched_is_left_out(self):
+        photo = ContentImage.objects.create(
+            user=self.user, immich_id='asset-1', content_type=ContentType.objects.get_for_model(Location), object_id=self.eiffel.id,
+        )
+        ImmichIntegration.objects.create(user=self.user, server_url='http://127.0.0.1:9/api', api_key='key')
+        jpeg = io.BytesIO()
+        PILImage.new('RGB', (40, 30), 'red').save(jpeg, 'JPEG')
+        with mock.patch('adventures.services.images.metadata.fetch_immich_preview', return_value=jpeg.getvalue()):
+            self.assertEqual(MediaCache().photo(photo).width, 40)
+        # Nothing listens on port 9: the photo is left out and the book is still made.
+        self.assertIsNone(MediaCache().photo(photo))
+        self.assertTrue(self.build(self.trip).startswith(b'%PDF'))
+
+    def test_an_unreachable_immich_is_not_asked_again_but_a_404_is(self):
+        first, second = (ContentImage.objects.create(
+            user=self.user, immich_id=f'asset-{n}', content_type=ContentType.objects.get_for_model(Location), object_id=self.eiffel.id,
+        ) for n in (1, 2))
+        ImmichIntegration.objects.create(user=self.user, server_url='http://immich.invalid/api', api_key='key')
+        cache = MediaCache()
+        with mock.patch('adventures.services.images.metadata.fetch_immich_preview', side_effect=requests.Timeout) as fetch:
+            self.assertIsNone(cache.photo(first))
+            self.assertIsNone(cache.photo(second))
+        self.assertEqual(fetch.call_count, 1)
+        # A missing asset answers None (not an error): the next photo is still tried.
+        cache = MediaCache()
+        with mock.patch('adventures.services.images.metadata.fetch_immich_preview', return_value=None) as fetch:
+            cache.photo(first)
+            cache.photo(second)
+        self.assertEqual(fetch.call_count, 2)
+
+    def test_an_uploaded_photo_is_printed_before_a_linked_one_and_the_next_stands_in(self):
+        place = self.eiffel
+        place_type = ContentType.objects.get_for_model(Location)
+        linked = ContentImage.objects.create(
+            user=self.user, immich_id='asset-1', is_primary=True, content_type=place_type, object_id=place.id,
+        )
+        uploaded = ContentImage.objects.create(user=self.user, image='images/x.jpg', content_type=place_type, object_id=place.id)
+        place = Location.objects.prefetch_related('images').get(pk=place.pk)
+        self.assertEqual(MediaCache._candidates(place)[0], uploaded)
+        # The uploaded file cannot be read, the linked photo answers: it stands in.
+        ImmichIntegration.objects.create(user=self.user, server_url='http://127.0.0.1:9/api', api_key='key')
+        jpeg = io.BytesIO()
+        PILImage.new('RGB', (40, 30), 'red').save(jpeg, 'JPEG')
+        with mock.patch('adventures.services.images.metadata.fetch_immich_preview', return_value=jpeg.getvalue()) as fetch:
+            with self.assertLogs('adventures.services.exports.pdf.media', 'WARNING'):
+                self.assertEqual(MediaCache().thumbnail(place).width, 40)
+        # The picture came from the linked photo.
+        self.assertEqual(fetch.call_args.args[1], linked.immich_id)
+
+
+class PdfLinkTests(BookFixtureMixin, TestCase):
+    def test_a_quote_in_a_saved_link_stays_part_of_the_link(self):
+        self.make_users()
+        trip = self.make_trip()
+        url = 'https://example.com/a"href="https://example.org/other'
+        Location.objects.filter(pk=self.eiffel.pk).update(link=url)
+        Trail.objects.create(user=self.user, location=self.eiffel, name='Path', link=url)
+        Note.objects.filter(collection=trip).update(links=[url])
+
+        reader = PdfReader(io.BytesIO(self.build(trip)))
+
+        targets = [
+            annotation.get_object().get('/A', {}).get('/URI')
+            for page in reader.pages for annotation in page.get('/Annots') or []
+        ]
+        self.assertEqual(targets.count(url), 3, targets)
+        self.assertNotIn('https://example.org/other', targets)
+
+
+class PdfDistanceTests(SimpleTestCase):
+    def test_short_distances_are_whole_metres_or_feet_like_the_app(self):
+        from adventures.services.exports.pdf.text import format_distance
+
+        self.assertEqual(format_distance(5200), '5.2 km')
+        self.assertEqual(format_distance(400), '400 m')
+        self.assertEqual(format_distance(5200, imperial=True), '3.2 mi')
+        self.assertEqual(format_distance(30.48, imperial=True), '100 ft')
+
+
+def utc(year, month, day, hour=0, minute=0):
+    return datetime(year, month, day, hour, minute, tzinfo=dt_timezone.utc)
+
+
+class LocalTimeTests(SimpleTestCase):
+    """A booking prints in its own time zone; only UTC midnight with no zone is a date (NEW-1)."""
+
+    def test_a_timed_booking_prints_its_local_clock(self):
+        self.assertEqual(
+            format_datetime(datetime(2027, 1, 10, 19, 0, tzinfo=dt_timezone.utc), 'America/New_York'),
+            'Jan 10, 2027 2:00 PM (America/New_York)',
+        )
+
+    def test_seven_pm_in_new_york_is_not_a_date(self):
+        # 7 PM in New York is exactly 00:00 UTC the next day.
+        self.assertEqual(
+            format_datetime(datetime(2027, 1, 11, 0, 0, tzinfo=dt_timezone.utc), 'America/New_York'),
+            'Jan 10, 2027 7:00 PM (America/New_York)',
+        )
+
+    def test_utc_midnight_without_a_zone_is_a_date(self):
+        self.assertEqual(format_datetime(datetime(2027, 1, 11, 0, 0, tzinfo=dt_timezone.utc), None), 'Jan 11, 2027')
+
+    def test_the_timeline_clock_reads_the_booking_zone(self):
+        flight = Transportation(
+            date=utc(2027, 1, 10, 19), end_date=utc(2027, 1, 11, 7),
+            start_timezone='America/New_York', end_timezone='Europe/Paris',
+        )
+        self.assertEqual(entry_time('transportation', flight), ('2:00 PM', 'arrives 8:00 AM'))
+        stay = Lodging(check_in=utc(2027, 1, 11), check_out=utc(2027, 1, 13, 16), timezone='America/New_York')
+        self.assertEqual(entry_time('lodging', stay), ('7:00 PM', 'check-in'))
+        # A date-only stay has no clock.
+        self.assertEqual(entry_time('lodging', Lodging(check_in=utc(2027, 1, 11))), ('', ''))
+
+    def test_nights_count_local_dates(self):
+        from adventures.services.exports.pdf.components import stay_nights
+
+        # 7 PM on the 10th to 11 AM on the 13th in New York is three nights, not two.
+        stay = Lodging(
+            name='Chelsea', check_in=utc(2027, 1, 11), check_out=utc(2027, 1, 13, 16), timezone='America/New_York',
+        )
+        self.assertEqual(stay_nights(stay), 3)
 
 
 class FieldGuideTests(BookFixtureMixin, TestCase):
@@ -394,6 +708,22 @@ class StoryCopyTests(BookFixtureMixin, TestCase):
         for shown in ('HDM-48213', 'AF1234', '540.00 EUR', '48.85840'):
             self.assertIn(shown, text)
 
+    def test_what_no_group_shows_stays_out_of_both_books(self):
+        folder = self.make_folder()
+        for place, collection in ((self.eiffel, self.trip), (self.utopie, folder)):
+            place.tags = ['secret-spot']
+            place.save()
+            Trail.objects.create(user=self.user, location=place, name='Back ridge', link='https://example.com/ridge')
+            stay = dict(user=self.user, collection=collection, rating=2)
+            Lodging.objects.create(name='Inn', **stay)
+            Transportation.objects.create(name='Bus', type='bus', **stay)
+            collection.story_groups = dict.fromkeys(Collection.STORY_GROUPS, True)
+            collection.save()
+            self.assertIn('secret-spot', pdf_text(self.build(collection)))
+            text = pdf_text(self.build(collection, story=True))
+            for hidden in ('secret-spot', 'Back ridge', 'Rating 2/5'):
+                self.assertNotIn(hidden, text)
+
     def test_no_coordinates_means_no_map_pins_or_qr_codes(self):
         story = self.build(self.trip, story=True)
         with_coordinates = self.build(self.trip)
@@ -439,6 +769,28 @@ class CostSummaryTests(BookFixtureMixin, TestCase):
 
     def test_nothing_priced_means_nothing_to_show(self):
         self.assertEqual(cost_summary(get_collection_for_pdf(self.make_folder().id)), [])
+
+    def test_a_place_costs_what_its_trip_visits_cost_else_its_price(self):
+        # Decision Q26, as web Trip Costs: the Eiffel Tower is priced 31 USD, and the trip's visit cost 12 EUR.
+        trip = self.make_trip()
+        visit = Visit.objects.create(
+            location=self.eiffel, collection=trip, cost=Decimal('12'), cost_currency='EUR',
+            start_date=timezone.make_aware(datetime(2026, 6, 12, 18)), end_date=timezone.make_aware(datetime(2026, 6, 12, 19)),
+        )
+        visit.travelers.set([self.friend])
+        for viewer in (self.user, self.friend):
+            with self.subTest(viewer=viewer.username):
+                summary = {b['currency']: b for b in cost_summary(get_collection_for_pdf(trip.id), viewer)}
+                self.assertEqual(summary['EUR']['total'], Decimal('552'))
+                self.assertEqual([(l['key'], l['count']) for l in summary['EUR']['lines']], [('lodging', 1), ('location', 1)])
+                self.assertEqual(summary['USD']['total'], Decimal('780'))
+        # Someone who may not see the visit (nor what it cost) gets the price; so does a story.
+        stranger = User.objects.create_user(username='stranger-pdf', password='pw-12345678')
+        for summary in (
+            cost_summary(get_collection_for_pdf(trip.id), stranger),
+            cost_summary(get_collection_for_pdf(trip.id), self.user, story=True),
+        ):
+            self.assertEqual({b['currency']: b['total'] for b in summary}, {'EUR': Decimal('540'), 'USD': Decimal('811')})
 
 
 class MapTests(TestCase):

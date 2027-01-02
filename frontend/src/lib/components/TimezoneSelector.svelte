@@ -11,13 +11,16 @@
 		label?: string | null;
 		size?: 'xs' | 'sm' | 'md';
 		class?: string;
+		// Called when the person picks a zone from the list (not when the browser zone is filled in).
+		onselect?: (timezone: string) => void;
 	}
 
 	let {
 		selectedTimezone = $bindable(),
 		label = null,
 		size = 'md',
-		class: className
+		class: className,
+		onselect
 	}: Props = $props();
 
 	if (!selectedTimezone) {
@@ -48,6 +51,7 @@
 
 	function selectTimezone(tz: string) {
 		selectedTimezone = tz;
+		onselect?.(tz);
 		searchQuery = '';
 		// Close after this click finishes so the same click cannot reopen the trigger.
 		setTimeout(() => popoverElement?.hidePopover(), 0);
@@ -101,7 +105,7 @@
 		onkeydown={handleTriggerKeydown}
 	>
 		<EarthIcon class={iconClass} />
-		<span class="truncate min-w-0 flex-1 text-left">{selectedTimezone}</span>
+		<span class="truncate min-w-0 flex-1 text-start">{selectedTimezone}</span>
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
 			class="w-4 h-4 shrink-0 opacity-60"
@@ -125,7 +129,7 @@
 	<div class="tz-search">
 		<input
 			type="text"
-			placeholder="Search timezone"
+			placeholder={$t('adventures.search_timezone')}
 			class="input input-sm w-full"
 			{@attach captureSearch}
 			bind:value={searchQuery}
@@ -149,7 +153,7 @@
 				</button>
 			{/each}
 		{:else}
-			<div class="p-3 text-sm text-center opacity-60">No timezones found</div>
+			<div class="p-3 text-sm text-center opacity-70">{$t('adventures.no_timezones_found')}</div>
 		{/if}
 	</div>
 </div>

@@ -18,15 +18,15 @@ export const shots = {
   place:
     "A location in AdventureLog: Reinebringen, Norway, with photos, rating, visit, trail, tags, and description",
   collections:
-    "AdventureLog collections: trips and folders such as Island Escapes, US National Parks, and Australia East Coast",
-  trip: "Day 3 of the Japan in Autumn trip in AdventureLog: the hotel stay and timed stops around Tokyo beside a route map",
+    "AdventureLog collections: the upcoming Patagonia and Australia trips with countdowns, above the other collections",
+  trip: "Day 3 of the Japan in Autumn trip in AdventureLog: the hotel stay and timed stops beside a map of Tokyo",
   map: "AdventureLog map of visited and planned locations across Europe, Africa, and Asia",
   world:
-    "AdventureLog world travel page: 51 of 250 countries visited, shown on a world map",
+    "AdventureLog world travel page: 51 of 250 countries visited, shown on a world map above a table with the progress in each",
   calendar:
     "AdventureLog calendar with a trip's stops, transport, and lodging laid out by day",
   dashboard:
-    "AdventureLog dashboard with countries visited, locations logged, and the current trip",
+    "AdventureLog dashboard with the next trip, upcoming events, and totals for countries, regions, cities, and locations",
 } as const;
 
 export type ShotName = keyof typeof shots;

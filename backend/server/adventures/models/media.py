@@ -7,8 +7,8 @@ from django.contrib.gis.db import models as gis_models
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.deconstruct import deconstructible
-from django_resized import ResizedImageField
 
+from core.photos import PhotoField
 
 from .base import User, default_user
 
@@ -44,10 +44,7 @@ class ContentImage(models.Model):
 
     id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, primary_key=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, default=default_user)
-    image = ResizedImageField(
-        force_format="WEBP",
-        quality=75,
-        keep_meta=True,
+    image = PhotoField(
         upload_to=PathAndRename('images/'),
         blank=True,
         null=True,

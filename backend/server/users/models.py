@@ -7,8 +7,8 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
-from django_resized import ResizedImageField
 
+from core.photos import PhotoField
 from core.visibility import ProfileVisibility
 
 
@@ -177,39 +177,16 @@ DATE_FORMAT_CHOICES = (
     ('ymd', 'YYYY-MM-DD'),
 )
 
-BASEMAP_CHOICES = (
-    ('default', 'Default'),
-    ('terrain-3d', '3D Terrain'),
-    ('satellite-terrain-3d', '3D Satellite Terrain'),
-    ('topo-terrain-3d', '3D Topographic'),
-    ('osm-standard', 'OpenStreetMap'),
-    ('satellite', 'Satellite'),
-    ('satellite-labels', 'Satellite + Labels'),
-    ('usgs-imagery', 'USGS Imagery'),
-    ('usgs-imagery-topo', 'USGS Imagery + Topo'),
-    ('elevation', 'Elevation'),
-    ('usgs-topo', 'USGS Topo'),
-    ('esri-topo', 'Esri Topo'),
-    ('opentopomap', 'OpenTopoMap'),
-    ('carto-light', 'Light'),
-    ('carto-dark', 'Dark'),
-    ('carto-positron', 'Positron'),
-    ('carto-positron-labels', 'Positron + Labels'),
-    ('esri-gray', 'Gray Canvas'),
-    ('carto-voyager', 'Voyager'),
-    ('osm-humanitarian', 'Humanitarian'),
-    ('esri-streets', 'Streets'),
-    ('esri-national-geographic', 'National Geographic'),
-    ('esri-oceans', 'Oceans'),
-    ('osm-france', 'France Style'),
-    ('openfreemap-liberty', 'OpenFreeMap Liberty'),
-)
+def profile_pic_path(instance, filename):
+    """A new name for every upload: with S3, two files of the same name would overwrite each other."""
+    return f"profile-pics/{uuid.uuid4()}.{filename.rsplit('.', 1)[-1]}"
+
 
 class CustomUser(AbstractUser):
     # NULL (not '') so more than one user can exist without an email.
     # PostgreSQL unique constraints treat NULL as distinct.
     email = models.EmailField(unique=True, null=True, blank=True)
-    profile_pic = ResizedImageField(force_format="WEBP", quality=75, null=True, blank=True, upload_to='profile-pics/')
+    profile_pic = PhotoField(null=True, blank=True, upload_to=profile_pic_path)
     uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     # Who can see the profile and find this user to share with (#1226). ``public_profile``
     # mirrors ``profile_visibility == public`` for clients that only know the old switch.
@@ -221,7 +198,16 @@ class CustomUser(AbstractUser):
     measurement_system = models.CharField(max_length=10, choices=[('metric', 'Metric'), ('imperial', 'Imperial')], default='metric')
     default_currency = models.CharField(max_length=5, choices=CURRENCY_CHOICES, default='USD')
     date_format = models.CharField(max_length=10, choices=DATE_FORMAT_CHOICES, default='locale')
-    map_style = models.CharField(max_length=32, choices=BASEMAP_CHOICES, default='default')
+    # A basemap id. No ``choices``, so that adding a basemap needs no migration: the API checks it
+    # against ``users.basemaps.BASEMAP_IDS``.
+    map_style = models.CharField(max_length=32, default='default')
+    # E-mails about trips and visits (added to a visit, mentioned in a comment). Off: only the in-app
+    # notifications are written (``adventures.services.notifications``).
+    email_trip_notifications = models.BooleanField(
+        default=True,
+        help_text='Send e-mails about trips and visits (being added to a visit, a mention). The in-app '
+        'notifications are written either way.',
+    )
     legal_consent = models.JSONField(null=True, blank=True, editable=False)
     # The address this account had when social sign-in started requiring a verified email.
     # Social sign-in may still match the account by this address, so nobody who signed in

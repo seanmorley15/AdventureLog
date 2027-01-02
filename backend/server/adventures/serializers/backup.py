@@ -23,6 +23,9 @@ class RestoreSummarySerializer(serializers.Serializer):
     trails_skipped = serializers.IntegerField()
     activities = serializers.IntegerField()
     gpx_files = serializers.IntegerField()
+    files_skipped = serializers.IntegerField(
+        help_text='Attachments and tracks left out because their file type cannot be uploaded.'
+    )
     itinerary_items = serializers.IntegerField()
 
 

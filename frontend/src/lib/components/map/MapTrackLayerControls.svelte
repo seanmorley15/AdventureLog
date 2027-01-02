@@ -37,9 +37,9 @@
 			position === 'only'
 				? 'rounded-xl'
 				: position === 'first'
-					? 'rounded-l-xl rounded-r-none'
+					? 'rounded-s-xl rounded-e-none'
 					: position === 'last'
-						? 'rounded-r-xl rounded-l-none'
+						? 'rounded-e-xl rounded-s-none'
 						: 'rounded-none';
 		const state = show ? activeClass : 'opacity-45';
 		return `${btnBase} ${roundedClass} ${state}`;
@@ -80,7 +80,7 @@
 	<div
 		class:absolute={!embedded}
 		class:top-3={!embedded}
-		class:left-3={!embedded}
+		class:start-3={!embedded}
 		class:z-20={!embedded}
 		class:pointer-events-none={!embedded}
 		class="flex items-center"

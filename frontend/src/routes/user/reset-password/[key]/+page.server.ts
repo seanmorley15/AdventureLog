@@ -9,15 +9,26 @@ import {
 	requireCsrf
 } from '#lib/index.server.js';
 import type { PageServerLoad, Actions } from './$types';
+import { authScene } from '#lib/server/auth-scene.js';
 import { getServerEndpoint } from '#lib/server/django-proxy.js';
 
-export const load = (async ({ params, fetch }) => {
+export const load = (async ({ params, fetch, cookies }) => {
 	const key = params.key;
 	if (!key) {
 		throw redirect(302, '/');
 	}
-	const passwordPolicy = await fetchPasswordPolicy(fetch, getServerEndpoint());
-	return { key, passwordPolicy };
+	const endpoint = getServerEndpoint();
+	const [passwordPolicy, keyWorks] = await Promise.all([
+		fetchPasswordPolicy(fetch, endpoint),
+		// Asked first, so nobody picks a password for a link that has expired. Only a clear no counts.
+		fetch(`${endpoint}/api/auth/browser/v1/auth/password/reset`, {
+			headers: { 'X-Password-Reset-Key': key }
+		}).then(
+			(response) => response.status !== 400,
+			() => true
+		)
+	]);
+	return { passwordPolicy, keyWorks, scene: authScene(cookies) };
 }) satisfies PageServerLoad;
 
 export const actions: Actions = {
@@ -65,7 +76,7 @@ export const actions: Actions = {
 		}
 
 		if (isPasswordResetSuccess(response, body)) {
-			return redirect(302, '/login');
+			return redirect(302, '/login?reset');
 		}
 
 		return fail(

@@ -98,7 +98,7 @@ See [Caching](caching.md) for what is cached and how to use Redis.
 | `SOCIALACCOUNT_ALLOW_SIGNUP`                      | No       | Allow new accounts via social providers when registration is disabled.                                                                                                                                              | `False`                        |
 | `MOBILE_AUTH_REDIRECT_URIS`                       | No       | Comma-separated redirect URIs the mobile app may use when signing in with a social/OIDC provider. Only needed for a custom-built app.                                                                               | `adventurelog://auth/callback` |
 | `FORCE_SOCIALACCOUNT_LOGIN`                       | No       | Disable password login; social/OIDC only.                                                                                                                                                                           | `False`                        |
-| `SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT` | No       | When a social sign-in matches an existing account by email, also link the provider to it. Matching by email only happens for accounts whose address is verified; others link the provider from Settings → Security. | `False`                        |
+| `SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT` | No       | When a social sign-in matches an existing account by email, also link the provider to it. Matching by email only happens for accounts whose address is verified; others link the provider from Settings → Account and security. | `False`                        |
 | `SESSION_COOKIE_AGE`                              | No       | How long a login session lasts, in seconds.                                                                                                                                                                         | `1209600` (2 weeks)            |
 | `SESSION_TOUCH_INTERVAL_SECONDS`                  | No       | A session's expiry is extended at most this often while it is in use.                                                                                                                                               | `86400` (1 day)                |
 | `TERMS_OF_SERVICE_URL`                            | No       | Link to your terms of service, shown on the sign-up and sign-in pages when set.                                                                                                                                     | empty                          |
@@ -122,7 +122,10 @@ Related guides: [Social Auth](social_auth.md), [Disable Registration](disable_re
 | `RATE_LIMIT_EXTERNAL_RECOMMENDATIONS` | No       | Recommendations API limit.                                                                | `30/minute`  |
 | `RATE_LIMIT_EXTERNAL_WIKIPEDIA`       | No       | Wikipedia lookup limit.                                                                   | `60/minute`  |
 | `RATE_LIMIT_EXTERNAL_SUNRISE_SUNSET`  | No       | Sunrise/sunset API limit.                                                                 | `30/minute`  |
-| `RATE_LIMIT_ENDURAIN_AUTH`            | No       | Endurain connect and MFA attempts. Always applied, even when `ENABLE_RATE_LIMITS` is off. | `10/minute`  |
+| `RATE_LIMIT_ACCOUNT_PREVIEW`          | No       | Account deletion and privacy previews, per user.                                          | `30/minute`  |
+| `RATE_LIMIT_SHARING_PREVIEW`          | No       | Collection and location previews (unlink, delete, leave, removal, add travelers), per user. | `60/minute`  |
+| `RATE_LIMIT_ADD_TRAVELERS`            | No       | Adding people to a trip's visits (`add-travelers`), per user.                             | `30/minute`  |
+| `RATE_LIMIT_ENDURAIN_AUTH`            | No       | Attempts to connect Endurain. Always applied, even when `ENABLE_RATE_LIMITS` is off.      | `10/minute`  |
 | `RATE_LIMIT_MOBILE_AUTH`              | No       | The mobile app's sign-in code exchange. Always applied.                                   | `20/minute`  |
 
 See [Advanced Configuration](advanced_configuration.md) for usage notes.
@@ -149,6 +152,8 @@ See [SMTP Email](email.md).
 | `MEDIA_STORAGE`             | No         | `local` or `s3`.                              | `local` |
 | `MEDIA_STORAGE_LIMIT_MB`    | No         | Per-user storage cap in MB (`0` = unlimited). | `0`     |
 | `MEDIA_STORAGE_LIMIT_BYTES` | No         | Overrides MB limit when set.                  | `0`     |
+| `BACKUP_DATA_MAX_MB`        | No         | Largest unpacked `data.json` an import may hold, in MB. | `50` |
+| `BACKUP_FILE_MAX_MB`        | No         | Largest unpacked photo, attachment or track in an import, in MB. | `100` |
 | `AWS_ACCESS_KEY_ID`         | If S3      | S3 access key.                                | —       |
 | `AWS_SECRET_ACCESS_KEY`     | If S3      | S3 secret key.                                | —       |
 | `AWS_STORAGE_BUCKET_NAME`   | If S3      | Bucket name.                                  | —       |

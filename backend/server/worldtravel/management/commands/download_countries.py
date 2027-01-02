@@ -1,8 +1,14 @@
 import os
+from collections import Counter, defaultdict
+from django.apps import apps
 from django.core.management.base import BaseCommand
 import requests
-from worldtravel.models import Country, Region, City, CityAlias, VisitedCity
+from worldtravel.models import Country, Region, City, CityAlias, VisitedCity, VisitedRegion
+from worldtravel.replaced_regions import REPLACED_REGIONS
+from worldtravel.naming import normalize_name
+from worldtravel.services import mark_cities_visited, mark_regions_visited
 from django.db import transaction
+from django.db.models import Q
 import ijson
 import gc
 import tempfile
@@ -122,21 +128,28 @@ class Command(BaseCommand):
             return False
         return True
 
-    def _remove_old_json(self, current_path):
-        """Delete datasets from earlier versions; each is ~45 MB and nothing reads them again."""
+    def _old_json(self, current_path):
+        """The datasets from earlier versions that are still in storage."""
         try:
             _, names = default_storage.listdir('')
         except Exception:
-            return  # A storage that cannot list files just keeps them.
-        for name in names:
-            is_old_dataset = name == 'countries_states_cities.json' or (
-                name.startswith('countries+regions+states-') and name.endswith('.json')
+            return []  # A storage that cannot list files just keeps them.
+        return [
+            name for name in names if name != current_path and (
+                name == 'countries_states_cities.json'
+                or (name.startswith('countries+regions+states-') and name.endswith('.json'))
             )
-            if is_old_dataset and name != current_path:
-                try:
-                    default_storage.delete(name)
-                except Exception:
-                    pass
+        ]
+
+    def _remove_old_json(self, current_path):
+        """Delete datasets from earlier versions; each is ~45 MB and nothing reads them again."""
+        for name in self._old_json(current_path):
+            try:
+                default_storage.delete(name)
+            except Exception as error:
+                self.stdout.write(self.style.WARNING(
+                    f'Could not delete {name} ({error}). Every start imports again until it is gone.'
+                ))
 
     def handle(self, **options):
         force = options['force']
@@ -152,7 +165,6 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.ERROR('Error downloading JSON file'))
                 return
             self.stdout.write(self.style.SUCCESS('JSON file downloaded successfully'))
-            self._remove_old_json(countries_json_path)
         elif default_storage.size(countries_json_path) == 0:
             self.stdout.write(self.style.ERROR('JSON file is empty'))
             return
@@ -162,6 +174,9 @@ class Command(BaseCommand):
             # Rows from before native names and territory links were stored. Missing names
             # are stored as '' so this runs once.
             self.stdout.write(self.style.WARNING('Native names and territory links are missing. Re-importing all data.'))
+        elif self._old_json(countries_json_path):
+            # The earlier dataset is removed when an import is done.
+            self.stdout.write(self.style.WARNING('The last import did not finish. Re-importing all data.'))
         else:
             self.stdout.write(self.style.SUCCESS('Latest data already imported.'))
             return
@@ -171,30 +186,48 @@ class Command(BaseCommand):
         # Use temporary SQLite database for intermediate storage
         with self._temp_db() as temp_conn:
             self.stdout.write('Step 1: Parsing JSON and storing in temporary database...')
-            self._parse_and_store_temp(countries_json_path, temp_conn)
-            
+            try:
+                self._parse_and_store_temp(countries_json_path, temp_conn)
+            except ijson.JSONError as error:
+                default_storage.delete(countries_json_path)
+                self.stdout.write(self.style.ERROR(
+                    f'The JSON file is damaged ({error}). It is downloaded again on the next start.'
+                ))
+                return
+
             self.stdout.write('Step 1b: Merging cities listed under a region that is also a country...')
             self._merge_territory_cities(temp_conn)
 
-            self.stdout.write('Step 2: Processing countries...')
-            self._process_countries_from_temp(temp_conn, batch_size)
-            
-            self.stdout.write('Step 3: Processing regions...')  
-            self._process_regions_from_temp(temp_conn, batch_size)
+            # All of it or nothing: an import that is interrupted starts over on the next start.
+            with transaction.atomic():
+                self._update_from_temp(temp_conn, batch_size)
 
-            self.stdout.write('Step 3b: Linking regions that are also countries...')
-            self._link_territories(temp_conn)
-            
-            self.stdout.write('Step 4: Processing cities...')
-            self._process_cities_from_temp(temp_conn, batch_size)
-            
-            self.stdout.write('Step 4b: Pointing places at the cities they were merged into...')
-            self._remap_merged_cities(temp_conn)
-
-            self.stdout.write('Step 5: Cleaning up obsolete records...')
-            self._cleanup_obsolete_records(temp_conn)
-
+        self._remove_old_json(countries_json_path)
         self.stdout.write(self.style.SUCCESS('All data imported successfully with minimal memory usage'))
+
+    def _update_from_temp(self, temp_conn, batch_size):
+        # Before the regions get their new names, which tell where each one went.
+        new_region_ids = self._replaced_regions(temp_conn)
+
+        self.stdout.write('Step 2: Processing countries...')
+        self._process_countries_from_temp(temp_conn, batch_size)
+
+        self.stdout.write('Step 3: Processing regions...')
+        self._process_regions_from_temp(temp_conn, batch_size)
+
+        self.stdout.write('Step 3b: Linking regions that are also countries...')
+        self._link_territories(temp_conn)
+
+        self.stdout.write('Step 4: Processing cities...')
+        self._process_cities_from_temp(temp_conn, batch_size)
+
+        self.stdout.write('Step 4b: Moving marks and locations to the places that replaced theirs...')
+        self._move_marks(VisitedRegion, 'region_id', mark_regions_visited, new_region_ids)
+        self._remap_merged_cities(temp_conn)
+        self._move_to_new_regions(temp_conn, new_region_ids)
+
+        self.stdout.write('Step 5: Cleaning up obsolete records...')
+        self._cleanup_obsolete_records(temp_conn)
 
     def _parse_and_store_temp(self, json_path, temp_conn):
         """Parse JSON once and store in temporary SQLite database"""
@@ -535,35 +568,118 @@ class Command(BaseCommand):
         temp_conn.commit()
         self.stdout.write(f'✓ Territory cities merged: {merged} duplicates dropped, {moved} moved')
 
+    @staticmethod
+    def _city_key(city_id):
+        """
+        What stays the same when the dataset files a city under another region: its country and number
+        (``IT-45-137611`` became ``IT-FC-137611``).
+        """
+        return city_id.split('-', 1)[0], city_id.rsplit('-', 1)[-1]
+
+    def _replaced_regions(self, temp_conn):
+        """
+        ``{old_id: new_id}`` for the regions the dataset replaced: the ones on the list, or else the one
+        region of the country with the same name, or the one most of its cities are in now.
+
+        A region whose code went to another one is found by its name too. One that none of this finds is
+        left out.
+        """
+        listed, ids_by_name = {}, defaultdict(set)
+        for region_id, name, country_code in temp_conn.execute('SELECT id, name, country_code FROM temp_regions'):
+            listed[region_id] = normalize_name(name)
+            ids_by_name[country_code, normalize_name(name)].add(region_id)
+        current = {
+            region_id: (country_code, normalize_name(name))
+            for region_id, name, country_code in Region.objects.values_list('id', 'name', 'country__country_code')
+        }
+        region_by_city = {
+            self._city_key(city_id): region_id
+            for city_id, region_id in temp_conn.execute('SELECT id, region_id FROM temp_cities')
+        }
+        cities_went_to = defaultdict(Counter)
+        for city_id, region_id in City.objects.exclude(region_id__in=listed).values_list('id', 'region_id'):
+            if self._city_key(city_id) in region_by_city:
+                cities_went_to[region_id][region_by_city[self._city_key(city_id)]] += 1
+
+        new_ids = {}
+        for region_id, key in current.items():
+            same_name = next(iter(ids_by_name[key])) if len(ids_by_name[key]) == 1 else None
+            if region_id in listed:
+                # The name is at another code now, which was not that region's before.
+                if same_name and same_name != region_id and current.get(same_name) != key:
+                    new_ids[region_id] = same_name
+                continue
+            new_id = REPLACED_REGIONS.get(region_id)
+            if new_id not in listed:
+                new_id = same_name
+            if not new_id and cities_went_to[region_id]:
+                most, count = cities_went_to[region_id].most_common(1)[0]
+                new_id = most if count * 2 > cities_went_to[region_id].total() else None
+            if new_id:
+                new_ids[region_id] = new_id
+        return new_ids
+
+    @staticmethod
+    def _move_marks(model, field, mark, new_ids):
+        """
+        Move visited marks to the new ids and return them as ``{(user_id, source): new ids}``. All at once,
+        because two regions can have swapped codes. ``mark`` keeps one per user, and one made by hand wins.
+        """
+        rows = model.objects.filter(**{f'{field}__in': list(new_ids)})
+        moved = defaultdict(set)
+        for user_id, old_id, source in rows.values_list('user_id', field, 'source'):
+            moved[user_id, source].add(new_ids[old_id])
+        rows.delete()
+        for (user_id, source), ids in moved.items():
+            mark(user_id, ids, source=source)
+        return moved
+
     def _remap_merged_cities(self, temp_conn):
         """
-        Point visits and places at the city a dropped duplicate was merged into, before it is deleted,
-        and remember the dropped id so a backup that still uses it finds the city.
+        Point marks and locations at the city a dropped duplicate was merged into, or at the new id of
+        one that moved to another region. A merged id is remembered so a backup that still uses it finds
+        the city; ``resolve_city`` finds a moved one by its number.
         """
+        Location = apps.get_model('adventures', 'Location')
         aliases = dict(temp_conn.execute('SELECT old_id, new_id FROM temp_city_aliases'))
-        present = set(City.objects.filter(id__in=set(aliases.values())).values_list('id', flat=True))
-        other_relations = [
-            relation for relation in City._meta.related_objects
-            if relation.one_to_many and relation.related_model is not VisitedCity
-        ]
+        listed = {self._city_key(city_id): city_id for (city_id,) in temp_conn.execute('SELECT id FROM temp_cities')}
+        in_use = City.objects.filter(Q(visitedcity__isnull=False) | Q(location__isnull=False))
+        moved = {city_id: listed.get(self._city_key(city_id)) for city_id in in_use.values_list('id', flat=True).distinct()}
+        new_ids = {**{old_id: new_id for old_id, new_id in moved.items() if new_id and new_id != old_id}, **aliases}
+        region_of = dict(City.objects.filter(id__in=set(new_ids.values())).values_list('id', 'region_id'))
+        new_ids = {old_id: new_id for old_id, new_id in new_ids.items() if new_id in region_of}
 
-        with transaction.atomic():
-            for old_id, new_id in aliases.items():
-                if new_id not in present:
-                    continue
-                # A user who visited both keeps one visit.
-                already = VisitedCity.objects.filter(city_id=new_id).values('user_id')
-                VisitedCity.objects.filter(city_id=old_id, user_id__in=already).delete()
-                VisitedCity.objects.filter(city_id=old_id).update(city_id=new_id)
-                for relation in other_relations:
-                    attname = relation.field.attname
-                    relation.related_model.objects.filter(**{attname: old_id}).update(**{attname: new_id})
-                CityAlias.objects.update_or_create(old_id=old_id, defaults={'city_id': new_id})
+        for (user_id, source), city_ids in self._move_marks(
+            VisitedCity, 'city_id', mark_cities_visited, new_ids
+        ).items():
+            # Whoever visited such a city has visited the region it is in now.
+            mark_regions_visited(user_id, {region_of[city_id] for city_id in city_ids}, source=source)
+        for old_id in set(Location.objects.filter(city_id__in=list(new_ids)).values_list('city_id', flat=True)):
+            Location.objects.filter(city_id=old_id).update(city_id=new_ids[old_id])
+        for old_id in aliases.keys() & new_ids.keys():
+            CityAlias.objects.update_or_create(old_id=old_id, defaults={'city_id': new_ids[old_id]})
+        # An alias the data no longer has is dropped, like any other record it stopped listing.
+        CityAlias.objects.exclude(old_id__in=list(aliases)).delete()
 
-            # An alias the data no longer has is dropped, like any other record it stopped listing.
-            CityAlias.objects.exclude(old_id__in=list(aliases)).delete()
+        self.stdout.write(f'✓ {len(new_ids)} merged or moved cities remapped')
 
-        self.stdout.write(f'✓ {len(aliases)} merged cities remapped')
+    def _move_to_new_regions(self, temp_conn, new_ids):
+        """Move locations, and cities the dataset dropped, out of the regions it replaced."""
+        Location = apps.get_model('adventures', 'Location')
+        listed = {city_id for (city_id,) in temp_conn.execute('SELECT id FROM temp_cities')}
+        cities, locations = defaultdict(list), defaultdict(list)
+        for city_id, region_id in City.objects.filter(region_id__in=list(new_ids)).values_list('id', 'region_id'):
+            if city_id not in listed:
+                cities[new_ids[region_id]].append(city_id)
+        for region_id, ids in cities.items():
+            City.objects.filter(id__in=ids).update(region_id=region_id)
+        # Of a region that was split, the city knows the right part.
+        rows = Location.objects.filter(region_id__in=list(new_ids)).values_list('pk', 'region_id', 'city__region_id')
+        for pk, region_id, city_region_id in rows:
+            locations[city_region_id or new_ids[region_id]].append(pk)
+        for region_id, pks in locations.items():
+            Location.objects.filter(pk__in=pks).update(region_id=region_id)
+        self.stdout.write(f'✓ {len(new_ids)} replaced regions remapped')
 
     def _process_cities_from_temp(self, temp_conn, batch_size):
         """Process cities from temporary database with optimized existence checking"""
@@ -653,16 +769,25 @@ class Command(BaseCommand):
         temp_region_ids = {row[0] for row in temp_conn.execute('SELECT id FROM temp_regions')}
         temp_city_ids = {row[0] for row in temp_conn.execute('SELECT id FROM temp_cities')}
         
-        with transaction.atomic():
-            countries_deleted = Country.objects.exclude(country_code__in=temp_country_codes).count()
-            regions_deleted = Region.objects.exclude(id__in=temp_region_ids).count()
-            cities_deleted = City.objects.exclude(id__in=temp_city_ids).count()
-            
-            Country.objects.exclude(country_code__in=temp_country_codes).delete()
-            Region.objects.exclude(id__in=temp_region_ids).delete()
-            City.objects.exclude(id__in=temp_city_ids).delete()
-            
-            if countries_deleted > 0 or regions_deleted > 0 or cities_deleted > 0:
-                self.stdout.write(f'✓ Deleted {countries_deleted} obsolete countries, {regions_deleted} regions, {cities_deleted} cities')
-            else:
-                self.stdout.write('✓ No obsolete records found to delete')
+        # A place the dataset dropped stays while someone marked it visited or has a location there.
+        cities = City.objects.exclude(id__in=temp_city_ids).filter(visitedcity=None, location=None)
+        cities_deleted = cities.count()
+        cities.delete()
+
+        regions = Region.objects.exclude(id__in=temp_region_ids).filter(visitedregion=None, location=None, city=None)
+        regions_deleted = regions.count()
+        regions.delete()
+        kept = sorted(Region.objects.exclude(id__in=temp_region_ids).values_list('id', flat=True))
+        if kept:
+            self.stdout.write(f'Regions in use that the data dropped, with no replacement in replaced_regions.py: {kept}')
+
+        countries = Country.objects.exclude(country_code__in=temp_country_codes).filter(location=None, region=None)
+        countries_deleted = countries.count()
+        countries.delete()
+        # The dataset no longer has a native name for a kept one, and none stored means "import again".
+        Country.objects.filter(native_name=None).update(native_name='')
+
+        if countries_deleted > 0 or regions_deleted > 0 or cities_deleted > 0:
+            self.stdout.write(f'✓ Deleted {countries_deleted} obsolete countries, {regions_deleted} regions, {cities_deleted} cities')
+        else:
+            self.stdout.write('✓ No obsolete records found to delete')

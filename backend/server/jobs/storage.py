@@ -52,6 +52,10 @@ def save_result_file(job, content, filename, content_type):
         result_file=name, result_filename=safe_name, result_content_type=content_type, expires_at=expires_at
     )
     job.result_file, job.result_filename, job.result_content_type, job.expires_at = name, safe_name, content_type, expires_at
+    # The newest result replaces older ones of the same thing, so repeating an export never piles up copies.
+    same = BackgroundJob.objects.filter(user_id=job.user_id, kind=job.kind, params=job.params).exclude(pk=job.pk)
+    for older in same.exclude(result_file=''):
+        delete_result_file(older)
     return name
 
 

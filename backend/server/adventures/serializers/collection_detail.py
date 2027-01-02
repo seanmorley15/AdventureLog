@@ -9,7 +9,7 @@ from .backup import RestoreSummarySerializer
 from .collection import CollectionSerializer
 from .itinerary import CollectionItineraryDaySerializer, CollectionItineraryItemSerializer
 
-COLLECTION_ORDERING = ['name', '-name', 'updated_at', '-updated_at', 'start_date', '-start_date']
+COLLECTION_ORDERING = ['name', '-name', 'updated_at', '-updated_at', 'start_date', '-start_date', 'status']
 
 
 class CollectionListQuerySerializer(serializers.Serializer):
@@ -28,7 +28,15 @@ class CollectionListQuerySerializer(serializers.Serializer):
     )
     ordering = serializers.ChoiceField(
         choices=COLLECTION_ORDERING, default='name',
-        help_text='Collections without a start date come last when sorting by it.',
+        help_text='Collections without a start date come last when sorting by it. `status` lists trips in progress, '
+        'then upcoming, then completed, then undated.',
+    )
+
+
+class CollectionDetailQuerySerializer(serializers.Serializer):
+    locations = serializers.BooleanField(
+        default=True, help_text='`false` leaves `locations` empty (they are listed a page at a time by '
+        '`/api/collections/{id}/locations/`).',
     )
 
 
@@ -48,10 +56,11 @@ class CollectionDetailSerializer(CollectionSerializer):
     day_activities = ActivitySerializer(many=True, read_only=True, help_text='Activities on trip days and in Ideas.')
     day_trails = TrailSerializer(many=True, read_only=True, help_text='Trails on trip days and in Ideas.')
     day_images = serializers.ListField(child=serializers.DictField(), read_only=True, help_text='Photos of trip days.')
+    location_count = serializers.IntegerField(read_only=True, help_text='How many locations it holds.')
 
     class Meta(CollectionSerializer.Meta):
         fields = [*CollectionSerializer.Meta.fields, 'itinerary', 'itinerary_days', 'day_activities', 'day_trails',
-                  'day_images']
+                  'day_images', 'location_count']
 
 
 class CollectionStorySerializer(serializers.Serializer):
@@ -69,6 +78,7 @@ class CollectionStorySerializer(serializers.Serializer):
     primary_image = serializers.DictField(allow_null=True)
     collaborators = serializers.ListField(child=serializers.DictField())
     locations = serializers.ListField(child=serializers.DictField())
+    location_count = serializers.IntegerField(help_text='How many locations it holds.')
     lodging = serializers.ListField(child=serializers.DictField())
     transportations = serializers.ListField(child=serializers.DictField())
     notes = serializers.ListField(child=serializers.DictField())

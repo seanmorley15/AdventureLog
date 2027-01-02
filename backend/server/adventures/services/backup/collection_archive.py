@@ -4,13 +4,10 @@ import json
 import re
 import zipfile
 
-from django.db import transaction
-
-from adventures.services.media_quota import enforce_media_storage_limit, zip_media_bytes
-
 from .errors import BackupError
 from .exporter import COLLECTION_ARCHIVE, BackupExporter
 from .legacy import LEGACY_DATA_FILE, upgrade_legacy_metadata
+from .members import read_data
 from .restorer import (
     EXISTING_LOCATION_CHOICES,
     LINK_EXISTING_LOCATIONS,
@@ -46,7 +43,7 @@ def _read_collection_data(archive):
 
     if LEGACY_DATA_FILE in names:
         try:
-            metadata = json.loads(archive.read(LEGACY_DATA_FILE).decode('utf-8'))
+            metadata = json.loads(read_data(archive, LEGACY_DATA_FILE).decode('utf-8'))
         except json.JSONDecodeError:
             raise BackupError('Invalid JSON in collection file')
         # Older files can be newer than this server: upgrade refuses those.
@@ -56,12 +53,33 @@ def _read_collection_data(archive):
     raise BackupError('Invalid collection file - missing data.json')
 
 
+def _only_the_importers_own(data):
+    """
+    ``data`` without anything that reaches past the importer's new collection. The file may come from
+    anyone, and an export never holds these (``BackupExporter``), but a file can be edited: it shares
+    with nobody, publishes nothing, marks nothing visited and leaves existing visits alone.
+    """
+    data['visited_cities'] = data['visited_regions'] = []
+    for collection in data['collections']:
+        collection.update(
+            visibility='private', is_public=False, members=[], shared_with_user_ids=[], guest_links=[],
+        )
+    for location in data.get('locations') or []:
+        location.pop('travelled_copy', None)
+        location.pop('travelled_from', None)
+    for kind in ('locations', 'transportation', 'notes', 'checklists', 'lodging'):
+        for record in data.get(kind) or []:
+            record['is_public'] = False
+    return data
+
+
 def restore_collection_archive(upload, user, existing_locations=LINK_EXISTING_LOCATIONS):
     """
     Add the collection in a file to the user's account, next to what they already have.
 
     ``existing_locations`` decides what happens to a place in the file that the user already
     has: ``link`` puts the place they have into the new collection, ``create`` makes a new one.
+    The new collection is private and shared with nobody, whatever the file says.
     Returns the restore result; its first collection is the new one.
     """
     if existing_locations not in EXISTING_LOCATION_CHOICES:
@@ -74,13 +92,11 @@ def restore_collection_archive(upload, user, existing_locations=LINK_EXISTING_LO
         if len(data.get('collections') or []) != 1:
             raise BackupError('A collection file must contain exactly one collection.')
 
-        allowed, details = enforce_media_storage_limit(user, zip_media_bytes(archive))
-        if not allowed:
-            raise BackupError('Media storage limit exceeded', status=413, extra=details)
-
+        data = _only_the_importers_own(data)
         options = RestoreOptions(unique_collection_names=True, existing_locations=existing_locations)
-        with transaction.atomic():
-            result = BackupRestorer(data, archive, user, options).restore()
+        restorer = BackupRestorer(data, archive, user, options)
+        with restorer.all_or_nothing():
+            result = restorer.restore()
             # The restorer builds rows from the file's text (dates as strings); hand back what was stored.
             for collection in result.collections:
                 collection.refresh_from_db()

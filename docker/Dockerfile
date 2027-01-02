@@ -15,7 +15,9 @@ ARG PNPM_VERSION=10.32.1
 
 FROM node:22-bookworm-slim AS node-runtime
 
-FROM cgr.dev/chainguard/node:latest-dev@sha256:54684aac47cea4f3b819370ef6a88d22603c9735208934c235461599af4eab57 AS frontend-build
+# Built on the machine's own platform for every target: the output is plain JavaScript, and Node.js crashes
+# under QEMU's arm64 emulation, which leaves pnpm waiting until the CI job is stopped.
+FROM --platform=$BUILDPLATFORM cgr.dev/chainguard/node:latest-dev@sha256:dca4f15bfa9c04fd3051d969672408a1eacd9108de2f552f10cbb8e1ec7b9696 AS frontend-build
 ARG PNPM_VERSION
 USER root
 WORKDIR /app
@@ -74,7 +76,7 @@ RUN python3 manage.py collectstatic --noinput --verbosity 2
 # Production targets
 # ---------------------------------------------------------------------------
 
-FROM cgr.dev/chainguard/node:latest@sha256:efeb9fd6c61fd20b7c634531e0a746d26204bdc2df13e7ea57ab69aad349a900 AS frontend
+FROM cgr.dev/chainguard/node:latest@sha256:97f41c37a536f36b4c0690d315338f62ec3eb2c79e119567389150faaeea7b5b AS frontend
 LABEL org.opencontainers.image.title="AdventureLog Frontend" \
       org.opencontainers.image.description="AdventureLog SvelteKit frontend (SSR)." \
       org.opencontainers.image.source="https://github.com/seanmorley15/AdventureLog" \

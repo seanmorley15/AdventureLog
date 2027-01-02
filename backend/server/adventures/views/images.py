@@ -5,6 +5,8 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from adventures.throttling import ImageImportThrottle, ImageProxyThrottle
+from contextlib import nullcontext
+
 from django.http import HttpResponse
 from django.db.models import Q
 from django.core.files.base import ContentFile
@@ -29,12 +31,13 @@ from adventures.serializers.media import (
     ImageUploadSerializer,
 )
 from integrations.facade import ImmichIntegration, immich_integration_for
+from adventures.services.visit_access import readable_visits_q
 from adventures.views.mixins import ContentObjectMixin
 from adventures.permissions import ContentImagePermission
 import logging
 import re
 import requests
-from adventures.services.media_quota import ensure_media_storage_available, get_uploaded_file_size
+from adventures.services.media_quota import get_uploaded_file_size, media_storage_room
 from core.exceptions import APIError
 from core.net import self_hosted_session
 from core.serializers import validated
@@ -148,19 +151,9 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
                 Q(object_id__in=Transportation.objects.filter(collection__shared_with=self.request.user).values_list('id', flat=True))
             ) |
             (
-                # Visits - access through location's user
+                # Visits: the ones you may see (``services.visit_access``) at places you reach.
                 Q(content_type=ContentType.objects.get_for_model(Visit)) &
-                Q(object_id__in=Visit.objects.filter(location__user=self.request.user).values_list('id', flat=True))
-            ) |
-            (
-                # Visits - access through shared locations
-                Q(content_type=ContentType.objects.get_for_model(Visit)) &
-                Q(object_id__in=Visit.objects.filter(location__collections__shared_with=self.request.user).values_list('id', flat=True))
-            ) |
-            (
-                # Visits - access through collections owned by user
-                Q(content_type=ContentType.objects.get_for_model(Visit)) &
-                Q(object_id__in=Visit.objects.filter(location__collections__user=self.request.user).values_list('id', flat=True))
+                Q(object_id__in=Visit.objects.filter(readable_visits_q(self.request.user)).values_list('id', flat=True))
             ) |
             (
                 Q(content_type=ContentType.objects.get_for_model(CollectionItineraryDay)) &
@@ -373,17 +366,14 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
 
         content_type = ContentType.objects.get_for_model(content_object.__class__)
         
-        # Handle Immich ID for shared users by downloading the image
-        if (hasattr(content_object, 'user') and 
-            request.user != content_object.user and 
-            'immich_id' in request.data and 
-            request.data.get('immich_id')):
-            
-            return self._handle_immich_image_creation(request, content_object, content_type, object_id)
-        
-        # Standard image creation
-        return self._create_standard_image(request, content_object, content_type, object_id)
-    
+        # A photo is linked to the uploader's Immich only when the uploader owns it; otherwise
+        # the server downloads it from their Immich and stores a file for the owner.
+        owner = self._content_owner(content_object, request.user)
+        if owner != request.user and request.data.get('immich_id') and not request.FILES.get('image'):
+            return self._handle_immich_image_creation(request, content_object, content_type, object_id, owner)
+
+        return self._create_standard_image(request, content_object, content_type, object_id, owner)
+
     def _content_owner(self, content_object, fallback):
         """Day photos belong to the collection owner, the same way lodging does."""
         from adventures.services.day_plan.files import activity_collection, trail_collection
@@ -400,7 +390,7 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
                 return parent.user
         return getattr(content_object, 'user', fallback)
     
-    def _handle_immich_image_creation(self, request, content_object, content_type, object_id):
+    def _handle_immich_image_creation(self, request, content_object, content_type, object_id, owner):
         """Handle creation of image from Immich for shared users"""
         immich_id = str(request.data.get('immich_id') or '')
         if not IMMICH_ASSET_ID.fullmatch(immich_id):
@@ -445,24 +435,22 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
             # Create a Django ContentFile from the downloaded image
             image_file = ContentFile(immich_response.content, name=filename)
 
-            owner = content_object.user if hasattr(content_object, 'user') else request.user
-            ensure_media_storage_available(owner, get_uploaded_file_size(image_file))
-
-            image = create_content_image(
-                user=owner,
-                content_type=content_type,
-                object_id=object_id,
-                image_file=image_file,
-                file_bytes=immich_response.content,
-                explicit_source=ImageSource.IMMICH,
-            )
+            with media_storage_room(owner, get_uploaded_file_size(image_file)):
+                image = create_content_image(
+                    user=owner,
+                    content_type=content_type,
+                    object_id=object_id,
+                    image_file=image_file,
+                    file_bytes=immich_response.content,
+                    explicit_source=ImageSource.IMMICH,
+                )
             serializer = self.get_serializer(image)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
             
         except requests.exceptions.RequestException:
             raise APIError('The photo could not be fetched from Immich.', code='immich_fetch_failed', status=502)
     
-    def _create_standard_image(self, request, content_object, content_type, object_id):
+    def _create_standard_image(self, request, content_object, content_type, object_id, owner):
         """Handle standard image creation without deepcopy issues"""
 
         image_file = request.FILES.get('image')
@@ -471,7 +459,6 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
         if not image_file and not immich_id:
             raise APIError('Send an image file or an immich_id.', code='invalid')
 
-        owner = self._content_owner(content_object, request.user)
         explicit_source = request.data.get('source')
         source_url = request.data.get('source_url')
 
@@ -479,31 +466,30 @@ class ContentImageViewSet(ContentObjectMixin, viewsets.ModelViewSet):
         immich_integration = None
 
         if image_file:
-            ensure_media_storage_available(owner, get_uploaded_file_size(image_file))
-
             file_bytes = image_file.read()
             image_file = ContentFile(file_bytes, name=image_file.name)
 
             if immich_id:
-                immich_integration = immich_integration_for(owner)
+                immich_integration = immich_integration_for(request.user)
                 coordinates = fetch_immich_coordinates(immich_integration, immich_id)
                 immich_id = None
         else:
             file_bytes = None
-            immich_integration = immich_integration_for(owner)
+            immich_integration = immich_integration_for(request.user)
 
-        image = create_content_image(
-            user=owner,
-            content_type=content_type,
-            object_id=object_id,
-            image_file=image_file,
-            immich_id=immich_id or None,
-            file_bytes=file_bytes,
-            source_url=source_url,
-            explicit_source=explicit_source,
-            immich_integration=immich_integration,
-            coordinates=coordinates,
-        )
+        with media_storage_room(owner, get_uploaded_file_size(image_file)) if image_file else nullcontext():
+            image = create_content_image(
+                user=owner,
+                content_type=content_type,
+                object_id=object_id,
+                image_file=image_file,
+                immich_id=immich_id or None,
+                file_bytes=file_bytes,
+                source_url=source_url,
+                explicit_source=explicit_source,
+                immich_integration=immich_integration,
+                coordinates=coordinates,
+            )
 
         serializer = self.get_serializer(image)
         return Response(serializer.data, status=status.HTTP_201_CREATED)

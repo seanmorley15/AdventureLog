@@ -3,6 +3,13 @@
 The same restorer reads a whole-account backup (which replaces what the user had, so the
 caller clears it first) and a collection archive (which adds one collection next to
 what the user already has). The options say which.
+
+Every place is restored as the importer's own, ``travelled_copy`` ones (someone else's place, in the
+user's collections or one they travelled to) too. Restored into the account that still travels
+there, a ``travelled_copy`` visit the importer is still on at the original (``travelled_from``, the
+same start and end) and can still open is not made twice: it still has what they added to it (a
+restore leaves their additions to other people's records in place, Q35). Only the rest are restored,
+and with none left the place is skipped, unless it is in a restored collection, which needs it.
 """
 
 import logging
@@ -16,13 +23,16 @@ from django.utils.dateparse import parse_datetime
 
 from adventures.models import (
     Activity, Category, Checklist, ChecklistItem, Collection, CollectionComment,
-    CollectionGuestLink, CollectionInvite, CollectionItineraryDay, CollectionItineraryItem,
-    CollectionMember, ContentAttachment, ContentImage, Location, Lodging, Note, Trail,
+    CollectionGuestLink, CollectionInvite, CollectionMember, ContentAttachment, ContentImage, Location, Lodging, Note, Trail,
     Transportation, Visit,
 )
+from adventures.models.activity import validate_track_file_extension
+from adventures.models.media import validate_file_extension
+from adventures.services.discussion import anchor_label_for
 from adventures.services.images.metadata import create_content_image
 from adventures.services.locations.matching import find_best_duplicate_location
-from adventures.services import day_plan
+from adventures.services.travelers import detach_if_traveler
+from adventures.services.visited import where_ive_been_q
 from adventures.utils.collection_type import (
     backup_has_comments,
     backup_has_day_plan,
@@ -31,11 +41,20 @@ from adventures.utils.collection_type import (
     resolve_imported_collection_type,
 )
 from core.geo import make_point
-from core.timezones import timezone_or_utc
-from worldtravel.models import Region
-from worldtravel.services import mark_cities_visited, mark_regions_visited, resolve_city
+from core.parsing import as_uuid
+from core.timezones import timezone_or_none
+from worldtravel.services import (
+    mark_cities_visited,
+    mark_regions_visited,
+    resolve_city,
+    resolve_region,
+    source_or_manual,
+)
 
 from . import serialization as ser
+from .members import read_file
+from .restore_day_plan import DayPlanRestore
+from .restore_files import FileRestore
 from core.visibility import shareable_profiles_q
 
 logger = logging.getLogger(__name__)
@@ -67,14 +86,11 @@ def _new_summary():
         'checklist_items': 0, 'lodging': 0, 'images': 0,
         'attachments': 0, 'visited_cities': 0, 'visited_regions': 0,
         'trails': 0, 'trails_skipped': 0, 'activities': 0, 'gpx_files': 0, 'itinerary_items': 0,
+        'files_skipped': 0,
     }
 
 
-def _seconds(value):
-    return timedelta(seconds=float(value)) if value not in (None, '') else None
-
-
-class BackupRestorer:
+class BackupRestorer(FileRestore, DayPlanRestore):
     def __init__(self, data, archive, user, options=None):
         self.data = data
         self.archive = archive
@@ -82,6 +98,7 @@ class BackupRestorer:
         self.options = options or RestoreOptions()
         self.schema = data.get('backup_schema')
         self.summary = _new_summary()
+        self._start_files()
         if self.options.existing_locations == LINK_EXISTING_LOCATIONS:
             self.summary['locations_linked'] = 0
 
@@ -100,9 +117,11 @@ class BackupRestorer:
             'location': {}, 'visit': {}, 'transportation': {}, 'note': {}, 'lodging': {},
         }
         self.placements = {}       # position in itinerary_items -> CollectionItineraryItem
+        self.untripped_visits = set()  # ids of visits from files that predate a visit's trip
         self.pending_covers = []
 
     def restore(self):
+        self._check_storage()
         self._visited_geography()
         self._categories()
         self._collections()
@@ -129,15 +148,18 @@ class BackupRestorer:
             city = resolve_city(city_data['city'])
             if city is None:
                 continue
-            if mark_cities_visited(self.user.id, [city.id]):
+            source = source_or_manual(city_data.get('source'))
+            if mark_cities_visited(self.user.id, [city.id], source=source):
                 self.summary['visited_cities'] += 1
+            # The city is in another region than when the backup was made: that one was visited too.
+            if city.id != city_data['city'] and mark_regions_visited(self.user.id, [city.region_id], source=source):
+                self.summary['visited_regions'] += 1
 
         for region_data in self.data.get('visited_regions', []):
-            try:
-                region = Region.objects.get(id=region_data['region'])
-            except Region.DoesNotExist:
+            region = resolve_region(region_data['region'])
+            if region is None:
                 continue
-            if mark_regions_visited(self.user.id, [region.id]):
+            if mark_regions_visited(self.user.id, [region.id], source=source_or_manual(region_data.get('source'))):
                 self.summary['visited_regions'] += 1
 
     def _categories(self):
@@ -187,9 +209,10 @@ class BackupRestorer:
                 type=resolve_imported_collection_type(
                     self.schema, col_data.get('start_date'), col_data.get('end_date'), col_data.get('type'),
                 ),
-                timezone=timezone_or_utc(col_data.get('timezone')),
+                # No zone, a missing one (a file from before trips had zones) or an unknown one: none.
+                timezone=timezone_or_none(col_data.get('timezone')),
                 is_archived=col_data.get('is_archived', False),
-                link=col_data.get('link'),
+                link=ser.web_link(col_data.get('link')),
             )
             self.collections[col_data['export_id']] = collection
             self.summary['collections'] += 1
@@ -260,9 +283,56 @@ class BackupRestorer:
             if collection_export_id in self.collections:
                 location.collections.add(self.collections[collection_export_id])
 
+    def _still_travelled(self, adv_data):
+        """
+        ``{(start, end)}``: for a ``travelled_copy`` place, the visits the importer is still on at the
+        original, when it is still someone else's place on this server and they can still open it
+        (``where_ive_been_q``). One they lost with their collections comes back from the file instead.
+        """
+        original_id = as_uuid(adv_data.get('travelled_from')) if adv_data.get('travelled_copy') else None
+        if original_id is None:
+            return set()
+        return set(
+            Visit.objects.filter(
+                location__in=Location.objects.filter(where_ive_been_q(self.user), pk=original_id).exclude(user=self.user),
+                travelers=self.user,
+            ).values_list('start_date', 'end_date')
+        )
+
+    def _leave_original(self, adv_data):
+        """
+        Take the importer off the visits at the original of a ``travelled_copy`` place that were just
+        restored at their own copy, so nothing is counted twice (as ``travelers.take_my_visits`` does).
+        """
+        original_id = as_uuid(adv_data.get('travelled_from')) if adv_data.get('travelled_copy') else None
+        if original_id is None:
+            return
+        restored = {
+            (self._when(visit_data.get('start_date')), self._when(visit_data.get('end_date')))
+            for visit_data in adv_data.get('visits', [])
+        }
+        for visit in Visit.objects.filter(location=original_id, travelers=self.user).exclude(location__user=self.user):
+            if (visit.start_date, visit.end_date) in restored:
+                detach_if_traveler(visit, self.user)
+
+    @staticmethod
+    def _when(value):
+        return parse_datetime(value) if isinstance(value, str) else value
+
     def _locations(self):
         for adv_data in self.data.get('locations', []):
             export_id = adv_data['export_id']
+
+            still = self._still_travelled(adv_data)
+            if still:
+                # A visit they are still on kept what they added to it, so only the rest are restored.
+                rest = [
+                    visit_data for visit_data in adv_data.get('visits', [])
+                    if (self._when(visit_data.get('start_date')), self._when(visit_data.get('end_date'))) not in still
+                ]
+                if not rest and not any(i in self.collections for i in adv_data.get('collection_export_ids', [])):
+                    continue
+                adv_data = {**adv_data, 'visits': rest}
 
             existing = self._existing_location(adv_data)
             if existing is not None:
@@ -276,7 +346,10 @@ class BackupRestorer:
             price, price_currency = ser.parse_money(adv_data.get('price'), adv_data.get('price_currency'))
 
             city = resolve_city(adv_data.get('city'))
-            region = Region.objects.filter(id=adv_data['region']).first() if adv_data.get('region') else None
+            region = resolve_region(adv_data.get('region'))
+            if city and adv_data.get('region') and (region is None or region.id != adv_data['region']):
+                # The data replaced the region: the city knows which one, or which part, it is in now.
+                region = city.region
             region, city, territory = ser.resolve_territory_geography(
                 region, city, adv_data.get('latitude'), adv_data.get('longitude')
             )
@@ -291,7 +364,7 @@ class BackupRestorer:
                 rating=adv_data.get('rating'),
                 price=price,
                 price_currency=price_currency,
-                link=adv_data.get('link'),
+                link=ser.web_link(adv_data.get('link')),
                 is_public=adv_data.get('is_public', False),
                 coordinates=make_point(adv_data.get('longitude'), adv_data.get('latitude')),
                 city=city,
@@ -308,6 +381,7 @@ class BackupRestorer:
                 self._trail(location, trail_data)
             for visit_data in adv_data.get('visits', []):
                 self._visit(location, export_id, visit_data)
+            self._leave_original(adv_data)
 
             self.images['location'][export_id].extend(
                 self._images(adv_data.get('images', []), ContentType.objects.get_for_model(Location), location.id)
@@ -346,13 +420,22 @@ class BackupRestorer:
         self.summary['trails'] += 1
 
     def _visit(self, location, location_export_id, visit_data):
+        cost, cost_currency = ser.parse_money(visit_data.get('cost'), visit_data.get('cost_currency'))  # absent in older files
         visit = Visit.objects.create(
             location=location,
             start_date=visit_data.get('start_date'),
             end_date=visit_data.get('end_date'),
-            timezone=visit_data.get('timezone'),
+            timezone=timezone_or_none(visit_data.get('timezone')),
             notes=visit_data.get('notes'),
+            rating=visit_data.get('rating'),  # absent in older files
+            cost=cost,
+            cost_currency=cost_currency if cost is not None else None,  # no currency without a cost
+            collection=self._collection_of(visit_data),
+            # Kept only when the importer marked it (as a comment keeps its author); absent in older files.
+            created_by=self.user if str(visit_data.get('created_by_user_uuid') or '') == str(self.user.uuid) else None,
         )
+        if 'collection_export_id' not in visit_data:
+            self.untripped_visits.add(visit.id)
 
         visit_export_id = visit_data.get('export_id')
         key = (location_export_id, visit_export_id)
@@ -360,13 +443,18 @@ class BackupRestorer:
             self.images['visit'].setdefault(key, [])
             self.visits[key] = visit
 
+        created = self._visit_contents(location, visit, visit_data)
+        if visit_export_id is not None:
+            self.images['visit'][key].extend(created)
+
+    def _visit_contents(self, location, visit, visit_data):
+        """A visit's activities, photos and files from the file. Returns the photos created."""
         for activity_data in visit_data.get('activities', []):
             self._visit_activity(location, visit, activity_data)
 
         created = self._images(visit_data.get('images', []), ContentType.objects.get_for_model(Visit), visit.id)
-        if visit_export_id is not None:
-            self.images['visit'][key].extend(created)
         self._attachments(visit_data.get('attachments', []), ContentType.objects.get_for_model(Visit), visit.id)
+        return created
 
     def _visit_activity(self, location, visit, activity_data):
         trail = None
@@ -402,12 +490,8 @@ class BackupRestorer:
         )
 
         gpx_filename = activity_data.get('gpx_filename')
-        if gpx_filename:
-            try:
-                activity.gpx_file = ContentFile(self.archive.read(f'gpx/{gpx_filename}'), name=gpx_filename)
-                self.summary['gpx_files'] += 1
-            except KeyError:
-                pass  # The GPX file is not in the archive.
+        if gpx_filename and self._restore_file(activity, 'gpx_file', 'gpx', gpx_filename, validate_track_file_extension):
+            self.summary['gpx_files'] += 1
 
         activity.save()
         self._images(activity_data.get('images') or [], ContentType.objects.get_for_model(Activity), activity.id)
@@ -419,9 +503,23 @@ class BackupRestorer:
         export_id = data.get('collection_export_id')
         return self.collections.get(export_id) if export_id is not None else None
 
+    def _not_kept(self, model, key):
+        """
+        The file's ``key`` rows without the ones a restore kept in place: marked ``in_others_collection``
+        and still the importer's on this server (``original_id``, Q35). The rest, older files'
+        included, are restored as before (one from someone else's collection loose, in no collection).
+        """
+        rows = self.data.get(key, [])
+        marked = {as_uuid(data.get('original_id')) for data in rows if data.get('in_others_collection')} - {None}
+        kept = set(model.objects.filter(pk__in=marked, user=self.user).values_list('pk', flat=True))
+        return [
+            data for data in rows
+            if not (data.get('in_others_collection') and as_uuid(data.get('original_id')) in kept)
+        ]
+
     def _transportation(self):
         content_type = ContentType.objects.get_for_model(Transportation)
-        for data in self.data.get('transportation', []):
+        for data in self._not_kept(Transportation, 'transportation'):
             price, price_currency = ser.parse_money(data.get('price'), data.get('price_currency'))
             transportation = Transportation.objects.create(
                 user=self.user,
@@ -431,7 +529,7 @@ class BackupRestorer:
                 rating=data.get('rating'),
                 price=price,
                 price_currency=price_currency,
-                link=data.get('link'),
+                link=ser.web_link(data.get('link')),
                 date=data.get('date'),
                 end_date=data.get('end_date'),
                 start_timezone=data.get('start_timezone'),
@@ -451,12 +549,12 @@ class BackupRestorer:
 
     def _notes(self):
         content_type = ContentType.objects.get_for_model(Note)
-        for data in self.data.get('notes', []):
+        for data in self._not_kept(Note, 'notes'):
             note = Note.objects.create(
                 user=self.user,
                 name=data['name'],
                 content=data.get('content'),
-                links=data.get('links', []),
+                links=ser.web_links(data.get('links', [])),
                 date=data.get('date'),
                 is_public=data.get('is_public', False),
                 is_private=bool(data.get('is_private', False)),
@@ -466,7 +564,7 @@ class BackupRestorer:
             self.summary['notes'] += 1
 
     def _checklists(self):
-        for data in self.data.get('checklists', []):
+        for data in self._not_kept(Checklist, 'checklists'):
             checklist = Checklist.objects.create(
                 user=self.user,
                 name=data['name'],
@@ -490,7 +588,7 @@ class BackupRestorer:
 
     def _lodging(self):
         content_type = ContentType.objects.get_for_model(Lodging)
-        for data in self.data.get('lodging', []):
+        for data in self._not_kept(Lodging, 'lodging'):
             price, price_currency = ser.parse_money(data.get('price'), data.get('price_currency'))
             lodging = Lodging.objects.create(
                 user=self.user,
@@ -498,7 +596,7 @@ class BackupRestorer:
                 type=data.get('type', 'other'),
                 description=data.get('description'),
                 rating=data.get('rating'),
-                link=data.get('link'),
+                link=ser.web_link(data.get('link')),
                 check_in=data.get('check_in'),
                 check_out=data.get('check_out'),
                 timezone=data.get('timezone'),
@@ -554,24 +652,30 @@ class BackupRestorer:
             filename = img_data.get('filename')
             if not filename:
                 continue
-            try:
-                content = self.archive.read(f'images/{filename}')
-            except KeyError:
-                continue
+            member = f'images/{filename}'
+            if member in self.stored:
+                content, image_file = None, self.stored[member]
+            else:
+                try:
+                    content = read_file(self.archive, member)
+                except KeyError:
+                    continue
+                image_file = ContentFile(content, name=filename)
 
-            created.append(
-                create_content_image(
-                    user=self.user,
-                    image_file=ContentFile(content, name=filename),
-                    file_bytes=content,
-                    is_primary=is_primary,
-                    content_type=content_type,
-                    object_id=object_id,
-                    explicit_source=explicit_source,
-                    source_url=source_url,
-                    coordinates=coordinates,
-                )
+            image = create_content_image(
+                user=self.user,
+                image_file=image_file,
+                file_bytes=content,
+                is_primary=is_primary,
+                content_type=content_type,
+                object_id=object_id,
+                explicit_source=explicit_source,
+                source_url=source_url,
+                coordinates=coordinates,
             )
+            if member not in self.stored:
+                self._remember_file(member, image.image)
+            created.append(image)
             self.summary['images'] += 1
         return created
 
@@ -580,18 +684,15 @@ class BackupRestorer:
             filename = (att_data or {}).get('filename')
             if not filename:
                 continue
-            try:
-                content = self.archive.read(f'attachments/{filename}')
-            except KeyError:
-                continue
-            ContentAttachment.objects.create(
+            attachment = ContentAttachment(
                 user=self.user,
-                file=ContentFile(content, name=filename),
                 name=(att_data or {}).get('name'),
                 content_type=content_type,
                 object_id=object_id,
             )
-            self.summary['attachments'] += 1
+            if self._restore_file(attachment, 'file', 'attachments', filename, validate_file_extension):
+                attachment.save()
+                self.summary['attachments'] += 1
 
     def _covers(self):
         """Pick each collection's cover now that the photos exist."""
@@ -625,185 +726,6 @@ class BackupRestorer:
                 collection.primary_image = images[image_index]
                 collection.save(update_fields=['primary_image'])
 
-    # ---- day plan
-
-    def _days(self):
-        """Schema 3 and later store the days. Older files only stored placements by date."""
-        for day_data in self.data.get('itinerary_days', []):
-            collection = self.collections.get(day_data.get('collection_export_id'))
-            if not collection:
-                continue
-            day = CollectionItineraryDay.objects.create(
-                collection=collection,
-                index=day_data.get('index'),
-                date=day_data.get('date'),
-                name=day_data.get('name'),
-                description=day_data.get('description'),
-            )
-            if day.index is not None:
-                self.days[(day_data.get('collection_export_id'), day.index)] = day
-        self._day_files()
-
-    def _day_files(self):
-        """Schema 4: trails, activities, and photos whose parent is a day or Ideas."""
-        trail_ids = {}
-        trail_type = ContentType.objects.get_for_model(Trail)
-        activity_type = ContentType.objects.get_for_model(Activity)
-        day_type = ContentType.objects.get_for_model(CollectionItineraryDay)
-        collection_type = ContentType.objects.get_for_model(Collection)
-
-        def parent_of(item):
-            """(collection, day) for a day file, or None when its collection or day is missing."""
-            export_id = item.get('collection_export_id')
-            collection = self.collections.get(export_id)
-            if not collection:
-                return None
-            day_index = item.get('day_index')
-            day = self.days.get((export_id, day_index)) if day_index else None
-            if day_index and day is None:
-                return None
-            return collection, day
-
-        for trail_data in self.data.get('day_trails') or []:
-            parent = parent_of(trail_data)
-            if parent is None:
-                continue
-            collection, day = parent
-            parsed = ser.parse_trail(trail_data)
-            if not parsed:
-                self.summary['trails_skipped'] = self.summary.get('trails_skipped', 0) + 1
-                continue
-            trail = Trail.objects.create(
-                user=self.user,
-                location=None,
-                day=day,
-                collection=None if day else collection,
-                name=parsed['name'],
-                link=parsed['link'],
-                wanderer_id=parsed['wanderer_id'],
-                wanderer_author_username=parsed['wanderer_author_username'],
-                wanderer_author_domain=parsed['wanderer_author_domain'],
-                span_end_index=trail_data.get('span_end_index') if day else None,
-            )
-            trail_ids[trail_data.get('export_id')] = trail
-            self._images(trail_data.get('images') or [], trail_type, trail.id)
-            self.summary['trails'] = self.summary.get('trails', 0) + 1
-
-        for activity_data in self.data.get('day_activities') or []:
-            parent = parent_of(activity_data)
-            if parent is None:
-                continue
-            collection, day = parent
-            activity = Activity(
-                user=self.user,
-                visit=None,
-                day=day,
-                collection=None if day else collection,
-                trail=trail_ids.get(activity_data.get('trail_export_id')),
-                name=activity_data.get('name') or 'Activity',
-                sport_type=activity_data.get('sport_type') or 'General',
-                distance=activity_data.get('distance'),
-                moving_time=_seconds(activity_data.get('moving_time')),
-                elapsed_time=_seconds(activity_data.get('elapsed_time')),
-                rest_time=_seconds(activity_data.get('rest_time')),
-                elevation_gain=activity_data.get('elevation_gain'),
-                elevation_loss=activity_data.get('elevation_loss'),
-                elev_high=activity_data.get('elev_high'),
-                elev_low=activity_data.get('elev_low'),
-                start_date=parse_datetime(activity_data['start_date']) if activity_data.get('start_date') else None,
-                start_date_local=parse_datetime(activity_data['start_date_local']) if activity_data.get('start_date_local') else None,
-                timezone=activity_data.get('timezone'),
-                average_speed=activity_data.get('average_speed'),
-                max_speed=activity_data.get('max_speed'),
-                average_cadence=activity_data.get('average_cadence'),
-                average_heart_rate=activity_data.get('average_heart_rate'),
-                max_heart_rate=activity_data.get('max_heart_rate'),
-                calories=activity_data.get('calories'),
-                start_point=make_point(activity_data.get('start_lng'), activity_data.get('start_lat')),
-                end_point=make_point(activity_data.get('end_lng'), activity_data.get('end_lat')),
-                external_service_id=activity_data.get('external_service_id'),
-            )
-            gpx_filename = activity_data.get('gpx_filename')
-            if gpx_filename:
-                try:
-                    activity.gpx_file.save(
-                        gpx_filename, ContentFile(self.archive.read(f'gpx/{gpx_filename}')), save=False
-                    )
-                    self.summary['gpx_files'] = self.summary.get('gpx_files', 0) + 1
-                except KeyError:
-                    pass
-            activity.save()
-            self._images(activity_data.get('images') or [], activity_type, activity.id)
-            self.summary['activities'] = self.summary.get('activities', 0) + 1
-
-        for image_data in self.data.get('day_images') or []:
-            parent = parent_of(image_data)
-            if parent is None:
-                continue
-            collection, day = parent
-            if day is not None:
-                self._images([image_data], day_type, day.id)
-            else:
-                self._images([image_data], collection_type, collection.id)
-
-    def _itinerary_items(self, has_day_plan):
-        registries = {
-            'location': self.locations,
-            'transportation': self.transportation,
-            'note': self.notes,
-            'lodging': self.lodging,
-            'checklist': self.checklists,
-        }
-        for position, data in enumerate(self.data.get('itinerary_items', [])):
-            collection = self.collections.get(data['collection_export_id'])
-            if not collection:
-                continue
-
-            kind = data['content_type']
-            registry = registries.get(kind)
-            content_object = registry.get(data['item_reference']) if registry is not None else None
-            if not content_object:
-                continue
-
-            is_global = bool(data.get('is_global', False))
-            day = None
-            placement = {}
-            if has_day_plan:
-                day = self.days.get((data['collection_export_id'], data.get('day_index')))
-                logged_ref = data.get('logged_visit_ref')
-                placement = {
-                    'span_end_index': data.get('span_end_index') if day else None,
-                    'is_optional': bool(data.get('is_optional', False)),
-                    'start_time': data.get('start_time'),
-                    'end_time': data.get('end_time'),
-                    'timezone': data.get('timezone'),
-                    'logged_visit': self.visits.get(tuple(logged_ref)) if logged_ref else None,
-                }
-            self.placements[position] = CollectionItineraryItem.objects.create(
-                collection=collection,
-                content_type=ContentType.objects.get_for_model(type(content_object)),
-                object_id=content_object.id,
-                day=day,
-                date=data.get('date') if not is_global else None,
-                is_global=is_global,
-                order=data['order'],
-                **placement,
-            )
-            self.summary['itinerary_items'] += 1
-
-    def _build_day_plans(self):
-        """Schema 2 and older stored no days: build the plan once per trip from the records' dates."""
-        col_datas = {c.get('export_id'): c for c in self.data.get('collections', [])}
-        for export_id, collection in self.collections.items():
-            if collection.type != 'trip':
-                continue
-            collection.refresh_from_db()
-            day_count = col_datas.get(export_id, {}).get('day_count')
-            if isinstance(day_count, int) and day_count >= 1:
-                day_plan.build_days(collection, day_count)
-            else:
-                day_plan.convert_collection(collection)
-
     # ---- discussion
 
     def _comments(self):
@@ -826,12 +748,17 @@ class BackupRestorer:
                     continue
                 author_user = self.user if str(data.get('author_user_uuid') or '') == importer_uuid else None
                 author_guest = guest_links.get(data.get('author_guest_token')) if data.get('author_guest_token') else None
+                placement = self.placements.get(data.get('placement_ref'))
                 comment = CollectionComment.objects.create(
                     collection=collection,
                     is_story=bool(data.get('is_story')),
                     parent=created.get(data.get('parent_export_id')),
                     day=self.days.get((export_id, data.get('day_index'))) if data.get('day_index') else None,
-                    placement=self.placements.get(data.get('placement_ref')),
+                    placement=placement,
+                    # Older archives have no label, so take it from the restored stop.
+                    anchor_label=(
+                        (data['anchor_label'] or '')[:200] if 'anchor_label' in data else anchor_label_for(placement)
+                    ),
                     author_user=author_user,
                     author_guest=author_guest,
                     author_name=(data.get('author_name') or '')[:150],

@@ -8,8 +8,8 @@ call it instead of reading ``is_public`` or ``shared_with`` directly.
 - ``editor``: changes days, placements, notes, checklists, lodging, transport,
   day files, and the anchor. Not members, visibility, or delete.
 - ``viewer``: reads the private plan. Changes nothing.
-- A guest link carries the ``editor`` or ``viewer`` role for someone with no
-  account. A guest has no personal calendar.
+- A guest link lets someone with no account read the plan, as a ``viewer`` does.
+  Changing anything needs an account and an invite. A guest has no personal calendar.
 - ``public``: visibility is public, unlisted with the link secret, or signed-in
   and the reader is signed in. Receives the story payload only.
 
@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from django.db.models import Q
 from django.utils import timezone
 
+from core.queries import in_any
 from core.visibility import can_read_published, is_signed_in, public_access_allowed
 
 OWNER = 'owner'
@@ -147,7 +148,7 @@ def resolve_audience(collection, user=None, *, guest_token=None, story_secret=No
         return Audience(role)
     link = guest_link_for(guest_token, collection)
     if link is not None:
-        return Audience(link.role, guest_link=link)
+        return Audience(VIEWER, guest_link=link)
     if collection.visibility == Collection.Visibility.SIGNED_IN and is_signed_in(user):
         return Audience(PUBLIC)
     if not can_read_published(user):
@@ -186,7 +187,7 @@ def audience_for_request(request, collection):
 
 
 def can_edit(request_or_user, collection):
-    """Owner, editor, or guest editor."""
+    """Owner or editor."""
     audience = _audience(request_or_user, collection)
     return bool(audience and audience.can_edit)
 
@@ -211,21 +212,21 @@ def member_collections_q(request_or_user, prefix='', *, editable=False):
     Q matching collections the requester is a member of (or holds a guest link to).
     ``prefix`` is the path to the collection, e.g. ``'collection__'``.
     """
-    from adventures.models import CollectionMember
+    from adventures.models import Collection, CollectionMember
 
     user = request_or_user if not hasattr(request_or_user, 'META') else getattr(request_or_user, 'user', None)
     user = _user(user)
     q = Q(pk__in=[])
     if user is not None:
-        owned = Q(**{f'{prefix}user': user})
-        shared = Q(**{f'{prefix}shared_with': user})
+        shared = Collection.objects.filter(shared_with=user)
         if editable:
-            viewer_of = CollectionMember.objects.filter(user=user, role=VIEWER).values('collection_id')
-            shared &= ~Q(**{f'{prefix}pk__in': viewer_of})
-        q = owned | shared
-    if hasattr(request_or_user, 'META'):
+            shared = shared.exclude(
+                pk__in=CollectionMember.objects.filter(user=user, role=VIEWER).values('collection_id')
+            )
+        q = in_any(Collection.objects.filter(user=user).values('pk'), shared.values('pk'), field=f'{prefix}pk')
+    if not editable and hasattr(request_or_user, 'META'):
         link = guest_link_for(guest_token_from_request(request_or_user))
-        if link is not None and (not editable or link.role == EDITOR):
+        if link is not None:
             q |= Q(**{f'{prefix}pk': link.collection_id})
     return q
 

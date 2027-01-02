@@ -1,6 +1,6 @@
-import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import type { DashboardData } from '#lib/types.js';
+import { djangoSessionJson, requireUser } from '#lib/index.server.js';
+import type { CollectionInvite, DashboardData } from '#lib/types.js';
 
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
 const serverEndpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
@@ -10,14 +10,14 @@ const emptyDashboard: DashboardData = {
 	recent_locations: [],
 	upcoming_trips: [],
 	active_trip: null,
+	today_events: [],
+	recent_trip: null,
 	upcoming_events: [],
 	invite_count: 0
 };
 
 export const load = (async (event) => {
-	if (!event.locals.user) {
-		return redirect(302, '/login');
-	}
+	requireUser(event);
 
 	let loadError = false;
 	let dashboard: DashboardData = { ...emptyDashboard };
@@ -41,14 +41,22 @@ export const load = (async (event) => {
 		loadError = true;
 	}
 
+	const invites = dashboard.invite_count
+		? await djangoSessionJson<CollectionInvite[]>(event, '/api/collections/invitations/')
+		: null;
+
 	return {
 		props: {
 			stats: dashboard.stats,
 			recentLocations: dashboard.recent_locations ?? [],
 			upcomingTrips: dashboard.upcoming_trips ?? [],
 			activeTrip: dashboard.active_trip,
+			todayEvents: dashboard.today_events ?? [],
+			recentTrip: dashboard.recent_trip ?? null,
 			upcomingEvents: dashboard.upcoming_events ?? [],
-			inviteCount: dashboard.invite_count ?? 0,
+			invites: invites ?? [],
+			// The server's clock, until the browser says its own.
+			hour: new Date().getHours(),
 			loadError
 		}
 	};

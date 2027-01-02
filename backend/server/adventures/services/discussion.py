@@ -4,7 +4,7 @@ Comments on a collection.
 Two threads that never mix:
 
 - The private plan (``is_story=False``): members read it; the owner and editors
-  (including guest editors) write. Viewers read and do not write.
+  write. Viewers read and do not write.
 - The published story (``is_story=True``): readable with the story once the owner
   turns comments on. ``comment_access`` decides who writes: ``signed_in`` lets any
   signed-in reader comment, ``link_holders`` also lets guest links comment. Nobody
@@ -122,6 +122,9 @@ def send_mention_email(comment, user, page_url=None, fail_silently=True):
     ]
     if page_url:
         lines += ['', page_url]
+    from adventures.services.notifications import opt_out_footer
+
+    lines += opt_out_footer()
     return send_mail(
         subject=f'{getattr(settings, "INVITATIONS_EMAIL_SUBJECT_PREFIX", "")}'
         f'New mention in {comment.collection.name}',
@@ -134,18 +137,20 @@ def send_mention_email(comment, user, page_url=None, fail_silently=True):
 
 def notify_mentions(comment, users, page_url=None):
     """
-    Queue an e-mail to each mentioned member, only when the server already has SMTP set up.
+    Queue an e-mail to each mentioned member, only when the server already has SMTP set up, and
+    not to anyone who turned trip e-mails off (``email_trip_notifications``).
 
     One job per person, so a mail error retries that person's e-mail and nobody gets two.
     Returns how many e-mails were queued.
     """
     if not users or not smtp_configured():
         return 0
+    from adventures.services.notifications import wants_trip_emails
     from adventures.tasks import send_mention_email_task
 
     queued = 0
     for user in users:
-        if not user.email or user.id == comment.author_user_id:
+        if user.id == comment.author_user_id or not wants_trip_emails(user):
             continue
         send_mention_email_task.defer(comment_id=str(comment.pk), user_id=str(user.pk), page_url=page_url)
         queued += 1
@@ -181,15 +186,29 @@ def inbox_queryset(user):
     Comments a user may want to see: the private plans they belong to and the stories
     they own. Their own comments are left out.
     """
-    from django.db.models import Q
+    from django.db.models import F, OuterRef, Q, Subquery
 
-    from adventures.models import Collection, CollectionComment
+    from adventures.models import Collection, CollectionComment, CollectionMember
+    from core.queries import in_any
 
-    member_of = Collection.objects.filter(shared_with=user).values('pk')
+    # A member only sees comments from after they joined; owners see everything.
+    joined_at = CollectionMember.objects.filter(
+        collection=OuterRef('collection'), user=user
+    ).values('created_at')[:1]
     owned = Collection.objects.filter(user=user).values('pk')
-    return CollectionComment.objects.filter(
-        Q(collection__in=owned) | Q(collection__in=member_of, is_story=False)
-    ).exclude(author_user=user)
+    member_of = Collection.objects.filter(shared_with=user).values('pk')
+    return (
+        CollectionComment.objects.filter(
+            in_any(owned, member_of, field='collection')  # the badge on every page runs this
+        )
+        .annotate(_joined_at=Subquery(joined_at))
+        .filter(
+            Q(collection__in=owned)
+            | Q(collection__in=member_of, is_story=False)
+            & (Q(_joined_at__isnull=True) | Q(created_at__gte=F('_joined_at')))
+        )
+        .exclude(author_user=user)
+    )
 
 
 def unread_comment_count(user):
@@ -199,6 +218,11 @@ def unread_comment_count(user):
     seen_at = CommentInboxState.objects.filter(user=user).values_list('seen_at', flat=True).first()
     qs = inbox_queryset(user)
     return qs.filter(created_at__gt=seen_at).count() if seen_at else qs.count()
+
+
+def anchor_label_for(placement):
+    """The name of the stop a comment is about, kept in case the stop is removed."""
+    return str(getattr(placement.item, 'name', '') or '')[:200] if placement else ''
 
 
 def serialize_comment(comment, request, *, story=False):
@@ -228,6 +252,9 @@ def serialize_comment(comment, request, *, story=False):
     if not story:
         data['day'] = str(comment.day_id) if comment.day_id else None
         data['placement'] = str(comment.placement_id) if comment.placement_id else None
+        data['anchor_label'] = comment.anchor_label
+        # The stop it was about is gone, but its name is kept.
+        data['anchor_removed'] = bool(comment.anchor_label) and comment.placement_id is None
         data['mentions'] = [u.username for u in comment.mentions.all()]
     return data
 

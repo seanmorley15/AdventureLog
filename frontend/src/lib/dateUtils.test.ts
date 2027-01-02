@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+	defaultLodgingCheckOut,
 	defaultTimezone,
+	defaultTransportEnd,
+	LODGING_CHECK_IN_CLOCK,
+	LODGING_CHECK_OUT_CLOCK,
+	pickerViewDate,
 	getEntitiesInDateRange,
 	getEntitiesOutsideDateRange,
 	inclusiveDayCount,
@@ -8,9 +13,11 @@ import {
 	nightsBetween,
 	toDateOnlyLocal,
 	toLocalDatetime,
+	formatVisitWhen,
 	toTimedLocalDefault,
 	toUTCDatetime,
-	validateDateRange
+	validateDateRange,
+	validateLocalRange
 } from './dateUtils';
 import type { Collection } from './types';
 
@@ -80,6 +87,50 @@ describe('all-day input helpers', () => {
 		expect(toTimedLocalDefault('2027-06-01', true)).toBe('2027-06-01T23:59');
 		expect(toTimedLocalDefault('')).toBe('');
 	});
+
+	it('uses a given clock, as lodging does for hotel hours (Q30)', () => {
+		expect(toTimedLocalDefault('2027-06-01', false, LODGING_CHECK_IN_CLOCK)).toBe(
+			'2027-06-01T15:00'
+		);
+		expect(toTimedLocalDefault('2027-06-03T09:30', true, LODGING_CHECK_OUT_CLOCK)).toBe(
+			'2027-06-03T11:00'
+		);
+	});
+});
+
+describe('defaultLodgingCheckOut (Q30)', () => {
+	it('checks out the next morning at 11 AM, or the next day for an all-day stay', () => {
+		expect(defaultLodgingCheckOut('2027-06-01T15:00', false)).toBe('2027-06-02T11:00');
+		expect(defaultLodgingCheckOut('2027-06-30T22:00', false)).toBe('2027-07-01T11:00');
+		expect(defaultLodgingCheckOut('2027-06-01', true)).toBe('2027-06-02');
+		expect(defaultLodgingCheckOut('', true)).toBe('');
+	});
+});
+
+describe('defaultTransportEnd (T11)', () => {
+	it('ends an all-day journey on its start date', () => {
+		expect(defaultTransportEnd('2027-06-01', true, 'UTC', 'UTC')).toBe('2027-06-01');
+	});
+
+	it('ends a timed journey at its departure, read in the arrival zone', () => {
+		expect(defaultTransportEnd('2027-06-01T09:00', false, 'Europe/London', 'Europe/London')).toBe(
+			'2027-06-01T09:00'
+		);
+		// 7 PM in New York is midnight in London: never before the departure.
+		expect(
+			defaultTransportEnd('2027-06-01T19:00', false, 'America/New_York', 'Europe/London')
+		).toBe('2027-06-02T00:00');
+		expect(defaultTransportEnd('', false, 'UTC', 'UTC')).toBe('');
+	});
+});
+
+describe('pickerViewDate (#757)', () => {
+	it("opens on the picker's own date, else on the start date, else on nothing", () => {
+		expect(pickerViewDate('2027-06-05T11:00', '2027-06-01T15:00')).toBe('2027-06-05');
+		expect(pickerViewDate('', '2027-06-01T15:00')).toBe('2027-06-01');
+		expect(pickerViewDate(null, '2027-06-01')).toBe('2027-06-01');
+		expect(pickerViewDate('', undefined)).toBe('');
+	});
 });
 
 describe('validateDateRange', () => {
@@ -97,7 +148,42 @@ describe('validateDateRange', () => {
 	it('rejects an end before the start', () => {
 		const result = validateDateRange('2027-06-02T10:00:00Z', '2027-06-01T10:00:00Z');
 		expect(result.valid).toBe(false);
-		expect(result.error).toBeTruthy();
+		expect(result.error).toBe('collection.end_before_start');
+		expect(validateDateRange('', '2027-06-02T10:00:00Z').error).toBe(
+			'adventures.start_required_for_end'
+		);
+	});
+});
+
+describe('validateLocalRange', () => {
+	const flight = {
+		start: '2026-12-16T18:00',
+		end: '2026-12-16T12:00',
+		startZone: 'Asia/Tokyo',
+		allDay: false
+	};
+
+	it('reads each end in its own zone, so a zone change can make the range valid', () => {
+		// 12:00 in Tokyo is before 18:00 in Tokyo; 12:00 in Los Angeles is 20:00Z, after 09:00Z.
+		expect(validateLocalRange({ ...flight, endZone: 'Asia/Tokyo' })).toBe(
+			'collection.end_before_start'
+		);
+		expect(validateLocalRange({ ...flight, endZone: 'America/Los_Angeles' })).toBe('');
+	});
+
+	it('an end with no start asks for the start; an empty range is fine', () => {
+		expect(validateLocalRange({ ...flight, start: '', endZone: 'Asia/Tokyo' })).toBe(
+			'adventures.start_required_for_end'
+		);
+		expect(validateLocalRange({ ...flight, start: '', end: '', endZone: 'Asia/Tokyo' })).toBe('');
+	});
+
+	it('compares dates for an all-day range', () => {
+		const stay = { startZone: 'UTC', endZone: 'UTC', allDay: true };
+		expect(validateLocalRange({ ...stay, start: '2027-02-12', end: '2027-02-10' })).toBe(
+			'collection.end_before_start'
+		);
+		expect(validateLocalRange({ ...stay, start: '2027-02-12', end: '2027-02-12' })).toBe('');
 	});
 });
 
@@ -239,7 +325,57 @@ describe('defaultTimezone', () => {
 		expect(defaultTimezone(null)).toBe(browser);
 		expect(defaultTimezone(undefined)).toBe(browser);
 		expect(defaultTimezone({ timezone: null })).toBe(browser);
-		// Collections store 'UTC' until a zone is chosen.
-		expect(defaultTimezone({ timezone: 'UTC' })).toBe(browser);
+	});
+});
+
+// Q24: the placeholder 'UTC' of trips made before trips had zones is cleared on the server, so a
+// trip's 'UTC' is a zone someone chose. A folder has no zone of its own to choose.
+describe('defaultTimezone with a device away from UTC', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	function onDevice(zone: string) {
+		const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+		vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (
+			this: Intl.DateTimeFormat
+		) {
+			return { ...real.call(this), timeZone: zone };
+		});
+	}
+
+	it("keeps a trip's chosen UTC", () => {
+		onDevice('Asia/Tokyo');
+		expect(defaultTimezone({ timezone: 'UTC' })).toBe('UTC');
+		expect(defaultTimezone({ timezone: 'UTC', type: 'trip' })).toBe('UTC');
+	});
+
+	it("uses the device's zone for a trip with no zone and for any folder", () => {
+		onDevice('Asia/Tokyo');
+		expect(defaultTimezone({ timezone: null, type: 'trip' })).toBe('Asia/Tokyo');
+		expect(defaultTimezone({ timezone: 'UTC', type: 'folder' })).toBe('Asia/Tokyo');
+		expect(defaultTimezone({ timezone: 'Europe/Paris', type: 'folder' })).toBe('Asia/Tokyo');
+	});
+});
+
+describe('formatVisitWhen says each date once', () => {
+	const when = (start_date: string, end_date: string, timezone: string | null = null) =>
+		formatVisitWhen({ start_date, end_date, timezone }, 'mdy').replace(/[\u202f\u2009]/g, ' ');
+
+	it('for whole days', () => {
+		expect(when('2025-06-14T00:00:00Z', '2025-06-14T00:00:00Z')).toBe('Jun 14, 2025');
+		expect(when('2025-06-14T00:00:00Z', '2025-06-14T23:59:59Z')).toBe('Jun 14, 2025');
+		expect(when('2025-06-14T00:00:00Z', '2025-06-16T00:00:00Z')).toBe('Jun 14 – 16, 2025');
+	});
+
+	it("for times, on the visit's own clock", () => {
+		const zone = 'America/New_York';
+		expect(when('2025-06-14T23:00:00Z', '2025-06-15T01:30:00Z', zone)).toBe(
+			'Jun 14, 2025, 7:00 PM – 9:30 PM'
+		);
+		expect(when('2025-06-14T23:00:00Z', '2025-06-14T23:00:00Z', zone)).toBe(
+			'Jun 14, 2025, 7:00 PM'
+		);
+		expect(when('2025-06-14T23:00:00Z', '2025-06-15T13:00:00Z', zone)).toBe(
+			'Jun 14, 2025, 7:00 PM – Jun 15, 2025, 9:00 AM'
+		);
 	});
 });

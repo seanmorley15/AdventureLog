@@ -1,8 +1,18 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { onMount, tick, untrack, type Snippet } from 'svelte';
+	import { page } from '$app/state';
+	import { replaceState } from '$app/navigation';
 	import type { Collection } from '#lib/types.js';
-	import { planPins } from '#lib/collections/plan.js';
-	import { CatalogFilters } from '#lib/collections/catalog.svelte.js';
+	import {
+		defaultPlanDay,
+		indexedDays,
+		initialPlanDay,
+		pinCoversDay,
+		planPins
+	} from '#lib/collections/plan.js';
+	import { CatalogFilters, catalogStateFromParams } from '#lib/collections/catalog.svelte.js';
+	import MapSheet from '#lib/components/shared/MapSheet.svelte';
 	import CollectionMap from './CollectionMap.svelte';
 	import TripDayPlanner from './TripDayPlanner.svelte';
 	import type { LinkScope } from './LinkItemsModal.svelte';
@@ -12,10 +22,16 @@
 		user: any;
 		canModify?: boolean;
 		readMode?: boolean;
+		/** Someone who can edit switches between editing and viewing the plan. */
+		onReadMode?: (read: boolean) => void;
 		/** Folders show the catalog beside a clustered, auto-framed map. */
 		folder?: boolean;
 		onOpenLink?: (scope: LinkScope) => void;
-		children?: Snippet<[CatalogFilters]>;
+		/** The map saved a location whose ``trip_visit`` may be out of date. */
+		onstale?: () => void;
+		/** Its locations are still being read: one that is not here yet is not missing. */
+		locationsPending?: boolean;
+		children?: Snippet<[CatalogFilters, pickedItem: string | null]>;
 	}
 
 	let {
@@ -23,19 +39,100 @@
 		user,
 		canModify = false,
 		readMode = false,
+		onReadMode,
 		folder = false,
 		onOpenLink,
+		onstale,
+		locationsPending = false,
 		children
 	}: Props = $props();
 
 	const catalogFilters = new CatalogFilters();
+	// Search and sort live in the URL so back-navigation and reloads keep them. The bar is
+	// written with replaceState (shallow routing), so after Back `page.url` is the entry's
+	// original URL without them; `location` is what the person sees.
+	{
+		const state = catalogStateFromParams(
+			typeof window !== 'undefined' ? new URLSearchParams(location.search) : page.url.searchParams
+		);
+		catalogFilters.search = state.search;
+		if (state.sort) catalogFilters.sort = state.sort;
+	}
 
-	let selectedDay = $state<number | null>(null);
-	let highlightedDay = $state<number | null>(null);
+	let paneEl = $state<HTMLElement | null>(null);
+	let mounted = $state(false);
+	onMount(() => {
+		mounted = true;
+	});
+
+	export function getScrollTop(): number {
+		return paneEl?.scrollTop ?? 0;
+	}
+
+	/** The pane fills in after the collection renders, so retry for a few frames. */
+	export function setScrollTop(top: number) {
+		let frames = 0;
+		const apply = () => {
+			if (paneEl && paneEl.scrollHeight - paneEl.clientHeight >= top) {
+				paneEl.scrollTop = top;
+				return;
+			}
+			if (++frames < 30) requestAnimationFrame(apply);
+			else if (paneEl) paneEl.scrollTop = top;
+		};
+		apply();
+	}
+
+	$effect(() => {
+		if (!children || !mounted) return;
+		const search = catalogFilters.search.trim();
+		const sort = catalogFilters.sort;
+		const timer = setTimeout(() => {
+			// `page.url` never sees these shallow writes, so work from what the bar shows.
+			const url = new URL(location.href);
+			if (search) url.searchParams.set('q', search);
+			else url.searchParams.delete('q');
+			if (sort !== 'name-asc') url.searchParams.set('sort', sort);
+			else url.searchParams.delete('sort');
+			if (url.href === location.href) return;
+			try {
+				replaceState(url, page.state);
+			} catch {
+				// The router is not ready yet; the next change will retry.
+			}
+		}, 300);
+		return () => clearTimeout(timer);
+	});
 
 	const pins = $derived(planPins(collection));
 
-	function scrollToPin(type: string, objectId: string, dayIndex: number | null) {
+	// The map opens on the day a link names (?day= or ?date=), even when it holds nothing. With no
+	// link it opens on today's day while the trip is on and today has pins, else on all days.
+	function openingDay(): number | null {
+		const linked = initialPlanDay(indexedDays(collection), page.url.searchParams, '');
+		if (linked != null) return linked;
+		const today = defaultPlanDay(collection);
+		const todayHasPins = today != null && pins.some((pin) => pinCoversDay(pin, today));
+		return todayHasPins ? today : null;
+	}
+	let selectedDay = $state<number | null>(untrack(() => (children ? null : openingDay())));
+	let highlightedDay = $state<number | null>(null);
+
+	let ideasOpen = $state(false);
+	/** A folder on a phone: the map is over the list. */
+	let showMap = $state(false);
+
+	/** The item last picked on the map: a long list draws its card if it had not yet. */
+	let pickedItem = $state<string | null>(null);
+
+	async function scrollToPin(type: string, objectId: string, dayIndex: number | null) {
+		showMap = false;
+		pickedItem = objectId;
+		await tick();
+		if (dayIndex === null) {
+			ideasOpen = true;
+			await tick();
+		}
 		const ids = [
 			`plan-${type}-${objectId}-day-${dayIndex ?? 'ideas'}`,
 			`catalog-${type}-${objectId}`
@@ -43,17 +140,25 @@
 		for (const id of ids) {
 			const el = document.getElementById(id);
 			if (el) {
-				el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				el.scrollIntoView({
+					behavior: prefersReducedMotion.current ? 'auto' : 'smooth',
+					block: 'center'
+				});
 				return;
 			}
 		}
 	}
 </script>
 
-<div class="relative h-full min-h-0 lg:grid lg:grid-cols-2 lg:gap-4">
-	<div
-		class="h-[42%] overflow-hidden rounded-box lg:col-start-2 lg:row-start-1 lg:h-full lg:min-h-0"
-	>
+<!-- During the trip the plan opens over the whole phone screen: what is next comes first. A folder
+     is a list first, with a button for its map. -->
+<MapSheet
+	bind:scroller={paneEl}
+	startFull={!children && collection.status === 'in_progress'}
+	switchable={folder}
+	bind:showMap
+>
+	{#snippet mapPane()}
 		<CollectionMap
 			bind:collection
 			{user}
@@ -69,37 +174,27 @@
 			pinStyleToggle={Boolean(children) && !folder}
 			clusterEnabled={folder}
 			clusterOptions={{ radius: 300, maxZoom: 8, minPoints: 2 }}
-			autoFit={folder}
+			autoFit
 			dayPicker={!children}
+			{onstale}
 		/>
-	</div>
+	{/snippet}
 
-	<div
-		class="planner-pane absolute inset-x-0 bottom-0 top-[34%] z-10 overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-3xl bg-base-100 px-2 pb-8 shadow-2xl lg:static lg:z-auto lg:col-start-1 lg:row-start-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:px-0 lg:pb-2 lg:shadow-none"
-	>
-		<div class="mx-auto mb-3 mt-2 h-1.5 w-12 rounded-full bg-base-300 lg:hidden"></div>
-		{#if children}
-			{@render children(catalogFilters)}
-		{:else}
-			<TripDayPlanner
-				bind:collection
-				{user}
-				{canModify}
-				{readMode}
-				{selectedDay}
-				onSelectDay={(day) => (selectedDay = selectedDay === day ? null : day)}
-				onHighlightDay={(day) => (highlightedDay = day)}
-				{onOpenLink}
-			/>
-		{/if}
-	</div>
-</div>
-
-<style>
-	.planner-pane {
-		scrollbar-width: none;
-	}
-	.planner-pane::-webkit-scrollbar {
-		display: none;
-	}
-</style>
+	{#if children}
+		{@render children(catalogFilters, pickedItem)}
+	{:else}
+		<TripDayPlanner
+			bind:collection
+			{user}
+			{canModify}
+			{readMode}
+			{onReadMode}
+			{selectedDay}
+			onSelectDay={(day) => (selectedDay = selectedDay === day ? null : day)}
+			onHighlightDay={(day) => (highlightedDay = day)}
+			{onOpenLink}
+			{locationsPending}
+			bind:ideasOpen
+		/>
+	{/if}
+</MapSheet>

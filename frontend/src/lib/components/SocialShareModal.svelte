@@ -1,16 +1,18 @@
 <script lang="ts">
+	import Tabs from '#lib/components/shared/Tabs.svelte';
+	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import { createEventDispatcher, onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { addToast } from '#lib/toasts.js';
 	import { copyToClipboard } from '#lib/index.js';
 
 	import Share from '~icons/mdi/share-variant';
-	import Clear from '~icons/mdi/close';
 	import Download from '~icons/mdi/download';
 	import ContentCopy from '~icons/mdi/content-copy';
 	import LinkIcon from '~icons/mdi/link';
 	import Check from '~icons/mdi/check';
 	import ImageOutline from '~icons/mdi/image-outline';
+	import type { CollectionVisibility } from '#lib/types.js';
 
 	const dispatch = createEventDispatcher();
 
@@ -19,45 +21,47 @@
 		id: string;
 		name: string;
 		isPublic?: boolean;
+		/** A collection's story audience. An unlisted story's link needs `secret`. */
+		visibility?: CollectionVisibility;
+		/** The unlisted story's `?s=` secret, when this reader has it (the owner, or a reader who came with it). */
+		secret?: string | null;
 	}
 
-	let { type, id, name, isPublic = false }: Props = $props();
+	let { type, id, name, isPublic = false, visibility, secret = null }: Props = $props();
+
+	let unlisted = $derived(visibility === 'unlisted' && !!secret);
+	// A signed-in story opens at the plain address for everyone signed in to this server.
+	let signedIn = $derived(visibility === 'signed_in');
 
 	type Aspect = 'square' | 'story' | 'landscape';
 
 	const aspects: Aspect[] = ['square', 'story', 'landscape'];
 
-	let modal: HTMLDialogElement;
 	let selectedAspect: Aspect = $state('square');
 	let previewLoading = $state(true);
 	let previewError = $state(false);
 	let copiedLink = $state(false);
 	let canNativeShare = $state(false);
 
+	// The link to hand out: the public page, the unlisted story with its secret, or the signed-in story.
+	let shareable = $derived(isPublic || unlisted || signedIn);
+	let secretQuery = $derived(unlisted ? `?s=${encodeURIComponent(secret ?? '')}` : '');
 	let publicUrl = $derived(
 		typeof window !== 'undefined'
-			? `${window.location.origin}/${type === 'collection' ? 'collections' : 'locations'}/${id}`
+			? `${window.location.origin}/${type === 'collection' ? 'collections' : 'locations'}/${id}${secretQuery}`
 			: ''
 	);
-	let imageUrl = $derived(
-		`/api/${type === 'collection' ? 'collections' : 'locations'}/${id}/share-image/${selectedAspect}/`
-	);
-	let previewUrl = $derived(`${imageUrl}${imageUrl.includes('?') ? '&' : '?'}t=${selectedAspect}`);
+	// The card, with ``extra`` in its query. With the secret, a reader of an unlisted story can fetch
+	// it, and its QR code carries the link.
+	function cardUrl(extra: Record<string, string>): string {
+		const query = new URLSearchParams({ ...(unlisted ? { s: secret ?? '' } : {}), ...extra });
+		return `/api/${type === 'collection' ? 'collections' : 'locations'}/${id}/share-image/${selectedAspect}/?${query}`;
+	}
+	let previewUrl = $derived(cardUrl({ t: selectedAspect }));
 
 	onMount(() => {
-		modal = document.getElementById('social_share_modal') as HTMLDialogElement;
-		modal?.showModal();
 		canNativeShare = typeof navigator !== 'undefined' && !!navigator.share;
 	});
-
-	function close() {
-		dispatch('close');
-		modal?.close();
-	}
-
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') close();
-	}
 
 	function handlePreviewLoad() {
 		previewLoading = false;
@@ -83,7 +87,7 @@
 
 	async function fetchImageBlob(): Promise<Blob | null> {
 		try {
-			const res = await fetch(`${imageUrl}?download=1`);
+			const res = await fetch(cardUrl({ download: '1' }));
 			if (!res.ok) {
 				addToast('error', $t('social_share.share_image_failed'));
 				return null;
@@ -147,7 +151,7 @@
 			await navigator.share({
 				title: name,
 				text: name,
-				url: isPublic ? publicUrl : undefined,
+				url: shareable ? publicUrl : undefined,
 				files: [file]
 			});
 		} catch (err) {
@@ -163,33 +167,23 @@
 	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
-
-<dialog id="social_share_modal" class="modal backdrop-blur-xs">
-	<div class="modal-box w-11/12 max-w-3xl p-6 space-y-5">
-		<div class="flex items-center justify-between border-b border-base-300 pb-4">
-			<div class="flex items-center gap-3">
-				<div class="p-2 bg-primary/10 rounded-xl">
-					<Share class="w-6 h-6 text-primary" />
-				</div>
-				<div>
-					<h3 class="text-2xl font-bold text-primary">
-						{$t('social_share.share_externally')}
-					</h3>
-					<p class="text-sm text-base-content/60">{$t('social_share.modal_desc')}</p>
-				</div>
+<AppDialog
+	icon={ImageOutline}
+	title={$t('social_share.create_image')}
+	subtitle={name}
+	onClose={() => dispatch('close')}
+>
+	<div class="space-y-4">
+		{#if unlisted}
+			<div class="alert alert-info alert-soft text-sm py-3">
+				<span>{$t('social_share.unlisted_notice_collection')}</span>
 			</div>
-			<button
-				class="btn btn-ghost btn-sm btn-square"
-				onclick={close}
-				aria-label={$t('about.close')}
-			>
-				<Clear class="w-5 h-5" />
-			</button>
-		</div>
-
-		{#if !isPublic}
-			<div class="alert alert-info text-sm py-3">
+		{:else if signedIn}
+			<div class="alert alert-info alert-soft text-sm py-3">
+				<span>{$t('share.story_is_live_signed_in')}</span>
+			</div>
+		{:else if !isPublic}
+			<div class="alert alert-info alert-soft text-sm py-3">
 				<span>
 					{$t(
 						type === 'collection'
@@ -200,24 +194,19 @@
 			</div>
 		{/if}
 
-		<div role="tablist" class="tabs tabs-box bg-base-200">
-			{#each aspects as aspect}
-				<button
-					role="tab"
-					class="tab {selectedAspect === aspect ? 'tab-active' : ''}"
-					onclick={() => selectAspect(aspect)}
-				>
-					{aspectLabel(aspect)}
-				</button>
-			{/each}
-		</div>
+		<Tabs
+			label={$t('social_share.create_image')}
+			tabs={aspects.map((aspect) => ({ id: aspect, label: aspectLabel(aspect) }))}
+			value={selectedAspect}
+			onChange={(aspect) => selectAspect(aspect as Aspect)}
+		/>
 
 		<div
 			class="relative flex items-center justify-center bg-base-200 rounded-xl overflow-hidden min-h-[180px]"
 			style="max-height: {previewMaxHeight(selectedAspect)}"
 		>
 			{#if previewLoading && !previewError}
-				<div class="flex flex-col items-center gap-2 py-10 text-base-content/60">
+				<div class="flex flex-col items-center gap-2 py-10 text-base-content/70">
 					<span class="loading loading-spinner loading-md"></span>
 					<span class="text-sm">{$t('social_share.preview_loading')}</span>
 				</div>
@@ -239,33 +228,32 @@
 				onerror={handlePreviewError}
 			/>
 		</div>
-
-		<div class="flex flex-wrap gap-2">
-			<button class="btn btn-primary gap-2" onclick={downloadImage}>
-				<Download class="w-4 h-4" />
-				{$t('social_share.download_image')}
-			</button>
-			<button class="btn btn-neutral gap-2" onclick={copyImage}>
-				<ContentCopy class="w-4 h-4" />
-				{$t('social_share.copy_image')}
-			</button>
-			{#if isPublic}
-				<button class="btn btn-neutral gap-2" onclick={copyLink}>
-					{#if copiedLink}
-						<Check class="w-4 h-4 text-success" />
-						{$t('adventures.link_copied')}
-					{:else}
-						<LinkIcon class="w-4 h-4" />
-						{$t('adventures.copy_link')}
-					{/if}
-				</button>
-			{/if}
-			{#if canNativeShare}
-				<button class="btn btn-outline gap-2" onclick={nativeShare}>
-					<Share class="w-4 h-4" />
-					{$t('social_share.share_native')}
-				</button>
-			{/if}
-		</div>
 	</div>
-</dialog>
+	{#snippet footer()}
+		<button class="btn btn-outline" onclick={copyImage}>
+			<ContentCopy class="w-4 h-4" />
+			{$t('social_share.copy_image')}
+		</button>
+		{#if shareable}
+			<button class="btn btn-outline" onclick={copyLink}>
+				{#if copiedLink}
+					<Check class="w-4 h-4 text-success" />
+					{$t('adventures.link_copied')}
+				{:else}
+					<LinkIcon class="w-4 h-4" />
+					{$t('adventures.copy_link')}
+				{/if}
+			</button>
+		{/if}
+		{#if canNativeShare}
+			<button class="btn btn-outline gap-2" onclick={nativeShare}>
+				<Share class="w-4 h-4" />
+				{$t('social_share.share_native')}
+			</button>
+		{/if}
+		<button class="btn btn-primary gap-2 max-sm:order-first max-sm:w-full" onclick={downloadImage}>
+			<Download class="w-4 h-4" />
+			{$t('social_share.download_image')}
+		</button>
+	{/snippet}
+</AppDialog>

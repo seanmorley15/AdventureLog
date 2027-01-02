@@ -30,7 +30,7 @@ class LodgingViewSet(ConditionalWritesMixin, ClientIdsMixin, CollectionOwnedView
     serializer_class = LodgingSerializer
 
     def optimize_list(self, queryset):
-        return queryset.select_related('user').prefetch_related(*media_prefetches())
+        return queryset.select_related('user', 'collection').prefetch_related(*media_prefetches())
 
     @extend_schema(request=QuickAddSerializer, responses={201: LodgingQuickAddResultSerializer})
     @action(

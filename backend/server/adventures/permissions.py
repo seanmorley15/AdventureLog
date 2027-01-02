@@ -1,7 +1,7 @@
 from rest_framework import permissions
 from rest_framework.exceptions import PermissionDenied
 
-from adventures.access.audience import audience_for_request, can_edit, has_guest_token, is_member
+from adventures.access.audience import audience_for_request, can_edit, is_member
 from core.visibility import can_read_published
 
 class IsOwnerOrReadOnly(permissions.BasePermission):
@@ -31,7 +31,7 @@ class CollectionShared(permissions.BasePermission):
 
     Reads follow the audience: members and guest links see the plan, and a
     public reader sees the story. Changing the collection record (visibility,
-    members, delete) is owner-only. Members may leave, and invited users may
+    members, delete) is owner-only. Members may leave and (as far as their role allows) take locations out, and invited users may
     accept or decline.
     """
     def has_permission(self, request, view):
@@ -43,16 +43,17 @@ class CollectionShared(permissions.BasePermission):
         if obj.__class__.__name__ != 'Collection':
             return False
 
-        if request.method in permissions.SAFE_METHODS:
+        action = getattr(view, 'action', None)
+        # Starting the PDF in the background gives the file its GET does, so it counts as a read.
+        if request.method in permissions.SAFE_METHODS or action == 'pdf':
             return audience_for_request(request, obj) is not None
 
         if not user or not user.is_authenticated:
             return False
 
-        action = getattr(view, 'action', None)
         if action in ('accept_invite', 'decline_invite'):
             return obj.invites.filter(invited_user=user).exists()
-        if action == 'leave':
+        if action in ('leave', 'unlink_locations'):
             return is_member(request, obj)
         return obj.user_id == user.id
 
@@ -62,8 +63,8 @@ class IsOwnerOrSharedWithFullAccess(permissions.BasePermission):
     Records reached through a collection follow that collection's audience.
 
     - Owners of the record have full access.
-    - Collection owners, editors, and guest editors can change records in it.
-    - Viewers and guest viewers can read them and change nothing.
+    - Collection owners and editors can change records in it.
+    - Viewers and guest links can read them and change nothing.
     - ``is_public`` still opens a location (its own page) and records that are
       not in a collection. It does not open lodging, transport, notes, or
       checklists that belong to a collection, and it never grants a write.
@@ -95,6 +96,14 @@ class IsOwnerOrSharedWithFullAccess(permissions.BasePermission):
 
         if type(obj).__name__ == 'Trail':
             obj = obj.location
+
+        # A visit hidden from the requester (``services.visit_access``) is read only where its public
+        # place shows it to them (``visit_shown_publicly``).
+        from adventures.services.visit_access import visit_shown_publicly, visit_visible
+
+        visit = obj.visit if type(obj).__name__ == 'Activity' and obj.visit_id else obj
+        if type(visit).__name__ == 'Visit' and not visit_visible(request, visit):
+            return is_safe_method and visit_shown_publicly(request, visit)
 
         if type(obj).__name__ == 'Activity':
             # Place activities are reached through the visit's location.
@@ -145,12 +154,10 @@ class IsOwnerOrSharedWithFullAccess(permissions.BasePermission):
                 obj.shared_with.filter(id=user.id).exists())
 
     def has_permission(self, request, view):
-        # Authenticated users, anonymous reads, and requests carrying a live guest link.
+        # Changing anything needs an account; a guest link only reads.
         # Object permissions decide the rest.
         return (request.user and request.user.is_authenticated) or \
-               request.method in permissions.SAFE_METHODS or \
-               has_guest_token(request)
-    
+               request.method in permissions.SAFE_METHODS
 
 class ContentImagePermission(IsOwnerOrSharedWithFullAccess):
     """
@@ -171,7 +178,13 @@ class ContentImagePermission(IsOwnerOrSharedWithFullAccess):
             return False
         
         # Use the parent permission class to check access to the content object
-        return super().has_object_permission(request, view, content_object)
+        if not super().has_object_permission(request, view, content_object):
+            return False
+        if request.method not in permissions.SAFE_METHODS and type(content_object).__name__ == 'Visit':
+            from adventures.services.visit_access import ensure_can_change_visit
+
+            ensure_can_change_visit(request, content_object)
+        return True
 
 
 def ensure_can_change_collection(request, instance, validated_data):

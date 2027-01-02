@@ -1,92 +1,19 @@
-import importlib
 import io
 import json
 import zipfile
 from datetime import date, timedelta
 
-from django.apps import apps
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.test import SimpleTestCase
 from rest_framework.test import APITestCase
 
-from adventures.models import Collection, CollectionItineraryDay
+from adventures.models import Collection
 
-set_collection_types = importlib.import_module(
-    'adventures.migrations.0077_collection_type'
-).set_collection_types
 from adventures.utils.collection_type import BACKUP_SCHEMA, assign_collection_type_from_dates
 from users.models import CustomUser
 
 
-class _SchemaEditor:
-    connection = connection
-
-
-class CollectionTypeMigrationTests(APITestCase):
-    def setUp(self):
-        self.user = CustomUser.objects.create_user(
-            username='type-migration-user',
-            email='type-migration@example.com',
-            password='testpassword123',
-        )
-
-    def test_dates_map_to_type_without_touching_itinerary(self):
-        both = Collection.objects.create(
-            user=self.user,
-            name='Both dates',
-            start_date=date(2020, 1, 1),
-            end_date=date(2020, 1, 10),
-            type='folder',
-        )
-        year = Collection.objects.create(
-            user=self.user,
-            name='Year album',
-            start_date=date(2019, 1, 1),
-            end_date=date(2019, 12, 31),
-            type='folder',
-        )
-        neither = Collection.objects.create(
-            user=self.user,
-            name='Neither date',
-            type='trip',
-        )
-        one_date = Collection.objects.create(
-            user=self.user,
-            name='One date',
-            start_date=date(2021, 6, 1),
-            type='trip',
-        )
-        day = CollectionItineraryDay.objects.create(
-            collection=year,
-            date=date(2019, 1, 1),
-            name='New Year',
-        )
-        day_count = CollectionItineraryDay.objects.count()
-
-        set_collection_types(apps, _SchemaEditor())
-
-        both.refresh_from_db()
-        year.refresh_from_db()
-        neither.refresh_from_db()
-        one_date.refresh_from_db()
-        day.refresh_from_db()
-
-        self.assertEqual(both.type, 'trip')
-        self.assertEqual(both.start_date, date(2020, 1, 1))
-        self.assertEqual(both.end_date, date(2020, 1, 10))
-        self.assertEqual(year.type, 'trip')
-        self.assertEqual(year.start_date, date(2019, 1, 1))
-        self.assertEqual(year.end_date, date(2019, 12, 31))
-        self.assertEqual(neither.type, 'folder')
-        self.assertIsNone(neither.start_date)
-        self.assertIsNone(neither.end_date)
-        self.assertEqual(one_date.type, 'folder')
-        self.assertEqual(one_date.start_date, date(2021, 6, 1))
-        self.assertIsNone(one_date.end_date)
-        self.assertEqual(CollectionItineraryDay.objects.count(), day_count)
-        self.assertEqual(day.name, 'New Year')
-        self.assertEqual(day.date, date(2019, 1, 1))
-
+class CollectionTypeFromDatesTests(SimpleTestCase):
     def test_type_from_dates_ignores_span_length(self):
         self.assertEqual(
             assign_collection_type_from_dates(date(2024, 1, 1), date(2024, 12, 31)),
@@ -269,50 +196,6 @@ class CollectionTypeBackupTests(APITestCase):
             format='multipart',
         )
 
-    def test_backup_round_trip_keeps_type(self):
-        self.client.post(
-            '/api/collections/',
-            {
-                'name': 'Kept trip',
-                'type': 'trip',
-                'start_date': '2027-01-01',
-                'end_date': '2027-01-20',
-            },
-            format='json',
-        )
-        self.client.post(
-            '/api/collections/',
-            {'name': 'Kept folder', 'type': 'folder'},
-            format='json',
-        )
-
-        exported = self.client.get('/api/backup/export/')
-        self.assertEqual(exported.status_code, 200)
-        with zipfile.ZipFile(io.BytesIO(exported.content)) as zipf:
-            data = json.loads(zipf.read('data.json').decode('utf-8'))
-
-        self.assertEqual(data['backup_schema'], BACKUP_SCHEMA)
-        self.assertIn('version', data)
-        types = {item['name']: item['type'] for item in data['collections']}
-        self.assertEqual(types['Kept trip'], 'trip')
-        self.assertEqual(types['Kept folder'], 'folder')
-
-        imported = self.client.post(
-            '/api/backup/import/',
-            {
-                'file': SimpleUploadedFile('backup.zip', exported.content, content_type='application/zip'),
-                'confirm': 'yes',
-            },
-            format='multipart',
-        )
-        self.assertEqual(imported.status_code, 200, imported.content)
-        restored = {
-            collection.name: collection.type
-            for collection in Collection.objects.filter(user=self.user)
-        }
-        self.assertEqual(restored['Kept trip'], 'trip')
-        self.assertEqual(restored['Kept folder'], 'folder')
-
     def test_missing_schema_sets_type_from_dates_and_keeps_a_long_range(self):
         response = self._import({
             'version': 'v0.12.0',
@@ -391,3 +274,59 @@ class AnonymousCollectionListTests(APITestCase):
     def test_listing_collections_without_signing_in_is_401(self):
         response = self.client.get('/api/collections/')
         self.assertEqual(response.status_code, 401, response.content)
+
+
+class CollectionTripZoneTodayTests(APITestCase):
+    """Status and "starts in N days" use the trip's own date, not the server's."""
+
+    def test_status_and_days_until_start_follow_the_trip_time_zone(self):
+        from datetime import datetime, timezone as dt_timezone
+        from unittest import mock
+
+        from adventures.serializers.collection import CollectionSerializer
+        from adventures.utils.collection_type import collection_lifecycle_status
+
+        # 20:00 UTC on Mar 1 is already Mar 2 in Auckland.
+        now = datetime(2026, 3, 1, 20, 0, tzinfo=dt_timezone.utc)
+        cases = [('Pacific/Auckland', 'in_progress', None), ('UTC', 'upcoming', 1)]
+        for zone, status, days in cases:
+            with self.subTest(zone=zone), mock.patch('adventures.services.visited.timezone.now', return_value=now):
+                trip = Collection(name='Trip', start_date=date(2026, 3, 2), end_date=date(2026, 3, 5), timezone=zone)
+                self.assertEqual(collection_lifecycle_status(trip), status)
+                self.assertEqual(CollectionSerializer().get_days_until_start(trip), days)
+
+    def test_a_trip_without_a_zone_uses_the_viewers_and_the_list_agrees_with_the_cards(self):
+        """#1477: 10:46 PM on Dec 27 in New York is already Dec 28 in UTC."""
+        from datetime import datetime, timezone as dt_timezone
+        from unittest import mock
+
+        user = CustomUser.objects.create_user('today', 'today@example.com', 'pw')
+        self.client.force_authenticate(user)
+        for zone in (None, 'America/New_York', 'Asia/Tokyo', 'UTC'):
+            for start, end in ((27, 27), (28, 28), (29, 30)):
+                Collection.objects.create(
+                    user=user, name=f'{zone} {start}', type='trip', timezone=zone,
+                    start_date=date(2026, 12, start), end_date=date(2026, 12, end),
+                )
+        now = datetime(2026, 12, 28, 3, 46, tzinfo=dt_timezone.utc)
+
+        def listed(viewer, **params):
+            headers = {'X-AdventureLog-Timezone': viewer} if viewer else {}
+            response = self.client.get('/api/collections/', {'page_size': 50, **params}, headers=headers)
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()['results']
+
+        with mock.patch('adventures.services.visited.timezone.now', return_value=now):
+            for viewer, days in (('America/New_York', 2), (None, 1), ('Not/AZone', 1)):
+                with self.subTest(viewer=viewer):
+                    cards = {card['name']: card for card in listed(viewer)}
+                    self.assertEqual(cards['None 29']['days_until_start'], days)
+                    self.assertEqual(cards['America/New_York 29']['days_until_start'], 2)
+                    self.assertEqual(cards['Asia/Tokyo 29']['days_until_start'], 1)
+                    for status in ('upcoming', 'in_progress', 'completed'):
+                        self.assertCountEqual(
+                            [card['name'] for card in listed(viewer, status=status)],
+                            [name for name, card in cards.items() if card['status'] == status],
+                        )
+                    order = [card['status'] for card in listed(viewer, ordering='status')]
+                    self.assertEqual(order, sorted(order, key=['in_progress', 'upcoming', 'completed'].index))

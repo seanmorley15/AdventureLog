@@ -1,4 +1,5 @@
 import { stripMarkdown } from './markdown.js';
+import { shownRating } from './rating.js';
 
 export { stripMarkdown };
 
@@ -26,6 +27,7 @@ export function buildCollectionShareMeta(
 		start_date?: string | null;
 		end_date?: string | null;
 		locations?: unknown[] | null;
+		location_count?: number;
 	},
 	origin: string
 ): ShareMeta | null {
@@ -33,7 +35,7 @@ export function buildCollectionShareMeta(
 	const visibility = collection?.visibility ?? (collection?.is_public ? 'public' : 'private');
 	if (visibility !== 'public') return null;
 
-	const locCount = collection.locations?.length ?? 0;
+	const locCount = collection.location_count ?? collection.locations?.length ?? 0;
 	let description = stripMarkdown(collection.description);
 	if (!description) {
 		const parts: string[] = [];
@@ -66,6 +68,7 @@ export function buildLocationShareMeta(
 		is_public?: boolean;
 		location?: string | null;
 		rating?: number | null;
+		rating_summary?: { average: number | null };
 		tags?: string[] | null;
 		city?: { name?: string } | null;
 		region?: { name?: string } | null;
@@ -85,7 +88,9 @@ export function buildLocationShareMeta(
 			location.location ||
 			'';
 		if (place) parts.push(place);
-		if (location.rating != null) parts.push(`Rated ${location.rating}`);
+		// The number the page shows this reader (a link preview's reader is the public).
+		const rating = shownRating(location);
+		if (rating != null) parts.push(`Rated ${rating}`);
 		if (location.tags?.length) parts.push(location.tags.slice(0, 3).join(', '));
 		description = parts.join(' · ') || location.name;
 	}

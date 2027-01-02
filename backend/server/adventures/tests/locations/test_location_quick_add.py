@@ -3,7 +3,7 @@ from unittest.mock import ANY, patch
 
 from rest_framework.test import APITestCase
 
-from adventures.models import Category, Location
+from adventures.models import Category, Location, Lodging
 from users.models import CustomUser
 
 
@@ -112,3 +112,47 @@ class LocationQuickAddCategoryTests(APITestCase):
             {'detail': 'Category not found or inaccessible', 'code': ANY},
         )
         self.assertFalse(Location.objects.filter(user=self.user).exists())
+
+
+PROVIDER_DETAILS = ({}, {'rating': 4.6, 'types': ['museum', 'tourist_attraction']})
+
+
+@patch('adventures.services.quick_add.reverse_geocode_service', return_value=None)
+@patch('adventures.services.quick_add.extract_google_place_details', return_value=PROVIDER_DETAILS)
+class QuickAddStoresOnlyYourDataTests(APITestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(
+            username='own-data-user', email='own-data-user@example.com', password='testpassword123'
+        )
+        self.client.force_authenticate(user=self.user)
+        self.payload = {
+            'name': 'Louvre',
+            'latitude': 48.8606,
+            'longitude': 2.3376,
+            'rating': 4.8,
+            'types': ['museum', 'point_of_interest'],
+        }
+
+    def test_quick_add_ignores_provider_rating_and_types(self, _details, _reverse):
+        response = self.client.post('/api/locations/quick-add/', self.payload, format='json')
+
+        self.assertEqual(response.status_code, 201, response.content)
+        location = Location.objects.get(id=response.json()['id'])
+        self.assertIsNone(location.rating)
+        self.assertEqual(location.tags or [], [])
+
+    def test_quick_add_keeps_explicit_tags(self, _details, _reverse):
+        response = self.client.post(
+            '/api/locations/quick-add/', {**self.payload, 'tags': ['art', 'rainy-day']}, format='json'
+        )
+
+        self.assertEqual(response.status_code, 201, response.content)
+        location = Location.objects.get(id=response.json()['id'])
+        self.assertEqual(sorted(location.tags), ['art', 'rainy-day'])
+        self.assertIsNone(location.rating)
+
+    def test_lodging_quick_add_ignores_provider_rating(self, _details, _reverse):
+        response = self.client.post('/api/lodgings/quick-add/', self.payload, format='json')
+
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertIsNone(Lodging.objects.get(id=response.json()['id']).rating)

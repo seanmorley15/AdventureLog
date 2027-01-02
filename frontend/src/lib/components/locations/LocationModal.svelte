@@ -1,21 +1,32 @@
 <script lang="ts">
 	import { createEventDispatcher, onMount, untrack } from 'svelte';
-	import type { Collection, Location, User } from '#lib/types.js';
+	import type { Collection, DuplicateLocationMatch, Location, User } from '#lib/types.js';
 	import { t } from 'svelte-i18n';
 	import { normalizeBasemapType } from '#lib';
 	import { createEmptyLocation } from '#lib/location-draft.js';
-	import { extractGooglePhotoUrls } from '#lib/map/places.js';
+	import { extractGooglePhotoUrls, tripPoints } from '#lib/map/places.js';
+	import { openLocationHref } from '#lib/location-drawer.svelte.js';
 	import LocationQuickStart from './LocationQuickStart.svelte';
 	import LocationDetails from './LocationDetails.svelte';
-	import LocationMedia from './LocationMedia.svelte';
+	import LocationTrails from './LocationTrails.svelte';
 	import LocationVisits from './LocationVisits.svelte';
+	import AppDialog from '../shared/AppDialog.svelte';
+	import EditorSteps from '../shared/EditorSteps.svelte';
+	import MediaStep from '../shared/MediaStep.svelte';
+	import Tabs from '../shared/Tabs.svelte';
+	import PinIcon from '~icons/mdi/map-marker';
+	import FormIcon from '~icons/mdi/text-box-edit-outline';
+	import ImageIcon from '~icons/mdi/image-multiple';
+	import CalendarIcon from '~icons/mdi/calendar';
 
 	const dispatch = createEventDispatcher();
 
 	// Store the initial visit date internally so it persists even if parent clears it
 	let storedInitialVisitDate: string | null = $state(null);
 
-	let modal: HTMLDialogElement;
+	let dialog: AppDialog | null = $state(null);
+	let details: ReturnType<typeof LocationDetails> | null = $state(null);
+	let visitsStep: ReturnType<typeof LocationVisits> | null = $state(null);
 	let googleMapsEnabled = $state(false);
 	let pendingGooglePhotoUrls: string[] = $state([]);
 
@@ -64,8 +75,11 @@
 		locationToEdit = null
 	}: Props = $props();
 
-	// Derive edit mode immediately so the first paint never mounts Quick Start when editing
-	let isEditMode = $derived(Boolean(locationToEdit?.id));
+	// A location that exists shows its parts as tabs. A new one goes through them as steps, past the
+	// place when it came with one (the map, a recommendation).
+	const isEditMode = untrack(() => Boolean(locationToEdit?.id));
+	const editedName = untrack(() => locationToEdit?.name ?? '');
+	const near = untrack(() => tripPoints(collection));
 
 	let immichDefaultDate = $derived.by(() => {
 		const latest = (location.visits ?? [])
@@ -78,63 +92,34 @@
 		return fallback?.split('T')[0] ?? '';
 	});
 
-	function resolveInitialStepIndex(): number {
-		if (locationToEdit?.id && initialStep === 'visits') return 3;
-		if (locationToEdit?.id) return 1;
-		if (skipQuickStart || hasPrefilledCoordinates(locationToEdit)) return 1;
-		if (initialLatLng) return 1;
-		return 0;
+	type Step = 'place' | 'details' | 'media' | 'visits';
+	let step: Step = $state(
+		untrack(() => {
+			if (isEditMode) return initialStep === 'visits' ? 'visits' : 'details';
+			return skipQuickStart || hasPrefilledCoordinates(locationToEdit) || initialLatLng
+				? 'details'
+				: 'place';
+		})
+	);
+
+	// Details and Visits stay mounted, hidden, on the other steps: unsaved edits are there on coming
+	// back and still count when closing. The place step starts the form over.
+	let keepDetails = $state(untrack(() => step === 'details'));
+	let keepVisits = $state(untrack(() => step === 'visits'));
+
+	function setStep(next: Step) {
+		if (next === 'details') keepDetails = true;
+		else if (next === 'visits') keepVisits = true;
+		else if (next === 'place') keepDetails = keepVisits = false;
+		step = next;
 	}
 
-	const initialStepIndex = resolveInitialStepIndex();
-
-	let steps = $state([
-		{
-			name: $t('adventures.quick_start'),
-			selected: initialStepIndex === 0,
-			requires_id: false
-		},
-		{
-			name: $t('adventures.details'),
-			selected: initialStepIndex === 1,
-			requires_id: false
-		},
-		{
-			name: $t('settings.media'),
-			selected: initialStepIndex === 2,
-			requires_id: true
-		},
-		{
-			name: $t('adventures.visits'),
-			selected: initialStepIndex === 3,
-			requires_id: true
-		}
-	]);
-
-	function setStep(stepIndex: number) {
-		steps = steps.map((step, index) => ({
-			...step,
-			selected: index === stepIndex
-		}));
-	}
-
-	function handleStepSelect(stepIndex: number) {
-		if (stepIndex === 0 && isEditMode) {
-			return;
-		}
-		if (steps[stepIndex]?.requires_id && !location.id) {
-			return;
-		}
-		setStep(stepIndex);
-	}
-
-	function handleDetailsBack() {
-		if (isEditMode) {
-			close();
-			return;
-		}
-		setStep(0);
-	}
+	const stepNames = $derived({
+		place: $t('place_search.step'),
+		details: $t('adventures.details'),
+		media: $t('detail.photos_and_files'),
+		visits: $t('adventures.visits')
+	});
 
 	function applyQuickStartPrefill(prefill: any) {
 		if (!prefill) return;
@@ -206,11 +191,13 @@
 			description: locationToEdit?.description || null,
 			tags: locationToEdit?.tags || [],
 			rating: locationToEdit?.rating ?? NaN,
+			rating_summary: locationToEdit?.rating_summary,
 			price: locationToEdit?.price ?? null,
 			price_currency: locationToEdit?.price_currency ?? null,
 			is_public: locationToEdit?.is_public ?? false,
-			latitude: locationToEdit?.latitude ?? NaN,
-			longitude: locationToEdit?.longitude ?? NaN,
+			// The point clicked on a map: set before Details mounts, so the form starts there.
+			latitude: locationToEdit?.latitude ?? initialLatLng?.lat ?? NaN,
+			longitude: locationToEdit?.longitude ?? initialLatLng?.lng ?? NaN,
 			location: locationToEdit?.location || null,
 			images: locationToEdit?.images || [],
 			user: locationToEdit?.user || null,
@@ -254,18 +241,6 @@
 	});
 
 	onMount(() => {
-		modal = document.getElementById('my_modal_1') as HTMLDialogElement;
-		modal?.showModal();
-
-		// Ensure step is correct after mount (covers initialLatLng assigned below)
-		if (initialLatLng) {
-			location.latitude = initialLatLng.lat;
-			location.longitude = initialLatLng.lng;
-			if (!isEditMode) {
-				setStep(1);
-			}
-		}
-
 		if (!isEditMode && locationToEdit) {
 			initPendingGooglePhotosFromPrefill(locationToEdit);
 		}
@@ -273,7 +248,54 @@
 		void loadIntegrations();
 	});
 
+	// A visit added, changed or removed, or its photos: the server works out the location's average
+	// rating and its gallery (which holds the visits' photos), so read them again with the visits.
+	async function reread() {
+		const id = location.id;
+		const res = await fetch(`/api/locations/${id}/`).catch(() => null);
+		const full = res?.ok ? await res.json().catch(() => null) : null;
+		if (!full || location.id !== id) return;
+		location.rating_summary = full.rating_summary;
+		location.images = full.images;
+		location.visits = full.visits;
+		location.is_visited = full.is_visited;
+	}
+
+	// The last reread, so closing right after a save hands the parent the location as it is now.
+	let rereading: Promise<void> | null = null;
+
+	function visitsChanged() {
+		didSave = true;
+		rereading = reread();
+	}
+
+	// Tell the parent once, whichever way it closes.
+	let closed = false;
+
+	/** An existing location was added to the trip instead of creating a new one: the trip refreshes as it does after a create. */
+	function linkedExisting(linked: Location) {
+		location = linked;
+		pendingGooglePhotoUrls = [];
+		didSave = true;
+		close();
+	}
+
+	// "Open existing" on the duplicate prompt: the drawer would open behind this dialog, so close
+	// first (asking over unsaved edits) and open it once closed.
+	let openAfterClose: string | null = null;
+
+	function requestClose() {
+		dialog?.requestClose();
+	}
+
+	function openExisting(match: DuplicateLocationMatch) {
+		openAfterClose = `/locations/${match.id}`;
+		requestClose();
+	}
+
 	function close() {
+		if (closed) return;
+		closed = true;
 		// If a save occurred, notify the parent with appropriate event
 		if (didSave) {
 			if (locationToEdit) {
@@ -284,249 +306,175 @@
 		}
 
 		dispatch('close');
-	}
-
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			close();
-		}
+		if (openAfterClose) openLocationHref(openAfterClose);
 	}
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<dialog id="my_modal_1" class="modal modal-bottom md:modal-middle backdrop-blur-xs">
-	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<div
-		class="modal-box location-modal-box w-11/12 max-w-6xl bg-base-100 border border-base-300 shadow-2xl flex flex-col p-0 overflow-hidden rounded-none md:rounded-2xl"
-		role="dialog"
-		aria-labelledby="location-modal-title"
-		onkeydown={handleKeydown}
-		tabindex="0"
-	>
-		<div class="shrink-0 bg-base-100 border-b border-base-300 px-4 md:px-6 py-3 md:py-4">
-			<div class="flex items-center justify-between gap-3">
-				<div class="flex items-center gap-3 min-w-0">
-					<div class="p-2 bg-primary/10 rounded-xl shrink-0">
-						<svg class="w-8 h-8 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								stroke-width="2"
-								d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-							/>
-							<path
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								stroke-width="2"
-								d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-							/>
-						</svg>
-					</div>
-					<div class="min-w-0">
-						<h1
-							id="location-modal-title"
-							class="text-2xl md:text-3xl font-bold text-primary truncate"
-						>
-							{locationToEdit ? $t('adventures.edit_location') : $t('adventures.new_location')}
-						</h1>
-						<p class="text-sm text-base-content/80 truncate">
-							{locationToEdit
-								? $t('adventures.update_location_details')
-								: $t('adventures.create_new_location')}
-						</p>
-					</div>
-				</div>
+{#snippet tabs()}
+	<Tabs
+		tabs={[
+			{ id: 'details', label: stepNames.details, icon: FormIcon },
+			{
+				id: 'media',
+				label: stepNames.media,
+				icon: ImageIcon,
+				count: (location.images?.length ?? 0) + (location.attachments?.length ?? 0)
+			},
+			{
+				id: 'visits',
+				label: stepNames.visits,
+				icon: CalendarIcon,
+				count: location.visits?.length ?? 0
+			}
+		]}
+		value={step}
+		label={$t('adventures.edit_location')}
+		onChange={(id) => setStep(id as Step)}
+	/>
+{/snippet}
 
-				<ul
-					class="timeline timeline-vertical timeline-compact sm:timeline-horizontal sm:timeline-normal"
-				>
-					{#each steps as step, index}
-						<li>
-							{#if index > 0}
-								<hr class="bg-base-300" />
-							{/if}
-							<div class="timeline-middle">
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									viewBox="0 0 20 20"
-									fill="currentColor"
-									class="h-4 w-4 sm:h-5 sm:w-5 {step.selected
-										? 'text-primary'
-										: 'text-base-content/70'}"
-								>
-									<path
-										fill-rule="evenodd"
-										d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-										clip-rule="evenodd"
-									/>
-								</svg>
-							</div>
-							<button
-								class="timeline-end timeline-box text-xs sm:text-sm px-2 py-1 sm:px-3 sm:py-2 {step.selected
-									? 'bg-primary text-primary-content'
-									: 'bg-base-200'} {step.requires_id && !location.id
-									? 'opacity-50 cursor-not-allowed'
-									: ''} {index === 0 && isEditMode
-									? 'opacity-50 cursor-not-allowed'
-									: 'hover:bg-primary/80 cursor-pointer'} transition-colors"
-								onclick={() => handleStepSelect(index)}
-								disabled={(step.requires_id && !location.id) || (index === 0 && isEditMode)}
-							>
-								<span class="hidden sm:inline">{step.name}</span>
-								<span class="sm:hidden"
-									>{step.name.substring(0, 8)}{step.name.length > 8 ? '...' : ''}</span
-								>
-							</button>
-							{#if index < steps.length - 1}
-								<hr class="bg-base-300" />
-							{/if}
-						</li>
-					{/each}
-				</ul>
+{#snippet progress()}
+	<EditorSteps
+		steps={[
+			// Once it is saved there is nothing left to find.
+			{ id: 'place', label: stepNames.place, disabled: Boolean(location.id) },
+			{ id: 'details', label: stepNames.details },
+			{ id: 'media', label: stepNames.media, disabled: !location.id },
+			{ id: 'visits', label: stepNames.visits, disabled: !location.id }
+		]}
+		value={step}
+		onChange={(id) => setStep(id as Step)}
+	/>
+{/snippet}
 
-				<button
-					type="button"
-					class="btn btn-ghost btn-square shrink-0"
-					aria-label={$t('about.close')}
-					title={$t('about.close')}
-					onclick={close}
-				>
-					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							stroke-width="2"
-							d="M6 18L18 6M6 6l12 12"
-						/>
-					</svg>
-				</button>
-			</div>
+<AppDialog
+	bind:this={dialog}
+	size="lg"
+	steps
+	icon={PinIcon}
+	title={isEditMode ? $t('adventures.edit_location') : $t('adventures.new_location')}
+	subtitle={isEditMode ? editedName : undefined}
+	isDirty={() => Boolean(details?.isDirty() || visitsStep?.hasDraft())}
+	onClose={close}
+	onKeep={() => (openAfterClose = null)}
+	toolbar={isEditMode ? tabs : progress}
+>
+	{#if step === 'place'}
+		<LocationQuickStart
+			googleEnabled={googleMapsEnabled}
+			collectionId={collection?.id || null}
+			{collection}
+			onOpenExisting={openExisting}
+			itineraryDate={storedInitialVisitDate}
+			itineraryLabel={itineraryDayLabel}
+			basemapType={normalizeBasemapType(user?.map_style)}
+			{near}
+			on:addDetails={(e) => {
+				applyQuickStartPrefill(e.detail.prefill);
+				setStep('details');
+			}}
+			on:manual={() => setStep('details')}
+			on:quickAdded={(e) => {
+				location = e.detail.location;
+				pendingGooglePhotoUrls = [];
+				didSave = true;
+				dispatch('quickAddCreated', {
+					location: e.detail.location,
+					itineraryItem: e.detail.itineraryItem || null,
+					itineraryDate: e.detail.itineraryDate || null
+				});
+				close();
+			}}
+			on:linked={(e) => linkedExisting(e.detail.location)}
+			on:quickAddedEdit={(e) => {
+				location = e.detail.location;
+				pendingGooglePhotoUrls = [];
+				didSave = true;
+				setStep('details');
+			}}
+			on:quickAddedDone={(e) => {
+				location = e.detail.location;
+				pendingGooglePhotoUrls = [];
+				didSave = true;
+				close();
+			}}
+			on:cancel={requestClose}
+		/>
+	{/if}
+	{#if keepDetails}
+		<div class={step === 'details' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
+			<LocationDetails
+				bind:this={details}
+				currentUser={user}
+				initialLocation={location}
+				{collection}
+				isNew={!isEditMode}
+				{near}
+				onPhotosFound={(photos) => (pendingGooglePhotoUrls = extractGooglePhotoUrls(photos))}
+				onOpenExisting={openExisting}
+				on:back={() => (isEditMode || location.id ? requestClose() : setStep('place'))}
+				on:linked={(e) => linkedExisting(e.detail.location)}
+				on:save={(e) => {
+					location = {
+						...location,
+						...e.detail,
+						tags: e.detail.tags || location.tags || [],
+						images: e.detail.images || location.images || [],
+						attachments: e.detail.attachments || location.attachments || [],
+						trails: e.detail.trails || location.trails || [],
+						visits: e.detail.visits || location.visits || []
+					};
+					// So that close() tells the parent.
+					didSave = true;
+					// A visit being filled in on the other tab is not lost with it: that is asked about.
+					if (isEditMode) requestClose();
+					else setStep('media');
+				}}
+			/>
 		</div>
-
-		<div class="flex-1 min-h-0 overflow-hidden [&>*]:h-full [&>*]:min-h-0">
-			{#if steps[0].selected && !isEditMode}
-				<!-- Main Content -->
-				<LocationQuickStart
-					googleEnabled={googleMapsEnabled}
-					collectionId={collection?.id || null}
-					itineraryDate={storedInitialVisitDate}
-					itineraryLabel={itineraryDayLabel}
-					basemapType={normalizeBasemapType(user?.map_style)}
-					on:addDetails={(e) => {
-						applyQuickStartPrefill(e.detail.prefill);
-						setStep(1);
-					}}
-					on:manual={() => {
-						setStep(1);
-					}}
-					on:quickAdded={(e) => {
-						location = e.detail.location;
-						pendingGooglePhotoUrls = [];
-						didSave = true;
-						dispatch('quickAddCreated', {
-							location: e.detail.location,
-							itineraryItem: e.detail.itineraryItem || null,
-							itineraryDate: e.detail.itineraryDate || null
-						});
-						close();
-					}}
-					on:quickAddedEdit={(e) => {
-						location = e.detail.location;
-						pendingGooglePhotoUrls = [];
-						didSave = true;
-						setStep(1);
-					}}
-					on:quickAddedDone={(e) => {
-						location = e.detail.location;
-						pendingGooglePhotoUrls = [];
-						didSave = true;
-						close();
-					}}
-					on:cancel={() => close()}
-				/>
-			{/if}
-			{#if steps[1].selected}
-				<LocationDetails
-					currentUser={user}
-					initialLocation={location}
-					{collection}
-					bind:editingLocation={location}
-					on:back={handleDetailsBack}
-					on:save={async (e) => {
-						location = {
-							...location,
-							...e.detail,
-							tags: e.detail.tags || location.tags || [],
-							images: e.detail.images || location.images || [],
-							attachments: e.detail.attachments || location.attachments || [],
-							trails: e.detail.trails || location.trails || [],
-							visits: e.detail.visits || location.visits || []
-						};
-
-						// Mark that a save occurred so close() will notify parent
-						didSave = true;
-
-						if (location.id) {
-							setStep(2);
-						} else {
-							// Stay on details if save failed (no ID returned)
-							setStep(1);
-						}
-					}}
-				/>
-			{/if}
-			{#if steps[2].selected}
-				<LocationMedia
-					bind:images={location.images}
-					bind:attachments={location.attachments}
-					bind:trails={location.trails}
-					bind:pendingGooglePhotoUrls
-					itemName={location.name}
-					userIsOwner={user?.uuid === location.user?.uuid}
-					on:back={() => setStep(1)}
-					itemId={location.id}
-					on:next={() => setStep(3)}
-					measurementSystem={user?.measurement_system || 'metric'}
-					defaultDate={immichDefaultDate}
-				/>
-			{/if}
-			{#if steps[3].selected}
-				<LocationVisits
-					bind:visits={location.visits}
-					bind:trails={location.trails}
-					objectId={location.id}
-					on:back={() => setStep(2)}
-					on:close={() => close()}
-					on:visitAdded={() => {
-						didSave = true;
-					}}
-					on:visitRemoved={() => {
-						didSave = true;
-					}}
-					measurementSystem={user?.measurement_system || 'metric'}
-					{collection}
-					initialVisitDate={storedInitialVisitDate}
-				/>
-			{/if}
+	{/if}
+	{#if step === 'media'}
+		<MediaStep
+			bind:images={location.images}
+			bind:attachments={location.attachments}
+			bind:pendingGooglePhotoUrls
+			itemName={location.name}
+			itemId={location.id}
+			contentType="location"
+			defaultDate={immichDefaultDate}
+			showBack={!isEditMode}
+			doneLabel={isEditMode ? $t('adventures.done') : $t('adventures.continue')}
+			on:back={() => setStep('details')}
+			on:close={() => (isEditMode ? requestClose() : setStep('visits'))}
+		>
+			<LocationTrails
+				bind:trails={location.trails}
+				locationId={location.id}
+				userIsOwner={user?.uuid === location.user?.uuid}
+				measurementSystem={user?.measurement_system || 'metric'}
+			/>
+		</MediaStep>
+	{/if}
+	{#if keepVisits}
+		<div class={step === 'visits' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
+			<LocationVisits
+				bind:this={visitsStep}
+				bind:visits={location.visits}
+				bind:trails={location.trails}
+				objectId={location.id}
+				ownerUuid={location.user?.uuid ?? user?.uuid ?? null}
+				showBack={!isEditMode}
+				on:back={() => setStep('media')}
+				on:close={async () => {
+					await rereading;
+					requestClose();
+				}}
+				on:visitAdded={visitsChanged}
+				on:visitRemoved={visitsChanged}
+				on:photosChanged={() => void reread()}
+				measurementSystem={user?.measurement_system || 'metric'}
+				{collection}
+			/>
 		</div>
-	</div>
-</dialog>
-
-<style>
-	.location-modal-box {
-		width: 100%;
-		max-width: 100%;
-		height: 100dvh;
-		max-height: 100dvh;
-	}
-
-	@media (min-width: 768px) {
-		.location-modal-box {
-			width: min(96vw, 72rem);
-			max-width: 72rem;
-			height: min(90dvh, 56rem);
-			max-height: 90dvh;
-		}
-	}
-</style>
+	{/if}
+</AppDialog>

@@ -1,0 +1,56 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { t, locale } from 'svelte-i18n';
+	import { intlLocale } from '#lib/i18n-locales.js';
+	import type { Job } from '#lib/jobs.js';
+
+	let exports = $state<Job[]>([]);
+
+	onMount(async () => {
+		try {
+			const res = await fetch('/api/jobs/');
+			if (!res.ok) return;
+			const jobs = (await res.json()) as Job[];
+			// The server sends a download link only while the file can still be downloaded.
+			exports = jobs.filter((job) => job.download_url);
+		} catch {
+			// The list is a convenience: without it the page works as before.
+		}
+	});
+
+	function day(value: string) {
+		return new Date(value).toLocaleDateString(intlLocale($locale), {
+			month: 'short',
+			day: 'numeric',
+			hour: 'numeric',
+			minute: '2-digit'
+		});
+	}
+</script>
+
+{#if exports.length > 0}
+	<div class="mt-6 border-t border-base-300 pt-4">
+		<h3 class="font-semibold mb-1">{$t('jobs.recent_exports')}</h3>
+		<p class="text-sm text-base-content/70 mb-3">{$t('jobs.recent_exports_desc')}</p>
+		<ul class="divide-y divide-base-300">
+			{#each exports as job (job.id)}
+				<li class="flex items-center justify-between gap-3 py-2">
+					<div class="min-w-0">
+						<p class="truncate text-sm font-medium">
+							{job.filename || $t(`jobs.kind_${job.kind}`)}
+						</p>
+						<p class="text-xs text-base-content/70">
+							{$t(`jobs.kind_${job.kind}`)}
+							{#if job.expires_at}
+								· {$t('jobs.expires_on', { values: { date: day(job.expires_at) } })}
+							{/if}
+						</p>
+					</div>
+					<a class="btn btn-sm btn-outline" href={job.download_url} download={job.filename}>
+						{$t('jobs.download')}
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</div>
+{/if}

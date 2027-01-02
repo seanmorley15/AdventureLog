@@ -51,12 +51,44 @@ def send_mention_email_task(comment_id, user_id, page_url=None):
     """E-mail one member a comment mentioned. A mail server that is down is retried."""
     from adventures.models import CollectionComment
     from adventures.services.discussion import send_mention_email
+    from adventures.services.notifications import wants_trip_emails
 
     comment = CollectionComment.objects.select_related('collection').filter(pk=comment_id).first()
     user = get_user_model().objects.filter(pk=user_id).first()
-    if comment is None or user is None:
-        return  # deleted since it was queued
+    if comment is None or user is None or not wants_trip_emails(user):
+        return  # deleted since it was queued, or they turned these e-mails off
     send_mention_email(comment, user, page_url, fail_silently=False)
+
+
+@app.task(
+    name='adventures.send_traveler_added_email',
+    queue='default',
+    priority=SMALL_TASK_PRIORITY,
+    retry=RetryStrategy(max_attempts=5, wait=60, linear_wait=60, retry_exceptions={SMTPException, OSError}),
+)
+def send_traveler_added_email_task(notification_id, page_url=None, repeat_key=None):
+    """
+    E-mail someone that they were added to a visit, once the mark can no longer be undone (it is
+    queued with ``MARK_VISITED_UNDO_SECONDS`` to wait), unless the same person e-mailed them about
+    the same trip within the hour (``repeat_key``, ``first_in_the_hour``). A mail server that is
+    down is retried.
+    """
+    from adventures.models import Notification, Visit
+    from adventures.services import notifications
+
+    note = Notification.objects.select_related('user').filter(pk=notification_id).first()
+    if note is None or not notifications.wants_trip_emails(note.user):
+        return  # deleted since it was queued, or they turned these e-mails off
+    ids = note.data.get('visit_ids') or [note.data.get('visit_id')]
+    if not Visit.objects.filter(pk__in=[pk for pk in ids if pk], travelers=note.user).exists():
+        return  # undone, deleted, or they are on none of its visits any more
+    if not notifications.first_in_the_hour(repeat_key):
+        return  # told about this trip within the hour
+    try:
+        notifications.send_traveler_added_email(note, page_url, fail_silently=False)
+    except Exception:
+        notifications.forget_sent(repeat_key)
+        raise
 
 
 @app.task(
@@ -73,11 +105,45 @@ def delete_stored_file(model_label, field_name, name):
     model._meta.get_field(field_name).storage.delete(name)
 
 
+@app.task(
+    name='adventures.sync_auto_visited',
+    queue='default',
+    priority=SMALL_TASK_PRIORITY,
+    retry=RetryStrategy(max_attempts=3, wait=30),
+)
+def sync_auto_visited_task(user_id):
+    """
+    Make one person's visit-marked regions and cities follow their visits again (Q6), after a
+    visit, traveler or location changed. Queued by ``services.visited.queue_visited_sync``.
+    """
+    from adventures.services.visited import sync_auto_visited
+
+    sync_auto_visited(user_id)
+
+
+@app.task(
+    name='adventures.fix_former_member_locations',
+    queue='default',
+    retry=RetryStrategy(max_attempts=3, wait=60),
+)
+def fix_former_member_locations_task():
+    """
+    The one-time Q33 fix, queued by migration 0107 when a collection holds a location owned by
+    someone who is neither its owner nor a member. Runs with the fully migrated schema; safe to repeat.
+    """
+    from adventures.services.hand_over import fix_former_member_locations
+
+    fix_former_member_locations()
+
+
 # Replaces the nightly cron job. `lock` keeps two runs from overlapping; `queueing_lock` keeps one waiting.
 @app.periodic(cron='0 0 * * *')
 @app.task(name='adventures.sync_visited_regions', queueing_lock='adventures.sync_visited_regions', lock='adventures.sync_visited_regions')
 def sync_visited_regions_nightly(timestamp):
-    """Midnight UTC: mark the regions and cities of every user's visited places as visited."""
+    """
+    Midnight UTC: make every user's visit-marked regions and cities follow their visits. Visits
+    that started today count from now, and anything a change missed is caught up.
+    """
     call_command('sync_visited_regions')
 
 
@@ -112,17 +178,14 @@ def collection_archive_export(job):
 @job_task('collection_pdf')
 def collection_pdf_export(job):
     """A Trip Book for a trip, a Field Guide for a folder."""
-    from adventures.services.exports.pdf import (
-        PdfOptions,
-        build_collection_pdf,
-        get_collection_for_pdf,
-        pdf_filename_for_collection,
-    )
+    from adventures.services.exports.pdf import collection_pdf_for
 
-    collection = get_collection_for_pdf(job.params['collection_id'])
-    options = PdfOptions.from_params(job.params.get('options'), user=job.user, collection=collection)
-    pdf = build_collection_pdf(collection, story=bool(job.params.get('story')), options=options)
-    save_result_file(job, pdf, pdf_filename_for_collection(collection), 'application/pdf')
+    # ``get``: a job queued before an upgrade has no ``guest``.
+    pdf, filename = collection_pdf_for(
+        job.user, job.params['collection_id'], params=job.params.get('options'),
+        story=bool(job.params.get('story')), guest=bool(job.params.get('guest')),
+    )
+    save_result_file(job, pdf, filename, 'application/pdf')
 
 
 @job_task('account_restore', needs_input=True)

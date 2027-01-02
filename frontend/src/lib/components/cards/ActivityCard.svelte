@@ -4,9 +4,9 @@
 	import {
 		getActivityColor,
 		getActivityIcon,
+		getActivityLabel,
 		getDistance,
-		getElevation,
-		SPORT_TYPE_CHOICES
+		getElevation
 	} from '#lib';
 	import { dateFormatFromUser } from '#lib/dateFormat.js';
 	import { formatDateInTimezone } from '#lib/dateUtils.js';
@@ -49,10 +49,7 @@
 	const imperial = $derived(measurementSystem === 'imperial');
 	const elevationUnit = $derived(imperial ? 'ft' : 'm');
 	const trail = $derived(activity.trail ? trails.find((item) => item.id === activity.trail) : null);
-	const sportLabel = $derived(
-		SPORT_TYPE_CHOICES.find((choice) => choice.key === activity.sport_type)?.label ??
-			activity.sport_type
-	);
+	const sportLabel = $derived(getActivityLabel(activity.sport_type));
 	const profile = $derived(elevationProfile(activity.geojson));
 
 	const duration = (value: string | null) => formatDuration(parseDuration(value));
@@ -62,7 +59,7 @@
 		`${getElevation(measurementSystem, meters)}${elevationUnit}`;
 </script>
 
-<div class="rounded-lg border border-base-300/50 bg-base-200/50 p-4">
+<div class="rounded-lg border border-base-300 bg-base-200/50 p-4">
 	<div class="mb-3 flex items-start justify-between">
 		<div class="min-w-0 flex-1">
 			<div class="mb-2 flex items-center gap-2">
@@ -81,7 +78,7 @@
 		</div>
 
 		{#if !readOnly}
-			<div class="ml-2 flex gap-1">
+			<div class="ms-2 flex gap-1">
 				{#if onEdit}
 					<button
 						type="button"
@@ -133,7 +130,7 @@
 		{/if}
 		{#if activity.average_speed}
 			<div class="rounded-sm bg-base-100/50 p-2 text-center">
-				<div class="text-lg font-bold text-accent">{speed(activity.average_speed)}</div>
+				<div class="text-lg font-bold">{speed(activity.average_speed)}</div>
 				<div class="text-xs text-base-content/70">{$t('adventures.average_speed')}</div>
 			</div>
 		{/if}
@@ -141,7 +138,7 @@
 
 	<ElevationProfile {profile} {measurementSystem} class="mb-3" />
 
-	<div class="space-y-2 text-xs text-base-content/80">
+	<div class="space-y-2 text-xs text-base-content/70">
 		{#if activity.elapsed_time || activity.rest_time}
 			<div class="flex items-center gap-1">
 				<ClockIcon class="h-3 w-3" />
@@ -220,7 +217,7 @@
 		{/if}
 
 		{#if activity.start_date}
-			<div class="border-t border-base-300/50 pt-2">
+			<div class="border-t border-base-300 pt-2">
 				<div>
 					{$t('activities.started')}: {formatDateInTimezone(
 						activity.start_date,
@@ -229,7 +226,7 @@
 					)}
 				</div>
 				{#if activity.timezone}
-					<div class="text-xs text-base-content/60">
+					<div class="text-xs text-base-content/70">
 						{$t('adventures.timezone')}: {activity.timezone}
 					</div>
 				{/if}
@@ -237,7 +234,7 @@
 		{/if}
 
 		{#if activity.gpx_file}
-			<div class="flex items-center gap-1 border-t border-base-300/50 pt-2">
+			<div class="flex items-center gap-1 border-t border-base-300 pt-2">
 				<FileIcon class="h-3 w-3" />
 				<a href={activity.gpx_file} target="_blank" class="link link-primary text-xs">
 					{$t('adventures.view_gpx')}

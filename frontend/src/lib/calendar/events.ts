@@ -3,7 +3,6 @@ import type {
 	CalendarDisplayEvent,
 	CalendarEventFilters,
 	CalendarEventType,
-	CalendarStats,
 	CalendarTimezoneMode
 } from './types';
 import { formatAllDayDate } from '#lib/dateUtils.js';
@@ -24,7 +23,7 @@ import {
 	findObject,
 	placementRange,
 	placementType,
-	recordedVisitId
+	hasVisitOnPlacementDays
 } from '#lib/collections/plan.js';
 
 export const CALENDAR_EVENT_COLORS: Record<CalendarEventType, string> = {
@@ -79,10 +78,20 @@ export function getLodgingCalendarEndDate(stay: Lodging): string | null {
 	return checkOutDate.toISOString().split('T')[0];
 }
 
+/** ``end``, or ``start`` when there is no end or it falls before the start. */
+function laterOf(start: string, end: string | null | undefined, zone?: string | null): string {
+	if (!end) return start;
+	const opts = zone ? { zone } : {};
+	const startAt = DateTime.fromISO(start, opts);
+	const endAt = DateTime.fromISO(end, opts);
+	return startAt.isValid && endAt.isValid && endAt < startAt ? start : end;
+}
+
 export function buildEventTimes({
 	start,
 	end,
 	timezone,
+	endTimezone,
 	mode,
 	allDay,
 	userTimezone,
@@ -93,6 +102,8 @@ export function buildEventTimes({
 	start: string | null;
 	end: string | null;
 	timezone: string | null | undefined;
+	// A journey's arrival zone. In 'event' mode the end is read and shown on that clock.
+	endTimezone?: string | null;
 	mode: CalendarTimezoneMode;
 	allDay: boolean;
 	userTimezone: string;
@@ -104,6 +115,8 @@ export function buildEventTimes({
 
 	const eventTimezone = timezone || userTimezone;
 	const targetTimezone = mode === 'local' ? userTimezone : eventTimezone;
+	const eventEndTimezone = endTimezone || eventTimezone;
+	const endTargetTimezone = mode === 'local' ? userTimezone : eventEndTimezone;
 
 	if (allDay) {
 		const startDate = start.split('T')[0];
@@ -115,28 +128,40 @@ export function buildEventTimes({
 			start: startDate,
 			end: endDateObj.toISOString().split('T')[0],
 			formattedStart: formatAllDayDate(start, dateFormat),
+			formattedTime: undefined,
 			formattedEnd: formatAllDayDate(end || start, dateFormat),
 			timezoneUsed: targetTimezone,
 			timezoneLabel:
 				mode === 'local'
 					? `${timezoneLabelLocal} (${userTimezone})`
 					: `${timezoneLabelEvent} (${eventTimezone})`,
-			isAllDay: true
+			isAllDay: true,
+			gridTimeText: undefined
 		};
 	}
 
 	const startDateTime = DateTime.fromISO(start, { zone: eventTimezone });
-	const endDateTime = DateTime.fromISO(end || start, { zone: eventTimezone });
+	const endDateTime = DateTime.fromISO(end || start, { zone: eventEndTimezone });
 	if (!startDateTime.isValid || !endDateTime.isValid) return null;
 
 	const startConverted = startDateTime.setZone(targetTimezone);
-	const endConverted = endDateTime.setZone(targetTimezone);
+	// The grid draws both ends on the start's clock, so the block keeps its true length; the
+	// arrival is told on its own clock.
+	const endOnGrid = endDateTime.setZone(targetTimezone);
+	const endConverted = endDateTime.setZone(endTargetTimezone);
 
 	return {
 		start: startConverted.toISO() || start,
-		end: endConverted.toISO() || end || start,
+		end: endOnGrid.toISO() || end || start,
 		formattedStart: startConverted.toFormat('ccc, LLL d • t ZZZZ'),
+		formattedTime: startConverted.toFormat('t ZZZZ'),
 		formattedEnd: endConverted.toFormat('ccc, LLL d • t ZZZZ'),
+		// The block sits on the start's clock; when the end is told on another, the block's label says
+		// so instead of the grid's own "start - end" on one clock.
+		gridTimeText:
+			endTargetTimezone === targetTimezone
+				? undefined
+				: `${startConverted.toFormat('t')} – ${endConverted.toFormat('t ZZZZ')}`,
 		timezoneUsed: targetTimezone,
 		timezoneLabel:
 			mode === 'local'
@@ -160,6 +185,7 @@ export function apiEventToDisplayEvent(
 		start: event.start,
 		end: event.end,
 		timezone: event.timezone,
+		endTimezone: event.end_timezone,
 		mode,
 		allDay,
 		userTimezone,
@@ -190,7 +216,9 @@ export function apiEventToDisplayEvent(
 			timezoneMode: mode,
 			isAllDay: times.isAllDay,
 			formattedStart: times.formattedStart,
+			formattedTime: times.formattedTime,
 			formattedEnd: times.formattedEnd,
+			gridTimeText: times.gridTimeText,
 			location: event.location_label,
 			description: event.description,
 			url: event.url,
@@ -213,6 +241,43 @@ export function apiEventsToDisplayEvents(
 		.filter((event): event is CalendarDisplayEvent => event !== null);
 }
 
+/** A timed ISO string's wall clock without its offset (``Z`` or ``±hh:mm``); a date is unchanged. */
+function wallClock(value: string): string {
+	return value.includes('T') ? value.replace(/(Z|[+-]\d{2}:?\d{2})$/, '') : value;
+}
+
+/**
+ * Events as the calendar grid takes them. Each event's times are already on the clock it should
+ * be drawn in (the trip's, the event's own or the viewer's). The grid converts any time that has
+ * an offset to the device zone, so the offset is dropped and the wall clock is drawn as written.
+ */
+export function toWallClockEvents(events: CalendarDisplayEvent[]): CalendarDisplayEvent[] {
+	return events.map((event) => ({
+		...event,
+		start: wallClock(event.start),
+		end: wallClock(event.end)
+	}));
+}
+
+/**
+ * The day a trip calendar opens on: the first event inside the trip's dates, else the first event,
+ * else the trip's start. Each event is read on the clock it is drawn in (its own wall-clock date,
+ * ``toWallClockEvents``), not in the device zone, so a Tokyo trip opens on its own January.
+ */
+export function collectionCalendarInitialDate(
+	events: CalendarDisplayEvent[],
+	collection: { start_date?: string | null; end_date?: string | null }
+): string | null {
+	const days = events
+		.map((event) => event.start.slice(0, 10))
+		.filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day))
+		.sort();
+	const first = collection.start_date?.slice(0, 10) || null;
+	const last = collection.end_date?.slice(0, 10) || null;
+	const inTrip = days.find((day) => (!first || day >= first) && (!last || day <= last));
+	return inTrip ?? days[0] ?? first;
+}
+
 export function filterCalendarEvents(
 	events: CalendarDisplayEvent[],
 	filters: CalendarEventFilters
@@ -232,41 +297,46 @@ export function filterCalendarEvents(
 	});
 }
 
-export function computeCalendarStats(events: CalendarDisplayEvent[]): CalendarStats {
-	const now = DateTime.now();
-	const monthStart = now.startOf('month');
-	const monthEnd = now.endOf('month');
-
-	const byType = CALENDAR_EVENT_TYPES.reduce(
-		(acc, type) => {
-			acc[type] = 0;
-			return acc;
-		},
-		{} as Record<CalendarEventType, number>
-	);
-
-	let upcoming = 0;
-	let thisMonth = 0;
-
-	for (const event of events) {
-		const type = event.extendedProps.type;
-		byType[type] = (byType[type] || 0) + 1;
-
-		const start = DateTime.fromISO(event.start);
-		if (!start.isValid) continue;
-		if (start >= now.startOf('day')) upcoming += 1;
-		if (start >= monthStart && start <= monthEnd) thisMonth += 1;
-	}
-
-	return {
-		total: events.length,
-		byType,
-		upcoming,
-		thisMonth
-	};
+/** An event's first and last day, on the clock it is drawn in. */
+function eventDays(event: CalendarDisplayEvent): { first: string; last: string } {
+	const first = event.start.slice(0, 10);
+	// The grid takes the day after an all-day event as its end.
+	const last = event.extendedProps.isAllDay
+		? DateTime.fromISO(event.end.slice(0, 10)).minus({ days: 1 }).toISODate() || first
+		: event.end.slice(0, 10);
+	return { first, last: last < first ? first : last };
 }
 
-export function groupEventsByDay(events: CalendarDisplayEvent[]): Array<{
+/** Events with at least one day from `from` to `to`, both included. Without `to`, all that follow. */
+export function eventsBetween(
+	events: CalendarDisplayEvent[],
+	from: string,
+	to?: string
+): CalendarDisplayEvent[] {
+	return events.filter((event) => {
+		const { first, last } = eventDays(event);
+		return last >= from && (!to || first <= to);
+	});
+}
+
+/** The event to go to from an empty period: the first one after it, else the last one before it. */
+export function nearestEvent(
+	events: CalendarDisplayEvent[],
+	from: string,
+	to: string
+): { event: CalendarDisplayEvent; isNext: boolean } | null {
+	const byStart = events.toSorted((a, b) => a.start.localeCompare(b.start));
+	const next = byStart.find((event) => event.start.slice(0, 10) > to);
+	if (next) return { event: next, isNext: true };
+	const previous = byStart.findLast((event) => event.start.slice(0, 10) < from);
+	return previous ? { event: previous, isNext: false } : null;
+}
+
+/** Events by the day they start. With `from`, those already under way are on that day. */
+export function groupEventsByDay(
+	events: CalendarDisplayEvent[],
+	from = ''
+): Array<{
 	date: string;
 	label: string;
 	events: CalendarDisplayEvent[];
@@ -274,7 +344,8 @@ export function groupEventsByDay(events: CalendarDisplayEvent[]): Array<{
 	const groups = new Map<string, CalendarDisplayEvent[]>();
 
 	for (const event of events) {
-		const dayKey = event.start.split('T')[0];
+		const start = event.start.split('T')[0];
+		const dayKey = start < from ? from : start;
 		const existing = groups.get(dayKey) || [];
 		existing.push(event);
 		groups.set(dayKey, existing);
@@ -289,7 +360,50 @@ export function groupEventsByDay(events: CalendarDisplayEvent[]): Array<{
 		}));
 }
 
+/**
+ * The zone choices a collection calendar offers (#1458): the trip's zone when it has one, and the
+ * viewer's. "Event timezone" belongs to the main calendar.
+ */
+export function collectionTimezoneModes(collection: Pick<Collection, 'timezone'>) {
+	return (collection.timezone ? ['trip', 'local'] : ['local']) as CalendarTimezoneMode[];
+}
+
+/**
+ * The mode a collection calendar draws in. A choice made elsewhere ('event') becomes the trip's
+ * zone, and a trip without a zone falls back to the viewer's.
+ */
+export function resolveCollectionTimezoneMode(
+	mode: CalendarTimezoneMode,
+	collection: Pick<Collection, 'timezone'>
+): CalendarTimezoneMode {
+	if (mode === 'local' || !collection.timezone) return 'local';
+	return 'trip';
+}
+
 export function buildCollectionCalendarEvents(
+	collection: Collection,
+	mode: CalendarTimezoneMode,
+	userTimezone: string,
+	labels: { eventTimezone: string; localTimezone: string; tripTimezone?: string },
+	translate: (key: string) => string,
+	dateFormat?: DateFormatPreference
+): CalendarDisplayEvent[] {
+	const drawMode = resolveCollectionTimezoneMode(mode, collection);
+	if (drawMode !== 'trip') {
+		return collectionEvents(collection, 'local', userTimezone, labels, translate, dateFormat);
+	}
+	// Drawing in the trip's zone is drawing in "my" zone with the trip's zone standing in for mine.
+	const tripTimezone = collection.timezone as string;
+	const tripLabels = { ...labels, localTimezone: labels.tripTimezone || labels.eventTimezone };
+	return collectionEvents(collection, 'local', tripTimezone, tripLabels, translate, dateFormat).map(
+		(event) => ({
+			...event,
+			extendedProps: { ...event.extendedProps, timezoneMode: 'trip' as const }
+		})
+	);
+}
+
+function collectionEvents(
 	collection: Collection,
 	mode: CalendarTimezoneMode,
 	userTimezone: string,
@@ -335,6 +449,7 @@ export function buildCollectionCalendarEvents(
 					isAllDay: times.isAllDay,
 					formattedStart: times.formattedStart,
 					formattedEnd: times.formattedEnd,
+					formattedTime: times.formattedTime,
 					location: loc.location || '',
 					description: loc.description || '',
 					url: `/locations/${loc.id}`,
@@ -386,6 +501,7 @@ export function buildCollectionCalendarEvents(
 				isAllDay: times.isAllDay,
 				formattedStart: times.formattedStart,
 				formattedEnd: times.formattedEnd,
+				formattedTime: times.formattedTime,
 				location: route || transportation.description || '',
 				description: transportation.description || '',
 				route,
@@ -400,13 +516,16 @@ export function buildCollectionCalendarEvents(
 	(collection.lodging || []).forEach((stay: Lodging) => {
 		const start = stay.check_in || stay.check_out;
 		if (!start) return;
-		const calendarEnd = getLodgingCalendarEndDate(stay);
+		// A date-only stay (UTC midnight, no zone) covers its nights; any other runs from
+		// check-in to check-out on its own clock, as the server calendar draws it.
+		const allDay = !start.includes('T') || isAllDayEntry(start, stay.timezone);
+		const end = allDay ? getLodgingCalendarEndDate(stay) : laterOf(start, stay.check_out);
 		const times = buildEventTimes({
 			start,
-			end: calendarEnd || start,
+			end: end || start,
 			timezone: stay.timezone,
 			mode,
-			allDay: true,
+			allDay,
 			userTimezone,
 			timezoneLabelEvent: labels.eventTimezone,
 			timezoneLabelLocal: labels.localTimezone,
@@ -430,9 +549,10 @@ export function buildCollectionCalendarEvents(
 				timezoneUsed: times.timezoneUsed,
 				timezoneLabel: times.timezoneLabel,
 				timezoneMode: mode,
-				isAllDay: true,
+				isAllDay: times.isAllDay,
 				formattedStart: times.formattedStart,
 				formattedEnd: times.formattedEnd,
+				formattedTime: times.formattedTime,
 				checkoutDate: stay.check_out || null,
 				location: stay.location || '',
 				description: stay.description || '',
@@ -477,19 +597,23 @@ function itineraryEvent(
 	const obj = findObject(collection, type, item.object_id);
 	if (!obj) return null;
 
-	if (type === 'location' && recordedVisitId(collection, item)) return null;
+	if (type === 'location' && hasVisitOnPlacementDays(collection, item)) return null;
 	if (type === 'lodging' && ((obj as Lodging).check_in || (obj as Lodging).check_out)) return null;
 	if (type === 'transportation' && (obj as Transportation).date) return null;
 
 	// Stays and journeys are day-long; a planned time belongs to stops, notes and checklists.
-	const timed =
-		Boolean(item.start_time && item.start_datetime) &&
-		type !== 'lodging' &&
-		type !== 'transportation';
+	// It is a clock time on the placement's day, in the stop's zone or the trip's (#1431).
+	const timed = Boolean(item.start_time) && type !== 'lodging' && type !== 'transportation';
 	const timezone = item.timezone || collection.timezone;
+	const startAt = timed ? `${range.start}T${item.start_time}` : range.start;
+	const endAt = timed
+		? item.end_time
+			? laterOf(startAt, `${range.end}T${item.end_time}`, timezone)
+			: startAt
+		: range.end;
 	const times = buildEventTimes({
-		start: timed ? item.start_datetime : range.start,
-		end: timed ? item.end_datetime || item.start_datetime : range.end,
+		start: startAt,
+		end: endAt,
 		timezone: timed ? timezone : null,
 		mode,
 		allDay: !timed,
@@ -508,6 +632,7 @@ function itineraryEvent(
 		isAllDay: times.isAllDay,
 		formattedStart: times.formattedStart,
 		formattedEnd: times.formattedEnd,
+		formattedTime: times.formattedTime,
 		resourceId: String(obj.id),
 		collectionId: collection.id,
 		collectionName: collection.name

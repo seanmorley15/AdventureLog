@@ -5,12 +5,10 @@ social sign-in). Accounts that existed when the rule came in keep their email as
 ``legacy_email_login`` and are not locked out.
 """
 
-import importlib
 
 from allauth.account.models import EmailAddress
 from allauth.core import context
 from allauth.socialaccount.models import SocialAccount, SocialApp, SocialLogin
-from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.sites.models import Site
 from django.test import RequestFactory, TestCase
@@ -69,6 +67,31 @@ class SocialEmailAuthenticationTests(TestCase):
         self.assertIsNone(user.legacy_email_login)
 
 
+class OpenIDConnectClaimTests(TestCase):
+    """The provider's ``email_verified`` claim, which allauth keeps as it was sent."""
+
+    def _signs_in(self, claim):
+        app = SocialApp.objects.create(
+            provider='openid_connect', provider_id=f'idp-{claim!r}', name='IdP', client_id='id', secret='secret',
+            settings={'server_url': 'https://idp.example.com'},
+        )
+        app.sites.add(Site.objects.get_current())
+        request = RequestFactory().get('/')
+        with context.request_context(request):
+            login = app.get_provider(request).sociallogin_from_response(
+                request, {'sub': '42', 'email': VICTIM_EMAIL, 'email_verified': claim}
+            )
+            login.lookup()
+        return login.is_existing
+
+    def test_only_a_true_claim_signs_into_an_existing_account(self):
+        owner = User.objects.create_user('owner', VICTIM_EMAIL, 'owner-password-1')
+        EmailAddress.objects.create(user=owner, email=VICTIM_EMAIL, verified=True, primary=True)
+
+        self.assertEqual([self._signs_in(claim) for claim in (True, 'true')], [True, True])
+        self.assertEqual([self._signs_in(claim) for claim in (False, 'false', '0', 'no', None)], [False] * 5)
+
+
 class LegacyEmailLoginTests(SocialEmailAuthenticationTests):
     """Accounts from before the rule keep signing in by their email, and only by that one."""
 
@@ -100,17 +123,3 @@ class LegacyEmailLoginTests(SocialEmailAuthenticationTests):
         login = self._lookup()
 
         self.assertFalse(login.is_existing)
-
-
-class GrandfatherMigrationTests(TestCase):
-    def test_existing_emails_are_copied_lowercased(self):
-        with_email = User.objects.create_user('a', 'Mixed@Example.COM', 'a-password-12')
-        without_email = User.objects.create_user('b', None, 'b-password-12')
-        migration = importlib.import_module('users.migrations.0015_customuser_legacy_email_login')
-
-        migration.grandfather_existing_emails(apps, None)
-
-        with_email.refresh_from_db()
-        without_email.refresh_from_db()
-        self.assertEqual(with_email.legacy_email_login, 'mixed@example.com')
-        self.assertIsNone(without_email.legacy_email_login)

@@ -1,18 +1,20 @@
 import { redirect } from '@sveltejs/kit';
 import { djangoBrowserFetch, requireCsrf, setSessionFromResponse } from '#lib/index.server.js';
+import { authScene } from '#lib/server/auth-scene.js';
 import type { PageServerLoad } from './$types';
 
 export const load = (async (event) => {
+	const scene = authScene(event.cookies);
 	const key = event.params.key;
 	if (!key) {
-		return { verified: false };
+		return { verified: false, scene };
 	}
 
 	let csrfToken: string;
 	try {
 		csrfToken = await requireCsrf();
 	} catch {
-		return { verified: false };
+		return { verified: false, scene };
 	}
 
 	const verifyFetch = await djangoBrowserFetch(event, '/api/auth/browser/v1/auth/email/verify', {
@@ -30,7 +32,7 @@ export const load = (async (event) => {
 	}
 
 	if (verifyFetch.status === 401) {
-		return { verified: true };
+		return { verified: true, scene };
 	}
 
 	try {
@@ -40,5 +42,5 @@ export const load = (async (event) => {
 		console.error('Failed to verify email');
 	}
 
-	return { verified: false };
+	return { verified: false, scene };
 }) satisfies PageServerLoad;

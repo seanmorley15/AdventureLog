@@ -1,6 +1,6 @@
 #!/bin/bash
 # AdventureLog Installer & Manager
-# (c) 2023-2026 Sean Morley — https://adventurelog.app — GPL-3.0
+# (c) 2023-2027 Sean Morley — https://adventurelog.app — GPL-3.0
 #
 # Usage:
 #   curl -sSL https://get.adventurelog.app | bash

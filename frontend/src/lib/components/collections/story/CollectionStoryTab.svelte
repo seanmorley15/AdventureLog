@@ -9,6 +9,7 @@
 	import LockOutline from '~icons/mdi/lock-outline';
 	import Earth from '~icons/mdi/earth';
 	import LinkVariant from '~icons/mdi/link-variant';
+	import { readCollection } from '#lib/collections/load.js';
 	import ContentCopy from '~icons/mdi/content-copy';
 	import OpenInNew from '~icons/mdi/open-in-new';
 	import Tune from '~icons/mdi/tune-variant';
@@ -46,17 +47,14 @@
 
 	$effect(() => {
 		void reloadKey;
-		const controller = new AbortController();
+		let replaced = false;
 		failed = false;
-		fetch(`/api/collections/${collection.id}/?as=story`, { signal: controller.signal })
-			.then(async (res) => {
-				if (!res.ok) throw new Error(String(res.status));
-				story = (await res.json()) as Collection;
-			})
-			.catch((error) => {
-				if (error?.name !== 'AbortError') failed = true;
-			});
-		return () => controller.abort();
+		void readCollection(collection.id, { as: 'story' }).then((read) => {
+			if (replaced) return;
+			if (read) story = read;
+			else failed = true;
+		});
+		return () => (replaced = true);
 	});
 
 	async function copyLink() {
@@ -80,7 +78,7 @@
 	>
 		{#if visibility === 'private'}
 			<LockOutline class="h-5 w-5 shrink-0" />
-			<div class="min-w-0 flex-1">
+			<div class="min-w-0 flex-1 max-sm:basis-[calc(100%-2rem)]">
 				<p class="font-semibold">{$t('story.tab_private_title')}</p>
 				<p class="text-sm text-base-content/70">
 					{isOwner ? $t('story.tab_private_owner') : $t('story.tab_private_member')}
@@ -98,7 +96,7 @@
 			{:else}
 				<LinkVariant class="h-5 w-5 shrink-0 text-success" />
 			{/if}
-			<div class="min-w-0 flex-1">
+			<div class="min-w-0 flex-1 max-sm:basis-[calc(100%-2rem)]">
 				<p class="font-semibold">{$t(`share.story_is_live_${visibility}`)}</p>
 				{#if hidden.length}
 					<p class="truncate text-sm text-base-content/70">
@@ -126,12 +124,12 @@
 	</div>
 
 	<div
-		class="min-h-0 flex-1 overflow-hidden rounded-2xl border border-base-300/70 bg-base-100 shadow-sm"
+		class="min-h-0 flex-1 overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm"
 	>
 		{#if story}
 			<CollectionStory collection={story} {dateFormat} {shareUrl} embedded />
 		{:else if failed}
-			<p class="p-10 text-center text-base-content/60">{$t('story.load_failed')}</p>
+			<p class="p-10 text-center text-base-content/70">{$t('story.load_failed')}</p>
 		{:else}
 			<div class="flex justify-center p-16">
 				<span class="loading loading-spinner loading-lg"></span>

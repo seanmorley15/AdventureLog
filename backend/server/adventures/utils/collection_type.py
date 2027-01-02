@@ -9,7 +9,9 @@ succeeds: a collection without ``visibility`` is public only if it was
 ``is_public``, and its story groups are off.
 """
 
-from datetime import date
+from django.db.models import Case, DateField, Value, When
+
+from core.timezones import viewer_timezone
 
 TYPE_SCHEMA = 2
 DAY_PLAN_SCHEMA = 3
@@ -108,13 +110,43 @@ def backup_has_comments(backup_schema):
     return schema is not None and schema >= COMMENTS_SCHEMA
 
 
+def collection_today(collection, now=None):
+    """Today's date where the trip happens. A trip with no time zone uses the viewer's, else UTC."""
+    from adventures.services.visited import today_in
+
+    return today_in(collection.timezone or viewer_timezone(), now)
+
+
+def with_trip_today(queryset):
+    """Annotate each collection with ``trip_today``, its ``collection_today``, to compare dates with."""
+    from adventures.services.visited import today_in
+
+    # Zones are resolved here because the database may not know every name Python does.
+    zones_by_day = {}
+    for zone in queryset.order_by().values_list('timezone', flat=True).distinct():
+        if zone:
+            zones_by_day.setdefault(today_in(zone), []).append(zone)
+    return queryset.annotate(
+        trip_today=Case(
+            *[When(timezone__in=zones, then=Value(day)) for day, zones in zones_by_day.items()],
+            default=Value(today_in(viewer_timezone())),
+            output_field=DateField(),
+        )
+    )
+
+
 def collection_lifecycle_status(collection, today=None):
     """upcoming, in_progress, or completed. Null when either date is missing."""
     if not collection.start_date or not collection.end_date:
         return None
-    today = today or date.today()
+    today = today or collection_today(collection)
     if collection.start_date > today:
         return 'upcoming'
     if collection.end_date < today:
         return 'completed'
     return 'in_progress'
+
+
+def is_completed(collection, now=None):
+    """True once the trip's last day is behind it, in the trip's own time zone (``collection_lifecycle_status``)."""
+    return collection_lifecycle_status(collection, collection_today(collection, now)) == 'completed'

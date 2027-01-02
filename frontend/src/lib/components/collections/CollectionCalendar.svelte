@@ -1,11 +1,20 @@
 <script lang="ts">
-	import { DateTime } from 'luxon';
 	import { t } from 'svelte-i18n';
 	import type { Collection } from '#lib/types.js';
 	import type { DateFormatPreference } from '#lib/dateFormat.js';
 	import CalendarComponent from '#lib/components/calendar/Calendar.svelte';
+	import CalendarAgenda from '#lib/components/calendar/CalendarAgenda.svelte';
+	import Tabs from '#lib/components/shared/Tabs.svelte';
+	import ViewAgenda from '~icons/mdi/view-agenda';
+	import ViewModule from '~icons/mdi/view-module';
+	import ViewWeek from '~icons/mdi/view-week';
 	import EventDetailsModal from '#lib/components/calendar/EventDetailsModal.svelte';
-	import { buildCollectionCalendarEvents } from '#lib/calendar/events.js';
+	import {
+		buildCollectionCalendarEvents,
+		collectionCalendarInitialDate,
+		collectionTimezoneModes,
+		resolveCollectionTimezoneMode
+	} from '#lib/calendar/events.js';
 	import type { CalendarDisplayEvent, CalendarTimezoneMode } from '#lib/calendar/types.js';
 	import CalendarIcon from '~icons/mdi/calendar';
 
@@ -17,13 +26,19 @@
 	let { collection, dateFormat }: Props = $props();
 
 	const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-	let timezoneMode = $state<CalendarTimezoneMode>('event');
+	// "Trip timezone" draws every event in the trip's zone; a trip without one has only "My timezone".
+	let chosenMode = $state<CalendarTimezoneMode>('trip');
+	const timezoneMode = $derived(resolveCollectionTimezoneMode(chosenMode, collection));
+	const timezoneModes = $derived(collectionTimezoneModes(collection));
 	let selectedEvent = $state<CalendarDisplayEvent | null>(null);
 	let showEvent = $state(false);
+	// A month's columns are too narrow for names on a phone, which starts with the list of days.
+	let view = $state(window.matchMedia('(max-width: 639px)').matches ? 'agenda' : 'dayGridMonth');
 
 	const labels = $derived({
 		eventTimezone: $t('collections.event_timezone'),
-		localTimezone: $t('collections.local_timezone')
+		localTimezone: $t('collections.local_timezone'),
+		tripTimezone: $t('calendar.trip_timezone')
 	});
 	const events = $derived(
 		buildCollectionCalendarEvents(
@@ -35,23 +50,7 @@
 			dateFormat
 		)
 	);
-	const initialDate = $derived.by(() => {
-		if (!events.length) return null;
-
-		const rangeStart = collection.start_date ? DateTime.fromISO(collection.start_date) : null;
-		const rangeEnd = collection.end_date ? DateTime.fromISO(collection.end_date) : null;
-		const valid = events
-			.map((event) => ({ date: DateTime.fromISO(event.start), event }))
-			.filter(({ date }) => date.isValid)
-			.sort((a, b) => a.date.toMillis() - b.date.toMillis());
-		const inRange = valid.filter(({ date }) => {
-			if (rangeStart?.isValid && date < rangeStart.startOf('day')) return false;
-			if (rangeEnd?.isValid && date > rangeEnd.endOf('day')) return false;
-			return true;
-		});
-
-		return (inRange[0] || valid[0])?.date.toISODate() || null;
-	});
+	const initialDate = $derived(collectionCalendarInitialDate(events, collection));
 
 	function openEvent(event: CalendarDisplayEvent) {
 		selectedEvent = event;
@@ -65,49 +64,77 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col">
-	<section class="card flex h-full min-h-0 flex-col bg-base-200 shadow-xl">
+	<section class="card flex h-full min-h-0 flex-col border border-base-300 bg-base-200">
 		<div class="card-body flex min-h-0 flex-1 flex-col gap-3 p-3 sm:p-4">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex min-w-0 items-center gap-2">
-					<CalendarIcon class="h-5 w-5 shrink-0 text-primary" />
+					<CalendarIcon class="icon-tile text-primary" />
 					<h3 class="text-lg font-bold">{$t('navbar.calendar')}</h3>
 					<span class="badge badge-ghost badge-sm">
 						{events.length}
 						{$t('collections.events')}
 					</span>
 				</div>
+				<Tabs
+					label={$t('navbar.calendar')}
+					tabs={[
+						{ id: 'dayGridMonth', label: $t('calendar.month'), icon: ViewModule },
+						{ id: 'timeGridWeek', label: $t('calendar.week'), icon: ViewWeek },
+						{ id: 'agenda', label: $t('calendar.agenda'), icon: ViewAgenda }
+					]}
+					value={view}
+					onChange={(next) => (view = next)}
+				/>
 				<div class="join">
-					<button
-						type="button"
-						class="btn join-item btn-xs sm:btn-sm"
-						class:btn-active={timezoneMode === 'event'}
-						onclick={() => (timezoneMode = 'event')}
-					>
-						{$t('collections.event_timezone')}
-					</button>
+					{#if timezoneModes.includes('trip')}
+						<button
+							type="button"
+							class="btn join-item btn-xs sm:btn-sm"
+							class:btn-active={timezoneMode === 'trip'}
+							title={$t('calendar.trip_timezone_desc', {
+								values: { timezone: collection.timezone }
+							})}
+							onclick={() => (chosenMode = 'trip')}
+						>
+							{$t('calendar.trip_timezone')}
+						</button>
+					{/if}
 					<button
 						type="button"
 						class="btn join-item btn-xs sm:btn-sm"
 						class:btn-active={timezoneMode === 'local'}
-						onclick={() => (timezoneMode = 'local')}
+						title={userTimezone}
+						onclick={() => (chosenMode = 'local')}
 					>
 						{$t('collections.local_timezone')}
 					</button>
 				</div>
 			</div>
 
-			{#if events.length === 0}
-				<p class="text-sm text-base-content/60">{$t('collections.no_calendar_events')}</p>
+			{#if events.length === 0 && view !== 'agenda'}
+				<p class="text-sm text-base-content/70">{$t('collections.no_calendar_events')}</p>
 			{/if}
 
 			<div class="collection-calendar min-h-0 flex-1 overflow-y-auto rounded-xl bg-base-100">
-				<CalendarComponent
-					{events}
-					{initialDate}
-					height="auto"
-					bare={true}
-					on:eventClick={(e) => openEvent(e.detail)}
-				/>
+				{#if view === 'agenda'}
+					<div class="px-3 pb-4 sm:px-5">
+						<CalendarAgenda
+							{events}
+							showCollections={false}
+							emptyMessage={$t('collections.no_calendar_events')}
+							on:select={(e) => openEvent(e.detail)}
+						/>
+					</div>
+				{:else}
+					<CalendarComponent
+						{events}
+						{view}
+						{initialDate}
+						height="auto"
+						bare={true}
+						on:eventClick={(e) => openEvent(e.detail)}
+					/>
+				{/if}
 			</div>
 		</div>
 	</section>

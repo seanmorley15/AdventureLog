@@ -1,17 +1,15 @@
 """An email set on an account in the Django admin shows up in Settings -> Emails (#1179)."""
 
-from importlib import import_module
-
 from allauth.account.models import EmailAddress
-from django.apps import apps
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.contrib.sessions.models import Session
 from django.test import RequestFactory, TestCase
 
 from users.admin import CustomUserAdmin
 
 User = get_user_model()
-backfill = import_module('users.migrations.0018_backfill_email_addresses').backfill_email_addresses
 
 
 class AdminEmailRecordTests(TestCase):
@@ -68,19 +66,28 @@ class AdminEmailRecordTests(TestCase):
         self.assertFalse(EmailAddress.objects.filter(user=user).exists())
 
 
-class BackfillEmailRecordTests(TestCase):
-    def test_backfill_adds_records_only_where_none_exist(self):
-        missing = User.objects.create_user('missing', 'missing@example.com', 'password-12345')
-        recorded = User.objects.create_user('recorded', 'recorded@example.com', 'password-12345')
-        EmailAddress.objects.create(user=recorded, email='other@example.com', primary=True, verified=True)
-        no_email = User.objects.create_user('noemail', password='password-12345')
+class SessionAdminTests(TestCase):
+    """A session key signs in as its owner, so only superusers may see the sessions."""
 
-        backfill(apps, None)
+    def setUp(self):
+        self.url = '/admin/sessions/session/'
+        self.staff = User.objects.create_user('sess-staff', 'sess-staff@example.com', 'staff-password-1', is_staff=True)
+        self.staff.user_permissions.set(Permission.objects.filter(content_type__app_label='sessions'))
+        self.root = User.objects.create_superuser('sess-root', 'sess-root@example.com', 'root-password-1')
 
-        address = EmailAddress.objects.get(user=missing)
-        self.assertEqual(address.email, 'missing@example.com')
-        self.assertTrue(address.primary)
-        self.assertFalse(address.verified)
-        self.assertEqual(list(EmailAddress.objects.filter(user=recorded).values_list('email', flat=True)),
-                         ['other@example.com'])
-        self.assertFalse(EmailAddress.objects.filter(user=no_email).exists())
+    def test_staff_with_every_session_permission_are_refused(self):
+        self.client.force_login(self.staff)
+        key = self.client.session.session_key
+        for page in ('', f'{key}/change/', f'{key}/delete/'):
+            self.assertEqual(self.client.get(self.url + page).status_code, 403, page)
+
+    def test_a_superuser_can_list_and_end_a_session(self):
+        self.client.force_login(self.staff)
+        key = self.client.session.session_key
+        admin = self.client_class()
+        admin.force_login(self.root)
+
+        self.assertEqual(admin.get(self.url).status_code, 200)
+        self.assertEqual(admin.get(f'{self.url}{key}/change/').status_code, 200)
+        self.assertEqual(admin.post(f'{self.url}{key}/delete/', {'post': 'yes'}).status_code, 302)
+        self.assertFalse(Session.objects.filter(pk=key).exists())

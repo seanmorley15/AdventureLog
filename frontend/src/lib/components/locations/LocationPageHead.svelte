@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { t } from 'svelte-i18n';
+
 	interface ShareMeta {
 		title: string;
 		description: string;
@@ -15,7 +17,7 @@
 </script>
 
 <svelte:head>
-	<title>{name || 'Adventure'}</title>
+	<title>{name || $t('adventures.location')} · AdventureLog</title>
 	{#if shareMeta}
 		<meta name="description" content={shareMeta.description} />
 		<meta property="og:title" content={shareMeta.title} />

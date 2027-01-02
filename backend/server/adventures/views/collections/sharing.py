@@ -1,29 +1,40 @@
 from datetime import timezone as dt_timezone
+from django.db import transaction
 from django.db.models import Q
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied
 from django.utils import timezone
 from rest_framework import status
 from django.conf import settings
+from adventures.services import notifications, traveler_previews, travelers
 import logging
 from adventures.models import CollectionActivity, CollectionGuestLink, CollectionMember
-from adventures.services.activity_log import record_activity
-from adventures.models import Collection, CollectionInvite, Location
+from adventures.services.activity_log import actor_for, record_activity
+from adventures.models import Collection, CollectionInvite, Location, generate_share_secret
 from adventures.serializers import _build_profile_pic_url
+from adventures.views.mixins import preview_response, refuse_anonymous_preview
 from adventures.serializers import CollectionInviteSerializer, UltraSlimCollectionSerializer
+from adventures.access.audience import can_edit, is_member
 from adventures.serializers.sharing import (
+    AddTravelersPreviewSerializer,
+    AddTravelersSerializer,
     GuestLinkCreateSerializer,
     InviteCreateSerializer,
+    LeaveCollectionSerializer,
+    LeavePreviewSerializer,
+    MemberLeavePreviewSerializer,
     MemberRoleSerializer,
     ShareableUserSerializer,
     ShareableUsersQuerySerializer,
     SharingStateSerializer,
 )
 from core.exceptions import APIError
+from core.openapi import ValidationErrorSerializer
+from adventures.throttling import AddTravelersThrottle, SharingPreviewThrottle
 from core.parsing import as_uuid
 from core.serializers import validated
 from django.contrib.auth import get_user_model
@@ -31,7 +42,6 @@ from core.visibility import public_access_allowed, shareable_profiles_q
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
-
 
 
 def _sharing_state(collection, request):
@@ -64,7 +74,6 @@ def _sharing_state(collection, request):
         {
             'id': str(link.id),
             'token': link.token,
-            'role': link.role,
             'label': link.label,
             'expires_at': link.expires_at,
             'revoked_at': link.revoked_at,
@@ -96,6 +105,10 @@ def _sharing_state(collection, request):
 USER_PARAMETER = OpenApiParameter('user_uuid', OpenApiTypes.UUID, OpenApiParameter.PATH, description='The user\'s `uuid`.')
 LINK_PARAMETER = OpenApiParameter('link_id', OpenApiTypes.UUID, OpenApiParameter.PATH, description='The guest link id.')
 _DELETED = OpenApiResponse(description='Done. No body.')
+_ADDED_TRAVELERS = inline_serializer(
+    'AddedTravelers',
+    {'visits': serializers.IntegerField(), 'locations': serializers.IntegerField()},
+)
 
 
 class SharingActionsMixin:
@@ -154,6 +167,20 @@ class SharingActionsMixin:
             Location.objects.filter(id__in=ids).update(is_public=False, updated_at=timezone.now())
         return Response({'updated': len(ids), 'location_ids': [str(i) for i in ids]})
 
+    @extend_schema(tags=['Sharing'], request=None, responses=SharingStateSerializer)
+    @action(detail=True, methods=['post'], url_path='share-link/reset')
+    def reset_share_link(self, request, pk=None):
+        """
+        Reset the unlisted link
+
+        Owner only. Gives the story a new `?s=` secret, so the old unlisted link stops working
+        at once. Returns the updated sharing settings with the new `share_secret`.
+        """
+        collection = self._owned_collection(request, pk)
+        collection.share_secret = generate_share_secret()
+        collection.save(update_fields=['share_secret'])
+        return self._sharing_response(collection, request)
+
     # -- Invites -------------------------------------------------------------------------
 
     @extend_schema(tags=['Sharing'], request=InviteCreateSerializer, responses={201: SharingStateSerializer})
@@ -176,7 +203,8 @@ class SharingActionsMixin:
             raise APIError('This person is already a member.', code='conflict', status=status.HTTP_409_CONFLICT)
         if CollectionInvite.objects.filter(collection=collection, invited_user=user).exists():
             raise APIError('This person has already been invited.', code='conflict', status=status.HTTP_409_CONFLICT)
-        CollectionInvite.objects.create(collection=collection, invited_user=user, role=params['role'])
+        invite = CollectionInvite.objects.create(collection=collection, invited_user=user, role=params['role'])
+        notifications.collection_invited(invite)
         return self._sharing_response(collection, request, status.HTTP_201_CREATED)
 
     @extend_schema(tags=['Sharing'], parameters=[USER_PARAMETER], responses={204: _DELETED})
@@ -207,7 +235,8 @@ class SharingActionsMixin:
         """
         Accept an invitation
 
-        Joins the collection with the role you were invited with and returns it as a card.
+        Joins the collection with the role you were invited with and returns it as a card. The owner
+        gets an `invite_accepted` notification.
         """
         collection = self.get_object()
         invite = CollectionInvite.objects.filter(collection=collection, invited_user=request.user).first()
@@ -222,16 +251,22 @@ class SharingActionsMixin:
             username=request.user.username, role=invite.role,
         )
         invite.delete()
+        notifications.invite_answered(collection, request, accepted=True)
         return Response(UltraSlimCollectionSerializer(collection, context={'request': request}).data)
 
     @extend_schema(tags=['Sharing'], request=None, responses={204: _DELETED})
     @action(detail=True, methods=['post'], url_path='invitation/decline')
     def decline_invite(self, request, pk=None):
-        """Decline an invitation"""
+        """
+        Decline an invitation
+
+        The owner gets an `invite_declined` notification.
+        """
         collection = self.get_object()
         deleted, _ = CollectionInvite.objects.filter(collection=collection, invited_user=request.user).delete()
         if not deleted:
             raise NotFound('You have no invitation to this collection.')
+        notifications.invite_answered(collection, request, accepted=False)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
@@ -284,22 +319,42 @@ class SharingActionsMixin:
         description='Owner only. Also changes the role of an invite that has not been answered yet.',
     )
     @extend_schema(
-        methods=['DELETE'], tags=['Sharing'], parameters=[USER_PARAMETER], request=None, responses={204: _DELETED},
+        methods=['DELETE'], tags=['Sharing'], parameters=[USER_PARAMETER], request=None,
+        responses={204: _DELETED},
         summary='Remove a member',
-        description='Owner only. Places they created in the collection belong to the owner and stay.',
+        description=(
+            'Owner only. Places they created in the collection belong to the owner and stay. They keep '
+            'their history: each location in it they travelled to, do not own and reach through no other '
+            'collection is copied to their account with their visits, and they are taken off the original '
+            'visits. A visit they were the only traveler on is deleted, with what others added to it. Locations '
+            'they own stay theirs and leave the collection, which keeps its own copy of each (see `POST …/leave/`). '
+            'They get a `collection_member_removed` notification saying how many locations were copied. '
+            '`GET …/members/{user_uuid}/removal-preview/` says what that would be.'
+        ),
     )
     @action(detail=True, methods=['patch', 'delete'], url_path=r'members/(?P<user_uuid>[^/.]+)')
     def member(self, request, pk=None, user_uuid=None):
         collection = self._owned_collection(request, pk)
         user_uuid = as_uuid(user_uuid)
-        user = collection.shared_with.filter(uuid=user_uuid).first() if user_uuid else None
+        user = self._member_named(collection, user_uuid)
 
         if request.method == 'DELETE':
             if user is None:
                 raise NotFound('That person is not a member of this collection.')
-            collection.shared_with.remove(user)
-            collection.save()
-            record_activity(collection, request, CollectionActivity.Verb.MEMBER_REMOVED, username=user.username)
+            with transaction.atomic():
+                if not travelers.still_member_of([collection], user):
+                    # They left (or were removed) while this waited for the lock: already done.
+                    return Response(status=status.HTTP_204_NO_CONTENT)
+                # They never chose to go, so they always keep copies of where they travelled.
+                copied = travelers.release_member(collection, user, keep_copies=True)
+                collection.shared_with.remove(user)
+                # Only the timestamp: the hand-over may have changed the cover in the database.
+                collection.save(update_fields=['updated_at'])
+                record_activity(
+                    collection, request, CollectionActivity.Verb.MEMBER_REMOVED,
+                    username=user.username, name=actor_for(user)[1],
+                )
+                notifications.member_removed(collection, user, request, copied)
             return Response(status=status.HTTP_204_NO_CONTENT)
 
         role = validated(MemberRoleSerializer, request.data)['role']
@@ -314,25 +369,171 @@ class SharingActionsMixin:
             CollectionMember.objects.update_or_create(collection=collection, user=user, defaults={'role': role})
         return self._sharing_response(collection, request)
 
-    @extend_schema(tags=['Sharing'], request=None, responses={204: _DELETED})
-    @action(detail=True, methods=['post'], url_path='leave')
-    def leave(self, request, pk=None):
-        """
-        Leave a collection
+    @staticmethod
+    def _member_named(collection, user_uuid):
+        """The member ``user_uuid`` (already parsed) names, or None."""
+        return collection.shared_with.filter(uuid=user_uuid).first() if user_uuid else None
 
-        For members. Places you own that are in it stay yours and stay linked.
-        """
+    def _member_leaving(self, request, pk):
+        """The collection ``request.user`` is a member (not the owner) of, as leaving needs it."""
         collection = self.get_object()
         if request.user == collection.user:
             raise APIError('The owner cannot leave their own collection.', code='invalid')
         if not collection.shared_with.filter(id=request.user.id).exists():
             raise APIError('You are not a member of this collection.', code='invalid')
-        collection.shared_with.remove(request.user)
-        collection.save()
-        record_activity(
-            collection, request, CollectionActivity.Verb.MEMBER_REMOVED, username=request.user.username, left=True
-        )
+        return collection
+
+    @extend_schema(
+        tags=['Sharing'],
+        request=LeaveCollectionSerializer,
+        responses={204: _DELETED},
+    )
+    @action(detail=True, methods=['post'], url_path='leave')
+    def leave(self, request, pk=None):
+        """
+        Leave a collection
+
+        For members. Places you own that are in it stay yours, untouched, and leave it: the collection
+        keeps its own copy of each, owned by its owner, with its stops and the visits others were on there
+        (one you shared is split, and you keep your own on the original; on one only you were on, what
+        others added is deleted). Your visits at places you still reach through another collection stay
+        as they are. You are taken off every visit at the
+        other locations in it; with `keep_copies` (the default) each of those you travelled to is
+        first copied to your account, under its own name, with your visits, and with `take_uploads` (the
+        default) the photos, files and activities you added to those visits are taken out of the originals,
+        so they are only in your copies (other people's stay where they are).
+        A visit you were the only traveler on is deleted, with what others added to it.
+        `GET …/leave-preview/` says how many locations and such uploads that is, and `my_uploads`.
+        The owner gets a `member_left` notification.
+        """
+        collection = self._member_leaving(request, pk)
+        params = validated(LeaveCollectionSerializer, request.data)
+        keep_copies = params['keep_copies']
+        with transaction.atomic():
+            if not travelers.still_member_of([collection], request.user):
+                # A second leave (or a removal) got there first while this waited for the lock.
+                return Response(status=status.HTTP_204_NO_CONTENT)
+            travelers.release_member(collection, request.user, keep_copies, take_uploads=params['take_uploads'])
+            collection.shared_with.remove(request.user)
+            # Only the timestamp: the hand-over may have changed the cover in the database.
+            collection.save(update_fields=['updated_at'])
+            record_activity(
+                collection, request, CollectionActivity.Verb.MEMBER_REMOVED, username=request.user.username, left=True
+            )
+            notifications.member_left(collection, request)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    # -- Travelers -----------------------------------------------------------------------
+
+    @staticmethod
+    def _editable_trip(request, pk):
+        """The collection, for its owner and editors. 404 for anyone who is not a member."""
+        collection_id = as_uuid(pk)
+        collection = Collection.objects.filter(pk=collection_id).first() if collection_id else None
+        if collection is None or not request.user.is_authenticated or not is_member(request.user, collection):
+            raise NotFound('Collection not found.')
+        if not can_edit(request.user, collection):
+            raise PermissionDenied('You do not have permission to change this collection.')
+        return collection
+
+    @extend_schema(
+        tags=['Sharing'],
+        request=AddTravelersSerializer,
+        responses={
+            200: _ADDED_TRAVELERS,
+            400: OpenApiResponse(
+                response=ValidationErrorSerializer,
+                description='`traveler_not_allowed`: someone is not the owner or a member of this collection, or '
+                'a uuid names nobody (the same answer); `visit_not_in_trip`: a `visit_ids` entry is not one of the '
+                'trip\'s visits; or invalid input (`validation_error`, with `fields`).',
+            ),
+        },
+    )
+    @action(detail=True, methods=['post'], url_path='add-travelers', throttle_classes=[AddTravelersThrottle])
+    def add_travelers(self, request, pk=None):
+        """
+        Add people to this trip's visits
+
+        Owner and editors. For a trip logged before someone joined. Adds the people to the visits
+        the trip logged and, when the trip has both a start and an end date, to visits to its locations that started on
+        those days (inclusive). Visits on other days are never touched. `visit_ids` limits it to
+        some of those visits. Returns how many visits gained someone and at what locations.
+        `GET …/add-travelers-preview/` counts them first and lists the visits to choose from.
+        """
+        collection = self._editable_trip(request, pk)
+        params = validated(AddTravelersSerializer, request.data)
+        return Response(
+            travelers.add_to_trip(collection, params['user_uuids'], actor=request, visit_ids=params.get('visit_ids'))
+        )
+
+    # -- Previews ------------------------------------------------------------------------
+
+    @extend_schema(tags=['Sharing'], responses=MemberLeavePreviewSerializer)
+    @action(detail=True, methods=['get'], url_path='leave-preview', throttle_classes=[SharingPreviewThrottle])
+    def leave_preview(self, request, pk=None):
+        """
+        Preview leaving a collection
+
+        What `POST …/leave/` would do, changing nothing: how many locations it takes from you
+        (each copied when you keep copies) and how many photos, files and activities other people
+        added to visits you are the only traveler on, which go with those visits. `my_uploads`: what you
+        added to the visits you share with others, which `take_uploads` moves into your copies. Members only.
+        """
+        refuse_anonymous_preview(request)
+        collection = self._member_leaving(request, pk)
+        preview = traveler_previews.leave_preview(collection, request.user, mine=True)
+        return preview_response(MemberLeavePreviewSerializer(preview).data)
+
+    @extend_schema(tags=['Sharing'], parameters=[USER_PARAMETER], responses=LeavePreviewSerializer)
+    @action(
+        detail=True, methods=['get'], url_path=r'members/(?P<user_uuid>[^/.]+)/removal-preview',
+        throttle_classes=[SharingPreviewThrottle],
+    )
+    def removal_preview(self, request, pk=None, user_uuid=None):
+        """
+        Preview removing a member
+
+        What `DELETE …/members/{user_uuid}/` would do, changing nothing: the same counts as
+        leaving, for them (removal always keeps copies). Owner only.
+        """
+        refuse_anonymous_preview(request)
+        collection = self._owned_collection(request, pk)
+        user = self._member_named(collection, as_uuid(user_uuid))
+        if user is None:
+            raise NotFound('That person is not a member of this collection.')
+        return preview_response(LeavePreviewSerializer(traveler_previews.leave_preview(collection, user)).data)
+
+    @extend_schema(
+        tags=['Sharing'],
+        parameters=[AddTravelersSerializer],
+        responses={
+            200: AddTravelersPreviewSerializer,
+            400: OpenApiResponse(
+                response=ValidationErrorSerializer,
+                description='`traveler_not_allowed`: someone is not the owner or a member, or a uuid names nobody '
+                '(the same answer); `visit_not_in_trip`: a `visit_ids` entry is not one of the trip\'s visits; or '
+                'invalid input (`validation_error`, with `fields`).',
+            ),
+        },
+    )
+    @action(
+        detail=True, methods=['get'], url_path='add-travelers-preview', throttle_classes=[SharingPreviewThrottle],
+    )
+    def add_travelers_preview(self, request, pk=None):
+        """
+        Preview adding people to this trip's visits
+
+        What `POST …/add-travelers/` would do with the same people (and `visit_ids`), changing
+        nothing: how many visits would gain someone, at how many locations, and `candidates`, every
+        visit of the trip with `already_on` when everyone named is on it. Repeat `user_uuids` (and
+        `visit_ids`) for each one (`?user_uuids=…&user_uuids=…`). Owner and editors.
+        """
+        refuse_anonymous_preview(request)
+        collection = self._editable_trip(request, pk)
+        params = validated(AddTravelersSerializer, request.query_params)
+        return preview_response(
+            travelers.add_to_trip_preview(collection, params['user_uuids'], params.get('visit_ids'))
+        )
 
     # -- Guest links ---------------------------------------------------------------------
 
@@ -342,8 +543,8 @@ class SharingActionsMixin:
         """
         Create a guest link
 
-        Owner only. Anyone with the link can open the collection without an account, as an
-        `editor` or `viewer`, until it expires or is revoked. Returns the updated sharing
+        Owner only. Anyone with the link can read the collection without an account until it
+        expires or is revoked. Changing it needs an account and an invite. Returns the updated sharing
         settings with the new link's `token`. Refused while the server has public access off
         (`ALLOW_PUBLIC_ACCESS`).
         """
@@ -358,7 +559,7 @@ class SharingActionsMixin:
             if expires_at <= timezone.now():
                 raise APIError('The expiry must be in the future.', code='invalid')
         CollectionGuestLink.objects.create(
-            collection=collection, role=params['role'], label=params['label'], expires_at=expires_at,
+            collection=collection, label=params['label'], expires_at=expires_at,
         )
         return self._sharing_response(collection, request, status.HTTP_201_CREATED)
 

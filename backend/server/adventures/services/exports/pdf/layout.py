@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from reportlab.lib import colors
 from reportlab.lib.utils import ImageReader
@@ -13,6 +13,7 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import BaseDocTemplate, Flowable, Frame, PageTemplate
 
 from adventures.models import Collection
+from adventures.services.visit_ratings import rating_summary
 
 from .fonts import bold_font_name, ensure_pdf_fonts
 from .maps import MapRenderer
@@ -40,11 +41,25 @@ class Ctx:
     # Page numbers found by the previous pass (anchor key -> page) and the book's length.
     refs: Dict[str, int] = field(default_factory=dict)
     total_pages: int = 0
+    # The person exporting: their own visits mark places as visited. None for a guest link.
+    viewer: Any = None
 
     @property
     def show_visits(self) -> bool:
         # Visits are the place's own log and are not part of a published story.
         return not self.story
+
+    def rating_of(self, location) -> Optional[float]:
+        """
+        The rating the location's page shows this reader (``visit_ratings``). A story shows the number its
+        owner sees, as the web story does, unless its groups leave the place's details out.
+        """
+        if getattr(location, '_story_hide_rating', False):
+            return None
+        if not hasattr(location, '_shown_rating'):
+            reader = self.collection.user if self.story else self.viewer
+            location._shown_rating = rating_summary(reader, location)['average']
+        return location._shown_rating
 
     def page_of(self, key: str) -> str:
         page = self.refs.get(key)

@@ -230,6 +230,7 @@ export const sidebar: DefaultTheme.SidebarItem[] = [
         text: "Development Timeline",
         link: "/docs/changelogs/development_timeline",
       },
+      { text: "v0.14.1", link: "/docs/changelogs/v0-14-1" },
       { text: "v0.14.0", link: "/docs/changelogs/v0-14-0" },
       { text: "v0.13.1", link: "/docs/changelogs/v0-13-1" },
       { text: "v0.13.0", link: "/docs/changelogs/v0-13-0" },

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
+	import { t } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import CalendarIcon from '~icons/mdi/calendar';
 	import ClockIcon from '~icons/mdi/clock-outline';
@@ -12,10 +13,12 @@
 		getFirstDayOfWeek,
 		getDateInputHint,
 		parseTypedDate,
+		parseTypedTime,
 		prefersHour12,
 		resolveDateFormatLocale
 	} from '#lib/dateFormat.js';
 	import { attachPopoverFlip } from '#lib/utils/flipDropdown.js';
+	import { pickerViewDate } from '#lib/dateUtils.js';
 
 	interface Props {
 		value?: string | null;
@@ -32,6 +35,16 @@
 		clearable?: boolean;
 		onchange?: (value: string | null) => void;
 		class?: string;
+		/** The date an empty picker opens on, e.g. an end picker's start date (#757). Else today. */
+		defaultView?: string | null;
+		/** The HH:MM a picked date gets when the value has no time yet. Else 00:00. */
+		defaultTime?: string;
+		/** The form found something wrong with it, and says what next to it. */
+		error?: boolean;
+		/** The id of what the form says about it. */
+		describedby?: string;
+		/** Its name when no label is shown. */
+		'aria-label'?: string;
 	}
 
 	let {
@@ -48,7 +61,12 @@
 		size = 'md',
 		clearable = true,
 		onchange,
-		class: className
+		class: className,
+		defaultView = null,
+		defaultTime = undefined,
+		error = false,
+		describedby,
+		'aria-label': ariaLabel
 	}: Props = $props();
 
 	// Cally registers custom elements and touches `document` at import time — client only.
@@ -83,7 +101,7 @@
 	const displayDate = $derived(datePart ? formatDisplayDate(datePart, preference) : '');
 	const hint = $derived(placeholder ?? getDateInputHint(preference));
 	const hour12 = $derived(prefersHour12(preference));
-	const displayTime = $derived(hasTime ? formatDisplayTime(timePart, preference) : 'Pick a time');
+	const displayTime = $derived(hasTime ? formatDisplayTime(timePart, preference) : '');
 	const hourOptions = $derived(
 		hour12
 			? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
@@ -107,7 +125,7 @@
 	const maxDate = $derived(max ? max.split('T')[0] : undefined);
 
 	const sizeClass = $derived(size === 'xs' ? 'input-xs' : size === 'sm' ? 'input-sm' : '');
-	const clearPadding = $derived(size === 'xs' ? 'pr-6' : size === 'sm' ? 'pr-8' : 'pr-10');
+	const clearPadding = $derived(size === 'xs' ? 'pe-6' : size === 'sm' ? 'pe-8' : 'pe-10');
 	const clearIconClass = $derived(size === 'xs' ? 'size-3.5' : 'size-4');
 	const clearHitClass = $derived(size === 'xs' ? 'w-6' : size === 'sm' ? 'w-8' : 'w-9');
 
@@ -158,6 +176,58 @@
 		if (!popoverElement.matches(':popover-open')) popoverElement.showPopover();
 	}
 
+	// The time is typed the same way; null while it is not being edited.
+	let timeDraft = $state<string | null>(null);
+	let timeInvalid = $state(false);
+
+	function commitTimeDraft() {
+		const text = timeDraft?.trim();
+		timeDraft = null;
+		if (text === undefined || text === displayTime.trim()) return;
+		if (!text) {
+			handleClearTime();
+			return;
+		}
+		const parsed = parseTypedTime(text, hour12 && clock.period === 'PM');
+		timeInvalid = !parsed;
+		if (!parsed) return;
+		value = `${datePart}T${parsed}`;
+		onchange?.(value);
+	}
+
+	function handleTimeKeydown(event: KeyboardEvent) {
+		const input = event.currentTarget as HTMLInputElement;
+		if (event.key === 'Tab') {
+			document.getElementById(timePopoverId)?.hidePopover();
+		} else if (event.key === 'Enter') {
+			event.preventDefault();
+			document.getElementById(timePopoverId)?.hidePopover();
+			input.blur();
+		} else if (event.key === 'Escape' && !openPopover()) {
+			timeDraft = null;
+			timeInvalid = false;
+			input.blur();
+		}
+	}
+
+	function openPopover(): HTMLElement | null {
+		return (
+			[popoverId, timePopoverId]
+				.map((popover) => document.getElementById(popover))
+				.find((popover) => popover?.matches(':popover-open')) ?? null
+		);
+	}
+
+	// An open calendar or time list takes the Escape, and the form around it never hears it.
+	function closePopoverOnEscape(event: KeyboardEvent) {
+		if (event.key !== 'Escape') return;
+		const popover = openPopover();
+		if (!popover) return;
+		event.preventDefault();
+		event.stopPropagation();
+		popover.hidePopover();
+	}
+
 	function handleDateKeydown(event: KeyboardEvent) {
 		if (event.key === 'Tab') {
 			popoverElement?.hidePopover();
@@ -168,7 +238,7 @@
 			(event.currentTarget as HTMLInputElement).select();
 			editing = true;
 			draft = displayDate;
-		} else if (event.key === 'Escape') {
+		} else if (event.key === 'Escape' && !openPopover()) {
 			editing = false;
 			invalid = false;
 			(event.currentTarget as HTMLInputElement).blur();
@@ -181,7 +251,7 @@
 		if (!newDate) return;
 
 		if (showTime) {
-			value = `${newDate}T${timePart || '00:00'}`;
+			value = `${newDate}T${hasTime ? timePart : defaultTime || '00:00'}`;
 		} else {
 			value = newDate;
 		}
@@ -255,7 +325,10 @@
 	const capturePopover: Attachment<HTMLDivElement> = (element) => {
 		popoverElement = element;
 		const onToggle = (event: Event) => {
-			if ((event as ToggleEvent).newState === 'open') viewDate = datePart;
+			if ((event as ToggleEvent).newState !== 'open') return;
+			viewDate = pickerViewDate(value, defaultView);
+			// An empty picker opens on its default view rather than today.
+			if (!datePart && viewDate && calendarElement) calendarElement.focusedDate = viewDate;
 		};
 		element.addEventListener('toggle', onToggle);
 		const detachFlip = attachPopoverFlip(element, () => document.getElementById(uniqueId), 320);
@@ -275,6 +348,7 @@
 		if (!datePart) return;
 		const next = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 		value = `${datePart}T${next}`;
+		timeInvalid = false;
 		onchange?.(value);
 	}
 
@@ -328,7 +402,11 @@
 	<label class="field-label" for={uniqueId}>{label}</label>
 {/if}
 
-<div class={['date-field flex w-full min-w-0 flex-col', showTime && 'is-timed', className]}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+	class={['date-field flex w-full min-w-0 flex-col', showTime && 'is-timed', className]}
+	onkeydown={closePopoverOnEscape}
+>
 	<div class="date-field-row">
 		<div class={['date-input-date', canClearDate && 'join']}>
 			<div
@@ -337,7 +415,7 @@
 					sizeClass,
 					controlHeightClass,
 					canClearDate && 'join-item',
-					invalid && 'input-error'
+					(invalid || error) && 'input-error'
 				]}
 				style:anchor-name={anchorName}
 			>
@@ -346,7 +424,7 @@
 					popovertarget={popoverId}
 					class="date-input-calendar-btn"
 					disabled={disabled || readonly}
-					aria-label="Open calendar"
+					aria-label={$t('date_input.open_calendar')}
 					tabindex="-1"
 				>
 					<CalendarIcon class={size === 'md' ? 'size-4 shrink-0' : 'size-3.5 shrink-0'} />
@@ -361,7 +439,9 @@
 					value={editing ? draft : displayDate}
 					{disabled}
 					{readonly}
-					aria-invalid={invalid}
+					aria-invalid={invalid || error}
+					aria-label={ariaLabel}
+					aria-describedby={describedby}
 					onfocus={startEditing}
 					oninput={(e) => {
 						draft = (e.currentTarget as HTMLInputElement).value;
@@ -378,7 +458,7 @@
 					type="button"
 					class={['input date-input-clear join-item', sizeClass, controlHeightClass]}
 					onclick={handleClearDate}
-					aria-label="Clear date"
+					aria-label={$t('date_input.clear_date')}
 				>
 					<CloseIcon class="h-4 w-4" />
 				</button>
@@ -387,31 +467,59 @@
 
 		{#if showTime}
 			<div class={['date-input-time-wrap', canClearTime && 'join']}>
-				<button
-					type="button"
-					id={`${uniqueId}-time`}
-					popovertarget={timePopoverId}
+				<div
 					class={[
-						'input date-input-time justify-start font-normal',
+						'input date-input-time font-normal',
 						sizeClass,
 						controlHeightClass,
-						canClearTime && 'join-item'
+						canClearTime && 'join-item',
+						timeInvalid && 'input-error'
 					]}
 					style:anchor-name={timeAnchorName}
-					disabled={disabled || readonly || !datePart}
-					aria-label="Time"
 				>
-					<ClockIcon
-						class={size === 'md' ? 'size-4 shrink-0 opacity-60' : 'size-3.5 shrink-0 opacity-60'}
+					<button
+						type="button"
+						popovertarget={timePopoverId}
+						class="date-input-calendar-btn"
+						disabled={disabled || readonly || !datePart}
+						aria-label={$t('date_input.pick_time')}
+						tabindex="-1"
+					>
+						<ClockIcon class={size === 'md' ? 'size-4 shrink-0' : 'size-3.5 shrink-0'} />
+					</button>
+					<input
+						id={`${uniqueId}-time`}
+						type="text"
+						autocomplete="off"
+						class="date-input-text"
+						placeholder={$t('date_input.pick_time')}
+						value={timeDraft ?? displayTime}
+						disabled={disabled || !datePart}
+						{readonly}
+						aria-invalid={timeInvalid}
+						aria-label={$t('date_input.time')}
+						onfocus={(event) => {
+							timeDraft = displayTime;
+							timeInvalid = false;
+							event.currentTarget.select();
+						}}
+						oninput={(event) => {
+							timeDraft = event.currentTarget.value;
+							timeInvalid = false;
+						}}
+						onclick={() => {
+							if (!readonly) document.getElementById(timePopoverId)?.showPopover();
+						}}
+						onblur={commitTimeDraft}
+						onkeydown={handleTimeKeydown}
 					/>
-					<span class={['truncate', !hasTime && 'text-base-content/50']}>{displayTime}</span>
-				</button>
+				</div>
 				{#if canClearTime}
 					<button
 						type="button"
 						class={['input date-input-clear join-item', sizeClass, controlHeightClass]}
 						onclick={handleClearTime}
-						aria-label="Clear time"
+						aria-label={$t('date_input.clear_time')}
 					>
 						<CloseIcon class="h-4 w-4" />
 					</button>
@@ -421,9 +529,11 @@
 	</div>
 </div>
 
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	{@attach capturePopover}
 	popover
+	onkeydown={closePopoverOnEscape}
 	id={popoverId}
 	class="dropdown bg-base-100 rounded-box shadow-lg"
 	style:position-anchor={anchorName}
@@ -433,12 +543,12 @@
 			<button
 				type="button"
 				class="btn btn-ghost btn-xs btn-square"
-				aria-label="Previous year"
+				aria-label={$t('date_input.previous_year')}
 				onclick={() => goTo(viewYear - 1, viewMonth)}>«</button
 			>
 			<select
 				class="select select-xs cal-select"
-				aria-label="Month"
+				aria-label={$t('date_input.month')}
 				value={viewMonth}
 				onchange={(e) => goTo(viewYear, Number(e.currentTarget.value))}
 			>
@@ -448,7 +558,7 @@
 			</select>
 			<select
 				class="select select-xs cal-select cal-year"
-				aria-label="Year"
+				aria-label={$t('date_input.year')}
 				value={viewYear}
 				onchange={(e) => goTo(Number(e.currentTarget.value), viewMonth)}
 			>
@@ -459,14 +569,14 @@
 			<button
 				type="button"
 				class="btn btn-ghost btn-xs btn-square"
-				aria-label="Next year"
+				aria-label={$t('date_input.next_year')}
 				onclick={() => goTo(viewYear + 1, viewMonth)}>»</button
 			>
 			<button
 				type="button"
 				class="btn btn-ghost btn-xs"
 				onclick={() => goTo(Number(todayIso.slice(0, 4)), Number(todayIso.slice(5, 7)))}
-				>Today</button
+				>{$t('date_input.today')}</button
 			>
 		</div>
 		<calendar-date
@@ -479,7 +589,7 @@
 			{firstDayOfWeek}
 		>
 			<svg
-				aria-label="Previous"
+				aria-label={$t('date_input.previous_month')}
 				class="fill-current size-4"
 				slot="previous"
 				xmlns="http://www.w3.org/2000/svg"
@@ -488,7 +598,7 @@
 				<path d="M15.75 19.5 8.25 12l7.5-7.5"></path>
 			</svg>
 			<svg
-				aria-label="Next"
+				aria-label={$t('date_input.next_month')}
 				class="fill-current size-4"
 				slot="next"
 				xmlns="http://www.w3.org/2000/svg"
@@ -502,14 +612,18 @@
 </div>
 
 {#if showTime}
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		{@attach scrollTimeSelection}
 		popover
+		onkeydown={closePopoverOnEscape}
 		id={timePopoverId}
 		class="dropdown time-popover bg-base-100 rounded-box shadow-lg"
 		style:position-anchor={timeAnchorName}
 	>
-		<p class="mb-2 text-center text-base font-semibold tabular-nums">{displayTime}</p>
+		<p class="mb-2 text-center text-base font-semibold tabular-nums">
+			{displayTime || $t('date_input.pick_time')}
+		</p>
 		<div class="time-picker">
 			<div class="time-col">
 				<span class="time-col-label">Hour</span>
@@ -615,6 +729,7 @@
 		padding-inline: 0.65rem;
 	}
 
+	.date-input-time,
 	.date-input-trigger {
 		display: flex;
 		align-items: center;

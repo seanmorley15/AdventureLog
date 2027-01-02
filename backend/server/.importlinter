@@ -28,6 +28,7 @@ ignore_imports =
     adventures.management.commands.backfill_image_coordinates -> integrations.facade
     adventures.serializers.activity -> integrations.facade
     adventures.serializers.media -> integrations.facade
+    adventures.services.exports.pdf.media -> integrations.facade
     adventures.views.images -> integrations.facade
     # A place embeds its owner's profile, built by the users app.
     adventures.serializers.location -> users.serializers

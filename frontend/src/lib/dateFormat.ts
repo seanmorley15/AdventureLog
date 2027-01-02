@@ -38,8 +38,20 @@ export function resolveDateFormatLocale(
 	return PREFERENCE_LOCALES[preference];
 }
 
-export function prefersHour12(preference: DateFormatPreference = DEFAULT_DATE_FORMAT): boolean {
-	return preference === 'locale' || preference === 'mdy';
+/**
+ * Whether times use a 12-hour clock: the browser locale's own clock for `'locale'` (German is
+ * 24-hour, US English 12-hour), else the clock of the chosen format's locale (only MM/DD/YYYY).
+ */
+export function prefersHour12(
+	preference: DateFormatPreference = DEFAULT_DATE_FORMAT,
+	locale: string = resolveDateFormatLocale('locale')
+): boolean {
+	if (preference !== 'locale') return preference === 'mdy';
+	try {
+		return new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hour12 ?? false;
+	} catch {
+		return false;
+	}
 }
 
 /** Format an HH:MM clock time using the user's date preference (12h or 24h). */
@@ -103,6 +115,45 @@ export function formatDisplayDate(
 	} catch {
 		return date.toLocaleDateString();
 	}
+}
+
+/** Two dates without repeating what they share: "Apr 3 – 17, 2027". */
+export function formatDateRange(
+	start: string | null | undefined,
+	end: string | null | undefined,
+	preference: DateFormatPreference = DEFAULT_DATE_FORMAT
+): string {
+	const from = parseDateOnly(start ?? '');
+	const to = parseDateOnly(end ?? '');
+	// Shortened ISO dates ("2027-04-03–17") are hard to read, so those stay whole.
+	if (!from || !to || from >= to || preference === 'ymd') {
+		return [...new Set([start, end].map((date) => formatDisplayDate(date, preference)))]
+			.filter(Boolean)
+			.join(' – ');
+	}
+	return new Intl.DateTimeFormat(resolveDateFormatLocale(preference), {
+		year: 'numeric',
+		month: 'short',
+		day: 'numeric'
+	}).formatRange(from, to);
+}
+
+/**
+ * The calendar day of a stored UTC instant (a created-at stamp) in the viewer's own time zone,
+ * formatted by `preference`. Unlike `formatDisplayDate`, which reads the date part as written.
+ */
+export function formatLocalDate(
+	iso: string | null | undefined,
+	preference: DateFormatPreference = DEFAULT_DATE_FORMAT
+): string {
+	if (!iso) return '';
+	const when = new Date(iso);
+	if (Number.isNaN(when.getTime())) return '';
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return formatDisplayDate(
+		`${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`,
+		preference
+	);
 }
 
 /** Format a UTC datetime ISO string with optional timezone. */
@@ -280,4 +331,26 @@ export function parseTypedDate(
 	if (partsOrder === 'ymd') return toIsoDate(Number(a), Number(b), Number(c));
 	if (partsOrder === 'mdy') return toIsoDate(expandYear(c), Number(a), Number(b));
 	return toIsoDate(expandYear(c), Number(b), Number(a));
+}
+
+/**
+ * Parse a hand-typed clock time into HH:MM, or null if it isn't one: 14:30, 1430, 2:30 pm, 2pm, 14.
+ * Without am or pm it is a 24-hour time, except that 1 to 11 stay in the afternoon when `afternoon`
+ * says the time being replaced was there.
+ */
+export function parseTypedTime(input: string, afternoon = false): string | null {
+	const m = /^(\d{1,2})(?:[:.h\s]?(\d{2}))?\s*(?:([ap])\.?m?\.?)?$/.exec(
+		input.trim().toLowerCase()
+	);
+	if (!m) return null;
+	let hours = Number(m[1]);
+	const minutes = Number(m[2] ?? 0);
+	if (m[3]) {
+		if (hours < 1 || hours > 12) return null;
+		hours = (hours % 12) + (m[3] === 'p' ? 12 : 0);
+	} else if (afternoon && hours >= 1 && hours < 12) {
+		hours += 12;
+	}
+	if (hours > 23 || minutes > 59) return null;
+	return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 }

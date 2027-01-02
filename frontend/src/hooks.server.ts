@@ -1,10 +1,18 @@
-import { sequence, type Handle, type HandleServerError } from '@sveltejs/kit/hooks';
+import {
+	sequence,
+	type Handle,
+	type HandleFetch,
+	type HandleServerError
+} from '@sveltejs/kit/hooks';
 import { themes } from '#lib';
+import { TIMEZONE_COOKIE } from '#lib/device-timezone.js';
+import { supportedLocale, textDirection } from '#lib/i18n-locales.js';
 import {
 	clearSessionCookie,
 	getServerEndpoint,
 	setSessionFromResponse
 } from '#lib/index.server.js';
+import { climbsPath } from '#lib/server/path-guard.js';
 
 const ALLOWED_THEME_NAMES = new Set(themes.map((theme) => theme.name));
 
@@ -18,6 +26,14 @@ export function isEmbedPath(pathname: string): boolean {
 	return pathname.startsWith('/embed/');
 }
 
+/** Route parameters go into backend addresses (the /api proxy, `[id]` pages): none may leave its place. */
+export const pathGuardHook: Handle = async ({ event, resolve }) => {
+	if (Object.values(event.params).some((param) => param && climbsPath(param))) {
+		return Response.json({ detail: 'Invalid path.', code: 'invalid_path' }, { status: 400 });
+	}
+	return await resolve(event);
+};
+
 export const authHook: Handle = async ({ event, resolve }) => {
 	event.cookies.delete('csrftoken', { path: '/' });
 	event.locals.subscription = null;
@@ -25,6 +41,7 @@ export const authHook: Handle = async ({ event, resolve }) => {
 	event.locals.cloudMode = false;
 	event.locals.pendingInviteCount = 0;
 	event.locals.unreadCommentCount = 0;
+	event.locals.unreadNotificationCount = 0;
 
 	try {
 		if (event.url.pathname.startsWith('/immich/')) {
@@ -76,6 +93,7 @@ export const authHook: Handle = async ({ event, resolve }) => {
 		event.locals.cloudMode = payload.cloud_mode ?? false;
 		event.locals.pendingInviteCount = payload.pending_invite_count ?? 0;
 		event.locals.unreadCommentCount = payload.unread_comment_count ?? 0;
+		event.locals.unreadNotificationCount = payload.unread_notification_count ?? 0;
 		setSessionFromResponse(event, userFetch);
 	} catch (error) {
 		console.error('Error in authHook:', error);
@@ -103,25 +121,43 @@ export const themeHook: Handle = async ({ event, resolve }) => {
 	const candidate = event.url.searchParams.get('theme') || event.cookies.get('colortheme');
 	const theme = candidate && ALLOWED_THEME_NAMES.has(candidate) ? candidate : null;
 
-	if (theme) {
-		return await resolve(event, {
-			transformPageChunk: ({ html }) => html.replace('data-theme=""', `data-theme="${theme}"`)
-		});
-	}
-
-	return await resolve(event);
+	// Without a choice the attribute goes: light or dark then follows the visitor's system.
+	return await resolve(event, {
+		transformPageChunk: ({ html }) =>
+			html.replace(' data-theme=""', theme ? ` data-theme="${theme}"` : '')
+	});
 };
 
 export const i18nHook: Handle = async ({ event, resolve }) => {
-	let locale = event.cookies.get('locale');
+	// Only a language the app has: a stale or hand-edited cookie falls back like no cookie.
+	const locale = supportedLocale(event.cookies.get('locale'));
 	if (!locale) {
 		return await resolve(event);
 	}
 	event.locals.locale = locale;
-	return await resolve(event);
+	return await resolve(event, {
+		transformPageChunk: ({ html }) =>
+			html.replace('<html lang="en"', `<html lang="${locale}" dir="${textDirection(locale)}"`)
+	});
 };
 
-export const handle = sequence(authHook, embedHook, themeHook, i18nHook);
+export const handle = sequence(pathGuardHook, authHook, embedHook, themeHook, i18nHook);
+
+/** `Area/City`, `UTC` or `Etc/GMT+5`: nothing else goes into a header. Django checks that it exists. */
+const TIMEZONE_RE = /^[A-Za-z0-9_+/-]{1,50}$/;
+
+/** Every call a page or the proxy makes to Django says which time zone the visitor's device is in. */
+export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
+	const timezone = event.cookies.get(TIMEZONE_COOKIE);
+	if (
+		timezone &&
+		TIMEZONE_RE.test(timezone) &&
+		new URL(request.url).origin === new URL(getServerEndpoint()).origin
+	) {
+		request.headers.set('X-AdventureLog-Timezone', timezone);
+	}
+	return fetch(request);
+};
 
 /**
  * An error nobody planned for (a crash, not an `error()` the code raised on purpose): the page

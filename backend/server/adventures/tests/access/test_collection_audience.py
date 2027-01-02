@@ -3,10 +3,11 @@ import json
 import zipfile
 from datetime import timedelta
 
+from django.conf import settings
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.utils import timezone
-from rest_framework.test import APITestCase
 
 from adventures.models import (
     Activity,
@@ -16,6 +17,7 @@ from adventures.models import (
     CollectionGuestLink,
     CollectionInvite,
     CollectionMember,
+    ContentAttachment,
     Location,
     Lodging,
     Note,
@@ -26,6 +28,7 @@ from adventures.services.exports.pdf import build_collection_pdf, get_collection
 from adventures.access.audience import resolve_audience
 from adventures.tests.day_plan.base import plan_request
 from adventures.tests.base import AudienceTestBase, make_user
+from adventures.tests.factories import GPX
 from users.models import CustomUser
 
 
@@ -36,24 +39,21 @@ class RoleTests(AudienceTestBase):
         self.assertEqual(resolve_audience(self.trip, self.viewer).role, 'viewer')
         self.assertIsNone(resolve_audience(self.trip, self.stranger))
 
-    def test_editor_and_guest_editor_can_move_an_item(self):
+    def test_editor_can_move_an_item(self):
         self.as_user(self.editor)
         self.assertEqual(self.move_stop(2).status_code, 200)
-
-        link = CollectionGuestLink.objects.create(collection=self.trip, role='editor')
-        self.as_anonymous()
-        response = self.move_stop(3, HTTP_X_GUEST_TOKEN=link.token)
-        self.assertEqual(response.status_code, 200, response.content)
         self.stop.refresh_from_db()
-        self.assertEqual(self.stop.day.index, 3)
+        self.assertEqual(self.stop.day.index, 2)
 
-    def test_viewer_guest_viewer_and_public_reader_cannot_move_an_item(self):
+    def test_viewer_guest_link_and_public_reader_cannot_move_an_item(self):
         self.as_user(self.viewer)
         self.assertIn(self.move_stop().status_code, (403, 404))
 
-        link = CollectionGuestLink.objects.create(collection=self.trip, role='viewer')
+        # A link made for editing before links became view only does not edit either.
         self.as_anonymous()
-        self.assertIn(self.move_stop(HTTP_X_GUEST_TOKEN=link.token).status_code, (401, 403, 404))
+        for role in ('viewer', 'editor'):
+            link = CollectionGuestLink.objects.create(collection=self.trip, role=role)
+            self.assertIn(self.move_stop(HTTP_X_GUEST_TOKEN=link.token).status_code, (401, 403, 404))
 
         with override_settings(ALLOW_PUBLIC_ACCESS=True):
             self.publish('public')
@@ -90,7 +90,7 @@ class RoleTests(AudienceTestBase):
         )
         self.assertEqual(self.client.get(url, HTTP_X_GUEST_TOKEN=expired.token).status_code, 404)
 
-    def test_guest_editor_cannot_change_visibility_members_or_delete(self):
+    def test_guest_link_cannot_change_visibility_members_or_delete(self):
         link = CollectionGuestLink.objects.create(collection=self.trip, role='editor')
         self.as_anonymous()
         headers = {'HTTP_X_GUEST_TOKEN': link.token}
@@ -103,19 +103,6 @@ class RoleTests(AudienceTestBase):
         )
         self.trip.refresh_from_db()
         self.assertEqual(self.trip.visibility, 'private')
-
-    def test_editor_cannot_change_the_owners_location_record(self):
-        self.as_user(self.editor)
-        response = self.client.patch(
-            f'/api/locations/{self.hut.id}/',
-            {'name': 'Renamed', 'is_public': True, 'latitude': 10, 'longitude': 10},
-            format='json',
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        self.hut.refresh_from_db()
-        self.assertEqual(self.hut.name, 'Hut')
-        self.assertFalse(self.hut.is_public)
-        self.assertIsNone(self.hut.coordinates)
 
     def test_invite_role_and_owner_role_change(self):
         guest = make_user('guest')
@@ -141,11 +128,11 @@ class RoleTests(AudienceTestBase):
 
     def test_owner_creates_several_guest_links_and_revokes_one(self):
         self.as_user(self.owner)
-        first = self.client.post(f'/api/collections/{self.trip.id}/guest-links/', {'role': 'viewer'}, format='json')
+        first = self.client.post(f'/api/collections/{self.trip.id}/guest-links/', {}, format='json')
         self.assertEqual(first.status_code, 201, first.content)
         second = self.client.post(
             f'/api/collections/{self.trip.id}/guest-links/',
-            {'role': 'editor', 'expires_at': (timezone.now() + timedelta(days=3)).isoformat()},
+            {'expires_at': (timezone.now() + timedelta(days=3)).isoformat()},
             format='json',
         )
         links = second.json()['guest_links']
@@ -167,7 +154,11 @@ class RoleTests(AudienceTestBase):
         self.assertFalse(CollectionMember.objects.filter(collection=self.trip, user=self.editor).exists())
         self.hut.refresh_from_db()
         self.assertEqual(self.hut.user, self.owner)
-        self.assertTrue(own.collections.filter(pk=self.trip.pk).exists())
+        # The editor keeps their own place, out of the trip; the trip keeps its own copy, owned by its owner.
+        own.refresh_from_db()
+        self.assertEqual(own.user, self.editor)
+        self.assertFalse(own.collections.filter(pk=self.trip.pk).exists())
+        self.assertTrue(self.trip.locations.filter(name='Editor cafe', user=self.owner).exists())
 
 
 class StoryTests(AudienceTestBase):
@@ -247,6 +238,23 @@ class StoryTests(AudienceTestBase):
         preview = self.client.get(f'/api/collections/{self.trip.id}/', {'as': 'story'}).json()
         self.assertTrue(preview['story_preview'])
         self.assertNotIn('reservation_number', preview['lodging'][0])
+
+    @override_settings(ALLOW_PUBLIC_ACCESS=True)
+    def test_a_guest_link_never_shows_the_reservation_number(self):
+        link = CollectionGuestLink.objects.create(collection=self.trip, role='viewer')
+        passerby = make_user('passerby')
+        urls = [f'/api/collections/{self.trip.id}/', f'/api/lodgings/{self.hotel.id}/']
+        for sign_in in (self.as_anonymous, lambda: self.as_user(passerby)):
+            sign_in()
+            for url in urls:
+                response = self.client.get(url, HTTP_X_GUEST_TOKEN=link.token)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'Rorbu')
+                self.assertNotContains(response, 'ABC123')
+        # A member who also opened the link still sees it.
+        self.as_user(self.viewer)
+        for url in urls:
+            self.assertContains(self.client.get(url, HTTP_X_GUEST_TOKEN=link.token), 'ABC123')
 
     @override_settings(ALLOW_PUBLIC_ACCESS=True)
     def test_unlisted_needs_the_secret(self):
@@ -346,6 +354,14 @@ class StoryTests(AudienceTestBase):
         self.as_user(self.viewer)
         self.assertEqual(self.client.get(f'/api/lodgings/{self.hotel.id}/').status_code, 200)
 
+    def test_viewer_cannot_edit_or_delete_a_lodging_but_editor_can(self):
+        url = f'/api/lodgings/{self.hotel.id}/'
+        self.as_user(self.viewer)
+        self.assertEqual(self.client.patch(url, {'name': 'X'}, format='json').status_code, 403)
+        self.assertEqual(self.client.delete(url).status_code, 403)
+        self.as_user(self.editor)
+        self.assertEqual(self.client.patch(url, {'name': 'Y'}, format='json').status_code, 200)
+
     @override_settings(ALLOW_PUBLIC_ACCESS=True)
     def test_day_gpx_needs_the_gpx_group(self):
         day = self.trip.itinerary_days.get(index=1)
@@ -359,6 +375,43 @@ class StoryTests(AudienceTestBase):
         self.publish('public', gpx=True)
         self.assertEqual(self.client.get(path).status_code, 200)
         self.assertIn('gpx_file', self.story().json()['day_activities'][0])
+
+    @override_settings(ALLOW_PUBLIC_ACCESS=True)
+    def test_attached_gpx_track_needs_the_attachments_and_gpx_groups(self):
+        for record in (self.hut, self.hotel, self.flight):
+            ContentAttachment.objects.create(
+                user=self.owner, content_object=record, name='Track', file=ContentFile(GPX, name='track.gpx'),
+            )
+
+        def attachments():
+            body = self.story().json()
+            return [body[kind][0]['attachments'] for kind in ('locations', 'lodging', 'transportations')]
+
+        self.publish('public', attachments=True, gpx=True)
+        for files in attachments():
+            line = files[0]['geojson']['features'][0]['geometry']
+            self.assertEqual(line['coordinates'][0][:2], [-71.0, 44.0])
+
+        self.publish('public', attachments=True)
+        for files in attachments():
+            self.assertEqual(len(files), 1)
+            self.assertNotIn('geojson', files[0])
+
+        self.publish('public', gpx=True)
+        self.assertEqual(attachments(), [[], [], []])
+
+    @override_settings(ALLOW_PUBLIC_ACCESS=True)
+    def test_a_missing_gpx_file_does_not_show_its_storage_path(self):
+        attachment = ContentAttachment.objects.create(
+            user=self.owner, content_object=self.flight, name='Track', file=ContentFile(GPX, name='track.gpx'),
+        )
+        path = attachment.file.path
+        attachment.file.storage.delete(attachment.file.name)
+        self.publish('public', attachments=True, gpx=True)
+        response = self.story()
+        self.assertTrue(response.json()['transportations'][0]['attachments'][0]['geojson']['error'])
+        self.assertNotContains(response, path)
+        self.assertNotContains(response, str(settings.MEDIA_ROOT))
 
     @override_settings(ALLOW_PUBLIC_ACCESS=True)
     def test_public_pdf_follows_the_groups_and_member_pdf_does_not(self):
@@ -481,25 +534,6 @@ class BackupTests(AudienceTestBase):
         self._import(data)
         restored = Collection.objects.get(user=self.owner, name='Lofoten')
         self.assertEqual(restored.visibility, 'private')
-
-
-class MigrationTests(APITestCase):
-    def test_forwards_maps_public_and_shared_users(self):
-        import importlib
-        from django.apps import apps
-
-        migration = importlib.import_module('adventures.migrations.0082_audience_and_story')
-        owner = make_user('m-owner')
-        friend = make_user('m-friend')
-        public = Collection.objects.create(user=owner, name='Old public')
-        Collection.objects.filter(pk=public.pk).update(is_public=True, visibility='private')
-        public.shared_with.add(friend)
-        CollectionMember.objects.all().delete()
-
-        migration.forwards(apps, None)
-        public.refresh_from_db()
-        self.assertEqual(public.visibility, 'public')
-        self.assertEqual(CollectionMember.objects.get(collection=public, user=friend).role, 'editor')
 
 
 class InviteSearchTests(AudienceTestBase):

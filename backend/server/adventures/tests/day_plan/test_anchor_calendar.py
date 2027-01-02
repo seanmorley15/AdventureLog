@@ -102,8 +102,10 @@ class ShiftTests(DayPlanTestBase):
         # An ambiguous fall-back hour (2026-10-25 02:30) takes the first offset.
         ambiguous = shift_datetime(datetime(2026, 10, 24, 2, 30, tzinfo=paris).astimezone(timezone.utc), 1, 'Europe/Paris')
         self.assertEqual(ambiguous.astimezone(paris).utcoffset().total_seconds(), 7200)
-        # All-day values move by whole dates.
-        self.assertEqual(shift_datetime(utc(2026, 3, 28), 2, 'Europe/Paris'), utc(2026, 3, 30))
+        # All-day values (UTC midnight, no zone) move by whole dates.
+        self.assertEqual(shift_datetime(utc(2026, 3, 28), 2), utc(2026, 3, 30))
+        # With a zone, UTC midnight is a clock time (01:00 in Paris) and keeps it across the change.
+        self.assertEqual(shift_datetime(utc(2026, 3, 28), 2, 'Europe/Paris'), utc(2026, 3, 29, 23))
 
     def test_overnight_flight_keeps_both_zones(self):
         flight = Transportation.objects.create(
@@ -209,6 +211,15 @@ class CalendarTests(DayPlanTestBase):
         self.assertEqual(len(self.ids(self.user, 'visit-')), 1)
         self.assertEqual(self.ids(self.user, 'stop-'), set())
         self.assertEqual(len(self.ids(self.friend, 'stop-')), 1)
+
+    def test_collaborator_who_travelled_sees_the_visit_not_a_duplicate_stop(self):
+        visit = Visit.objects.create(location=self.museum, start_date=utc(2026, 6, 2), end_date=utc(2026, 6, 2))
+        visit.travelers.set([self.friend])
+        self.assertEqual(len(self.ids(self.friend, 'visit-')), 1)
+        self.assertEqual(self.ids(self.friend, 'stop-'), set())
+        # The owner was not on it, so their calendar still shows the planned stop and no visit.
+        self.assertEqual(self.ids(self.user, 'visit-'), set())
+        self.assertEqual(len(self.ids(self.user, 'stop-')), 1)
 
     def test_archived_and_unanchored_trips_are_absent(self):
         self.assertTrue(self.ids(self.user, 'collection-'))

@@ -70,7 +70,7 @@ type DjangoBrowserFetchInit = Omit<RequestInit, 'headers'> & {
  * Always attaches CSRF; includes session cookie when present or overridden.
  */
 export async function djangoBrowserFetch(
-	event: Pick<RequestEvent, 'fetch' | 'cookies' | 'url'>,
+	event: Pick<RequestEvent, 'fetch' | 'cookies' | 'url' | 'request' | 'getClientAddress'>,
 	path: string,
 	init: DjangoBrowserFetchInit = {}
 ): Promise<Response> {
@@ -88,6 +88,8 @@ export async function djangoBrowserFetch(
 			'X-CSRFToken': csrfToken,
 			Cookie: buildAuthCookieHeader(csrfToken, sessionId),
 			Referer: event.url.origin,
+			// Django limits sign-in attempts per address. Without this, every visitor is this server.
+			'X-Forwarded-For': event.request.headers.get('x-forwarded-for') ?? event.getClientAddress(),
 			...extraHeaders
 		}
 	});

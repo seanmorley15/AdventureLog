@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import io
 import re
-from datetime import date, datetime
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional, Tuple, Union
@@ -17,6 +17,7 @@ from PIL import ImageDraw, ImageFont
 
 from core.formatting import format_short_date
 from adventures.models import Collection, Location, Visit
+from adventures.services.visit_ratings import rating_summary
 from .pdf import get_collection_for_pdf
 
 ASPECTS: dict[str, Tuple[int, int]] = {
@@ -223,7 +224,8 @@ def _draw_footer(
     user_font = _load_font(22)
     footer_y = height - padding - qr_size
 
-    draw.text((padding, footer_y + 8), 'AdventureLog', font=brand_font, fill=COLOR_PRIMARY)
+    # White, like the rest of the text: teal would vanish on the teal background of a card with no photo.
+    draw.text((padding, footer_y + 8), 'AdventureLog', font=brand_font, fill=COLOR_WHITE)
     if username:
         draw.text((padding, footer_y + 40), f'@{username}', font=user_font, fill=COLOR_WHITE)
 
@@ -320,16 +322,18 @@ def _location_visit_range(location: Location) -> str:
     visits = list(location.visits.all())
     if not visits:
         return ''
-    starts = [v.start_date for v in visits if v.start_date]
-    ends = [v.end_date for v in visits if v.end_date]
-    if not starts:
+    from adventures.services.day_plan.dates import visit_local_dates
+
+    # Each visit's own local dates, by the one visit rule (a 7 PM New York visit stays on its evening).
+    spans = [(v, visit_local_dates(v.start_date, v.end_date, v.timezone)) for v in visits if v.start_date]
+    if not spans:
         return ''
-    start = min(starts).date() if isinstance(min(starts), datetime) else min(starts)
-    end = max(ends).date() if ends and isinstance(max(ends), datetime) else (max(ends) if ends else None)
-    return _format_date_range(start, end)
+    start = min(first for _, (first, _) in spans)
+    ends = [last for v, (_, last) in spans if v.end_date]
+    return _format_date_range(start, max(ends) if ends else None)
 
 
-def build_location_share_image(location: Location, aspect: str, public_url: str) -> bytes:
+def build_location_share_image(location: Location, aspect: str, public_url: str, requester=None) -> bytes:
     width, height = aspect_dimensions(aspect)
     hero = _location_hero_image(location)
     place = _location_place_name(location)
@@ -339,8 +343,10 @@ def build_location_share_image(location: Location, aspect: str, public_url: str)
     subtitle = ' · '.join(subtitle_parts)
 
     stats_parts = []
-    if location.rating is not None:
-        stats_parts.append(f'★ {location.rating:g}')
+    # The number the location's page shows the reader (``visit_ratings``); None is a public reader.
+    rating = rating_summary(requester, location)['average']
+    if rating is not None:
+        stats_parts.append(f'★ {rating:g}')
     if location.tags:
         stats_parts.append(' · '.join(location.tags[:3]))
     stats = ' · '.join(stats_parts)
@@ -359,7 +365,10 @@ def build_location_share_image(location: Location, aspect: str, public_url: str)
     )
 
 
-def build_collection_share_image(collection: Collection, aspect: str, public_url: str) -> bytes:
+def build_collection_share_image(
+    collection: Collection, aspect: str, public_url: str, name_owner: bool = True
+) -> bytes:
+    """``name_owner=False`` leaves the owner's username out, for readers whose story does not name them."""
     width, height = aspect_dimensions(aspect)
     hero = _collection_hero_image(collection)
     date_range = _format_date_range(collection.start_date, collection.end_date)
@@ -372,7 +381,7 @@ def build_collection_share_image(collection: Collection, aspect: str, public_url
     top_locations = list(collection.locations.all()[:3])
     highlights = [loc.name for loc in top_locations]
 
-    username = getattr(collection.user, 'username', '') or ''
+    username = collection.user.username if name_owner else ''
 
     return _compose_card(
         width=width,
@@ -388,12 +397,12 @@ def build_collection_share_image(collection: Collection, aspect: str, public_url
 
 
 def build_share_image(
-    obj: Union[Collection, Location], aspect: str, public_url: str
+    obj: Union[Collection, Location], aspect: str, public_url: str, requester=None, name_owner: bool = True
 ) -> bytes:
     if isinstance(obj, Collection):
-        return build_collection_share_image(obj, aspect, public_url)
+        return build_collection_share_image(obj, aspect, public_url, name_owner)
     if isinstance(obj, Location):
-        return build_location_share_image(obj, aspect, public_url)
+        return build_location_share_image(obj, aspect, public_url, requester)
     raise TypeError(f'Unsupported object type: {type(obj)}')
 
 

@@ -41,10 +41,16 @@ declare global {
 			/** Navbar badges, read from /api/account/ with the rest of the session. */
 			pendingInviteCount?: number;
 			unreadCommentCount?: number;
+			unreadNotificationCount?: number;
 			locale: string;
 		}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			/** Set while the location drawer is open; see location-drawer.svelte.ts. */
+			locationDrawer?: { id: string; hash: string };
+			/** Set while the bottom sheet on the map page is open, so Back closes it. */
+			mapSheet?: boolean;
+		}
 		// interface Platform {}
 	}
 }

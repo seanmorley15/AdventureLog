@@ -1,11 +1,14 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
-import type { Location, Collection } from '#lib/types.js';
+import type { Collection, CollectionInvite } from '#lib/types.js';
 import { buildCollectionShareMeta } from '#lib/shareMeta.server.js';
+import { MAX_LOCATIONS_AT_ONCE } from '#lib/collections/load.js';
 const endpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
 
 export const load = (async (event) => {
+	// The event's own fetch tells Django the visitor's time zone (`handleFetch`).
+	const { fetch } = event;
 	const id = event.params as { id: string };
 
 	// A guest link: keep its token in a cookie so later API and media requests carry it,
@@ -31,35 +34,59 @@ export const load = (async (event) => {
 	if (secret) query.set('s', secret);
 	// The owner's preview of what people with the link see.
 	if (event.url.searchParams.get('preview') === 'story') query.set('as', 'story');
-	const search = query.toString() ? `?${query.toString()}` : '';
-	let request = await fetch(`${endpoint}/api/collections/${id.id}/${search}`, {
-		headers: {
-			Cookie: `sessionid=${sessionid}`,
-			...(guestToken ? { 'X-Guest-Token': guestToken } : {})
-		}
-	});
-	if (!request.ok) {
+	const read = (path: string, params: Record<string, string>) =>
+		fetch(
+			`${endpoint}/api/collections/${id.id}/${path}?${new URLSearchParams([...query, ...Object.entries(params)])}`,
+			{
+				headers: {
+					Cookie: `sessionid=${sessionid}`,
+					...(guestToken ? { 'X-Guest-Token': guestToken } : {})
+				}
+			}
+		);
+	const request = await read('', { locations: 'false' });
+	const collection = request.ok ? ((await request.json()) as Collection) : null;
+	// A long list of locations is read by the page itself, a part at a time (`locationsLeftOut`).
+	const count = collection?.location_count ?? 0;
+	if (collection && count > 0 && count <= MAX_LOCATIONS_AT_ONCE) {
+		const locations = await read('locations/', { page_size: String(MAX_LOCATIONS_AT_ONCE) });
+		if (locations.ok) collection.locations = (await locations.json()).results;
+	}
+
+	// Asked to join: the answer is given here, also when a public story or a guest link opens it.
+	const outside =
+		!collection || collection.audience?.role === 'public' || !!collection.audience?.is_guest;
+	const invites =
+		outside && event.locals.pendingInviteCount
+			? await djangoSessionJson<CollectionInvite[]>(event, '/api/collections/invitations/')
+			: null;
+	const invite = invites?.find((one) => one.collection === id.id) ?? null;
+
+	if (!collection) {
 		console.error('Failed to fetch adventure ' + id.id);
 		return {
 			props: {
 				adventure: null
 			},
+			invite,
+			// Said for any token that opens nothing, so it does not tell whether the collection exists.
+			guestLinkFailed: !!guestToken,
 			shareMeta: null
 		};
 	} else {
-		let collection = (await request.json()) as Collection;
-
 		return {
 			props: {
 				adventure: collection
 			},
+			invite,
+			guestLinkFailed: false,
 			shareMeta: buildCollectionShareMeta(collection, event.url.origin)
 		};
 	}
 }) satisfies PageServerLoad;
 
 import type { Actions } from '@sveltejs/kit';
-import { backendApiUrl, fetchCSRFToken } from '#lib/index.server.js';
+import { backendApiUrl, djangoSessionJson, fetchCSRFToken } from '#lib/index.server.js';
 import { GUEST_COOKIE } from '#lib/server/django-proxy.js';
 
 export const actions: Actions = {

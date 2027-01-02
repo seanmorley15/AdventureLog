@@ -1,7 +1,8 @@
 const PUBLIC_SERVER_URL = process.env['PUBLIC_SERVER_URL'];
-import type { Country, Region, VisitedRegion } from '#lib/types.js';
+import type { Country, Location, Region, VisitedRegion } from '#lib/types.js';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import { requireUser } from '#lib/index.server.js';
 
 const endpoint = PUBLIC_SERVER_URL || 'http://localhost:8000';
 
@@ -14,9 +15,7 @@ export const load = (async (event) => {
 
 	let sessionId = event.cookies.get('sessionid');
 
-	if (!sessionId) {
-		return redirect(302, '/login');
-	}
+	requireUser(event);
 
 	const get = (path: string) =>
 		fetch(`${endpoint}${path}`, {
@@ -85,12 +84,31 @@ export const load = (async (event) => {
 
 	const description = await descriptionRes;
 
+	// Your own locations in the country, through the same filter /locations uses.
+	let locations: Location[] = [];
+	let locationsCount = 0;
+	try {
+		const locationsRes = await fetch(
+			`${endpoint}/api/locations/?country=${encodeURIComponent(id)}&ordering=-updated_at`,
+			{ headers: { Cookie: `sessionid=${sessionId}` } }
+		);
+		if (locationsRes.ok) {
+			const body = await locationsRes.json();
+			locations = (body.results ?? []) as Location[];
+			locationsCount = body.count ?? locations.length;
+		}
+	} catch {
+		// The list is an extra; the page works without it.
+	}
+
 	return {
 		props: {
 			regions,
 			visitedRegions,
 			country,
-			description
+			description,
+			locations,
+			locationsCount
 		}
 	};
 }) satisfies PageServerLoad;

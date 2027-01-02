@@ -78,15 +78,25 @@
 	</label>
 
 	{#if stravaEnabled || endurainEnabled}
-		<div class="divider my-2 text-xs text-base-content/60">{$t('activities.or_import_from')}</div>
+		<div class="divider my-2 text-xs text-base-content/70">{$t('activities.or_import_from')}</div>
 		<div class="flex flex-wrap justify-center gap-2">
 			{#if stravaEnabled}
-				<button type="button" class="btn btn-outline btn-sm" onclick={() => onProvider('strava')}>
+				<button
+					type="button"
+					class="btn btn-outline btn-sm"
+					disabled={busy}
+					onclick={() => onProvider('strava')}
+				>
 					Strava
 				</button>
 			{/if}
 			{#if endurainEnabled}
-				<button type="button" class="btn btn-outline btn-sm" onclick={() => onProvider('endurain')}>
+				<button
+					type="button"
+					class="btn btn-outline btn-sm"
+					disabled={busy}
+					onclick={() => onProvider('endurain')}
+				>
 					Endurain
 				</button>
 			{/if}

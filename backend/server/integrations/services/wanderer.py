@@ -1,4 +1,6 @@
 import logging
+import re
+from urllib.parse import quote, urlparse
 
 import requests
 from django.conf import settings
@@ -17,6 +19,11 @@ TRAIL_CACHE_TIMEOUT = getattr(settings, 'WANDERER_TRAIL_CACHE_TIMEOUT', 60 * 60 
 # A trail that failed (404, revoked key, timeout) is not retried on every page load.
 TRAIL_FAILURE_CACHE_TIMEOUT = getattr(settings, 'WANDERER_TRAIL_FAILURE_CACHE_TIMEOUT', 60 * 10)
 TRAIL_CACHE_PREFIX = 'wanderer_trail_v3'
+# Trail data is read while a page is built, so a slow Wanderer must not hold the page for long.
+WANDERER_REQUEST_TIMEOUT = 3
+# A server that did not answer is not asked again for an hour, whichever trail wants it.
+HOST_DOWN_CACHE_TIMEOUT = 60 * 60
+HOST_DOWN_CACHE_PREFIX = 'wanderer_host_down'
 # PocketBase / wanderer.to uses singular /trail; newer builds may also expose plural /trails
 TRAILS_LIST_PATHS = ('/api/v1/trail', '/api/v1/trails')
 TRAILS_LIST_PATH = TRAILS_LIST_PATHS[0]
@@ -24,6 +31,12 @@ TRAIL_DETAIL_PATHS = ('/api/v1/trail/{trail_id}', '/api/v1/trails/{trail_id}')
 TRAIL_EXPAND_AUTHOR = {'expand': 'author'}
 GPX_GEOJSON_CACHE_PREFIX = 'wanderer_trail_geojson'
 GPX_FILES_PATH = '/api/v1/files/trails/{trail_id}/{gpx_filename}'
+# Wanderer's ids are 15 letters and digits. Nothing that could change the path or query it goes in.
+TRAIL_ID_RE = re.compile(r'[A-Za-z0-9_-]{1,64}')
+
+
+def is_trail_id(value) -> bool:
+    return bool(TRAIL_ID_RE.fullmatch(str(value or '')))
 
 
 def extract_wanderer_author_from_trail(trail_data: dict | None) -> tuple[str | None, str | None]:
@@ -83,6 +96,10 @@ def normalize_server_url(server_url: str) -> str:
     return server_urls.normalize_server_url(server_url, 'Wanderer', IntegrationError)
 
 
+def _host_down_key(server_url: str) -> str:
+    return f"{HOST_DOWN_CACHE_PREFIX}:{urlparse(server_url).netloc.lower()}"
+
+
 def _auth_headers(api_key: str) -> dict:
     key = (api_key or '').strip()
     if not key:
@@ -115,6 +132,7 @@ def validate_wanderer_connection(server_url: str, api_key: str) -> str:
         if response.status_code in (401, 403):
             raise IntegrationError('Invalid Wanderer API key.')
         if response.status_code < 400:
+            cache.delete(_host_down_key(normalized_url))
             return normalized_url
         last_status = response.status_code
         if response.status_code != 404:
@@ -135,8 +153,11 @@ def make_wanderer_request(
     integration: WandererIntegration,
     endpoint: str,
     method: str = 'GET',
+    skip_if_down: bool = False,
     **kwargs,
 ):
+    """``skip_if_down`` is for passive callers (page serialisation): they give up at once while the
+    host is marked down. Interactive calls always try, and any success clears the mark."""
     if not integration:
         raise IntegrationError('No Wanderer integration found.')
 
@@ -146,16 +167,20 @@ def make_wanderer_request(
     url = f"{base_url}{endpoint}"
     headers = {**_auth_headers(integration.api_key), **kwargs.pop('headers', {})}
 
+    if skip_if_down and cache.get(_host_down_key(base_url)):
+        raise IntegrationError('Wanderer server did not answer recently.')
+
     try:
         with self_hosted_session() as session:
             response = session.request(
                 method.upper(),
                 url,
                 headers=headers,
-                timeout=10,
+                timeout=WANDERER_REQUEST_TIMEOUT,
                 **kwargs,
             )
         response.raise_for_status()
+        cache.delete(_host_down_key(base_url))
         return response
     except requests.HTTPError as exc:
         if exc.response is not None and exc.response.status_code in (401, 403):
@@ -168,6 +193,7 @@ def make_wanderer_request(
         ) from exc
     except requests.RequestException as exc:
         logger.error("Error making %s request to %s: %s", method, url, exc)
+        cache.set(_host_down_key(base_url), True, HOST_DOWN_CACHE_TIMEOUT)
         raise IntegrationError('Unable to communicate with Wanderer server.') from exc
 
 
@@ -193,6 +219,10 @@ def fetch_trail_by_id(
     trail_id: str,
     use_cache: bool = True,
 ):
+    # Checked here too: ids stored before the serializer checked them, or restored from a backup.
+    if not is_trail_id(trail_id):
+        raise IntegrationError('That is not a Wanderer trail id.', status_code=404)
+
     cache_key = _get_cache_key(integration.id, trail_id)
     etag_cache_key = _get_etag_cache_key(integration.id, trail_id)
 
@@ -223,6 +253,7 @@ def fetch_trail_by_id(
                     detail_path,
                     headers=headers,
                     params=TRAIL_EXPAND_AUTHOR,
+                    skip_if_down=use_cache,
                 )
                 break
             except IntegrationError as exc:
@@ -273,12 +304,15 @@ def fetch_trail_gpx(
     integration: WandererIntegration,
     trail_id: str,
     gpx_filename: str,
+    skip_if_down: bool = False,
 ) -> bytes:
     if not gpx_filename:
         raise IntegrationError('GPX filename is required.')
+    if not is_trail_id(trail_id):
+        raise IntegrationError('That is not a Wanderer trail id.', status_code=404)
 
-    endpoint = GPX_FILES_PATH.format(trail_id=trail_id, gpx_filename=gpx_filename)
-    response = make_wanderer_request(integration, endpoint)
+    endpoint = GPX_FILES_PATH.format(trail_id=trail_id, gpx_filename=quote(str(gpx_filename), safe=''))
+    response = make_wanderer_request(integration, endpoint, skip_if_down=skip_if_down)
     return response.content
 
 
@@ -328,7 +362,7 @@ def fetch_trail_geojson(
             return None if cached_geojson == GPX_FAILED_MARKER else cached_geojson
 
     try:
-        gpx_content = fetch_trail_gpx(integration, trail_id, gpx_filename)
+        gpx_content = fetch_trail_gpx(integration, trail_id, gpx_filename, skip_if_down=use_cache)
         geojson_data = gpx_bytes_to_geojson(gpx_content)
     except IntegrationError as exc:
         logger.warning("Could not download GPX for trail %s: %s", trail_id, exc)

@@ -116,7 +116,7 @@
 
 <div class="space-y-3">
 	<div class="flex items-center gap-3">
-		<Compass class="h-5 w-5 shrink-0 text-primary" />
+		<Compass class="icon-tile text-primary" />
 		<div class="min-w-0 flex-1">
 			<h3 class="text-lg font-bold">{$t('recomendations.recommendations')}</h3>
 			<p class="text-sm opacity-70">{$t('recomendations.subtitle')}</p>
@@ -124,7 +124,7 @@
 	</div>
 
 	<div class="space-y-1.5">
-		<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+		<p class="field-label">
 			{$t('recomendations.search_near')}
 		</p>
 		<details class="dropdown w-full" bind:this={menu}>
@@ -154,7 +154,7 @@
 					{#if searchError}
 						<li class="px-3 py-2 text-xs text-error">{searchError}</li>
 					{:else if searched && !results.length}
-						<li class="px-3 py-2 text-xs opacity-60">{$t('collection.no_places_found')}</li>
+						<li class="px-3 py-2 text-xs opacity-70">{$t('collection.no_places_found')}</li>
 					{/if}
 					{#each results as place (place.id)}
 						<li>
@@ -171,7 +171,7 @@
 							>
 								<span class="min-w-0">
 									<span class="block truncate font-medium">{place.name}</span>
-									<span class="block truncate text-xs opacity-60">{place.location}</span>
+									<span class="block truncate text-xs opacity-70">{place.location}</span>
 								</span>
 							</button>
 						</li>
@@ -210,7 +210,7 @@
 	</div>
 
 	<div
-		class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible *:shrink-0"
+		class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible *:shrink-0 max-sm:pe-8 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)] max-sm:[scrollbar-width:none]"
 	>
 		{#each RECOMMENDATION_CATEGORIES as option (option.key)}
 			<FilterChip active={category === option.key} onclick={() => (category = option.key)}>
@@ -221,11 +221,11 @@
 	</div>
 
 	<div class="space-y-1.5">
-		<p class="text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+		<p class="field-label">
 			{$t('map.recommendation_radius')}
 		</p>
 		<div
-			class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible *:shrink-0"
+			class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible *:shrink-0 max-sm:pe-8 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)] max-sm:[scrollbar-width:none]"
 		>
 			{#each radiusOptions as option (option.value)}
 				<FilterChip active={radius === option.value} onclick={() => (radius = option.value)}>

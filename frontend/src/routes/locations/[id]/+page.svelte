@@ -1,20 +1,28 @@
 <script lang="ts">
+	import { safeHref } from '#lib/html-sanitize.js';
 	import { canOpenProfile } from '#lib/profiles.js';
+	import { duplicateErrorMessage } from '#lib/location-duplicate.js';
 	import { tick, untrack } from 'svelte';
 
 	import { createEmptyLocation } from '#lib/location-draft.js';
 	import type { Location } from '#lib/types.js';
 	import { fetchSunriseSunset, visitDateKey, type SunriseSunset } from '#lib/sunriseSunset.js';
 	import type { PageData } from './$types';
-	import { goto } from '$app/navigation';
+	import { goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { openLocationDrawer } from '#lib/location-drawer.svelte.js';
+	import { closeLocationDrawer, openLocationDrawer } from '#lib/location-drawer.svelte.js';
+	import { locationActions, type LocationAction } from '#lib/locations/actions.js';
+	import Menu from '#lib/components/shared/Menu.svelte';
+	import CollectionPicker from '#lib/components/collections/CollectionPicker.svelte';
+	import AddVisitDialog from '#lib/components/locations/AddVisitDialog.svelte';
+	import EmptyState from '#lib/components/shared/EmptyState.svelte';
+	import LocationDeleteConfirm from '#lib/components/locations/LocationDeleteConfirm.svelte';
 	import { GeoJSON, LineLayer } from 'svelte-maplibre';
 	import { t } from 'svelte-i18n';
 	import { renderMarkdown } from '#lib/markdown.js';
 	// @ts-ignore
 	import { DateTime } from 'luxon';
-	import { formatAllDayDate, formatDateInTimezone } from '#lib/dateUtils.js';
+	import { formatVisitWhen } from '#lib/dateUtils.js';
 	import { dateFormatFromUser } from '#lib/dateFormat.js';
 
 	import WeatherSunset from '~icons/mdi/weather-sunset';
@@ -26,16 +34,20 @@
 	import ActivityCard from '#lib/components/cards/ActivityCard.svelte';
 	import TrailCard from '#lib/components/cards/TrailCard.svelte';
 	import NewLocationModal from '#lib/components/locations/LocationModal.svelte';
+	import { ratedVisitCount, shownRating } from '#lib/rating.js';
 	import CashMultiple from '~icons/mdi/cash-multiple';
 	import { DEFAULT_CURRENCY, formatMoney, toMoneyValue } from '#lib/money.js';
 	import ExternalMapLinks from '#lib/components/shared/ExternalMapLinks.svelte';
 	import { contentImagesToGeoJson, EMPTY_IMAGE_PIN_GEOJSON } from '#lib/map/imagePins.js';
 	import ImageOutline from '~icons/mdi/image-outline';
 	import SocialShareModal from '#lib/components/SocialShareModal.svelte';
+	import CopyLocationChoice from '#lib/components/locations/CopyLocationChoice.svelte';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import FileDocumentEdit from '~icons/mdi/file-document-edit';
 	import ContentCopy from '~icons/mdi/content-copy';
-	import DotsHorizontal from '~icons/mdi/dots-horizontal';
+	import Calendar from '~icons/mdi/calendar';
+	import Plus from '~icons/mdi/plus';
+	import TrashCan from '~icons/mdi/trash-can-outline';
 	import TextBoxOutline from '~icons/mdi/text-box-outline';
 	import Hiking from '~icons/mdi/hiking';
 	import CalendarCheck from '~icons/mdi/calendar-check-outline';
@@ -49,8 +61,7 @@
 	import LinkVariant from '~icons/mdi/link-variant';
 	import InformationOutline from '~icons/mdi/information-outline';
 	import CheckCircle from '~icons/mdi/check-circle';
-	import ClockOutline from '~icons/mdi/clock-outline';
-	import ClockTimeFour from '~icons/mdi/clock-time-four-outline';
+	import CircleOutline from '~icons/mdi/circle-outline';
 	import CityVariant from '~icons/mdi/city-variant-outline';
 	import Folder from '~icons/mdi/folder-outline';
 	import Speedometer from '~icons/mdi/map-marker-distance';
@@ -60,16 +71,19 @@
 	import DetailFact from '#lib/components/detail/DetailFact.svelte';
 	import LocationCollectionChips from '#lib/components/collections/LocationCollectionChips.svelte';
 	import DetailStat from '#lib/components/detail/DetailStat.svelte';
-	import DetailTabs, { type DetailTab } from '#lib/components/detail/DetailTabs.svelte';
+	import Tabs, { type Tab } from '#lib/components/shared/Tabs.svelte';
 	import DetailPhotos from '#lib/components/detail/DetailPhotos.svelte';
 	import DetailMapPanel from '#lib/components/detail/DetailMapPanel.svelte';
 	import CountryFlag from '#lib/components/shared/CountryFlag.svelte';
 	import DetailMapPin from '#lib/components/detail/DetailMapPin.svelte';
 	import DetailMapPopup from '#lib/components/detail/DetailMapPopup.svelte';
-	import DetailVisibilityBadge from '#lib/components/detail/DetailVisibilityBadge.svelte';
 	import DetailNotFound from '#lib/components/detail/DetailNotFound.svelte';
 	import DetailLoading from '#lib/components/detail/DetailLoading.svelte';
+	import VisitTravelers from '#lib/components/locations/VisitTravelers.svelte';
+	import VisitPhotos from '#lib/components/locations/VisitPhotos.svelte';
+	import VisitMeta from '#lib/components/locations/VisitMeta.svelte';
 	import LocationPageHead from '#lib/components/locations/LocationPageHead.svelte';
+	import { addedByCollaborator } from '#lib/collection-membership.js';
 
 	interface Props {
 		data: PageData;
@@ -111,6 +125,8 @@
 
 	let notFound: boolean = $state(false);
 	let isEditModalOpen: boolean = $state(false);
+	// Manage visits opens the edit form on its visits step.
+	let editStep: 'visits' | null = $state(null);
 	let locationDraft = $state(createEmptyLocation());
 	let isSocialShareModalOpen: boolean = $state(false);
 	let modalInitialIndex: number = $state(0);
@@ -257,27 +273,47 @@
 	}
 
 	let isDuplicating = $state(false);
-	let isFabMenuOpen = $state(false);
 
-	async function duplicateAdventure() {
+	// Visits of someone else's place that you were on: copying asks whether to bring them.
+	let myVisitCount = $derived(
+		adventure?.visits.filter((visit) =>
+			visit.travelers?.some((traveler) => traveler.uuid === data.user?.uuid)
+		).length ?? 0
+	);
+	let isCopyChoiceOpen = $state(false);
+
+	function copyToMyLocations() {
+		if (myVisitCount > 0) isCopyChoiceOpen = true;
+		else void duplicateAdventure();
+	}
+
+	async function duplicateAdventure(takeMyVisits = false) {
 		if (isDuplicating || !adventure) return;
 		isDuplicating = true;
-		isFabMenuOpen = false;
 		try {
 			const res = await fetch(`/api/locations/${adventure.id}/duplicate/`, {
 				method: 'POST',
-				headers: { 'Content-Type': 'application/json' }
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(takeMyVisits ? { take_my_visits: true } : {})
 			});
 			if (res.ok) {
 				const newLocation = await res.json();
 				addToast('success', $t('adventures.location_duplicate_success'));
 				if (embedded) {
+					await changedFromDrawer();
 					openLocationDrawer(newLocation.id);
 				} else {
 					goto(`/locations/${newLocation.id}`);
 				}
 			} else {
-				addToast('error', $t('adventures.location_duplicate_error'));
+				const data = await res.json().catch(() => null);
+				addToast(
+					'error',
+					duplicateErrorMessage(data, {
+						quota: $t('adventures.location_duplicate_quota'),
+						fallback: $t('adventures.location_duplicate_error')
+					})
+				);
 			}
 		} catch (e) {
 			addToast('error', $t('adventures.location_duplicate_error'));
@@ -286,7 +322,12 @@
 		}
 	}
 
+	let editSaved = false;
+
 	function closeEditModal() {
+		editStep = null;
+		if (editSaved) void changedFromDrawer();
+		editSaved = false;
 		if (adventure && locationDraft?.id === adventure.id) {
 			adventure = {
 				...adventure,
@@ -296,10 +337,11 @@
 				country: adventure.country,
 				created_at: adventure.created_at,
 				updated_at: adventure.updated_at,
+				// The draft starts from this rating, so a non-finite one means it was removed (or never set).
 				rating:
 					typeof locationDraft.rating === 'number' && Number.isFinite(locationDraft.rating)
 						? locationDraft.rating
-						: adventure.rating,
+						: null,
 				latitude: Number.isFinite(locationDraft.latitude)
 					? locationDraft.latitude
 					: adventure.latitude,
@@ -350,11 +392,65 @@
 		}
 	}
 
-	// Owns this place, in the drawer too (isOwner below also gates the page's edit controls).
 	let isOwnPlace = $derived(
 		Boolean(data.user?.uuid && adventure?.user?.uuid && data.user.uuid === adventure.user.uuid)
 	);
-	let isOwner = $derived(!embedded && isOwnPlace);
+	// A guest link has no account for the membership request: hide the row rather than show it empty.
+	let membershipUnavailable = $state(false);
+
+	// The same actions as the location card (``locationActions``), on the page and in the drawer.
+	let placeActions = $derived(adventure ? locationActions(adventure, { user: data.user }) : []);
+	// Adding a visit and Edit are buttons; the rest go in the ⋯ menu.
+	let menuActions = $derived(
+		placeActions.filter((action) => action !== 'edit' && action !== 'add_visit')
+	);
+	const has = (action: LocationAction) => placeActions.includes(action);
+
+	let addingVisit = $state(false);
+	let isCollectionPickerOpen = $state(false);
+	// Bumped when the ⋯ menu's picker changes collections, so the Collections fact reloads.
+	let membershipVersion = $state(0);
+	let isDeleting = $state(false);
+	let isLoadingDeletePreview = $state(false);
+	// The ⋯ menu's close, kept while the delete dialog is up so Cancel can dismiss the menu too.
+	let closeMenu: (() => void) | null = null;
+
+	/** In the drawer, the page behind shows this location too: have it read its data again. */
+	async function changedFromDrawer() {
+		// refreshAll keeps page.state, which is what holds the drawer open.
+		if (embedded) await refreshAll();
+	}
+
+	async function deleted() {
+		if (embedded) {
+			await refreshAll();
+			closeLocationDrawer();
+		} else {
+			goto('/locations');
+		}
+	}
+
+	async function copyLink() {
+		if (!adventure) return;
+		try {
+			await copyToClipboard(`${location.origin}/locations/${adventure.id}`);
+			addToast('success', $t('adventures.link_copied'));
+		} catch {
+			addToast('error', $t('adventures.copy_failed'));
+		}
+	}
+
+	// Whoever can edit the place edits its visits, so their photos (the server has the last word).
+	let canEditVisitPhotos = $derived(isOwnPlace || Boolean(adventure?.can_edit));
+
+	/** A visit's photos changed: read the location again for its visits and gallery, which holds them. */
+	async function reread() {
+		const id = adventure?.id;
+		if (!id) return;
+		const res = await fetch(`/api/locations/${id}/`).catch(() => null);
+		const full: Location | null = res?.ok ? await res.json().catch(() => null) : null;
+		if (full && adventure?.id === id) applyLocationPageData(full);
+	}
 	let hasMapContent = $derived(
 		adventure
 			? Boolean(
@@ -364,19 +460,17 @@
 				)
 			: false
 	);
-	let tabs = $derived.by((): DetailTab[] => {
+	let tabs = $derived.by((): Tab[] => {
 		if (!adventure) return [];
-		const list: DetailTab[] = [
+		const list: Tab[] = [
 			{ id: 'overview', label: $t('detail.overview'), icon: InformationOutline }
 		];
-		if (adventure.visits.length > 0) {
-			list.push({
-				id: 'visits',
-				label: $t('adventures.visits'),
-				icon: CalendarCheck,
-				count: adventure.visits.length
-			});
-		}
+		list.push({
+			id: 'visits',
+			label: $t('adventures.visits'),
+			icon: CalendarCheck,
+			count: adventure.visits.length
+		});
 		if (hasMapContent) list.push({ id: 'map', label: $t('navbar.map'), icon: MapOutline });
 		const media = adventure.images.length + adventure.attachments.length;
 		if (media > 0) {
@@ -399,26 +493,78 @@
 </script>
 
 {#if notFound}
-	<DetailNotFound
-		title={$t('adventures.location_not_found')}
-		description={$t('adventures.location_not_found_desc')}
-	/>
+	<DetailNotFound title={$t('adventures.location_not_found')} />
 {/if}
 
 {#if isEditModalOpen}
 	<NewLocationModal
+		on:save={() => (editSaved = true)}
 		on:close={closeEditModal}
 		user={data.user}
 		locationToEdit={adventure}
 		bind:location={locationDraft}
+		initialStep={editStep}
+	/>
+{/if}
+
+{#if isCollectionPickerOpen && adventure}
+	<CollectionPicker
+		locationId={adventure.id}
+		locationName={adventure.name}
+		meUuid={data.user?.uuid ?? null}
+		addedByCollaborator={addedByCollaborator(adventure)}
+		onchange={(ids) => {
+			if (adventure) adventure.collections = ids;
+			membershipVersion += 1;
+			void changedFromDrawer();
+		}}
+		onclose={() => (isCollectionPickerOpen = false)}
+	/>
+{/if}
+
+{#if addingVisit && adventure && data.user}
+	<AddVisitDialog
+		location={adventure}
+		currentUserUuid={data.user.uuid}
+		onadded={() => {
+			void reread();
+			void changedFromDrawer();
+		}}
+		onclose={() => (addingVisit = false)}
+	/>
+{/if}
+
+{#if isDeleting && adventure}
+	<LocationDeleteConfirm
+		location={adventure}
+		meUuid={data.user?.uuid ?? null}
+		bind:loading={isLoadingDeletePreview}
+		ondeleted={deleted}
+		onclose={() => {
+			isDeleting = false;
+			closeMenu?.();
+			closeMenu = null;
+		}}
 	/>
 {/if}
 
 {#if isImageModalOpen && adventure}
 	<ImageDisplayModal
 		images={adventure.images}
+		name={adventure.name}
 		initialIndex={modalInitialIndex}
 		on:close={closeImageModal}
+	/>
+{/if}
+
+{#if isCopyChoiceOpen}
+	<CopyLocationChoice
+		visitCount={myVisitCount}
+		onchoose={(takeMyVisits) => {
+			isCopyChoiceOpen = false;
+			void duplicateAdventure(takeMyVisits);
+		}}
+		onclose={() => (isCopyChoiceOpen = false)}
 	/>
 {/if}
 
@@ -440,107 +586,173 @@
 	<DetailHeader
 		title={adventure.name}
 		emoji={adventure.category?.icon}
-		rating={adventure.rating}
+		rating={shownRating(adventure)}
+		visitCount={ratedVisitCount(adventure)}
 		images={adventure.images ?? []}
 		onOpenImage={openImageModal}
 	>
-		{#snippet chips()}
-			{#if adventure?.category}
-				<a
-					href="/locations?types={adventure.category.name}"
-					class="badge badge-primary transition-all hover:brightness-110"
-				>
-					{adventure.category.display_name}
-				</a>
-			{/if}
+		{#snippet meta()}
 			{#if adventure?.location}
-				<span class="badge badge-neutral gap-1">
-					<MapMarker class="h-3.5 w-3.5" />
-					{adventure.location}
-				</span>
+				<p class="mt-1.5 flex items-start gap-1.5 text-base-content/70">
+					<MapMarker class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+					<span class="min-w-0 break-words">{adventure.location}</span>
+				</p>
 			{/if}
-			{#if adventure?.is_visited}
-				<span class="badge badge-success gap-1">
-					<CheckCircle class="h-3.5 w-3.5" />
-					{$t('adventures.visited')}
-				</span>
-			{:else}
-				<span class="badge badge-warning gap-1">
-					<ClockOutline class="h-3.5 w-3.5" />
-					{$t('adventures.not_visited')}
-				</span>
-			{/if}
-			{#if adventure && adventure.visits.length > 0}
-				<span class="badge badge-accent gap-1">
-					<CalendarCheck class="h-3.5 w-3.5" />
-					{adventure.visits.length}
-					{adventure.visits.length === 1 ? $t('adventures.visit') : $t('adventures.visits')}
-				</span>
-			{/if}
-			{#if adventure?.trails && adventure.trails.length > 0}
-				<span class="badge badge-info gap-1">
-					<Hiking class="h-3.5 w-3.5" />
-					{adventure.trails.length}
-					{adventure.trails.length === 1 ? $t('adventures.trail') : $t('adventures.trails')}
-				</span>
-			{/if}
-			<DetailVisibilityBadge isPublic={Boolean(adventure?.is_public)} />
+			<div
+				class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-base-content/70 [&>span+span+span]:before:me-2 [&>span+span+span]:before:text-base-content/40 [&>span+span+span]:before:content-['·']"
+			>
+				{#if adventure?.is_visited}
+					<span class="badge badge-success gap-1">
+						<CheckCircle class="h-3.5 w-3.5" />
+						{$t('adventures.visited')}
+					</span>
+				{:else}
+					<span class="badge badge-ghost gap-1">
+						<CircleOutline class="h-3.5 w-3.5" />
+						{$t('adventures.not_visited')}
+					</span>
+				{/if}
+				{#if adventure?.category}
+					<span>
+						<a href="/locations?types={adventure.category.name}" class="link link-hover"
+							>{adventure.category.display_name}</a
+						>
+					</span>
+				{/if}
+				{#if adventure && adventure.visits.length > 0}
+					<span>{$t('cards.visit_count', { values: { count: adventure.visits.length } })}</span>
+				{/if}
+				<span>{adventure?.is_public ? $t('adventures.public') : $t('adventures.private')}</span>
+			</div>
 		{/snippet}
 		{#snippet actions()}
-			{#if isOwner}
-				<button class="btn btn-primary btn-sm gap-2" onclick={() => (isEditModalOpen = true)}>
+			{#if has('add_visit')}
+				<button class="btn btn-primary btn-sm gap-2" onclick={() => (addingVisit = true)}>
+					<CalendarCheck class="h-4 w-4" />
+					{adventure?.is_visited ? $t('adventures.add_visit') : $t('visits.been_here')}
+				</button>
+			{/if}
+			{#if has('edit')}
+				<!-- The owner, or an editor of a trip holding it (who changes it all but its public flag). -->
+				<button
+					class="btn btn-outline btn-sm gap-2"
+					onclick={() => {
+						editStep = null;
+						isEditModalOpen = true;
+					}}
+				>
 					<FileDocumentEdit class="h-4 w-4" />
 					{$t('detail.edit')}
 				</button>
+			{/if}
+			{#if data.user && !isOwnPlace}
+				<!-- Someone else's place you can see: keep your own copy (#1005). -->
 				<button
 					class="btn btn-outline btn-primary btn-sm gap-2"
-					onclick={() => (isSocialShareModalOpen = true)}
-				>
-					<ImageOutline class="h-4 w-4" />
-					<span class="hidden sm:inline">{$t('social_share.share_externally')}</span>
-				</button>
-				<div class="dropdown dropdown-end">
-					<button
-						type="button"
-						tabindex="0"
-						class="btn btn-ghost btn-sm btn-square"
-						aria-label={$t('detail.more')}
-					>
-						<DotsHorizontal class="h-5 w-5" />
-					</button>
-					<ul
-						tabindex="-1"
-						class="dropdown-content menu z-10 mt-1 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
-					>
-						<li>
-							<button
-								onclick={duplicateAdventure}
-								class="flex items-center gap-2"
-								disabled={isDuplicating}
-							>
-								<ContentCopy class="h-4 w-4" />
-								{isDuplicating ? '...' : $t('adventures.duplicate_location')}
-							</button>
-						</li>
-					</ul>
-				</div>
-			{:else if data.user && !isOwnPlace}
-				<!-- Someone else's place you can see: keep your own copy to edit (#1005). -->
-				<button
-					class="btn btn-outline btn-primary btn-sm gap-2"
-					onclick={duplicateAdventure}
+					onclick={copyToMyLocations}
 					disabled={isDuplicating}
 				>
 					<ContentCopy class="h-4 w-4" />
 					{isDuplicating ? '...' : $t('adventures.copy_to_my_locations')}
 				</button>
 			{/if}
+			{#if menuActions.length > 0}
+				<Menu label={$t('detail.more')} busy={isLoadingDeletePreview}>
+					{#snippet children({ close })}
+						{#each menuActions as action (action)}
+							{#if action === 'manage_visits'}
+								<li>
+									<button
+										onclick={() => {
+											close();
+											editStep = 'visits';
+											isEditModalOpen = true;
+										}}
+									>
+										<Calendar class="h-4 w-4" />
+										{$t('adventures.manage_visits')}
+									</button>
+								</li>
+							{:else if action === 'duplicate'}
+								<li>
+									<button
+										onclick={() => {
+											close();
+											void duplicateAdventure();
+										}}
+										disabled={isDuplicating}
+									>
+										<ContentCopy class="h-4 w-4" />
+										{isDuplicating ? '...' : $t('adventures.duplicate_location')}
+									</button>
+								</li>
+							{:else if action === 'add_to_collection'}
+								<li>
+									<button
+										onclick={() => {
+											close();
+											isCollectionPickerOpen = true;
+										}}
+									>
+										<Plus class="h-4 w-4" />
+										{$t('collection.manage_collections')}
+									</button>
+								</li>
+							{:else if action === 'copy_link'}
+								<li>
+									<button
+										onclick={() => {
+											close();
+											void copyLink();
+										}}
+									>
+										<LinkVariant class="h-4 w-4" />
+										{$t('adventures.copy_link')}
+									</button>
+								</li>
+							{:else if action === 'share'}
+								<li>
+									<button
+										onclick={() => {
+											close();
+											isSocialShareModalOpen = true;
+										}}
+									>
+										<ImageOutline class="h-4 w-4" />
+										{$t('social_share.create_image')}
+									</button>
+								</li>
+							{:else if action === 'delete'}
+								<div class="divider my-1"></div>
+								<li>
+									<button
+										class="text-error"
+										disabled={isLoadingDeletePreview}
+										aria-busy={isLoadingDeletePreview}
+										onclick={() => {
+											closeMenu = close;
+											isDeleting = true;
+										}}
+									>
+										{#if isLoadingDeletePreview}
+											<span class="loading loading-spinner loading-xs"></span>
+										{:else}
+											<TrashCan class="h-4 w-4" />
+										{/if}
+										{$t('adventures.delete')}
+									</button>
+								</li>
+							{/if}
+						{/each}
+					{/snippet}
+				</Menu>
+			{/if}
 		{/snippet}
 	</DetailHeader>
 
 	<div class="container mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-6">
 		<div class="mb-4 sm:mb-6">
-			<DetailTabs {tabs} value={activeTab} onChange={(id) => (tab = id)} label={adventure.name} />
+			<Tabs {tabs} value={activeTab} onChange={(id) => (tab = id)} label={adventure.name} />
 		</div>
 
 		<div class={['grid grid-cols-1 items-start gap-4 sm:gap-6', !embedded && 'lg:grid-cols-3']}>
@@ -570,16 +782,21 @@
 
 					{#if !adventure.description && !(adventure.trails && adventure.trails.length > 0)}
 						<DetailCard title={$t('detail.overview')} icon={InformationOutline}>
-							<p class="text-sm text-base-content/60">{$t('detail.nothing_here_yet')}</p>
+							<p class="text-sm text-base-content/70">{$t('detail.nothing_here_yet')}</p>
 						</DetailCard>
 					{/if}
 				{/if}
 
 				{#if activeTab === 'visits'}
 					<DetailCard title={$t('adventures.visits')} icon={CalendarCheck}>
-						{#snippet actions()}
-							<span class="badge badge-ghost">{adventure?.visits.length}</span>
-						{/snippet}
+						{#if adventure.visits.length === 0}
+							<EmptyState
+								compact
+								icon={CalendarCheck}
+								title={$t('visits.none_yet')}
+								text={has('add_visit') ? $t('visits.none_yet_hint') : undefined}
+							/>
+						{/if}
 						<div class="space-y-4">
 							{#each adventure.visits as visit, index}
 								{@const visitDate = visitDateKey(visit.start_date)}
@@ -594,60 +811,46 @@
 										<div class="rounded-xl border border-base-300 bg-base-100 p-4">
 											<div class="flex gap-2">
 												<div class="min-w-0 flex-1">
-													{#if isVisitAllDay(visit.start_date, visit.end_date)}
-														<div class="flex flex-wrap items-center gap-2">
-															<span class="badge badge-primary gap-1">
-																<CalendarCheck class="h-3.5 w-3.5" />
-																{$t('adventures.all_day')}
-															</span>
-															<span class="font-semibold">
-																{formatAllDayDate(visit.start_date, dateFormat)} – {formatAllDayDate(
-																	visit.end_date,
-																	dateFormat
-																)}
-															</span>
-														</div>
-													{:else}
-														<div class="space-y-2">
-															<div class="flex flex-wrap items-center gap-2">
-																<span class="badge badge-primary gap-1">
-																	<ClockTimeFour class="h-3.5 w-3.5" />
-																	{$t('adventures.timed')}
-																</span>
-																{#if visit.timezone}
-																	<span class="badge badge-outline">{visit.timezone}</span>
-																{/if}
-															</div>
-															<div class="space-y-0.5 text-sm">
-																<p>
-																	<span class="text-base-content/60">{$t('adventures.start')}:</span
-																	>
-																	<span class="font-medium">
-																		{formatDateInTimezone(
-																			visit.start_date,
-																			visit.timezone,
-																			dateFormat
-																		)}
-																	</span>
-																</p>
-																<p>
-																	<span class="text-base-content/60">{$t('adventures.end')}:</span>
-																	<span class="font-medium">
-																		{formatDateInTimezone(
-																			visit.end_date,
-																			visit.timezone,
-																			dateFormat
-																		)}
-																	</span>
-																</p>
-															</div>
-														</div>
+													<p class="font-semibold break-words">
+														{formatVisitWhen(visit, dateFormat)}
+													</p>
+													{#if visit.timezone && !isVisitAllDay(visit.start_date, visit.end_date)}
+														<p class="text-xs text-base-content/70">{visit.timezone}</p>
 													{/if}
+													<!-- The trip it was marked visited from, named only to that trip's people. -->
+													{#if visit.collection && visit.collection_name}
+														<a
+															href={`/collections/${visit.collection}`}
+															class="badge badge-primary badge-soft badge-sm mt-2 hover:underline"
+															data-testid="visit-from-trip"
+														>
+															{$t('visits.from_trip', { values: { trip: visit.collection_name } })}
+														</a>
+													{/if}
+													<VisitMeta {visit} class="mt-2" />
 													{#if visit.notes}
-														<div class="mt-3 rounded-lg bg-base-200 p-3">
-															<p class="text-sm italic">"{visit.notes}"</p>
-														</div>
+														<p class="mt-2 text-sm whitespace-pre-line wrap-anywhere">
+															{visit.notes}
+														</p>
 													{/if}
+
+													<VisitPhotos
+														{visit}
+														name={adventure.name}
+														canAdd={canEditVisitPhotos}
+														onchange={() => void reread()}
+													/>
+
+													<VisitTravelers
+														{visit}
+														currentUserUuid={data.user?.uuid}
+														onchange={(updated) => {
+															if (!adventure) return;
+															adventure.visits = updated
+																? adventure.visits.map((v) => (v.id === visit.id ? updated : v))
+																: adventure.visits.filter((v) => v.id !== visit.id);
+														}}
+													/>
 
 													{#if visit.activities && visit.activities.length > 0}
 														<div class="mt-4">
@@ -841,7 +1044,7 @@
 							<div class="flex flex-wrap items-center justify-between gap-3">
 								{#if adventure && adventure.longitude && adventure.latitude}
 									<div class="flex items-center gap-1">
-										<span class="font-mono text-sm text-base-content/80">
+										<span class="font-mono text-sm text-base-content/70">
 											{adventure.latitude}, {adventure.longitude}
 										</span>
 										<div class="tooltip" data-tip={$t('detail.copy_coordinates')}>
@@ -913,41 +1116,57 @@
 			<div class="space-y-4 sm:space-y-6">
 				<DetailCard title={$t('adventures.basic_information')} icon={InformationOutline}>
 					<div class="space-y-4">
-						{#if adventure.user}
-							<DetailFact label={$t('detail.added_by')} icon={AccountOutline}>
+						{#snippet person(label: string, who: NonNullable<Location['added_by']>)}
+							<DetailFact {label} icon={AccountOutline}>
 								<span class="flex items-center gap-2">
 									<!-- A fixed-size circle: UserAvatar fills its parent. -->
 									<span class="h-6 w-6 shrink-0 overflow-hidden rounded-full">
 										<UserAvatar
-											user={adventure.user}
-											alt={adventure.user.username}
+											user={who}
+											alt={who.username}
 											className="h-full w-full rounded-full"
 											textClass="text-[10px]"
 										/>
 									</span>
-									{#if canOpenProfile(adventure.user, data.user)}
-										<a href={`/profile/${adventure.user.username}`} class="link link-hover">
-											{adventure.user.first_name || adventure.user.username}
-											{adventure.user.last_name || ''}
+									{#if canOpenProfile(who, data.user)}
+										<a href={`/profile/${who.username}`} class="link link-hover">
+											{who.first_name || who.username}
+											{who.last_name || ''}
 										</a>
 									{:else}
-										{adventure.user.first_name || adventure.user.username}
-										{adventure.user.last_name || ''}
+										{who.first_name || who.username}
+										{who.last_name || ''}
 									{/if}
 								</span>
 							</DetailFact>
+						{/snippet}
+						<!-- Who added the place and who owns it can differ: a collaborator adds places to the owner's trip. -->
+						{#if adventure.added_by && adventure.added_by.uuid !== adventure.user?.uuid}
+							{@render person($t('detail.added_by'), adventure.added_by)}
+							{#if adventure.user}{@render person($t('detail.owner'), adventure.user)}{/if}
+						{:else if adventure.user}
+							{@render person($t('detail.added_by'), adventure.user)}
 						{/if}
-						{#if isOwner || (adventure.collections && adventure.collections.length > 0)}
+						<!-- `collections` names only those the reader may know about; signed out, there is nothing to manage. -->
+						{#if !membershipUnavailable && (isOwnPlace || (data.user && adventure.collections && adventure.collections.length > 0))}
 							<DetailFact label={$t('navbar.collections')} icon={Folder}>
-								<LocationCollectionChips
-									locationId={adventure.id}
-									locationName={adventure.name}
-									canManage={isOwner}
-								/>
+								{#key membershipVersion}
+									<LocationCollectionChips
+										locationId={adventure.id}
+										locationName={adventure.name}
+										canManage={isOwnPlace}
+										meUuid={data.user?.uuid ?? null}
+										addedByCollaborator={addedByCollaborator(adventure)}
+										ownerUuid={adventure.user?.uuid ?? null}
+										canDelete={Boolean(adventure.can_delete)}
+										ondeleted={deleted}
+										onunavailable={() => (membershipUnavailable = true)}
+									/>
+								{/key}
 							</DetailFact>
 						{/if}
 						{#if adventurePriceLabel}
-							<DetailFact label={$t('adventures.price')} icon={CashMultiple}>
+							<DetailFact label={$t('adventures.expected_price')} icon={CashMultiple}>
 								<span class="font-semibold">{adventurePriceLabel}</span>
 							</DetailFact>
 						{/if}
@@ -963,7 +1182,7 @@
 						{#if adventure.link}
 							<DetailFact label={$t('adventures.link')} icon={LinkVariant}>
 								<a
-									href={adventure.link}
+									href={safeHref(adventure.link)}
 									class="link link-primary break-all"
 									target="_blank"
 									rel="noopener noreferrer"

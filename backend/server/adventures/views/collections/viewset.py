@@ -1,7 +1,8 @@
-from django.db.models import Count, F, Q, Prefetch
+from django.db.models import Case, Count, F, IntegerField, Q, Prefetch, Value, When, prefetch_related_objects
 from django.db.models.functions import Lower
 from django.db import transaction
 from drf_spectacular.utils import (
+    OpenApiResponse,
     OpenApiParameter,
     PolymorphicProxySerializer,
     extend_schema,
@@ -28,17 +29,20 @@ from adventures.models import (
 )
 from adventures.permissions import CollectionShared
 from adventures.services.collections.duplicate import duplicate_collection
-from adventures.views.mixins import PaginatedResponseMixin
+from adventures.views.mixins import PaginatedResponseMixin, preview_response, refuse_anonymous_preview
 from adventures.access.audience import audience_for_request, readable_collections_q
+from adventures.utils.collection_type import with_trip_today
 from adventures.utils.query_optimization import media_prefetches, optimize_locations
-from adventures.services.story import build_story_payload
+from adventures.services.story import build_story_payload, story_locations
 from adventures.serializers import (
     CollectionSerializer,
     UltraSlimCollectionSerializer,
     CollectionItineraryItemSerializer,
     CollectionItineraryDaySerializer,
 )
+from adventures.serializers.collection import CollectionLocationSerializer
 from adventures.serializers.collection_detail import (
+    CollectionDetailQuerySerializer,
     CollectionDetailSerializer,
     CollectionListQuerySerializer,
     CollectionStorySerializer,
@@ -48,7 +52,16 @@ from core import pagination
 from core.exceptions import APIError
 from core.sync import ClientIdsMixin, ConditionalWritesMixin
 from core.serializers import validated
-from adventures.services import day_plan
+from adventures.services import day_plan, notifications, traveler_previews, travelers
+from adventures.throttling import SharingPreviewThrottle
+from adventures.serializers.sharing import (
+    BulkUnlinkPreviewSerializer,
+    BulkUnlinkResultSerializer,
+    BulkUnlinkSerializer,
+    CollectionDeletePreviewSerializer,
+)
+from adventures.access.audience import can_edit
+from adventures.services.location_collections import placements_for, unlink_location
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -56,7 +69,13 @@ logger = logging.getLogger(__name__)
 
 
 from .exports import ExportActionsMixin
+from .rejoin import RejoinActionsMixin
 from .sharing import SharingActionsMixin
+
+_READING_PARAMETERS = [
+    OpenApiParameter('as', str, enum=['story'], description='`story`: preview what people with the public link see.'),
+    OpenApiParameter('s', str, description='The share secret, to read an unlisted collection.'),
+]
 
 
 @extend_schema_view(
@@ -67,11 +86,23 @@ from .sharing import SharingActionsMixin
     update=extend_schema(
         description='Owner only. Changing the dates of a dated trip removes placements outside the new range. '
         'Changing `visibility` does not change the records inside.',
+        parameters=[CollectionDetailQuerySerializer],
     ),
-    partial_update=extend_schema(description='Owner only. Like PUT, for the fields you send.'),
-    destroy=extend_schema(description='Owner only. Deletes the collection; records in it that belong to you stay.'),
+    partial_update=extend_schema(
+        description='Owner only. Like PUT, for the fields you send.', parameters=[CollectionDetailQuerySerializer],
+    ),
+    destroy=extend_schema(
+        description='Owner only. Deletes the collection; records in it that belong to you stay. People who travelled '
+        'to a place in it and can no longer reach it get their own copy with their visits. '
+        '`GET /api/collections/{id}/deletion-preview/` says who that would be and what would go with it. '
+        'Each member gets a `collection_deleted` notification.',
+        responses={204: OpenApiResponse(description='Deleted.')},
+    ),
 )
-class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMixin, ExportActionsMixin, PaginatedResponseMixin, viewsets.ModelViewSet):
+class CollectionViewSet(
+    ConditionalWritesMixin, ClientIdsMixin, SharingActionsMixin, RejoinActionsMixin, ExportActionsMixin,
+    PaginatedResponseMixin, viewsets.ModelViewSet,
+):
     """
     Collections group places, stays, journeys, notes and checklists. A **folder** is a plain group;
     a **trip** has dates or a number of days and a day plan.
@@ -85,10 +116,82 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
     serializer_class = CollectionSerializer
     permission_classes = [CollectionShared]
     pagination_class = pagination.StandardResultsSetPagination
+    paginate_action = False  # Documented as paged when an action sets it (core.openapi).
+
+    def perform_destroy(self, instance):
+        # Told first, while the members are still on it; the notices keep its name, not a link to it.
+        with transaction.atomic():
+            notifications.collection_deleted(instance, self.request)
+            instance.delete()
+
+    @extend_schema(responses=CollectionDeletePreviewSerializer)
+    @action(detail=True, methods=['get'], url_path='deletion-preview', throttle_classes=[SharingPreviewThrottle])
+    def deletion_preview(self, request, pk=None):
+        """
+        Preview deleting a collection
+
+        What `DELETE /api/collections/{id}/` would do, changing nothing: who would get their own
+        copy of which places, what would go with the original places, and the bookings, notes,
+        checklists, day files and comments that are deleted with the collection. Locations are not
+        deleted: they stay in their owners' libraries. Owner only.
+        """
+        refuse_anonymous_preview(request)
+        collection = self.get_object()
+        summary = traveler_previews.release_summary(travelers.collections_release_plan([collection]), request.user)
+        summary.update(traveler_previews.collection_deletion_counts(collection))
+        return preview_response(CollectionDeletePreviewSerializer(summary, context={'request': request}).data)
+
+    @extend_schema(
+        request=BulkUnlinkSerializer,
+        responses=PolymorphicProxySerializer(
+            component_name='BulkUnlinkResponse',
+            serializers=[BulkUnlinkResultSerializer, BulkUnlinkPreviewSerializer],
+            resource_type_field_name=None,
+        ),
+    )
+    @action(detail=True, methods=['post'], url_path='locations/unlink', throttle_classes=[SharingPreviewThrottle])
+    def unlink_locations(self, request, pk=None):
+        """
+        Take several locations out of the collection
+
+        `DELETE /api/locations/{id}/collections/{collection_id}/` for each of `location_ids`, all or
+        nothing: one that is not in the collection (400), or that you may not remove (403), stops it.
+        Who may remove a location is the same as for one. With `preview`, nothing changes and the
+        answer is the summed `…/unlink-preview/`: plan placements removed, and the people who would
+        get their own copy (`travelers_losing_access`).
+        """
+        collection = self.get_object()
+        if not can_edit(request, collection):
+            raise PermissionDenied("You don't have permission to remove locations from this collection.")
+        data = validated(BulkUnlinkSerializer, request.data)
+        ids = list(dict.fromkeys(data['location_ids']))
+        locations = list(collection.locations.filter(pk__in=ids))
+        if len(locations) != len(ids):
+            raise APIError('Some of these locations are not in this collection.', code='invalid')
+
+        from adventures.views.locations import LocationViewSet
+
+        if not all(LocationViewSet._may_unlink(request, location, collection) for location in locations):
+            raise PermissionDenied(
+                'Only the collection owner, the location owner, or the person who added a location can remove it '
+                'from a collection.'
+            )
+
+        if data['preview']:
+            summary = traveler_previews.release_summary(
+                travelers.lost_access_plan(locations, ignoring=[collection]), request.user
+            )
+            summary['travelers_losing_access'] = summary['people_released']
+            summary['removed_placements'] = sum(len(placements_for(l, collection)) for l in locations)
+            return preview_response(BulkUnlinkPreviewSerializer(summary, context={'request': request}).data)
+
+        with transaction.atomic():
+            removed = sum(unlink_location(location, collection) for location in locations)
+        return Response({'unlinked': len(locations), 'removed_placements': removed})
 
     def get_permissions(self):
-        # Listing is about your own collections. The other actions also serve guest links.
-        if self.action == 'list':
+        # These lists are about you. The other actions also serve guest links.
+        if self.action in ('list', 'invitations'):
             return [IsAuthenticated()]
         return super().get_permissions()
 
@@ -109,6 +212,19 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
         elif order_by == 'start_date':
             # Collections without a start date go last in either direction.
             ordering = [F('start_date').desc(nulls_last=True) if descending else F('start_date').asc(nulls_last=True)]
+        elif order_by == 'status':
+            # In progress, upcoming, completed, then undated; soonest first within a group.
+            queryset = with_trip_today(queryset).annotate(
+                status_rank=Case(
+                    When(start_date__isnull=True, then=Value(3)),
+                    When(end_date__isnull=True, then=Value(3)),
+                    When(start_date__gt=F('trip_today'), then=Value(1)),
+                    When(end_date__lt=F('trip_today'), then=Value(2)),
+                    default=Value(0),
+                    output_field=IntegerField(),
+                )
+            )
+            ordering = [F('status_rank').asc(), F('start_date').asc(nulls_last=True), F('name').asc()]
         else:
             ordering = [F('updated_at').desc() if descending else F('updated_at').asc()]
 
@@ -116,14 +232,13 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
 
     @staticmethod
     def apply_status_filter(queryset, status_filter):
-        """Filter by where today falls relative to the trip dates."""
-        from datetime import date
-
+        """Filter by where the trip's own today falls relative to its dates, as ``collection_lifecycle_status``."""
         if not status_filter:
             return queryset
-        
-        today = date.today()
-        
+
+        queryset = with_trip_today(queryset)
+        today = F('trip_today')
+
         if status_filter == 'upcoming':
             # Start date in the future. Both dates are required to match lifecycle status.
             return queryset.filter(start_date__gt=today, end_date__isnull=False)
@@ -146,11 +261,11 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
 
     def get_base_queryset(self):
         """Base queryset logic extracted for reuse"""
-        if self.action == 'destroy':
+        if self.action in ('destroy', 'deletion_preview'):
             queryset = Collection.objects.filter(user=self.request.user.id)
         elif self.action in ['update', 'partial_update']:
             queryset = Collection.objects.filter(user=self.request.user.id)
-        elif self.action == 'leave':
+        elif self.action in ('leave', 'leave_preview', 'unlink_locations'):
             queryset = Collection.objects.filter(
                 Q(user=self.request.user.id) | Q(shared_with=self.request.user)
             ).distinct()
@@ -167,7 +282,7 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
         elif self.action == 'archive':
             # An owner can always download their own collection, archived or not.
             queryset = Collection.objects.filter(user=self.request.user.id)
-        elif self.action in ('retrieve', 'pdf', 'share_image'):
+        elif self.action in ('retrieve', 'locations_page', 'pdf', 'share_image'):
             # Members, guest links, and readers of a public or unlisted story.
             queryset = Collection.objects.filter(readable_collections_q(self.request)).distinct()
             if self.action == 'retrieve':
@@ -182,10 +297,11 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
 
     @staticmethod
     def _detail_prefetches():
-        """Everything CollectionSerializer reads, loaded in a fixed number of queries."""
-        locations = optimize_locations(Location.objects.all())
+        """
+        Everything CollectionSerializer reads besides the locations (``_load_locations``), loaded in a
+        fixed number of queries.
+        """
         return [
-            Prefetch('locations', queryset=locations),
             Prefetch(
                 'transportation_set',
                 queryset=Transportation.objects.select_related('user').prefetch_related(*media_prefetches()),
@@ -231,12 +347,56 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
         queryset = self.apply_sorting(queryset, params['ordering'])
         return self.paginate_and_respond(queryset, request)
 
+    @staticmethod
+    def _load_locations(collection, locations):
+        """Make ``locations`` the ones loaded in ``collection.locations``, with everything their serializer reads."""
+        prefetch_related_objects([collection], Prefetch('locations', queryset=optimize_locations(locations)))
+
+    def _load_locations_asked_for(self, collection):
+        """Load all its locations, or none with ``?locations=false``. Says how many it has."""
+        count = collection.locations.count()
+        wanted = validated(CollectionDetailQuerySerializer, self.request.query_params)['locations']
+        self._load_locations(collection, Location.objects.all() if wanted else Location.objects.none())
+        return count
+
+    def _reading(self, collection):
+        """The audience, whether it gets the story, and the serializer context for reading ``collection``."""
+        audience = audience_for_request(self.request, collection)
+        story_mode = audience.is_public_reader or self.request.query_params.get('as') == 'story'
+        context = self.get_serializer_context()
+        if story_mode:
+            # The story whitelist drops most of the member payload. Skip building the
+            # expensive parts (Wanderer lookups, GeoJSON) rather than build and discard.
+            # Its places show the photos of this trip's visits (``gallery.story_visit_ids``).
+            context = {
+                **context,
+                'story': True,
+                'story_gpx': collection.story_group('gpx'),
+                'story_attachment_gpx': collection.story_group('gpx') and collection.story_group('attachments'),
+                'story_trip': collection,
+            }
+        return audience, story_mode, context
+
+    @extend_schema(parameters=_READING_PARAMETERS, responses=CollectionLocationSerializer(many=True))
+    @action(detail=True, methods=['get'], url_path='locations', paginate_action=True)
+    def locations_page(self, request, pk=None):
+        """
+        List a collection's locations
+
+        The `locations` of `GET /api/collections/{id}/`, a page at a time. Someone who gets the story gets
+        the story's locations.
+        """
+        collection = self.get_object()
+        ids = self.paginate_queryset(collection.locations.order_by('pk').values_list('pk', flat=True))
+        self._load_locations(collection, Location.objects.filter(pk__in=ids).order_by('pk'))
+        _audience, story_mode, context = self._reading(collection)
+        rows = CollectionSerializer(context=context).get_locations(collection)
+        if story_mode:
+            rows = story_locations(rows, collection, viewer=request.user)
+        return self.get_paginated_response(rows)
+
     @extend_schema(
-        parameters=[
-            OpenApiParameter('as', str, enum=['story'], description='`story`: preview what people with the public '
-                             'link see.'),
-            OpenApiParameter('s', str, description='The share secret, to read an unlisted collection.'),
-        ],
+        parameters=[CollectionDetailQuerySerializer, *_READING_PARAMETERS],
         responses=PolymorphicProxySerializer(
             component_name='CollectionRetrieve',
             serializers=[CollectionDetailSerializer, CollectionStorySerializer],
@@ -252,13 +412,8 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
         story instead. Members can ask for the story with `as=story` to preview it.
         """
         collection = self.get_object()
-        audience = audience_for_request(request, collection)
-        story_mode = audience.is_public_reader or request.query_params.get('as') == 'story'
-        context = self.get_serializer_context()
-        if story_mode:
-            # The story whitelist drops most of the member payload. Skip building the
-            # expensive parts (Wanderer lookups, GeoJSON) rather than build and discard.
-            context = {**context, 'story': True, 'story_gpx': collection.story_group('gpx')}
+        location_count = self._load_locations_asked_for(collection)
+        audience, story_mode, context = self._reading(collection)
         serializer = CollectionSerializer(collection, context=context)
         data = serializer.data
 
@@ -284,7 +439,9 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
             story = build_story_payload(data, collection, viewer=request.user)
             story['audience'] = audience.as_dict()
             story['story_preview'] = not audience.is_public_reader
+            story['location_count'] = location_count
             return Response(story)
+        data['location_count'] = location_count
         return Response(data)
 
     @extend_schema(request=None, responses={201: CollectionSerializer})
@@ -294,7 +451,8 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
         Copy a collection
 
         Owner only. Makes a private copy with everything in it and its day plan, without the
-        members or guest links.
+        members or guest links. Only the locations you own are linked to the copy; members'
+        locations (and their stops) are left out, since the copy has no members.
         """
         original = self.get_object()
         if original.user != request.user:
@@ -381,5 +539,7 @@ class CollectionViewSet(ConditionalWritesMixin, ClientIdsMixin, SharingActionsMi
             # If 'prefetch_related' has been applied to a queryset, we need to
             # forcibly invalidate the prefetch cache on the instance.
             instance._prefetched_objects_cache = {}
-        
-        return Response(serializer.data)
+
+        prefetch_related_objects([instance], *self._detail_prefetches())
+        location_count = self._load_locations_asked_for(instance)
+        return Response({**serializer.data, 'location_count': location_count})

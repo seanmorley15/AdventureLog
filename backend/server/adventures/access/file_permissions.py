@@ -1,3 +1,5 @@
+from django.contrib.contenttypes.models import ContentType
+
 from adventures.models import Activity, Collection, ContentAttachment, ContentImage, Visit
 from adventures.access.audience import is_member
 from core.visibility import can_read_published
@@ -31,6 +33,18 @@ def _authenticated(user):
     return user is not None and getattr(user, 'is_authenticated', False)
 
 
+def _published_collection(collection, user, story_group=None):
+    """A public or unlisted story (or a signed-in one, for a signed-in reader), with ``story_group`` on."""
+    published = (
+        (collection.visibility == Collection.Visibility.SIGNED_IN and _authenticated(user))
+        or (
+            collection.visibility in (Collection.Visibility.PUBLIC, Collection.Visibility.UNLISTED)
+            and can_read_published(user)
+        )
+    )
+    return published and (story_group is None or collection.story_group(story_group))
+
+
 def _collection_allows(collection, user, request=None, story_group=None):
     """
     Members and guest links read every file. A reader of a public or unlisted
@@ -43,24 +57,25 @@ def _collection_allows(collection, user, request=None, story_group=None):
         return True
     if request is not None and is_member(request, collection):
         return True
-    published = (
-        (collection.visibility == Collection.Visibility.SIGNED_IN and _authenticated(user))
-        or (
-            collection.visibility in (Collection.Visibility.PUBLIC, Collection.Visibility.UNLISTED)
-            and can_read_published(user)
-        )
-    )
-    if published:
-        return story_group is None or collection.story_group(story_group)
-    return False
+    return _published_collection(collection, user, story_group)
 
 
 def _check_content_object_permission(content_object, user, request=None, story_group=None):
     """Check if the requester may read a file attached to ``content_object``."""
-    # handle differently when content_object is a Visit, get the location instead
+    # A visit's files follow its location, for the people who may see that visit
+    # (``services.visit_access``), and at a public place for those it is shown to there
+    # (``visit_shown_publicly``). A published story shows no visits, so it opens none of their files
+    # here; only the photos it shows (``can_read_content_image``).
     if isinstance(content_object, Visit):
-        if content_object.location:
-            content_object = content_object.location
+        from adventures.services.visit_access import visit_shown_publicly, visit_visible
+
+        location = content_object.location
+        if location is None:
+            return False
+        requester = request if request is not None else user
+        if not visit_visible(requester, content_object):
+            return visit_shown_publicly(requester, content_object)
+        content_object = location
 
     # Check if user owns the content object
     if _authenticated(user) and getattr(content_object, 'user', None) == user:
@@ -94,7 +109,26 @@ def can_read_content_image(content_image, user, request=None):
     if day_collection is not None:
         return _collection_allows(day_collection, user, request)
     content_object = content_image.content_object
-    return bool(content_object and _check_content_object_permission(content_object, user, request))
+    if content_object and _check_content_object_permission(content_object, user, request):
+        return True
+    if not isinstance(content_object, Visit):
+        return False
+    # A visit photo chosen as a collection's cover is shown with that collection, its story included.
+    if any(
+        _collection_allows(collection, user, request) for collection in Collection.objects.filter(primary_image=content_image)
+    ):
+        return True
+    return _in_published_story(content_object, user)
+
+
+def _in_published_story(visit, user):
+    """Whether a story ``user`` may read shows ``visit``'s photos: it is a visit of that trip (``trip_visits_q``)."""
+    from adventures.services.travelers import trip_visits_q
+
+    return any(
+        _published_collection(collection, user) and Visit.objects.filter(trip_visits_q(collection), pk=visit.pk).exists()
+        for collection in Collection.objects.filter(locations=visit.location_id)
+    )
 
 
 def check_file_permission(fileId, user, mediaType, request=None):
@@ -110,15 +144,13 @@ def check_file_permission(fileId, user, mediaType, request=None):
         # Grant access if ANY associated content object permits it.
         return any(can_read_content_image(content_image, user, request) for content_image in content_images)
     elif mediaType == 'attachments/':
-        try:
-            attachment_path = f"attachments/{fileId}"
-            content_attachment = ContentAttachment.objects.get(file=attachment_path)
-            content_object = content_attachment.content_object
-            if not content_object:
-                return False
-            return _check_content_object_permission(content_object, user, request, story_group='attachments')
-        except ContentAttachment.DoesNotExist:
-            return False
+        # Several attachments can share one file (a copy keeps the original's), like images.
+        attachments = ContentAttachment.objects.filter(file=f"attachments/{fileId}")
+        return any(
+            attachment.content_object is not None
+            and _check_content_object_permission(attachment.content_object, user, request, story_group='attachments')
+            for attachment in attachments
+        )
     elif mediaType == 'activities/':
         activity_path = f"activities/{fileId}"
         activities = list(Activity.objects.filter(gpx_file=activity_path).select_related('visit'))
@@ -149,3 +181,25 @@ def is_day_owned_media(file_id, media_type):
         images = list(ContentImage.objects.filter(image=f'images/{file_id}'))
         return bool(images) and all(image_day_collection(image) is not None for image in images)
     return False
+
+
+def is_hidden_public_visit_media(file_id, media_type, user):
+    """
+    True when every row for this file belongs to a visit at a public place ``user`` may read.
+
+    A denied request for that file is 404: the visit is left out of the place entirely
+    (``services.visit_access``), so its files are not admitted to exist either.
+    """
+    visit_type = ContentType.objects.get_for_model(Visit)
+    if media_type == 'activities/':
+        visit_ids = list(Activity.objects.filter(gpx_file=f'activities/{file_id}').values_list('visit_id', flat=True))
+    elif media_type in ('images/', 'attachments/'):
+        model, field = (ContentImage, 'image') if media_type == 'images/' else (ContentAttachment, 'file')
+        rows = list(model.objects.filter(**{field: f'{media_type}{file_id}'}).values_list('content_type_id', 'object_id'))
+        visit_ids = [object_id if content_type == visit_type.pk else None for content_type, object_id in rows]
+    else:
+        return False
+    if not visit_ids or None in visit_ids or not can_read_published(user):
+        return False
+    wanted = set(visit_ids)
+    return Visit.objects.filter(pk__in=wanted, location__is_public=True).count() == len(wanted)

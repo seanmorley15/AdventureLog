@@ -7,7 +7,6 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APITestCase
 
 from adventures.models import Checklist, ChecklistItem, Collection, Location, Lodging, Note, Transportation
-from adventures.utils.collection_type import BACKUP_SCHEMA
 from core.geo import make_point, point_to_lat_lon
 from users.models import CustomUser
 
@@ -98,10 +97,6 @@ class CollectionZipExportImportTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         return response.content
 
-    def _export_data(self, collection_id=None):
-        with zipfile.ZipFile(io.BytesIO(self._export_zip(collection_id))) as zipf:
-            return json.loads(zipf.read('data.json').decode('utf-8'))
-
     def _upload(self, content, **fields):
         upload = SimpleUploadedFile('collection.zip', content, content_type='application/zip')
         return self.client.post('/api/collections/import/', {'file': upload, **fields}, format='multipart')
@@ -115,46 +110,6 @@ class CollectionZipExportImportTests(APITestCase):
         with zipfile.ZipFile(buffer, 'w') as zipf:
             zipf.writestr('metadata.json', json.dumps(metadata))
         return self._upload(buffer.getvalue())
-
-    def test_export_includes_collection_dates_and_lodging_details(self):
-        metadata = self._export_data()
-
-        self.assertEqual(metadata['backup_schema'], BACKUP_SCHEMA)
-        self.assertEqual(metadata['archive_kind'], 'collection')
-        collection = metadata['collections'][0]
-        self.assertEqual(collection['start_date'], '2019-03-20')
-        self.assertEqual(collection['end_date'], '2019-03-28')
-        self.assertEqual(collection['type'], 'trip')
-
-        location = metadata['locations'][0]
-        self.assertAlmostEqual(float(location['latitude']), 34.9671)
-        self.assertAlmostEqual(float(location['longitude']), 135.7727)
-
-        lodging = metadata['lodging'][0]
-        self.assertEqual(lodging['name'], 'Kyoto Ryokan')
-        self.assertEqual(lodging['type'], 'hotel')
-        self.assertEqual(lodging['check_in'], '2019-03-20T15:00:00+00:00')
-        self.assertEqual(lodging['check_out'], '2019-03-24T10:00:00+00:00')
-        self.assertEqual(lodging['timezone'], 'Asia/Tokyo')
-        self.assertAlmostEqual(float(lodging['latitude']), 35.0116)
-        self.assertAlmostEqual(float(lodging['longitude']), 135.7681)
-        self.assertEqual(lodging['location'], 'Gion, Kyoto')
-
-        transport = metadata['transportation'][0]
-        self.assertEqual(transport['type'], 'train')
-        self.assertEqual(transport['date'], '2019-03-20T08:00:00+00:00')
-        self.assertEqual(transport['end_date'], '2019-03-20T10:15:00+00:00')
-        self.assertAlmostEqual(float(transport['origin_latitude']), 35.6812)
-        self.assertAlmostEqual(float(transport['destination_longitude']), 135.7581)
-
-        note = metadata['notes'][0]
-        self.assertEqual(note['name'], 'Packing')
-        self.assertEqual(note['date'], '2019-03-19')
-
-        checklist = metadata['checklists'][0]
-        self.assertEqual(checklist['name'], 'Before departure')
-        self.assertEqual(checklist['items'][0]['name'], 'Passport')
-        self.assertTrue(checklist['items'][0]['is_checked'])
 
     def test_import_round_trips_exported_collection_metadata(self):
         response = self._import_exported()

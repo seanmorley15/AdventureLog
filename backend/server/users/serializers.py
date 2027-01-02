@@ -2,9 +2,12 @@ from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 from django.contrib.auth import get_user_model
 from django.conf import settings
+from django.db import transaction
 from adventures.models import Collection, CollectionInvite
+from adventures.services import notifications, travelers
 from core.public_url import build_media_url
 from core.visibility import ProfileVisibility
+from .basemaps import BASEMAP_IDS
 from .models import CustomUser, APIKey
 
 User = get_user_model()
@@ -15,6 +18,12 @@ class UserDetailsSerializer(serializers.ModelSerializer):
     """
     User model without exposing the password.
     """
+
+    @staticmethod
+    def validate_map_style(value):
+        if value not in BASEMAP_IDS:
+            raise serializers.ValidationError('Unknown map style.')
+        return value
 
     @staticmethod
     def validate_username(username):
@@ -51,6 +60,8 @@ class UserDetailsSerializer(serializers.ModelSerializer):
             extra_fields.append('date_format')
         if hasattr(UserModel, 'map_style'):
             extra_fields.append('map_style')
+        if hasattr(UserModel, 'email_trip_notifications'):
+            extra_fields.append('email_trip_notifications')
 
         fields = ['pk', *extra_fields]
         read_only_fields = ('email', 'date_joined', 'is_staff', 'is_superuser', 'is_active', 'pk', 'disable_password')
@@ -83,15 +94,23 @@ class UserDetailsSerializer(serializers.ModelSerializer):
         if self.resulting_profile_visibility(instance, validated_data) == ProfileVisibility.PRIVATE:
             shared_collections = list(Collection.objects.filter(shared_with=instance))
             left_count = len(shared_collections)
-            for collection in shared_collections:
-                collection.shared_with.remove(instance)
+            with transaction.atomic():
+                # They did not pick this the way leaving does, so they keep copies of where they travelled.
+                # All at once: a place two of these trips hold is judged against both.
+                kept_copies = travelers.release_member_all(shared_collections, instance, keep_copies=True)
+                for collection in shared_collections:
+                    collection.shared_with.remove(instance)
+                    notifications.member_left(collection, instance)
 
-            pending_invites = CollectionInvite.objects.filter(invited_user=instance)
-            invite_count = pending_invites.count()
-            pending_invites.delete()
+            pending_invites = list(CollectionInvite.objects.filter(invited_user=instance).select_related('collection'))
+            invite_count = len(pending_invites)
+            for invite in pending_invites:
+                notifications.invite_answered(invite.collection, instance, accepted=False)
+                invite.delete()
 
             self._sharing_impact = {
                 'left_shared_collections': left_count,
+                'kept_copies': kept_copies,
                 'revoked_collection_invites': invite_count,
             }
         else:
@@ -174,6 +193,7 @@ class CustomUserDetailsSerializer(UserDetailsSerializer):
 
 # Account details that belong to the signed-in user only. Anyone else's view of a person omits them.
 PRIVATE_USER_FIELDS = (
+    'email_trip_notifications',
     'has_password',
     'disable_password',
     'shared_collection_count',
@@ -253,9 +273,11 @@ class MediaUsageSerializer(serializers.Serializer):
     total_bytes = serializers.IntegerField()
     images_bytes = serializers.IntegerField()
     attachments_bytes = serializers.IntegerField()
+    activities_bytes = serializers.IntegerField(help_text='Activity tracks.')
     profile_pics_bytes = serializers.IntegerField()
     images_files = serializers.IntegerField()
     attachments_files = serializers.IntegerField()
+    activities_files = serializers.IntegerField()
     profile_pics_files = serializers.IntegerField()
     limit_bytes = serializers.IntegerField(
         allow_null=True, help_text='The storage limit for the account, or null when there is none.'
@@ -335,21 +357,40 @@ class AccountSerializer(serializers.Serializer):
     user = CustomUserDetailsSerializer()
     pending_invite_count = serializers.IntegerField(help_text='Collection invites waiting for an answer.')
     unread_comment_count = serializers.IntegerField(help_text='Comments in your inbox you have not seen.')
+    unread_notification_count = serializers.IntegerField(help_text='Notifications you have not read.')
 
 
 class UserStatsSerializer(serializers.Serializer):
-    location_count = serializers.IntegerField()
-    visited_location_count = serializers.IntegerField()
-    trips_count = serializers.IntegerField(help_text='Collections the user owns.')
-    visited_city_count = serializers.IntegerField()
+    location_count = serializers.IntegerField(
+        help_text='Places the user owns plus every place they are a traveler on (started or not). On someone '
+        "else's profile, the places it lists."
+    )
+    visited_location_count = serializers.IntegerField(
+        help_text='Of those, the places with a started visit the user travelled on. Never more than `location_count`.'
+    )
+    trips_count = serializers.IntegerField(
+        help_text="Collections the user owns or is a member of. On someone else's profile, the collections it lists."
+    )
+    visited_city_count = serializers.IntegerField(
+        help_text="Cities marked visited in World Travel. On someone else's profile, the cities of the listed "
+        'places they went to.'
+    )
     total_cities = serializers.IntegerField()
-    visited_region_count = serializers.IntegerField()
+    visited_region_count = serializers.IntegerField(
+        help_text="Regions marked visited in World Travel. On someone else's profile, the regions of the listed "
+        'places they went to.'
+    )
     total_regions = serializers.IntegerField()
-    visited_country_count = serializers.IntegerField()
+    visited_country_count = serializers.IntegerField(
+        help_text="Countries marked visited in World Travel. On someone else's profile, the countries of the "
+        'listed places they went to.'
+    )
     total_countries = serializers.IntegerField()
     activities_overall = serializers.DictField(
-        help_text='Totals over all activities: `total_count`, `total_distance` (m), '
-        '`total_moving_time` (s), `total_elevation_gain` (m) and more.'
+        help_text='Totals over the activities counted, each once: the ones the user added to a visit, and their '
+        'day and Ideas activities not logged onto a visit (a logged one counts as its copy). On someone '
+        "else's profile, only those on visits they went on to the listed places. `total_count`, "
+        '`total_distance` (m), `total_moving_time` (s), `total_elevation_gain` (m) and more.'
     )
     activity_distance = serializers.FloatField(help_text='Total distance in meters.')
     activity_moving_time = serializers.FloatField(help_text='Total moving time in seconds.')

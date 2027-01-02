@@ -35,26 +35,16 @@ class WorldtravelLatLonSerializerTests(TestCase):
     def test_a_place_with_no_local_name_serializes_it_as_null(self):
         self.assertIsNone(CountrySerializer(self.country).data['native_name'])
 
-    def test_city_serializer_includes_lat_lon(self):
-        data = CitySerializer(self.city).data
-        self.assertIn('latitude', data)
-        self.assertIn('longitude', data)
-        self.assertAlmostEqual(data['latitude'], 31.571836, places=4)
-        self.assertAlmostEqual(data['longitude'], -85.250488, places=4)
-
-    def test_region_serializer_includes_lat_lon(self):
-        data = RegionSerializer(self.region).data
-        self.assertIn('latitude', data)
-        self.assertIn('longitude', data)
-        self.assertAlmostEqual(data['latitude'], 32.318231, places=4)
-        self.assertAlmostEqual(data['longitude'], -86.902298, places=4)
-
-    def test_country_serializer_includes_lat_lon(self):
-        data = CountrySerializer(self.country).data
-        self.assertIn('latitude', data)
-        self.assertIn('longitude', data)
-        self.assertAlmostEqual(data['latitude'], 37.09024, places=4)
-        self.assertAlmostEqual(data['longitude'], -95.712891, places=4)
+    def test_serializers_include_lat_lon(self):
+        for serializer, place, lat, lon in (
+            (CitySerializer, self.city, 31.571836, -85.250488),
+            (RegionSerializer, self.region, 32.318231, -86.902298),
+            (CountrySerializer, self.country, 37.09024, -95.712891),
+        ):
+            with self.subTest(serializer=serializer.__name__):
+                data = serializer(place).data
+                self.assertAlmostEqual(data['latitude'], lat, places=4)
+                self.assertAlmostEqual(data['longitude'], lon, places=4)
 
     def test_city_serializer_null_coordinates(self):
         self.city.coordinates = None

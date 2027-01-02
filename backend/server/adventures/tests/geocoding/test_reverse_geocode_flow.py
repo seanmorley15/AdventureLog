@@ -53,6 +53,10 @@ class GeocodeFixtureMixin:
 class ReverseGeocodeProviderFlowTests(GeocodeFixtureMixin, TestCase):
     def setUp(self):
         self.build_geography()
+        # Nothing here reaches OpenStreetMap unless a test says what it answers.
+        osm = patch('adventures.services.geocoding.reverse.osm_reverse', return_value=ProviderResult(error='off'))
+        self.osm = osm.start()
+        self.addCleanup(osm.stop)
 
     @override_settings(GOOGLE_MAPS_API_KEY='key')
     def test_google_result_is_matched_and_prefers_the_nearby_place_name(self):
@@ -112,6 +116,35 @@ class ReverseGeocodeProviderFlowTests(GeocodeFixtureMixin, TestCase):
             result = reverse_geocode(48.85, 2.29, self.user)
 
         self.assertEqual(result.provider_used, 'osm')
+
+    @override_settings(GOOGLE_MAPS_API_KEY='key')
+    def test_a_city_google_does_not_settle_comes_from_osm(self):
+        google = {'results': [{'types': ['route'], 'address_components': GOOGLE_RESULTS['results'][0]['address_components'][2:]}]}
+        self.osm.return_value = ProviderResult(data=dict(OSM_DATA))
+        with patch('adventures.services.geocoding.reverse.google_reverse', return_value=ProviderResult(data=google)):
+            result = reverse_geocode(48.85, 2.29, self.user, with_place=False)
+
+        self.assertEqual((result.provider_used, result.data['city_id']), ('osm', 'FR-IDF-1'))
+
+    @override_settings(GOOGLE_MAPS_API_KEY=None)
+    def test_local_names_are_tried_when_the_english_ones_match_nothing(self):
+        english = {**OSM_DATA, 'address': {**OSM_DATA['address'], 'city': 'Lutetia'}}
+        self.osm.side_effect = [ProviderResult(data=english), ProviderResult(data=dict(OSM_DATA))]
+
+        result = reverse_geocode(48.85, 2.29, self.user, language='de')
+
+        self.assertEqual([call.kwargs for call in self.osm.call_args_list], [{'language': 'en'}, {}])
+        self.assertEqual(result.data['city_id'], 'FR-IDF-1')
+
+    @override_settings(GOOGLE_MAPS_API_KEY='key')
+    def test_the_area_alone_asks_one_provider_once(self):
+        with patch('adventures.services.geocoding.reverse.google_reverse',
+                   return_value=ProviderResult(data=GOOGLE_RESULTS)), patch('requests.post') as post:
+            result = reverse_geocode(48.86, 2.33, self.user, with_place=False)
+
+        self.assertEqual(result.data['city_id'], 'FR-IDF-1')
+        self.osm.assert_not_called()
+        post.assert_not_called()
 
     @override_settings(GOOGLE_MAPS_API_KEY=None)
     def test_when_both_fail_the_result_is_an_error(self):

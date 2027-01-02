@@ -56,14 +56,14 @@
 </script>
 
 {#snippet side(endpoint: Endpoint, p: ReturnType<typeof parts>, align: 'left' | 'right')}
-	<div class="min-w-0 {align === 'right' ? 'text-right' : ''}">
+	<div class="min-w-0 {align === 'right' ? 'text-end' : ''}">
 		{#if endpoint.code}
 			<p class="truncate text-xl font-bold leading-none">{endpoint.code}</p>
 		{:else if endpoint.place}
 			<p class="truncate text-base font-semibold leading-tight">{endpoint.place}</p>
 		{/if}
 		<p
-			class="text-xs font-medium text-base-content/60 {endpoint.code || endpoint.place
+			class="text-xs font-medium text-base-content/70 {endpoint.code || endpoint.place
 				? 'mt-1'
 				: ''}"
 		>
@@ -76,7 +76,7 @@
 					{p.time}
 					{#if p.zone?.differs}
 						<span
-							class="tooltip badge badge-ghost badge-xs ml-1 align-middle"
+							class="tooltip badge badge-ghost badge-xs ms-1 align-middle"
 							data-tip={p.zone.tip ?? undefined}>{p.zone.label}</span
 						>
 					{/if}
@@ -95,7 +95,7 @@
 >
 	{@render side(start, startParts, 'left')}
 	{#if end}
-		<div class="flex flex-col items-center gap-1 text-xs text-base-content/60">
+		<div class="flex flex-col items-center gap-1 text-xs text-base-content/70">
 			{#if between}
 				{@render between()}
 			{:else}

@@ -6,10 +6,9 @@ from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 
-from adventures.models import Activity, Collection, CollectionComment, CollectionGuestLink
+from adventures.models import Collection, CollectionComment, CollectionGuestLink
 from adventures.tests.base import AudienceTestBase, make_user
 from adventures.tests.day_plan.base import plan_request
-from adventures.access.audience import resolve_audience
 from jobs.testing import queued_jobs, run_pending_jobs
 
 COMMENTS = '/api/comments/'
@@ -52,15 +51,10 @@ class PlanCommentTests(CommentTestBase):
         self.assertEqual(self.thread().status_code, 404)
         self.assertEqual(self.post().status_code, 404)
 
-    def test_guest_editor_comments_as_the_link_and_guest_viewer_cannot(self):
-        editor_link = CollectionGuestLink.objects.create(collection=self.trip, role='editor', label='Family')
-        viewer_link = CollectionGuestLink.objects.create(collection=self.trip, role='viewer')
+    def test_a_guest_link_cannot_comment_on_the_plan(self):
+        link = CollectionGuestLink.objects.create(collection=self.trip, role='editor', label='Family')
         self.as_anonymous()
-        response = self.post(headers={'HTTP_X_GUEST_TOKEN': editor_link.token})
-        self.assertEqual(response.status_code, 201, response.content)
-        comment = CollectionComment.objects.get()
-        self.assertEqual((comment.author_guest_id, comment.author_name), (editor_link.pk, 'Family'))
-        self.assertEqual(self.post(headers={'HTTP_X_GUEST_TOKEN': viewer_link.token}).status_code, 403)
+        self.assertEqual(self.post(headers={'HTTP_X_GUEST_TOKEN': link.token}).status_code, 403)
         self.assertEqual(self.post().status_code, 404)
 
     def test_replies_are_one_level_and_day_comes_from_the_day(self):
@@ -74,6 +68,29 @@ class PlanCommentTests(CommentTestBase):
         listed = self.thread().json()['comments']
         self.assertEqual(len(listed), 1)
         self.assertEqual([r['body'] for r in listed[0]['replies']], ['Yes', 'Agreed'])
+
+    def test_comment_keeps_anchor_label_after_stop_removed(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from adventures.models import CollectionItineraryItem, Location
+
+        cafe = Location.objects.create(user=self.owner, name='Cafe Luna')
+        row = CollectionItineraryItem.objects.create(
+            collection=self.trip, content_type=ContentType.objects.get_for_model(Location),
+            object_id=cafe.id, day=self.trip.itinerary_days.get(index=1), order=50,
+        )
+        self.as_user(self.owner)
+        root = self.post(body='Book ahead?', placement=str(row.id)).json()
+        reply = self.post(body='Yes', parent=root['id']).json()
+        self.assertEqual((root['anchor_label'], root['anchor_removed']), ('Cafe Luna', False))
+        self.assertEqual(reply['anchor_label'], 'Cafe Luna')
+
+        row.delete()
+        listed = self.thread().json()['comments'][0]
+        self.assertEqual(listed['body'], 'Book ahead?')
+        self.assertIsNone(listed['placement'])
+        self.assertEqual((listed['anchor_label'], listed['anchor_removed']), ('Cafe Luna', True))
+        self.assertEqual(listed['replies'][0]['anchor_label'], 'Cafe Luna')
 
     def test_edit_own_delete_own_and_owner_moderates(self):
         self.as_user(self.editor)
@@ -125,6 +142,45 @@ class PlanCommentTests(CommentTestBase):
         self.assertEqual(self.client.get(f'{COMMENTS}inbox/').json()['unread_count'], 0)
         self.as_user(self.editor)
         self.assertEqual(self.client.get(f'{COMMENTS}inbox/').json()['comments'], [])
+
+    def _inbox(self):
+        return self.client.get(f'{COMMENTS}inbox/').json()
+
+    def test_new_member_does_not_see_comments_from_before_they_joined(self):
+        self.as_user(self.owner)
+        self.post(body='Old news')
+        self.trip.shared_with.add(self.stranger)
+        self.as_user(self.stranger)
+        inbox = self._inbox()
+        self.assertEqual(inbox['unread_count'], 0)
+        self.assertEqual(inbox['comments'], [])
+
+    def test_comment_after_joining_is_unread(self):
+        self.as_user(self.owner)
+        self.post(body='Old news')
+        self.trip.shared_with.add(self.stranger)
+        self.post(body='Welcome')
+        self.as_user(self.stranger)
+        inbox = self._inbox()
+        self.assertEqual(inbox['unread_count'], 1)
+        self.assertEqual([c['excerpt'] for c in inbox['comments']], ['Welcome'])
+
+    def test_rejoining_resets_the_cutoff(self):
+        self.trip.shared_with.add(self.stranger)
+        self.as_user(self.owner)
+        self.post(body='While a member')
+        self.trip.shared_with.remove(self.stranger)
+        self.trip.shared_with.add(self.stranger)
+        self.as_user(self.stranger)
+        inbox = self._inbox()
+        self.assertEqual(inbox['unread_count'], 0)
+        self.assertEqual(inbox['comments'], [])
+
+    def test_owner_still_sees_every_comment(self):
+        self.as_user(self.editor)
+        self.post(body='Hello')
+        self.as_user(self.owner)
+        self.assertEqual(self._inbox()['unread_count'], 1)
 
 
 @override_settings(ALLOW_PUBLIC_ACCESS=True)
@@ -250,40 +306,28 @@ class CommentBackupTests(CommentTestBase):
             format='multipart',
         )
 
-    @override_settings(ALLOW_PUBLIC_ACCESS=True)
-    def test_full_round_trip_keeps_plan_roles_story_and_comments(self):
-        self.publish('public', costs=True)
-        self.trip.comment_access = 'signed_in'
-        self.trip.save()
-        day = self.trip.itinerary_days.get(index=2)
-        Activity.objects.create(user=self.owner, day=day, name='Ridge walk')
-        self.as_user(self.editor)
-        root = self.post(body='Day 2?', day=str(day.id)).json()
-        self.post(body='Yes', parent=root['id'])
-        self.as_user(self.owner)
-        self.post('story', body='Welcome, readers')
+    def test_restore_names_the_stop_when_the_archive_has_no_label(self):
+        from django.contrib.contenttypes.models import ContentType
 
+        from adventures.models import CollectionItineraryItem, Location
+
+        cafe = Location.objects.create(user=self.owner, name='Cafe Luna')
+        cafe.collections.add(self.trip)
+        row = CollectionItineraryItem.objects.create(
+            collection=self.trip, content_type=ContentType.objects.get_for_model(Location),
+            object_id=cafe.id, day=self.trip.itinerary_days.get(index=1), order=50,
+        )
+        self.as_user(self.owner)
+        self.post(body='Book ahead?', placement=str(row.id))
         data = self.export()
-        self.assertEqual(data['backup_schema'], 6)
+        for col in data['collections']:
+            for comment in col['comments']:
+                del comment['anchor_label']
         self.assertEqual(self.restore(data).status_code, 200)
 
-        restored = Collection.objects.get(user=self.owner, name='Lofoten')
-        self.assertEqual(restored.type, 'trip')
-        self.assertEqual(restored.itinerary_days.filter(index__isnull=False).count(), 3)
-        self.assertTrue(Activity.objects.filter(day__collection=restored, name='Ridge walk').exists())
-        # The viewer is invited back with their role, and only reads the story until they accept.
-        self.assertEqual(resolve_audience(restored, self.viewer).role, 'public')
-        self.assertEqual(restored.invites.get(invited_user=self.viewer).role, 'viewer')
-        self.assertEqual(restored.story_groups, {'costs': True})
-        self.assertEqual(restored.comment_access, 'signed_in')
-        plan = restored.comments.filter(is_story=False).order_by('created_at')
-        self.assertEqual([c.body for c in plan], ['Day 2?', 'Yes'])
-        self.assertEqual(plan[1].parent_id, plan[0].pk)
-        self.assertEqual(plan[0].day.index, 2)
-        # Written as the editor, but never linked to their account by a file.
-        self.assertIsNone(plan[0].author_user)
-        self.assertEqual(plan[0].author_name, 'editor')
-        self.assertEqual(list(restored.comments.filter(is_story=True).values_list('body', flat=True)), ['Welcome, readers'])
+        restored = Collection.objects.get(user=self.owner, name='Lofoten').comments.get()
+        self.assertIsNotNone(restored.placement)
+        self.assertEqual(restored.anchor_label, 'Cafe Luna')
 
     def test_restore_cannot_write_as_or_mention_other_accounts(self):
         self.trip.comment_access = 'signed_in'

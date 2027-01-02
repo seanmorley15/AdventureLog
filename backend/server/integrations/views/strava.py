@@ -416,6 +416,8 @@ class StravaViewSet(viewsets.GenericViewSet):
         try:
             response = requests.get('https://www.strava.com/api/v3/athlete/activities', 
                                 headers=headers, params=params, timeout=STRAVA_REQUEST_TIMEOUT)
+            if response.status_code in (401, 403):
+                raise APIError('You need to authorize Strava first.', code='strava.not_authorized', status=status.HTTP_404_NOT_FOUND)
             if response.status_code != 200:
                 raise APIError('Failed to fetch activities from Strava.', code='strava.fetch_failed', status=status.HTTP_502_BAD_GATEWAY, details=response.json().get('message', 'Unknown error'))
 
@@ -446,6 +448,8 @@ class StravaViewSet(viewsets.GenericViewSet):
         headers = {'Authorization': f'Bearer {strava_token.access_token}'}
         try:
             response = requests.get(f'https://www.strava.com/api/v3/activities/{activity_id}', headers=headers, timeout=STRAVA_REQUEST_TIMEOUT)
+            if response.status_code in (401, 403):
+                raise APIError('You need to authorize Strava first.', code='strava.not_authorized', status=status.HTTP_404_NOT_FOUND)
             if response.status_code != 200:
                 raise APIError('Failed to fetch activity from Strava.', code='strava.fetch_failed', status=status.HTTP_502_BAD_GATEWAY, details=response.json().get('message', 'Unknown error'))
 

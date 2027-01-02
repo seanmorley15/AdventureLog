@@ -62,6 +62,42 @@ class ContentImageSerializer(CoordinateSerializerMixin, CustomModelSerializer):
         return representation
 
 
+class GalleryVisitSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    start_date = serializers.DateTimeField(allow_null=True)
+    end_date = serializers.DateTimeField(
+        allow_null=True, help_text='With the start, it tells an all-day visit (read as its UTC date) from a timed one.',
+    )
+    timezone = serializers.CharField(
+        allow_null=True, help_text="The visit's zone, so a timed visit's start reads as its own local date.",
+    )
+
+
+class LocationImageSerializer(ContentImageSerializer):
+    """A photo in a location's gallery: one of its own, or one of its visits' photos (`visit`)."""
+
+    # ``services.gallery.gallery_photos`` marks a visit's photo by setting ``gallery_visit`` on it.
+    visit = serializers.SerializerMethodField(
+        help_text='The visit the photo is from; null for the location\'s own photos.',
+    )
+
+    class Meta(ContentImageSerializer.Meta):
+        fields = [*ContentImageSerializer.Meta.fields, 'visit']
+        read_only_fields = [*ContentImageSerializer.Meta.read_only_fields, 'visit']
+
+    @extend_schema_field(GalleryVisitSerializer(allow_null=True))
+    def get_visit(self, obj):
+        visit = getattr(obj, 'gallery_visit', None)
+        return GalleryVisitSerializer(visit).data if visit is not None else None
+
+    def to_representation(self, instance):
+        representation = super().to_representation(instance)
+        # The location's cover is one of its own photos: a visit photo is never primary here.
+        if representation is not None and getattr(instance, 'gallery_visit', None) is not None:
+            representation['is_primary'] = False
+        return representation
+
+
 class ImageMapPinSerializer(serializers.ModelSerializer):
     latitude = serializers.SerializerMethodField()
     longitude = serializers.SerializerMethodField()
@@ -148,8 +184,8 @@ class AttachmentSerializer(CustomModelSerializer):
 
     @extend_schema_field(serializers.JSONField(allow_null=True))
     def get_geojson(self, obj):
-        # The story payload never carries attachment GeoJSON, so skip the work.
-        if self.context.get('story'):
+        # In the story, attached tracks are shown only when the owner turned on both of their groups.
+        if self.context.get('story') and not self.context.get('story_attachment_gpx'):
             return None
         if obj.file and obj.file.name.lower().endswith('.gpx'):
             return cached_gpx_geojson(obj.file)

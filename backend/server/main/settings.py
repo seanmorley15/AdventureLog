@@ -109,6 +109,7 @@ MIDDLEWARE = (
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'core.middleware.OverrideHostMiddleware',
+    'core.middleware.ViewerTimezoneMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'users.middleware.EfficientSessionMiddleware',
@@ -282,6 +283,11 @@ MEDIA_STORAGE_LIMIT_MB = int(getenv('MEDIA_STORAGE_LIMIT_MB', '0') or 0)
 if MEDIA_STORAGE_LIMIT_BYTES <= 0 and MEDIA_STORAGE_LIMIT_MB > 0:
     MEDIA_STORAGE_LIMIT_BYTES = MEDIA_STORAGE_LIMIT_MB * 1024 * 1024
 
+# The largest unpacked JSON and single file a backup or collection import may contain. A tiny zip
+# can unpack to gigabytes, which would take the server down.
+BACKUP_DATA_MAX_MB = int(getenv('BACKUP_DATA_MAX_MB', '50'))
+BACKUP_FILE_MAX_MB = int(getenv('BACKUP_FILE_MAX_MB', '100'))
+
 MEDIA_STORAGE = getenv('MEDIA_STORAGE', 'local').lower()
 USE_S3_MEDIA = MEDIA_STORAGE == 's3'
 
@@ -423,7 +429,15 @@ RATE_LIMIT_RATES = {
     'external_recommendations': getenv('RATE_LIMIT_EXTERNAL_RECOMMENDATIONS', '30/minute'),
     'external_wikipedia': getenv('RATE_LIMIT_EXTERNAL_WIKIPEDIA', '60/minute'),
     'external_sunrise_sunset': getenv('RATE_LIMIT_EXTERNAL_SUNRISE_SUNSET', '30/minute'),
-    # Always applied on Endurain connect/MFA (see EndurainAuthThrottle).
+    # GET /api/account/deletion-preview/ and privacy-preview/ (see AccountPreviewThrottle).
+    'account_preview': getenv('RATE_LIMIT_ACCOUNT_PREVIEW', '30/minute'),
+    # The GET …-preview/ endpoints of collections and locations (see SharingPreviewThrottle).
+    'sharing_preview': getenv('RATE_LIMIT_SHARING_PREVIEW', '60/minute'),
+    # POST /api/collections/{id}/add-travelers/ (see AddTravelersThrottle).
+    'add_travelers': getenv('RATE_LIMIT_ADD_TRAVELERS', '30/minute'),
+    # POST /api/notifications/{id}/leave-visits/ (see LeaveVisitsThrottle).
+    'leave_visits': getenv('RATE_LIMIT_LEAVE_VISITS', '30/minute'),
+    # Always applied on Endurain connect (see EndurainAuthThrottle).
     'endurain_auth': getenv('RATE_LIMIT_ENDURAIN_AUTH', '10/minute'),
     # Always applied on the mobile app's sign-in code exchange (see MobileAuthThrottle).
     'mobile_auth': getenv('RATE_LIMIT_MOBILE_AUTH', '20/minute'),
@@ -579,6 +593,8 @@ SPECTACULAR_SETTINGS = {
     # Choice sets used by several fields get one shared name instead of a generated one.
     'ENUM_NAME_OVERRIDES': {
         'TimezoneEnum': 'core.timezones.TIMEZONES',
+        # A location's price and a visit's cost choose from the same currencies.
+        'PriceCurrencyEnum': 'djmoney.settings.CURRENCY_CHOICES',
         'LodgingTypeEnum': 'adventures.models.choices.LODGING_TYPES',
         'CollectionRoleEnum': 'adventures.models.collection.CollectionMember.Role',
         'CollectionVisibilityEnum': 'adventures.models.collection.Collection.Visibility',
@@ -587,6 +603,9 @@ SPECTACULAR_SETTINGS = {
         'ImageSourceEnum': 'adventures.models.media.ContentImage.Source',
         'ItineraryContentTypeEnum': ['location', 'lodging', 'transportation', 'note', 'checklist'],
         'PlaceableContentTypeEnum': ['location', 'lodging', 'transportation', 'note', 'checklist', 'visit'],
+        'NotificationKindEnum': 'adventures.models.notification.Notification.Kind',
+        'VisitSourceEnum': 'worldtravel.models.VisitSource',
+        'MarkStopResultEnum': ['marked', 'skipped', 'failed'],
         'ImageContentTypeEnum': [
             'location', 'transportation', 'note', 'lodging', 'visit', 'collectionitineraryday', 'activity', 'trail',
         ],
@@ -679,9 +698,10 @@ MOBILE_AUTH_REDIRECT_URIS = [
 MOBILE_AUTH_HANDOFF_SECONDS = 10 * 60  # how long the browser has to finish signing in
 MOBILE_AUTH_CODE_SECONDS = 60  # how long the app has to redeem the code
 
-ADVENTURELOG_RELEASE_VERSION = 'v0.14.0'
+ADVENTURELOG_RELEASE_VERSION = 'v0.14.1'
 
 # https://github.com/dr5hn/countries-states-cities-database/tags
+# After changing it, add the regions the new version dropped to worldtravel/replaced_regions.py.
 COUNTRY_REGION_JSON_VERSION = 'v5.2.0'
 
 # External service keys (do not hardcode secrets)

@@ -27,7 +27,8 @@
 		anchor_changed: CalendarArrowRight,
 		comment_added: CommentOutline,
 		member_added: AccountPlus,
-		member_removed: AccountMinus
+		member_removed: AccountMinus,
+		travelers_added: AccountPlus
 	};
 
 	$effect(() => {
@@ -70,12 +71,17 @@
 				});
 			case 'member_added':
 				return $t('activity.member_added', {
-					values: { who: d.username ?? who, role: d.role ?? '' }
+					values: { who, role: d.role ?? '' }
+				});
+			case 'travelers_added':
+				// Counts only: the feed names no traveler.
+				return $t('activity.travelers_added', {
+					values: { who, count: Number(d.people ?? 0) }
 				});
 			case 'member_removed':
 				return d.left
-					? $t('activity.member_left', { values: { who: d.username ?? who } })
-					: $t('activity.member_removed', { values: { who, name: d.username ?? '' } });
+					? $t('activity.member_left', { values: { who } })
+					: $t('activity.member_removed', { values: { who, name: d.name ?? d.username ?? '' } });
 		}
 		return event.verb;
 	}
@@ -91,13 +97,13 @@
 </script>
 
 {#if failed}
-	<p class="text-sm text-base-content/60">{$t('activity.load_failed')}</p>
+	<p class="text-sm text-base-content/70">{$t('activity.load_failed')}</p>
 {:else if !events}
 	<div class="flex justify-center py-6">
 		<span class="loading loading-spinner loading-sm"></span>
 	</div>
 {:else if events.length === 0}
-	<div class="flex flex-col items-center gap-2 py-8 text-center text-base-content/60">
+	<div class="flex flex-col items-center gap-2 py-8 text-center text-base-content/70">
 		<History class="h-8 w-8 opacity-50" />
 		<p class="text-sm">{$t('activity.empty')}</p>
 	</div>
@@ -126,9 +132,9 @@
 				<div class="min-w-0">
 					<p class="text-sm">{describe(event)}</p>
 					{#if event.verb === 'comment_added' && event.data?.excerpt}
-						<p class="truncate text-xs text-base-content/60">“{event.data.excerpt}”</p>
+						<p class="truncate text-xs text-base-content/70">“{event.data.excerpt}”</p>
 					{/if}
-					<p class="text-xs text-base-content/50">{when(event.created_at)}</p>
+					<p class="text-xs text-base-content/70">{when(event.created_at)}</p>
 				</div>
 			</li>
 		{/each}

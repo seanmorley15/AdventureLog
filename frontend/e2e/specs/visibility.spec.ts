@@ -1,14 +1,15 @@
 import { test, expect } from '../fixtures';
 import { newCredentials, signUp } from '../support/accounts';
-import { openNewCollection } from '../support/trip';
+import { expectNewCollectionPage, openNewCollection } from '../support/trip';
 
 // #1226: a profile can be shown to signed-in users only.
 test('a profile can be shown to signed-in users only', async ({ page }) => {
 	await page.goto('/settings?tab=profile');
 	const signedIn = page.getByRole('radio', { name: /Signed-in users/ });
-	await signedIn.check();
-	await page.getByRole('button', { name: 'Update', exact: true }).click();
-	await expect(page.getByText(/updated/i).first()).toBeVisible();
+	// Saved as soon as it is chosen.
+	await signedIn.click();
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	await expect(signedIn).toBeChecked();
 
 	await page.reload();
 	await expect(page.getByRole('radio', { name: /Signed-in users/ })).toBeChecked();
@@ -22,6 +23,7 @@ test('a collection shown to everyone signed in opens for other accounts only', a
 	const name = `Signed-in Story ${Date.now().toString(36)}`;
 	const form = await openNewCollection(page);
 	await form.getByRole('textbox', { name: 'Name*' }).fill(name);
+	await form.getByRole('button', { name: 'Folder' }).click();
 	await form.getByRole('button', { name: 'Save & share' }).click();
 
 	const sheet = page.getByRole('dialog', { name: 'Share' });
@@ -32,8 +34,7 @@ test('a collection shown to everyone signed in opens for other accounts only', a
 		'true'
 	);
 	await sheet.getByRole('button', { name: 'Close' }).first().click();
-	await page.getByRole('link', { name }).first().click();
-	await expect(page).toHaveURL(/\/collections\/[0-9a-f-]{36}/);
+	await expectNewCollectionPage(page, name);
 	const url = page.url().split('?')[0];
 
 	const other = await browser.newContext({ storageState: { cookies: [], origins: [] } });

@@ -1,14 +1,21 @@
+import json
 from io import StringIO
+from unittest.mock import patch
 
+from django.core.files.base import ContentFile
+from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 
-from adventures.models import Location
+from adventures.models import Location, Visit
+from adventures.services.visited import sync_auto_visited, visits_explaining
 from core.geo import make_point
 from users.models import CustomUser
 from worldtravel.management.commands.download_countries import Command
-from worldtravel.models import City, CityAlias, Country, Region, VisitedCity
+from worldtravel.models import City, CityAlias, Country, Region, VisitedCity, VisitedRegion
+from worldtravel.replaced_regions import REPLACED_REGIONS
 from worldtravel.services import resolve_city
 from worldtravel.territories import pair_cities
+from worldtravel.tests.test_download_json import TempStorageMixin
 
 
 class PairCitiesTests(SimpleTestCase):
@@ -236,3 +243,248 @@ class ResolveCityTests(TestCase):
         self.assertIsNone(resolve_city('US-PR-999'))
         self.assertIsNone(resolve_city(''))
         self.assertIsNone(resolve_city(None))
+
+
+class WorldDataUpdateTests(TempStorageMixin, TestCase):
+    """A new dataset version moves, replaces and drops places. What people marked and saved goes along."""
+
+    def setUp(self):
+        super().setUp()
+        self.country = Country.objects.create(name='Italy', country_code='IT')
+        self.old_region = Region.objects.create(id='IT-45', name='Emilia-Romagna', country=self.country)
+        self.new_region = Region.objects.create(id='IT-FC', name='Forlì-Cesena', country=self.country)
+        self.old = City.objects.create(id='IT-45-137611', name='Cesena', region=self.old_region)
+        self.new = City.objects.create(id='IT-FC-137611', name='Cesena', region=self.new_region)
+        self.user = CustomUser.objects.create_user(username='mover', email='mover@example.com', password='testpassword123')
+        self.other = CustomUser.objects.create_user(username='both', email='both@example.com', password='testpassword123')
+
+    REGIONS = {'IT-45': 'Emilia-Romagna', 'IT-FC': 'Forlì-Cesena'}
+
+    def _import(self, regions=REGIONS, cities=(('IT-FC', 137611, 'Cesena'),), replaced=None, version='v2'):
+        """Run the whole command on a small dataset."""
+        data = [{
+            'name': 'Italy', 'iso2': 'IT', 'subregion': '', 'capital': 'Rome', 'longitude': '12.8', 'latitude': '42.8',
+            'states': [
+                {
+                    'name': name, 'iso2': region_id.split('-', 1)[1],
+                    'cities': [{'id': number, 'name': city} for at, number, city in cities if at == region_id],
+                }
+                for region_id, name in regions.items()
+            ],
+        }]
+
+        def download(command, path):
+            self.storage.save(path, ContentFile(json.dumps(data).encode()))
+            return True
+
+        module = 'worldtravel.management.commands.download_countries'
+        with (
+            patch(f'{module}.COUNTRY_REGION_JSON_VERSION', version), patch(f'{module}.save_country_flag'),
+            patch.object(Command, '_download_json', download), patch.dict(REPLACED_REGIONS, replaced or {}, clear=True),
+        ):
+            out = StringIO()
+            call_command('download_countries', stdout=out)
+        return out.getvalue()
+
+    def test_visited_marks_and_locations_move_with_the_city(self):
+        VisitedCity.objects.create(user=self.user, city=self.old)
+        VisitedCity.objects.create(user=self.other, city=self.old)
+        VisitedCity.objects.create(user=self.other, city=self.new)
+        location = Location.objects.create(user=self.user, name='Rocca', city=self.old, region=self.old_region)
+
+        self._import()
+
+        self.assertEqual(
+            sorted(VisitedCity.objects.values_list('user__username', 'city_id')),
+            [('both', 'IT-FC-137611'), ('mover', 'IT-FC-137611')],
+        )
+        location.refresh_from_db()
+        self.assertEqual((location.city_id, location.region_id), ('IT-FC-137611', 'IT-45'))
+        self.assertFalse(City.objects.filter(id='IT-45-137611').exists())
+
+    def test_the_region_a_visited_city_moved_to_is_marked_and_the_old_mark_stays(self):
+        VisitedCity.objects.create(user=self.user, city=self.old, source='auto')
+        VisitedRegion.objects.create(user=self.user, region=self.old_region)
+
+        self._import()
+
+        self.assertEqual(
+            dict(VisitedRegion.objects.values_list('region_id', 'source')), {'IT-45': 'manual', 'IT-FC': 'auto'}
+        )
+
+    def test_both_regions_stay_marked_when_the_city_of_a_visited_location_moves(self):
+        location = Location.objects.create(user=self.user, name='Duomo', city=self.old, region=self.old_region)
+        visit = Visit.objects.create(location=location, start_date='2020-05-01T12:00Z', end_date='2020-05-01T12:00Z')
+        visit.travelers.add(self.user)
+        sync_auto_visited(self.user.id)
+
+        self._import()
+        sync_auto_visited(self.user.id)
+
+        self.assertEqual(
+            set(VisitedRegion.objects.values_list('region_id', 'source')), {('IT-45', 'auto'), ('IT-FC', 'auto')}
+        )
+        for region_id in ('IT-45', 'IT-FC'):
+            self.assertEqual([found['location'] for found in visits_explaining(self.user, region_id=region_id)], ['Duomo'])
+
+    def test_marks_and_locations_move_to_the_region_that_replaced_theirs(self):
+        old = Region.objects.create(id='IT-OLD', name='Forlì', country=self.country)
+        gone = Region.objects.create(id='IT-GONE', name='Nowhere', country=self.country)
+        VisitedRegion.objects.create(user=self.user, region=old, source='manual')
+        VisitedRegion.objects.create(user=self.user, region=self.new_region, source='auto')
+        VisitedRegion.objects.create(user=self.other, region=old, source='auto')
+        VisitedRegion.objects.create(user=self.other, region=self.old_region)
+        VisitedRegion.objects.create(user=self.other, region=gone)
+        location = Location.objects.create(user=self.user, name='Rocca', region=old)
+
+        self._import(replaced={'IT-OLD': 'IT-FC', 'IT-45': 'IT-FC', 'IT-GONE': 'IT-NONE'})
+
+        self.assertEqual(
+            set(VisitedRegion.objects.values_list('user__username', 'region_id', 'source')),
+            {
+                ('mover', 'IT-FC', 'manual'), ('both', 'IT-FC', 'auto'),
+                # Still in the data, and one whose replacement is not: both stay.
+                ('both', 'IT-45', 'manual'), ('both', 'IT-GONE', 'manual'),
+            },
+        )
+        location.refresh_from_db()
+        self.assertEqual(location.region_id, 'IT-FC')
+        self.assertFalse(Region.objects.filter(id='IT-OLD').exists())
+
+    def test_a_location_in_a_region_that_was_split_goes_where_its_city_went(self):
+        old = Region.objects.create(id='IT-OLD', name='Romagna', country=self.country)
+        dropped = City.objects.create(id='IT-OLD-5', name='Dropped', region=old)
+        self.old.region = old
+        self.old.save()
+        for name, city in (('moved', self.old), ('dropped', dropped), ('none', None)):
+            Location.objects.create(user=self.user, name=name, region=old, city=city)
+
+        self._import(replaced={'IT-OLD': 'IT-45'})
+
+        self.assertEqual(
+            dict(Location.objects.values_list('name', 'region_id')),
+            {'moved': 'IT-FC', 'dropped': 'IT-45', 'none': 'IT-45'},
+        )
+        dropped.refresh_from_db()
+        self.assertEqual(dropped.region_id, 'IT-45')
+        self.assertFalse(Region.objects.filter(id='IT-OLD').exists())
+
+    def test_a_region_not_on_the_list_is_found_by_its_name_or_by_where_its_cities_went(self):
+        old = {
+            'IT-F': 'Forlì Cesena',  # the same name under a new id
+            'IT-X': 'Romagna',  # another name, and its city is in Forlì-Cesena now
+            'IT-Y': 'Nowhere',  # nothing to go by
+        }
+        for region_id, name in old.items():
+            Region.objects.create(id=region_id, name=name, country=self.country)
+            VisitedRegion.objects.create(user=self.user if region_id == 'IT-X' else self.other, region_id=region_id)
+        City.objects.filter(id='IT-45-137611').update(region_id='IT-X')
+        City.objects.create(id='IT-X-8', name='Dropped', region_id='IT-X')
+
+        out = self._import()
+
+        self.assertEqual(
+            set(VisitedRegion.objects.values_list('user__username', 'region_id')),
+            {('both', 'IT-FC'), ('mover', 'IT-FC'), ('both', 'IT-Y')},
+        )
+        self.assertIn("['IT-Y']", out)
+
+    def test_regions_that_swapped_codes_keep_their_marks_and_locations(self):
+        for region_id, user in (('IT-45', self.user), ('IT-FC', self.other)):
+            VisitedRegion.objects.create(user=user, region_id=region_id)
+            Location.objects.create(user=user, name=region_id, region_id=region_id)
+        VisitedCity.objects.create(user=self.user, city=self.new)
+        kept = City.objects.create(id='IT-45-8', name='Dropped', region=self.old_region)
+        VisitedCity.objects.create(user=self.other, city=kept)
+        swapped = {'IT-45': 'Forlì-Cesena', 'IT-FC': 'Emilia-Romagna'}
+        cities = [('IT-45', 137611, 'Cesena')]
+
+        for version in ('v2', 'v3'):  # The second time there is nothing left to swap.
+            self._import(regions=swapped, cities=cities, version=version)
+
+            self.assertEqual(
+                set(VisitedRegion.objects.values_list('user__username', 'region__name')),
+                {('mover', 'Emilia-Romagna'), ('mover', 'Forlì-Cesena'), ('both', 'Forlì-Cesena')},
+            )
+            self.assertEqual(
+                dict(Location.objects.values_list('user__username', 'region__name')),
+                {'mover': 'Emilia-Romagna', 'both': 'Forlì-Cesena'},
+            )
+            kept.refresh_from_db()
+            self.assertEqual(kept.region.name, 'Emilia-Romagna')
+
+    def test_a_mark_made_by_hand_stays_one_when_a_visit_marked_the_new_city(self):
+        VisitedCity.objects.create(user=self.user, city=self.old, source='manual')
+        VisitedCity.objects.create(user=self.user, city=self.new, source='auto')
+
+        self._import()
+
+        self.assertEqual(list(VisitedCity.objects.values_list('city_id', 'source')), [('IT-FC-137611', 'manual')])
+
+    def test_an_import_that_was_interrupted_changes_nothing_and_runs_again(self):
+        self._import(regions={**self.REGIONS, 'IT-OLD': 'Romagna'}, version='v1')
+        VisitedRegion.objects.create(user=self.user, region_id='IT-OLD')
+        regions = {'IT-45': 'New name', 'IT-FC': 'Forlì-Cesena'}
+        with patch.object(Command, '_cleanup_obsolete_records', side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self._import(regions=regions, replaced={'IT-OLD': 'IT-FC'})
+        self.assertEqual(Region.objects.get(id='IT-45').name, 'Emilia-Romagna')
+        self.assertEqual(VisitedRegion.objects.get().region_id, 'IT-OLD')
+
+        self.assertNotIn('already imported', self._import(regions=regions, replaced={'IT-OLD': 'IT-FC'}))
+
+        self.assertEqual(Region.objects.get(id='IT-45').name, 'New name')
+        self.assertEqual(VisitedRegion.objects.get().region_id, 'IT-FC')
+        self.assertIn('already imported', self._import())
+
+    def test_a_damaged_file_is_downloaded_again_on_the_next_start(self):
+        path = 'countries+regions+states-v2.json'
+        self.storage.save(path, ContentFile(b'[{"name": "Ital'))
+        Country.objects.update(native_name=None)
+
+        self.assertIn('damaged', self._import())
+
+        self.assertFalse(self.storage.exists(path))
+        self.assertIn('imported successfully', self._import())
+
+    def test_only_what_nobody_uses_is_deleted_when_the_dataset_drops_it(self):
+        atlantis = Country.objects.create(name='Atlantis', country_code='XA')
+        ids = {}
+        for use in ('city', 'region', 'location', 'nobody'):
+            region = Region.objects.create(id=f'IT-{use}', name=use, country=self.country)
+            ids[use] = City.objects.create(id=f'IT-{use}-9{len(ids)}', name=use, region=region)
+        VisitedCity.objects.create(user=self.user, city=ids['city'])
+        VisitedRegion.objects.create(user=self.user, region=ids['region'].region)
+        VisitedRegion.objects.create(
+            user=self.user, region=Region.objects.create(id='XA-00', name='Atlantis', country=atlantis)
+        )
+        location = Location.objects.create(
+            user=self.user, name='Bar', city=ids['location'], region=ids['location'].region
+        )
+        Country.objects.create(name='Nowhere', country_code='XN')
+
+        self._import()
+
+        self.assertEqual(VisitedCity.objects.count(), 1)
+        self.assertEqual(VisitedRegion.objects.count(), 2)
+        location.refresh_from_db()
+        self.assertEqual((location.city_id, location.region_id), ('IT-location-92', 'IT-location'))
+        self.assertEqual(
+            set(Region.objects.values_list('id', flat=True)),
+            {'IT-45', 'IT-FC', 'IT-city', 'IT-region', 'IT-location', 'XA-00'},
+        )
+        self.assertEqual(
+            set(City.objects.values_list('id', flat=True)), {'IT-FC-137611', 'IT-city-90', 'IT-location-92'}
+        )
+        self.assertEqual(set(Country.objects.values_list('country_code', flat=True)), {'IT', 'XA'})
+        # A country with no stored native name makes every start import again.
+        self.assertFalse(Country.objects.filter(country_code='XA', native_name=None).exists())
+
+    def test_an_old_backup_finds_the_moved_city(self):
+        self.old.delete()
+
+        self.assertEqual(resolve_city('IT-45-137611'), self.new)
+        # Only the whole number counts, and only in the same country.
+        self.assertIsNone(resolve_city('IT-45-37611'))
+        self.assertIsNone(resolve_city('FR-45-137611'))
+        self.assertIsNone(resolve_city('137611'))

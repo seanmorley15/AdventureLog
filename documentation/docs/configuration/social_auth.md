@@ -37,7 +37,7 @@ See [Advanced Settings](advanced_configuration.md#authentication-behavior) for t
 
 ## Linking an existing account
 
-A user who already has an AdventureLog account signs in as usual, opens **Settings → Security**, and chooses **Launch Account Connections** under **Sign-in Methods**. The providers set up on the server are listed there to link.
+A user who already has an AdventureLog account signs in as usual, opens **Settings → Account and security**, and chooses **Manage connected accounts** under **Sign-in methods**. The providers set up on the server are listed there to link.
 
 ## Mobile app
 

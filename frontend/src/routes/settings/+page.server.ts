@@ -15,6 +15,7 @@ import {
 	djangoBrowserFetch,
 	djangoSessionFetch,
 	djangoSessionJson,
+	failLoad,
 	fetchAuthConfig,
 	fetchCSRFToken,
 	fetchPasswordPolicy,
@@ -59,9 +60,6 @@ export const load: PageServerLoad = async (event) => {
 	requireUser(event);
 
 	const sessionId = event.cookies.get('sessionid');
-	if (!sessionId) {
-		throw redirect(302, '/login');
-	}
 
 	// User profile is already hydrated in event.locals.user via the auth hook.
 	// Fetch everything else in parallel instead of serial round-trips.
@@ -100,7 +98,7 @@ export const load: PageServerLoad = async (event) => {
 	]);
 
 	if (!emailResponse || !integrations || !publicUrlJson) {
-		throw redirect(302, '/login');
+		failLoad(event, 502, 'Failed to load settings');
 	}
 
 	const authenticators = (mfaAuthenticatorResponse?.data.length ?? 0) > 0;
@@ -129,140 +127,9 @@ export const load: PageServerLoad = async (event) => {
 };
 
 export const actions: Actions = {
-	changeDetails: async (event) => {
-		if (!event.locals.user) {
-			return redirect(302, '/');
-		}
-		let sessionId = event.cookies.get('sessionid');
-		if (!sessionId) {
-			return redirect(302, '/');
-		}
-
-		try {
-			const formData = await event.request.formData();
-
-			let username = formData.get('username') as string | null | undefined;
-			let first_name = formData.get('first_name') as string | null | undefined;
-			let last_name = formData.get('last_name') as string | null | undefined;
-			let profile_pic = formData.get('profile_pic') as File | null | undefined;
-			const profile_visibility = formData.get('profile_visibility') as string | null;
-			let measurement_system = formData.get('measurement_system') as string | null | undefined;
-			let default_currency = formData.get('default_currency') as string | null | undefined;
-			let date_format = formData.get('date_format') as string | null | undefined;
-			let map_style = formData.get('map_style') as string | null | undefined;
-
-			const resCurrent = await djangoSessionFetch(event, '/api/account/');
-
-			if (!resCurrent.ok) {
-				return fail(resCurrent.status, await resCurrent.json());
-			}
-
-			if (measurement_system === 'on') {
-				measurement_system = 'imperial';
-			} else {
-				measurement_system = 'metric';
-			}
-
-			if (default_currency !== null && typeof default_currency === 'string') {
-				default_currency = default_currency.trim().toUpperCase();
-			}
-			if (date_format !== null && typeof date_format === 'string') {
-				date_format = date_format.trim().toLowerCase();
-			}
-			if (map_style !== null && typeof map_style === 'string') {
-				map_style = map_style.trim();
-			}
-
-			let currentUser = ((await resCurrent.json()) as { user: User }).user;
-
-			if (username === currentUser.username || !username) {
-				username = undefined;
-			}
-			if (first_name === currentUser.first_name || !first_name) {
-				first_name = undefined;
-			}
-			if (last_name === currentUser.last_name || !last_name) {
-				last_name = undefined;
-			}
-			if (currentUser.profile_pic && profile_pic?.size === 0) {
-				profile_pic = undefined;
-			}
-			if (!default_currency || default_currency === currentUser.default_currency) {
-				default_currency = undefined;
-			}
-			if (!date_format || date_format === currentUser.date_format) {
-				date_format = undefined;
-			}
-			if (!map_style || map_style === currentUser.map_style) {
-				map_style = undefined;
-			}
-
-			let formDataToSend = new FormData();
-
-			if (username) {
-				formDataToSend.append('username', username);
-			}
-			if (first_name) {
-				formDataToSend.append('first_name', first_name);
-			}
-			if (last_name) {
-				formDataToSend.append('last_name', last_name);
-			}
-			if (profile_pic) {
-				formDataToSend.append('profile_pic', profile_pic);
-			}
-			if (
-				profile_visibility &&
-				['private', 'signed_in', 'public'].includes(profile_visibility) &&
-				profile_visibility !== currentUser.profile_visibility
-			) {
-				formDataToSend.append('profile_visibility', profile_visibility);
-			}
-			formDataToSend.append('measurement_system', measurement_system.toString());
-			if (default_currency) {
-				formDataToSend.append('default_currency', default_currency);
-			}
-			if (date_format) {
-				formDataToSend.append('date_format', date_format);
-			}
-			if (map_style) {
-				formDataToSend.append('map_style', map_style);
-			}
-
-			let csrfToken = await fetchCSRFToken();
-
-			let res = await fetch(`${endpoint}/api/account/`, {
-				method: 'PATCH',
-				headers: {
-					Referer: event.url.origin,
-					Cookie: `sessionid=${sessionId}; csrftoken=${csrfToken}`,
-					'X-CSRFToken': csrfToken
-				},
-				body: formDataToSend
-			});
-
-			let response = await res.json();
-
-			if (!res.ok) {
-				return fail(res.status, { error: response.detail ?? 'settings.update_error' });
-			}
-
-			return {
-				success: true,
-				left_shared_collections: response.left_shared_collections ?? 0,
-				revoked_collection_invites: response.revoked_collection_invites ?? 0
-			};
-		} catch (error) {
-			console.error('Error:', error);
-			return { error: 'settings.generic_error' };
-		}
-	},
 	changePassword: async (event) => {
 		requireUser(event);
 		let sessionId = event.cookies.get('sessionid');
-		if (!sessionId) {
-			return redirect(302, '/login');
-		}
 
 		const formData = await event.request.formData();
 
@@ -345,7 +212,7 @@ export const actions: Actions = {
 			const confirm = formData.get('confirm') as string | null | undefined;
 
 			if (!file || file.size === 0) {
-				return fail(400, { message: 'settings.no_file_selected' });
+				return fail(400, { message: 'adventures.no_file_selected' });
 			}
 
 			if (confirm !== 'yes') {

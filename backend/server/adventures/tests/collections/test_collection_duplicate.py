@@ -3,14 +3,16 @@
 import shutil
 import tempfile
 
+from django.contrib.contenttypes.models import ContentType
+from django.core.files.base import ContentFile
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from adventures.models import (
-    Checklist, Collection, CollectionComment, CollectionInvite, CollectionItineraryDay,
-    CollectionItineraryItem, ContentAttachment, ContentImage, Location, Lodging, Note, Transportation,
+    Activity, Checklist, Collection, CollectionComment, CollectionInvite, CollectionItineraryDay,
+    CollectionItineraryItem, ContentAttachment, ContentImage, Location, Lodging, Note, Trail, Transportation,
 )
-from adventures.tests.factories import build_rich_account
+from adventures.tests.factories import GPX, PNG, build_rich_account
 from users.models import CustomUser
 
 
@@ -137,3 +139,73 @@ class DuplicateCollectionTests(APITestCase):
 
         self.assertEqual(response.status_code, 500)
         self.assertFalse(Collection.objects.filter(name='Copy of Alps').exists())
+
+    def test_a_members_place_is_not_linked_to_the_copy(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from adventures.services.day_plan import get_day_by_index, place_object
+
+        self.trip.shared_with.add(self.friend)
+        theirs = Location.objects.create(user=self.friend, name='Their bakery', is_public=False)
+        theirs.collections.add(self.trip)
+        place_object(self.trip, ContentType.objects.get_for_model(Location), theirs.id, day=get_day_by_index(self.trip, 1))
+
+        copy = self.copy()
+
+        self.assertNotIn(theirs, set(copy.locations.all()))
+        self.assertEqual(set(copy.locations.all()), {self.objects['hut'], self.objects['cafe']})
+        self.assertFalse(
+            CollectionItineraryItem.objects.filter(collection=copy, object_id=theirs.id).exists()
+        )
+        self.assertEqual(set(theirs.collections.all()), {self.trip})
+
+    def test_duplicate_copies_day_activities_trails_photos(self):
+        idea_trail = self.objects['idea_trail']
+        idea_activity = Activity(user=self.owner, collection=self.trip, trail=idea_trail, name='Ridge walk', sport_type='Hike')
+        idea_activity.gpx_file.save('ridge.gpx', ContentFile(GPX), save=False)
+        idea_activity.save()
+        ContentImage.objects.create(user=self.owner, image=ContentFile(PNG, name='ridge.png'), content_object=idea_activity)
+        day_activity = Activity.objects.get(day=self.objects['days'][3])
+        # Logged on a visit: the day activity points at the visit's copy of it.
+        day_activity.promoted_activity = Activity.objects.get(visit=self.objects['visit'])
+        day_activity.save()
+
+        ContentImage.objects.create(user=self.owner, image=ContentFile(PNG, name='ideas.png'), content_object=self.trip)
+
+        copy = self.copy()
+
+        # Ideas photos: the collection's own photos besides the cover.
+        def ideas_photos(collection):
+            return ContentImage.objects.filter(
+                content_type=ContentType.objects.get_for_model(Collection), object_id=collection.pk
+            ).exclude(pk=collection.primary_image_id)
+
+        self.assertEqual(ideas_photos(copy).count(), ideas_photos(self.trip).count())
+        # Stored files are shared, so a duplicate takes no storage.
+        self.assertEqual(set(ideas_photos(copy).values_list('image', flat=True)), set(ideas_photos(self.trip).values_list('image', flat=True)))
+        self.assertEqual({photo.user for photo in ideas_photos(copy)}, {self.owner})
+
+        day3 = CollectionItineraryDay.objects.get(collection=copy, index=3)
+        self.assertEqual(day3.images.count(), 1)
+        self.assertEqual(day3.images.get().image.name, self.objects['days'][3].images.get().image.name)
+
+        loop = Trail.objects.get(day=day3)
+        self.assertEqual((loop.name, loop.link, loop.span_end_index, loop.user), ('Lake loop', 'https://example.com/loop', 4, self.owner))
+        self.assertEqual(loop.images.count(), 1)
+        run = Activity.objects.get(day=day3)
+        self.assertEqual((run.name, run.distance, run.trail), ('Morning run', 5000.0, loop))
+        self.assertIsNone(run.promoted_activity)
+        self.assertTrue(run.gpx_file)
+        self.assertEqual(run.gpx_file.name, day_activity.gpx_file.name)
+
+        ridge = Trail.objects.get(collection=copy)
+        self.assertEqual(ridge.name, 'Someday ridge')
+        walk = Activity.objects.get(collection=copy)
+        self.assertEqual((walk.name, walk.trail, walk.user), ('Ridge walk', ridge, self.owner))
+        self.assertEqual(walk.images.count(), 1)
+        self.assertTrue(walk.gpx_file)
+
+        # The visit's activity stays with the original only; the originals are untouched.
+        self.assertEqual(Activity.objects.filter(visit=self.objects['visit']).count(), 1)
+        idea_activity.refresh_from_db()
+        self.assertEqual((idea_activity.collection, idea_activity.trail), (self.trip, idea_trail))

@@ -1,6 +1,8 @@
 from django.conf import settings
 from rest_framework.throttling import AnonRateThrottle
 
+from core.throttling import SettingsRateThrottle
+
 
 class MobileAuthThrottle(AnonRateThrottle):
     """
@@ -13,3 +15,13 @@ class MobileAuthThrottle(AnonRateThrottle):
     def get_rate(self):
         rates = getattr(settings, 'RATE_LIMIT_RATES', {}) or {}
         return rates.get(self.scope, '20/minute')
+
+
+class AccountPreviewThrottle(SettingsRateThrottle):
+    """
+    The account deletion and privacy previews walk every shared trip, so they are limited per user
+    when rate limits are on (the rest of the account is not: the app loads it on every page).
+    """
+
+    scope = 'account_preview'
+    default_rate = '30/minute'

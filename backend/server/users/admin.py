@@ -141,10 +141,29 @@ class APIKeyAdmin(admin.ModelAdmin):
 
 @admin.register(Session)
 class SessionAdmin(admin.ModelAdmin):
-    list_display = ('session_key', 'expire_date', 'session_preview')
-    search_fields = ('session_key',)
-    readonly_fields = ('session_key', 'expire_date', 'session_data_decoded')
+    """
+    For superusers only: a session key signs in as its owner, and it is in every link of these pages.
+    They can end a session here, never make or change one.
+    """
+
+    list_display = ('expire_date', 'session_preview')
+    fields = readonly_fields = ('expire_date', 'session_data_decoded')
     ordering = ('-expire_date',)
+
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
     @admin.display(description='Session data')
     def session_preview(self, obj):

@@ -13,7 +13,7 @@ from rest_framework.test import APITestCase
 from adventures.models import (
     Activity, Category, Collection, CollectionComment, CollectionGuestLink, CollectionInvite,
     CollectionItineraryDay, CollectionItineraryItem, CollectionMember, ContentAttachment,
-    ContentImage, Location, Lodging, Note, Trail, Transportation,
+    ContentImage, Location, Lodging, Note, Trail, Transportation, Visit,
 )
 from adventures.tests.factories import build_rich_account
 from adventures.utils.collection_type import BACKUP_SCHEMA
@@ -79,6 +79,44 @@ class CollectionArchiveTests(APITestCase):
         self.assertEqual([n['name'] for n in data['notes']], ['Packing'])
         self.assertEqual(len(data['collections']), 1)
 
+    def test_an_edited_file_shares_and_publishes_nothing_and_leaves_other_visits_alone(self):
+        place = Location.objects.create(user=self.friend, name='Trap')
+        visit = Visit.objects.create(location=place, start_date='2026-05-01T00:00:00Z', end_date='2026-05-01T00:00:00Z')
+        visit.travelers.set([self.importer])
+        data = self.export_data()
+        friend = str(self.friend.uuid)
+        data['collections'][0].update(
+            visibility='public', is_public=True, shared_with_user_ids=[friend],
+            members=[{'user_uuid': friend, 'role': 'editor'}], guest_links=[{'token': 'x', 'role': 'editor'}],
+        )
+        city, region = VisitedCity.objects.first(), VisitedRegion.objects.first()
+        data['visited_cities'] = [{'city': city.city_id}] if city else []
+        data['visited_regions'] = [{'region': region.region_id}] if region else []
+        for kind in ('locations', 'transportation', 'notes', 'checklists', 'lodging'):
+            for record in data[kind]:
+                record['is_public'] = True
+        data['locations'][0].update(travelled_copy=True, travelled_from=str(place.pk))
+        data['locations'][0]['visits'] = [
+            {'export_id': 0, 'start_date': '2026-05-01T00:00:00+00:00', 'end_date': '2026-05-01T00:00:00+00:00'}
+        ]
+        edited = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(self.export_bytes())) as source, zipfile.ZipFile(edited, 'w') as target:
+            for item in source.infolist():
+                target.writestr(item, json.dumps(data).encode() if item.filename == 'data.json' else source.read(item))
+
+        response = self.upload(edited.getvalue())
+
+        self.assertEqual(response.status_code, 201, response.content)
+        trip = Collection.objects.get(user=self.importer)
+        self.assertEqual((trip.visibility, trip.is_public), ('private', False))
+        self.assertFalse(CollectionInvite.objects.filter(collection=trip).exists())
+        self.assertFalse(CollectionGuestLink.objects.filter(collection=trip).exists())
+        self.assertFalse(VisitedCity.objects.filter(user=self.importer).exists())
+        self.assertFalse(VisitedRegion.objects.filter(user=self.importer).exists())
+        self.assertEqual(list(visit.travelers.all()), [self.importer])
+        for model in (Location, Transportation, Note, Lodging):
+            self.assertFalse(model.objects.filter(user=self.importer, is_public=True).exists(), model)
+
     def test_only_the_owner_can_download_it(self):
         self.as_user(self.friend)
         response = self.client.get(f'/api/collections/{self.trip.id}/archive/')
@@ -94,6 +132,20 @@ class CollectionArchiveTests(APITestCase):
 
     # ---- adding it to another account
 
+    def test_imported_visits_list_only_the_importer(self):
+        # A regression guard: the file names no travelers, so each visit it creates must get the importer.
+        from adventures.models import Visit
+
+        self.objects['visit'].travelers.set([self.owner, self.friend])
+        self.assertNotIn('arc-friend', json.dumps(self.export_data()))
+        content = self.export_bytes()
+        imported = Collection.objects.get(id=self.upload(content).json()['id'])
+        visits = Visit.objects.filter(location__collections=imported).distinct()
+        self.assertTrue(visits.exists())
+        for visit in visits:
+            self.assertEqual(list(visit.travelers.all()), [self.importer])
+        self.assertEqual(Visit.objects.filter(location__user=self.importer).count(), visits.count())
+
     def test_importing_into_another_account_brings_back_everything_in_the_collection(self):
         response = self.upload(self.export_bytes())
 
@@ -107,7 +159,7 @@ class CollectionArchiveTests(APITestCase):
         )
         self.assertEqual(
             (imported.description, imported.link, imported.visibility, imported.comment_access),
-            ('Summer in the Alps', 'https://example.com/alps', 'unlisted', 'signed_in'),
+            ('Summer in the Alps', 'https://example.com/alps', 'private', 'signed_in'),
         )
         self.assertEqual(imported.story_groups, {'costs': True})
         self.assertNotEqual(imported.share_secret, self.trip.share_secret)
@@ -367,12 +419,24 @@ class LegacyCollectionFileTests(APITestCase):
         self.assertEqual(ContentImage.objects.filter(object_id=place.id).count(), 1)
         self.assertEqual(imported.primary_image.object_id, place.id)
         self.assertEqual(ContentAttachment.objects.get(object_id=place.id).name, 'ticket.txt')
-        self.assertEqual(imported.visibility, 'public')
+        self.assertEqual(imported.visibility, 'private')
 
     def test_an_old_trip_gets_its_day_plan_built_from_the_recorded_day_count(self):
         imported = Collection.objects.get(id=self.upload(self.legacy_zip()).json()['id'])
 
         self.assertEqual(CollectionItineraryDay.objects.filter(collection=imported).count(), 3)
+
+    def test_an_old_trip_that_is_too_long_keeps_its_first_days_and_everything_in_it(self):
+        from adventures.services.day_plan import MAX_DAYS
+
+        trip = {'id': 'x', 'name': 'Old trip', 'type': 'trip', 'start_date': '0001-01-01', 'end_date': '9999-12-31'}
+        for recorded in ({}, {'day_count': 100_000_000}):
+            with self.subTest(recorded):
+                response = self.upload(self.legacy_zip(collection={**trip, **recorded}))
+                self.assertEqual(response.status_code, 201, response.content)
+                imported = Collection.objects.get(id=response.json()['id'])
+                self.assertEqual(CollectionItineraryDay.objects.filter(collection=imported).count(), MAX_DAYS)
+                self.assertEqual(imported.locations.count(), 1)
 
     def test_an_old_file_can_link_or_create_places_like_a_new_one(self):
         Location.objects.create(user=self.user, name='Old place', location='Somewhere')
@@ -400,3 +464,17 @@ class LegacyCollectionFileTests(APITestCase):
         response = self.upload(self.legacy_zip(backup_schema=BACKUP_SCHEMA + 1))
 
         self.assertEqual(response.status_code, 400)
+
+    def test_a_small_zip_that_unpacks_to_something_huge_is_refused(self):
+        bomb = io.BytesIO()
+        with zipfile.ZipFile(bomb, 'w', zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr('data.json', b' ' * (2 * 1024 * 1024))
+        with override_settings(BACKUP_DATA_MAX_MB=1):
+            response = self.upload(bomb.getvalue())
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('BACKUP_DATA_MAX_MB', response.content.decode())
+
+        with override_settings(BACKUP_FILE_MAX_MB=0):
+            response = self.upload(self.legacy_zip())
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Collection.objects.filter(user=self.user).exists())  # nothing half imported

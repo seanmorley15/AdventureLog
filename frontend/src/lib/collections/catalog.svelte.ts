@@ -1,6 +1,32 @@
+import { tripVisitState } from '#lib/collections/plan.js';
+import { shownRating } from '#lib/rating.js';
 import type { Checklist, Collection, Location, Lodging, Note, Transportation } from '#lib/types.js';
 
 export type CatalogSort = 'name-asc' | 'name-desc' | 'date-asc' | 'date-desc' | 'visited';
+
+export const CATALOG_SORTS: CatalogSort[] = [
+	'name-asc',
+	'name-desc',
+	'date-asc',
+	'date-desc',
+	'visited'
+];
+
+/**
+ * Search and sort as the address bar carries them. Read these from `location.search`, not
+ * `page.url`: the bar is written with shallow routing, and after Back the router's own
+ * `page.url` is the entry's original URL without them.
+ */
+export function catalogStateFromParams(params: Pick<URLSearchParams, 'get'>): {
+	search: string;
+	sort: CatalogSort | null;
+} {
+	const sort = params.get('sort') as CatalogSort | null;
+	return {
+		search: params.get('q') ?? '',
+		sort: sort && CATALOG_SORTS.includes(sort) ? sort : null
+	};
+}
 
 export class CatalogFilters {
 	search = $state('');
@@ -130,16 +156,27 @@ function compareDates(a: string | null, b: string | null): number {
 	return (a ?? '').localeCompare(b ?? '');
 }
 
+/**
+ * Whether the catalog counts a location as visited: on a trip, a visit of the trip there counts for
+ * someone (``tripVisitState``); in a folder, you went or it has a visit.
+ */
+export function locationVisited(loc: Location): boolean {
+	return (
+		tripVisitState(loc)?.anyone ?? Boolean(loc.is_visited || (loc.visits && loc.visits.length > 0))
+	);
+}
+
 export function locationMatches(loc: Location, filters: CatalogFilters): boolean {
 	if (!filters.showLocations) return false;
-	const visited = Boolean(loc.is_visited || (loc.visits && loc.visits.length > 0));
+	const visited = locationVisited(loc);
 	if (visited && !filters.showVisited) return false;
 	if (!visited && !filters.showPlanned) return false;
 	if (filters.categories.size) {
 		const name = loc.category?.display_name;
 		if (!name || !filters.categories.has(name)) return false;
 	}
-	if (filters.minRating !== null && (loc.rating == null || loc.rating < filters.minRating)) {
+	const rating = shownRating(loc);
+	if (filters.minRating !== null && (rating == null || rating < filters.minRating)) {
 		return false;
 	}
 	const query = filters.search.trim().toLowerCase();
@@ -213,8 +250,8 @@ export function sortLocations(items: Location[], sort: CatalogSort): Location[] 
 			return next.sort((a, b) => compareNames(b.name, a.name));
 		case 'visited':
 			return next.sort((a, b) => {
-				const aVisited = a.visits && a.visits.length > 0 ? 1 : 0;
-				const bVisited = b.visits && b.visits.length > 0 ? 1 : 0;
+				const aVisited = locationVisited(a) ? 1 : 0;
+				const bVisited = locationVisited(b) ? 1 : 0;
 				return bVisited - aVisited || compareNames(a.name, b.name);
 			});
 		case 'date-asc':

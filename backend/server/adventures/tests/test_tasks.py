@@ -12,7 +12,11 @@ from procrastinate.contrib.django import app
 
 from adventures.models import Collection, CollectionComment, ContentImage, Location
 from adventures.services.geocoding.assignment import GeocodeUnavailable
-from adventures.tasks import delete_stored_file, geocode_location, send_mention_email_task
+from adventures.tasks import (
+    delete_stored_file,
+    geocode_location,
+    send_mention_email_task,
+)
 from core.testing import make_user
 
 

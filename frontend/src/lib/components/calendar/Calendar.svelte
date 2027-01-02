@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { Calendar, DayGrid, Interaction, TimeGrid } from '@event-calendar/core';
+	import { Calendar, DayGrid, TimeGrid } from '@event-calendar/core';
 	import '@event-calendar/core/index.css';
 	import { t } from 'svelte-i18n';
 	import { createEventDispatcher, onMount } from 'svelte';
 	import type { CalendarDisplayEvent } from '#lib/calendar/types.js';
+	import { toWallClockEvents } from '#lib/calendar/events.js';
 
 	interface Props {
 		events?: CalendarDisplayEvent[];
@@ -23,29 +24,38 @@
 
 	const dispatch = createEventDispatcher<{
 		eventClick: CalendarDisplayEvent;
-		datesSet: { start: Date; end: Date; view: string };
+		/** `start` to `end` is what is drawn; `from` to `to` the month or week itself, with its name. */
+		datesSet: { start: Date; end: Date; from: Date; to: Date; title: string };
 	}>();
 
-	let plugins = [TimeGrid, DayGrid, Interaction];
+	let plugins = [TimeGrid, DayGrid];
 	let styleInjected = false;
+	let calendar = $state<ReturnType<typeof Calendar> | null>(null);
+
+	/** Move to the month or week of a day. */
+	export function goTo(day: string) {
+		(calendar as any)?.setOption('date', day);
+	}
 
 	let options = $derived({
 		view,
-		events,
+		// On the clock each event was built in, not converted to the device zone.
+		events: toWallClockEvents(events),
 		date: initialDate || undefined,
 		headerToolbar: {
 			start: 'prev,next today',
 			center: 'title',
-			end: 'dayGridMonth,timeGridWeek,timeGridDay'
+			end: ''
 		},
 		buttonText: {
 			today: $t('calendar.today'),
-			dayGridMonth: $t('calendar.month'),
-			timeGridWeek: $t('calendar.week'),
-			timeGridDay: $t('calendar.day')
+			prev: $t('adventures.previous'),
+			next: $t('adventures.next')
 		},
 		height,
 		eventDisplay: 'block',
+		// A weekday and its number fit seven columns on a phone; the title names the month.
+		views: { timeGridWeek: { dayHeaderFormat: { weekday: 'short', day: 'numeric' } as const } },
 		// Rows grow to fit their events; empty weeks stay short.
 		dayMaxEvents: false,
 		moreLinkText: (num: number) => $t('calendar.more_events', { values: { count: num } }),
@@ -56,8 +66,24 @@
 			dispatch('datesSet', {
 				start: info.start,
 				end: info.end,
-				view: info.view.type
+				from: info.view.currentStart,
+				to: info.view.currentEnd,
+				title: info.view.title
 			});
+		},
+		// A journey that lands on another clock: the time-grid block names the real arrival (with its
+		// zone) instead of the grid's "start - end" on the departure clock. Other events keep the default.
+		eventContent: (info: Calendar.EventContentInfo) => {
+			const label = (info.event.extendedProps as { gridTimeText?: string } | undefined)
+				?.gridTimeText;
+			if (!label || info.event.allDay || !info.view.type.startsWith('timeGrid')) return undefined;
+			const time = document.createElement('time');
+			time.className = 'ec-event-time';
+			time.textContent = label;
+			const title = document.createElement('h4');
+			title.className = 'ec-event-title';
+			title.textContent = info.event.title as string;
+			return { domNodes: [time, title] };
 		},
 		eventMouseEnter: (info: Calendar.MouseEnterInfo) => {
 			info.el.style.cursor = 'pointer';
@@ -111,15 +137,60 @@
 				background: var(--color-base-100) !important;
 				border: 1px solid var(--color-base-300) !important;
 			}
-			.ec-day-today {
-				background: var(--color-base-200) !important;
+			.ec-day.ec-today {
+				background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100)) !important;
 			}
 			.ec-event {
+				/* The type's color a shade darker, so the white text on it can be read. */
+				background-image: linear-gradient(rgb(0 0 0 / 0.3) 0 0);
 				border-radius: 0.375rem !important;
 				padding: 0.2rem 0.45rem !important;
 				font-size: 0.72rem !important;
 				font-weight: 600 !important;
 				border-width: 0 !important;
+			}
+			.ec-toolbar .ec-title {
+				font-size: 1.125rem !important;
+				font-weight: 700 !important;
+			}
+			@media (max-width: 639px) {
+				/* Room for a word in a column a seventh of the screen wide. */
+				.ec-event {
+					padding: 0.15rem 0.2rem !important;
+					font-size: 0.65rem !important;
+				}
+				.ec-event .ec-event-title {
+					text-overflow: clip !important;
+				}
+				.ec-col-head,
+				.ec-time-grid .ec-sidebar {
+					font-size: 0.75rem;
+				}
+				/* The month on its own row, the buttons on one row under it. */
+				.ec-toolbar {
+					padding: 0.5rem !important;
+					gap: 0.5rem;
+					flex-wrap: wrap;
+					justify-content: space-between;
+				}
+				.ec-toolbar > :nth-child(2) {
+					order: -1;
+					flex-basis: 100%;
+					justify-content: center;
+				}
+				.ec-toolbar > * {
+					flex-wrap: nowrap !important;
+				}
+				.ec-toolbar .ec-title {
+					font-size: 1rem !important;
+					white-space: nowrap;
+					overflow: hidden;
+					text-overflow: ellipsis;
+				}
+				.ec-button {
+					padding: 0.35rem 0.55rem !important;
+					font-size: 0.875rem;
+				}
 			}
 			.ec-view {
 				background: var(--color-base-100) !important;
@@ -133,9 +204,9 @@
 </script>
 
 {#if bare}
-	<Calendar {plugins} {options} />
+	<Calendar bind:this={calendar} {plugins} {options} />
 {:else}
-	<div class="rounded-2xl border border-base-300/60 bg-base-100 overflow-hidden">
-		<Calendar {plugins} {options} />
+	<div class="rounded-2xl border border-base-300 bg-base-100 overflow-hidden">
+		<Calendar bind:this={calendar} {plugins} {options} />
 	</div>
 {/if}

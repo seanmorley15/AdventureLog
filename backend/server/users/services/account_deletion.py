@@ -57,21 +57,36 @@ def cancel_stripe_billing(user) -> None:
 
 
 def _detach_sharing(user) -> None:
-    """Remove the user from shared collections and pending invites."""
+    """Take the user off other people's visits and remove them from shared collections and pending invites."""
+    from adventures.models import Visit
+    from adventures.services import travelers
+
+    # A visit they were the last traveler on goes with them; their own locations are cleared separately.
+    for visit in Visit.objects.filter(travelers=user).exclude(location__user=user).select_related('location'):
+        travelers.detach_if_traveler(visit, user)
     for collection in Collection.objects.filter(shared_with=user):
         collection.shared_with.remove(user)
     CollectionInvite.objects.filter(invited_user=user).delete()
 
 
 def _delete_profile_pic(user) -> None:
-    if user.profile_pic:
-        user.profile_pic.delete(save=False)
+    """
+    Remove the picture file once the deletion commits; a rolled-back deletion keeps it. A file another
+    account also uses stays (names were not unique before, so on S3 two accounts could share one).
+    """
+    if user.profile_pic and user.profile_pic.name:
+        if type(user).objects.filter(profile_pic=user.profile_pic.name).exclude(pk=user.pk).exists():
+            return
+        storage, name = user.profile_pic.storage, user.profile_pic.name
+        # robust: the account is already gone; a storage error must not turn that into a 500.
+        transaction.on_commit(lambda: storage.delete(name), robust=True)
 
 
 @transaction.atomic
 def _delete_user_data(user) -> None:
-    _detach_sharing(user)
+    # Cleared while still a member: the collections they belong to keep a copy of their locations (Q35).
     clear_user_adventure_data(user)
+    _detach_sharing(user)
     _delete_profile_pic(user)
     user.delete()
 

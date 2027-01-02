@@ -59,7 +59,7 @@
 		{#if images.length > 1}
 			<button
 				type="button"
-				class="btn btn-circle btn-sm absolute left-3 top-1/2 -translate-y-1/2 border-0 bg-base-100/80 hover:bg-base-100"
+				class="btn btn-circle btn-sm absolute start-3 top-1/2 -translate-y-1/2 border-0 bg-base-100/80 hover:bg-base-100"
 				aria-label={$t('adventures.previous_image')}
 				onclick={() => step(-1)}
 			>
@@ -67,14 +67,14 @@
 			</button>
 			<button
 				type="button"
-				class="btn btn-circle btn-sm absolute right-3 top-1/2 -translate-y-1/2 border-0 bg-base-100/80 hover:bg-base-100"
+				class="btn btn-circle btn-sm absolute end-3 top-1/2 -translate-y-1/2 border-0 bg-base-100/80 hover:bg-base-100"
 				aria-label={$t('adventures.next_image')}
 				onclick={() => step(1)}
 			>
 				<ChevronRight class="h-5 w-5" />
 			</button>
 		{/if}
-		<span class="badge absolute bottom-3 right-3 gap-1 border-0 bg-base-100/85 font-medium">
+		<span class="badge absolute bottom-3 end-3 gap-1 border-0 bg-base-100/85 font-medium">
 			<ImageMultiple class="h-3.5 w-3.5" />
 			{index + 1} / {images.length}
 		</span>

@@ -1,4 +1,6 @@
-import type { DuplicateLocationMatch } from '#lib/types.js';
+import { apiErrorMessage } from '#lib/api/index.js';
+import { linkLocationToCollection } from '#lib/collection-membership.js';
+import type { DuplicateLocationMatch, Location } from '#lib/types.js';
 
 export type DuplicateCheckInput = {
 	name?: string | null;
@@ -60,4 +62,51 @@ export async function checkDuplicateLocations(
 	} catch {
 		return [];
 	}
+}
+
+/** The trip a place is being added to, as the duplicate prompt needs it. */
+export type DuplicateTrip = {
+	id: string | number;
+	name: string;
+	locations?: Array<{ id: string | number }> | null;
+	/** The owner's uuid. */
+	user?: string | null;
+	/** The members' uuids. */
+	shared_with?: string[] | null;
+};
+
+/** The trip already holds the matched location (the prompt says so instead of offering to add it). */
+export function inTrip(match: Pick<DuplicateLocationMatch, 'id'>, trip: DuplicateTrip): boolean {
+	return (trip.locations ?? []).some((item) => String(item.id) === String(match.id));
+}
+
+/**
+ * The server adds a location to a trip only when its owner owns the trip or is a member of it, so
+ * the prompt offers adding a match only then. Your own match fits: you are adding to this trip.
+ */
+export function ownerFitsTrip(
+	match: Pick<DuplicateLocationMatch, 'owner'>,
+	trip: DuplicateTrip,
+	me: string | null | undefined
+): boolean {
+	if (!match.owner) return false;
+	return (
+		match.owner === me || match.owner === trip.user || !!trip.shared_with?.includes(match.owner)
+	);
+}
+
+/**
+ * Link an existing location to a trip and return it, for the trip to show. Throws an Error with
+ * the API's message when it refuses (translated for known codes), or an empty message when there is
+ * none, so the caller shows its own translated text.
+ */
+export async function linkExistingLocation(
+	locationId: string,
+	collectionId: string | number
+): Promise<Location> {
+	const change = await linkLocationToCollection(locationId, String(collectionId));
+	if (!change.ok) throw new Error(apiErrorMessage(change.error, ''));
+	const detail = await fetch(`/api/locations/${locationId}/`);
+	if (!detail.ok) throw new Error('');
+	return (await detail.json()) as Location;
 }

@@ -1,5 +1,10 @@
 <script lang="ts">
+	import { safeHref } from '#lib/html-sanitize.js';
+	import { numberLabel } from '#lib/transportation.js';
 	import { t } from 'svelte-i18n';
+	import { page } from '$app/state';
+	import { formatDistance } from '#lib';
+	import VisitPhotoLabel from '#lib/components/VisitPhotoLabel.svelte';
 	import { renderMarkdown } from '#lib/markdown.js';
 	import type { ContentImage } from '#lib/types.js';
 	import type { StoryEntry } from '#lib/collections/story.js';
@@ -10,6 +15,7 @@
 		type DateFormatPreference
 	} from '#lib/dateFormat.js';
 	import { getTransportIcon } from '#lib/calendar/events.js';
+	import { visitLocalDates } from '#lib/visit-dates.js';
 	import { LODGING_TYPES_ICONS } from '#lib';
 	import OpenInNew from '~icons/mdi/open-in-new';
 	import MapMarker from '~icons/mdi/map-marker-outline';
@@ -50,6 +56,14 @@
 		return value ? formatDisplayTime(value, dateFormat) : '';
 	}
 
+	/** A visit's local days, as the PDF prints them: one date, or the first and last. */
+	function visitDays(visit: Parameters<typeof visitLocalDates>[0]): string {
+		const { start, end } = visitLocalDates(visit);
+		if (!start) return '';
+		const first = formatDisplayDate(start, dateFormat);
+		return end && end !== start ? `${first} – ${formatDisplayDate(end, dateFormat)}` : first;
+	}
+
 	function duration(value: string | null | undefined): string {
 		if (!value) return '';
 		const match = /^(?:(\d+) )?(\d{1,2}):(\d{2}):(\d{2})/.exec(value);
@@ -60,7 +74,7 @@
 	}
 
 	function km(meters: number | null | undefined) {
-		return meters ? `${(meters / 1000).toFixed(1)} km` : '';
+		return meters ? formatDistance(page.data?.user?.measurement_system, meters) : '';
 	}
 
 	function money(amount: number | null | undefined, currency: string | null | undefined) {
@@ -76,7 +90,9 @@
 	}
 
 	let images = $derived(
-		entry.kind === 'location' || (entry.kind === 'lodging' && !entry.continued)
+		entry.kind === 'location' ||
+			entry.kind === 'transportation' ||
+			(entry.kind === 'lodging' && !entry.continued)
 			? (entry.object.images ?? []).filter((image) => image?.image)
 			: []
 	);
@@ -134,6 +150,7 @@
 						loading="lazy"
 						class="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
 					/>
+					<VisitPhotoLabel {image} />
 					{#if i === mosaic.length - 1 && images.length > mosaic.length}
 						<span
 							class="absolute inset-0 flex items-center justify-center bg-black/45 text-xl font-semibold text-white"
@@ -158,7 +175,7 @@
 				</span>
 			{/if}
 			<div class="min-w-0 flex-1">
-				<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-base-content/60">
+				<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-base-content/70">
 					{#if entry.kind === 'lodging'}
 						<span>
 							{LODGING_TYPES_ICONS[entry.object.type as keyof typeof LODGING_TYPES_ICONS] ?? '🏨'}
@@ -250,7 +267,9 @@
 						{/if}
 					</p>
 					{#if leg.flight_number}
-						<p class="text-sm">{$t('story.flight')}: {leg.flight_number}</p>
+						<p class="text-sm">
+							{$t(numberLabel(leg.type, leg.flight_number)!)}: {leg.flight_number}
+						</p>
 					{/if}
 					{#if leg.price !== null && leg.price !== undefined}
 						<p class="text-sm">{money(leg.price, leg.price_currency)}</p>
@@ -280,7 +299,7 @@
 									{:else}
 										<CheckboxBlank class="h-4 w-4 opacity-60" />
 									{/if}
-									<span class={item.is_checked ? 'line-through opacity-60' : ''}>{item.name}</span>
+									<span class={item.is_checked ? 'line-through opacity-70' : ''}>{item.name}</span>
 								</li>
 							{/each}
 						</ul>
@@ -315,13 +334,29 @@
 			{/if}
 		{/if}
 
+		{#if entry.kind === 'location' && entry.object.visit_notes?.length}
+			<ul class="space-y-2">
+				{#each entry.object.visit_notes as note (note.id)}
+					{@const days = visitDays(note)}
+					<li class="rounded-lg bg-base-200/60 p-3 text-sm">
+						{#if days}
+							<p class="text-xs font-medium text-base-content/70">
+								{$t('story.visit_on', { values: { date: days } })}
+							</p>
+						{/if}
+						<p class="whitespace-pre-line">{note.notes}</p>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+
 		{#if entry.kind === 'note' && entry.object.links?.length}
 			<ul class="space-y-1">
 				{#each entry.object.links as link (link)}
 					<li>
 						<a
 							class="link link-primary break-all text-sm"
-							href={link}
+							href={safeHref(link)}
 							target="_blank"
 							rel="noopener noreferrer">{link}</a
 						>
@@ -351,7 +386,7 @@
 		{#if (entry.kind === 'location' || (entry.kind === 'lodging' && !entry.continued)) && entry.object.link}
 			<a
 				class="btn btn-outline btn-sm gap-1"
-				href={entry.object.link}
+				href={safeHref(entry.object.link)}
 				target="_blank"
 				rel="noopener noreferrer"
 			>

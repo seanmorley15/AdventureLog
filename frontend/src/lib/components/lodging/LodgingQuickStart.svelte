@@ -7,6 +7,7 @@
 		itineraryDate?: string | null;
 		itineraryLabel?: string | null;
 		basemapType?: string;
+		near?: [lng: number, lat: number][];
 	}
 
 	let {
@@ -14,7 +15,8 @@
 		collectionId = null,
 		itineraryDate = null,
 		itineraryLabel = null,
-		basemapType = 'default'
+		basemapType = 'default',
+		near = []
 	}: Props = $props();
 </script>
 
@@ -25,6 +27,7 @@
 	{itineraryDate}
 	{itineraryLabel}
 	{basemapType}
+	{near}
 	on:addDetails
 	on:manual
 	on:quickAdded

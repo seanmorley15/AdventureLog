@@ -40,6 +40,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # A build takes about 10 minutes. A hung one is stopped instead of running for GitHub's six hours.
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -100,6 +102,10 @@ jobs:
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          # The cache keeps the system packages of the day it was filled, so a release or `latest` would
+          # miss later security updates. `backend-runtime` installs them; the final stages are listed too,
+          # or they come from the cache on top of the old packages.
+          no-cache-filters: ${{ inputs.tag != 'beta' && 'backend-runtime,backend,aio' || '' }}
           cache-from: |
             type=gha,scope=${{ inputs.image_name }}-${{ inputs.tag }}
             type=registry,ref=ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name }}:buildcache

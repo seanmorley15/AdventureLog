@@ -1,4 +1,6 @@
 <script lang="ts">
+	import DateInput from '#lib/components/shared/DateInput.svelte';
+	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type {
 		Activity,
@@ -6,10 +8,16 @@
 		CollectionItineraryDay,
 		CollectionItineraryItem,
 		Trail,
+		TripVisit,
 		Visit
 	} from '#lib/types.js';
 	import { addToast } from '#lib/toasts.js';
-	import { errorMessage } from '#lib/collections/plan.js';
+	import { deferredDelete, hideFromList } from '#lib/deferred-delete.js';
+	import TrailDeleteConfirm from '#lib/components/trails/TrailDeleteConfirm.svelte';
+	import { errorMessage, initialTravelers, markableToday } from '#lib/collections/plan.js';
+	import { localTimeZone } from '#lib/dateUtils.js';
+	import { rememberPicks } from '#lib/collections/traveler-picks.svelte.js';
+	import TravelerPicker from '#lib/components/locations/TravelerPicker.svelte';
 	import Hiking from '~icons/mdi/hiking';
 	import MapMarkerPath from '~icons/mdi/map-marker-path';
 	import CheckCircle from '~icons/mdi/check-circle';
@@ -23,8 +31,16 @@
 		canModify?: boolean;
 		readMode?: boolean;
 		anchored?: boolean;
-		onLogged?: (result: { item?: CollectionItineraryItem; visit?: Visit }) => void;
+		/** The signed-in user, pre-ticked in "Who was there?" when logging an activity. */
+		currentUserUuid?: string | null;
+		onLogged?: (result: {
+			item?: CollectionItineraryItem;
+			visit?: Visit;
+			tripVisit?: TripVisit | null;
+		}) => void;
 		onEditActivity?: (activity: Activity) => void;
+		/** How many trail and activity rows are listed, for a count that matches the list. */
+		rowCount?: number;
 	}
 
 	let {
@@ -33,14 +49,17 @@
 		canModify = false,
 		readMode = false,
 		anchored = false,
+		currentUserUuid = null,
 		onLogged,
-		onEditActivity
+		onEditActivity,
+		rowCount = $bindable(0)
 	}: Props = $props();
 
 	const planning = $derived(canModify && !readMode);
 
 	const trails = $derived.by(() => {
-		const all = collection.day_trails ?? [];
+		// A trail being deleted stays hidden even if a refetch brings it back before the DELETE.
+		const all = (collection.day_trails ?? []).filter((trail) => !trailDeletes.isHidden(trail.id));
 		if (!day) return all.filter((trail) => !trail.day);
 		return all.filter((trail) => coversDay(trail, day));
 	});
@@ -49,6 +68,9 @@
 			day ? activity.day === day.id : !activity.day
 		)
 	);
+	$effect(() => {
+		rowCount = trails.length + activities.length;
+	});
 	const photos = $derived.by(() => {
 		const images = collection.day_images ?? [];
 		if (!day) {
@@ -71,8 +93,17 @@
 	let stopFor = $state<string | null>(null);
 	let chosenStop = $state('');
 	let dateFor = $state<string | null>(null);
-	let visitDate = $state(new Date().toISOString().slice(0, 10));
+	let visitDate = $state(markableToday(collection.timezone));
 	let logging = $state<string | null>(null);
+	let whoFor = $state<string | null>(null);
+	let picked = $state<string[]>([]);
+
+	// A visit records a day that has happened: today in the trip's zone or on this device.
+	const markableDate = $derived(markableToday(collection.timezone));
+	const dayToCome = $derived(Boolean(day?.date && day.date.slice(0, 10) > markableDate));
+
+	const collaborators = $derived(collection.collaborators ?? []);
+	const hasCompany = $derived(collaborators.some((person) => person.uuid !== currentUserUuid));
 
 	function coversDay(trail: Trail, current: CollectionItineraryDay): boolean {
 		if (trail.day === current.id) return true;
@@ -92,13 +123,30 @@
 		else addToast('error', $t('itinerary.save_failed'));
 	}
 
-	function removeTrail(trail: Trail) {
-		void remove(`/api/trails/${trail.id}/`, () => {
+	// Deleting a trail: confirm, hide it with an Undo toast, and send the DELETE when the toast goes.
+	let trailToDelete = $state<Trail | null>(null);
+	const trailDeletes = deferredDelete<Trail>({
+		url: (trail) => `/api/trails/${trail.id}/`,
+		hide: (trail) =>
+			hideFromList(
+				trail,
+				() => collection.day_trails ?? [],
+				(next) => (collection.day_trails = next)
+			),
+		// Gone for good, also from a list a refetch replaced; its activities stay, unlinked.
+		onDeleted: (trail) => {
 			collection.day_trails = (collection.day_trails ?? []).filter(
 				(existing) => existing.id !== trail.id
 			);
-		});
-	}
+			collection.day_activities = (collection.day_activities ?? []).map((activity) =>
+				activity.trail === trail.id ? { ...activity, trail: null } : activity
+			);
+		},
+		message: () => $t('adventures.trail_removed_successfully'),
+		undoLabel: () => $t('collection.undo'),
+		failedMessage: () => $t('adventures.trail_removal_failed')
+	});
+	onMount(() => trailDeletes.listen());
 
 	function removeActivity(activity: Activity) {
 		void remove(`/api/activities/${activity.id}/`, () => {
@@ -122,7 +170,9 @@
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
 					...(placement ? { placement } : {}),
-					...(date ? { date } : {})
+					...(date ? { date } : {}),
+					...(hasCompany ? { traveler_uuids: picked } : {}),
+					timezone: localTimeZone()
 				})
 			});
 			const data = await res.json().catch(() => null);
@@ -130,7 +180,7 @@
 				replaceActivity(data.activity);
 				stopFor = null;
 				dateFor = null;
-				onLogged?.({ item: data.item, visit: data.visit });
+				onLogged?.({ item: data.item, visit: data.visit, tripVisit: data.trip_visit });
 				if (data.created) addToast('success', $t('itinerary.activity_copied'));
 				return;
 			}
@@ -155,9 +205,23 @@
 		}
 	}
 
-	function startLog(activity: Activity) {
+	function proceed(activity: Activity) {
+		whoFor = null;
 		if (anchored) void logActivity(activity);
 		else dateFor = activity.id;
+	}
+
+	// With company on the trip, ask who was there first, as a stop's Log visit does.
+	function startLog(activity: Activity) {
+		if (!hasCompany) return proceed(activity);
+		picked = initialTravelers(
+			collection.id,
+			collaborators.map((person) => person.uuid),
+			currentUserUuid
+		);
+		stopFor = null;
+		dateFor = null;
+		whoFor = activity.id;
 	}
 </script>
 
@@ -170,7 +234,7 @@
 					'flex items-center gap-2 rounded-xl border px-3 py-2.5',
 					continuation
 						? 'border-dashed border-base-300 bg-base-100/70'
-						: 'border-base-300/80 bg-base-100 shadow-sm'
+						: 'border-base-300 bg-base-100 shadow-sm'
 				]}
 			>
 				<div
@@ -193,11 +257,11 @@
 							<span class="truncate font-medium">{trail.name}</span>
 						{/if}
 						{#if continuation}
-							<span class="text-xs text-base-content/60">
+							<span class="text-xs text-base-content/70">
 								{$t('itinerary.continues_trail', { values: { n: trail.day_index } })}
 							</span>
 						{:else if trail.span_end_index && trail.day_index && trail.span_end_index > trail.day_index}
-							<span class="text-xs text-base-content/60">
+							<span class="text-xs text-base-content/70">
 								{$t('itinerary.listed_through', { values: { n: trail.span_end_index } })}
 							</span>
 						{/if}
@@ -208,7 +272,7 @@
 						type="button"
 						class="btn btn-sm btn-square btn-ghost text-error"
 						aria-label={$t('itinerary.remove')}
-						onclick={() => removeTrail(trail)}
+						onclick={() => (trailToDelete = trail)}
 					>
 						<Close class="h-4 w-4" />
 					</button>
@@ -218,7 +282,7 @@
 
 		{#each activities as activity (activity.id)}
 			<div
-				class="flex flex-col gap-2 rounded-xl border border-base-300/80 bg-base-100 px-3 py-2.5 shadow-sm"
+				class="flex flex-col gap-2 rounded-xl border border-base-300 bg-base-100 px-3 py-2.5 shadow-sm"
 			>
 				<div class="flex items-center gap-2">
 					<div
@@ -228,9 +292,9 @@
 					</div>
 					<div class="min-w-0 flex-1">
 						<p class="truncate font-medium">{activity.name}</p>
-						<p class="text-xs text-base-content/60">{activity.sport_type}</p>
+						<p class="text-xs text-base-content/70">{activity.sport_type}</p>
 						{#if activity.source_attribution}
-							<p class="text-xs text-base-content/60">{activity.source_attribution}</p>
+							<p class="text-xs text-base-content/70">{activity.source_attribution}</p>
 						{/if}
 					</div>
 					{#if activity.promoted_visit && activity.promoted_location}
@@ -241,7 +305,7 @@
 							<CheckCircle class="h-4 w-4" />
 							{$t('itinerary.visited')}
 						</a>
-					{:else if canModify && day}
+					{:else if canModify && day && !dayToCome}
 						<button
 							type="button"
 							class="btn btn-sm btn-ghost"
@@ -276,6 +340,25 @@
 						</button>
 					{/if}
 				</div>
+				{#if whoFor === activity.id}
+					<form
+						class="flex flex-col gap-2"
+						onsubmit={(event) => {
+							event.preventDefault();
+							proceed(activity);
+						}}
+					>
+						<TravelerPicker candidates={collaborators} bind:selected={picked} {currentUserUuid} />
+						<div class="flex gap-2">
+							<button type="submit" class="btn btn-sm btn-primary" disabled={picked.length === 0}>
+								{$t('itinerary.log')}
+							</button>
+							<button type="button" class="btn btn-sm btn-ghost" onclick={() => (whoFor = null)}>
+								{$t('adventures.cancel')}
+							</button>
+						</div>
+					</form>
+				{/if}
 				{#if stopFor === activity.id}
 					<form
 						class="flex flex-wrap items-center gap-2"
@@ -306,14 +389,17 @@
 						}}
 					>
 						<label class="text-sm" for={`date-${activity.id}`}>{$t('itinerary.visit_date')}</label>
-						<input
+						<DateInput
 							id={`date-${activity.id}`}
-							type="date"
-							class="input input-sm"
+							size="sm"
+							class="w-40!"
 							bind:value={visitDate}
-							required
+							max={markableDate}
+							clearable={false}
 						/>
-						<button type="submit" class="btn btn-sm btn-primary">{$t('itinerary.log')}</button>
+						<button type="submit" class="btn btn-sm btn-primary" disabled={!visitDate}
+							>{$t('itinerary.log')}</button
+						>
 					</form>
 				{/if}
 			</div>
@@ -327,7 +413,7 @@
 						{#if planning}
 							<button
 								type="button"
-								class="btn btn-xs btn-circle btn-ghost absolute -right-1 -top-1 bg-base-100"
+								class="btn btn-xs btn-circle btn-ghost absolute -end-1 -top-1 bg-base-100"
 								aria-label={$t('itinerary.remove')}
 								onclick={() => removePhoto(photo.id)}
 							>
@@ -339,4 +425,12 @@
 			</div>
 		{/if}
 	</div>
+{/if}
+
+{#if trailToDelete}
+	<TrailDeleteConfirm
+		trail={trailToDelete}
+		onconfirm={trailDeletes.remove}
+		onclose={() => (trailToDelete = null)}
+	/>
 {/if}

@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import type {
 		Collection,
+		DuplicateLocationMatch,
 		CollectionItineraryItem,
 		Location,
 		PlaceSearchResult,
@@ -20,7 +21,16 @@
 		searchPlaces
 	} from '#lib/map/places.js';
 	import { renderMarkdown } from '#lib/markdown.js';
-	import { errorMessage, indexedDays, planRequest } from '#lib/collections/plan.js';
+	import {
+		defaultPlanDay,
+		errorMessage,
+		indexedDays,
+		planRequest,
+		spanEndFromVisit
+	} from '#lib/collections/plan.js';
+	import { dateFormatFromUser, formatDisplayDate } from '#lib/dateFormat.js';
+	import { checkDuplicateLocations } from '#lib/location-duplicates.js';
+	import DuplicateLocationPrompt from '#lib/components/locations/DuplicateLocationPrompt.svelte';
 	import { findCollectionMatch } from '#lib/recommendations/match.js';
 	import { addToast } from '#lib/toasts.js';
 
@@ -43,6 +53,8 @@
 		onAdded?: (location: Location, item?: CollectionItineraryItem) => void;
 		/** Offer a day picker so the place lands on a day of the plan. */
 		dayPicker?: boolean;
+		/** The day picked to begin with. Default: today's during the trip, else Ideas. */
+		initialDay?: number;
 		/** The user wants the full form; receives a prefilled location to edit. Hidden when not provided. */
 		onDetails?: (prefill: Location) => void;
 		/** Recenter a nearby search on the place. Hidden when not provided. */
@@ -56,6 +68,7 @@
 		onSelect,
 		onAdded,
 		dayPicker = false,
+		initialDay,
 		onDetails,
 		onSearchNearby,
 		class: className = ''
@@ -72,10 +85,14 @@
 	let open = $state(false);
 	let picked = $state<PlaceSearchResult | null>(null);
 	let adding = $state(false);
+	let duplicateMatches = $state.raw<DuplicateLocationMatch[]>([]);
 	let descExpanded = $state(false);
 	const DESC_LIMIT = 220;
-	let dayIndex = $state<number | ''>('');
+	// Today's day while the trip is in progress, else Ideas ('').
+	const defaultDay = $derived(defaultPlanDay(collection) ?? initialDay ?? '');
+	let dayIndex = $state<number | ''>(untrack(() => defaultDay));
 	const days = $derived(indexedDays(collection));
+	const dateFormat = $derived(dateFormatFromUser(user));
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let requestId = 0;
 
@@ -126,6 +143,7 @@
 
 	async function pick(place: PlaceSearchResult) {
 		picked = place;
+		duplicateMatches = [];
 		descExpanded = false;
 		query = place.name;
 		open = false;
@@ -137,6 +155,7 @@
 
 	/** Resets the search box and drops the picked place. */
 	export function clear() {
+		duplicateMatches = [];
 		clearTimeout(timer);
 		requestId++;
 		query = '';
@@ -149,36 +168,75 @@
 		onSelect?.(null);
 	}
 
-	async function add() {
-		if (!picked || adding) return;
+	/** The day pick and the success message, for a location the trip now holds. */
+	async function settle(location: Location, created: boolean) {
+		let item: CollectionItineraryItem | undefined;
+		if (dayPicker && dayIndex !== '') {
+			const res = await planRequest<CollectionItineraryItem>(
+				`/api/collections/${collection.id}/itinerary-items/`,
+				'POST',
+				{
+					content_type: 'location',
+					object_id: location.id,
+					day_index: dayIndex,
+					span_end_index: spanEndFromVisit(location, dayIndex, days),
+					is_global: false
+				}
+			);
+			if (res.ok) item = res.data;
+			else addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
+		}
+		addToast(
+			'success',
+			$t(created ? 'collection.place_added' : 'collection.existing_place_added', {
+				values: { name: location.name }
+			})
+		);
+		onAdded?.(location, item);
+		dayIndex = defaultDay;
+		clear();
+	}
+
+	/** `confirmed`: the person already chose to add it, so the duplicate check is skipped. */
+	async function add(confirmed = false) {
+		// The place Add was pressed for: the pick can change while the check runs.
+		let place = picked;
+		if (!place || adding) return;
 		adding = true;
 		try {
-			const payload = await resolveQuickAddPayload({
-				...placeToQuickAddPayload(picked),
-				category: placeCategory.current
-			});
-			const created = await quickAddLocation(payload, { collectionId: String(collection.id) });
-			let item: CollectionItineraryItem | undefined;
-			if (dayPicker && dayIndex !== '') {
-				const res = await planRequest<CollectionItineraryItem>(
-					`/api/collections/${collection.id}/itinerary-items/`,
-					'POST',
-					{
-						content_type: 'location',
-						object_id: created.id,
-						day_index: dayIndex,
-						is_global: false
-					}
-				);
-				if (res.ok) item = res.data;
-				else addToast('error', errorMessage(res.data, $t('itinerary.save_failed')));
+			if (!confirmed) {
+				const found = await checkDuplicateLocations({
+					name: place.name,
+					latitude: place.lat,
+					longitude: place.lng,
+					location: place.location
+				});
+				// A different place picked meanwhile drops this check; the same one may have its details now.
+				if (!picked || picked.id !== place.id) return;
+				place = picked;
+				if (found.length > 0) {
+					duplicateMatches = found;
+					return;
+				}
 			}
-			addToast('success', $t('collection.place_added', { values: { name: created.name } }));
-			onAdded?.(created, item);
-			dayIndex = '';
-			clear();
+			duplicateMatches = [];
+			const payload = await resolveQuickAddPayload(
+				placeToQuickAddPayload(place, placeCategory.current)
+			);
+			const created = await quickAddLocation(payload, { collectionId: String(collection.id) });
+			await settle(created, true);
 		} catch (err) {
 			addToast('error', err instanceof Error ? err.message : $t('collection.add_failed'));
+		} finally {
+			adding = false;
+		}
+	}
+
+	async function linked(location: Location) {
+		duplicateMatches = [];
+		adding = true;
+		try {
+			await settle(location, false);
 		} finally {
 			adding = false;
 		}
@@ -247,7 +305,7 @@
 
 	{#if showDropdown}
 		<ul
-			class="menu absolute left-0 right-0 top-full z-[1100] mt-1 max-h-72 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-xl"
+			class="menu absolute start-0 end-0 top-full z-[1100] mt-1 max-h-72 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-xl"
 		>
 			{#if searching && results.length === 0}
 				<li class="menu-disabled px-3 py-2 text-sm opacity-70">
@@ -262,12 +320,12 @@
 			{:else}
 				{#each results as place (place.id)}
 					<li>
-						<button type="button" class="items-start gap-2 text-left" onclick={() => pick(place)}>
+						<button type="button" class="items-start gap-2 text-start" onclick={() => pick(place)}>
 							<MapMarker class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
 							<span class="min-w-0">
 								<span class="block truncate font-medium">{place.name}</span>
 								{#if place.location}
-									<span class="block truncate text-xs opacity-60">{place.location}</span>
+									<span class="block truncate text-xs opacity-70">{place.location}</span>
 								{/if}
 							</span>
 						</button>
@@ -287,7 +345,7 @@
 					<div class="min-w-0 flex-1">
 						<p class="truncate font-semibold leading-tight">{picked.name}</p>
 						{#if picked.location}
-							<p class="truncate text-xs opacity-60">{picked.location}</p>
+							<p class="truncate text-xs opacity-70">{picked.location}</p>
 						{/if}
 					</div>
 				</div>
@@ -308,10 +366,10 @@
 				{#if picked.rating != null || picked.website}
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
 						{#if picked.rating != null}
-							<span class="inline-flex items-center gap-0.5 font-medium text-warning">
-								<Star class="h-3.5 w-3.5" />{picked.rating.toFixed(1)}
+							<span class="inline-flex items-center gap-0.5 font-medium">
+								<Star class="h-3.5 w-3.5 text-warning" />{picked.rating.toFixed(1)}
 								{#if picked.review_count}
-									<span class="font-normal opacity-60">({picked.review_count})</span>
+									<span class="font-normal opacity-70">({picked.review_count})</span>
 								{/if}
 							</span>
 						{/if}
@@ -353,7 +411,7 @@
 				{/if}
 
 				{#if alreadyAdded}
-					<p class="flex items-center gap-1.5 text-xs text-warning">
+					<p class="flex items-center gap-1.5 text-xs text-caution">
 						<Check class="h-4 w-4" />
 						{$t('collection.already_in_collection_hint')}
 					</p>
@@ -367,15 +425,24 @@
 				{#if dayPicker && days.length > 0}
 					<div>
 						<span class="field-label">{$t('itinerary.add_to_day_label')}</span>
-						<select class="select select-sm select-bordered w-full" bind:value={dayIndex}>
+						<select class="select select-sm w-full" bind:value={dayIndex}>
 							<option value="">{$t('itinerary.ideas')}</option>
 							{#each days as day (day.id)}
 								<option value={day.index}>
-									{$t('itinerary.day_n', { values: { n: day.index } })}
+									{`${$t('itinerary.day_n', { values: { n: day.index } })}${day.date ? ` · ${formatDisplayDate(day.date, dateFormat)}` : ''}`}
 								</option>
 							{/each}
 						</select>
 					</div>
+				{/if}
+
+				{#if duplicateMatches.length > 0}
+					<DuplicateLocationPrompt
+						matches={duplicateMatches}
+						{collection}
+						onLinked={(location) => void linked(location)}
+						onDifferent={() => void add(true)}
+					/>
 				{/if}
 
 				<div class="flex flex-wrap items-center gap-2">
@@ -383,7 +450,7 @@
 						type="button"
 						class="btn btn-primary btn-sm gap-1"
 						disabled={adding}
-						onclick={add}
+						onclick={() => add()}
 					>
 						{#if adding}
 							<span class="loading loading-spinner loading-xs"></span>

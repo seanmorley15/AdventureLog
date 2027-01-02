@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { safeHref } from '#lib/html-sanitize.js';
+	import { numberLabel } from '#lib/transportation.js';
 	import type { Transportation } from '#lib/types.js';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
@@ -15,6 +17,7 @@
 	import ClockOutline from '~icons/mdi/clock-outline';
 	import RouteIcon from '~icons/mdi/routes';
 	import TicketConfirmation from '~icons/mdi/ticket-confirmation-outline';
+	import ArrowLeft from '~icons/mdi/arrow-left';
 	import DetailHeader from '#lib/components/detail/DetailHeader.svelte';
 	import DetailCard from '#lib/components/detail/DetailCard.svelte';
 	import DetailFact from '#lib/components/detail/DetailFact.svelte';
@@ -33,7 +36,7 @@
 	import OpenInNew from '~icons/mdi/open-in-new';
 	import MapMarkerDistanceIcon from '~icons/mdi/map-marker-distance';
 	import CardAccountDetails from '~icons/mdi/card-account-details';
-	import { dateFormatFromUser } from '#lib/dateFormat.js';
+	import { dateFormatFromUser, formatDisplayDateTime } from '#lib/dateFormat.js';
 	import TransportationModal from '#lib/components/transportation/TransportationModal.svelte';
 	import CashMultiple from '~icons/mdi/cash-multiple';
 	import { DEFAULT_CURRENCY, formatMoney, toMoneyValue } from '#lib/money.js';
@@ -212,7 +215,7 @@
 			if (!dateStr || isAllDayEntry(dateStr, zone)) return null;
 			const dt = DateTime.fromISO(dateStr, { zone: zone ?? 'UTC' });
 			if (!dt.isValid) return null;
-			return dt.setZone(localTimeZone).toLocaleString(DateTime.DATETIME_MED);
+			return formatDisplayDateTime(dt.toUTC().toISO(), dateFormat, localTimeZone);
 		};
 
 		const startLocal = formatLocal(start, startTimezone);
@@ -299,10 +302,7 @@
 </script>
 
 {#if notFound}
-	<DetailNotFound
-		title={$t('adventures.transportation_not_found')}
-		description={$t('adventures.location_not_found_desc')}
-	/>
+	<DetailNotFound title={$t('adventures.transportation_not_found')} />
 {/if}
 
 {#if isEditModalOpen}
@@ -347,6 +347,19 @@
 {/snippet}
 
 {#if transportation}
+	{#if transportation.collection && transportation.collection_name}
+		<div class="mx-auto max-w-7xl px-4 pt-3 sm:px-6">
+			<a
+				href="/collections/{typeof transportation.collection === 'string'
+					? transportation.collection
+					: transportation.collection.id}"
+				class="link link-hover inline-flex items-center gap-1 text-sm text-base-content/70"
+			>
+				<ArrowLeft class="h-4 w-4" aria-hidden="true" />
+				{transportation.collection_name}
+			</a>
+		</div>
+	{/if}
 	<DetailHeader
 		title={transportation.name}
 		emoji={getTransportationIcon(transportation.type)}
@@ -446,7 +459,7 @@
 									<div class="flex flex-wrap items-center justify-between gap-2">
 										<span class="flex min-w-0 items-center gap-2 text-sm">
 											<MapMarker class="h-4 w-4 shrink-0 text-primary" />
-											<span class="text-base-content/60"
+											<span class="text-base-content/70"
 												>{$t(`transportation.${end.kind}_location`)}</span
 											>
 											<span class="font-medium">{end.place}</span>
@@ -498,7 +511,7 @@
 							/>
 						{/if}
 						{#if duration || showLocalTripTime}
-							<p class="-mt-1 pl-12 text-sm text-base-content/70">
+							<p class="-mt-1 ps-12 text-sm text-base-content/70">
 								{duration ?? ''}
 								{#if showLocalTripTime}
 									{duration ? ' · ' : ''}{$t('adventures.local_time') ?? 'Local time'}: {localTravelWindow}
@@ -514,7 +527,11 @@
 						</DetailFact>
 
 						{#if transportation.flight_number}
-							<DetailFact label={$t('transportation.flight_number')} icon={CardAccountDetails} mono>
+							<DetailFact
+								label={$t(numberLabel(transportation.type, transportation.flight_number)!)}
+								icon={CardAccountDetails}
+								mono
+							>
 								{transportation.flight_number}
 							</DetailFact>
 						{/if}
@@ -547,7 +564,7 @@
 						{#if transportation.link}
 							<DetailFact label={$t('adventures.link')} icon={OpenInNew}>
 								<a
-									href={transportation.link}
+									href={safeHref(transportation.link)}
 									target="_blank"
 									rel="noopener noreferrer"
 									class="link link-primary break-all"
@@ -578,10 +595,6 @@
 {/if}
 
 <svelte:head>
-	<title>
-		{data.props.transportation && data.props.transportation.name
-			? `${data.props.transportation.name}`
-			: 'Transportation'}
-	</title>
+	<title>{data.props.transportation?.name || $t('adventures.transportation')} · AdventureLog</title>
 	<meta name="description" content="View transportation details" />
 </svelte:head>

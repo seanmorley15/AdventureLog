@@ -1,3 +1,5 @@
+import os
+
 from django.http import JsonResponse
 from django.conf import settings
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -12,6 +14,7 @@ from django.core.files.storage import default_storage
 from adventures.access.file_permissions import (
     check_file_permission,
     is_day_owned_media,
+    is_hidden_public_visit_media,
     is_public_media_path,
     is_protected_media_path,
     normalize_media_request_path,
@@ -70,9 +73,26 @@ class FrontendSignupRedirectView(RedirectView):
         self.url = f'{settings.FRONTEND_URL.rstrip("/")}/signup'
         return super().get_redirect_url(*args, **kwargs)
 
+# File types a browser may open itself. Anything else is downloaded: a stored HTML or SVG file opened
+# here would be a page of this site, with the reader signed in.
+INLINE_EXTENSIONS = {
+    '.png', '.jpg', '.jpeg', '.gif', '.webp', '.pdf', '.txt', '.mp4', '.mov', '.mp3', '.wav', '.flac', '.ogg', '.m4a',
+    '.aac', '.opus',
+}
+
+
+def _opens_in_browser(path):
+    return os.path.splitext(path)[1].lower() in INLINE_EXTENSIONS
+
+
 def _redirect_storage(path):
-    storage_url = default_storage.url(path)
-    return HttpResponseRedirect(storage_url)
+    # A bucket is another site, so its files cannot act as this one. Only a signed address may
+    # ask for a download; a public bucket would refuse the parameter.
+    if not _opens_in_browser(path) and settings.AWS_QUERYSTRING_AUTH and not settings.AWS_S3_CUSTOM_DOMAIN:
+        return HttpResponseRedirect(
+            default_storage.url(path, parameters={'ResponseContentDisposition': 'attachment'})
+        )
+    return HttpResponseRedirect(default_storage.url(path))
 
 def _resolve_user(request):
     user = request.user
@@ -101,10 +121,13 @@ def _serve_media_file(request, path):
     if settings.USE_S3_MEDIA:
         return _redirect_storage(path)
     if settings.DEBUG:
-        return serve(request, path, document_root=settings.MEDIA_ROOT)
-    response = HttpResponse()
-    response['Content-Type'] = ''
-    response['X-Accel-Redirect'] = '/protectedMedia/' + path
+        response = serve(request, path, document_root=settings.MEDIA_ROOT)
+    else:
+        response = HttpResponse()
+        response['Content-Type'] = ''
+        response['X-Accel-Redirect'] = '/protectedMedia/' + path
+    if not _opens_in_browser(path):
+        response['Content-Disposition'] = 'attachment'
     return response
 
 
@@ -127,12 +150,18 @@ def serve_protected_media(request, path):
     media_type = path_parts[0] + '/'
     file_id = path_parts[1]
     authenticated = bool(user and getattr(user, 'is_authenticated', False))
+    if authenticated:
+        # An API key or app session token names the person only here; checks that read the request
+        # (visit rules, collection audiences) must see them too. A guest link on the request still counts.
+        request.user = user
 
     # Owners and members, guest links (cookie), and story readers. See check_file_permission.
     if check_file_permission(file_id, user if authenticated else None, media_type, request):
         return _serve_media_file(request, normalized_path)
 
-    if is_day_owned_media(file_id, media_type):
+    if is_day_owned_media(file_id, media_type) or is_hidden_public_visit_media(
+        file_id, media_type, user if authenticated else None
+    ):
         return HttpResponseNotFound()
 
     return HttpResponseForbidden()

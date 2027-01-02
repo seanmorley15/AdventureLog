@@ -42,6 +42,7 @@ export type ProfileStatsData = {
 	total_cities: number;
 	trips_count: number;
 	location_count: number;
+	visited_location_count: number;
 	activities_overall: {
 		total_count: number;
 		total_distance: number;

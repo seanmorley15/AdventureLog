@@ -32,15 +32,15 @@
 			? [
 					{ value: stats.location_count, label: $t('locations.locations') },
 					{ value: stats.trips_count, label: $t('navbar.collections') },
-					{ value: stats.visited_country_count, label: $t('profile.visited_countries') },
-					{ value: stats.visited_city_count, label: $t('profile.visited_cities') }
+					{ value: stats.visited_country_count, label: $t('adventures.countries') },
+					{ value: stats.visited_city_count, label: $t('adventures.cities') }
 				]
 			: []
 	);
 </script>
 
 <svelte:head>
-	<title>{name} | AdventureLog</title>
+	<title>{name} · AdventureLog</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
@@ -48,7 +48,7 @@
 	{#if data.pins.length > 0}
 		<ProfileMap pins={data.pins} embedded />
 	{:else}
-		<div class="grid h-full place-items-center p-6 text-center text-base-content/60">
+		<div class="grid h-full place-items-center p-6 text-center text-base-content/70">
 			{$t('profile.map_empty')}
 		</div>
 	{/if}
@@ -56,17 +56,17 @@
 	<!-- The profile panel floats over the map, so opening and closing it never resizes the map. -->
 	{#if open}
 		<aside
-			class="absolute left-3 top-3 z-20 flex max-h-[calc(100%-4.5rem)] w-[min(18rem,calc(100%-1.5rem))] flex-col gap-4 overflow-y-auto rounded-box border border-base-300 bg-base-100/95 p-4 shadow-xl backdrop-blur"
+			class="absolute start-3 top-3 z-20 flex max-h-[calc(100%-4.5rem)] w-[min(18rem,calc(100%-1.5rem))] flex-col gap-4 overflow-y-auto rounded-box border border-base-300 bg-base-100/95 p-4 shadow-xl backdrop-blur"
 		>
 			<button
-				class="btn btn-circle btn-ghost btn-xs absolute right-2 top-2"
+				class="btn btn-circle btn-ghost btn-xs absolute end-2 top-2"
 				aria-label={$t('profile.embed_hide_profile')}
 				onclick={() => (open = false)}
 			>
 				<ChevronLeft class="h-4 w-4" />
 			</button>
 
-			<div class="flex items-center gap-3 pr-6">
+			<div class="flex items-center gap-3 pe-6">
 				<!-- A fixed box: a photo ignores size classes on the image and would fill the row. -->
 				<div
 					class="h-16 w-16 shrink-0 overflow-hidden rounded-full ring-2 ring-primary/40 ring-offset-2 ring-offset-base-100"
@@ -100,7 +100,7 @@
 				{#if stats && stats.location_count > 0}
 					<span class="flex items-center gap-1.5">
 						<Medal class="h-4 w-4" />
-						{$t(`profile.rank_${rankKey(stats.location_count)}`)}
+						{$t(`profile.rank_${rankKey(stats.visited_location_count)}`)}
 					</span>
 				{/if}
 			</div>
@@ -108,9 +108,9 @@
 			{#if tiles.length}
 				<div class="grid grid-cols-2 gap-2">
 					{#each tiles as tile}
-						<div class="rounded-lg border border-base-300/70 bg-base-200/50 px-3 py-2">
+						<div class="rounded-lg border border-base-300 bg-base-200/50 px-3 py-2">
 							<div class="text-lg font-bold leading-tight">{tile.value.toLocaleString()}</div>
-							<div class="truncate text-[11px] text-base-content/60">{tile.label}</div>
+							<div class="truncate text-[11px] text-base-content/70">{tile.label}</div>
 						</div>
 					{/each}
 				</div>
@@ -122,24 +122,25 @@
 		</aside>
 	{:else}
 		<button
-			class="btn btn-sm absolute left-3 top-3 z-20 gap-2 border-base-300 bg-base-100 shadow-md"
+			class="btn btn-sm absolute start-3 top-3 z-20 gap-2 border-base-300 bg-base-100 shadow-md"
 			aria-label={$t('profile.embed_show_profile')}
 			onclick={() => (open = true)}
 		>
 			<AccountIcon class="h-4 w-4" />
-			<span class="max-w-[10rem] truncate">{name}</span>
+			<!-- The map's own buttons need the room on a phone. -->
+			<span class="max-w-[10rem] truncate max-sm:hidden">{name}</span>
 		</button>
 	{/if}
 
-	<!-- Bottom-left: the map's own attribution sits bottom-right. -->
+	<!-- Bottom-left: the map's own attribution sits bottom-right, across the whole width on a phone. -->
 	<div
-		class="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-7rem)] items-center gap-2"
+		class="pointer-events-none absolute bottom-16 start-3 z-10 sm:bottom-3 flex max-w-[calc(100%-7rem)] items-center gap-2"
 	>
 		<a
 			href="https://adventurelog.app"
 			target="_blank"
 			rel="noopener"
-			class="group pointer-events-auto inline-flex h-8 shrink-0 items-center gap-2 rounded-full border border-base-300 bg-base-100 py-1 pl-1.5 pr-3 text-xs text-base-content/70 shadow-md transition hover:border-primary/40 hover:text-base-content"
+			class="group pointer-events-auto inline-flex h-8 shrink-0 items-center gap-2 rounded-full border border-base-300 bg-base-100 py-1 ps-1.5 pe-3 text-xs text-base-content/70 shadow-md transition hover:border-primary/40 hover:text-base-content"
 		>
 			<img src="/adventurelog.svg" alt="" class="h-5 w-5 rounded-md" />
 			<span>
