@@ -11,8 +11,21 @@ export type SessionCookieOptions = {
 	expires?: Date;
 };
 
-/** Parent domain for session cookies on multi-label hostnames (e.g. `.example.com`). */
+/**
+ * Domain attribute for session cookies, matching the backend's choice.
+ *
+ * `COOKIE_DOMAIN=host` gives host-only cookies and any other non-empty value is used as given.
+ * Unset, it is the parent domain of multi-label hostnames (e.g. `.example.com`).
+ */
 export function resolveSessionCookieDomain(hostname: string): string | undefined {
+	const override = (process.env['COOKIE_DOMAIN'] ?? '').trim();
+	if (override.toLowerCase() === 'host') {
+		return undefined;
+	}
+	if (override) {
+		return override;
+	}
+
 	const isIPAddress = /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname);
 	const isLocalhost = hostname === 'localhost';
 	const isSingleLabel = hostname.split('.').length === 1;
