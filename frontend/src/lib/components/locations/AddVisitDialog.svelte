@@ -1,17 +1,23 @@
 <!--
-	A visit in one short form: when, who, a rating and a note, then its photos if asked for. Times and
-	activities stay in the editor.
+	A visit in one short form: when, who, a rating and a note, then its photos if asked for. It is all
+	day until someone wants times. Activities stay in the editor.
 -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import AppDialog from '#lib/components/shared/AppDialog.svelte';
 	import DateInput from '#lib/components/shared/DateInput.svelte';
+	import TimezoneSelector from '#lib/components/TimezoneSelector.svelte';
 	import ImagePlus from '~icons/mdi/image-plus';
 	import CalendarCheck from '~icons/mdi/calendar-check-outline';
 	import { apiErrorMessage } from '#lib/api/index.js';
-	import { markableToday } from '#lib/collections/plan.js';
-	import { localTimeZone } from '#lib/dateUtils.js';
+	import { markableToday, visitFormZone } from '#lib/collections/plan.js';
+	import {
+		localTimeZone,
+		toDateOnlyLocal,
+		toTimedLocalDefault,
+		toUTCDatetime
+	} from '#lib/dateUtils.js';
 	import { addToast } from '#lib/toasts.js';
 	import type { Location, TravelerSummary, Visit } from '#lib/types.js';
 	import TravelerPicker from './TravelerPicker.svelte';
@@ -31,6 +37,8 @@
 	const today = markableToday(null);
 	let start = $state<string | null>(today);
 	let end = $state<string | null>(null);
+	let allDay = $state(true);
+	let timezone = $state(localTimeZone());
 	let rating = $state<number | null>(null);
 	let notes = $state('');
 	let cost = $state(visitCostValue());
@@ -41,15 +49,43 @@
 	let saved = $state<Visit | null>(null);
 
 	const hasCompany = $derived(candidates.some((person) => person.uuid !== currentUserUuid));
+	/** The zone a timed visit is saved with, and the last day it can start on. */
+	const zone = $derived(
+		visitFormZone({ pickedZone: timezone, defaultZone: localTimeZone(), allDay, tripZone: null })
+	);
 	const endsBeforeStart = $derived(Boolean(start && end && end < start));
 	const ready = $derived(Boolean(start) && !endsBeforeStart && travelers.length > 0);
 	const isDirty = () =>
-		start !== today || Boolean(end || rating || notes.trim() || cost.amount != null);
+		start !== today || !allDay || Boolean(end || rating || notes.trim() || cost.amount != null);
 
 	onMount(async () => {
 		const res = await fetch(`/api/locations/${location.id}/traveler-candidates/`).catch(() => null);
 		if (res?.ok) candidates = await res.json().catch(() => []);
 	});
+
+	let startDay = today;
+
+	/** A timed visit always has an end: it follows the start to another day, and is never on an earlier one. */
+	function startChanged() {
+		const day = toDateOnlyLocal(start ?? '');
+		if (!allDay && day) {
+			const endDay = toDateOnlyLocal(end ?? '');
+			if (endDay === startDay || endDay < day) end = `${day}T${end?.split('T')[1] ?? '23:59'}`;
+		}
+		startDay = day;
+	}
+
+	function toggleAllDay() {
+		allDay = !allDay;
+		if (allDay) {
+			start = toDateOnlyLocal(start ?? '');
+			end = toDateOnlyLocal(end ?? '');
+			if (end === start) end = null;
+		} else {
+			end = toTimedLocalDefault(end || start || '', true);
+			start = toTimedLocalDefault(start ?? '');
+		}
+	}
 
 	function finish(visit: Visit) {
 		onadded(visit);
@@ -65,8 +101,9 @@
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
 					location: location.id,
-					start_date: `${start}T00:00:00Z`,
-					end_date: `${end || start}T00:00:00Z`,
+					start_date: toUTCDatetime(start ?? '', timezone, allDay),
+					end_date: toUTCDatetime(end || start || '', timezone, allDay),
+					...(zone.timezone ? { timezone: zone.timezone } : {}),
 					device_timezone: localTimeZone(),
 					notes: notes.trim(),
 					rating,
@@ -119,11 +156,15 @@
 		>
 			<div class="grid gap-3 sm:grid-cols-2">
 				<div>
-					<label class="field-label" for="{uid}-start">{$t('itinerary.visit_date')}</label>
+					<label class="field-label" for="{uid}-start"
+						>{$t(allDay ? 'itinerary.visit_date' : 'adventures.start_date')}</label
+					>
 					<DateInput
 						id="{uid}-start"
 						bind:value={start}
-						max={today}
+						onchange={startChanged}
+						showTime={!allDay}
+						max={zone.lastDay}
 						clearable={false}
 						describedby="{uid}-start-hint"
 					/>
@@ -132,22 +173,37 @@
 					</p>
 				</div>
 				<div>
-					<label class="field-label" for="{uid}-end">{$t('visits.last_day_optional')}</label>
+					<label class="field-label" for="{uid}-end"
+						>{$t(allDay ? 'visits.last_day_optional' : 'adventures.end_date')}</label
+					>
 					<DateInput
 						id="{uid}-end"
 						bind:value={end}
 						min={start ?? undefined}
+						showTime={!allDay}
+						defaultTime="23:59"
+						clearable={allDay}
 						defaultView={start}
 						error={endsBeforeStart}
 						describedby={endsBeforeStart ? `${uid}-end-error` : undefined}
 					/>
 					{#if endsBeforeStart}
 						<p id="{uid}-end-error" class="mt-1 text-sm text-error">
-							{$t('visits.last_day_before_first')}
+							{$t(allDay ? 'visits.last_day_before_first' : 'collection.end_before_start')}
 						</p>
 					{/if}
 				</div>
 			</div>
+			<label class="flex cursor-pointer items-center gap-2 self-start text-sm">
+				<input
+					type="checkbox"
+					class="toggle toggle-primary toggle-sm"
+					checked={allDay}
+					onchange={toggleAllDay}
+				/>
+				{$t('adventures.all_day')}
+			</label>
+			{#if !allDay}<TimezoneSelector bind:selectedTimezone={timezone} />{/if}
 			{#if hasCompany}
 				<TravelerPicker {candidates} bind:selected={travelers} {currentUserUuid} />
 			{/if}

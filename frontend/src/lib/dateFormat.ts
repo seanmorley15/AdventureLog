@@ -332,3 +332,25 @@ export function parseTypedDate(
 	if (partsOrder === 'mdy') return toIsoDate(expandYear(c), Number(a), Number(b));
 	return toIsoDate(expandYear(c), Number(b), Number(a));
 }
+
+/**
+ * Parse a hand-typed clock time into HH:MM, or null if it isn't one: 14:30, 1430, 2:30 pm, 2pm, 14.
+ * Without am or pm it is a 24-hour time, except that 1 to 11 stay in the afternoon when `afternoon`
+ * says the time being replaced was there.
+ */
+export function parseTypedTime(input: string, afternoon = false): string | null {
+	const m = /^(\d{1,2})(?:[:.h\s]?(\d{2}))?\s*(?:([ap])\.?m?\.?)?$/.exec(
+		input.trim().toLowerCase()
+	);
+	if (!m) return null;
+	let hours = Number(m[1]);
+	const minutes = Number(m[2] ?? 0);
+	if (m[3]) {
+		if (hours < 1 || hours > 12) return null;
+		hours = (hours % 12) + (m[3] === 'p' ? 12 : 0);
+	} else if (afternoon && hours >= 1 && hours < 12) {
+		hours += 12;
+	}
+	if (hours > 23 || minutes > 59) return null;
+	return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}

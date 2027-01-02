@@ -13,6 +13,7 @@
 		getFirstDayOfWeek,
 		getDateInputHint,
 		parseTypedDate,
+		parseTypedTime,
 		prefersHour12,
 		resolveDateFormatLocale
 	} from '#lib/dateFormat.js';
@@ -100,9 +101,7 @@
 	const displayDate = $derived(datePart ? formatDisplayDate(datePart, preference) : '');
 	const hint = $derived(placeholder ?? getDateInputHint(preference));
 	const hour12 = $derived(prefersHour12(preference));
-	const displayTime = $derived(
-		hasTime ? formatDisplayTime(timePart, preference) : $t('date_input.pick_time')
-	);
+	const displayTime = $derived(hasTime ? formatDisplayTime(timePart, preference) : '');
 	const hourOptions = $derived(
 		hour12
 			? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
@@ -175,6 +174,40 @@
 	function openCalendar() {
 		if (disabled || readonly || !popoverElement) return;
 		if (!popoverElement.matches(':popover-open')) popoverElement.showPopover();
+	}
+
+	// The time is typed the same way; null while it is not being edited.
+	let timeDraft = $state<string | null>(null);
+	let timeInvalid = $state(false);
+
+	function commitTimeDraft() {
+		const text = timeDraft?.trim();
+		timeDraft = null;
+		if (text === undefined || text === displayTime.trim()) return;
+		if (!text) {
+			handleClearTime();
+			return;
+		}
+		const parsed = parseTypedTime(text, hour12 && clock.period === 'PM');
+		timeInvalid = !parsed;
+		if (!parsed) return;
+		value = `${datePart}T${parsed}`;
+		onchange?.(value);
+	}
+
+	function handleTimeKeydown(event: KeyboardEvent) {
+		const input = event.currentTarget as HTMLInputElement;
+		if (event.key === 'Tab') {
+			document.getElementById(timePopoverId)?.hidePopover();
+		} else if (event.key === 'Enter') {
+			event.preventDefault();
+			document.getElementById(timePopoverId)?.hidePopover();
+			input.blur();
+		} else if (event.key === 'Escape' && !openPopover()) {
+			timeDraft = null;
+			timeInvalid = false;
+			input.blur();
+		}
 	}
 
 	function openPopover(): HTMLElement | null {
@@ -315,6 +348,7 @@
 		if (!datePart) return;
 		const next = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 		value = `${datePart}T${next}`;
+		timeInvalid = false;
 		onchange?.(value);
 	}
 
@@ -433,25 +467,53 @@
 
 		{#if showTime}
 			<div class={['date-input-time-wrap', canClearTime && 'join']}>
-				<button
-					type="button"
-					id={`${uniqueId}-time`}
-					popovertarget={timePopoverId}
+				<div
 					class={[
-						'input date-input-time justify-start font-normal',
+						'input date-input-time font-normal',
 						sizeClass,
 						controlHeightClass,
-						canClearTime && 'join-item'
+						canClearTime && 'join-item',
+						timeInvalid && 'input-error'
 					]}
 					style:anchor-name={timeAnchorName}
-					disabled={disabled || readonly || !datePart}
-					aria-label={$t('date_input.time')}
 				>
-					<ClockIcon
-						class={size === 'md' ? 'size-4 shrink-0 opacity-60' : 'size-3.5 shrink-0 opacity-60'}
+					<button
+						type="button"
+						popovertarget={timePopoverId}
+						class="date-input-calendar-btn"
+						disabled={disabled || readonly || !datePart}
+						aria-label={$t('date_input.pick_time')}
+						tabindex="-1"
+					>
+						<ClockIcon class={size === 'md' ? 'size-4 shrink-0' : 'size-3.5 shrink-0'} />
+					</button>
+					<input
+						id={`${uniqueId}-time`}
+						type="text"
+						autocomplete="off"
+						class="date-input-text"
+						placeholder={$t('date_input.pick_time')}
+						value={timeDraft ?? displayTime}
+						disabled={disabled || !datePart}
+						{readonly}
+						aria-invalid={timeInvalid}
+						aria-label={$t('date_input.time')}
+						onfocus={(event) => {
+							timeDraft = displayTime;
+							timeInvalid = false;
+							event.currentTarget.select();
+						}}
+						oninput={(event) => {
+							timeDraft = event.currentTarget.value;
+							timeInvalid = false;
+						}}
+						onclick={() => {
+							if (!readonly) document.getElementById(timePopoverId)?.showPopover();
+						}}
+						onblur={commitTimeDraft}
+						onkeydown={handleTimeKeydown}
 					/>
-					<span class={['truncate', !hasTime && 'text-base-content/70']}>{displayTime}</span>
-				</button>
+				</div>
 				{#if canClearTime}
 					<button
 						type="button"
@@ -559,7 +621,9 @@
 		class="dropdown time-popover bg-base-100 rounded-box shadow-lg"
 		style:position-anchor={timeAnchorName}
 	>
-		<p class="mb-2 text-center text-base font-semibold tabular-nums">{displayTime}</p>
+		<p class="mb-2 text-center text-base font-semibold tabular-nums">
+			{displayTime || $t('date_input.pick_time')}
+		</p>
 		<div class="time-picker">
 			<div class="time-col">
 				<span class="time-col-label">Hour</span>
@@ -665,6 +729,7 @@
 		padding-inline: 0.65rem;
 	}
 
+	.date-input-time,
 	.date-input-trigger {
 		display: flex;
 		align-items: center;

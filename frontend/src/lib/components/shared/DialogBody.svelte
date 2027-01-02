@@ -17,7 +17,8 @@
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col">
-	<div class={['min-h-0 flex-1 overflow-y-auto', !fill && 'px-4 py-4 sm:px-6 sm:py-5']}>
+	<!-- `relative` keeps visually hidden inputs inside: focusing one would scroll the whole dialog away. -->
+	<div class={['relative min-h-0 flex-1 overflow-y-auto', !fill && 'px-4 py-4 sm:px-6 sm:py-5']}>
 		{@render children()}
 	</div>
 
